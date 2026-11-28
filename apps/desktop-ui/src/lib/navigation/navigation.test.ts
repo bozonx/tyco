@@ -1,7 +1,7 @@
 import { shallowRef } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 import type { Router } from 'vue-router'
-import { createAppNavigation } from './navigation'
+import { configFocus, createAppNavigation } from './navigation'
 import { APP_ROUTES } from './routes'
 
 describe('createAppNavigation', () => {
@@ -52,5 +52,61 @@ describe('createAppNavigation', () => {
       path: APP_ROUTES.CONFIG.path,
       query: { tab: 'llm' },
     })
+  })
+  it('opens the memory of a profile and forgets the place once used', async () => {
+    const { router, navigation } = setup('writer')
+    await navigation.goToProfileMemory('writer', 'core.md')
+    expect(router.push).toHaveBeenLastCalledWith({
+      path: APP_ROUTES.CONFIG.path,
+      query: { tab: 'ai-profile:writer', section: 'memory', file: 'core.md' },
+    })
+    await navigation.goToProfileMemory('writer')
+    expect(router.push).toHaveBeenLastCalledWith({
+      path: APP_ROUTES.CONFIG.path,
+      query: { tab: 'ai-profile:writer', section: 'memory' },
+    })
+
+    router.currentRoute.value = {
+      path: APP_ROUTES.CONFIG.path,
+      query: { tab: 'ai-profile:writer', section: 'memory', file: 'core.md' },
+    }
+    await navigation.clearConfigFocus()
+    expect(router.replace).toHaveBeenLastCalledWith({
+      path: APP_ROUTES.CONFIG.path,
+      query: { tab: 'ai-profile:writer' },
+    })
+    router.replace.mockClear()
+    router.currentRoute.value = {
+      path: APP_ROUTES.CONFIG.path,
+      query: { tab: 'ai-profile:writer' },
+    }
+    await navigation.clearConfigFocus()
+    expect(router.replace).not.toHaveBeenCalled()
+  })
+  it('drops the place of a tab when another tab opens', async () => {
+    const { router, navigation } = setup('writer')
+    router.currentRoute.value = {
+      path: APP_ROUTES.CONFIG.path,
+      query: { tab: 'ai-profile:writer', section: 'memory' },
+    }
+    await navigation.rememberConfigTab('llm')
+    expect(router.replace).toHaveBeenCalledWith({
+      path: APP_ROUTES.CONFIG.path,
+      query: { tab: 'llm' },
+    })
+  })
+})
+
+describe('configFocus', () => {
+  it('reads the memory and its file from the query', () => {
+    expect(configFocus({ section: 'memory', file: 'core.md' })).toEqual({
+      section: 'memory',
+      file: 'core.md',
+    })
+    expect(configFocus({ section: 'memory', file: '' })).toEqual({
+      section: 'memory',
+    })
+    expect(configFocus({ section: 'other', file: 'core.md' })).toBeNull()
+    expect(configFocus({})).toBeNull()
   })
 })

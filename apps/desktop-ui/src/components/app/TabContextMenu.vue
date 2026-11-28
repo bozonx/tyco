@@ -6,15 +6,18 @@
       :style="style"
       role="menu"
       @focusout="onFocusout"
+      @keydown="onKeydown"
       @keydown.escape.prevent.stop="emit('close')"
       @contextmenu.prevent
       @mousedown.prevent
     >
       <MenuItem
+        v-for="item in items"
+        :key="item.id"
         class="tab-context-menu__item"
-        :label="label"
-        icon="mdi:cog-outline"
-        @click="select"
+        :label="item.label"
+        :icon="item.icon"
+        @click="select(item.id)"
       />
     </MenuSurface>
   </Teleport>
@@ -24,13 +27,23 @@
 import { type CSSProperties, computed, nextTick, onMounted, ref } from 'vue'
 
 import { placeMenu } from '../../lib/editor/menu-placement'
+import { focusMenuItem } from '../../lib/ui/menu-navigation'
 import MenuItem from '../common/MenuItem.vue'
 import MenuSurface from '../common/MenuSurface.vue'
 
-/** The menu of a navigation tab: one item that opens its settings */
-const props = defineProps<{ x: number; y: number; label: string }>()
+export interface TabMenuItem {
+  id: string
+  label: string
+  icon: string
+}
 
-const emit = defineEmits<{ (e: 'select'): void; (e: 'close'): void }>()
+/** The menu of a navigation tab: its settings, and what else the tab has */
+const props = defineProps<{ x: number; y: number; items: TabMenuItem[] }>()
+
+const emit = defineEmits<{
+  (e: 'select', id: string): void
+  (e: 'close'): void
+}>()
 
 const menuSurfaceRef = ref<InstanceType<typeof MenuSurface> | null>(null)
 const position = ref({ x: props.x, y: props.y })
@@ -53,8 +66,12 @@ function onFocusout(event: FocusEvent) {
   emit('close')
 }
 
-function select() {
-  emit('select')
+function onKeydown(event: KeyboardEvent) {
+  if (focusMenuItem(surface(), event.key)) event.preventDefault()
+}
+
+function select(id: string) {
+  emit('select', id)
   emit('close')
 }
 

@@ -107,7 +107,6 @@
     "pdfPagesSkipped": "Es werden nur die gescannten Seiten angehängt, die in das Limit von 4 Bildern passen; {count} weitere werden ausgelassen.",
     "pdfPassword": "Das PDF ist passwortgeschützt. Hängen Sie eine Kopie ohne Passwort an.",
     "placeholderWithContext": "Fragen Sie zum angehängten Text…",
-    "profileSettings": "Profileinstellungen",
     "reasoning": "Denkprozess",
     "regenerate": "Antwort neu generieren",
     "removeAttachment": "Anhang entfernen",
@@ -164,8 +163,7 @@
     "toolAllowAlways": "Immer erlauben",
     "toolAllowAlwaysWriteDelete": "Schreiben und Löschen immer erlauben",
     "toolAllowAlwaysDelete": "Löschen immer erlauben",
-    "searchInChat": "Im Chat suchen",
-    "profileMemory": "Gedächtnis: {mode}"
+    "searchInChat": "Im Chat suchen"
   },
   "chatTools": {
     "files": {
@@ -696,6 +694,7 @@
     "profileAbilities": "Verfügbar: {list}",
     "profileMemory": "Gedächtnis: {mode}",
     "openProfileSettings": "Profileinstellungen öffnen",
+    "openProfileMemory": "Profilgedächtnis öffnen",
     "openAskAiSettings": "Einstellungen von „KI fragen“ öffnen",
     "openDialogSettings": "Dialogeinstellungen öffnen",
     "openEditorSettings": "Editor-Einstellungen öffnen"
@@ -1428,6 +1427,7 @@
     "actionWebhookHeadersInfo": "Werte können Variablen enthalten. Für Tokens, z. B. Authorization: Bearer …, fügen Sie eine geheime Variable ein: Ihr Wert bleibt im Schlüsselbund des Systems und geht nur an die Webhooks, die sie verwenden.",
     "actionWebhookHeaderUseSecretVariable": "Dieser Header sieht nach Zugangsdaten aus. Legen Sie den Wert in einer geheimen Variable ab, damit er nicht in den Einstellungen bleibt.",
     "profileMemoryCharacters": "{characters} von {limit} Zeichen",
+    "profileMemoryUpdatedAt": "geändert {time}",
     "profileMemoryOverLimit": "Über dem Limit",
     "profileMemoryNearLimit": "Nahe am Limit",
     "profileMemoryTooLong": "{file} ist länger als sein Limit von {limit} Zeichen. Kürze die Datei oder verdichte sie."
@@ -1921,12 +1921,14 @@
     "title": "Änderungsprotokoll",
     "hint": "Jede Änderung des Gedächtnisses mit ihrer Zeit, ein Jahr lang aufbewahrt: eine Datei pro Gerät und Monat. Eine Datei öffnet sich in deinem Texteditor.",
     "empty": "Noch keine Änderungen",
-    "open": "Im Texteditor öffnen",
     "delete": "Protokoll löschen",
     "deleteConfirm": "Das Änderungsprotokoll dieses Profils löschen? Das Gedächtnis selbst bleibt, wie es ist.",
     "recent": "Letzte Änderungen des Gedächtnisses",
     "recentEmpty": "Im Gedächtnis wurde noch nichts gespeichert",
-    "openLatest": "Protokoll öffnen",
+    "openJournal": "Protokoll öffnen",
+    "openFile": "Datei öffnen",
+    "filterByFile": "Nur Änderungen dieser Datei zeigen",
+    "showAllFiles": "Alle Dateien",
     "kind": {
       "add": "Hinzugefügt",
       "replace": "Aktualisiert",

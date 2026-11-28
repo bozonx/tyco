@@ -107,7 +107,6 @@
     "pdfPagesSkipped": "僅附加了符合 4 張圖片限制的掃描頁面；略過了其餘 {count} 頁。",
     "pdfPassword": "PDF 受密碼保護。請附加無密碼保護的複本。",
     "placeholderWithContext": "詢問關於附加文字的問題…",
-    "profileSettings": "設定檔設定",
     "reasoning": "思考過程",
     "regenerate": "重新產生回覆",
     "removeAttachment": "移除附件",
@@ -164,8 +163,7 @@
     "toolAllowAlways": "一律允許",
     "toolAllowAlwaysWriteDelete": "一律允許寫入與刪除",
     "toolAllowAlwaysDelete": "一律允許刪除",
-    "searchInChat": "在聊天中搜尋",
-    "profileMemory": "記憶：{mode}"
+    "searchInChat": "在聊天中搜尋"
   },
   "chatTools": {
     "files": {
@@ -696,6 +694,7 @@
     "profileAbilities": "可用：{list}",
     "profileMemory": "記憶：{mode}",
     "openProfileSettings": "開啟設定檔設定",
+    "openProfileMemory": "開啟設定檔記憶",
     "openAskAiSettings": "開啟「詢問 AI」設定",
     "openDialogSettings": "開啟對話設定",
     "openEditorSettings": "開啟編輯器設定"
@@ -1428,6 +1427,7 @@
     "actionWebhookHeadersInfo": "值可以包含變數。對於權杖，例如 Authorization: Bearer …，請插入機密變數：其值保存在系統鑰匙圈中，只會傳送給使用它的 Webhook。",
     "actionWebhookHeaderUseSecretVariable": "此標頭看起來是憑證。請將其值保存在機密變數中，以免留在設定裡。",
     "profileMemoryCharacters": "{characters} / {limit} 個字元",
+    "profileMemoryUpdatedAt": "{time} 變更",
     "profileMemoryOverLimit": "超出上限",
     "profileMemoryNearLimit": "接近上限",
     "profileMemoryTooLong": "{file} 超出了 {limit} 個字元的上限。請縮短或壓縮它。"
@@ -1917,12 +1917,14 @@
     "title": "變更記錄",
     "hint": "記憶的每次變更及其時間，保留一年：每台裝置每月一個檔案。檔案會在文字編輯器中開啟。",
     "empty": "尚無變更",
-    "open": "在文字編輯器中開啟",
     "delete": "刪除記錄",
     "deleteConfirm": "刪除此設定檔的變更記錄？記憶本身保持不變。",
     "recent": "最近的記憶變更",
     "recentEmpty": "記憶中尚未儲存任何內容",
-    "openLatest": "開啟記錄",
+    "openJournal": "開啟記錄",
+    "openFile": "開啟檔案",
+    "filterByFile": "只顯示此檔案的變更",
+    "showAllFiles": "所有檔案",
     "kind": {
       "add": "已新增",
       "replace": "已更新",

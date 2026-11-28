@@ -107,7 +107,6 @@
     "pdfPagesSkipped": "4 сурет шегіне сыятын сканерленген беттер ғана тіркелді; тағы {count} бет қалдырылды.",
     "pdfPassword": "PDF құпиясөзбен қорғалған. Құпиясөзсіз көшірмесін тіркеңіз.",
     "placeholderWithContext": "Тіркелген мәтін туралы сұраңыз…",
-    "profileSettings": "Профиль параметрлері",
     "reasoning": "Пайымдау",
     "regenerate": "Жауапты қайта жасау",
     "removeAttachment": "Тіркемені алып тастау",
@@ -164,8 +163,7 @@
     "toolAllowAlways": "Әрқашан рұқсат ету",
     "toolAllowAlwaysWriteDelete": "Жазу мен жоюға әрқашан рұқсат ету",
     "toolAllowAlwaysDelete": "Жоюға әрқашан рұқсат ету",
-    "searchInChat": "Чаттан іздеу",
-    "profileMemory": "Жад: {mode}"
+    "searchInChat": "Чаттан іздеу"
   },
   "chatTools": {
     "files": {
@@ -696,6 +694,7 @@
     "profileAbilities": "Қолжетімді: {list}",
     "profileMemory": "Жад: {mode}",
     "openProfileSettings": "Профиль баптауларын ашу",
+    "openProfileMemory": "Профиль жадын ашу",
     "openAskAiSettings": "«ЖИ-ден сұрау» баптауларын ашу",
     "openDialogSettings": "Диалог баптауларын ашу",
     "openEditorSettings": "Редактор баптауларын ашу"
@@ -1428,6 +1427,7 @@
     "actionWebhookHeadersInfo": "Мәндерде айнымалылар болуы мүмкін. Токендер үшін, мысалы Authorization: Bearer …, құпия айнымалыны қойыңыз: оның мәні жүйенің кілттер қоймасында қалады және тек оны қолданатын вебхуктарға жіберіледі.",
     "actionWebhookHeaderUseSecretVariable": "Бұл тақырып тіркелгі деректеріне ұқсайды. Мәні баптауларда қалмауы үшін оны құпия айнымалыда сақтаңыз.",
     "profileMemoryCharacters": "{characters} / {limit} таңба",
+    "profileMemoryUpdatedAt": "өзгертілді: {time}",
     "profileMemoryOverLimit": "Шектен асты",
     "profileMemoryNearLimit": "Шекке жақын",
     "profileMemoryTooLong": "{file} {limit} таңба шегінен ұзын. Файлды қысқартыңыз немесе ықшамдаңыз."
@@ -1921,12 +1921,14 @@
     "title": "Өзгерістер журналы",
     "hint": "Жадтың әр өзгерісі уақытымен, бір жыл сақталады: әр құрылғы мен айға бір файл. Файл мәтін редакторында ашылады.",
     "empty": "Әзірге өзгерістер жоқ",
-    "open": "Мәтін редакторында ашу",
     "delete": "Журналды жою",
     "deleteConfirm": "Осы профильдің өзгерістер журналын жою керек пе? Жадтың өзі сол күйінде қалады.",
     "recent": "Жадтың соңғы өзгерістері",
     "recentEmpty": "Жадқа әзірге ештеңе жазылмаған",
-    "openLatest": "Журналды ашу",
+    "openJournal": "Журналды ашу",
+    "openFile": "Файлды ашу",
+    "filterByFile": "Тек осы файлдың өзгерістерін көрсету",
+    "showAllFiles": "Барлық файлдар",
     "kind": {
       "add": "Қосылды",
       "replace": "Жаңартылды",

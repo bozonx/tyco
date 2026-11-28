@@ -107,7 +107,6 @@
     "pdfPagesSkipped": "4枚の画像制限に収まるスキャンページのみが添付されました。残りの {count} ページは除外されました。",
     "pdfPassword": "PDFがパスワードで保護されています。パスワードのないコピーを添付してください。",
     "placeholderWithContext": "添付テキストについて質問…",
-    "profileSettings": "プロファイル設定",
     "reasoning": "思考プロセス",
     "regenerate": "回答を再生成",
     "removeAttachment": "添付を削除",
@@ -164,8 +163,7 @@
     "toolAllowAlways": "常に許可",
     "toolAllowAlwaysWriteDelete": "書き込みと削除を常に許可",
     "toolAllowAlwaysDelete": "常に削除を許可",
-    "searchInChat": "チャット内を検索",
-    "profileMemory": "メモリ: {mode}"
+    "searchInChat": "チャット内を検索"
   },
   "chatTools": {
     "files": {
@@ -696,6 +694,7 @@
     "profileAbilities": "利用可能: {list}",
     "profileMemory": "メモリ: {mode}",
     "openProfileSettings": "プロファイル設定を開く",
+    "openProfileMemory": "プロファイルのメモリーを開く",
     "openAskAiSettings": "「AIに質問」の設定を開く",
     "openDialogSettings": "ダイアログ設定を開く",
     "openEditorSettings": "エディター設定を開く"
@@ -1428,6 +1427,7 @@
     "actionWebhookHeadersInfo": "値には変数を含められます。Authorization: Bearer … などのトークンにはシークレット変数を挿入してください。値はシステムのキーチェーンに保存され、その変数を使う Webhook にだけ送信されます。",
     "actionWebhookHeaderUseSecretVariable": "このヘッダーは認証情報のようです。設定に残らないよう、値はシークレット変数に保存してください。",
     "profileMemoryCharacters": "{characters} / {limit} 文字",
+    "profileMemoryUpdatedAt": "{time} に変更",
     "profileMemoryOverLimit": "上限超過",
     "profileMemoryNearLimit": "上限に近い",
     "profileMemoryTooLong": "{file} は上限の {limit} 文字を超えています。短くするか圧縮してください。"
@@ -1917,12 +1917,14 @@
     "title": "変更履歴",
     "hint": "メモリーの各変更を日時とともに1年間保存します。デバイスと月ごとに1つのファイルです。ファイルはテキストエディターで開きます。",
     "empty": "まだ変更はありません",
-    "open": "テキストエディターで開く",
     "delete": "履歴を削除",
     "deleteConfirm": "このプロファイルの変更履歴を削除しますか？メモリー自体はそのまま残ります。",
     "recent": "最近のメモリーの変更",
     "recentEmpty": "メモリーにはまだ何も保存されていません",
-    "openLatest": "履歴を開く",
+    "openJournal": "履歴を開く",
+    "openFile": "ファイルを開く",
+    "filterByFile": "このファイルの変更のみ表示",
+    "showAllFiles": "すべてのファイル",
     "kind": {
       "add": "追加",
       "replace": "更新",

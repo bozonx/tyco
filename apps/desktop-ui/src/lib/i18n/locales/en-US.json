@@ -107,7 +107,6 @@
     "pdfPagesSkipped": "only the scanned pages that fit the 4-image limit are attached; {count} more are left out.",
     "pdfPassword": "PDF is password protected. Attach a copy without a password.",
     "placeholderWithContext": "Ask about the attached text…",
-    "profileSettings": "Profile settings",
     "reasoning": "Reasoning",
     "regenerate": "Regenerate response",
     "removeAttachment": "Remove attachment",
@@ -164,8 +163,7 @@
     "toolAllowBatch": "Allow all {count}",
     "toolAllowAlways": "Always allow",
     "toolAllowAlwaysWriteDelete": "Always allow writing and deleting",
-    "toolAllowAlwaysDelete": "Always allow deleting",
-    "profileMemory": "Memory: {mode}"
+    "toolAllowAlwaysDelete": "Always allow deleting"
   },
   "chatTools": {
     "files": {
@@ -696,6 +694,7 @@
     "profileAbilities": "Can use: {list}",
     "profileMemory": "Memory: {mode}",
     "openProfileSettings": "Open profile settings",
+    "openProfileMemory": "Open profile memory",
     "openAskAiSettings": "Open “Ask AI” settings",
     "openDialogSettings": "Open dialog settings",
     "openEditorSettings": "Open editor settings"
@@ -1428,6 +1427,7 @@
     "actionWebhookHeadersInfo": "Values may contain variables. For tokens, e.g. Authorization: Bearer …, insert a secret variable: its value stays in the system keychain and goes only to the webhooks that use it.",
     "actionWebhookHeaderUseSecretVariable": "This header looks like a credential. Keep its value in a secret variable so that it does not stay in the settings.",
     "profileMemoryCharacters": "{characters} of {limit} characters",
+    "profileMemoryUpdatedAt": "changed {time}",
     "profileMemoryOverLimit": "Over the limit",
     "profileMemoryNearLimit": "Near the limit",
     "profileMemoryTooLong": "{file} is longer than its limit of {limit} characters. Shorten it or compact it."
@@ -1921,12 +1921,14 @@
     "title": "Change journal",
     "hint": "Every change of the memory with its time, kept for a year: one file per device and month. A file opens in your text editor.",
     "empty": "No changes yet",
-    "open": "Open in text editor",
     "delete": "Delete journal",
     "deleteConfirm": "Delete the change journal of this profile? The memory itself stays as it is.",
     "recent": "Recent memory changes",
     "recentEmpty": "Nothing has been saved to memory yet",
-    "openLatest": "Open journal",
+    "openJournal": "Open journal",
+    "openFile": "Open the file",
+    "filterByFile": "Show only the changes of this file",
+    "showAllFiles": "All files",
     "kind": {
       "add": "Added",
       "replace": "Updated",

@@ -107,7 +107,6 @@
     "pdfPagesSkipped": "dołączono tylko zeskanowane strony mieszczące się w limicie 4 obrazów; pominięto kolejne: {count}.",
     "pdfPassword": "PDF jest chroniony hasłem. Dołącz kopię bez hasła.",
     "placeholderWithContext": "Zapytaj o załączony tekst…",
-    "profileSettings": "Ustawienia profilu",
     "reasoning": "Rozumowanie",
     "regenerate": "Wygeneruj odpowiedź ponownie",
     "removeAttachment": "Usuń załącznik",
@@ -164,8 +163,7 @@
     "toolAllowAlways": "Zawsze zezwalaj",
     "toolAllowAlwaysWriteDelete": "Zawsze zezwalaj na zapis i usuwanie",
     "toolAllowAlwaysDelete": "Zawsze zezwalaj na usuwanie",
-    "searchInChat": "Szukaj w czacie",
-    "profileMemory": "Pamięć: {mode}"
+    "searchInChat": "Szukaj w czacie"
   },
   "chatTools": {
     "files": {
@@ -696,6 +694,7 @@
     "profileAbilities": "Dostępne: {list}",
     "profileMemory": "Pamięć: {mode}",
     "openProfileSettings": "Otwórz ustawienia profilu",
+    "openProfileMemory": "Otwórz pamięć profilu",
     "openAskAiSettings": "Otwórz ustawienia „Zapytaj AI”",
     "openDialogSettings": "Otwórz ustawienia dialogu",
     "openEditorSettings": "Otwórz ustawienia edytora"
@@ -1428,6 +1427,7 @@
     "actionWebhookHeadersInfo": "Wartości mogą zawierać zmienne. Dla tokenów, np. Authorization: Bearer …, wstaw zmienną tajną: jej wartość zostaje w systemowym pęku kluczy i trafia tylko do webhooków, które jej używają.",
     "actionWebhookHeaderUseSecretVariable": "Ten nagłówek wygląda na dane uwierzytelniające. Trzymaj jego wartość w zmiennej tajnej, aby nie zostawała w ustawieniach.",
     "profileMemoryCharacters": "{characters} z {limit} znaków",
+    "profileMemoryUpdatedAt": "zmieniono {time}",
     "profileMemoryOverLimit": "Przekroczono limit",
     "profileMemoryNearLimit": "Blisko limitu",
     "profileMemoryTooLong": "{file} przekracza limit {limit} znaków. Skróć lub skompaktuj plik."
@@ -1921,12 +1921,14 @@
     "title": "Dziennik zmian",
     "hint": "Każda zmiana pamięci wraz z czasem, przechowywana przez rok: jeden plik na urządzenie i miesiąc. Plik otwiera się w edytorze tekstu.",
     "empty": "Brak zmian",
-    "open": "Otwórz w edytorze tekstu",
     "delete": "Usuń dziennik",
     "deleteConfirm": "Usunąć dziennik zmian tego profilu? Sama pamięć pozostanie bez zmian.",
     "recent": "Ostatnie zmiany pamięci",
     "recentEmpty": "W pamięci nic jeszcze nie zapisano",
-    "openLatest": "Otwórz dziennik",
+    "openJournal": "Otwórz dziennik",
+    "openFile": "Otwórz plik",
+    "filterByFile": "Pokaż tylko zmiany tego pliku",
+    "showAllFiles": "Wszystkie pliki",
     "kind": {
       "add": "Dodano",
       "replace": "Zaktualizowano",

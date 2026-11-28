@@ -135,6 +135,7 @@
 
       <SettingsProfileMemorySection
         :profile="profile"
+        :focus="memoryFocus"
         @update:memory-mode="changeMemoryMode"
       />
     </template>
@@ -174,6 +175,7 @@ import {
   isSourceAvailable,
 } from '../../lib/chat-tools/tool-catalog'
 import { CORE_CATALOG } from '../../lib/chat-tools/tool-catalog-entries'
+import type { ConfigFocus } from '../../lib/navigation/navigation'
 import {
   AI_OVERVIEW_TAB,
   NEW_ENTITY_ID,
@@ -196,7 +198,11 @@ import SettingsProfileProjectAccess from './SettingsProfileProjectAccess.vue'
 import SettingsProfileToolsSection from './SettingsProfileToolsSection.vue'
 import SettingsSection from './SettingsSection.vue'
 
-const props = defineProps<{ profileId: string }>()
+const props = defineProps<{
+  profileId: string
+  /** Opens the memory section, a file of it too, when given */
+  memoryFocus?: ConfigFocus
+}>()
 const { navigate } = useSettingsContext()
 
 const { t } = useI18n()

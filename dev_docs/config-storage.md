@@ -579,7 +579,13 @@ and the lines it removed and added, as in a diff. A device writes only
 `memory/journal/<YYYY-MM>_<host>.log`, so synced devices never share a file;
 readers merge the files of every device by time. Files of months more than
 twelve back are removed when a change is written or the journal is listed;
-the retention is not a setting.
+the retention is not a setting. The webview reads the latest entries with
+`list_ai_profile_memory_changes`: the card of a profile tab shows five, the
+memory settings read fifty and show twenty, filtered by memory file on the
+webview side (`lib/ai-profiles/memory-journal-model.ts`). A file of an entry
+opens the settings on it through `appNavigation.goToProfileMemory`, which puts
+`section=memory&file=<name>` in the address; the settings read it once and drop
+it, so the same link opens the file again.
 
 Forgetting leaves no trace. A fact the user asked to forget is removed with
 `replace_ai_profile_memory` and `forget` (the model sets it only on the

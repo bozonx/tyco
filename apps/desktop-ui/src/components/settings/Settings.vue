@@ -65,6 +65,9 @@
             v-else-if="current.kind === 'ai-profile'"
             :key="currentTab"
             :profile-id="current.profileId"
+            :memory-focus="
+              pendingFocus?.tab === currentTab ? pendingFocus.focus : undefined
+            "
           />
           <SettingsProjectDetailTab
             v-else-if="current.kind === 'ai-project'"
@@ -92,6 +95,7 @@ import {
   onUnmounted,
   provide,
   ref,
+  shallowRef,
   watch,
 } from 'vue'
 import { useRoute } from 'vue-router'
@@ -102,6 +106,7 @@ import {
   getNavigatorLanguages,
   resolveUiLanguagePreference,
 } from '../../lib/locale/language'
+import { type ConfigFocus, configFocus } from '../../lib/navigation/navigation'
 import { resolveInstalledPlugins } from '../../lib/plugins/plugin-settings'
 import { SETTINGS_CONTEXT_KEY } from '../../lib/settings/settings-context'
 import {
@@ -335,9 +340,30 @@ const focusCommandId = ref<string>()
 /** The variable the variables tab opens with */
 const focusVariableId = ref<string>()
 
+/**
+ * The place on a tab the settings were asked to open on, e.g. a file of a
+ * profile's memory. It is read from the address once: the address forgets it,
+ * so that asking again opens it again.
+ */
+const pendingFocus = shallowRef<{ tab: string; focus: ConfigFocus } | null>(
+  null
+)
+watch(
+  () => (route ? configFocus(route.query) : null),
+  (focus) => {
+    const tab = route?.query.tab
+    if (!focus || typeof tab !== 'string') return
+    pendingFocus.value = { tab, focus }
+    void appNavigation.clearConfigFocus()
+  },
+  { immediate: true }
+)
+
 watch(currentTab, (tab) => {
   if (tab !== 'commands') focusCommandId.value = undefined
   if (tab !== 'variables') focusVariableId.value = undefined
+  if (pendingFocus.value && tab !== pendingFocus.value.tab)
+    pendingFocus.value = null
 })
 
 provide(SETTINGS_CONTEXT_KEY, {

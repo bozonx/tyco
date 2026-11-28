@@ -61,7 +61,7 @@ export function useProfileSummary() {
       : t('toolPermissions.summaryNothing')
   }
 
-  /** The multi-line tooltip of a profile tab */
+  /** The multi-line summary of a profile tab, e.g. for assistive technology */
   function tooltip(profile: DeepReadonly<AiProfile>): string {
     const memoryMode = profile.memoryMode ?? 'auto'
     const workspace = workspaceName(profile.id)
@@ -75,5 +75,10 @@ export function useProfileSummary() {
       .join('\n')
   }
 
-  return { workspaceName, tooltip, memoryModeKey: MEMORY_MODE_KEYS }
+  return {
+    workspaceName,
+    capabilitiesText,
+    tooltip,
+    memoryModeKey: MEMORY_MODE_KEYS,
+  }
 }

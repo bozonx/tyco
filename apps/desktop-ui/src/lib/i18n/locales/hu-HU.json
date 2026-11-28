@@ -107,7 +107,6 @@
     "pdfPagesSkipped": "csak a 4 képes korlátba férő beolvasott oldalak lettek csatolva; további {count} kimaradt.",
     "pdfPassword": "A PDF jelszóval védett. Csatoljon jelszó nélküli másolatot.",
     "placeholderWithContext": "Kérdezzen a csatolt szövegről…",
-    "profileSettings": "Profilbeállítások",
     "reasoning": "Gondolatmenet",
     "regenerate": "Válasz újragenerálása",
     "removeAttachment": "Melléklet eltávolítása",
@@ -164,8 +163,7 @@
     "toolAllowAlways": "Mindig engedélyezve",
     "toolAllowAlwaysWriteDelete": "Írás és törlés mindig engedélyezve",
     "toolAllowAlwaysDelete": "Törlés mindig engedélyezve",
-    "searchInChat": "Keresés a csevegésben",
-    "profileMemory": "Memória: {mode}"
+    "searchInChat": "Keresés a csevegésben"
   },
   "chatTools": {
     "files": {
@@ -696,6 +694,7 @@
     "profileAbilities": "Elérhető: {list}",
     "profileMemory": "Memória: {mode}",
     "openProfileSettings": "Profilbeállítások megnyitása",
+    "openProfileMemory": "Profilmemória megnyitása",
     "openAskAiSettings": "A „Kérdezze az MI-t” beállításainak megnyitása",
     "openDialogSettings": "Párbeszéd-beállítások megnyitása",
     "openEditorSettings": "Szerkesztő beállításainak megnyitása"
@@ -1428,6 +1427,7 @@
     "actionWebhookHeadersInfo": "Az értékek tartalmazhatnak változókat. Tokenekhez, pl. Authorization: Bearer …, szúrjon be titkos változót: az értéke a rendszer kulcstartójában marad, és csak az azt használó webhookokhoz kerül.",
     "actionWebhookHeaderUseSecretVariable": "Ez a fejléc hitelesítő adatnak tűnik. Tárolja az értékét titkos változóban, hogy ne maradjon a beállításokban.",
     "profileMemoryCharacters": "{characters} / {limit} karakter",
+    "profileMemoryUpdatedAt": "módosítva: {time}",
     "profileMemoryOverLimit": "Túllépte a korlátot",
     "profileMemoryNearLimit": "Közel a korláthoz",
     "profileMemoryTooLong": "{file} hosszabb a(z) {limit} karakteres korlátnál. Rövidítsd vagy tömörítsd."
@@ -1921,12 +1921,14 @@
     "title": "Változásnapló",
     "hint": "A memória minden változása az idejével, egy évig megőrizve: eszközönként és hónaponként egy fájl. A fájl a szövegszerkesztődben nyílik meg.",
     "empty": "Még nincs változás",
-    "open": "Megnyitás szövegszerkesztőben",
     "delete": "Napló törlése",
     "deleteConfirm": "Törlöd a profil változásnaplóját? Maga a memória változatlan marad.",
     "recent": "A memória legutóbbi változásai",
     "recentEmpty": "A memóriába még semmi sem került",
-    "openLatest": "Napló megnyitása",
+    "openJournal": "Napló megnyitása",
+    "openFile": "Fájl megnyitása",
+    "filterByFile": "Csak e fájl változásainak megjelenítése",
+    "showAllFiles": "Minden fájl",
     "kind": {
       "add": "Hozzáadva",
       "replace": "Frissítve",

@@ -107,7 +107,6 @@
     "pdfPagesSkipped": "прикреплены только сканированные страницы, которые помещаются в лимит 4 изображений; не вошло ещё {count}.",
     "pdfPassword": "PDF защищён паролем. Прикрепите копию без пароля.",
     "placeholderWithContext": "Спросите о приложенном тексте…",
-    "profileSettings": "Настройки профиля",
     "reasoning": "Рассуждения",
     "regenerate": "Сгенерировать ответ заново",
     "removeAttachment": "Удалить вложение",
@@ -164,8 +163,7 @@
     "toolAllowAlways": "Всегда разрешать",
     "toolAllowAlwaysWriteDelete": "Всегда разрешать запись и удаление",
     "toolAllowAlwaysDelete": "Всегда разрешать удаление",
-    "searchInChat": "Поиск в чате",
-    "profileMemory": "Память: {mode}"
+    "searchInChat": "Поиск в чате"
   },
   "chatTools": {
     "files": {
@@ -696,6 +694,7 @@
     "profileAbilities": "Доступно: {list}",
     "profileMemory": "Память: {mode}",
     "openProfileSettings": "Открыть настройки профиля",
+    "openProfileMemory": "Открыть память профиля",
     "openAskAiSettings": "Открыть настройки «Спросить ИИ»",
     "openDialogSettings": "Открыть настройки диалога",
     "openEditorSettings": "Открыть настройки редактора"
@@ -1428,6 +1427,7 @@
     "actionWebhookHeadersInfo": "Значения могут содержать переменные. Для токенов, например Authorization: Bearer …, вставьте секретную переменную: её значение хранится в системном хранилище ключей и отправляется только в вебхуки, которые её используют.",
     "actionWebhookHeaderUseSecretVariable": "Похоже, этот заголовок содержит учётные данные. Храните значение в секретной переменной, чтобы оно не оставалось в настройках.",
     "profileMemoryCharacters": "{characters} из {limit} символов",
+    "profileMemoryUpdatedAt": "изменён {time}",
     "profileMemoryOverLimit": "Превышен лимит",
     "profileMemoryNearLimit": "Близко к лимиту",
     "profileMemoryTooLong": "{file} длиннее лимита в {limit} символов. Сократите или ужмите файл."
@@ -1921,12 +1921,14 @@
     "title": "Журнал изменений",
     "hint": "Каждое изменение памяти со временем, хранится год: один файл на устройство и месяц. Файл открывается в текстовом редакторе.",
     "empty": "Изменений пока нет",
-    "open": "Открыть в текстовом редакторе",
     "delete": "Удалить журнал",
     "deleteConfirm": "Удалить журнал изменений этого профиля? Сама память останется как есть.",
     "recent": "Последние изменения памяти",
     "recentEmpty": "В память пока ничего не записано",
-    "openLatest": "Открыть журнал",
+    "openJournal": "Открыть журнал",
+    "openFile": "Открыть файл",
+    "filterByFile": "Показать изменения только этого файла",
+    "showAllFiles": "Все файлы",
     "kind": {
       "add": "Добавлено",
       "replace": "Изменено",

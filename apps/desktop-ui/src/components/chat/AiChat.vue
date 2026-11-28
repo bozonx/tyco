@@ -67,10 +67,10 @@
             v-if="chatStore.profileId"
             size="xs"
             variant="ghost"
-            icon="mdi:cog-outline"
+            icon="mdi:brain"
             @click="openProfileMemorySettings"
           >
-            {{ t('chat.profileSettings') }}
+            {{ t('nav.openProfileMemory') }}
           </Button>
         </InlineNotice>
 
@@ -246,9 +246,10 @@ function openModelSettings() {
   void appNavigation.goToConfig('llm')
 }
 
+/** The core memory is clipped: its file opens to be shortened */
 function openProfileMemorySettings() {
   if (chatStore.profileId) {
-    void appNavigation.goToConfig(`ai-profile:${chatStore.profileId}`)
+    void appNavigation.goToProfileMemory(chatStore.profileId, 'core.md')
   }
 }
 

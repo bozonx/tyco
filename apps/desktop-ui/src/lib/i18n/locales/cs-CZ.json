@@ -107,7 +107,6 @@
     "pdfPagesSkipped": "přiloženy jsou jen naskenované stránky, které se vejdou do limitu 4 obrázků; vynecháno dalších: {count}.",
     "pdfPassword": "PDF je chráněno heslem. Přiložte kopii bez hesla.",
     "placeholderWithContext": "Zeptejte se na přiložený text…",
-    "profileSettings": "Nastavení profilu",
     "reasoning": "Uvažování",
     "regenerate": "Vygenerovat odpověď znovu",
     "removeAttachment": "Odebrat přílohu",
@@ -164,8 +163,7 @@
     "toolAllowAlways": "Vždy povolit",
     "toolAllowAlwaysWriteDelete": "Vždy povolit zápis a mazání",
     "toolAllowAlwaysDelete": "Vždy povolit mazání",
-    "searchInChat": "Hledat v chatu",
-    "profileMemory": "Paměť: {mode}"
+    "searchInChat": "Hledat v chatu"
   },
   "chatTools": {
     "files": {
@@ -696,6 +694,7 @@
     "profileAbilities": "Dostupné: {list}",
     "profileMemory": "Paměť: {mode}",
     "openProfileSettings": "Otevřít nastavení profilu",
+    "openProfileMemory": "Otevřít paměť profilu",
     "openAskAiSettings": "Otevřít nastavení „Zeptat se AI“",
     "openDialogSettings": "Otevřít nastavení dialogu",
     "openEditorSettings": "Otevřít nastavení editoru"
@@ -1428,6 +1427,7 @@
     "actionWebhookHeadersInfo": "Hodnoty mohou obsahovat proměnné. Pro tokeny, např. Authorization: Bearer …, vložte tajnou proměnnou: její hodnota zůstává v systémové klíčence a odesílá se jen webhookům, které ji používají.",
     "actionWebhookHeaderUseSecretVariable": "Tato hlavička vypadá jako přihlašovací údaje. Uložte hodnotu do tajné proměnné, aby nezůstala v nastavení.",
     "profileMemoryCharacters": "{characters} z {limit} znaků",
+    "profileMemoryUpdatedAt": "změněno {time}",
     "profileMemoryOverLimit": "Překročen limit",
     "profileMemoryNearLimit": "Blízko limitu",
     "profileMemoryTooLong": "{file} je delší než jeho limit {limit} znaků. Zkraťte jej nebo zhustěte."
@@ -1921,12 +1921,14 @@
     "title": "Deník změn",
     "hint": "Každá změna paměti s časem, uchovává se rok: jeden soubor na zařízení a měsíc. Soubor se otevře v textovém editoru.",
     "empty": "Zatím žádné změny",
-    "open": "Otevřít v textovém editoru",
     "delete": "Smazat deník",
     "deleteConfirm": "Smazat deník změn tohoto profilu? Samotná paměť zůstane, jak je.",
     "recent": "Poslední změny paměti",
     "recentEmpty": "Do paměti zatím nic nebylo uloženo",
-    "openLatest": "Otevřít deník",
+    "openJournal": "Otevřít deník",
+    "openFile": "Otevřít soubor",
+    "filterByFile": "Zobrazit jen změny tohoto souboru",
+    "showAllFiles": "Všechny soubory",
     "kind": {
       "add": "Přidáno",
       "replace": "Aktualizováno",

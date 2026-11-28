@@ -107,7 +107,6 @@
     "pdfPagesSkipped": "vengono allegate solo le pagine scansionate che rientrano nel limite di 4 immagini; altre {count} sono escluse.",
     "pdfPassword": "Il PDF è protetto da password. Allega una copia senza password.",
     "placeholderWithContext": "Chiedi qualcosa sul testo allegato…",
-    "profileSettings": "Impostazioni del profilo",
     "reasoning": "Ragionamento",
     "regenerate": "Rigenera la risposta",
     "removeAttachment": "Rimuovi l’allegato",
@@ -164,8 +163,7 @@
     "toolAllowAlways": "Consenti sempre",
     "toolAllowAlwaysWriteDelete": "Consenti sempre scrittura ed eliminazione",
     "toolAllowAlwaysDelete": "Consenti sempre l'eliminazione",
-    "searchInChat": "Cerca nella chat",
-    "profileMemory": "Memoria: {mode}"
+    "searchInChat": "Cerca nella chat"
   },
   "chatTools": {
     "files": {
@@ -696,6 +694,7 @@
     "profileAbilities": "Disponibile: {list}",
     "profileMemory": "Memoria: {mode}",
     "openProfileSettings": "Apri impostazioni del profilo",
+    "openProfileMemory": "Apri la memoria del profilo",
     "openAskAiSettings": "Apri impostazioni di «Chiedi all’IA»",
     "openDialogSettings": "Apri impostazioni del dialogo",
     "openEditorSettings": "Apri impostazioni dell’editor"
@@ -1428,6 +1427,7 @@
     "actionWebhookHeadersInfo": "I valori possono contenere variabili. Per i token, ad es. Authorization: Bearer …, inserisci una variabile segreta: il suo valore resta nel portachiavi di sistema e va solo ai webhook che la usano.",
     "actionWebhookHeaderUseSecretVariable": "Questa intestazione sembra contenere credenziali. Tieni il valore in una variabile segreta così non resta nelle impostazioni.",
     "profileMemoryCharacters": "{characters} di {limit} caratteri",
+    "profileMemoryUpdatedAt": "modificato {time}",
     "profileMemoryOverLimit": "Oltre il limite",
     "profileMemoryNearLimit": "Vicino al limite",
     "profileMemoryTooLong": "{file} supera il limite di {limit} caratteri. Accorcialo o compattalo."
@@ -1921,12 +1921,14 @@
     "title": "Registro delle modifiche",
     "hint": "Ogni modifica della memoria con il suo orario, conservata per un anno: un file per dispositivo e mese. Un file si apre nel tuo editor di testo.",
     "empty": "Ancora nessuna modifica",
-    "open": "Apri nell'editor di testo",
     "delete": "Elimina registro",
     "deleteConfirm": "Eliminare il registro delle modifiche di questo profilo? La memoria resta com'è.",
     "recent": "Modifiche recenti della memoria",
     "recentEmpty": "Nella memoria non è ancora stato salvato nulla",
-    "openLatest": "Apri registro",
+    "openJournal": "Apri registro",
+    "openFile": "Apri il file",
+    "filterByFile": "Mostra solo le modifiche di questo file",
+    "showAllFiles": "Tutti i file",
     "kind": {
       "add": "Aggiunto",
       "replace": "Aggiornato",

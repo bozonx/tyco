@@ -1,5 +1,5 @@
 import { SUPPORTED_PLUGIN_LOCALES } from '@tyco/plugin-sdk'
-import { mount, type VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useRoute } from 'vue-router'
@@ -12,6 +12,7 @@ import {
   loadFakeDesktop,
   type TestDesktop,
 } from '../../test/install-fake-desktop'
+import { appNavigation } from '../../navigation'
 import { useAiProfilesStore } from '../../stores/ai-profiles'
 import { useSettingsSessionStore } from '../../stores/settings-session'
 import SettingsGeneralTab from './SettingsGeneralTab.vue'
@@ -144,6 +145,8 @@ describe('Settings.vue', () => {
   beforeEach(async () => {
     await loadConfig()
     delete useRoute().query.tab
+    delete useRoute().query.section
+    delete useRoute().query.file
   })
 
   afterEach(() => desktop.dispose())
@@ -617,5 +620,36 @@ describe('Settings.vue', () => {
     expect(wrapper.get('.settings-page-title').text()).toBe(
       'settings.newProfile'
     )
+  })
+
+  it('opens a profile on the place the address asks for, once', async () => {
+    const clearFocus = vi
+      .spyOn(appNavigation, 'clearConfigFocus')
+      .mockResolvedValue()
+    Object.assign(useRoute().query, {
+      tab: 'ai-profile:new',
+      section: 'memory',
+      file: 'core.md',
+    })
+    const wrapper = mount(Settings, {
+      global: { stubs: { SettingsProfileDetailTab: true } },
+    })
+    const detail = () =>
+      wrapper.findComponent({ name: 'SettingsProfileDetailTab' })
+
+    expect(detail().props('memoryFocus')).toEqual({
+      section: 'memory',
+      file: 'core.md',
+    })
+    expect(clearFocus).toHaveBeenCalledTimes(1)
+
+    useRoute().query.tab = 'general'
+    await flushPromises()
+    useRoute().query.tab = 'ai-profile:new'
+    delete useRoute().query.section
+    delete useRoute().query.file
+    await flushPromises()
+    expect(detail().props('memoryFocus')).toBeUndefined()
+    clearFocus.mockRestore()
   })
 })

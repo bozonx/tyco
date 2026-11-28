@@ -18,9 +18,11 @@ something new.
   asks first: the memory shapes every chat to come, and the text it read could
   try to plant instructions there.
   Every change of the memory also goes to its change journal, kept for a
-  year: the memory button above the chat list shows the last five changes,
-  and the memory settings of the profile list the journal files, which open
-  in your text editor. A memory file has a size limit (5,000 characters for
+  year. Rest the pointer on a profile tab to see its last five changes; each
+  names its memory file, which opens from there in the profile's memory
+  settings (the tab's right-click menu opens them too). The memory settings
+  show the last twenty changes, filtered by a file when you pick one, and open
+  the journal itself in your text editor: one file per device and month. A memory file has a size limit (5,000 characters for
   `core.md`, 16,000 for a topic); a file that grows close to it is compacted
   after the answer.
   Ask the assistant to forget something and it leaves no trace: the journal

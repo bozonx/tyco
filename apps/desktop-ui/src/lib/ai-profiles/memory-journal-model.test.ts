@@ -3,6 +3,9 @@ import type { ProfileMemoryJournalEntry } from '@tyco/shared'
 
 import {
   createMemoryJournalModel,
+  filterMemoryChanges,
+  formatMemoryChangeTime,
+  journalFileLabel,
   RECENT_MEMORY_CHANGE_COUNT,
   summarizeMemoryChange,
 } from './memory-journal-model'
@@ -62,16 +65,76 @@ describe('summarizeMemoryChange', () => {
   })
 })
 
+describe('filterMemoryChanges', () => {
+  const changes = [
+    entry({ file: 'core.md', timestampMs: 3 }),
+    entry({ file: 'tools.md', timestampMs: 2 }),
+    entry({ file: 'core.md', timestampMs: 1 }),
+  ]
+
+  it('keeps the changes of one file, at most the limit', () => {
+    expect(
+      filterMemoryChanges(changes, 'core.md').map((c) => c.timestampMs)
+    ).toEqual([3, 1])
+    expect(filterMemoryChanges(changes, 'core.md', 1)).toHaveLength(1)
+  })
+
+  it('keeps every file without a filter', () => {
+    expect(filterMemoryChanges(changes, '')).toHaveLength(3)
+    expect(filterMemoryChanges(changes, '', 2)).toHaveLength(2)
+  })
+})
+
+describe('journalFileLabel', () => {
+  it('names the month and the device of a journal file', () => {
+    expect(journalFileLabel('2026-11_laptop.log', 'en-US')).toBe(
+      'November 2026 · laptop'
+    )
+    expect(journalFileLabel('2026-03_my_desk.log', 'en-US')).toBe(
+      'March 2026 · my_desk'
+    )
+  })
+
+  it('keeps a name it does not know', () => {
+    expect(journalFileLabel('notes.txt', 'en-US')).toBe('notes.txt')
+  })
+})
+
+describe('formatMemoryChangeTime', () => {
+  const now = new Date(2026, 10, 28, 18, 0)
+
+  it('tells only the time of a change today', () => {
+    const today = new Date(2026, 10, 28, 9, 5).getTime()
+    expect(formatMemoryChangeTime(today, 'en-US', now)).toBe('9:05 AM')
+  })
+
+  it('tells the date of an earlier change too', () => {
+    const earlier = new Date(2026, 10, 12, 9, 5).getTime()
+    expect(formatMemoryChangeTime(earlier, 'en-US', now)).toBe(
+      '11/12/26, 9:05 AM'
+    )
+  })
+})
+
 describe('createMemoryJournalModel', () => {
-  it('loads the latest changes and opens the file of the newest', async () => {
+  it('loads the latest changes, five unless told otherwise', async () => {
     const { deps, journal } = setup()
     await journal.loadChanges('doc')
     expect(deps.listChanges).toHaveBeenCalledWith(
       'doc',
       RECENT_MEMORY_CHANGE_COUNT
     )
-    await journal.openLatest('doc')
-    expect(deps.open).toHaveBeenCalledWith('doc', '2026-11_laptop.log')
+    expect(journal.changes.value).toHaveLength(1)
+    await journal.loadChanges('doc', 50)
+    expect(deps.listChanges).toHaveBeenLastCalledWith('doc', 50)
+  })
+
+  it('loads the files and the changes side by side', async () => {
+    const { journal } = setup()
+    await Promise.all([journal.loadFiles('doc'), journal.loadChanges('doc')])
+    expect(journal.files.value).toHaveLength(2)
+    expect(journal.changes.value).toHaveLength(1)
+    expect(journal.isLoading.value).toBe(false)
   })
 
   it('lists the files and lists them again after clearing', async () => {

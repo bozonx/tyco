@@ -107,7 +107,6 @@
     "pdfPagesSkipped": "priložene su samo skenirane stranice koje stanu u ograničenje od 4 slike; izostavljeno ih je još {count}.",
     "pdfPassword": "PDF je zaštićen lozinkom. Priložite kopiju bez lozinke.",
     "placeholderWithContext": "Pitajte o priloženom tekstu…",
-    "profileSettings": "Postavke profila",
     "reasoning": "Razmišljanje",
     "regenerate": "Ponovno generiraj odgovor",
     "removeAttachment": "Ukloni privitak",
@@ -164,8 +163,7 @@
     "toolAllowAlways": "Uvijek dopusti",
     "toolAllowAlwaysWriteDelete": "Uvijek dopusti pisanje i brisanje",
     "toolAllowAlwaysDelete": "Uvijek dopusti brisanje",
-    "searchInChat": "Pretraži u razgovoru",
-    "profileMemory": "Memorija: {mode}"
+    "searchInChat": "Pretraži u razgovoru"
   },
   "chatTools": {
     "files": {
@@ -696,6 +694,7 @@
     "profileAbilities": "Dostupno: {list}",
     "profileMemory": "Memorija: {mode}",
     "openProfileSettings": "Otvori postavke profila",
+    "openProfileMemory": "Otvori memoriju profila",
     "openAskAiSettings": "Otvori postavke „Pitaj AI”",
     "openDialogSettings": "Otvori postavke dijaloga",
     "openEditorSettings": "Otvori postavke uređivača"
@@ -1428,6 +1427,7 @@
     "actionWebhookHeadersInfo": "Vrijednosti mogu sadržavati varijable. Za tokene, npr. Authorization: Bearer …, umetnite tajnu varijablu: njezina vrijednost ostaje u sustavskom privjesku ključeva i šalje se samo webhookovima koji je koriste.",
     "actionWebhookHeaderUseSecretVariable": "Ovo zaglavlje izgleda kao vjerodajnice. Držite vrijednost u tajnoj varijabli da ne ostane u postavkama.",
     "profileMemoryCharacters": "{characters} od {limit} znakova",
+    "profileMemoryUpdatedAt": "promijenjeno {time}",
     "profileMemoryOverLimit": "Prekoračeno ograničenje",
     "profileMemoryNearLimit": "Blizu ograničenja",
     "profileMemoryTooLong": "{file} je duži od ograničenja od {limit} znakova. Skratite ga ili sažmite."
@@ -1921,12 +1921,14 @@
     "title": "Dnevnik promjena",
     "hint": "Svaka promjena memorije s vremenom, čuva se godinu dana: jedna datoteka po uređaju i mjesecu. Datoteka se otvara u uređivaču teksta.",
     "empty": "Još nema promjena",
-    "open": "Otvori u uređivaču teksta",
     "delete": "Izbriši dnevnik",
     "deleteConfirm": "Izbrisati dnevnik promjena ovog profila? Sama memorija ostaje kakva jest.",
     "recent": "Nedavne promjene memorije",
     "recentEmpty": "U memoriju još ništa nije spremljeno",
-    "openLatest": "Otvori dnevnik",
+    "openJournal": "Otvori dnevnik",
+    "openFile": "Otvori datoteku",
+    "filterByFile": "Prikaži samo promjene ove datoteke",
+    "showAllFiles": "Sve datoteke",
     "kind": {
       "add": "Dodano",
       "replace": "Ažurirano",

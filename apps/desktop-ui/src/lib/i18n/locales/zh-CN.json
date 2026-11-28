@@ -107,7 +107,6 @@
     "pdfPagesSkipped": "仅附加了符合 4 张图像限制的扫描页；另外 {count} 页已被忽略。",
     "pdfPassword": "PDF 受密码保护。请附加无密码保护的副本。",
     "placeholderWithContext": "询问关于所附文本的问题…",
-    "profileSettings": "配置文件设置",
     "reasoning": "思考过程",
     "regenerate": "重新生成回答",
     "removeAttachment": "移除附件",
@@ -164,8 +163,7 @@
     "toolAllowAlways": "始终允许",
     "toolAllowAlwaysWriteDelete": "始终允许写入和删除",
     "toolAllowAlwaysDelete": "始终允许删除",
-    "searchInChat": "在聊天中搜索",
-    "profileMemory": "记忆：{mode}"
+    "searchInChat": "在聊天中搜索"
   },
   "chatTools": {
     "files": {
@@ -696,6 +694,7 @@
     "profileAbilities": "可用：{list}",
     "profileMemory": "记忆：{mode}",
     "openProfileSettings": "打开配置文件设置",
+    "openProfileMemory": "打开配置文件记忆",
     "openAskAiSettings": "打开“询问 AI”设置",
     "openDialogSettings": "打开对话设置",
     "openEditorSettings": "打开编辑器设置"
@@ -1428,6 +1427,7 @@
     "actionWebhookHeadersInfo": "值可以包含变量。对于令牌，例如 Authorization: Bearer …，请插入机密变量：其值保存在系统钥匙串中，只发送给使用它的 Webhook。",
     "actionWebhookHeaderUseSecretVariable": "此标头看起来是凭据。请将其值保存在机密变量中，以免留在设置里。",
     "profileMemoryCharacters": "{characters} / {limit} 个字符",
+    "profileMemoryUpdatedAt": "{time} 更改",
     "profileMemoryOverLimit": "超出上限",
     "profileMemoryNearLimit": "接近上限",
     "profileMemoryTooLong": "{file} 超出了 {limit} 个字符的上限。请缩短或压缩它。"
@@ -1917,12 +1917,14 @@
     "title": "更改日志",
     "hint": "记忆的每次更改及其时间，保留一年：每台设备每月一个文件。文件会在文本编辑器中打开。",
     "empty": "暂无更改",
-    "open": "在文本编辑器中打开",
     "delete": "删除日志",
     "deleteConfirm": "删除此配置文件的更改日志？记忆本身保持不变。",
     "recent": "最近的记忆更改",
     "recentEmpty": "记忆中还没有保存任何内容",
-    "openLatest": "打开日志",
+    "openJournal": "打开日志",
+    "openFile": "打开文件",
+    "filterByFile": "只显示此文件的更改",
+    "showAllFiles": "所有文件",
     "kind": {
       "add": "已添加",
       "replace": "已更新",

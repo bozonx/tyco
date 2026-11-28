@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   DEFAULT_USER_CONFIG,
   type AiProfile,
+  type ProfileMemoryJournalEntry,
   type ProfileMemoryTopic,
   type UserConfig,
 } from '@tyco/shared'
@@ -19,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   writeMemory: vi.fn(),
   deleteMemoryFile: vi.fn(),
   listMemoryJournal: vi.fn().mockResolvedValue([]),
+  listMemoryChanges: vi.fn().mockResolvedValue([]),
   openMemoryJournal: vi.fn(),
   deleteMemoryJournal: vi.fn(),
   runLlm: vi.fn(),
@@ -33,6 +35,7 @@ vi.mock('../../stores/ai-profiles', () => ({
     writeMemory: mocks.writeMemory,
     deleteMemoryFile: mocks.deleteMemoryFile,
     listMemoryJournal: mocks.listMemoryJournal,
+    listMemoryChanges: mocks.listMemoryChanges,
     openMemoryJournal: mocks.openMemoryJournal,
     deleteMemoryJournal: mocks.deleteMemoryJournal,
   }),
@@ -167,48 +170,148 @@ describe('SettingsProfileMemorySection', () => {
     expect(wrapper.text()).toContain('preferences.md — User style')
   })
 
-  it('lists the journal files and opens one in the text editor', async () => {
+  /**
+   * Buttons with their text, the files of the changes, a menu of its items; a
+   * click falls through to the button, as it does to the real one
+   */
+  const journalStubs = {
+    SettingsSection: { template: '<div><slot /></div>' },
+    FieldRow: { template: '<div><slot /></div>' },
+    FieldSelect: true,
+    InfoPopover: true,
+    StateMessage: true,
+    AppIcon: true,
+    SettingsEntityItem: {
+      props: ['title', 'description'],
+      template:
+        '<div class="entity-item">{{ title }}<slot name="actions" /></div>',
+    },
+    IconButton: true,
+    Button: { template: '<button class="text-btn"><slot /></button>' },
+    Badge: { template: '<button class="file-chip"><slot /></button>' },
+    DropdownMenu: {
+      props: ['items'],
+      template: `
+        <div class="journal-menu">
+          <button v-for="item in items" :key="item.label" class="journal-item" @click="item.action()">
+            {{ item.label }}
+          </button>
+        </div>
+      `,
+    },
+    BaseDialog: true,
+    ConfirmModal: true,
+  }
+
+  const change = (
+    patch: Partial<ProfileMemoryJournalEntry>
+  ): ProfileMemoryJournalEntry => ({
+    journalFile: '2026-11_desk.log',
+    timestampMs: Date.parse('2026-11-28T10:00:00Z'),
+    kind: 'add',
+    file: 'core.md',
+    added: [],
+    removed: [],
+    ...patch,
+  })
+
+  it('opens the only journal file in the text editor', async () => {
     mocks.listMemoryTopics.mockResolvedValueOnce([])
     mocks.listMemoryJournal.mockResolvedValueOnce([
       { file: '2026-11_desk.log', bytes: 2048, updatedAt: 1_700_000_000 },
     ])
     const wrapper = mount(SettingsProfileMemorySection, {
       props: { profile: baseProfile },
+      global: { stubs: journalStubs },
+    })
+
+    await vi.waitFor(() => {
+      expect(wrapper.text()).toContain('memoryJournal.openJournal')
+    })
+    const open = wrapper
+      .findAll('.text-btn')
+      .find((button) => button.text() === 'memoryJournal.openJournal')!
+    await open.trigger('click')
+    expect(mocks.openMemoryJournal).toHaveBeenCalledWith(
+      'test-profile',
+      '2026-11_desk.log'
+    )
+  })
+
+  it('names each journal file by its month and device in a menu', async () => {
+    mocks.listMemoryTopics.mockResolvedValueOnce([])
+    mocks.listMemoryJournal.mockResolvedValueOnce([
+      { file: '2026-11_desk.log', bytes: 10, updatedAt: 2 },
+      { file: '2026-10_laptop.log', bytes: 10, updatedAt: 1 },
+    ])
+    const wrapper = mount(SettingsProfileMemorySection, {
+      props: { profile: baseProfile },
+      global: { stubs: journalStubs },
+    })
+
+    await vi.waitFor(() => {
+      expect(wrapper.findAll('.journal-item')).toHaveLength(2)
+    })
+    expect(wrapper.find('.journal-item').text()).toBe('November 2026 · desk')
+    await wrapper.findAll('.journal-item')[1].trigger('click')
+    expect(mocks.openMemoryJournal).toHaveBeenCalledWith(
+      'test-profile',
+      '2026-10_laptop.log'
+    )
+  })
+
+  it('shows the latest changes and filters them by a file', async () => {
+    mocks.listMemoryTopics.mockResolvedValueOnce([])
+    mocks.listMemoryChanges.mockResolvedValueOnce([
+      change({ added: ['- Prefers tea'] }),
+      change({ file: 'tools.md', added: ['- Uses pnpm'], timestampMs: 1 }),
+    ])
+    const wrapper = mount(SettingsProfileMemorySection, {
+      props: { profile: baseProfile },
+      global: { stubs: journalStubs },
+    })
+
+    await vi.waitFor(() => {
+      expect(wrapper.text()).toContain('Uses pnpm')
+    })
+    expect(mocks.listMemoryChanges).toHaveBeenCalledWith('test-profile', 50)
+    expect(wrapper.text()).toContain('Prefers tea')
+
+    await wrapper.find('.file-chip').trigger('click')
+    expect(wrapper.text()).toContain('Prefers tea')
+    expect(wrapper.text()).not.toContain('Uses pnpm')
+
+    const showAll = wrapper
+      .findAll('.text-btn')
+      .find((button) => button.text() === 'memoryJournal.showAllFiles')!
+    await showAll.trigger('click')
+    expect(wrapper.text()).toContain('Uses pnpm')
+  })
+
+  it('opens the file another page asked for', async () => {
+    mocks.readMemory.mockResolvedValue('Core text')
+    mocks.listMemoryTopics.mockResolvedValueOnce([])
+    const wrapper = mount(SettingsProfileMemorySection, {
+      props: {
+        profile: baseProfile,
+        focus: { section: 'memory', file: 'core.md' },
+      },
       global: {
         stubs: {
-          SettingsSection: { template: '<div><slot /></div>' },
-          FieldRow: { template: '<div><slot /></div>' },
-          FieldSelect: true,
-          InfoPopover: true,
-          SettingsEntityItem: {
-            props: ['title', 'description'],
-            template: `
-              <div class="entity-item">
-                <span class="title">{{ title }}</span>
-                <slot name="actions" />
-              </div>
-            `,
-          },
-          IconButton: {
-            props: ['icon'],
+          ...journalStubs,
+          FullTextEditorDialog: {
+            props: ['open', 'title', 'modelValue'],
             template:
-              '<button class="icon-btn" :data-icon="icon" @click="$emit(\'click\')" />',
+              '<div v-if="open" class="full-editor">{{ title }}: {{ modelValue }}</div>',
           },
-          Button: true,
-          BaseDialog: true,
-          ConfirmModal: true,
         },
       },
     })
 
     await vi.waitFor(() => {
-      expect(wrapper.text()).toContain('2026-11_desk.log')
+      expect(wrapper.find('.full-editor').text()).toBe('core.md: Core text')
     })
-    await wrapper.find('[data-icon="mdi:open-in-new"]').trigger('click')
-    expect(mocks.openMemoryJournal).toHaveBeenCalledWith(
-      'test-profile',
-      '2026-11_desk.log'
-    )
+    expect(mocks.readMemory).toHaveBeenCalledWith('test-profile', 'core.md')
   })
 
   it('opens FullTextEditorDialog when edit button is clicked', async () => {

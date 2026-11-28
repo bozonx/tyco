@@ -1,5 +1,6 @@
 <template>
   <SettingsSection
+    ref="sectionRef"
     :title="t('settings.profileMemoryTitle')"
     :info="t('settings.profileMemoryHint')"
   >
@@ -93,6 +94,31 @@
 
         <div class="memory-topics-header">
           <span class="memory-topics-title">
+            {{ t('memoryJournal.recent') }}
+          </span>
+          <Button
+            v-if="changeFilter"
+            size="xs"
+            variant="ghost"
+            icon="mdi:filter-remove-outline"
+            @click="changeFilter = ''"
+          >
+            {{ t('memoryJournal.showAllFiles') }}
+          </Button>
+        </div>
+        <div class="memory-changes-box">
+          <MemoryChangeList
+            :changes="shownChanges"
+            :is-loading="isLoadingChanges"
+            :empty-text="t('memoryJournal.recentEmpty')"
+            :file-action-label="t('memoryJournal.filterByFile')"
+            :selected-file="changeFilter"
+            @select-file="toggleChangeFilter"
+          />
+        </div>
+
+        <div class="memory-topics-header">
+          <span class="memory-topics-title">
             {{ t('memoryJournal.title') }}
             <InfoPopover
               size="sm"
@@ -100,38 +126,38 @@
               :aria-label="t('memoryJournal.title')"
             />
           </span>
-          <Button
-            v-if="journalFiles.length > 0"
-            size="xs"
-            variant="ghost"
-            icon="mdi:trash-can-outline"
-            :loading="isClearingJournal"
-            @click="isJournalDeleteOpen = true"
-          >
-            {{ t('memoryJournal.delete') }}
-          </Button>
+          <div v-if="journalFiles.length > 0" class="topic-actions">
+            <Button
+              v-if="journalFiles.length === 1"
+              size="xs"
+              variant="ghost"
+              icon="mdi:open-in-new"
+              :title="journalFiles[0].file"
+              @click="journal.open(profile.id, journalFiles[0].file)"
+            >
+              {{ t('memoryJournal.openJournal') }}
+            </Button>
+            <DropdownMenu
+              v-else
+              size="xs"
+              icon="mdi:open-in-new"
+              align="right"
+              :label="t('memoryJournal.openJournal')"
+              :items="journalMenuItems"
+            />
+            <Button
+              size="xs"
+              variant="ghost"
+              icon="mdi:trash-can-outline"
+              :loading="isClearingJournal"
+              @click="isJournalDeleteOpen = true"
+            >
+              {{ t('memoryJournal.delete') }}
+            </Button>
+          </div>
         </div>
-
         <div v-if="journalFiles.length === 0" class="memory-empty">
           {{ t('memoryJournal.empty') }}
-        </div>
-        <div v-else class="memory-topics-list">
-          <SettingsEntityItem
-            v-for="journalFile in journalFiles"
-            :key="journalFile.file"
-            :title="journalFile.file"
-            :description="journalFileDescription(journalFile)"
-          >
-            <template #actions>
-              <IconButton
-                size="sm"
-                icon="mdi:open-in-new"
-                :label="t('memoryJournal.open')"
-                :title="t('memoryJournal.open')"
-                @click="journal.open(profile.id, journalFile.file)"
-              />
-            </template>
-          </SettingsEntityItem>
         </div>
       </div>
     </div>
@@ -255,14 +281,21 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onScopeDispose, ref, watch } from 'vue'
+import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
 
 import { useI18n } from '../../composables/use-i18n'
 import useToast from '../../composables/use-toast'
 import { compactMemoryContent } from '../../lib/ai-profiles/memory-compaction'
 import { createMemoryCompactionModel } from '../../lib/ai-profiles/memory-compaction-model'
 import { createMemoryEditorModel } from '../../lib/ai-profiles/memory-editor-model'
-import { createMemoryJournalModel } from '../../lib/ai-profiles/memory-journal-model'
+import {
+  SETTINGS_MEMORY_CHANGE_COUNT,
+  SETTINGS_MEMORY_CHANGE_LOAD_COUNT,
+  createMemoryJournalModel,
+  filterMemoryChanges,
+  formatMemoryChangeTime,
+  journalFileLabel,
+} from '../../lib/ai-profiles/memory-journal-model'
 import { createMemoryTopicsModel } from '../../lib/ai-profiles/memory-topics-model'
 import {
   chatModelOptions,
@@ -275,6 +308,7 @@ import {
 } from '../../lib/chat/chat-profile-memory'
 import { isIpcErrorCode } from '../../lib/ipc/ipc-model'
 import { normalizeLlmConfig } from '../../lib/llm/llm-config'
+import type { ConfigFocus } from '../../lib/navigation/navigation'
 import { useAiProfilesStore } from '../../stores/ai-profiles'
 import { useDesktopStore } from '../../stores/desktop'
 import { useLlmStore } from '../../stores/llm'
@@ -286,6 +320,7 @@ import Button from '../common/Button.vue'
 import ConfirmModal from '../common/ConfirmModal.vue'
 import CopyButton from '../common/CopyButton.vue'
 import Diff from '../common/Diff.vue'
+import DropdownMenu, { type DropdownMenuItem } from '../common/DropdownMenu.vue'
 import FieldRow from '../common/FieldRow.vue'
 import FieldSelect from '../common/FieldSelect.vue'
 import FullTextEditorDialog from '../common/FullTextEditorDialog.vue'
@@ -293,17 +328,21 @@ import IconButton from '../common/IconButton.vue'
 import InfoPopover from '../common/InfoPopover.vue'
 import InlineNotice from '../common/InlineNotice.vue'
 import StateMessage from '../common/StateMessage.vue'
+import MemoryChangeList from '../memory/MemoryChangeList.vue'
 import SettingsEntityItem from './SettingsEntityItem.vue'
 import SettingsSection from './SettingsSection.vue'
 import {
   type AiProfile,
-  type ProfileMemoryJournalFile,
   type ProfileMemoryMode,
   type ProfileMemoryTopic,
   llmSecretId,
 } from '@tyco/shared'
 
-const props = defineProps<{ profile: AiProfile }>()
+const props = defineProps<{
+  profile: AiProfile
+  /** Brings the section into view, with a file open in the editor if given */
+  focus?: ConfigFocus
+}>()
 
 const emit = defineEmits<{
   (e: 'update:memoryMode', mode: ProfileMemoryMode): void
@@ -335,6 +374,10 @@ const topicsModel = createMemoryTopicsModel({
   onDeleted: (file) => {
     if (editingFile.value === file) editor.closeEditor()
     void journal.loadFiles(props.profile.id)
+    void journal.loadChanges(
+      props.profile.id,
+      SETTINGS_MEMORY_CHANGE_LOAD_COUNT
+    )
   },
 })
 const { topics, isLoading, isDeleting } = topicsModel
@@ -345,10 +388,40 @@ const journal = createMemoryJournalModel({
   clear: (id) => aiProfilesStore.deleteMemoryJournal(id),
   reportError: toastError,
 })
-const { files: journalFiles, isClearing: isClearingJournal } = journal
+const {
+  files: journalFiles,
+  changes,
+  isLoading: isLoadingChanges,
+  isClearing: isClearingJournal,
+} = journal
 const isJournalDeleteOpen = ref(false)
 
-/** Lists the memory files and the journal, which every change of them grows */
+/** The memory file the latest changes are filtered by; empty for all */
+const changeFilter = ref('')
+const shownChanges = computed(() =>
+  filterMemoryChanges(
+    changes.value,
+    changeFilter.value,
+    SETTINGS_MEMORY_CHANGE_COUNT
+  )
+)
+function toggleChangeFilter(file: string) {
+  changeFilter.value = changeFilter.value === file ? '' : file
+}
+
+/** Each journal file is a month of one device */
+const journalMenuItems = computed<DropdownMenuItem[]>(() =>
+  journalFiles.value.map((file) => ({
+    label: journalFileLabel(file.file, locale.value),
+    icon: 'mdi:file-document-outline',
+    action: () => journal.open(props.profile.id, file.file),
+  }))
+)
+
+/**
+ * Lists the memory files, the latest changes and the journal, which every
+ * change of them grows
+ */
 function loadTopics() {
   if (props.profile.memoryMode === 'off') {
     topicsModel.reset()
@@ -356,17 +429,8 @@ function loadTopics() {
     return Promise.resolve()
   }
   void journal.loadFiles(props.profile.id)
+  void journal.loadChanges(props.profile.id, SETTINGS_MEMORY_CHANGE_LOAD_COUNT)
   return topicsModel.loadTopics(props.profile.id)
-}
-
-function journalFileDescription(file: ProfileMemoryJournalFile) {
-  const size = formatMemoryTopicSize(file.bytes, locale.value)
-  if (!file.updatedAt) return size
-  const updated = new Intl.DateTimeFormat(locale.value, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(new Date(file.updatedAt * 1000))
-  return `${size} · ${updated}`
 }
 
 async function handleDeleteJournal() {
@@ -388,7 +452,11 @@ function topicDescription(topic: ProfileMemoryTopic) {
     characters: format.format(topic.characters),
     limit: format.format(memoryLimitCharacters(topic.file)),
   })
-  return `${size} · ${characters}`
+  if (!topic.updatedAt) return `${size} · ${characters}`
+  const updated = t('settings.profileMemoryUpdatedAt', {
+    time: formatMemoryChangeTime(topic.updatedAt * 1000, locale.value),
+  })
+  return `${size} · ${characters} · ${updated}`
 }
 
 /**
@@ -493,8 +561,24 @@ watch(
     fileToDelete.value = ''
     fileToCompact.value = ''
     isJournalDeleteOpen.value = false
+    changeFilter.value = ''
     void loadTopics()
   }
+)
+
+const sectionRef = ref<{ $el?: Element } | null>(null)
+// another page may open the memory, a file of it too, e.g. a profile tab
+watch(
+  () => props.focus,
+  (focus) => {
+    if (!focus) return
+    void nextTick(() =>
+      sectionRef.value?.$el?.scrollIntoView?.({ block: 'start' })
+    )
+    if (focus.file && props.profile.memoryMode !== 'off')
+      void openEditor(focus.file)
+  },
+  { immediate: true }
 )
 onScopeDispose(() => {
   editor.dispose()
@@ -579,6 +663,15 @@ async function handleDeleteFile() {
   display: flex;
   align-items: center;
   gap: var(--space-xs);
+}
+
+.memory-changes-box {
+  max-height: 24rem;
+  padding: var(--space-sm) var(--space-md);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--app-border-subtle);
+  border-radius: var(--radius-md);
 }
 
 .memory-empty {

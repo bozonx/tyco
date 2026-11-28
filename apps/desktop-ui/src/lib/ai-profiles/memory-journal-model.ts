@@ -5,8 +5,15 @@ import type {
   ProfileMemoryJournalFile,
 } from '@tyco/shared'
 
-/** How many of the latest memory changes a profile chat shows */
+/** How many of the latest memory changes a profile tab shows */
 export const RECENT_MEMORY_CHANGE_COUNT = 5
+/** How many of the latest memory changes the profile settings show */
+export const SETTINGS_MEMORY_CHANGE_COUNT = 20
+/**
+ * How many changes the profile settings read: as many as the backend returns,
+ * so that a filter by file still finds some
+ */
+export const SETTINGS_MEMORY_CHANGE_LOAD_COUNT = 50
 
 export const MEMORY_CHANGE_ICONS: Record<ProfileMemoryChangeKind, string> = {
   add: 'mdi:plus',
@@ -65,6 +72,52 @@ export function summarizeMemoryChange(entry: ProfileMemoryJournalEntry): {
   }
 }
 
+/** The first `limit` changes of one memory file; of all files without one */
+export function filterMemoryChanges(
+  changes: readonly ProfileMemoryJournalEntry[],
+  file: string,
+  limit = changes.length
+): ProfileMemoryJournalEntry[] {
+  const shown = file
+    ? changes.filter((change) => change.file === file)
+    : changes
+  return shown.slice(0, limit)
+}
+
+const JOURNAL_FILE_NAME = /^(\d{4})-(\d{2})_(.+)\.log$/
+
+/**
+ * What a journal file holds, from its name `<YYYY-MM>_<device>.log`: the month
+ * and the device, e.g. "November 2026 · laptop"
+ */
+export function journalFileLabel(file: string, locale: string): string {
+  const match = JOURNAL_FILE_NAME.exec(file)
+  if (!match) return file
+  const [, year, month, device] = match
+  const date = new Date(Number(year), Number(month) - 1, 1)
+  const monthLabel = new Intl.DateTimeFormat(locale, {
+    month: 'long',
+    year: 'numeric',
+  }).format(date)
+  return `${monthLabel} · ${device}`
+}
+
+/** The time of a change: the time alone today, the date too before */
+export function formatMemoryChangeTime(
+  timestampMs: number,
+  locale: string,
+  now = new Date()
+): string {
+  const date = new Date(timestampMs)
+  const isToday = date.toDateString() === now.toDateString()
+  return new Intl.DateTimeFormat(
+    locale,
+    isToday
+      ? { timeStyle: 'short' }
+      : { dateStyle: 'short', timeStyle: 'short' }
+  ).format(date)
+}
+
 export interface MemoryJournalDependencies {
   listFiles: (profileId: string) => Promise<ProfileMemoryJournalFile[]>
   listChanges: (
@@ -78,46 +131,57 @@ export interface MemoryJournalDependencies {
 
 /**
  * The change journal of a profile's memory: its files, for the settings, and
- * its latest changes, for the chat. A load for an earlier profile never
- * overwrites a later one.
+ * its latest changes, for the profile tab and the settings. A load for an
+ * earlier profile never overwrites a later one.
  */
 export function createMemoryJournalModel(deps: MemoryJournalDependencies) {
   const files = ref<ProfileMemoryJournalFile[]>([])
   const changes = ref<ProfileMemoryJournalEntry[]>([])
+  /** Whether the latest changes are being read */
   const isLoading = ref(false)
   const isClearing = ref(false)
-  let revision = 0
+  // the files and the changes load apart: a load of one never drops the other
+  const revisions = { files: 0, changes: 0 }
   let isDisposed = false
 
   function reset() {
-    revision += 1
+    revisions.files += 1
+    revisions.changes += 1
     files.value = []
     changes.value = []
     isLoading.value = false
   }
 
-  async function load<T>(request: () => Promise<T>, apply: (value: T) => void) {
+  async function load<T>(
+    kind: keyof typeof revisions,
+    request: () => Promise<T>,
+    apply: (value: T) => void
+  ) {
     if (isDisposed) return
-    const current = ++revision
-    isLoading.value = true
+    const current = ++revisions[kind]
+    const isCurrent = () => !isDisposed && current === revisions[kind]
+    if (kind === 'changes') isLoading.value = true
     try {
       const value = await request()
-      if (!isDisposed && current === revision) apply(value)
+      if (isCurrent()) apply(value)
     } catch (error) {
-      if (!isDisposed && current === revision) deps.reportError(error)
+      if (isCurrent()) deps.reportError(error)
     } finally {
-      if (current === revision) isLoading.value = false
+      if (kind === 'changes' && current === revisions[kind])
+        isLoading.value = false
     }
   }
 
   const loadFiles = (profileId: string) =>
     load(
+      'files',
       () => deps.listFiles(profileId),
       (value) => (files.value = value)
     )
 
   const loadChanges = (profileId: string, limit = RECENT_MEMORY_CHANGE_COUNT) =>
     load(
+      'changes',
       () => deps.listChanges(profileId, limit),
       (value) => (changes.value = value)
     )
@@ -129,12 +193,6 @@ export function createMemoryJournalModel(deps: MemoryJournalDependencies) {
     } catch (error) {
       if (!isDisposed) deps.reportError(error)
     }
-  }
-
-  /** Opens the journal file of the latest change */
-  async function openLatest(profileId: string) {
-    const file = changes.value[0]?.journalFile ?? files.value[0]?.file
-    if (file) await open(profileId, file)
   }
 
   /** Deletes the journal, then lists its files again */
@@ -168,7 +226,6 @@ export function createMemoryJournalModel(deps: MemoryJournalDependencies) {
     loadFiles,
     loadChanges,
     open,
-    openLatest,
     clear,
     dispose,
   }

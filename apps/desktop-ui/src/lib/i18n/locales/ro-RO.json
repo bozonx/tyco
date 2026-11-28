@@ -107,7 +107,6 @@
     "pdfPagesSkipped": "sunt atașate doar paginile scanate care încap în limita de 4 imagini; alte {count} sunt omise.",
     "pdfPassword": "PDF-ul este protejat cu parolă. Atașați o copie fără parolă.",
     "placeholderWithContext": "Întrebați despre textul atașat…",
-    "profileSettings": "Setările profilului",
     "reasoning": "Raționament",
     "regenerate": "Regenerează răspunsul",
     "removeAttachment": "Elimină atașamentul",
@@ -164,8 +163,7 @@
     "toolAllowAlways": "Permite întotdeauna",
     "toolAllowAlwaysWriteDelete": "Permite întotdeauna scrierea și ștergerea",
     "toolAllowAlwaysDelete": "Permite mereu ștergerea",
-    "searchInChat": "Căutare în chat",
-    "profileMemory": "Memorie: {mode}"
+    "searchInChat": "Căutare în chat"
   },
   "chatTools": {
     "files": {
@@ -696,6 +694,7 @@
     "profileAbilities": "Disponibil: {list}",
     "profileMemory": "Memorie: {mode}",
     "openProfileSettings": "Deschide setările profilului",
+    "openProfileMemory": "Deschide memoria profilului",
     "openAskAiSettings": "Deschide setările „Întreabă AI”",
     "openDialogSettings": "Deschide setările dialogului",
     "openEditorSettings": "Deschide setările editorului"
@@ -1428,6 +1427,7 @@
     "actionWebhookHeadersInfo": "Valorile pot conține variabile. Pentru tokenuri, de ex. Authorization: Bearer …, inserați o variabilă secretă: valoarea ei rămâne în portcheiul sistemului și merge doar la webhook-urile care o folosesc.",
     "actionWebhookHeaderUseSecretVariable": "Acest antet pare să conțină date de autentificare. Păstrați valoarea într-o variabilă secretă ca să nu rămână în setări.",
     "profileMemoryCharacters": "{characters} din {limit} caractere",
+    "profileMemoryUpdatedAt": "modificat {time}",
     "profileMemoryOverLimit": "Peste limită",
     "profileMemoryNearLimit": "Aproape de limită",
     "profileMemoryTooLong": "{file} depășește limita de {limit} caractere. Scurtează-l sau compactează-l."
@@ -1921,12 +1921,14 @@
     "title": "Jurnal de modificări",
     "hint": "Fiecare modificare a memoriei cu ora ei, păstrată un an: un fișier pe dispozitiv și lună. Un fișier se deschide în editorul de text.",
     "empty": "Încă nu există modificări",
-    "open": "Deschide în editorul de text",
     "delete": "Șterge jurnalul",
     "deleteConfirm": "Ștergi jurnalul de modificări al acestui profil? Memoria rămâne așa cum este.",
     "recent": "Modificări recente ale memoriei",
     "recentEmpty": "Nimic nu a fost salvat încă în memorie",
-    "openLatest": "Deschide jurnalul",
+    "openJournal": "Deschide jurnalul",
+    "openFile": "Deschide fișierul",
+    "filterByFile": "Arată doar modificările acestui fișier",
+    "showAllFiles": "Toate fișierele",
     "kind": {
       "add": "Adăugat",
       "replace": "Actualizat",

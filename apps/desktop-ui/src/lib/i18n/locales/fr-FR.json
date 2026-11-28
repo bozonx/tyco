@@ -107,7 +107,6 @@
     "pdfPagesSkipped": "seules les pages numérisées qui tiennent dans la limite de 4 images sont jointes ; {count} autres sont omises.",
     "pdfPassword": "Le PDF est protégé par un mot de passe. Joignez une copie sans mot de passe.",
     "placeholderWithContext": "Posez une question sur le texte joint…",
-    "profileSettings": "Paramètres du profil",
     "reasoning": "Raisonnement",
     "regenerate": "Régénérer la réponse",
     "removeAttachment": "Retirer la pièce jointe",
@@ -164,8 +163,7 @@
     "toolAllowAlways": "Toujours autoriser",
     "toolAllowAlwaysWriteDelete": "Toujours autoriser l'écriture et la suppression",
     "toolAllowAlwaysDelete": "Toujours autoriser la suppression",
-    "searchInChat": "Rechercher dans le chat",
-    "profileMemory": "Mémoire : {mode}"
+    "searchInChat": "Rechercher dans le chat"
   },
   "chatTools": {
     "files": {
@@ -696,6 +694,7 @@
     "profileAbilities": "Accès : {list}",
     "profileMemory": "Mémoire : {mode}",
     "openProfileSettings": "Ouvrir les paramètres du profil",
+    "openProfileMemory": "Ouvrir la mémoire du profil",
     "openAskAiSettings": "Ouvrir les paramètres de « Demander à l’IA »",
     "openDialogSettings": "Ouvrir les paramètres du dialogue",
     "openEditorSettings": "Ouvrir les paramètres de l’éditeur"
@@ -1428,6 +1427,7 @@
     "actionWebhookHeadersInfo": "Les valeurs peuvent contenir des variables. Pour les jetons, par ex. Authorization: Bearer …, insérez une variable secrète : sa valeur reste dans le trousseau du système et n’est envoyée qu’aux webhooks qui l’utilisent.",
     "actionWebhookHeaderUseSecretVariable": "Cet en-tête semble contenir des identifiants. Gardez sa valeur dans une variable secrète pour qu’elle ne reste pas dans les paramètres.",
     "profileMemoryCharacters": "{characters} sur {limit} caractères",
+    "profileMemoryUpdatedAt": "modifié {time}",
     "profileMemoryOverLimit": "Limite dépassée",
     "profileMemoryNearLimit": "Proche de la limite",
     "profileMemoryTooLong": "{file} dépasse sa limite de {limit} caractères. Raccourcissez-le ou condensez-le."
@@ -1921,12 +1921,14 @@
     "title": "Journal des modifications",
     "hint": "Chaque modification de la mémoire avec son heure, conservée un an : un fichier par appareil et par mois. Un fichier s'ouvre dans votre éditeur de texte.",
     "empty": "Aucune modification pour l'instant",
-    "open": "Ouvrir dans l'éditeur de texte",
     "delete": "Supprimer le journal",
     "deleteConfirm": "Supprimer le journal des modifications de ce profil ? La mémoire elle-même reste telle quelle.",
     "recent": "Modifications récentes de la mémoire",
     "recentEmpty": "Rien n'a encore été enregistré en mémoire",
-    "openLatest": "Ouvrir le journal",
+    "openJournal": "Ouvrir le journal",
+    "openFile": "Ouvrir le fichier",
+    "filterByFile": "N’afficher que les modifications de ce fichier",
+    "showAllFiles": "Tous les fichiers",
     "kind": {
       "add": "Ajouté",
       "replace": "Mis à jour",

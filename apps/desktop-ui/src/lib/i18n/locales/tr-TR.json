@@ -107,7 +107,6 @@
     "pdfPagesSkipped": "yalnızca 4 görsel sınırına sığan taranmış sayfalar eklendi; {count} sayfa daha dışarıda kaldı.",
     "pdfPassword": "PDF parola korumalı. Parolasız bir kopya ekleyin.",
     "placeholderWithContext": "Eklenen metin hakkında sorun…",
-    "profileSettings": "Profil ayarları",
     "reasoning": "Akıl yürütme",
     "regenerate": "Yanıtı yeniden oluştur",
     "removeAttachment": "Eki kaldır",
@@ -164,8 +163,7 @@
     "toolAllowAlways": "Her zaman izin ver",
     "toolAllowAlwaysWriteDelete": "Yazma ve silmeye her zaman izin ver",
     "toolAllowAlwaysDelete": "Silmeye her zaman izin ver",
-    "searchInChat": "Sohbette ara",
-    "profileMemory": "Bellek: {mode}"
+    "searchInChat": "Sohbette ara"
   },
   "chatTools": {
     "files": {
@@ -696,6 +694,7 @@
     "profileAbilities": "Kullanılabilir: {list}",
     "profileMemory": "Bellek: {mode}",
     "openProfileSettings": "Profil ayarlarını aç",
+    "openProfileMemory": "Profil belleğini aç",
     "openAskAiSettings": "“Yapay Zekâya Sor” ayarlarını aç",
     "openDialogSettings": "Diyalog ayarlarını aç",
     "openEditorSettings": "Düzenleyici ayarlarını aç"
@@ -1428,6 +1427,7 @@
     "actionWebhookHeadersInfo": "Değerler değişken içerebilir. Belirteçler için, ör. Authorization: Bearer …, gizli bir değişken ekleyin: değeri sistem anahtarlığında kalır ve yalnızca onu kullanan webhook'lara gönderilir.",
     "actionWebhookHeaderUseSecretVariable": "Bu başlık kimlik bilgisi gibi görünüyor. Ayarlarda kalmaması için değerini gizli bir değişkende tutun.",
     "profileMemoryCharacters": "{characters} / {limit} karakter",
+    "profileMemoryUpdatedAt": "{time} değiştirildi",
     "profileMemoryOverLimit": "Sınır aşıldı",
     "profileMemoryNearLimit": "Sınıra yakın",
     "profileMemoryTooLong": "{file}, {limit} karakterlik sınırından uzun. Kısaltın veya sıkıştırın."
@@ -1917,12 +1917,14 @@
     "title": "Değişiklik günlüğü",
     "hint": "Belleğin her değişikliği zamanıyla birlikte, bir yıl saklanır: cihaz ve ay başına bir dosya. Dosya metin düzenleyicinizde açılır.",
     "empty": "Henüz değişiklik yok",
-    "open": "Metin düzenleyicide aç",
     "delete": "Günlüğü sil",
     "deleteConfirm": "Bu profilin değişiklik günlüğü silinsin mi? Belleğin kendisi olduğu gibi kalır.",
     "recent": "Son bellek değişiklikleri",
     "recentEmpty": "Belleğe henüz hiçbir şey kaydedilmedi",
-    "openLatest": "Günlüğü aç",
+    "openJournal": "Günlüğü aç",
+    "openFile": "Dosyayı aç",
+    "filterByFile": "Yalnızca bu dosyanın değişikliklerini göster",
+    "showAllFiles": "Tüm dosyalar",
     "kind": {
       "add": "Eklendi",
       "replace": "Güncellendi",

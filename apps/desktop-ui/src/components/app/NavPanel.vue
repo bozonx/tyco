@@ -9,7 +9,7 @@
         'has-hidden-end': hasHiddenTabs.end,
       }"
       @wheel.passive="handleTabsWheel"
-      @scroll.passive="updateHiddenTabs"
+      @scroll.passive="onTabsScroll"
     >
       <button
         type="button"
@@ -72,8 +72,10 @@
           'is-dragged': draggedIndex === index,
         }"
         :style="tabShiftStyle(index)"
-        :title="isSorting ? undefined : profileSummary.tooltip(profile)"
-        @pointerdown="startDrag(index, $event)"
+        :aria-description="profileSummary.tooltip(profile)"
+        @pointerenter="enterProfileTab(profile.id, $event)"
+        @pointerleave="profileCard.leave()"
+        @pointerdown="onProfileTabPointerdown(index, $event)"
         @click="openProfileChat(profile.id)"
         @contextmenu.prevent="openTabMenu($event, `ai-profile:${profile.id}`)"
       >
@@ -121,9 +123,19 @@
       v-if="tabMenu"
       :x="tabMenu.x"
       :y="tabMenu.y"
-      :label="tabMenu.label"
-      @select="openTabSettings"
+      :items="tabMenu.items"
+      @select="selectTabMenuItem"
       @close="tabMenu = null"
+    />
+    <ProfileTabCard
+      v-if="cardProfile && profileCard.target.value"
+      :key="cardProfile.id"
+      :profile="cardProfile"
+      :anchor="profileCard.target.value.anchor"
+      @enter="profileCard.keep()"
+      @leave="profileCard.leave()"
+      @close="profileCard.close()"
+      @open-memory="openProfileMemory(cardProfile.id, $event)"
     />
   </header>
 </template>
@@ -140,6 +152,7 @@ import {
 } from 'vue'
 
 import { useEditorNavigation } from '../../composables/use-editor-navigation'
+import { useHoverCard } from '../../composables/use-hover-card'
 import { useI18n } from '../../composables/use-i18n'
 import { useProfileSummary } from '../../composables/use-profile-summary'
 import { useSortableList } from '../../composables/use-sortable-list'
@@ -157,8 +170,9 @@ import { useQuietRunStore } from '../../stores/quiet-run'
 import AppIcon from '../common/AppIcon.vue'
 import Button from '../common/Button.vue'
 import IconButton from '../common/IconButton.vue'
+import ProfileTabCard from './ProfileTabCard.vue'
 import QuietRunChip from './QuietRunChip.vue'
-import TabContextMenu from './TabContextMenu.vue'
+import TabContextMenu, { type TabMenuItem } from './TabContextMenu.vue'
 
 const editorNavigation = useEditorNavigation()
 const chatStore = useChatStore()
@@ -194,6 +208,30 @@ const { draggedIndex, isSorting, startDrag, itemOffset } = useSortableList(
     }),
   { axis: 'x', getItemKeys: () => profiles.value.map(({ id }) => id) }
 )
+// the card of the profile tab the pointer rests on
+const profileCard = useHoverCard<string>()
+const cardProfile = computed(() => {
+  const key = profileCard.target.value?.key
+  return key ? profiles.value.find((profile) => profile.id === key) : undefined
+})
+function enterProfileTab(profileId: string, event: PointerEvent) {
+  if (event.pointerType !== 'mouse' || isSorting.value || tabMenu.value) return
+  profileCard.enter(profileId, event.currentTarget as HTMLElement)
+}
+function onProfileTabPointerdown(index: number, event: PointerEvent) {
+  profileCard.close()
+  startDrag(index, event)
+}
+watch(isSorting, (sorting) => {
+  if (sorting) profileCard.close()
+})
+
+function openProfileMemory(profileId: string, file?: string) {
+  profileCard.close()
+  menuModalsStore.closeAll()
+  void appNavigation.goToProfileMemory(profileId, file)
+}
+
 function tabShiftStyle(index: number) {
   const offset = itemOffset(index)
   return offset ? { transform: `translateX(${offset}px)` } : undefined
@@ -205,24 +243,39 @@ const TAB_SETTINGS_LABELS: Record<string, string> = {
   dialog: 'nav.openDialogSettings',
   chat: 'nav.openAskAiSettings',
 }
+const PROFILE_TAB_PREFIX = 'ai-profile:'
 const tabMenu = ref<{
   x: number
   y: number
-  label: string
+  items: TabMenuItem[]
   settingsTab: string
 } | null>(null)
 function openTabMenu(event: MouseEvent, settingsTab: string) {
-  tabMenu.value = {
-    x: event.clientX,
-    y: event.clientY,
-    label: t(TAB_SETTINGS_LABELS[settingsTab] ?? 'nav.openProfileSettings'),
-    settingsTab,
-  }
+  profileCard.close()
+  const items: TabMenuItem[] = [
+    {
+      id: 'settings',
+      label: t(TAB_SETTINGS_LABELS[settingsTab] ?? 'nav.openProfileSettings'),
+      icon: 'mdi:cog-outline',
+    },
+  ]
+  if (settingsTab.startsWith(PROFILE_TAB_PREFIX))
+    items.push({
+      id: 'memory',
+      label: t('nav.openProfileMemory'),
+      icon: 'mdi:brain',
+    })
+  tabMenu.value = { x: event.clientX, y: event.clientY, items, settingsTab }
 }
-function openTabSettings() {
+function selectTabMenuItem(id: string) {
   if (!tabMenu.value) return
+  const { settingsTab } = tabMenu.value
+  if (id === 'memory') {
+    openProfileMemory(settingsTab.slice(PROFILE_TAB_PREFIX.length))
+    return
+  }
   menuModalsStore.closeAll()
-  void appNavigation.goToConfig(tabMenu.value.settingsTab)
+  void appNavigation.goToConfig(settingsTab)
 }
 /** Which edges of the navigation tabs hide tabs behind them */
 const hasHiddenTabs = reactive({ start: false, end: false })
@@ -276,6 +329,12 @@ function isProfileActive(profileId: string) {
   )
 }
 
+function onTabsScroll() {
+  // the card would point at a tab that moved away
+  profileCard.close()
+  updateHiddenTabs()
+}
+
 function handleTabsWheel(event: WheelEvent) {
   if (!tabsRef.value) return
   if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
@@ -297,6 +356,7 @@ function openChat() {
 
 /** A profile chat comes back as it was left, or on its last chat */
 function openProfileChat(profileId: string) {
+  profileCard.close()
   menuModalsStore.closeAll()
   void useProfileChatStore(profileId).openLastOrNewChat()
 }
