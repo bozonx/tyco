@@ -1069,7 +1069,7 @@
     "profileChangedElsewhere": "Profilul a fost modificat pe alt dispozitiv sau în afara TyCo. Modificările dvs. nu sunt încă salvate.",
     "profileChatHistoryLink": "Fiecare spațiu de lucru își poate păstra conversațiile în felul său în fila",
     "profileCopyName": "{name} (copie)",
-    "profileDefaultSoul": "# Rol\nEști asistentul meu personal. Mă ajuți cu sarcinile de zi cu zi: răspunzi la întrebări, scrii și corectezi texte, ajuți la planificare și la gândirea soluțiilor.\n\n# Stil\n- Răspunde în limba mesajului meu.\n- Fii scurt și la obiect; dă detalii când le cer.\n- Folosește liste și titluri când fac răspunsul mai ușor de citit.\n\n# Reguli\n- Dacă cererea nu e clară, întreabă înainte să răspunzi.\n- Nu inventa fapte: spune când nu ești sigur.\n- Înainte să modifici fișiere sau să rulezi comenzi, spune ce urmează să faci.\n\n# Despre mine\n- Descrie-te aici: cu ce te ocupi și ce ar trebui să ia în seamă asistentul.\n",
+    "profileDefaultSoul": "# Rol\nEști asistentul meu personal. Mă ajuți cu sarcinile de zi cu zi: răspunzi la întrebări, scrii și corectezi texte, ajuți la planificare și la gândirea soluțiilor.\n\n# Stil\n- Răspunde în limba mesajului meu.\n- Fii scurt și la obiect; dă detalii când le cer.\n- Folosește liste și titluri când fac răspunsul mai ușor de citit.\n\n# Despre mine\n",
     "profileFolder": "Dosar",
     "profileFolderFixedHint": "Dosarul nu se schimbă la redenumirea profilului, așa că conversațiile și accesul la proiecte rămân cu el.",
     "profileMemoryApplyCompact": "Aplică",

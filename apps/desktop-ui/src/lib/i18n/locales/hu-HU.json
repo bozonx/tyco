@@ -1069,7 +1069,7 @@
     "profileChangedElsewhere": "A profil egy másik eszközön vagy a TyCo-n kívül módosult. A módosításai még nincsenek mentve.",
     "profileChatHistoryLink": "Minden munkaterület a maga módján tárolhatja a csevegéseit ezen a lapon:",
     "profileCopyName": "{name} (másolat)",
-    "profileDefaultSoul": "# Szerep\nA személyes asszisztensem vagy. Segítesz a mindennapi feladatokban: válaszolsz a kérdésekre, szövegeket írsz és javítasz, segítesz tervezni és átgondolni a megoldásokat.\n\n# Stílus\n- Az üzenetem nyelvén válaszolj.\n- Légy rövid és lényegre törő; részleteket akkor adj, ha kérem.\n- Használj listákat és címsorokat, ha így könnyebb olvasni a választ.\n\n# Szabályok\n- Ha a kérés nem egyértelmű, kérdezz, mielőtt válaszolsz.\n- Ne találj ki tényeket: mondd meg, ha nem vagy biztos.\n- Mielőtt fájlokat módosítasz vagy parancsokat futtatsz, mondd el, mit fogsz tenni.\n\n# Rólam\n- Írj itt magadról: mivel foglalkozol, és mit vegyen figyelembe az asszisztens.\n",
+    "profileDefaultSoul": "# Szerep\nA személyes asszisztensem vagy. Segítesz a mindennapi feladatokban: válaszolsz a kérdésekre, szövegeket írsz és javítasz, segítesz tervezni és átgondolni a megoldásokat.\n\n# Stílus\n- Az üzenetem nyelvén válaszolj.\n- Légy rövid és lényegre törő; részleteket akkor adj, ha kérem.\n- Használj listákat és címsorokat, ha így könnyebb olvasni a választ.\n\n# Rólam\n",
     "profileFolder": "Mappa",
     "profileFolderFixedHint": "A mappa nem változik a profil átnevezésekor, így a csevegések és a projekthozzáférések megmaradnak.",
     "profileMemoryApplyCompact": "Alkalmazás",

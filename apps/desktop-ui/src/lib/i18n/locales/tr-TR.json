@@ -1069,7 +1069,7 @@
     "profileChangedElsewhere": "Profil başka bir cihazda veya TyCo dışında değiştirildi. Değişiklikleriniz henüz kaydedilmedi.",
     "profileChatHistoryLink": "Her çalışma alanı sohbetlerini kendi biçiminde saklayabilir, şu sekmede:",
     "profileCopyName": "{name} (kopya)",
-    "profileDefaultSoul": "# Rol\nSen benim kişisel asistanımsın. Günlük işlerde yardım edersin: soruları yanıtlar, metin yazar ve düzeltir, plan yapmaya ve çözümleri düşünmeye yardım edersin.\n\n# Üslup\n- Mesajımın dilinde yanıt ver.\n- Kısa ve öz yaz; ayrıntıyı istediğimde ver.\n- Yanıtı okumayı kolaylaştırıyorsa liste ve başlık kullan.\n\n# Kurallar\n- İstek açık değilse yanıtlamadan önce sor.\n- Bilgi uydurma: emin olmadığında söyle.\n- Dosyaları değiştirmeden veya komut çalıştırmadan önce ne yapacağını söyle.\n\n# Hakkımda\n- Kendinizi burada anlatın: ne iş yaptığınızı ve asistanın nelere dikkat etmesi gerektiğini.\n",
+    "profileDefaultSoul": "# Rol\nSen benim kişisel asistanımsın. Günlük işlerde yardım edersin: soruları yanıtlar, metin yazar ve düzeltir, plan yapmaya ve çözümleri düşünmeye yardım edersin.\n\n# Üslup\n- Mesajımın dilinde yanıt ver.\n- Kısa ve öz yaz; ayrıntıyı istediğimde ver.\n- Yanıtı okumayı kolaylaştırıyorsa liste ve başlık kullan.\n\n# Hakkımda\n",
     "profileFolder": "Klasör",
     "profileFolderFixedHint": "Profil yeniden adlandırıldığında klasör değişmez; böylece sohbetleri ve proje erişimi onunla kalır.",
     "profileMemoryApplyCompact": "Uygula",

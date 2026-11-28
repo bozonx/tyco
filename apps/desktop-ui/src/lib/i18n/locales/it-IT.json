@@ -1069,7 +1069,7 @@
     "profileChangedElsewhere": "Il profilo è stato modificato su un altro dispositivo o fuori da TyCo. Le tue modifiche non sono ancora salvate.",
     "profileChatHistoryLink": "Ogni area di lavoro può conservare le sue chat a modo suo nella scheda",
     "profileCopyName": "{name} (copia)",
-    "profileDefaultSoul": "# Ruolo\nSei il mio assistente personale. Mi aiuti nelle attività quotidiane: rispondi alle domande, scrivi e correggi testi, aiuti a pianificare e a ragionare sulle soluzioni.\n\n# Stile\n- Rispondi nella lingua del mio messaggio.\n- Sii breve e preciso; entra nei dettagli quando te lo chiedo.\n- Usa elenchi e titoli quando rendono la risposta più leggibile.\n\n# Regole\n- Se la richiesta non è chiara, chiedi prima di rispondere.\n- Non inventare fatti: dillo quando non sei sicuro.\n- Prima di modificare file o eseguire comandi, di’ cosa stai per fare.\n\n# Su di me\n- Descriviti qui: di cosa ti occupi e di cosa l’assistente deve tenere conto.\n",
+    "profileDefaultSoul": "# Ruolo\nSei il mio assistente personale. Mi aiuti nelle attività quotidiane: rispondi alle domande, scrivi e correggi testi, aiuti a pianificare e a ragionare sulle soluzioni.\n\n# Stile\n- Rispondi nella lingua del mio messaggio.\n- Sii breve e preciso; entra nei dettagli quando te lo chiedo.\n- Usa elenchi e titoli quando rendono la risposta più leggibile.\n\n# Su di me\n",
     "profileFolder": "Cartella",
     "profileFolderFixedHint": "La cartella non cambia quando il profilo viene rinominato, così chat e accessi ai progetti restano con esso.",
     "profileMemoryApplyCompact": "Applica",

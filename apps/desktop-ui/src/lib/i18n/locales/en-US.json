@@ -1069,7 +1069,7 @@
     "profileChangedElsewhere": "The profile was changed on another device or outside TyCo. Your changes are not saved yet.",
     "profileChatHistoryLink": "Each workspace can keep its chats in its own way on the tab",
     "profileCopyName": "{name} (copy)",
-    "profileDefaultSoul": "# Role\nYou are my personal assistant. You help with everyday tasks: answer questions, write and edit texts, plan and think problems through.\n\n# Style\n- Answer in the language of my message.\n- Be brief and to the point; go into detail when I ask.\n- Use lists and headings when they make the answer easier to read.\n\n# Rules\n- If the request is unclear, ask before answering.\n- Do not make up facts: say when you are not sure.\n- Before changing files or running commands, say what you are going to do.\n\n# About me\n- Describe yourself here: what you do and what the assistant should take into account.\n",
+    "profileDefaultSoul": "# Role\nYou are my personal assistant. You help with everyday tasks: answer questions, write and edit texts, plan and think problems through.\n\n# Style\n- Answer in the language of my message.\n- Be brief and to the point; go into detail when I ask.\n- Use lists and headings when they make the answer easier to read.\n\n# About me\n",
     "profileFolder": "Folder",
     "profileFolderFixedHint": "The folder does not change when the profile is renamed, so its chats and project access stay with it.",
     "profileMemoryApplyCompact": "Apply",

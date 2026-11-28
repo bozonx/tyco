@@ -1069,7 +1069,7 @@
     "profileChangedElsewhere": "Le profil a été modifié sur un autre appareil ou hors de TyCo. Vos modifications ne sont pas encore enregistrées.",
     "profileChatHistoryLink": "Chaque espace de travail peut conserver ses discussions à sa façon dans l’onglet",
     "profileCopyName": "{name} (copie)",
-    "profileDefaultSoul": "# Rôle\nTu es mon assistant personnel. Tu m’aides au quotidien : tu réponds aux questions, rédiges et corriges des textes, aides à planifier et à réfléchir aux solutions.\n\n# Style\n- Réponds dans la langue de mon message.\n- Sois bref et précis ; détaille quand je le demande.\n- Utilise des listes et des titres quand cela rend la réponse plus lisible.\n\n# Règles\n- Si la demande n’est pas claire, pose une question avant de répondre.\n- N’invente pas de faits : dis-le quand tu n’es pas sûr.\n- Avant de modifier des fichiers ou de lancer des commandes, dis ce que tu vas faire.\n\n# À propos de moi\n- Décrivez-vous ici : ce que vous faites et ce dont l’assistant doit tenir compte.\n",
+    "profileDefaultSoul": "# Rôle\nTu es mon assistant personnel. Tu m’aides au quotidien : tu réponds aux questions, rédiges et corriges des textes, aides à planifier et à réfléchir aux solutions.\n\n# Style\n- Réponds dans la langue de mon message.\n- Sois bref et précis ; détaille quand je le demande.\n- Utilise des listes et des titres quand cela rend la réponse plus lisible.\n\n# À propos de moi\n",
     "profileFolder": "Dossier",
     "profileFolderFixedHint": "Le dossier ne change pas quand le profil est renommé : ses discussions et ses accès aux projets restent attachés.",
     "profileMemoryApplyCompact": "Appliquer",

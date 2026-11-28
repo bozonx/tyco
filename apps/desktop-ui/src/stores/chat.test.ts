@@ -215,7 +215,7 @@ describe('profile chats', () => {
     expect(ai.sendChatMessage).toHaveBeenCalledWith(
       'Hello',
       [],
-      `Current environment: chat.\n\n${SYSTEM_BLOCK}\n\n# Edited by hand`,
+      `${APP_CONFIG.aiInstructions.chat.trim()}\n\n${SYSTEM_BLOCK}\n\n# Edited by hand`,
       expect.objectContaining({ temperature: 1.1, maxOutputTokens: 500 })
     )
     const [, , , options] = ai.sendChatMessage.mock.calls[0] as unknown[]

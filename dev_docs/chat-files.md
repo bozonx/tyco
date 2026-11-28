@@ -197,8 +197,12 @@ editor history with the `quickAiRequest` origin.
 
 ## Conversation instructions
 
-The built-in system prompt identifies the current environment as chat or quick
-request. Without a profile, both environments use the user instructions stored in
+Chat, quick requests and AI commands share the assistant role and guidance for
+source material and tool results. Each adds its own task contract. Commands
+process input and return the requested result. Chat and quick requests identify
+their environment so user rules can distinguish them. Tool-specific instructions
+come from the providers of the tools offered for that turn.
+Without a profile, both environments use the user instructions stored in
 `llm.tasks.chat.rule`. With a profile, both use its SOUL.md and memory instead;
 the general user instructions do not apply. Users can put environment-specific
 requirements in either instruction source. The request recalls the model picked

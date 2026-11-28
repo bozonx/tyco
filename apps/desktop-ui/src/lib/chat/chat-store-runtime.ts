@@ -313,7 +313,7 @@ export function createChatStoreRuntime(deps: ChatStoreRuntimeDependencies) {
   const createProfileScope = (id: string): ChatScope => ({
     instructions: () =>
       [
-        'Current environment: chat.',
+        APP_CONFIG.aiInstructions[LlmInstructionKind.CHAT].trim(),
         deps.systemContext?.text(),
         fullInstructions.value,
       ]
