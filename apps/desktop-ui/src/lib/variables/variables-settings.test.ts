@@ -6,7 +6,6 @@ import {
   newVariableId,
   removeVariable,
   renameVariableIn,
-  setVariableSecret,
   setVariableValue,
   unsetVariables,
   variableReferenceIssues,
@@ -221,21 +220,18 @@ describe('variables settings', () => {
     expect(renameVariable(draft, 'missing', 'X').commands).toBe(draft.commands)
   })
 
-  it('makes a variable secret: its plain value leaves the config', () => {
+  it('declares a secret variable without a plain value', () => {
     const draft = config()
-    setVariableSecret(draft, 'notes', true)
-    expect(draft.variables[0]).toEqual({
-      id: 'notes',
-      name: 'NOTES_DIR',
+    const result = addVariable(draft, 'TOKEN', 'ignored', true)
+    expect(result.ok && result.variable).toMatchObject({
+      name: 'TOKEN',
       isSecret: true,
     })
-    expect(draft.variableValues).toEqual({})
-    expect(unsetVariables(draft).map((variable) => variable.id)).toEqual([
-      'notes',
+    expect(draft.variableValues).toEqual({ notes: '/n' })
+    expect(unsetVariables(draft).map((variable) => variable.name)).toEqual([
+      'TOKEN',
     ])
     expect(unsetVariables(draft, () => true)).toEqual([])
-    setVariableSecret(draft, 'notes', false)
-    expect(draft.variables[0]).toEqual({ id: 'notes', name: 'NOTES_DIR' })
   })
 
   it('tells a secret variable where a field does not take it, or without a value', () => {

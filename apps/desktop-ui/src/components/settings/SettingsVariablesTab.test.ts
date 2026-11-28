@@ -22,6 +22,19 @@ vi.mock('../../composables/use-i18n', () => ({
   }),
 }))
 
+/** Picks a kind of variable in the menu of the create button */
+async function createVariable(
+  wrapper: ReturnType<typeof mount>,
+  label: string
+) {
+  await wrapper.get('.add-btn button').trigger('click')
+  const item = wrapper
+    .findAll('[role="menuitem"]')
+    .find((candidate) => candidate.text().includes(label))!
+  await item.trigger('click')
+  await flushPromises()
+}
+
 describe('SettingsVariablesTab.vue', () => {
   let desktop: TestDesktop
 
@@ -100,8 +113,7 @@ describe('SettingsVariablesTab.vue', () => {
     const { wrapper, context } = mountTab([{ id: 'v1', name: 'EXISTING' }])
     expect(context.draft.value.variables).toHaveLength(1)
 
-    await wrapper.find('.add-btn').trigger('click')
-    await nextTick()
+    await createVariable(wrapper, 'variables.createPlain')
 
     expect(context.draft.value.variables).toHaveLength(2)
     // Newly created variable is at index 0 (start of the list)
@@ -113,7 +125,7 @@ describe('SettingsVariablesTab.vue', () => {
     expect(cards[0]?.classes()).toContain('is-new')
   })
 
-  it('moves a plain value into the secret store when the variable becomes secret', async () => {
+  it('creates a secret variable whose value goes to the secret store only', async () => {
     const stored: Record<string, string> = {}
     desktop.backend.handle('set_secret', ({ id, value }) => {
       stored[id] = value
@@ -123,26 +135,23 @@ describe('SettingsVariablesTab.vue', () => {
         Object.keys(stored).map((id) => [id, { origins: [], available: true }])
       )
     )
-    const { wrapper, context } = mountTab(
-      [{ id: 'token', name: 'TOKEN' }],
-      [],
-      { token: 'abc' }
+    const { wrapper, context } = mountTab()
+    await createVariable(wrapper, 'variables.createSecret')
+    const variable = context.draft.value.variables[0]!
+    expect(variable).toMatchObject({ name: 'VAR', isSecret: true })
+    // the type is fixed: there is nothing to switch it with
+    expect(wrapper.find('input[type="checkbox"]').exists()).toBe(false)
+    expect(
+      wrapper.find(`[data-testid="variable-value-${variable.id}"]`).exists()
+    ).toBe(false)
+    const field = wrapper.get(
+      `[data-testid="variable-secret-value-${variable.id}"]`
     )
-    await wrapper.get('[data-testid="variable-secret-token"]').setValue(true)
+    await field.get('input').setValue('abc')
+    await field.get('input').trigger('keydown', { key: 'Enter' })
     await flushPromises()
-    expect(stored).toEqual({ 'var.token': 'abc' })
-    expect(context.draft.value.variables[0]).toEqual({
-      id: 'token',
-      name: 'TOKEN',
-      isSecret: true,
-    })
-    // the value is not in the config, nor shown back
+    expect(stored).toEqual({ [`var.${variable.id}`]: 'abc' })
     expect(context.draft.value.variableValues).toEqual({})
-    expect(wrapper.find('[data-testid="variable-value-token"]').exists()).toBe(
-      false
-    )
-    const field = wrapper.get('[data-testid="variable-secret-value-token"]')
-    expect(field.get('input').attributes('type')).toBe('password')
     expect(wrapper.text()).not.toContain('variables.valueNotSet')
   })
 

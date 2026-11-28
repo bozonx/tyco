@@ -25,7 +25,9 @@
     "insertIntoApp": "In {app}",
     "insertIntoAppTitle": "In {app} einfügen"
   },
-  "app": { "title": "TyCo" },
+  "app": {
+    "title": "TyCo"
+  },
   "chat": {
     "addFile": "Datei anhängen",
     "alertCaution": "Vorsicht",
@@ -220,7 +222,9 @@
       "pickAllHint": "Alle Befehle mit einer Beschreibung für die KI sind verfügbar, auch neue.",
       "pickSomeHint": "Nur die markierten Befehle sind verfügbar. Ein neuer Befehl kommt erst hinzu, wenn Sie ihn markieren."
     },
-    "replyBlocks": { "toolLabel": "Antwortblöcke" }
+    "replyBlocks": {
+      "toolLabel": "Antwortblöcke"
+    }
   },
   "commandRun": {
     "stop": "Stoppen",
@@ -696,15 +700,21 @@
     "cancelled": "Abgebrochen",
     "done": "Fertig",
     "emptyResult": "Das Modell hat ein leeres Ergebnis geliefert",
-    "failed": { "correction": "Korrektur fehlgeschlagen" },
+    "failed": {
+      "correction": "Korrektur fehlgeschlagen"
+    },
     "focusChanged": "Das Fenster hat sich inzwischen geändert, daher wurde das Ergebnis in die Zwischenablage kopiert",
     "noSelection": "Nichts ausgewählt",
     "noTarget": "Kein Anwendungsfenster hat den Fokus",
     "resultInClipboard": "Das Ergebnis ist in der Zwischenablage",
     "selectionChanged": "Die Auswahl hat sich inzwischen geändert, daher wurde das Ergebnis in die Zwischenablage kopiert",
     "terminalSelection": "Eine Auswahl im Terminal kann nicht ersetzt werden, daher wurde das Ergebnis in die Zwischenablage kopiert",
-    "unchanged": { "correction": "Keine Fehler gefunden" },
-    "working": { "correction": "Wird korrigiert…" }
+    "unchanged": {
+      "correction": "Keine Fehler gefunden"
+    },
+    "working": {
+      "correction": "Wird korrigiert…"
+    }
   },
   "settings": {
     "accessAllow": "Ohne Nachfrage",
@@ -1426,7 +1436,9 @@
     "actionWebhookHeadersInfo": "Werte können Variablen enthalten. Für Tokens, z. B. Authorization: Bearer …, fügen Sie eine geheime Variable ein: Ihr Wert bleibt im Schlüsselbund des Systems und geht nur an die Webhooks, die sie verwenden.",
     "actionWebhookHeaderUseSecretVariable": "Dieser Header sieht nach Zugangsdaten aus. Legen Sie den Wert in einer geheimen Variable ab, damit er nicht in den Einstellungen bleibt."
   },
-  "shortcuts": { "insertIntoEditor": "In den Editor einfügen" },
+  "shortcuts": {
+    "insertIntoEditor": "In den Editor einfügen"
+  },
   "theme": {
     "auto": "Wie im System",
     "dark": "Dunkel",
@@ -1680,8 +1692,10 @@
     "secretWhereBody": "Der Body eines Webhooks",
     "secretWhereScript": "Der Befehl eines Skripts: Der Wert wird in der Umgebungsvariable {env} übergeben, und nur an Skripte, die die Variable verwenden",
     "secretNotElsewhere": "Anderswo ist sie nicht verwendbar: nicht in einer URL, einem Arbeitsordner, dem Prompt eines KI-Befehls, der Adresse eines Anbieters oder dem Wert einer anderen Variable.",
-    "secretOnDevice": "Ein Webhook sendet den Wert nur an seine eigene Adresse, und er gelangt nicht in die Protokolle. Wird die Variable wieder normal, wird der gespeicherte Wert gelöscht.",
-    "hintSecretNotAllowed": "{name} ist eine geheime Variable und kann hier nicht verwendet werden"
+    "secretOnDevice": "Ein Webhook sendet den Wert nur an seine eigene Adresse, und er gelangt nicht in die Protokolle. Ob eine Variable geheim ist, wird beim Erstellen festgelegt und lässt sich nicht ändern.",
+    "hintSecretNotAllowed": "{name} ist eine geheime Variable und kann hier nicht verwendet werden",
+    "createPlain": "Normale Variable",
+    "createSecret": "Geheime Variable"
   },
   "favorites": {
     "noMatches": "Keine passenden Favoriten",

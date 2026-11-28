@@ -748,11 +748,12 @@ of a secret variable goes under the id of its variable, at once and on this
 device only; the config does not change, and a settings undo does not bring
 the old value back. A key a device has no value for is a state, not an error:
 the request or the script is not run, and the settings say that the value is
-not set on this device. Making a variable secret moves its plain value into the
-store before the config drops it.
+not set on this device. Whether a variable is secret is chosen when it is
+declared and never changes: a secret value is not shown back, so it could not
+become a plain one.
 
-After a successful save, the values of the variables the save made plain or
-removed are deleted (`secrets::references`). The backend refuses deleting a
+After a successful save, the values of the variables the save removed are
+deleted (`secrets::references`). The backend refuses deleting a
 key still referenced by the saved config; the value of a secret variable may
 always be deleted. Startup deletes the values no secret variable of the config
 has, and removes nothing from the config for a missing key; it does not run

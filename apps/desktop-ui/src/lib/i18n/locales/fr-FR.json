@@ -25,7 +25,9 @@
     "insertIntoApp": "Dans {app}",
     "insertIntoAppTitle": "Insérer dans {app}"
   },
-  "app": { "title": "TyCo" },
+  "app": {
+    "title": "TyCo"
+  },
   "chat": {
     "addFile": "Joindre un fichier",
     "alertCaution": "Attention",
@@ -220,7 +222,9 @@
       "pickAllHint": "Toutes les commandes avec une description pour l’IA sont disponibles, nouvelles comprises.",
       "pickSomeHint": "Seules les commandes cochées sont disponibles. Une nouvelle commande n’est ajoutée que lorsque vous la cochez."
     },
-    "replyBlocks": { "toolLabel": "Blocs de réponse" }
+    "replyBlocks": {
+      "toolLabel": "Blocs de réponse"
+    }
   },
   "commandRun": {
     "stop": "Arrêter",
@@ -696,15 +700,21 @@
     "cancelled": "Annulé",
     "done": "Terminé",
     "emptyResult": "Le modèle a renvoyé un résultat vide",
-    "failed": { "correction": "La correction a échoué" },
+    "failed": {
+      "correction": "La correction a échoué"
+    },
     "focusChanged": "La fenêtre a changé entre-temps, le résultat a donc été copié dans le presse-papiers",
     "noSelection": "Rien n’est sélectionné",
     "noTarget": "Aucune fenêtre d’application n’a le focus",
     "resultInClipboard": "Le résultat est dans le presse-papiers",
     "selectionChanged": "La sélection a changé entre-temps, le résultat a donc été copié dans le presse-papiers",
     "terminalSelection": "Une sélection dans un terminal ne peut pas être remplacée, le résultat a donc été copié dans le presse-papiers",
-    "unchanged": { "correction": "Aucune faute trouvée" },
-    "working": { "correction": "Correction…" }
+    "unchanged": {
+      "correction": "Aucune faute trouvée"
+    },
+    "working": {
+      "correction": "Correction…"
+    }
   },
   "settings": {
     "accessAllow": "Sans demander",
@@ -1426,7 +1436,9 @@
     "actionWebhookHeadersInfo": "Les valeurs peuvent contenir des variables. Pour les jetons, par ex. Authorization: Bearer …, insérez une variable secrète : sa valeur reste dans le trousseau du système et n’est envoyée qu’aux webhooks qui l’utilisent.",
     "actionWebhookHeaderUseSecretVariable": "Cet en-tête semble contenir des identifiants. Gardez sa valeur dans une variable secrète pour qu’elle ne reste pas dans les paramètres."
   },
-  "shortcuts": { "insertIntoEditor": "Insérer dans l’éditeur" },
+  "shortcuts": {
+    "insertIntoEditor": "Insérer dans l’éditeur"
+  },
   "theme": {
     "auto": "Comme le système",
     "dark": "Sombre",
@@ -1680,8 +1692,10 @@
     "secretWhereBody": "Le corps d’un webhook",
     "secretWhereScript": "La commande d’un script : la valeur est transmise dans la variable d’environnement {env}, et seulement aux scripts qui utilisent la variable",
     "secretNotElsewhere": "Elle ne peut pas être utilisée ailleurs : ni dans une URL, ni dans un dossier de travail, ni dans le prompt d’une commande IA, ni dans l’adresse d’un fournisseur, ni dans la valeur d’une autre variable.",
-    "secretOnDevice": "Un webhook n’envoie la valeur qu’à sa propre adresse, et elle n’apparaît pas dans les journaux. Rendre la variable ordinaire supprime la valeur enregistrée.",
-    "hintSecretNotAllowed": "{name} est une variable secrète et ne peut pas être utilisée ici"
+    "secretOnDevice": "Un webhook n’envoie la valeur qu’à sa propre adresse, et elle n’apparaît pas dans les journaux. Le caractère secret d’une variable se choisit à sa création et ne peut pas être modifié.",
+    "hintSecretNotAllowed": "{name} est une variable secrète et ne peut pas être utilisée ici",
+    "createPlain": "Variable ordinaire",
+    "createSecret": "Variable secrète"
   },
   "favorites": {
     "noMatches": "Aucun favori correspondant",

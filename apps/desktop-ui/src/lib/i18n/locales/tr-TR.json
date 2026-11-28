@@ -25,7 +25,9 @@
     "insertIntoApp": "{app} uygulamasına",
     "insertIntoAppTitle": "{app} uygulamasına ekle"
   },
-  "app": { "title": "TyCo" },
+  "app": {
+    "title": "TyCo"
+  },
   "chat": {
     "addFile": "Dosya ekle",
     "alertCaution": "Dikkat",
@@ -220,7 +222,9 @@
       "pickAllHint": "Yapay zekâ açıklaması olan tüm komutlar, yeniler de dahil, kullanılabilir.",
       "pickSomeHint": "Yalnızca işaretli komutlar kullanılabilir. Yeni bir komut siz işaretleyene kadar eklenmez."
     },
-    "replyBlocks": { "toolLabel": "Yanıt blokları" }
+    "replyBlocks": {
+      "toolLabel": "Yanıt blokları"
+    }
   },
   "commandRun": {
     "stop": "Durdur",
@@ -696,15 +700,21 @@
     "cancelled": "İptal edildi",
     "done": "Tamam",
     "emptyResult": "Model boş bir sonuç döndürdü",
-    "failed": { "correction": "Metin düzeltilemedi" },
+    "failed": {
+      "correction": "Metin düzeltilemedi"
+    },
     "focusChanged": "Bu sırada pencere değişti, bu yüzden sonuç panoya kopyalandı",
     "noSelection": "Hiçbir şey seçili değil",
     "noTarget": "Odakta bir uygulama penceresi yok",
     "resultInClipboard": "Sonuç panoda",
     "selectionChanged": "Bu sırada seçim değişti, bu yüzden sonuç panoya kopyalandı",
     "terminalSelection": "Terminaldeki bir seçim değiştirilemez, bu yüzden sonuç panoya kopyalandı",
-    "unchanged": { "correction": "Hata bulunamadı" },
-    "working": { "correction": "Düzeltiliyor…" }
+    "unchanged": {
+      "correction": "Hata bulunamadı"
+    },
+    "working": {
+      "correction": "Düzeltiliyor…"
+    }
   },
   "settings": {
     "accessAllow": "Sormadan",
@@ -1426,7 +1436,9 @@
     "actionWebhookHeadersInfo": "Değerler değişken içerebilir. Belirteçler için, ör. Authorization: Bearer …, gizli bir değişken ekleyin: değeri sistem anahtarlığında kalır ve yalnızca onu kullanan webhook'lara gönderilir.",
     "actionWebhookHeaderUseSecretVariable": "Bu başlık kimlik bilgisi gibi görünüyor. Ayarlarda kalmaması için değerini gizli bir değişkende tutun."
   },
-  "shortcuts": { "insertIntoEditor": "Editöre ekle" },
+  "shortcuts": {
+    "insertIntoEditor": "Editöre ekle"
+  },
   "theme": {
     "auto": "Sistem dili",
     "dark": "Koyu",
@@ -1615,7 +1627,11 @@
     "clickToFocus": "Devam etmek için tıklayın",
     "moveOverlay": "Taşımak için sürükleyin",
     "cyclePosition": "Konum: {position} (Alt+P)",
-    "position": { "center": "Orta", "right": "Sağ", "bottomRight": "Sağ alt" },
+    "position": {
+      "center": "Orta",
+      "right": "Sağ",
+      "bottomRight": "Sağ alt"
+    },
     "collapseRecording": "Kayıt çubuğunu daralt",
     "expandRecording": "Kayıt çubuğunu genişlet"
   },
@@ -1676,8 +1692,10 @@
     "secretWhereBody": "Webhook gövdesi",
     "secretWhereScript": "Betik komutu: değer {env} ortam değişkeninde ve yalnızca değişkeni kullanan betiklere aktarılır",
     "secretNotElsewhere": "Başka hiçbir yerde kullanılamaz: URL'de, çalışma klasöründe, yapay zekâ komutunun prompt'unda, sağlayıcı adresinde veya başka bir değişkenin değerinde.",
-    "secretOnDevice": "Webhook değeri yalnızca kendi adresine gönderir ve değer günlüklere girmez. Değişkeni yeniden normal yapmak kayıtlı değeri siler.",
-    "hintSecretNotAllowed": "{name} gizli bir değişkendir ve burada kullanılamaz"
+    "secretOnDevice": "Webhook değeri yalnızca kendi adresine gönderir ve değer günlüklere girmez. Bir değişkenin gizli olup olmadığı oluşturulurken seçilir ve sonradan değiştirilemez.",
+    "hintSecretNotAllowed": "{name} gizli bir değişkendir ve burada kullanılamaz",
+    "createPlain": "Normal değişken",
+    "createSecret": "Gizli değişken"
   },
   "favorites": {
     "noMatches": "Eşleşen favori yok",

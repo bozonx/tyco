@@ -25,7 +25,9 @@
     "insertIntoApp": "În {app}",
     "insertIntoAppTitle": "Inserează în {app}"
   },
-  "app": { "title": "TyCo" },
+  "app": {
+    "title": "TyCo"
+  },
   "chat": {
     "addFile": "Atașează un fișier",
     "alertCaution": "Atenție",
@@ -220,7 +222,9 @@
       "pickAllHint": "Sunt disponibile toate comenzile cu descriere pentru IA, inclusiv cele noi.",
       "pickSomeHint": "Sunt disponibile doar comenzile bifate. O comandă nouă nu este adăugată până nu o bifezi."
     },
-    "replyBlocks": { "toolLabel": "Blocuri de răspuns" }
+    "replyBlocks": {
+      "toolLabel": "Blocuri de răspuns"
+    }
   },
   "commandRun": {
     "stop": "Oprește",
@@ -696,15 +700,21 @@
     "cancelled": "Anulat",
     "done": "Gata",
     "emptyResult": "Modelul a returnat un rezultat gol",
-    "failed": { "correction": "Corectarea a eșuat" },
+    "failed": {
+      "correction": "Corectarea a eșuat"
+    },
     "focusChanged": "Între timp fereastra s-a schimbat, așa că rezultatul a fost copiat în clipboard",
     "noSelection": "Nu este selectat nimic",
     "noTarget": "Nicio fereastră de aplicație nu are focusul",
     "resultInClipboard": "Rezultatul este în clipboard",
     "selectionChanged": "Între timp selecția s-a schimbat, așa că rezultatul a fost copiat în clipboard",
     "terminalSelection": "O selecție dintr-un terminal nu poate fi înlocuită, așa că rezultatul a fost copiat în clipboard",
-    "unchanged": { "correction": "Nu s-au găsit greșeli" },
-    "working": { "correction": "Se corectează…" }
+    "unchanged": {
+      "correction": "Nu s-au găsit greșeli"
+    },
+    "working": {
+      "correction": "Se corectează…"
+    }
   },
   "settings": {
     "accessAllow": "Fără întrebări",
@@ -1426,7 +1436,9 @@
     "actionWebhookHeadersInfo": "Valorile pot conține variabile. Pentru tokenuri, de ex. Authorization: Bearer …, inserați o variabilă secretă: valoarea ei rămâne în portcheiul sistemului și merge doar la webhook-urile care o folosesc.",
     "actionWebhookHeaderUseSecretVariable": "Acest antet pare să conțină date de autentificare. Păstrați valoarea într-o variabilă secretă ca să nu rămână în setări."
   },
-  "shortcuts": { "insertIntoEditor": "Inserează în editor" },
+  "shortcuts": {
+    "insertIntoEditor": "Inserează în editor"
+  },
   "theme": {
     "auto": "Ca în sistem",
     "dark": "Întunecată",
@@ -1680,8 +1692,10 @@
     "secretWhereBody": "Corpul unui webhook",
     "secretWhereScript": "Comanda unui script: valoarea este transmisă în variabila de mediu {env}, și doar scripturilor care folosesc variabila",
     "secretNotElsewhere": "Nu poate fi folosită altundeva: nici într-un URL, nici într-un dosar de lucru, nici în promptul unei comenzi AI, nici în adresa unui furnizor, nici în valoarea altei variabile.",
-    "secretOnDevice": "Un webhook trimite valoarea doar la propria adresă, iar ea nu ajunge în jurnale. Dacă variabila redevine obișnuită, valoarea salvată se șterge.",
-    "hintSecretNotAllowed": "{name} este o variabilă secretă și nu poate fi folosită aici"
+    "secretOnDevice": "Un webhook trimite valoarea doar la propria adresă, iar ea nu ajunge în jurnale. Dacă o variabilă este secretă se alege la creare și nu se poate schimba.",
+    "hintSecretNotAllowed": "{name} este o variabilă secretă și nu poate fi folosită aici",
+    "createPlain": "Variabilă obișnuită",
+    "createSecret": "Variabilă secretă"
   },
   "favorites": {
     "noMatches": "Nu există favorite care să se potrivească",

@@ -25,7 +25,9 @@
     "insertIntoApp": "In {app}",
     "insertIntoAppTitle": "Inserisci in {app}"
   },
-  "app": { "title": "TyCo" },
+  "app": {
+    "title": "TyCo"
+  },
   "chat": {
     "addFile": "Allega file",
     "alertCaution": "Attenzione",
@@ -220,7 +222,9 @@
       "pickAllHint": "Sono disponibili tutti i comandi con una descrizione per l’IA, anche quelli nuovi.",
       "pickSomeHint": "Sono disponibili solo i comandi spuntati. Un nuovo comando non viene aggiunto finché non lo spunti."
     },
-    "replyBlocks": { "toolLabel": "Blocchi di risposta" }
+    "replyBlocks": {
+      "toolLabel": "Blocchi di risposta"
+    }
   },
   "commandRun": {
     "stop": "Interrompi",
@@ -696,15 +700,21 @@
     "cancelled": "Annullato",
     "done": "Fatto",
     "emptyResult": "Il modello ha restituito un risultato vuoto",
-    "failed": { "correction": "La correzione non è riuscita" },
+    "failed": {
+      "correction": "La correzione non è riuscita"
+    },
     "focusChanged": "Nel frattempo la finestra è cambiata, quindi il risultato è stato copiato negli appunti",
     "noSelection": "Non è selezionato nulla",
     "noTarget": "Nessuna finestra di applicazione ha il focus",
     "resultInClipboard": "Il risultato è negli appunti",
     "selectionChanged": "Nel frattempo la selezione è cambiata, quindi il risultato è stato copiato negli appunti",
     "terminalSelection": "Una selezione in un terminale non può essere sostituita, quindi il risultato è stato copiato negli appunti",
-    "unchanged": { "correction": "Nessun errore trovato" },
-    "working": { "correction": "Correzione…" }
+    "unchanged": {
+      "correction": "Nessun errore trovato"
+    },
+    "working": {
+      "correction": "Correzione…"
+    }
   },
   "settings": {
     "accessAllow": "Senza chiedere",
@@ -1426,7 +1436,9 @@
     "actionWebhookHeadersInfo": "I valori possono contenere variabili. Per i token, ad es. Authorization: Bearer …, inserisci una variabile segreta: il suo valore resta nel portachiavi di sistema e va solo ai webhook che la usano.",
     "actionWebhookHeaderUseSecretVariable": "Questa intestazione sembra contenere credenziali. Tieni il valore in una variabile segreta così non resta nelle impostazioni."
   },
-  "shortcuts": { "insertIntoEditor": "Inserisci nell’editor" },
+  "shortcuts": {
+    "insertIntoEditor": "Inserisci nell’editor"
+  },
   "theme": {
     "auto": "Come nel sistema",
     "dark": "Scuro",
@@ -1680,8 +1692,10 @@
     "secretWhereBody": "Il corpo di un webhook",
     "secretWhereScript": "Il comando di uno script: il valore passa nella variabile d’ambiente {env}, e solo agli script che usano la variabile",
     "secretNotElsewhere": "Non si può usare altrove: né in un URL, né in una cartella di lavoro, né nel prompt di un comando IA, né nell’indirizzo di un provider, né nel valore di un’altra variabile.",
-    "secretOnDevice": "Un webhook invia il valore solo al proprio indirizzo, e il valore non finisce nei log. Se la variabile torna normale, il valore salvato viene eliminato.",
-    "hintSecretNotAllowed": "{name} è una variabile segreta e non si può usare qui"
+    "secretOnDevice": "Un webhook invia il valore solo al proprio indirizzo, e il valore non finisce nei log. Se una variabile è segreta si sceglie alla creazione e non si può cambiare.",
+    "hintSecretNotAllowed": "{name} è una variabile segreta e non si può usare qui",
+    "createPlain": "Variabile normale",
+    "createSecret": "Variabile segreta"
   },
   "favorites": {
     "noMatches": "Nessun preferito corrispondente",

@@ -25,7 +25,9 @@
     "insertIntoApp": "Do {app}",
     "insertIntoAppTitle": "Vložit do {app}"
   },
-  "app": { "title": "TyCo" },
+  "app": {
+    "title": "TyCo"
+  },
   "chat": {
     "addFile": "Přiložit soubor",
     "alertCaution": "Pozor",
@@ -220,7 +222,9 @@
       "pickAllHint": "Dostupné jsou všechny příkazy s popisem pro AI, i nové.",
       "pickSomeHint": "Dostupné jsou jen zaškrtnuté příkazy. Nový příkaz se nepřidá, dokud ho nezaškrtnete."
     },
-    "replyBlocks": { "toolLabel": "Varianty odpovědí" }
+    "replyBlocks": {
+      "toolLabel": "Varianty odpovědí"
+    }
   },
   "commandRun": {
     "stop": "Zastavit",
@@ -696,15 +700,21 @@
     "cancelled": "Zrušeno",
     "done": "Hotovo",
     "emptyResult": "Model vrátil prázdný výsledek",
-    "failed": { "correction": "Oprava selhala" },
+    "failed": {
+      "correction": "Oprava selhala"
+    },
     "focusChanged": "Mezitím se změnilo okno, proto byl výsledek zkopírován do schránky",
     "noSelection": "Nic není vybráno",
     "noTarget": "Žádné okno aplikace nemá fokus",
     "resultInClipboard": "Výsledek je ve schránce",
     "selectionChanged": "Výběr se mezitím změnil, proto byl výsledek zkopírován do schránky",
     "terminalSelection": "Výběr v terminálu nelze nahradit, proto byl výsledek zkopírován do schránky",
-    "unchanged": { "correction": "Nenalezeny žádné chyby" },
-    "working": { "correction": "Opravuje se…" }
+    "unchanged": {
+      "correction": "Nenalezeny žádné chyby"
+    },
+    "working": {
+      "correction": "Opravuje se…"
+    }
   },
   "settings": {
     "accessAllow": "Bez ptaní",
@@ -1426,7 +1436,9 @@
     "actionWebhookHeadersInfo": "Hodnoty mohou obsahovat proměnné. Pro tokeny, např. Authorization: Bearer …, vložte tajnou proměnnou: její hodnota zůstává v systémové klíčence a odesílá se jen webhookům, které ji používají.",
     "actionWebhookHeaderUseSecretVariable": "Tato hlavička vypadá jako přihlašovací údaje. Uložte hodnotu do tajné proměnné, aby nezůstala v nastavení."
   },
-  "shortcuts": { "insertIntoEditor": "Vložit do editoru" },
+  "shortcuts": {
+    "insertIntoEditor": "Vložit do editoru"
+  },
   "theme": {
     "auto": "Podle systému",
     "dark": "Tmavý",
@@ -1680,8 +1692,10 @@
     "secretWhereBody": "Tělo webhooku",
     "secretWhereScript": "Příkaz skriptu: hodnota se předává v proměnné prostředí {env}, a jen skriptům, které proměnnou používají",
     "secretNotElsewhere": "Jinde ji použít nelze: ani v URL, ani v pracovní složce, ani v promptu příkazu AI, ani v adrese poskytovatele, ani v hodnotě jiné proměnné.",
-    "secretOnDevice": "Webhook odesílá hodnotu jen na svou adresu a do protokolů se nedostane. Když proměnnou znovu nastavíte jako běžnou, uložená hodnota se smaže.",
-    "hintSecretNotAllowed": "{name} je tajná proměnná a zde ji nelze použít"
+    "secretOnDevice": "Webhook odesílá hodnotu jen na svou adresu a do protokolů se nedostane. Zda je proměnná tajná, se volí při jejím vytvoření a nelze to změnit.",
+    "hintSecretNotAllowed": "{name} je tajná proměnná a zde ji nelze použít",
+    "createPlain": "Běžná proměnná",
+    "createSecret": "Tajná proměnná"
   },
   "favorites": {
     "noMatches": "Žádné odpovídající oblíbené",

@@ -62,15 +62,16 @@
       </template>
 
       <template #actions>
-        <Button
+        <DropdownMenu
           variant="primary"
           class="add-btn"
           size="sm"
           icon="mdi:plus"
-          @click="handleCreateVariable"
-        >
-          {{ t('variables.create') }}
-        </Button>
+          align="right"
+          :label="t('variables.create')"
+          :items="createItems"
+          data-testid="create-variable"
+        />
       </template>
 
       <div class="variables-tab">
@@ -188,14 +189,15 @@
                     </span>
                   </div>
                   <div class="variable-value-actions">
-                    <div class="variable-secret-toggle">
-                      <FieldCheckbox
-                        :model-value="Boolean(variable.isSecret)"
-                        :label="t('variables.secret')"
-                        :disabled="secretBusyId === variable.id"
-                        :data-testid="`variable-secret-${variable.id}`"
-                        @update:model-value="setSecret(variable, $event)"
-                      />
+                    <div
+                      v-if="variable.isSecret"
+                      class="variable-secret-mark"
+                      :data-testid="`variable-secret-${variable.id}`"
+                    >
+                      <Badge tone="accent">
+                        <AppIcon icon="mdi:lock-outline" size="sm" />
+                        {{ t('variables.secret') }}
+                      </Badge>
                       <InfoPopover
                         :aria-label="t('common.info')"
                         placement="bottom"
@@ -294,7 +296,6 @@ import {
   hasVariableValue,
   removeVariable,
   renameVariableIn,
-  setVariableSecret,
   setVariableValue,
   unsetVariables,
 } from '../../lib/variables/variables-settings'
@@ -303,12 +304,10 @@ import { useIpcStore } from '../../stores/ipc'
 import { useSecretsStore } from '../../stores/secrets'
 import AppIcon from '../common/AppIcon.vue'
 import Badge from '../common/Badge.vue'
-import Button from '../common/Button.vue'
 import ConfirmModal from '../common/ConfirmModal.vue'
 import CopyButton from '../common/CopyButton.vue'
 import DragHandle from '../common/DragHandle.vue'
 import DropdownMenu, { type DropdownMenuItem } from '../common/DropdownMenu.vue'
-import FieldCheckbox from '../common/FieldCheckbox.vue'
 import FieldInput from '../common/FieldInput.vue'
 import FieldPromptTextArea from '../common/FieldPromptTextArea.vue'
 import IconButton from '../common/IconButton.vue'
@@ -347,9 +346,6 @@ const unsetCount = computed(
 
 /** The secret values typed in, not saved yet */
 const secretDrafts = reactive<Record<string, string>>({})
-/** The variable whose value is being moved into the secret store */
-const secretBusyId = ref<string | null>(null)
-
 /** Stores the typed value of the secret variable `id` on this device */
 async function saveSecretValue(id: string) {
   const value = secretDrafts[id]?.trim()
@@ -370,31 +366,6 @@ async function removeSecretValue(id: string) {
   }
 }
 
-/**
- * Makes a variable secret or plain. A plain value moves into the secret store
- * first, so it never stays in the config; a secret one is not shown back, and
- * the backend removes it once the config is saved
- */
-async function setSecret(variable: VariableConfig, isSecret: boolean) {
-  if (!isSecret) {
-    delete secretDrafts[variable.id]
-    setVariableSecret(draft.value, variable.id, false)
-    return
-  }
-  const value = draft.value.variableValues[variable.id]?.trim()
-  if (value) {
-    secretBusyId.value = variable.id
-    try {
-      await secretsStore.setSecret(variableSecretId(variable.id), value)
-    } catch (error) {
-      toastError(error, 'settings.keySaveFailed')
-      return
-    } finally {
-      secretBusyId.value = null
-    }
-  }
-  setVariableSecret(draft.value, variable.id, true)
-}
 
 const listRef = ref<HTMLElement | null>(null)
 const { draggedIndex, isSorting, startDrag, itemOffset } = useSortableList(
@@ -431,9 +402,22 @@ function nextVariableName(
   }
 }
 
-async function handleCreateVariable() {
+const createItems = computed<DropdownMenuItem[]>(() => [
+  {
+    label: t('variables.createPlain'),
+    icon: 'mdi:variable',
+    action: () => handleCreateVariable(false),
+  },
+  {
+    label: t('variables.createSecret'),
+    icon: 'mdi:lock-outline',
+    action: () => handleCreateVariable(true),
+  },
+])
+
+async function handleCreateVariable(isSecret: boolean) {
   const name = nextVariableName(draft.value.variables)
-  const result = addVariable(draft.value, name)
+  const result = addVariable(draft.value, name, '', isSecret)
   if (!result.ok) return
   newlyCreatedId.value = result.variable.id
   await nextTick()
@@ -845,7 +829,7 @@ const builtins = computed(() => [
   gap: var(--space-sm);
 }
 
-.variable-secret-toggle {
+.variable-secret-mark {
   display: flex;
   align-items: center;
   gap: var(--space-2xs);

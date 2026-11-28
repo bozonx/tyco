@@ -25,7 +25,9 @@
     "insertIntoApp": "{app} へ",
     "insertIntoAppTitle": "{app} に挿入"
   },
-  "app": { "title": "TyCo" },
+  "app": {
+    "title": "TyCo"
+  },
   "chat": {
     "addFile": "ファイルを添付",
     "alertCaution": "注意",
@@ -220,7 +222,9 @@
       "pickAllHint": "AI 向けの説明があるすべてのコマンドが使えます。新しいコマンドも含みます。",
       "pickSomeHint": "チェックしたコマンドだけが使えます。新しいコマンドはチェックするまで追加されません。"
     },
-    "replyBlocks": { "toolLabel": "返答ブロック" }
+    "replyBlocks": {
+      "toolLabel": "返答ブロック"
+    }
   },
   "commandRun": {
     "stop": "停止",
@@ -696,15 +700,21 @@
     "cancelled": "キャンセルされました",
     "done": "完了",
     "emptyResult": "モデルが空の結果を返しました",
-    "failed": { "correction": "校正に失敗しました" },
+    "failed": {
+      "correction": "校正に失敗しました"
+    },
     "focusChanged": "その間にアクティブウィンドウが変わったため、結果がクリップボードにコピーされました",
     "noSelection": "何も選択されていません",
     "noTarget": "フォーカスされているアプリケーションウィンドウがありません",
     "resultInClipboard": "結果をクリップボードにコピーしました",
     "selectionChanged": "処理中に選択範囲が変わったため、結果をクリップボードにコピーしました",
     "terminalSelection": "ターミナルの選択範囲は置き換えられないため、結果をクリップボードにコピーしました",
-    "unchanged": { "correction": "修正箇所は見つかりませんでした" },
-    "working": { "correction": "校正中…" }
+    "unchanged": {
+      "correction": "修正箇所は見つかりませんでした"
+    },
+    "working": {
+      "correction": "校正中…"
+    }
   },
   "settings": {
     "accessAllow": "確認なし",
@@ -1426,7 +1436,9 @@
     "actionWebhookHeadersInfo": "値には変数を含められます。Authorization: Bearer … などのトークンにはシークレット変数を挿入してください。値はシステムのキーチェーンに保存され、その変数を使う Webhook にだけ送信されます。",
     "actionWebhookHeaderUseSecretVariable": "このヘッダーは認証情報のようです。設定に残らないよう、値はシークレット変数に保存してください。"
   },
-  "shortcuts": { "insertIntoEditor": "エディターに挿入" },
+  "shortcuts": {
+    "insertIntoEditor": "エディターに挿入"
+  },
   "theme": {
     "auto": "システム設定に従う",
     "dark": "ダーク",
@@ -1615,7 +1627,11 @@
     "clickToFocus": "クリックして続行",
     "moveOverlay": "ドラッグして移動",
     "cyclePosition": "位置：{position} (Alt+P)",
-    "position": { "center": "中央", "right": "右", "bottomRight": "右下" },
+    "position": {
+      "center": "中央",
+      "right": "右",
+      "bottomRight": "右下"
+    },
     "collapseRecording": "録音バーを折りたたむ",
     "expandRecording": "録音バーを展開"
   },
@@ -1676,8 +1692,10 @@
     "secretWhereBody": "Webhook の本文",
     "secretWhereScript": "スクリプトのコマンド: 値は環境変数 {env} で渡され、その変数を使うスクリプトにだけ渡されます",
     "secretNotElsewhere": "ほかの場所では使用できません: URL、作業フォルダー、AI コマンドのプロンプト、プロバイダーのアドレス、別の変数の値には使えません。",
-    "secretOnDevice": "Webhook は値を自身のアドレスにだけ送信し、値はログに残りません。変数を通常に戻すと、保存された値は削除されます。",
-    "hintSecretNotAllowed": "{name} はシークレット変数のため、ここでは使用できません"
+    "secretOnDevice": "Webhook は値を自身のアドレスにだけ送信し、値はログに残りません。シークレットかどうかは変数の作成時に選び、あとから変更できません。",
+    "hintSecretNotAllowed": "{name} はシークレット変数のため、ここでは使用できません",
+    "createPlain": "通常の変数",
+    "createSecret": "シークレット変数"
   },
   "favorites": {
     "noMatches": "一致するお気に入りがありません",

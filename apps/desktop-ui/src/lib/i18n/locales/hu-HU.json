@@ -25,7 +25,9 @@
     "insertIntoApp": "Ide: {app}",
     "insertIntoAppTitle": "Beszúrás ide: {app}"
   },
-  "app": { "title": "TyCo" },
+  "app": {
+    "title": "TyCo"
+  },
   "chat": {
     "addFile": "Fájl csatolása",
     "alertCaution": "Vigyázat",
@@ -220,7 +222,9 @@
       "pickAllHint": "Minden MI-leírással rendelkező parancs elérhető, az újak is.",
       "pickSomeHint": "Csak a bejelölt parancsok érhetők el. Egy új parancs addig nem kerül be, amíg be nem jelölöd."
     },
-    "replyBlocks": { "toolLabel": "Válaszblokkok" }
+    "replyBlocks": {
+      "toolLabel": "Válaszblokkok"
+    }
   },
   "commandRun": {
     "stop": "Leállítás",
@@ -696,15 +700,21 @@
     "cancelled": "Megszakítva",
     "done": "Kész",
     "emptyResult": "A modell üres eredményt adott",
-    "failed": { "correction": "A javítás sikertelen" },
+    "failed": {
+      "correction": "A javítás sikertelen"
+    },
     "focusChanged": "Közben megváltozott az ablak, ezért az eredmény a vágólapra került",
     "noSelection": "Nincs kijelölés",
     "noTarget": "Egyik alkalmazásablak sincs fókuszban",
     "resultInClipboard": "Az eredmény a vágólapon van",
     "selectionChanged": "A kijelölés időközben megváltozott, ezért az eredmény a vágólapra került",
     "terminalSelection": "A terminálban lévő kijelölés nem cserélhető le, ezért az eredmény a vágólapra került",
-    "unchanged": { "correction": "Nem található hiba" },
-    "working": { "correction": "Javítás…" }
+    "unchanged": {
+      "correction": "Nem található hiba"
+    },
+    "working": {
+      "correction": "Javítás…"
+    }
   },
   "settings": {
     "accessAllow": "Kérdés nélkül",
@@ -1426,7 +1436,9 @@
     "actionWebhookHeadersInfo": "Az értékek tartalmazhatnak változókat. Tokenekhez, pl. Authorization: Bearer …, szúrjon be titkos változót: az értéke a rendszer kulcstartójában marad, és csak az azt használó webhookokhoz kerül.",
     "actionWebhookHeaderUseSecretVariable": "Ez a fejléc hitelesítő adatnak tűnik. Tárolja az értékét titkos változóban, hogy ne maradjon a beállításokban."
   },
-  "shortcuts": { "insertIntoEditor": "Beillesztés a szerkesztőbe" },
+  "shortcuts": {
+    "insertIntoEditor": "Beillesztés a szerkesztőbe"
+  },
   "theme": {
     "auto": "Rendszer szerint",
     "dark": "Sötét",
@@ -1680,8 +1692,10 @@
     "secretWhereBody": "Webhook törzse",
     "secretWhereScript": "Szkript parancsa: az érték a(z) {env} környezeti változóban kerül át, és csak a változót használó szkriptekhez",
     "secretNotElsewhere": "Máshol nem használható: sem URL-ben, sem munkamappában, sem AI-parancs promptjában, sem szolgáltató címében, sem másik változó értékében.",
-    "secretOnDevice": "A webhook az értéket csak a saját címére küldi, és az nem kerül a naplókba. Ha a változót ismét szokásossá teszi, a tárolt érték törlődik.",
-    "hintSecretNotAllowed": "{name} titkos változó, itt nem használható"
+    "secretOnDevice": "A webhook az értéket csak a saját címére küldi, és az nem kerül a naplókba. Hogy egy változó titkos-e, létrehozáskor dől el, és később nem módosítható.",
+    "hintSecretNotAllowed": "{name} titkos változó, itt nem használható",
+    "createPlain": "Szokásos változó",
+    "createSecret": "Titkos változó"
   },
   "favorites": {
     "noMatches": "Nincsenek egyező kedvencek",

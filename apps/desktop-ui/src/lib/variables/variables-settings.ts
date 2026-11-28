@@ -56,12 +56,15 @@ export function newVariableId(name: string, taken: readonly string[]): string {
 
 /**
  * Declares a variable, with `value` as its value on this device; returns why it
- * cannot be, as an i18n key. Other devices set their own value
+ * cannot be, as an i18n key. Other devices set their own value. Whether it is
+ * secret is fixed here: a secret value is never shown back, so it could not
+ * become a plain one
  */
 export function addVariable(
   config: VariablesConfig,
   name: string,
-  value = ''
+  value = '',
+  isSecret = false
 ): { ok: true; variable: VariableConfig } | { ok: false; issueKey: string } {
   const trimmed = name.trim()
   const issueKey = nameIssueKey(trimmed, config.variables)
@@ -72,9 +75,10 @@ export function addVariable(
       config.variables.map((item) => item.id)
     ),
     name: trimmed,
+    ...(isSecret ? { isSecret: true } : {}),
   }
   config.variables = [variable, ...config.variables]
-  setVariableValue(config, variable.id, value)
+  if (!isSecret) setVariableValue(config, variable.id, value)
   return { ok: true, variable }
 }
 
@@ -103,24 +107,6 @@ export function renameVariableIn(
   config.commands = renamed.commands
   config.llm = renamed.llm
   return undefined
-}
-
-/**
- * Makes the variable `id` secret or plain. Its value is kept in the secret
- * store, not in the config: a plain value it had leaves the config, and a
- * secret one is not shown back, so a plain variable starts without a value
- */
-export function setVariableSecret(
-  config: VariablesConfig,
-  id: string,
-  isSecret: boolean
-): void {
-  config.variables = config.variables.map((variable) => {
-    if (variable.id !== id) return variable
-    const { isSecret: _previous, ...rest } = variable
-    return isSecret ? { ...rest, isSecret: true } : rest
-  })
-  setVariableValue(config, id, '')
 }
 
 /** Removes the declaration and the value this device has for it */

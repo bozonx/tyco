@@ -25,7 +25,9 @@
     "insertIntoApp": "到 {app}",
     "insertIntoAppTitle": "插入到 {app}"
   },
-  "app": { "title": "TyCo" },
+  "app": {
+    "title": "TyCo"
+  },
   "chat": {
     "addFile": "附加檔案",
     "alertCaution": "注意",
@@ -220,7 +222,9 @@
       "pickAllHint": "所有附 AI 說明的命令都可使用，包括新命令。",
       "pickSomeHint": "只有勾選的命令可使用。新命令在你勾選之前不會加入。"
     },
-    "replyBlocks": { "toolLabel": "回覆區塊" }
+    "replyBlocks": {
+      "toolLabel": "回覆區塊"
+    }
   },
   "commandRun": {
     "stop": "停止",
@@ -696,15 +700,21 @@
     "cancelled": "已取消",
     "done": "完成",
     "emptyResult": "模型傳回了空白結果",
-    "failed": { "correction": "校對失敗" },
+    "failed": {
+      "correction": "校對失敗"
+    },
     "focusChanged": "視窗在此期間已切換，因此結果已複製到剪貼簿",
     "noSelection": "未選取任何內容",
     "noTarget": "沒有任何應用程式視窗取得焦點",
     "resultInClipboard": "結果已存入剪貼簿",
     "selectionChanged": "處理期間選取範圍已變更，因此結果已複製到剪貼簿",
     "terminalSelection": "終端機中的選取範圍無法取代，因此結果已複製到剪貼簿",
-    "unchanged": { "correction": "未發現任何錯誤" },
-    "working": { "correction": "正在校對…" }
+    "unchanged": {
+      "correction": "未發現任何錯誤"
+    },
+    "working": {
+      "correction": "正在校對…"
+    }
   },
   "settings": {
     "accessAllow": "無需詢問",
@@ -1426,7 +1436,9 @@
     "actionWebhookHeadersInfo": "值可以包含變數。對於權杖，例如 Authorization: Bearer …，請插入機密變數：其值保存在系統鑰匙圈中，只會傳送給使用它的 Webhook。",
     "actionWebhookHeaderUseSecretVariable": "此標頭看起來是憑證。請將其值保存在機密變數中，以免留在設定裡。"
   },
-  "shortcuts": { "insertIntoEditor": "插入至編輯器" },
+  "shortcuts": {
+    "insertIntoEditor": "插入至編輯器"
+  },
   "theme": {
     "auto": "跟隨系統",
     "dark": "深色",
@@ -1615,7 +1627,11 @@
     "clickToFocus": "按一下以繼續",
     "moveOverlay": "拖曳以移動",
     "cyclePosition": "位置：{position} (Alt+P)",
-    "position": { "center": "置中", "right": "右側", "bottomRight": "右下角" },
+    "position": {
+      "center": "置中",
+      "right": "右側",
+      "bottomRight": "右下角"
+    },
     "collapseRecording": "收合錄音列",
     "expandRecording": "展開錄音列"
   },
@@ -1676,8 +1692,10 @@
     "secretWhereBody": "Webhook 的請求本文",
     "secretWhereScript": "指令碼命令：值透過環境變數 {env} 傳遞，且只傳給使用該變數的指令碼",
     "secretNotElsewhere": "不能用於其他位置：URL、工作資料夾、AI 命令的提示詞、提供者位址或其他變數的值都不行。",
-    "secretOnDevice": "Webhook 只會把值傳送到它自己的位址，且值不會寫入記錄。將變數改回一般變數會刪除已保存的值。",
-    "hintSecretNotAllowed": "{name} 是機密變數，不能在此使用"
+    "secretOnDevice": "Webhook 只會把值傳送到它自己的位址，且值不會寫入記錄。變數是否機密在建立時選擇，之後無法變更。",
+    "hintSecretNotAllowed": "{name} 是機密變數，不能在此使用",
+    "createPlain": "一般變數",
+    "createSecret": "機密變數"
   },
   "favorites": {
     "noMatches": "沒有相符的收藏",

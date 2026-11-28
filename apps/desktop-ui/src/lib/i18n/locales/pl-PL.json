@@ -25,7 +25,9 @@
     "insertIntoApp": "Do {app}",
     "insertIntoAppTitle": "Wstaw do {app}"
   },
-  "app": { "title": "TyCo" },
+  "app": {
+    "title": "TyCo"
+  },
   "chat": {
     "addFile": "Dołącz plik",
     "alertCaution": "Ostrożnie",
@@ -220,7 +222,9 @@
       "pickAllHint": "Dostępne są wszystkie polecenia z opisem dla AI, także nowe.",
       "pickSomeHint": "Dostępne są tylko zaznaczone polecenia. Nowe polecenie nie zostanie dodane, dopóki go nie zaznaczysz."
     },
-    "replyBlocks": { "toolLabel": "Warianty odpowiedzi" }
+    "replyBlocks": {
+      "toolLabel": "Warianty odpowiedzi"
+    }
   },
   "commandRun": {
     "stop": "Zatrzymaj",
@@ -696,15 +700,21 @@
     "cancelled": "Anulowano",
     "done": "Gotowe",
     "emptyResult": "Model zwrócił pusty wynik",
-    "failed": { "correction": "Korekta nie powiodła się" },
+    "failed": {
+      "correction": "Korekta nie powiodła się"
+    },
     "focusChanged": "W międzyczasie zmieniło się okno, więc wynik skopiowano do schowka",
     "noSelection": "Nic nie jest zaznaczone",
     "noTarget": "Żadne okno aplikacji nie jest aktywne",
     "resultInClipboard": "Wynik jest w schowku",
     "selectionChanged": "W międzyczasie zaznaczenie się zmieniło, więc wynik skopiowano do schowka",
     "terminalSelection": "Zaznaczenia w terminalu nie można zastąpić, więc wynik skopiowano do schowka",
-    "unchanged": { "correction": "Nie znaleziono błędów" },
-    "working": { "correction": "Korygowanie…" }
+    "unchanged": {
+      "correction": "Nie znaleziono błędów"
+    },
+    "working": {
+      "correction": "Korygowanie…"
+    }
   },
   "settings": {
     "accessAllow": "Bez pytania",
@@ -1426,7 +1436,9 @@
     "actionWebhookHeadersInfo": "Wartości mogą zawierać zmienne. Dla tokenów, np. Authorization: Bearer …, wstaw zmienną tajną: jej wartość zostaje w systemowym pęku kluczy i trafia tylko do webhooków, które jej używają.",
     "actionWebhookHeaderUseSecretVariable": "Ten nagłówek wygląda na dane uwierzytelniające. Trzymaj jego wartość w zmiennej tajnej, aby nie zostawała w ustawieniach."
   },
-  "shortcuts": { "insertIntoEditor": "Wstaw do edytora" },
+  "shortcuts": {
+    "insertIntoEditor": "Wstaw do edytora"
+  },
   "theme": {
     "auto": "Jak w systemie",
     "dark": "Ciemny",
@@ -1680,8 +1692,10 @@
     "secretWhereBody": "Treść żądania webhooka",
     "secretWhereScript": "Polecenie skryptu: wartość jest przekazywana w zmiennej środowiskowej {env} i tylko do skryptów, które używają zmiennej",
     "secretNotElsewhere": "Nie można jej użyć nigdzie indziej: ani w adresie URL, ani w folderze roboczym, ani w prompcie polecenia AI, ani w adresie dostawcy, ani w wartości innej zmiennej.",
-    "secretOnDevice": "Webhook wysyła wartość tylko na własny adres, a do logów ona nie trafia. Ponowne ustawienie zmiennej jako zwykłej usuwa zapisaną wartość.",
-    "hintSecretNotAllowed": "{name} to zmienna tajna i nie można jej tu użyć"
+    "secretOnDevice": "Webhook wysyła wartość tylko na własny adres, a do logów ona nie trafia. To, czy zmienna jest tajna, wybiera się przy jej tworzeniu i nie można tego zmienić.",
+    "hintSecretNotAllowed": "{name} to zmienna tajna i nie można jej tu użyć",
+    "createPlain": "Zwykła zmienna",
+    "createSecret": "Zmienna tajna"
   },
   "favorites": {
     "noMatches": "Brak pasujących ulubionych",

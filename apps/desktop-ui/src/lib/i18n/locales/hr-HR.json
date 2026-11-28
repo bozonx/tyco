@@ -25,7 +25,9 @@
     "insertIntoApp": "U {app}",
     "insertIntoAppTitle": "Umetni u {app}"
   },
-  "app": { "title": "TyCo" },
+  "app": {
+    "title": "TyCo"
+  },
   "chat": {
     "addFile": "Priloži datoteku",
     "alertCaution": "Oprez",
@@ -220,7 +222,9 @@
       "pickAllHint": "Dostupne su sve naredbe s opisom za AI, i nove.",
       "pickSomeHint": "Dostupne su samo označene naredbe. Nova naredba ne dodaje se dok je ne označite."
     },
-    "replyBlocks": { "toolLabel": "Blokovi odgovora" }
+    "replyBlocks": {
+      "toolLabel": "Blokovi odgovora"
+    }
   },
   "commandRun": {
     "stop": "Zaustavi",
@@ -696,15 +700,21 @@
     "cancelled": "Otkazano",
     "done": "Gotovo",
     "emptyResult": "Model je vratio prazan rezultat",
-    "failed": { "correction": "Ispravak nije uspio" },
+    "failed": {
+      "correction": "Ispravak nije uspio"
+    },
     "focusChanged": "U međuvremenu se prozor promijenio pa je rezultat kopiran u međuspremnik",
     "noSelection": "Ništa nije odabrano",
     "noTarget": "Nijedan prozor aplikacije nije u fokusu",
     "resultInClipboard": "Rezultat je u međuspremniku",
     "selectionChanged": "Odabir se u međuvremenu promijenio, pa je rezultat kopiran u međuspremnik",
     "terminalSelection": "Odabir u terminalu ne može se zamijeniti, pa je rezultat kopiran u međuspremnik",
-    "unchanged": { "correction": "Nisu pronađene pogreške" },
-    "working": { "correction": "Ispravljanje…" }
+    "unchanged": {
+      "correction": "Nisu pronađene pogreške"
+    },
+    "working": {
+      "correction": "Ispravljanje…"
+    }
   },
   "settings": {
     "accessAllow": "Bez pitanja",
@@ -1426,7 +1436,9 @@
     "actionWebhookHeadersInfo": "Vrijednosti mogu sadržavati varijable. Za tokene, npr. Authorization: Bearer …, umetnite tajnu varijablu: njezina vrijednost ostaje u sustavskom privjesku ključeva i šalje se samo webhookovima koji je koriste.",
     "actionWebhookHeaderUseSecretVariable": "Ovo zaglavlje izgleda kao vjerodajnice. Držite vrijednost u tajnoj varijabli da ne ostane u postavkama."
   },
-  "shortcuts": { "insertIntoEditor": "Umetni u uređivač" },
+  "shortcuts": {
+    "insertIntoEditor": "Umetni u uređivač"
+  },
   "theme": {
     "auto": "Kao u sustavu",
     "dark": "Tamna",
@@ -1680,8 +1692,10 @@
     "secretWhereBody": "Tijelo webhooka",
     "secretWhereScript": "Naredba skripte: vrijednost se prosljeđuje u varijabli okruženja {env}, i to samo skriptama koje koriste varijablu",
     "secretNotElsewhere": "Ne može se koristiti nigdje drugdje: ni u URL-u, ni u radnoj mapi, ni u promptu AI naredbe, ni u adresi pružatelja, ni u vrijednosti druge varijable.",
-    "secretOnDevice": "Webhook šalje vrijednost samo na vlastitu adresu, a ona ne dospijeva u zapisnike. Ako varijablu ponovno učinite običnom, spremljena vrijednost se briše.",
-    "hintSecretNotAllowed": "{name} je tajna varijabla i ne može se koristiti ovdje"
+    "secretOnDevice": "Webhook šalje vrijednost samo na vlastitu adresu, a ona ne dospijeva u zapisnike. Je li varijabla tajna, bira se pri njezinu stvaranju i ne može se promijeniti.",
+    "hintSecretNotAllowed": "{name} je tajna varijabla i ne može se koristiti ovdje",
+    "createPlain": "Obična varijabla",
+    "createSecret": "Tajna varijabla"
   },
   "favorites": {
     "noMatches": "Nema podudarnih favorita",
