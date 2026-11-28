@@ -4,6 +4,7 @@
 pub mod file_search;
 pub mod files;
 pub mod permissions;
+pub mod sensitive_files;
 pub mod web;
 
 #[cfg(test)]

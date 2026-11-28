@@ -182,7 +182,8 @@
       "readFile": "Leggi file",
       "searchFiles": "Cerca nei file",
       "unchangedLines": "… righe invariate: {count}",
-      "writeFile": "Scrivi file"
+      "writeFile": "Scrivi file",
+      "sensitiveNotice": "Questo file può contenere password o chiavi."
     },
     "memory": {
       "addLabel": "Aggiungi alla memoria",
@@ -1895,7 +1896,15 @@
     "groupPlugins": "Plugin",
     "asksByDefault": "Chiede",
     "toolOffEverywhere": "Disattivato nelle impostazioni Strumenti",
-    "catalogTitle": "Strumenti per profili e comandi"
+    "catalogTitle": "Strumenti per profili e comandi",
+    "sensitiveFilesTitle": "File con segreti",
+    "sensitiveFilesInfo": "File il cui nome indica che possono contenere password o chiavi: .env, chiavi private, credenziali e simili. Gli elenchi li mostrano, ma la ricerca non guarda al loro interno, e questa impostazione decide se l'assistente può aprirli. Vale per i file del profilo e i progetti; i file che alleghi a una chat li condividi tu.",
+    "sensitiveFilesAccess": "Accesso",
+    "sensitiveFilesAsk": "Chiedi ogni volta",
+    "sensitiveFilesAllow": "Consenti come gli altri file",
+    "sensitiveFilesDeny": "Non aprire mai",
+    "sensitiveFilesPatterns": "Nomi",
+    "sensitiveFilesPatternsInfo": "Un nome per riga. * indica qualsiasi sequenza di caratteri, ? un carattere; maiuscole e minuscole non contano. Il nome di una cartella copre tutto il suo contenuto. ! davanti a un nome crea un'eccezione, ad es. !.env.example."
   },
   "userDataSetup": {
     "title": "Configura la cartella dati",

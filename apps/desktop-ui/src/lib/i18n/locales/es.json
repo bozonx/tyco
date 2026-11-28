@@ -182,7 +182,8 @@
       "readFile": "Leer archivo",
       "searchFiles": "Buscar archivos",
       "unchangedLines": "… líneas sin cambios: {count}",
-      "writeFile": "Escribir archivo"
+      "writeFile": "Escribir archivo",
+      "sensitiveNotice": "Este archivo puede contener contraseñas o claves."
     },
     "memory": {
       "addLabel": "Añadir a la memoria",
@@ -1895,7 +1896,15 @@
     "groupPlugins": "Plugins",
     "asksByDefault": "Pregunta",
     "toolOffEverywhere": "Desactivada en los ajustes de Herramientas",
-    "catalogTitle": "Herramientas de perfiles y comandos"
+    "catalogTitle": "Herramientas de perfiles y comandos",
+    "sensitiveFilesTitle": "Archivos con secretos",
+    "sensitiveFilesInfo": "Archivos cuyo nombre indica que pueden contener contraseñas o claves: .env, claves privadas, credenciales y similares. Las listas los muestran, pero la búsqueda no mira su contenido, y este ajuste decide si el asistente puede abrirlos. Se aplica a los archivos del perfil y a los proyectos; los archivos que adjuntas a un chat los compartes tú.",
+    "sensitiveFilesAccess": "Acceso",
+    "sensitiveFilesAsk": "Preguntar cada vez",
+    "sensitiveFilesAllow": "Permitir como otros archivos",
+    "sensitiveFilesDeny": "No abrir nunca",
+    "sensitiveFilesPatterns": "Nombres",
+    "sensitiveFilesPatternsInfo": "Un nombre por línea. * equivale a cualquier serie de caracteres, ? a uno; no importan mayúsculas ni minúsculas. El nombre de una carpeta abarca todo su contenido. ! delante de un nombre crea una excepción, p. ej. !.env.example."
   },
   "userDataSetup": {
     "title": "Configurar la carpeta de datos",

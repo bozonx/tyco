@@ -1,6 +1,6 @@
 // Generated from src-tauri by scripts/generate-desktop-commands.mjs.
 // Do not edit: run pnpm generate:desktop.
-// Source hash: 3cc174f9a2337c1c10c03a8f9d133965ca0b80906ad4744431b26ac6e6ea3797
+// Source hash: 5c948a6bb516deb6ec95dc6825ebf65f6f0e5a9e3e3c8cf2b2fb6ff7578a6ad9
 import type { PluginManifest } from '@tyco/plugin-sdk'
 import type { ChatMessagePart } from '../desktop/chat'
 import type { UserConfig } from '../user-config'
@@ -64,6 +64,17 @@ export type AiFileEntry = {
   path: string
   kind: AiFileEntryKind
   size?: number
+  /** When the file was last changed, in milliseconds since the Unix epoch. */
+  modifiedAt?: number
+  /**
+   * How many entries a folder whose content is not listed holds: one at the
+   * depth limit, or one left out.
+   */
+  itemCount?: number
+  /** Why a folder's content is not listed, though the walk went that deep. */
+  skipped?: AiFileSkippedFolder
+  /** The name says the file may hold passwords or keys, see `sensitive_files`. */
+  isSensitive?: boolean
 }
 
 export type AiFileEntryKind = 'file' | 'dir'
@@ -80,6 +91,11 @@ export type AiFileRoot = {
   /** Never freer than `write`. */
   delete: ProjectAccessMode
   /**
+   * The file of instructions for agents at the top of a project: `AGENTS.md`,
+   * or `CLAUDE.md` without it.
+   */
+  instructionFile?: string
+  /**
    * Why the folder cannot be reached on this device: an external project
    * without its folder here.
    */
@@ -92,6 +108,9 @@ export type AiFileSearchMatch = {
   line?: number
   text?: string
 }
+
+/** Why a listing does not go into a folder. */
+export type AiFileSkippedFolder = 'ignored' | 'generated'
 
 /** One replacement of an `EditFile`. */
 export type AiFileTextEdit = {
@@ -107,6 +126,8 @@ export type AiFileToolOutput =
       path: string
       entries: Array<AiFileEntry>
       isTruncated: boolean
+      /** Files `.gitignore` leaves out of the listing, not named. */
+      ignoredFileCount?: number
     }
   | {
       operation: 'readFile'
@@ -131,6 +152,11 @@ export type AiFileToolOutput =
       operation: 'searchFiles'
       matches: Array<AiFileSearchMatch>
       isTruncated: boolean
+      /**
+       * Files that may hold secrets, whose content was not searched: read one
+       * to see it, which asks the user.
+       */
+      skippedSensitive?: Array<string>
     }
   | {
       operation: 'writeFile'
@@ -158,6 +184,8 @@ export type AiFileToolRequest =
       depth?: number | null
       /** A glob on file names, e.g. `*.md`. */
       pattern?: string | null
+      /** Lists what `.gitignore` leaves out too. */
+      includeIgnored?: boolean
     }
   | {
       operation: 'readFile'

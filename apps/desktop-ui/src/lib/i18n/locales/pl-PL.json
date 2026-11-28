@@ -182,7 +182,8 @@
       "readFile": "Odczytaj plik",
       "searchFiles": "Szukaj w plikach",
       "unchangedLines": "… niezmienione wiersze: {count}",
-      "writeFile": "Zapisz plik"
+      "writeFile": "Zapisz plik",
+      "sensitiveNotice": "Ten plik może zawierać hasła lub klucze."
     },
     "memory": {
       "addLabel": "Dodaj do pamięci",
@@ -1895,7 +1896,15 @@
     "groupPlugins": "Wtyczki",
     "asksByDefault": "Pyta",
     "toolOffEverywhere": "Wyłączone w ustawieniach Narzędzia",
-    "catalogTitle": "Narzędzia dla profili i poleceń"
+    "catalogTitle": "Narzędzia dla profili i poleceń",
+    "sensitiveFilesTitle": "Pliki z sekretami",
+    "sensitiveFilesInfo": "Pliki, których nazwa wskazuje, że mogą zawierać hasła lub klucze: .env, klucze prywatne, dane uwierzytelniające itp. Listy je pokazują, ale wyszukiwanie nie zagląda do środka, a to ustawienie decyduje, czy asystent może je otwierać. Dotyczy plików profilu i projektów; pliki dołączane do czatu udostępniasz sam.",
+    "sensitiveFilesAccess": "Dostęp",
+    "sensitiveFilesAsk": "Pytaj za każdym razem",
+    "sensitiveFilesAllow": "Zezwalaj jak na inne pliki",
+    "sensitiveFilesDeny": "Nigdy nie otwieraj",
+    "sensitiveFilesPatterns": "Nazwy",
+    "sensitiveFilesPatternsInfo": "Jedna nazwa w wierszu. * oznacza dowolne znaki, ? jeden znak; wielkość liter nie ma znaczenia. Nazwa folderu obejmuje całą jego zawartość. ! przed nazwą tworzy wyjątek, np. !.env.example."
   },
   "userDataSetup": {
     "title": "Konfiguracja folderu danych",

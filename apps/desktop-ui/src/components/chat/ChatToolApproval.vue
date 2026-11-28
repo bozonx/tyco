@@ -18,6 +18,9 @@
           }}
         </span>
       </span>
+      <span v-if="request?.noticeKey" class="tool-approval-hint">
+        {{ t(request.noticeKey) }}
+      </span>
       <span
         v-if="request?.leakTarget || request?.coveredLeakTarget"
         class="tool-approval-hint"

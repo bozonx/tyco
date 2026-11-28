@@ -16,6 +16,7 @@ export type {
 export * from './variables'
 export * from './desktop-transport'
 export * from './secret-ids'
+export * from './sensitive-files'
 
 export * from './config-schema'
 export * from './desktop-limits'

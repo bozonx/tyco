@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   formatFileRoots,
+  formatFileSize,
   formatFileToolOutput,
   formatTextPage,
   pageText,
@@ -84,7 +85,7 @@ describe('file-tool-format', () => {
         isTruncated: true,
       })
     ).toBe(
-      'workspace/docs/\nworkspace/a.md (1 byte)\n[Listing truncated: list a subfolder, or use a pattern, to see more.]'
+      'workspace/docs/\nworkspace/a.md (1 B)\n[Listing truncated: list a subfolder, or use a pattern, to see more.]'
     )
     expect(
       formatFileToolOutput({
@@ -131,6 +132,95 @@ describe('file-tool-format', () => {
     expect(
       formatFileToolOutput({ operation: 'deletePath', path: 'workspace/a.md' })
     ).toBe('Moved workspace/a.md to the trash.')
+  })
+
+  it('tells sizes, dates and what a listing leaves out', () => {
+    const modifiedAt = new Date(2026, 10, 20, 15, 30).getTime()
+    expect(
+      formatFileToolOutput({
+        operation: 'listDir',
+        path: 'projects/site',
+        entries: [
+          {
+            path: 'projects/site/.env',
+            kind: 'file',
+            size: 52,
+            modifiedAt,
+            isSensitive: true,
+          },
+          {
+            path: 'projects/site/build/',
+            kind: 'dir',
+            itemCount: 1,
+            skipped: 'ignored',
+          },
+          {
+            path: 'projects/site/node_modules/',
+            kind: 'dir',
+            itemCount: 340,
+            skipped: 'generated',
+          },
+          { path: 'projects/site/report.pdf', kind: 'file', size: 1_258_291 },
+        ],
+        isTruncated: false,
+        ignoredFileCount: 2,
+      })
+    ).toBe(
+      [
+        'projects/site/.env (52 B, 2026-11-20, may hold secrets)',
+        'projects/site/build/ (1 item, not listed: .gitignore leaves it out)',
+        'projects/site/node_modules/ (340 items, not listed: dependencies or caches)',
+        'projects/site/report.pdf (1.2 MB)',
+        '[2 files .gitignore leaves out are not listed: list with includeIgnored to see them.]',
+      ].join('\n')
+    )
+    expect(formatFileSize(1023)).toBe('1023 B')
+    expect(formatFileSize(1024)).toBe('1 KB')
+    expect(formatFileSize(15 * 1024 * 1024)).toBe('15 MB')
+    expect(
+      formatFileToolOutput({
+        operation: 'searchFiles',
+        matches: [],
+        isTruncated: false,
+        skippedSensitive: ['projects/site/.env'],
+      })
+    ).toBe(
+      'No matches.\n[Not searched, as they may hold secrets: projects/site/.env. Reading one with read_file asks the user.]'
+    )
+  })
+
+  it('tells how files with secrets are treated, by the setting', () => {
+    const roots = [
+      {
+        path: 'workspace',
+        read: 'allow',
+        write: 'allow',
+        delete: 'allow',
+      } as const,
+    ]
+    expect(formatFileRoots(roots)).toContain('asks the user every time')
+    expect(formatFileRoots(roots, 'deny')).toContain(
+      'does not let the file tools open them'
+    )
+    expect(formatFileRoots(roots, 'allow')).toContain('like other files')
+    // the rules of project work come with a project only
+    expect(formatFileRoots(roots)).not.toContain('Working in a project')
+  })
+
+  it('names the instructions file of a project and how to work there', () => {
+    const text = formatFileRoots([
+      {
+        path: 'projects/site',
+        name: 'Site',
+        read: 'allow',
+        write: 'ask',
+        delete: 'ask',
+        instructionFile: 'AGENTS.md',
+      },
+    ])
+    expect(text).toContain('instructions in AGENTS.md')
+    expect(text).toContain('AGENTS.md or CLAUDE.md')
+    expect(text).toContain('Working in a project')
   })
 
   it('describes the roots with their permissions', () => {

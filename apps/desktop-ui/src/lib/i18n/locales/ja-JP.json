@@ -182,7 +182,8 @@
       "readFile": "ファイルを読み取る",
       "searchFiles": "ファイルを検索",
       "unchangedLines": "… 変更のない行: {count}",
-      "writeFile": "ファイルを作成"
+      "writeFile": "ファイルを作成",
+      "sensitiveNotice": "このファイルにはパスワードや鍵が含まれている可能性があります。"
     },
     "memory": {
       "addLabel": "メモリに追加",
@@ -1891,7 +1892,15 @@
     "groupPlugins": "プラグイン",
     "asksByDefault": "確認する",
     "toolOffEverywhere": "「ツール」設定でオフ",
-    "catalogTitle": "プロファイルとコマンドのツール"
+    "catalogTitle": "プロファイルとコマンドのツール",
+    "sensitiveFilesTitle": "機密情報を含むファイル",
+    "sensitiveFilesInfo": "名前からパスワードや鍵を含む可能性があるとわかるファイル（.env、秘密鍵、認証情報など）。一覧には表示されますが、検索は中身を見ません。アシスタントが開けるかどうかはこの設定で決まります。プロファイルのファイルとプロジェクトが対象です。チャットに添付したファイルは、ご自身で共有したものとして扱われます。",
+    "sensitiveFilesAccess": "アクセス",
+    "sensitiveFilesAsk": "毎回確認する",
+    "sensitiveFilesAllow": "他のファイルと同様に許可",
+    "sensitiveFilesDeny": "開かない",
+    "sensitiveFilesPatterns": "名前",
+    "sensitiveFilesPatternsInfo": "1 行に 1 つの名前。* は任意の文字列、? は 1 文字を表し、大文字と小文字は区別しません。フォルダー名はその中身すべてに適用されます。名前の前の ! は例外を表します（例: !.env.example）。"
   },
   "userDataSetup": {
     "title": "データフォルダーの設定",

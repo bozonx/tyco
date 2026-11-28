@@ -182,7 +182,8 @@
       "readFile": "Read file",
       "searchFiles": "Search files",
       "unchangedLines": "… unchanged lines: {count}",
-      "writeFile": "Write file"
+      "writeFile": "Write file",
+      "sensitiveNotice": "This file may hold passwords or keys."
     },
     "memory": {
       "addLabel": "Add to memory",
@@ -1895,7 +1896,15 @@
     "groupPlugins": "Plugins",
     "asksByDefault": "Asks",
     "toolOffEverywhere": "Off in the Tools settings",
-    "catalogTitle": "Tools for profiles and commands"
+    "catalogTitle": "Tools for profiles and commands",
+    "sensitiveFilesTitle": "Files with secrets",
+    "sensitiveFilesInfo": "Files whose names say they may hold passwords or keys: .env, private keys, credentials and the like. Listings show them, but a search does not look inside them, and this setting decides whether the assistant may open them. It covers the profile files and the projects; files you attach to a chat are yours to share.",
+    "sensitiveFilesAccess": "Access",
+    "sensitiveFilesAsk": "Ask every time",
+    "sensitiveFilesAllow": "Allow like other files",
+    "sensitiveFilesDeny": "Never open",
+    "sensitiveFilesPatterns": "Names",
+    "sensitiveFilesPatternsInfo": "One name per line. * stands for any characters, ? for one; case does not matter. A folder's name covers everything inside it. ! before a name makes an exception, e.g. !.env.example."
   },
   "userDataSetup": {
     "title": "Set up your data folder",

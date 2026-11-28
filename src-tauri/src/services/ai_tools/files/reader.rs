@@ -20,6 +20,7 @@ impl ConversationFiles<'_> {
         path: &str,
         depth: Option<usize>,
         pattern: Option<&str>,
+        include_ignored: bool,
     ) -> Result<AiFileToolOutput, AppError> {
         if path
             .split(['/', '\\'])
@@ -29,27 +30,33 @@ impl ConversationFiles<'_> {
                 .roots
                 .iter()
                 .filter(|root| root.read != ProjectAccessMode::Deny)
-                .map(|root| DirEntry {
-                    path: format!("{}/", root.path),
-                    kind: EntryKind::Dir,
-                    size: None,
-                })
+                .map(|root| DirEntry::new(format!("{}/", root.path), EntryKind::Dir))
                 .collect();
             return Ok(AiFileToolOutput::ListDir {
                 path: String::new(),
                 entries,
                 is_truncated: false,
+                ignored_file_count: 0,
             });
         }
         let target = self.resolve(path, Access::Read, true)?;
         if !target.path.is_dir() {
             return Err(AppError::invalid_input(format!("{path} is not a folder")));
         }
-        let (entries, is_truncated) = file_search::list(&target, depth, pattern)?;
+        let listing = file_search::list(
+            &target,
+            &file_search::ListOptions {
+                depth,
+                pattern,
+                include_ignored,
+                sensitive: self.sensitive(),
+            },
+        )?;
         Ok(AiFileToolOutput::ListDir {
             path: target.virtual_path(),
-            entries,
-            is_truncated,
+            entries: listing.entries,
+            is_truncated: listing.is_truncated,
+            ignored_file_count: listing.ignored_file_count,
         })
     }
 

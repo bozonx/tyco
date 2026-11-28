@@ -182,7 +182,8 @@
       "readFile": "Fájl olvasása",
       "searchFiles": "Keresés a fájlokban",
       "unchangedLines": "… változatlan sorok: {count}",
-      "writeFile": "Fájl írása"
+      "writeFile": "Fájl írása",
+      "sensitiveNotice": "Ez a fájl jelszavakat vagy kulcsokat tartalmazhat."
     },
     "memory": {
       "addLabel": "Hozzáadás a memóriához",
@@ -1895,7 +1896,15 @@
     "groupPlugins": "Bővítmények",
     "asksByDefault": "Rákérdez",
     "toolOffEverywhere": "Kikapcsolva az Eszközök beállításaiban",
-    "catalogTitle": "Eszközök profilokhoz és parancsokhoz"
+    "catalogTitle": "Eszközök profilokhoz és parancsokhoz",
+    "sensitiveFilesTitle": "Titkos adatokat tartalmazó fájlok",
+    "sensitiveFilesInfo": "Olyan fájlok, amelyek neve arra utal, hogy jelszavakat vagy kulcsokat tartalmazhatnak: .env, privát kulcsok, hitelesítő adatok és hasonlók. A listák megmutatják őket, de a keresés nem néz beléjük, és ez a beállítás dönti el, hogy az asszisztens megnyithatja-e őket. A profil fájljaira és a projektekre vonatkozik; a csevegéshez csatolt fájlokat Ön osztja meg.",
+    "sensitiveFilesAccess": "Hozzáférés",
+    "sensitiveFilesAsk": "Mindig kérdezzen",
+    "sensitiveFilesAllow": "Engedélyezés, mint más fájloknál",
+    "sensitiveFilesDeny": "Soha ne nyissa meg",
+    "sensitiveFilesPatterns": "Nevek",
+    "sensitiveFilesPatternsInfo": "Soronként egy név. A * tetszőleges karaktereket, a ? egyet jelent; a kis- és nagybetű nem számít. Egy mappa neve a teljes tartalmára vonatkozik. A név előtti ! kivételt jelöl, pl. !.env.example."
   },
   "userDataSetup": {
     "title": "Adatmappa beállítása",

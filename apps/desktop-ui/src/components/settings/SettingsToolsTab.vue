@@ -1,57 +1,60 @@
 <template>
-  <SettingsSection
-    :title="t('toolPermissions.catalogTitle')"
-    :info="t('toolPermissions.catalogHint')"
-  >
-    <div class="settings-section-content">
-      <section
-        v-for="group in groups"
-        :key="group.id"
-        class="tool-group"
-        :aria-labelledby="`tool-group-${group.id}`"
-      >
-        <h4 :id="`tool-group-${group.id}`" class="tool-group-title">
-          {{ group.title }}
-        </h4>
-        <SettingsToolSource
-          v-for="entry in group.sources"
-          :key="sourceKey(entry.source)"
-          :icon="entry.icon"
-          :title="sourceLabel(entry)"
-          :info="sourceInfo(entry)"
-          :off="!isSourceOn(entry)"
+  <div class="settings-stack">
+    <SettingsSection
+      :title="t('toolPermissions.catalogTitle')"
+      :info="t('toolPermissions.catalogHint')"
+    >
+      <div class="settings-section-content">
+        <section
+          v-for="group in groups"
+          :key="group.id"
+          class="tool-group"
+          :aria-labelledby="`tool-group-${group.id}`"
         >
-          <template #actions>
-            <Badge v-if="entry.isThirdParty" tone="warning">
-              {{ t('toolPermissions.sourceThirdPartyPlugin') }}
-            </Badge>
-            <FieldSwitch
-              :aria-label="sourceLabel(entry)"
-              :model-value="isSourceOn(entry)"
-              @update:model-value="setSourceOn(entry, $event)"
-            />
-          </template>
-          <SettingsToolRow
-            v-for="tool in entry.tools"
-            :key="tool.name"
-            :name="tool.name"
-            :label="toolLabel(tool)"
-            :risk="tool.risk"
+          <h4 :id="`tool-group-${group.id}`" class="tool-group-title">
+            {{ group.title }}
+          </h4>
+          <SettingsToolSource
+            v-for="entry in group.sources"
+            :key="sourceKey(entry.source)"
+            :icon="entry.icon"
+            :title="sourceLabel(entry)"
+            :info="sourceInfo(entry)"
+            :off="!isSourceOn(entry)"
           >
-            <Badge v-if="defaultToolPolicy(tool) === 'ask'" tone="muted">
-              {{ t('toolPermissions.asksByDefault') }}
-            </Badge>
-            <FieldSwitch
-              :aria-label="toolLabel(tool)"
-              :disabled="!isSourceOn(entry)"
-              :model-value="isToolAvailable(catalog, tool)"
-              @update:model-value="setToolOn(tool, $event)"
-            />
-          </SettingsToolRow>
-        </SettingsToolSource>
-      </section>
-    </div>
-  </SettingsSection>
+            <template #actions>
+              <Badge v-if="entry.isThirdParty" tone="warning">
+                {{ t('toolPermissions.sourceThirdPartyPlugin') }}
+              </Badge>
+              <FieldSwitch
+                :aria-label="sourceLabel(entry)"
+                :model-value="isSourceOn(entry)"
+                @update:model-value="setSourceOn(entry, $event)"
+              />
+            </template>
+            <SettingsToolRow
+              v-for="tool in entry.tools"
+              :key="tool.name"
+              :name="tool.name"
+              :label="toolLabel(tool)"
+              :risk="tool.risk"
+            >
+              <Badge v-if="defaultToolPolicy(tool) === 'ask'" tone="muted">
+                {{ t('toolPermissions.asksByDefault') }}
+              </Badge>
+              <FieldSwitch
+                :aria-label="toolLabel(tool)"
+                :disabled="!isSourceOn(entry)"
+                :model-value="isToolAvailable(catalog, tool)"
+                @update:model-value="setToolOn(tool, $event)"
+              />
+            </SettingsToolRow>
+          </SettingsToolSource>
+        </section>
+      </div>
+    </SettingsSection>
+    <SettingsSensitiveFiles />
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -77,6 +80,7 @@ import {
 import Badge from '../common/Badge.vue'
 import FieldSwitch from '../common/FieldSwitch.vue'
 import SettingsSection from './SettingsSection.vue'
+import SettingsSensitiveFiles from './SettingsSensitiveFiles.vue'
 import SettingsToolRow from './SettingsToolRow.vue'
 import SettingsToolSource from './SettingsToolSource.vue'
 

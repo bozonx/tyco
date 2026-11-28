@@ -6,9 +6,11 @@ import type {
   AiFileToolOutput,
   AiFileToolRequest,
   ProjectAccessMode,
+  SensitiveFileRules,
   ToolCallContext,
   ToolRisk,
 } from '@tyco/shared'
+import { isSensitivePath, sensitiveFileRules } from '@tyco/shared'
 import type { JsonSchema } from '@tyco/plugin-sdk'
 
 import { isStricterAccess, stricterAccess } from './chat-tool-policy'
@@ -28,6 +30,10 @@ import {
   type ToolSourceRef,
 } from './tool-catalog'
 import { createFileReadVersions } from './file-read-versions'
+import {
+  createProjectInstructions,
+  type ReadInstructionText,
+} from './project-instructions'
 import {
   formatFileRoots,
   formatFileToolOutput,
@@ -68,6 +74,11 @@ export interface FileToolsDependencies {
    * calls without one share a key
    */
   getConversationId?: () => string | null | undefined
+  /**
+   * What the tools do with files that may hold secrets; the defaults when
+   * absent
+   */
+  getSensitiveFiles?: () => SensitiveFileRules
   warn?: (message: string) => void
 }
 
@@ -95,6 +106,16 @@ export function fileRootOf(
 
 const isEmptyPath = (path: string) =>
   path.split(/[\\/]/).every((part) => !part || part === '.')
+
+/**
+ * Whether a path of a root names a file or folder that may hold secrets. The
+ * conversation's attachments are the user's own choice and never are
+ */
+function isSensitiveFilePath(rules: SensitiveFileRules, path: string) {
+  const rootPath = fileRootPathOf(path)
+  if (!rootPath || rootPath === 'attachments') return false
+  return isSensitivePath(rules.patterns, path, rootPath.split('/').length)
+}
 
 const PATH: JsonSchema = {
   type: 'string',
@@ -144,6 +165,8 @@ interface FileToolSpec {
   request(input: Input, outputLimitCharacters: number): AiFileToolRequest
   /** Whether the user is shown the change before deciding */
   hasPreview?: boolean
+  /** Its paths name folders, not files */
+  takesFolders?: boolean
 }
 
 const RISK_OF: Record<FileToolSpec['access'], ToolRisk> = {
@@ -165,7 +188,7 @@ const FILE_TOOLS: readonly FileToolSpec[] = [
     labelKey: 'chatTools.files.listFiles',
     icon: 'mdi:folder-open-outline',
     description:
-      'Lists the files and folders in a folder, hidden ones too. Without a path it lists the folders you can reach. Files ignored by .gitignore are left out.',
+      'Lists the files and folders in a folder, hidden ones too, with the size and date of each file. Without a path it lists the folders you can reach. Folders .gitignore leaves out, and those of dependencies and caches such as node_modules, are named but not opened: list one by its path to see inside.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -183,6 +206,11 @@ const FILE_TOOLS: readonly FileToolSpec[] = [
           type: 'string',
           description: 'Only files whose name matches this glob, e.g. "*.md"',
         },
+        includeIgnored: {
+          type: 'boolean',
+          description:
+            'List the files and folders .gitignore leaves out too, e.g. build output',
+        },
       },
     },
     access: 'read',
@@ -192,7 +220,9 @@ const FILE_TOOLS: readonly FileToolSpec[] = [
       path: text(input.path),
       ...(count(input.depth) ? { depth: count(input.depth) } : {}),
       ...(text(input.pattern) ? { pattern: text(input.pattern) } : {}),
+      ...(input.includeIgnored === true ? { includeIgnored: true } : {}),
     }),
+    takesFolders: true,
   },
   {
     name: 'read_file',
@@ -268,6 +298,7 @@ const FILE_TOOLS: readonly FileToolSpec[] = [
         : {}),
       ...(input.isRegex === true ? { isRegex: true } : {}),
     }),
+    takesFolders: true,
   },
   {
     name: 'write_file',
@@ -381,6 +412,9 @@ export function createFileToolProvider(
   const turnRoots = new WeakMap<ChatToolContext, AiFileRoot[]>()
   const readVersions = createFileReadVersions()
   const conversationId = () => deps.getConversationId?.() ?? ''
+  const sensitiveRules = () =>
+    deps.getSensitiveFiles?.() ?? sensitiveFileRules(undefined)
+  const projectInstructions = createProjectInstructions()
 
   /** A write or an edit names the version the conversation read */
   function withReadVersion(request: AiFileToolRequest): AiFileToolRequest {
@@ -440,13 +474,28 @@ export function createFileToolProvider(
           : []
       })
 
+    /**
+     * Whether a call names a file or folder that may hold secrets and the user
+     * is to be asked about it; `deny` is refused by Rust, with a reason the
+     * model is told
+     */
+    const asksForSensitive = (input: unknown) => {
+      const rules = sensitiveRules()
+      return (
+        rules.access === 'ask' &&
+        spec
+          .paths(asInput(input))
+          .some((path) => isSensitiveFilePath(rules, path))
+      )
+    }
+
     // the permissions of the roots of a call decide; the tool's policy may
     // ask for more
     const accessFor = (input: unknown): ProjectAccessMode => {
       const targets = targetsOf(asInput(input))
       // a path outside every root fails in Rust, with a reason for the model
       if (targets.some((target) => !target.root)) return 'allow'
-      return stricterAccess(
+      const access = stricterAccess(
         ...targets.map(({ root, access }) =>
           root!.path === 'workspace' &&
           access !== 'read' &&
@@ -455,6 +504,7 @@ export function createFileToolProvider(
             : root![access]
         )
       )
+      return asksForSensitive(input) ? stricterAccess(access, 'ask') : access
     }
 
     /**
@@ -464,7 +514,8 @@ export function createFileToolProvider(
     const alwaysAllowTarget = (
       input: unknown
     ): ChatToolAlwaysAllowTarget | undefined => {
-      if (spec.access === 'read') return undefined
+      // a file that may hold secrets asks whatever the project allows
+      if (spec.access === 'read' || asksForSensitive(input)) return undefined
       const targets = targetsOf(asInput(input))
       if (targets.some((target) => !target.root)) return undefined
       const inProjects = targets.filter((target) =>
@@ -504,37 +555,88 @@ export function createFileToolProvider(
     }
 
     const previews = new Map<string, AiFileChangePreview>()
+    /** A file of instructions, read as the tools read, with the same checks */
+    const readInstructionText: ReadInstructionText = async (
+      path,
+      maxCharacters
+    ) => {
+      try {
+        const output = await deps.run(scope, {
+          operation: 'readFile',
+          path,
+          maxCharacters,
+        })
+        if (output.operation !== 'readFile') return undefined
+        return {
+          text: output.content,
+          isCut:
+            output.nextOffset !== undefined ||
+            output.nextCharacterOffset !== undefined,
+        }
+      } catch {
+        // most folders have no such file
+        return undefined
+      }
+    }
+
+    /** The instructions for agents the call is to be given first */
+    const instructionsFor = (input: unknown, limitCharacters: number) =>
+      projectInstructions.pending(
+        conversationId(),
+        turn.roots,
+        spec
+          .paths(asInput(input))
+          .map((path) => ({ path, isFolder: spec.takesFolders === true })),
+        Math.floor(limitCharacters / 2),
+        readInstructionText
+      )
+
     const execute = async (input: unknown, options: ChatToolExecuteOptions) => {
       await recheckAccess(input)
       if (options.signal.aborted) throw options.signal.reason
-      const request = withReadVersion(
-        spec.request(asInput(input), options.outputLimitCharacters)
+      const instructions = await instructionsFor(
+        input,
+        options.outputLimitCharacters
       )
+      // the output keeps within the call's limit with the instructions before it
+      const outputLimit = instructions.text
+        ? Math.max(
+            PAGE_NOTE_CHARACTERS + 1,
+            options.outputLimitCharacters - instructions.text.length - 2
+          )
+        : options.outputLimitCharacters
+      const request = withReadVersion(spec.request(asInput(input), outputLimit))
       const preview = previews.get(options.toolCallId)
       previews.delete(options.toolCallId)
       const output = preview
         ? await deps.run(scope, request, preview)
         : await deps.run(scope, request)
       noteVersions(request, output)
+      projectInstructions.note(conversationId(), instructions.folders)
+      const withInstructions = (text: string) =>
+        instructions.text ? `${instructions.text}\n\n${text}` : text
       if (output.operation !== 'readDocument')
-        return formatFileToolOutput(output)
+        return withInstructions(formatFileToolOutput(output))
       const documentText = await deps.readDocumentText(
         scope,
         output.path,
         output.mediaType
       )
-      return formatTextPage(
-        pageText(
-          documentText,
-          (request.operation === 'readFile' ? request.offset : null) ??
-            undefined,
-          (request.operation === 'readFile' ? request.limit : null) ??
-            undefined,
-          pageCharacterLimit(options.outputLimitCharacters),
-          (request.operation === 'readFile' ? request.characterOffset : null) ??
-            undefined
-        ),
-        output.path
+      return withInstructions(
+        formatTextPage(
+          pageText(
+            documentText,
+            (request.operation === 'readFile' ? request.offset : null) ??
+              undefined,
+            (request.operation === 'readFile' ? request.limit : null) ??
+              undefined,
+            pageCharacterLimit(outputLimit),
+            (request.operation === 'readFile'
+              ? request.characterOffset
+              : null) ?? undefined
+          ),
+          output.path
+        )
       )
     }
 
@@ -551,15 +653,20 @@ export function createFileToolProvider(
       inputSchema: spec.inputSchema,
       accessFor,
       ...(source === FILES_SOURCE ? { alwaysAllowTarget } : {}),
+      // a file that may hold secrets is allowed in the session by itself
       approvalScope: (input) =>
         spec
           .paths(asInput(input))
           .map((path) =>
             isEmptyPath(path)
               ? '*'
-              : (fileRootOf(turn.roots, path)?.path ?? path)
+              : isSensitiveFilePath(sensitiveRules(), path)
+                ? path
+                : (fileRootOf(turn.roots, path)?.path ?? path)
           )
           .join('>'),
+      approvalNoticeKey: (input) =>
+        asksForSensitive(input) ? 'chatTools.files.sensitiveNotice' : undefined,
       ...(spec.hasPreview
         ? {
             preview: async (
@@ -613,7 +720,7 @@ export function createFileToolProvider(
     },
     instructions(context) {
       const roots = turnRoots.get(context)
-      return roots ? formatFileRoots(roots) : undefined
+      return roots ? formatFileRoots(roots, sensitiveRules().access) : undefined
     },
   }
 }

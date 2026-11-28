@@ -127,6 +127,11 @@ export interface ChatToolDefinition {
    * path is in. The whole tool when absent
    */
   approvalScope?(input: unknown): string | undefined
+  /**
+   * An i18n key of what the user should know about a call that asks, e.g. that
+   * the file may hold passwords
+   */
+  approvalNoticeKey?(input: unknown): string | undefined
   /** Shown with the approval request; a failure only leaves it out */
   preview?(
     input: unknown,
@@ -244,6 +249,8 @@ export interface ChatToolApprovalInfo {
    * absent when it cannot be offered
    */
   alwaysAllow?: readonly ChatToolAlwaysAllowTarget[]
+  /** An i18n key of what the user should know about the call */
+  noticeKey?: string
 }
 
 export interface ChatToolRegistryDependencies {
@@ -477,6 +484,7 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
         context.scope.kind === 'profile' && !isAllowed
           ? alwaysAllowTargetsOf(tool, input)
           : undefined
+      const noticeKey = tool.approvalNoticeKey?.(input)
       return {
         approvalKey: key,
         source: tool.source,
@@ -487,6 +495,7 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
         ...(coveredLeakTarget ? { coveredLeakTarget } : {}),
         ...(isAfterUntrustedContent ? { isAfterUntrustedContent } : {}),
         ...(alwaysAllow ? { alwaysAllow } : {}),
+        ...(noticeKey ? { noticeKey } : {}),
       }
     }
 

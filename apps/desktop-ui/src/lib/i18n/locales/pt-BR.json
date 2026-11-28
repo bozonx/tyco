@@ -182,7 +182,8 @@
       "readFile": "Ler arquivo",
       "searchFiles": "Pesquisar arquivos",
       "unchangedLines": "… linhas inalteradas: {count}",
-      "writeFile": "Gravar arquivo"
+      "writeFile": "Gravar arquivo",
+      "sensitiveNotice": "Este arquivo pode conter senhas ou chaves."
     },
     "memory": {
       "addLabel": "Adicionar à memória",
@@ -1895,7 +1896,15 @@
     "groupPlugins": "Plugins",
     "asksByDefault": "Pergunta",
     "toolOffEverywhere": "Desativada nas configurações de Ferramentas",
-    "catalogTitle": "Ferramentas para perfis e comandos"
+    "catalogTitle": "Ferramentas para perfis e comandos",
+    "sensitiveFilesTitle": "Arquivos com segredos",
+    "sensitiveFilesInfo": "Arquivos cujo nome indica que podem conter senhas ou chaves: .env, chaves privadas, credenciais e afins. As listagens os mostram, mas a busca não olha o conteúdo, e esta configuração decide se o assistente pode abri-los. Vale para os arquivos do perfil e os projetos; os arquivos que você anexa a um chat, você mesmo compartilha.",
+    "sensitiveFilesAccess": "Acesso",
+    "sensitiveFilesAsk": "Perguntar sempre",
+    "sensitiveFilesAllow": "Permitir como os outros arquivos",
+    "sensitiveFilesDeny": "Nunca abrir",
+    "sensitiveFilesPatterns": "Nomes",
+    "sensitiveFilesPatternsInfo": "Um nome por linha. * representa quaisquer caracteres, ? um só; maiúsculas e minúsculas não importam. O nome de uma pasta abrange tudo dentro dela. ! antes de um nome cria uma exceção, por exemplo !.env.example."
   },
   "userDataSetup": {
     "title": "Configurar pasta de dados",

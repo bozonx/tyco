@@ -535,4 +535,144 @@ describe('file-tools', () => {
     // the next call asks
     expect(write!.accessFor!(input)).toBe('ask')
   })
+
+  describe('files that may hold secrets', () => {
+    const rules = (access: 'ask' | 'allow' | 'deny') => ({
+      access,
+      patterns: ['.env', '*.pem'],
+    })
+
+    it('ask before every call whatever the project allows', async () => {
+      const { provider } = setup({ getSensitiveFiles: () => rules('ask') })
+      const tools = await toolsOf(provider)
+      const read = tools.get('read_file')!
+      const env = { path: 'projects/site/.env' }
+      expect(read.accessFor!({ path: 'projects/site/app.js' })).toBe('allow')
+      expect(read.accessFor!(env)).toBe('ask')
+      expect(read.approvalNoticeKey!(env)).toBe(
+        'chatTools.files.sensitiveNotice'
+      )
+      expect(read.approvalNoticeKey!({ path: 'projects/site/app.js' })).toBe(
+        undefined
+      )
+      // a folder that holds one is listed freely: Rust names it only
+      expect(
+        tools.get('list_files')!.accessFor!({ path: 'projects/site' })
+      ).toBe('allow')
+      // allowed in a session one by one, never for good
+      expect(read.approvalScope!(env)).toBe('projects/site/.env')
+      expect(read.approvalScope!({ path: 'projects/site/key.pem' })).toBe(
+        'projects/site/key.pem'
+      )
+      const write = tools.get('write_file')!
+      const input = { path: 'projects/site/.env', content: 'A=1' }
+      expect(write.accessFor!(input)).toBe('ask')
+      expect(write.alwaysAllowTarget!(input)).toBeUndefined()
+      // the user's own attachments are never asked about
+      expect(read.accessFor!({ path: 'attachments/.env' })).toBe('allow')
+    })
+
+    it('follow the project when allowed, and leave a refusal to Rust', async () => {
+      for (const access of ['allow', 'deny'] as const) {
+        const { provider } = setup({ getSensitiveFiles: () => rules(access) })
+        const read = (await toolsOf(provider)).get('read_file')!
+        expect(read.accessFor!({ path: 'projects/site/.env' })).toBe('allow')
+        expect(read.approvalNoticeKey!({ path: 'projects/site/.env' })).toBe(
+          undefined
+        )
+      }
+    })
+
+    it('ask by default', async () => {
+      const { provider } = setup()
+      const read = (await toolsOf(provider)).get('read_file')!
+      expect(read.accessFor!({ path: 'workspace/id_ed25519' })).toBe('ask')
+    })
+  })
+
+  describe('project instructions', () => {
+    const withInstructions: AiFileRoot[] = roots.map((root) =>
+      root.path === 'projects/site'
+        ? { ...root, instructionFile: 'AGENTS.md' }
+        : root
+    )
+
+    const fileOf = (path: string, content: string) => ({
+      operation: 'readFile' as const,
+      path,
+      content,
+      startLine: 1,
+      endLine: 1,
+      totalLines: 1,
+    })
+
+    function setupProject(files: Record<string, string>) {
+      const { provider, deps } = setup({
+        listRoots: vi.fn(async () => withInstructions),
+        getConversationId: () => 'chat-1',
+      })
+      deps.run.mockImplementation(async (_scope, request) => {
+        if (request.operation !== 'readFile') throw new Error('unexpected')
+        const content = files[request.path]
+        if (content === undefined) throw new Error('not found')
+        return fileOf(request.path, content)
+      })
+      return { provider, deps }
+    }
+
+    it('come with the first call in a folder, once', async () => {
+      const { provider, deps } = setupProject({
+        'projects/site/AGENTS.md': 'Use tabs.\n',
+        'projects/site/src/AGENTS.md': 'Tests next to code.\n',
+        'projects/site/src/app.js': 'code\n',
+        'projects/site/README.md': 'readme\n',
+      })
+      const read = (await toolsOf(provider)).get('read_file')!
+
+      const first = await execute(read, { path: 'projects/site/src/app.js' })
+      expect(first).toBe(
+        [
+          'Instructions for agents of the folders this call reaches; follow them for work there:',
+          '<project-instructions path="projects/site/AGENTS.md">',
+          'Use tabs.',
+          '</project-instructions>',
+          '<project-instructions path="projects/site/src/AGENTS.md">',
+          'Tests next to code.',
+          '</project-instructions>',
+          '',
+          'code\n',
+        ].join('\n')
+      )
+      // the top's file is known from the roots: no other name is tried there
+      expect(
+        deps.run.mock.calls.map(([, request]) =>
+          request.operation === 'readFile' ? request.path : ''
+        )
+      ).not.toContain('projects/site/CLAUDE.md')
+
+      expect(await execute(read, { path: 'projects/site/README.md' })).toBe(
+        'readme\n'
+      )
+      expect(await execute(read, { path: 'projects/site/src/app.js' })).toBe(
+        'code\n'
+      )
+    })
+
+    it('are not given with a call that failed, nor in a project without them', async () => {
+      const { provider } = setupProject({
+        'projects/site/AGENTS.md': 'Use tabs.\n',
+        'projects/book/ch1.md': 'text\n',
+      })
+      const read = (await toolsOf(provider)).get('read_file')!
+      await expect(
+        execute(read, { path: 'projects/site/missing.md' })
+      ).rejects.toThrow('not found')
+      expect(await execute(read, { path: 'projects/book/ch1.md' })).toBe(
+        'text\n'
+      )
+      const output = await execute(read, { path: 'projects/site/AGENTS.md' })
+      // the file read is not given twice
+      expect(output).toBe('Use tabs.\n')
+    })
+  })
 })

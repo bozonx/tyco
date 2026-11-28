@@ -50,6 +50,21 @@ something new.
   only while it has not changed since. Deleted files and folders go to the
   system trash, where you restore them; on a drive without a trash nothing is
   deleted. Hidden files are listed; `.git` folders stay out of reach.
+  Folders `.gitignore` leaves out, and folders of dependencies and caches such
+  as `node_modules`, are named in a listing without their content; the
+  assistant opens one when it lists that folder itself.
+- Files with secrets: files whose names say they may hold passwords or keys
+  (`.env`, private keys, credentials and the like) are listed, but a search
+  never looks inside them, and by default the assistant asks you before it
+  opens or changes one, every time — "Allow in this chat" covers that one
+  file only. In **Settings → Tools → Files with secrets** you can let the
+  assistant treat them like other files, or keep it out of them altogether,
+  and change the list of names. Files you attach to a chat are not covered:
+  you share those yourself.
+- Project instructions: a project, or a folder in it, may have an `AGENTS.md`
+  file (or `CLAUDE.md`) of instructions for AI agents, as other agents use.
+  The assistant is given it with its first file call in that folder and
+  follows it there.
 - The files and screenshots you attach to the conversation.
 - The web (search and reading pages), unless you turn it off in the profile.
 - Today's date with the day of the week, your time zone and the name of your

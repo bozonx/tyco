@@ -182,7 +182,8 @@
       "readFile": "读取文件",
       "searchFiles": "搜索文件",
       "unchangedLines": "… 未更改行数：{count}",
-      "writeFile": "写入文件"
+      "writeFile": "写入文件",
+      "sensitiveNotice": "此文件可能包含密码或密钥。"
     },
     "memory": {
       "addLabel": "添加到记忆",
@@ -1891,7 +1892,15 @@
     "groupPlugins": "插件",
     "asksByDefault": "会询问",
     "toolOffEverywhere": "已在“工具”设置中关闭",
-    "catalogTitle": "配置文件与命令的工具"
+    "catalogTitle": "配置文件与命令的工具",
+    "sensitiveFilesTitle": "含机密的文件",
+    "sensitiveFilesInfo": "名称表明可能包含密码或密钥的文件：.env、私钥、凭据等。列表中会显示它们，但搜索不会查看其内容，助手能否打开它们由此设置决定。适用于配置文件中的文件和项目；附加到聊天的文件由你自行分享。",
+    "sensitiveFilesAccess": "访问",
+    "sensitiveFilesAsk": "每次询问",
+    "sensitiveFilesAllow": "像其他文件一样允许",
+    "sensitiveFilesDeny": "从不打开",
+    "sensitiveFilesPatterns": "名称",
+    "sensitiveFilesPatternsInfo": "每行一个名称。* 代表任意字符，? 代表一个字符；不区分大小写。文件夹名称涵盖其中的所有内容。名称前加 ! 表示例外，例如 !.env.example。"
   },
   "userDataSetup": {
     "title": "设置数据文件夹",

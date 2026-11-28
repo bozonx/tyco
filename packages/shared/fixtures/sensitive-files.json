@@ -1,0 +1,44 @@
+{
+  "globs": [
+    { "glob": "*.pem", "name": "server.pem", "matches": true },
+    { "glob": "*.pem", "name": "SERVER.PEM", "matches": true },
+    { "glob": "*.pem", "name": "server.pem.txt", "matches": false },
+    { "glob": ".env.*", "name": ".env.local", "matches": true },
+    { "glob": ".env.*", "name": ".env", "matches": false },
+    { "glob": "id_?sa", "name": "id_rsa", "matches": true },
+    { "glob": "id_?sa", "name": "id_ecdsa", "matches": false },
+    { "glob": "*a*b*", "name": "xaxxbx", "matches": true },
+    { "glob": "*a*b", "name": "abba", "matches": false },
+    { "glob": "**", "name": "", "matches": true },
+    { "glob": "Ключ*", "name": "ключи.txt", "matches": true }
+  ],
+  "paths": [
+    { "path": "projects/site/.env", "skip": 2, "isSensitive": true },
+    { "path": "projects/site/.env.local", "skip": 2, "isSensitive": true },
+    { "path": "projects/site/.env.example", "skip": 2, "isSensitive": false },
+    { "path": "projects/site/config/.ENV", "skip": 2, "isSensitive": true },
+    {
+      "path": "projects/site/.ssh/known_hosts",
+      "skip": 2,
+      "isSensitive": true
+    },
+    { "path": "workspace/keys/server.key", "skip": 1, "isSensitive": true },
+    { "path": "workspace/id_ed25519", "skip": 1, "isSensitive": true },
+    { "path": "workspace/id_ed25519.pub", "skip": 1, "isSensitive": false },
+    { "path": "workspace/credentials.json", "skip": 1, "isSensitive": true },
+    { "path": "workspace/notes/env.md", "skip": 1, "isSensitive": false },
+    { "path": "workspace\\secrets.yaml", "skip": 1, "isSensitive": true },
+    {
+      "path": "projects/credentials/readme.md",
+      "skip": 2,
+      "isSensitive": false
+    }
+  ],
+  "normalized": [
+    { "pattern": "  .ssh/ ", "normalized": ".ssh" },
+    { "pattern": "! .env.example", "normalized": "!.env.example" },
+    { "pattern": "keys/*.pem", "normalized": "" },
+    { "pattern": "   ", "normalized": "" },
+    { "pattern": "!", "normalized": "" }
+  ]
+}

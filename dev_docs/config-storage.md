@@ -197,7 +197,9 @@ toolName? }` references to commands, the web, plugin and MCP tools; the command
 itself never runs). The step limit of AI commands is configured globally via
 `commandAiMaxSteps` (1–50; `llm.maxToolSteps` when absent). The top-level
 `tools.sources` switches plugin and MCP tool sources off everywhere, by
-`<kind>:<id>`. See `architecture.md`, "Tool sources and permissions".
+`<kind>:<id>`; `tools.sensitiveFiles` (`access`, `patterns`, both optional with
+defaults in code) sets what the file tools do with files that may hold secrets,
+see `chat-files.md`. See `architecture.md`, "Tool sources and permissions".
 
 A command may name the `platforms` it runs on (`linux`, `windows`; absent or
 empty for every one). On another platform it stays in the config and in the

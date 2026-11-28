@@ -182,7 +182,8 @@
       "readFile": "Pročitaj datoteku",
       "searchFiles": "Pretraži datoteke",
       "unchangedLines": "… nepromijenjeni retci: {count}",
-      "writeFile": "Zapiši datoteku"
+      "writeFile": "Zapiši datoteku",
+      "sensitiveNotice": "Ova datoteka može sadržavati lozinke ili ključeve."
     },
     "memory": {
       "addLabel": "Dodaj u memoriju",
@@ -1895,7 +1896,15 @@
     "groupPlugins": "Dodaci",
     "asksByDefault": "Pita",
     "toolOffEverywhere": "Isključeno u postavkama Alata",
-    "catalogTitle": "Alati za profile i naredbe"
+    "catalogTitle": "Alati za profile i naredbe",
+    "sensitiveFilesTitle": "Datoteke s tajnama",
+    "sensitiveFilesInfo": "Datoteke čiji naziv upućuje na to da mogu sadržavati lozinke ili ključeve: .env, privatni ključevi, vjerodajnice i slično. Popisi ih prikazuju, ali pretraživanje ne gleda u njih, a ova postavka odlučuje smije li ih asistent otvarati. Odnosi se na datoteke profila i projekte; datoteke koje priložite chatu dijelite sami.",
+    "sensitiveFilesAccess": "Pristup",
+    "sensitiveFilesAsk": "Pitaj svaki put",
+    "sensitiveFilesAllow": "Dopusti kao ostale datoteke",
+    "sensitiveFilesDeny": "Nikad ne otvaraj",
+    "sensitiveFilesPatterns": "Nazivi",
+    "sensitiveFilesPatternsInfo": "Jedan naziv po retku. * zamjenjuje bilo koje znakove, ? jedan znak; velika i mala slova nisu bitna. Naziv mape obuhvaća sve u njoj. ! ispred naziva stvara iznimku, npr. !.env.example."
   },
   "userDataSetup": {
     "title": "Postavljanje mape podataka",

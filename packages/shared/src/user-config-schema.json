@@ -1229,6 +1229,19 @@
             "required": ["isEnabled"]
           },
           "default": {}
+        },
+        "sensitiveFiles": {
+          "type": "object",
+          "properties": {
+            "access": { "enum": ["ask", "allow", "deny"], "default": "ask" },
+            "patterns": {
+              "type": "array",
+              "items": { "type": "string", "default": "" },
+              "default": []
+            }
+          },
+          "required": [],
+          "default": {}
         }
       },
       "required": ["sources"],

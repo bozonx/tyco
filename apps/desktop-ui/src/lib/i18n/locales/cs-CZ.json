@@ -182,7 +182,8 @@
       "readFile": "Číst soubor",
       "searchFiles": "Hledat v souborech",
       "unchangedLines": "… nezměněné řádky: {count}",
-      "writeFile": "Zapsat soubor"
+      "writeFile": "Zapsat soubor",
+      "sensitiveNotice": "Tento soubor může obsahovat hesla nebo klíče."
     },
     "memory": {
       "addLabel": "Přidat do paměti",
@@ -1895,7 +1896,15 @@
     "groupPlugins": "Pluginy",
     "asksByDefault": "Ptá se",
     "toolOffEverywhere": "Vypnuto v nastavení Nástroje",
-    "catalogTitle": "Nástroje pro profily a příkazy"
+    "catalogTitle": "Nástroje pro profily a příkazy",
+    "sensitiveFilesTitle": "Soubory s tajnými údaji",
+    "sensitiveFilesInfo": "Soubory, jejichž název naznačuje, že mohou obsahovat hesla nebo klíče: .env, soukromé klíče, přihlašovací údaje a podobně. Výpisy je ukazují, ale vyhledávání se do nich nedívá, a toto nastavení rozhoduje, zda je asistent smí otevřít. Platí pro soubory profilu a projekty; soubory, které přiložíte k chatu, sdílíte sami.",
+    "sensitiveFilesAccess": "Přístup",
+    "sensitiveFilesAsk": "Pokaždé se ptát",
+    "sensitiveFilesAllow": "Povolit jako ostatní soubory",
+    "sensitiveFilesDeny": "Nikdy neotevírat",
+    "sensitiveFilesPatterns": "Názvy",
+    "sensitiveFilesPatternsInfo": "Jeden název na řádek. * znamená libovolné znaky, ? jeden znak; na velikosti písmen nezáleží. Název složky zahrnuje vše v ní. ! před názvem tvoří výjimku, např. !.env.example."
   },
   "userDataSetup": {
     "title": "Nastavení složky dat",

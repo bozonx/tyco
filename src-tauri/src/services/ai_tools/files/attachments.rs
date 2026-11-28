@@ -81,6 +81,7 @@ impl<'a> Attachments<'a> {
             delete: ProjectAccessMode::Deny,
             dir: Default::default(),
             has_project_file: false,
+            instruction_file: None,
             unavailable: None,
         }
     }
@@ -158,17 +159,17 @@ impl ConversationFiles<'_> {
                     .is_none_or(|matcher| matcher.is_match(&file.name))
             })
             .map(|file| DirEntry {
-                path: shown(&file.name),
-                kind: EntryKind::File,
                 size: (self.attachments.read)(&file.id)
                     .ok()
                     .map(|bytes| bytes.len() as u64),
+                ..DirEntry::new(shown(&file.name), EntryKind::File)
             })
             .collect();
         Ok(AiFileToolOutput::ListDir {
             path: ATTACHMENTS_ROOT.into(),
             entries,
             is_truncated: false,
+            ignored_file_count: 0,
         })
     }
 

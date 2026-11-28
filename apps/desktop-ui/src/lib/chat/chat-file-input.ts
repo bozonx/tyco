@@ -1,4 +1,6 @@
 import {
+  DEFAULT_SENSITIVE_FILE_PATTERNS,
+  isSensitiveFileName,
   MAX_CHAT_FILE_BYTES,
   type ChatAttachment,
   type ChatImage,
@@ -68,12 +70,12 @@ export function chatFileKind(
   return 'text'
 }
 
-const SECRET_FILE =
-  /^(\.env(\..+)?|\.npmrc|\.netrc|\.pgpass|id_(rsa|dsa|ecdsa|ed25519)|credentials(\..+)?|.+\.(pem|key|p12|pfx))$/i
-
-/** Files that usually hold passwords or keys; the user is warned, not blocked */
+/**
+ * Files that usually hold passwords or keys, by the default names the file
+ * tools use too; the user is warned, not blocked
+ */
 export function mayContainSecrets(name: string): boolean {
-  return SECRET_FILE.test(name)
+  return isSensitiveFileName(DEFAULT_SENSITIVE_FILE_PATTERNS, name)
 }
 
 function validateChatFile(file: File) {

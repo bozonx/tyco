@@ -9,6 +9,7 @@ use super::{
     WORKSPACE_ROOT,
 };
 use crate::errors::AppError;
+use crate::services::ai_tools::sensitive_files::SensitiveFileAccess;
 use crate::services::ai_workspace::{self, ProjectAccessMode, ProjectPermission};
 
 /// A path resolved inside one of the roots.
@@ -202,6 +203,10 @@ impl<'a> ConversationFiles<'a> {
                     Ok(dir) => (dir, None),
                     Err(error) => (PathBuf::new(), Some(error.to_string())),
                 };
+            let instruction_file = unavailable
+                .is_none()
+                .then(|| instruction_file_of(&dir))
+                .flatten();
             roots.push(AiFileRoot {
                 path: format!("{PROJECTS_ROOT}/{}", project.id),
                 name: Some(project.name.clone()),
@@ -214,6 +219,7 @@ impl<'a> ConversationFiles<'a> {
                 delete: permission.effective_delete(),
                 dir,
                 has_project_file: !project.is_external,
+                instruction_file,
                 unavailable,
             });
         }
@@ -264,6 +270,19 @@ impl ConversationFiles<'_> {
         Ok((root, relative))
     }
 
+    /// Refuses a path that may hold secrets when the user keeps the tools
+    /// out of such files.
+    fn ensure_not_denied_sensitive(&self, path: &str, relative: &Path) -> Result<(), AppError> {
+        if self.sensitive().access == SensitiveFileAccess::Deny
+            && self.sensitive().is_sensitive(relative)
+        {
+            return Err(AppError::invalid_input(format!(
+                "{path} may hold passwords or keys, and the user does not let the file tools open such files"
+            )));
+        }
+        Ok(())
+    }
+
     fn find_root(&self, path: &str) -> Result<&AiFileRoot, AppError> {
         self.roots
             .iter()
@@ -306,6 +325,7 @@ impl ConversationFiles<'_> {
                 "{path} is not available to tools"
             )));
         }
+        self.ensure_not_denied_sensitive(path, &relative)?;
         let root_dir = fs::canonicalize(&root.dir).map_err(|error| {
             AppError::invalid_input(format!(
                 "The folder of {} is unavailable: {error}",
@@ -329,6 +349,7 @@ impl ConversationFiles<'_> {
                 "{path} is not available to tools"
             )));
         }
+        self.ensure_not_denied_sensitive(path, inside)?;
         Ok(Resolved {
             root,
             root_dir,
@@ -336,6 +357,18 @@ impl ConversationFiles<'_> {
             directory,
         })
     }
+}
+
+/// The files of instructions for agents a folder may have, the first found
+/// applies. Keep in sync with `lib/chat-tools/project-instructions.ts`.
+pub(in crate::services::ai_tools) const INSTRUCTION_FILES: [&str; 2] = ["AGENTS.md", "CLAUDE.md"];
+
+/// The file of instructions at the top of a project's folder, by its name.
+fn instruction_file_of(dir: &Path) -> Option<String> {
+    INSTRUCTION_FILES
+        .iter()
+        .find(|name| dir.join(name).is_file())
+        .map(|name| (*name).to_string())
 }
 
 fn profile_files_root(workspace_root: &Path, profile_id: &str) -> Result<AiFileRoot, AppError> {
@@ -348,6 +381,7 @@ fn profile_files_root(workspace_root: &Path, profile_id: &str) -> Result<AiFileR
         delete: ProjectAccessMode::Allow,
         dir: ai_workspace::profile_workspace_dir(workspace_root, profile_id)?,
         has_project_file: false,
+        instruction_file: None,
         unavailable: None,
     })
 }

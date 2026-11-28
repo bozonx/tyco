@@ -929,6 +929,21 @@ fn a_profile_reaches_its_workspace_and_the_projects_it_was_not_denied() {
     ));
     assert!(error.contains("not available"), "{error}");
 
+    // the file of instructions for agents at the top of a project is named
+    fs::write(files.roots()[1].dir.join("AGENTS.md"), "Be brief\n").unwrap();
+    fs::write(files.roots()[1].dir.join("CLAUDE.md"), "Be long\n").unwrap();
+    fs::write(files.roots()[2].dir.join("CLAUDE.md"), "Be kind\n").unwrap();
+    let files = ConversationFiles::load(&workspace, &paths, "writer", Attachments::none()).unwrap();
+    let instruction_files: Vec<_> = files
+        .roots()
+        .iter()
+        .map(|root| root.instruction_file.as_deref())
+        .collect();
+    assert_eq!(
+        instruction_files,
+        [None, Some("AGENTS.md"), Some("CLAUDE.md")]
+    );
+
     // a profile does not switch file tools one by one: the projects decide
     let one_off = ProfileToolSettings {
         tools: HashMap::from([(
@@ -1210,6 +1225,7 @@ fn searches_skip_binary_files_cut_long_lines_and_stop_at_the_limit() {
         AiFileToolOutput::SearchFiles {
             matches,
             is_truncated,
+            ..
         } => (matches, is_truncated),
         other => panic!("{other:?}"),
     };
@@ -1543,4 +1559,243 @@ fn hidden_files_are_listed_and_searched() {
         matches.iter().map(|m| m.path.as_str()).collect::<Vec<_>>(),
         ["projects/site/.github/workflows/ci.yml"]
     );
+}
+
+fn listing(files: &ConversationFiles, request: serde_json::Value) -> (Vec<DirEntry>, usize) {
+    let AiFileToolOutput::ListDir {
+        entries,
+        ignored_file_count,
+        ..
+    } = run(files, request).unwrap()
+    else {
+        panic!("not a listing")
+    };
+    (entries, ignored_file_count)
+}
+
+fn sensitive_config(access: &str) -> std::sync::Arc<serde_json::Value> {
+    std::sync::Arc::new(serde_json::json!({
+        "tools": { "sources": {}, "sensitiveFiles": { "access": access } }
+    }))
+}
+
+#[test]
+fn a_listing_names_the_folders_it_does_not_go_into() {
+    let (dir, files) = fixture("ai_files_list_skipped");
+    fs::write(dir.join("site/.gitignore"), "build/\n*.log\n.env\n").unwrap();
+    fs::create_dir_all(dir.join("site/build")).unwrap();
+    fs::write(dir.join("site/build/out.js"), "").unwrap();
+    fs::create_dir_all(dir.join("site/node_modules/lib")).unwrap();
+    fs::write(dir.join("site/node_modules/lib/index.js"), "").unwrap();
+    fs::create_dir_all(dir.join("site/src/deep")).unwrap();
+    fs::write(dir.join("site/src/main.rs"), "fn main() {}\n").unwrap();
+    fs::write(dir.join("site/src/deep/a.rs"), "").unwrap();
+    fs::write(dir.join("site/src/deep/b.rs"), "").unwrap();
+    fs::write(dir.join("site/debug.log"), "").unwrap();
+    fs::write(dir.join("site/.env"), "TOKEN=secret\n").unwrap();
+    fs::write(dir.join("site/.DS_Store"), "").unwrap();
+    fs::write(dir.join("site/~$report.docx"), "").unwrap();
+
+    let request = serde_json::json!({"operation": "listDir", "path": "projects/site", "depth": 2});
+    let (entries, ignored_file_count) = listing(&files, request);
+    let shown: Vec<_> = entries
+        .iter()
+        .map(|entry| {
+            (
+                entry.path.as_str(),
+                entry.skipped,
+                entry.item_count,
+                entry.is_sensitive,
+            )
+        })
+        .collect();
+    assert_eq!(
+        shown,
+        [
+            ("projects/site/.env", None, None, true),
+            ("projects/site/.gitignore", None, None, false),
+            (
+                "projects/site/build/",
+                Some(SkippedFolder::Ignored),
+                Some(1),
+                false
+            ),
+            (
+                "projects/site/node_modules/",
+                Some(SkippedFolder::Generated),
+                Some(1),
+                false
+            ),
+            ("projects/site/src/", None, None, false),
+            ("projects/site/src/deep/", None, Some(2), false),
+            ("projects/site/src/main.rs", None, None, false),
+        ]
+    );
+    // debug.log is ignored: counted, not named
+    assert_eq!(ignored_file_count, 1);
+    let main = entries
+        .iter()
+        .find(|e| e.path.ends_with("main.rs"))
+        .unwrap();
+    assert_eq!(main.size, Some(13));
+    assert!(main.modified_at.is_some());
+
+    // with the ignored files, only the generated folder stays closed
+    let (entries, ignored_file_count) = listing(
+        &files,
+        serde_json::json!({"operation": "listDir", "path": "projects/site", "includeIgnored": true}),
+    );
+    assert_eq!(ignored_file_count, 0);
+    assert_eq!(
+        entries.iter().map(|e| e.path.as_str()).collect::<Vec<_>>(),
+        [
+            "projects/site/.env",
+            "projects/site/.gitignore",
+            "projects/site/build/",
+            "projects/site/debug.log",
+            "projects/site/node_modules/",
+            "projects/site/src/",
+        ]
+    );
+    let skipped: Vec<_> = entries.iter().filter_map(|e| e.skipped).collect();
+    assert_eq!(skipped, [SkippedFolder::Generated]);
+
+    // a generated folder is listed when asked for itself
+    let (entries, _) = listing(
+        &files,
+        serde_json::json!({"operation": "listDir", "path": "projects/site/node_modules"}),
+    );
+    assert_eq!(entries[0].path, "projects/site/node_modules/lib/");
+}
+
+#[test]
+fn a_pattern_lists_ignored_files_that_may_hold_secrets() {
+    let (dir, files) = fixture("ai_files_list_pattern_secrets");
+    fs::write(dir.join("site/.gitignore"), ".env*\n").unwrap();
+    fs::write(dir.join("site/.env"), "A=1\n").unwrap();
+    fs::write(dir.join("site/.env.example"), "A=\n").unwrap();
+    let (entries, ignored_file_count) = listing(
+        &files,
+        serde_json::json!({"operation": "listDir", "path": "projects/site", "pattern": ".env*"}),
+    );
+    assert_eq!(
+        entries.iter().map(|e| e.path.as_str()).collect::<Vec<_>>(),
+        ["projects/site/.env"]
+    );
+    assert_eq!(ignored_file_count, 1);
+}
+
+#[test]
+fn files_that_may_hold_secrets_follow_the_settings() {
+    let (dir, files) = fixture("ai_files_sensitive_deny");
+    fs::write(dir.join("site/.env"), "TOKEN=secret\n").unwrap();
+    fs::create_dir_all(dir.join("site/.ssh")).unwrap();
+    fs::write(dir.join("site/.ssh/config"), "Host x\n").unwrap();
+    fs::write(dir.join("site/notes.md"), "plain\n").unwrap();
+    fs::write(dir.join("site/link"), "").unwrap();
+
+    // asking is the webview's: here the file is read
+    run(
+        &files,
+        serde_json::json!({"operation": "readFile", "path": "projects/site/.env"}),
+    )
+    .unwrap();
+
+    let files = files.with_config(sensitive_config("deny"));
+    for request in [
+        serde_json::json!({"operation": "readFile", "path": "projects/site/.env"}),
+        serde_json::json!({"operation": "readFile", "path": "projects/site/.ssh/config"}),
+        serde_json::json!({"operation": "listDir", "path": "projects/site/.ssh"}),
+        serde_json::json!({"operation": "writeFile", "path": "projects/site/.env.local", "content": "A=1", "createOnly": true}),
+        serde_json::json!({"operation": "movePath", "from": "projects/site/notes.md", "to": "projects/site/secrets.md"}),
+        serde_json::json!({"operation": "deletePath", "path": "projects/site/.env"}),
+    ] {
+        let error = message(run(&files, request.clone()));
+        assert!(error.contains("passwords or keys"), "{request}: {error}");
+    }
+    assert!(dir.join("site/.env").exists());
+    // the name is still listed, so that the model does not make another
+    let (entries, _) = listing(
+        &files,
+        serde_json::json!({"operation": "listDir", "path": "projects/site"}),
+    );
+    assert!(entries
+        .iter()
+        .any(|entry| entry.path == "projects/site/.env" && entry.is_sensitive));
+    run(
+        &files,
+        serde_json::json!({"operation": "readFile", "path": "projects/site/notes.md"}),
+    )
+    .unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn a_link_to_a_file_that_may_hold_secrets_is_refused_when_denied() {
+    let (dir, files) = fixture("ai_files_sensitive_link");
+    fs::write(dir.join("site/.env"), "TOKEN=secret\n").unwrap();
+    std::os::unix::fs::symlink(dir.join("site/.env"), dir.join("site/settings.txt")).unwrap();
+    let files = files.with_config(sensitive_config("deny"));
+    let error = message(run(
+        &files,
+        serde_json::json!({"operation": "readFile", "path": "projects/site/settings.txt"}),
+    ));
+    assert!(error.contains("passwords or keys"), "{error}");
+}
+
+#[test]
+fn a_search_leaves_out_what_files_with_secrets_hold() {
+    let (dir, files) = fixture("ai_files_sensitive_search");
+    fs::write(dir.join("site/.env"), "TOKEN=secret\n").unwrap();
+    fs::write(dir.join("site/app.js"), "const TOKEN = env()\n").unwrap();
+    let query =
+        serde_json::json!({"operation": "searchFiles", "path": "projects/site", "query": "TOKEN"});
+    let search = |files: &ConversationFiles| {
+        let AiFileToolOutput::SearchFiles {
+            matches,
+            skipped_sensitive,
+            ..
+        } = run(files, query.clone()).unwrap()
+        else {
+            panic!("not a search")
+        };
+        (
+            matches.into_iter().map(|m| m.path).collect::<Vec<_>>(),
+            skipped_sensitive,
+        )
+    };
+
+    assert_eq!(
+        search(&files),
+        (
+            vec!["projects/site/app.js".to_string()],
+            vec!["projects/site/.env".to_string()]
+        )
+    );
+    let files = files.with_config(sensitive_config("deny"));
+    assert_eq!(
+        search(&files),
+        (vec!["projects/site/app.js".to_string()], vec![])
+    );
+    let files = files.with_config(sensitive_config("allow"));
+    assert_eq!(
+        search(&files),
+        (
+            vec![
+                "projects/site/.env".to_string(),
+                "projects/site/app.js".to_string()
+            ],
+            vec![]
+        )
+    );
+    // names are found whatever the setting
+    let files = files.with_config(sensitive_config("deny"));
+    let AiFileToolOutput::SearchFiles { matches, .. } = run(
+        &files,
+        serde_json::json!({"operation": "searchFiles", "path": "projects/site", "namePattern": ".env"}),
+    )
+    .unwrap() else {
+        panic!("not a search")
+    };
+    assert_eq!(matches.len(), 1);
 }

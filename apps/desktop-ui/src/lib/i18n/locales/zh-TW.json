@@ -182,7 +182,8 @@
       "readFile": "讀取檔案",
       "searchFiles": "搜尋檔案",
       "unchangedLines": "… 未變更的行數：{count}",
-      "writeFile": "寫入檔案"
+      "writeFile": "寫入檔案",
+      "sensitiveNotice": "此檔案可能包含密碼或金鑰。"
     },
     "memory": {
       "addLabel": "新增至記憶",
@@ -1891,7 +1892,15 @@
     "groupPlugins": "外掛",
     "asksByDefault": "會詢問",
     "toolOffEverywhere": "已在「工具」設定中關閉",
-    "catalogTitle": "設定檔與指令的工具"
+    "catalogTitle": "設定檔與指令的工具",
+    "sensitiveFilesTitle": "含機密的檔案",
+    "sensitiveFilesInfo": "名稱顯示可能包含密碼或金鑰的檔案：.env、私密金鑰、憑證等。清單中會顯示它們，但搜尋不會查看其內容，助理能否開啟它們由此設定決定。適用於設定檔中的檔案與專案；附加到聊天的檔案由你自行分享。",
+    "sensitiveFilesAccess": "存取",
+    "sensitiveFilesAsk": "每次詢問",
+    "sensitiveFilesAllow": "像其他檔案一樣允許",
+    "sensitiveFilesDeny": "永不開啟",
+    "sensitiveFilesPatterns": "名稱",
+    "sensitiveFilesPatternsInfo": "每行一個名稱。* 代表任意字元，? 代表一個字元；不分大小寫。資料夾名稱涵蓋其中所有內容。名稱前加 ! 表示例外，例如 !.env.example。"
   },
   "userDataSetup": {
     "title": "設定資料夾",

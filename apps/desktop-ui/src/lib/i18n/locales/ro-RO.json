@@ -182,7 +182,8 @@
       "readFile": "Citește fișierul",
       "searchFiles": "Caută în fișiere",
       "unchangedLines": "… rânduri nemodificate: {count}",
-      "writeFile": "Scrie fișierul"
+      "writeFile": "Scrie fișierul",
+      "sensitiveNotice": "Acest fișier poate conține parole sau chei."
     },
     "memory": {
       "addLabel": "Adăugare în memorie",
@@ -1895,7 +1896,15 @@
     "groupPlugins": "Pluginuri",
     "asksByDefault": "Întreabă",
     "toolOffEverywhere": "Dezactivat în setările Instrumente",
-    "catalogTitle": "Instrumente pentru profiluri și comenzi"
+    "catalogTitle": "Instrumente pentru profiluri și comenzi",
+    "sensitiveFilesTitle": "Fișiere cu secrete",
+    "sensitiveFilesInfo": "Fișiere al căror nume arată că pot conține parole sau chei: .env, chei private, date de autentificare și altele. Listele le afișează, dar căutarea nu se uită în ele, iar această setare decide dacă asistentul le poate deschide. Se aplică fișierelor profilului și proiectelor; fișierele pe care le atașați unui chat le partajați chiar dumneavoastră.",
+    "sensitiveFilesAccess": "Acces",
+    "sensitiveFilesAsk": "Întreabă de fiecare dată",
+    "sensitiveFilesAllow": "Permite ca pe celelalte fișiere",
+    "sensitiveFilesDeny": "Nu deschide niciodată",
+    "sensitiveFilesPatterns": "Nume",
+    "sensitiveFilesPatternsInfo": "Un nume pe rând. * înseamnă orice caractere, ? un singur caracter; majusculele nu contează. Numele unui dosar acoperă tot ce conține. ! înaintea unui nume face o excepție, de ex. !.env.example."
   },
   "userDataSetup": {
     "title": "Configurarea folderului de date",

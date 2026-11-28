@@ -1,3 +1,5 @@
+import type { SensitiveFilesConfig } from '../sensitive-files'
+
 /**
  * Tool sources and the permissions to them, see `dev_docs/architecture.md`,
  * "Tool sources and permissions"
@@ -37,4 +39,9 @@ export interface ToolCatalogSettings {
   sources: Record<string, { isEnabled: boolean }>
   /** By tool key, `<kind>:<id>:<tool>` */
   tools?: Record<string, { isEnabled: boolean }>
+  /**
+   * What the file tools do with files that may hold passwords or keys; the
+   * defaults when absent, see `sensitive-files.ts`
+   */
+  sensitiveFiles?: SensitiveFilesConfig
 }

@@ -14,6 +14,7 @@ import {
   type ProfileToolSettings,
   type ToolCallContext,
   type ToolCatalogSettings,
+  sensitiveFileRules,
 } from '@tyco/shared'
 
 import { createReplyBlocksToolProvider } from '../reply-blocks/reply-blocks-tool'
@@ -236,6 +237,8 @@ export function createDesktopChatTools(deps: DesktopChatToolsDependencies) {
         mediaType
       ),
     getConversationId: deps.getChatId,
+    getSensitiveFiles: () =>
+      sensitiveFileRules(deps.getToolCatalog?.()?.sensitiveFiles),
     warn: deps.warn,
   })
   const memoryToolProvider = createMemoryToolProvider({

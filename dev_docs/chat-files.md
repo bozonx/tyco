@@ -126,7 +126,34 @@ What the tools do with a file:
   give a single change as `oldText` and `newText`.
 - **Lists and searches** walk hidden files like any other and leave out what
   `.gitignore` ignores; `.git` and a project's `project.json` stay out of
-  every tool.
+  every tool, and the clutter of systems and editors (`.DS_Store`,
+  `Thumbs.db`, Office lock files, swap files: `CLUTTER_FILES` in
+  `file_search.rs`) is never shown. A listing gives each file its size and
+  date, names the folders it does not go into — those `.gitignore` leaves out
+  and the folders of dependencies and caches (`GENERATED_FOLDERS`, e.g.
+  `node_modules`, left out of searches too) — with their item count, counts
+  the ignored files, and still names the ignored files that may hold secrets,
+  so the model does not take `.env` for missing. `includeIgnored` lists past
+  `.gitignore`; listing a skipped folder by its path opens it.
+- **Files with secrets.** `tools.sensitiveFiles` of the user config names
+  them by name patterns (`*`, `?`, case ignored, `!` for an exception; a
+  folder's name covers what it holds) and sets `ask` (the default), `allow` or
+  `deny`; the defaults and the matching live in
+  `packages/shared/src/sensitive-files.{json,ts}`, the Rust twin in
+  `services/ai_tools/sensitive_files.rs`, and both run the cases of
+  `packages/shared/fixtures/sensitive-files.json`. Attachments are never
+  covered. Lists mark such entries; a content search never reads them unless
+  `allow`, and with `ask` names them as not searched. `ask` is the webview's:
+  a call naming such a path asks whatever the project allows, with a notice,
+  is allowed in a session for that path only and offers no "always allow".
+  `deny` is Rust's: `resolve` refuses the path, a link to it too.
+- **Project instructions.** A root names the `AGENTS.md` (else `CLAUDE.md`)
+  at the top of its project (`AiFileRoot.instructionFile`). The first
+  successful call of a conversation in a folder of a project gets the
+  instructions files from the top down to that folder before its output,
+  within half the call's output limit and 12,000 characters
+  (`lib/chat-tools/project-instructions.ts`); a folder is looked at once per
+  conversation, kept in memory, so after a restart they come again.
 - **Deleting** moves to the system trash (`trash` crate: the freedesktop
   trash on Linux, the Shell on Windows), which only takes a path. Right before
   it, the path's parent is checked to be still the folder validated through

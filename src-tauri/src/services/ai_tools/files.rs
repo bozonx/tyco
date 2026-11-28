@@ -24,6 +24,7 @@ use serde_json::Value;
 
 use super::file_search;
 use super::permissions;
+use super::sensitive_files::SensitiveFiles;
 use crate::errors::AppError;
 use crate::services::ai_workspace::{AiProfile, ProjectAccessMode};
 
@@ -77,6 +78,11 @@ pub struct AiFileRoot {
     /// An internal project keeps `project.json` at its top.
     #[serde(skip)]
     pub(super) has_project_file: bool,
+    /// The file of instructions for agents at the top of a project:
+    /// `AGENTS.md`, or `CLAUDE.md` without it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub instruction_file: Option<String>,
     /// Why the folder cannot be reached on this device: an external project
     /// without its folder here.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -102,6 +108,7 @@ impl AiFileRoot {
             write,
             dir: dir.to_path_buf(),
             has_project_file,
+            instruction_file: None,
             unavailable: None,
         }
     }
@@ -113,6 +120,10 @@ impl AiFileRoot {
             Access::Delete => &self.delete,
         }
     }
+}
+
+fn is_zero(count: &usize) -> bool {
+    *count == 0
 }
 
 /// One call of a file tool, as the webview sends it.
@@ -133,6 +144,10 @@ pub enum AiFileToolRequest {
         /// A glob on file names, e.g. `*.md`.
         #[ts(optional = nullable)]
         pattern: Option<String>,
+        /// Lists what `.gitignore` leaves out too.
+        #[serde(default)]
+        #[ts(as = "Option<bool>", optional)]
+        include_ignored: bool,
     },
     ReadFile {
         path: String,
@@ -248,6 +263,49 @@ pub struct DirEntry {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub size: Option<u64>,
+    /// When the file was last changed, in milliseconds since the Unix epoch.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub modified_at: Option<u64>,
+    /// How many entries a folder whose content is not listed holds: one at
+    /// the depth limit, or one left out.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub item_count: Option<u64>,
+    /// Why a folder's content is not listed, though the walk went that deep.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub skipped: Option<SkippedFolder>,
+    /// The name says the file may hold passwords or keys, see
+    /// `sensitive_files`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(as = "Option<bool>", optional)]
+    pub is_sensitive: bool,
+}
+
+impl DirEntry {
+    pub(super) fn new(path: String, kind: EntryKind) -> Self {
+        Self {
+            path,
+            kind,
+            size: None,
+            modified_at: None,
+            item_count: None,
+            skipped: None,
+            is_sensitive: false,
+        }
+    }
+}
+
+/// Why a listing does not go into a folder.
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(rename = "AiFileSkippedFolder")]
+pub enum SkippedFolder {
+    /// `.gitignore` leaves it out.
+    Ignored,
+    /// Dependencies or caches a tool made, e.g. `node_modules`.
+    Generated,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq, ts_rs::TS)]
@@ -276,6 +334,10 @@ pub enum AiFileToolOutput {
         path: String,
         entries: Vec<DirEntry>,
         is_truncated: bool,
+        /// Files `.gitignore` leaves out of the listing, not named.
+        #[serde(default, skip_serializing_if = "is_zero")]
+        #[ts(as = "Option<usize>", optional)]
+        ignored_file_count: usize,
     },
     ReadFile {
         path: String,
@@ -306,6 +368,11 @@ pub enum AiFileToolOutput {
     SearchFiles {
         matches: Vec<SearchMatch>,
         is_truncated: bool,
+        /// Files that may hold secrets, whose content was not searched: read
+        /// one to see it, which asks the user.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[ts(as = "Option<Vec<String>>", optional)]
+        skipped_sensitive: Vec<String>,
     },
     WriteFile {
         path: String,
@@ -349,6 +416,8 @@ pub struct ConversationFiles<'a> {
     profile: Option<AiProfile>,
     /// The user config, read for the call: the tools switched off everywhere.
     config: Arc<Value>,
+    /// The files that may hold secrets, by the user config.
+    sensitive: SensitiveFiles,
 }
 
 impl<'a> ConversationFiles<'a> {
@@ -366,11 +435,13 @@ impl<'a> ConversationFiles<'a> {
             folders_off,
             profile: None,
             config: Arc::new(Value::Null),
+            sensitive: SensitiveFiles::default(),
         }
     }
 
     /// Follows the tools the user config switches off everywhere.
     pub fn with_config(mut self, config: Arc<Value>) -> Self {
+        self.sensitive = SensitiveFiles::from_config(&config);
         self.config = config;
         self
     }
@@ -394,6 +465,10 @@ impl<'a> ConversationFiles<'a> {
 impl ConversationFiles<'_> {
     pub fn roots(&self) -> &[AiFileRoot] {
         &self.roots
+    }
+
+    pub(super) fn sensitive(&self) -> &SensitiveFiles {
+        &self.sensitive
     }
 
     #[cfg(test)]
@@ -460,7 +535,8 @@ impl ConversationFiles<'_> {
                 path,
                 depth,
                 pattern,
-            } => self.list_dir(&path, depth, pattern.as_deref()),
+                include_ignored,
+            } => self.list_dir(&path, depth, pattern.as_deref(), include_ignored),
             AiFileToolRequest::ReadFile {
                 path,
                 offset,

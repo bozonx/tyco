@@ -182,7 +182,8 @@
       "readFile": "Datei lesen",
       "searchFiles": "Dateien durchsuchen",
       "unchangedLines": "… unveränderte Zeilen: {count}",
-      "writeFile": "Datei schreiben"
+      "writeFile": "Datei schreiben",
+      "sensitiveNotice": "Diese Datei kann Passwörter oder Schlüssel enthalten."
     },
     "memory": {
       "addLabel": "Zum Speicher hinzufügen",
@@ -1895,7 +1896,15 @@
     "groupPlugins": "Plugins",
     "asksByDefault": "Fragt nach",
     "toolOffEverywhere": "In den Werkzeug-Einstellungen aus",
-    "catalogTitle": "Werkzeuge für Profile und Befehle"
+    "catalogTitle": "Werkzeuge für Profile und Befehle",
+    "sensitiveFilesTitle": "Dateien mit Geheimnissen",
+    "sensitiveFilesInfo": "Dateien, deren Namen darauf hinweisen, dass sie Passwörter oder Schlüssel enthalten können: .env, private Schlüssel, Zugangsdaten und Ähnliches. Listen zeigen sie, aber die Suche schaut nicht hinein, und diese Einstellung entscheidet, ob der Assistent sie öffnen darf. Sie gilt für die Profildateien und die Projekte; Dateien, die Sie an einen Chat anhängen, geben Sie selbst weiter.",
+    "sensitiveFilesAccess": "Zugriff",
+    "sensitiveFilesAsk": "Jedes Mal fragen",
+    "sensitiveFilesAllow": "Wie andere Dateien erlauben",
+    "sensitiveFilesDeny": "Nie öffnen",
+    "sensitiveFilesPatterns": "Namen",
+    "sensitiveFilesPatternsInfo": "Ein Name pro Zeile. * steht für beliebige Zeichen, ? für eines; Groß- und Kleinschreibung spielt keine Rolle. Der Name eines Ordners umfasst alles darin. ! vor einem Namen macht eine Ausnahme, z. B. !.env.example."
   },
   "userDataSetup": {
     "title": "Datenordner einrichten",

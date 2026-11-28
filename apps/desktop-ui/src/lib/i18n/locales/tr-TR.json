@@ -182,7 +182,8 @@
       "readFile": "Dosya oku",
       "searchFiles": "Dosyalarda ara",
       "unchangedLines": "… değişmeyen satır: {count}",
-      "writeFile": "Dosya yaz"
+      "writeFile": "Dosya yaz",
+      "sensitiveNotice": "Bu dosya parola veya anahtar içerebilir."
     },
     "memory": {
       "addLabel": "Belleğe ekle",
@@ -1891,7 +1892,15 @@
     "groupPlugins": "Eklentiler",
     "asksByDefault": "Sorar",
     "toolOffEverywhere": "Araçlar ayarlarında kapalı",
-    "catalogTitle": "Profiller ve komutlar için araçlar"
+    "catalogTitle": "Profiller ve komutlar için araçlar",
+    "sensitiveFilesTitle": "Gizli bilgi içeren dosyalar",
+    "sensitiveFilesInfo": "Adından parola veya anahtar içerebileceği anlaşılan dosyalar: .env, özel anahtarlar, kimlik bilgileri ve benzerleri. Listelerde görünürler ama arama içlerine bakmaz; asistanın onları açıp açamayacağına bu ayar karar verir. Profil dosyaları ve projeler için geçerlidir; sohbete eklediğiniz dosyaları siz paylaşırsınız.",
+    "sensitiveFilesAccess": "Erişim",
+    "sensitiveFilesAsk": "Her seferinde sor",
+    "sensitiveFilesAllow": "Diğer dosyalar gibi izin ver",
+    "sensitiveFilesDeny": "Asla açma",
+    "sensitiveFilesPatterns": "Adlar",
+    "sensitiveFilesPatternsInfo": "Her satıra bir ad. * herhangi karakterleri, ? tek karakteri temsil eder; büyük/küçük harf fark etmez. Bir klasörün adı içindeki her şeyi kapsar. Adın önündeki ! bir istisna tanımlar, ör. !.env.example."
   },
   "userDataSetup": {
     "title": "Veri klasörünü ayarla",

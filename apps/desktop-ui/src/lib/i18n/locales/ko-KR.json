@@ -182,7 +182,8 @@
       "readFile": "파일 읽기",
       "searchFiles": "파일 검색",
       "unchangedLines": "… 변경되지 않은 줄: {count}",
-      "writeFile": "파일 쓰기"
+      "writeFile": "파일 쓰기",
+      "sensitiveNotice": "이 파일에는 비밀번호나 키가 들어 있을 수 있습니다."
     },
     "memory": {
       "addLabel": "메모리에 추가",
@@ -1895,7 +1896,15 @@
     "groupPlugins": "플러그인",
     "asksByDefault": "확인 요청",
     "toolOffEverywhere": "도구 설정에서 꺼짐",
-    "catalogTitle": "프로필과 명령용 도구"
+    "catalogTitle": "프로필과 명령용 도구",
+    "sensitiveFilesTitle": "비밀 정보가 담긴 파일",
+    "sensitiveFilesInfo": "이름으로 보아 비밀번호나 키가 들어 있을 수 있는 파일(.env, 개인 키, 자격 증명 등). 목록에는 표시되지만 검색은 내용을 보지 않으며, 어시스턴트가 열 수 있는지는 이 설정이 정합니다. 프로필 파일과 프로젝트에 적용되며, 채팅에 첨부한 파일은 직접 공유한 것으로 봅니다.",
+    "sensitiveFilesAccess": "접근",
+    "sensitiveFilesAsk": "매번 묻기",
+    "sensitiveFilesAllow": "다른 파일처럼 허용",
+    "sensitiveFilesDeny": "열지 않기",
+    "sensitiveFilesPatterns": "이름",
+    "sensitiveFilesPatternsInfo": "한 줄에 이름 하나. *는 임의의 문자열, ?는 한 글자를 뜻하며 대소문자는 구분하지 않습니다. 폴더 이름은 그 안의 모든 것에 적용됩니다. 이름 앞의 !는 예외를 뜻합니다(예: !.env.example)."
   },
   "userDataSetup": {
     "title": "데이터 폴더 설정",
