@@ -34,7 +34,7 @@
     "allow-install-plugin-package",
     "allow-capture-chat-screenshot",
     "allow-save-ai-profile-memory",
-    "allow-save-chat-file-to-workspace",
+    "allow-save-chat-file-to-profile-files",
     "allow-export-chat-file",
     "allow-open-ai-workspace-location",
     "allow-open-storage-location",

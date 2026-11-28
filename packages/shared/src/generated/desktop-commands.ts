@@ -499,7 +499,7 @@ export interface DesktopCommands {
     result: string
   }
   save_chat: { args: { chat: Chat; profileId?: string | null }; result: void }
-  save_chat_file_to_workspace: {
+  save_chat_file_to_profile_files: {
     args: { profileId: string; fileId: string; name: string }
     result: string
   }

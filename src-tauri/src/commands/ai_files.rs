@@ -130,10 +130,10 @@ pub async fn read_ai_file_bytes(
     .await?
 }
 
-/// Copies a file attached to a chat of the profile into its `workspace/`,
+/// Copies a file attached to a chat of the profile into the profile files,
 /// where it stays when the chat goes. Returns the path the model reaches it by.
 #[tauri::command]
-pub async fn save_chat_file_to_workspace(
+pub async fn save_chat_file_to_profile_files(
     app: AppHandle,
     profile_id: String,
     file_id: String,
@@ -144,7 +144,7 @@ pub async fn save_chat_file_to_workspace(
         let bytes = storage::read_chat_file(&app, &scope, &file_id)?;
         let (workspace_id, profile_id) = ai_workspace::split_ref(&profile_id);
         ai_workspace::with_workspace(&app, workspace_id, |dir| {
-            ConversationFiles::workspace(dir, profile_id)?.save_copy(&name, &bytes)
+            ConversationFiles::profile_files(dir, profile_id)?.save_copy(&name, &bytes)
         })
     })
     .await?

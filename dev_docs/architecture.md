@@ -4,6 +4,26 @@ TyCo is a desktop application with two trusted windows: `main` owns settings,
 plugin installation and key management; `quick` owns background jobs and
 activation. External plugin code runs in a worker on a separate custom origin.
 
+## Terms: AI workspace and profile files
+
+Two different things carry the word "workspace"; keep them apart in code,
+messages and docs.
+
+| Term              | What it is                                                                   | UI (en / ru)             | Code                                                                  | Model and disk, kept for compatibility                                            |
+| ----------------- | ---------------------------------------------------------------------------- | ------------------------ | --------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| **AI workspace**  | A folder of profiles, projects, their chats and memory; formerly the "vault" | Workspace / Пространство | `ai_workspace`, `workspaceId`, `workspace_root`, `AiWorkspacesConfig` | `ai-vault/`, `tyco-vault.json`, `tyco-vault-settings.json`, `aiVaults`, `vaultId` |
+| **Profile files** | The profile's own folder, inside its profile folder                          | Files / Файлы профиля    | `profile_files_dir`, `PROFILE_FILES_ROOT`, `profileFiles`             | `profiles/<id>/workspace/`; the model's path `workspace/`                         |
+
+- "Workspace" alone always means the AI workspace. The profile's folder is
+  "the profile files"; `workspace/` appears only as the literal model path or
+  folder name, in backticks.
+- The `vault` names are the stored format (`config-storage.md`,
+  "Workspaces") and the `workspace/` path is in saved chats; they stay as
+  they are. Do not use "vault" for the AI workspace anywhere else; the
+  secret store's "vault" (`services/secrets`) is unrelated.
+- The model is told that `workspace/` is what the user sees as the Files of
+  the profile (`formatFileRoots`).
+
 ## Frontend dependencies
 
 - Views and components render UI and delegate operations to stores/composables.
@@ -70,8 +90,9 @@ docs and UI:
 
 TyCo's profiles are assistants, not code agents, and the rule is
 predictability: the agent can do exactly what the user set up and nothing more.
-Out of the box a profile's tools see only its `workspace/` and the projects
-of its workspace; an outside folder is reached only as an external project.
+Out of the box a profile's tools see only the profile files (`workspace/`) and
+the projects of its AI workspace; an outside folder is reached only as an
+external project.
 Plugins and commands may reach further, but only because the user installed or
 wrote them. There is no computer use: no screen, clipboard, selection or window
 tools. No tool changes settings, permissions, profiles, projects or commands
@@ -106,7 +127,7 @@ tool; it stays only in project permissions.
 - Memory, the reply blocks and the attachments are always on and never ask;
   `memoryMode` (`auto`, `read-only`, `off`) decides only whether the memory is
   there and writable. The file tools take their policy from the project
-  permissions; changes to existing files in `workspace/` ask. New files can use the create-only option, which refuses to overwrite an existing file. `move_path`
+  permissions; changes to existing profile files (`workspace/`) ask. New files can use the create-only option, which refuses to overwrite an existing file. `move_path`
   needs deleting where the file comes from and writing where it goes.
   Changing the memory asks once the chat took in untrusted content (a web
   page, a command's or a plugin's output; `givesUntrustedContent`,
@@ -130,9 +151,9 @@ Project permissions (`AiProfile.projectPermissions`) hold `read`, `write` and
 `normalizedProjectPermission`, `ProjectPermission::effective_delete`). A
 project the profile stores nothing for has the default access, reading
 without asking and changes with confirmation (`DEFAULT_PROJECT_ACCESS_LEVEL`,
-`ProjectPermission::workspace_default`), so a new project is reached at once;
+`ProjectPermission::project_default`), so a new project is reached at once;
 no access is stored as `deny` for all three (`NO_PROJECT_ACCESS`). Only the
-projects of the profile's own workspace count.
+projects of the AI workspace that holds the profile count.
 
 **Where the call comes from** (`ToolScope` in the webview, `ToolCallContext`
 over IPC):

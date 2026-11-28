@@ -39,7 +39,10 @@ describe('ChatToolCall', () => {
 
     expect(
       locations({ from: 'attachments/a.md', to: 'workspace/a.md' })
-    ).toEqual(['chat.fileLocation.attachments', 'chat.fileLocation.workspace'])
+    ).toEqual([
+      'chat.fileLocation.attachments',
+      'chat.fileLocation.profileFiles',
+    ])
     // a project not loaded yet is named by its id
     expect(locations({ path: 'projects/site/index.md' }, 'write_file')).toEqual(
       ['site']

@@ -26,7 +26,7 @@ use super::file_search;
 use super::permissions;
 use super::sensitive_files::SensitiveFiles;
 use crate::errors::AppError;
-use crate::services::ai_workspace::{AiProfile, ProjectAccessMode};
+use crate::services::ai_workspace::{self, AiProfile, ProjectAccessMode};
 
 pub use self::attachments::{AiAttachedFile, Attachments, ATTACHMENTS_ROOT};
 
@@ -41,7 +41,8 @@ pub(super) use self::sandbox::{is_forbidden, virtual_path, Resolved};
 #[cfg(test)]
 pub(super) use self::writer::{apply_edit, apply_edits};
 
-pub const WORKSPACE_ROOT: &str = "workspace";
+/// The model's root of the profile files: `workspace/`.
+pub const PROFILE_FILES_ROOT: &str = ai_workspace::PROFILE_FILES_DIR;
 pub const PROJECTS_ROOT: &str = "projects";
 
 /// Larger files are not read whole: the model searches them instead.

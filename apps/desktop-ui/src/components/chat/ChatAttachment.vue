@@ -35,8 +35,8 @@
       <IconButton
         v-if="profileId"
         class="chat-attachment-action"
-        @click="saveToWorkspace"
-        :label="t('chat.saveAttachmentToWorkspace')"
+        @click="saveToProfileFiles"
+        :label="t('chat.saveAttachmentToProfileFiles')"
         icon="mdi:folder-plus-outline"
       />
     </template>
@@ -104,10 +104,10 @@ async function exportFile() {
   else if (response.result) toastKey('chat.attachmentExported', 'success')
 }
 
-/** Copies the original into the profile's workspace, where it stays */
-async function saveToWorkspace() {
+/** Copies the original into the profile files, where it stays */
+async function saveToProfileFiles() {
   if (!props.file || !profileId) return
-  const response = await ipcStore.call('save_chat_file_to_workspace', {
+  const response = await ipcStore.call('save_chat_file_to_profile_files', {
     profileId,
     fileId: props.file.id,
     name: fileName(),
@@ -115,7 +115,7 @@ async function saveToWorkspace() {
   if (!response.success) toastError(response.error)
   else
     toastText(
-      t('chat.attachmentSavedToWorkspace', { path: response.result }),
+      t('chat.attachmentSavedToProfileFiles', { path: response.result }),
       'success'
     )
 }

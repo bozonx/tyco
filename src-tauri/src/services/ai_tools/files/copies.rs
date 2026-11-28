@@ -3,7 +3,7 @@ use std::io;
 use super::scoped_io;
 
 use super::sandbox::virtual_path;
-use super::{Access, ConversationFiles, MAX_UPLOAD_BYTES, WORKSPACE_ROOT};
+use super::{Access, ConversationFiles, MAX_UPLOAD_BYTES, PROFILE_FILES_ROOT};
 use crate::errors::AppError;
 
 const MAX_COPY_FILENAME_LENGTH: usize = 120;
@@ -18,7 +18,7 @@ impl ConversationFiles<'_> {
                 "The file is too large to keep".into(),
             ));
         }
-        let uploads = self.resolve(WORKSPACE_ROOT, Access::Write, true)?;
+        let uploads = self.resolve(PROFILE_FILES_ROOT, Access::Write, true)?;
         uploads.directory.create_dir_all(uploads.relative_path())?;
         let directory = uploads.directory.open_dir(uploads.relative_path())?;
         let name = copy_file_name(name);

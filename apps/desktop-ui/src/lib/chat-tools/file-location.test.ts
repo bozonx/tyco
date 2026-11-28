@@ -16,7 +16,7 @@ describe('file-location', () => {
   })
 
   it('tells the place of a path', () => {
-    expect(fileLocationOf('workspace')).toEqual({ kind: 'workspace' })
+    expect(fileLocationOf('workspace')).toEqual({ kind: 'profileFiles' })
     expect(fileLocationOf('projects/site/a.md')).toEqual({
       kind: 'project',
       projectId: 'site',
@@ -27,7 +27,7 @@ describe('file-location', () => {
   it('lists the distinct places of a call', () => {
     expect(
       fileLocationsOfInput({ from: 'workspace/a', to: 'workspace/b' })
-    ).toEqual([{ kind: 'workspace' }])
+    ).toEqual([{ kind: 'profileFiles' }])
     expect(
       fileLocationsOfInput({ from: 'attachments/a', to: 'projects/x/a' })
     ).toEqual([{ kind: 'attachments' }, { kind: 'project', projectId: 'x' }])

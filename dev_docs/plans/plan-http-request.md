@@ -99,7 +99,7 @@ conflicting caller-supplied header is an error.
   `link`, `x-ratelimit-*`, `www-authenticate`); `set-cookie` never.
 - Text bodies (`text/*`, JSON, XML, form, JavaScript, a missing type that
   decodes as UTF-8) are returned as text. A binary body gives only its type
-  and size. Saving it to a workspace file is a later step.
+  and size. Saving it to the profile files is a later step.
 - The text is cut to `outputLimitCharacters`, the budget every tool gets
   (as `web_fetch`), at most 50 000 characters. There is no offset paging:
   repeating a request is not guaranteed to give the same response.
@@ -321,6 +321,6 @@ Docs: update `docs/assistant-capabilities.md` and the relevant sections of
 - Secrets in the query or body, OAuth flows, client certificates.
 - Self-signed or pinned certificates for local HTTPS services.
 - Path prefixes in rules and grants.
-- Saving a binary response to the workspace.
+- Saving a binary response to the profile files.
 - Global method and destination rules, OPTIONS, custom network proxies.
 - Streaming responses (SSE), WebSocket.

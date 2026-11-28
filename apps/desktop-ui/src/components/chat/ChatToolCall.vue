@@ -133,7 +133,7 @@ const label = computed(
 
 const LOCATION_ICONS = {
   attachments: 'mdi:paperclip',
-  workspace: 'mdi:briefcase-outline',
+  profileFiles: 'mdi:briefcase-outline',
   project: 'mdi:folder-outline',
 } as const
 
@@ -142,15 +142,18 @@ const LOCATION_KEYS = {
     label: 'chat.fileLocation.attachments',
     hint: 'chat.fileLocation.attachmentsHint',
   },
-  workspace: {
-    label: 'chat.fileLocation.workspace',
-    hint: 'chat.fileLocation.workspaceHint',
+  profileFiles: {
+    label: 'chat.fileLocation.profileFiles',
+    hint: 'chat.fileLocation.profileFilesHint',
   },
 } as const
 
 const aiProfilesStore = useAiProfilesStore()
 
-/** Where a file tool call works: the chat's files, the workspace or a project */
+/**
+ * Where a file tool call works: the chat's files, the profile files or a
+ * project
+ */
 const locations = computed(() => {
   if (!FILE_TOOL_NAMES.has(props.call.toolName)) return []
   return fileLocationsOfInput(props.call.input).map((location) => {

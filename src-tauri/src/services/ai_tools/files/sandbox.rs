@@ -5,8 +5,8 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 
 use super::{
-    Access, AiFileRoot, Attachments, ConversationFiles, ATTACHMENTS_ROOT, PROJECTS_ROOT,
-    WORKSPACE_ROOT,
+    Access, AiFileRoot, Attachments, ConversationFiles, ATTACHMENTS_ROOT, PROFILE_FILES_ROOT,
+    PROJECTS_ROOT,
 };
 use crate::errors::AppError;
 use crate::services::ai_tools::sensitive_files::SensitiveFileAccess;
@@ -163,9 +163,9 @@ impl<'a> ConversationFiles<'a> {
         Self::new(Vec::new(), attachments, Some("A chat without a profile"))
     }
 
-    /// The profile's workspace alone, for a copy the user asks for whatever
-    /// the profile's tools are.
-    pub fn workspace(workspace_root: &Path, profile_id: &str) -> Result<Self, AppError> {
+    /// The profile files alone, for a copy the user asks for whatever the
+    /// profile's tools are.
+    pub fn profile_files(workspace_root: &Path, profile_id: &str) -> Result<Self, AppError> {
         ai_workspace::get_profile(workspace_root, profile_id)?;
         Ok(Self::new(
             vec![profile_files_root(workspace_root, profile_id)?],
@@ -175,7 +175,7 @@ impl<'a> ConversationFiles<'a> {
     }
 
     /// The attachments and the profile's roots as they are on disk now: its
-    /// workspace and the projects it has access to, by default all of them.
+    /// files and the projects it has access to, by default all of them.
     pub fn load(
         workspace_root: &Path,
         paths: &ai_workspace::ProjectPaths,
@@ -190,7 +190,7 @@ impl<'a> ConversationFiles<'a> {
                 .project_permissions
                 .get(&project.id)
                 .cloned()
-                .unwrap_or_else(ProjectPermission::workspace_default);
+                .unwrap_or_else(ProjectPermission::project_default);
             if permission.read == ProjectAccessMode::Deny
                 && permission.write == ProjectAccessMode::Deny
             {
@@ -250,7 +250,7 @@ impl ConversationFiles<'_> {
                     "attachments/ is read-only: write a copy into workspace/ to change a file",
                 ))
             }
-            [WORKSPACE_ROOT, rest @ ..] => (self.find_root(WORKSPACE_ROOT)?, rest),
+            [PROFILE_FILES_ROOT, rest @ ..] => (self.find_root(PROFILE_FILES_ROOT)?, rest),
             [PROJECTS_ROOT, id, rest @ ..] => {
                 (self.find_root(&format!("{PROJECTS_ROOT}/{id}"))?, rest)
             }
@@ -373,13 +373,13 @@ fn instruction_file_of(dir: &Path) -> Option<String> {
 
 fn profile_files_root(workspace_root: &Path, profile_id: &str) -> Result<AiFileRoot, AppError> {
     Ok(AiFileRoot {
-        path: WORKSPACE_ROOT.into(),
+        path: PROFILE_FILES_ROOT.into(),
         name: None,
         description: None,
         read: ProjectAccessMode::Allow,
         write: ProjectAccessMode::Allow,
         delete: ProjectAccessMode::Allow,
-        dir: ai_workspace::profile_workspace_dir(workspace_root, profile_id)?,
+        dir: ai_workspace::profile_files_dir(workspace_root, profile_id)?,
         has_project_file: false,
         instruction_file: None,
         unavailable: None,
@@ -397,13 +397,13 @@ mod tests {
     #[test]
     fn replacing_a_validated_parent_with_an_external_link_cannot_escape() {
         let directory = TestDir::new("sandbox-parent-swap");
-        let workspace = directory.join("workspace");
+        let profile_dir = directory.join(PROFILE_FILES_ROOT);
         let outside = directory.join("outside");
-        fs::create_dir_all(workspace.join("nested")).unwrap();
+        fs::create_dir_all(profile_dir.join("nested")).unwrap();
         fs::create_dir(&outside).unwrap();
         let files = ConversationFiles::from_roots(vec![AiFileRoot::for_test(
-            WORKSPACE_ROOT,
-            &workspace,
+            PROFILE_FILES_ROOT,
+            &profile_dir,
             ProjectAccessMode::Allow,
             ProjectAccessMode::Allow,
             false,
@@ -411,8 +411,8 @@ mod tests {
         let target = files
             .resolve("workspace/nested/file.txt", Access::Write, true)
             .unwrap();
-        fs::rename(workspace.join("nested"), workspace.join("held")).unwrap();
-        symlink(&outside, workspace.join("nested")).unwrap();
+        fs::rename(profile_dir.join("nested"), profile_dir.join("held")).unwrap();
+        symlink(&outside, profile_dir.join("nested")).unwrap();
         assert!(target.parent(true).is_err());
         assert!(!outside.join("file.txt").exists());
     }
@@ -420,14 +420,14 @@ mod tests {
     #[test]
     fn an_open_parent_stays_pinned_after_its_path_is_replaced() {
         let directory = TestDir::new("sandbox-pinned-parent");
-        let workspace = directory.join("workspace");
+        let profile_dir = directory.join(PROFILE_FILES_ROOT);
         let outside = directory.join("outside");
-        fs::create_dir_all(workspace.join("nested")).unwrap();
+        fs::create_dir_all(profile_dir.join("nested")).unwrap();
         fs::create_dir(&outside).unwrap();
         fs::write(outside.join("file.txt"), "outside").unwrap();
         let files = ConversationFiles::from_roots(vec![AiFileRoot::for_test(
-            WORKSPACE_ROOT,
-            &workspace,
+            PROFILE_FILES_ROOT,
+            &profile_dir,
             ProjectAccessMode::Allow,
             ProjectAccessMode::Allow,
             false,
@@ -436,15 +436,15 @@ mod tests {
             .resolve("workspace/nested/file.txt", Access::Write, true)
             .unwrap();
         let (parent, name) = target.parent(true).unwrap();
-        fs::rename(workspace.join("nested"), workspace.join("held")).unwrap();
-        symlink(&outside, workspace.join("nested")).unwrap();
+        fs::rename(profile_dir.join("nested"), profile_dir.join("held")).unwrap();
+        symlink(&outside, profile_dir.join("nested")).unwrap();
         scoped_io::write_file(&parent, name, b"inside", true).unwrap();
         assert_eq!(
             fs::read_to_string(outside.join("file.txt")).unwrap(),
             "outside"
         );
         assert_eq!(
-            fs::read_to_string(workspace.join("held/file.txt")).unwrap(),
+            fs::read_to_string(profile_dir.join("held/file.txt")).unwrap(),
             "inside"
         );
     }
@@ -452,15 +452,15 @@ mod tests {
     #[test]
     fn a_parent_replaced_before_the_trash_is_refused() {
         let directory = TestDir::new("sandbox-trash-swap");
-        let workspace = directory.join("workspace");
+        let profile_dir = directory.join(PROFILE_FILES_ROOT);
         let outside = directory.join("outside");
-        fs::create_dir_all(workspace.join("nested")).unwrap();
-        fs::write(workspace.join("nested/file.txt"), "inside").unwrap();
+        fs::create_dir_all(profile_dir.join("nested")).unwrap();
+        fs::write(profile_dir.join("nested/file.txt"), "inside").unwrap();
         fs::create_dir(&outside).unwrap();
         fs::write(outside.join("file.txt"), "outside").unwrap();
         let files = ConversationFiles::from_roots(vec![AiFileRoot::for_test(
-            WORKSPACE_ROOT,
-            &workspace,
+            PROFILE_FILES_ROOT,
+            &profile_dir,
             ProjectAccessMode::Allow,
             ProjectAccessMode::Allow,
             false,
@@ -471,8 +471,8 @@ mod tests {
         target.ensure_ambient_path().unwrap();
 
         // a link in place of the parent
-        fs::rename(workspace.join("nested"), workspace.join("held")).unwrap();
-        symlink(&outside, workspace.join("nested")).unwrap();
+        fs::rename(profile_dir.join("nested"), profile_dir.join("held")).unwrap();
+        symlink(&outside, profile_dir.join("nested")).unwrap();
         assert!(target.ensure_ambient_path().is_err());
         assert_eq!(
             fs::read_to_string(outside.join("file.txt")).unwrap(),

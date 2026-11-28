@@ -12,7 +12,10 @@ something new.
 
 ## What an assistant sees out of the box
 
-- Its own `workspace/` folder and its memory. Reading the workspace and creating new files there are automatic. Overwriting, editing, moving and deleting existing files ask first. What
+- Its own files (**Files** of the profile; the assistant sees them as
+  `workspace/`) and its memory. Reading the profile files and creating new
+  files there are automatic. Overwriting, editing, moving and deleting
+  existing files ask first. What
   it changes in memory is shown in the steps of the answer. Once the chat has
   read a web page or the output of a command or plugin, a change to the memory
   asks first: the memory shapes every chat to come, and the text it read could
@@ -31,7 +34,8 @@ something new.
   well, and the chat keeps no copy of the forgotten text in the assistant's
   steps. Only your own message where you asked still holds your words, until
   you delete that chat.
-- The projects of its workspace, each with its own permission. A new
+- The projects of the workspace that holds the profile, each with its own
+  permission. A new
   project starts at **Ask before changes**: the assistant reads it without
   asking and asks before changing anything. Reading a connected project never
   asks. In the profile settings you can change the level of a project or take

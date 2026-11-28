@@ -15,28 +15,32 @@ in `src-tauri/src/commands/chat_images.rs`.
   conversation: normalized images (`ChatMessage.images`) and the originals of
   attached documents (`ChatAttachment.file`). They follow the history of the
   conversation.
-- **Profile materials**: `workspace/`, projects and `memory/` of a profile. They
-  are permanent and never touched by chat history cleanup.
+- **Profile materials**: the profile files, projects and `memory/` of a
+  profile. They are permanent and never touched by chat history cleanup.
+- **Profile files**: the profile's own folder. The UI calls it **Files**; the
+  model and the disk name it `workspace/` (see the terms in `architecture.md`).
+  It is not the AI workspace, the folder that holds the profile.
 
 ## Boundaries
 
-| Place     | Holds                                                             | Lives                         | Written by                        |
-| --------- | ----------------------------------------------------------------- | ----------------------------- | --------------------------------- |
-| Chat      | Attachments and images of messages; answers are text, not files   | With the history of a chat    | The user (attach)                 |
-| Workspace | What the user asks to save, keep, download or create; agent notes | Permanent, every chat sees it | The agent; "Save to workspace"    |
-| Project   | The user's own work                                               | Permanent                     | The user; the agent for its tasks |
+| Place         | Holds                                                             | Lives                         | Written by                             |
+| ------------- | ----------------------------------------------------------------- | ----------------------------- | -------------------------------------- |
+| Chat          | Attachments and images of messages; answers are text, not files   | With the history of a chat    | The user (attach)                      |
+| Profile files | What the user asks to save, keep, download or create; agent notes | Permanent, every chat sees it | The agent; "Copy to the profile files" |
+| Project       | The user's own work                                               | Permanent                     | The user; the agent for its tasks      |
 
-- A request to save or create a file without a place means `workspace/`. Any
-  text format may be written there, code included.
+- A request to save or create a file without a place means the profile files
+  (`workspace/`). Any text format may be written there, code included.
 - The agent cannot write into a chat: `attachments/` is read-only, and a copy
-  goes to `workspace/`.
+  goes to the profile files.
 - A project never gets notes or scratch files of the agent.
-- There is no workspace UI: the user opens the folder in a file manager.
+- There is no UI for the profile files: the user opens the folder in a file
+  manager.
 
 The model learns these rules from `formatFileRoots`
 (`lib/chat-tools/file-tool-format.ts`). The chat marks every file tool call
 with the place of its paths (`lib/chat-tools/file-location.ts`,
-`ChatToolCall.vue`): chat file, workspace or the project's name.
+`ChatToolCall.vue`): chat file, profile files or the project's name.
 
 ## Paths
 
@@ -48,7 +52,7 @@ user-data/chats/                      general conversations
 
 ai-vault/profiles/<profile-id>/
 ├── chats/                            same layout as above
-├── workspace/                        permanent materials
+├── workspace/                        the profile files
 └── memory/
 ```
 
@@ -76,7 +80,7 @@ alike (`sync_chat_images`).
 | Edit               | A saved version that no longer refers to a file removes it, unless another chat of the history does.                                 |
 | Retention, clear   | Expired chats go with their files, as on deletion; `clear` removes the whole history folder, images and attachments included.        |
 | Orphan collection  | A safety net for files no deletion accounted for: removed after seven days without a reference (a sync tool may bring a file early). |
-| Save to workspace  | A copy goes to `workspace/` of the profile and is permanent from then on (`save_chat_file_to_workspace`).                            |
+| Copy to profile    | A copy goes to the profile files and is permanent from then on (`save_chat_file_to_profile_files`).                                  |
 | Export             | The user saves a copy wherever they choose.                                                                                          |
 
 ## Tools
@@ -86,8 +90,10 @@ The file tools get their roots from the conversation, resolved in Rust
 (`ToolCallContext`), ids and model paths, never absolute paths.
 
 - general: `attachments/` of the conversation, read-only;
-- profile: `attachments/`, plus `workspace/` (everything allowed, deleting
-  too) and every project of its workspace by its `read`, `write` and `delete`
+- profile: `attachments/`, plus the profile files (`workspace/`: reading and
+  creating new files without asking, overwriting, editing, moving and
+  deleting existing files with confirmation) and every project of the AI
+  workspace that holds the profile by its `read`, `write` and `delete`
   permissions, the default access where the profile stores none. A profile
   has no switch for the file tools: only the catalog switches one off
   everywhere;

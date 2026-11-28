@@ -5,6 +5,7 @@ import type {
   SensitiveFileAccess,
 } from '@tyco/shared'
 
+import { PROFILE_FILES_ROOT } from './file-location'
 import { PROJECT_INSTRUCTION_FILES } from './project-instructions'
 
 /** Room kept in a page of a file for the note that tells how to read on */
@@ -222,7 +223,7 @@ export function formatFileRoots(
   roots: readonly AiFileRoot[],
   sensitiveAccess: SensitiveFileAccess = 'ask'
 ): string {
-  const hasWorkspace = roots.some((root) => root.path === 'workspace')
+  const hasProfileFiles = roots.some((root) => root.path === PROFILE_FILES_ROOT)
   const hasProjects = roots.some((root) => root.name)
   const lines = roots.map((root) => {
     if (root.path === 'attachments')
@@ -238,7 +239,7 @@ export function formatFileRoots(
   return [
     'You can work with files through the file tools. Every path starts with one of these folders:',
     ...lines,
-    ...(hasWorkspace
+    ...(hasProfileFiles
       ? [
           'Where things go:',
           '- Your answer in the chat is text, not a file: show code, notes or a draft in the answer unless a file is asked for.',

@@ -565,13 +565,13 @@ fn profile_folders_exist_only_for_existing_profiles_with_valid_ids() {
     ));
     let chats = profile_chats_dir(&workspace_root, "writer").unwrap();
     assert_eq!(chats, path);
-    let workspace = profile_workspace_dir(&workspace_root, "writer").unwrap();
+    let workspace = profile_files_dir(&workspace_root, "writer").unwrap();
     assert!(chats.is_dir() && chats.starts_with(workspace_root.join("profiles/writer")));
     assert!(workspace.is_dir() && workspace.starts_with(workspace_root.join("profiles/writer")));
 
     for result in [
         profile_chats_dir(&workspace_root, "missing"),
-        profile_workspace_dir(&workspace_root, "missing"),
+        profile_files_dir(&workspace_root, "missing"),
     ] {
         assert!(matches!(result, Err(AppError::NotFound(_))));
     }

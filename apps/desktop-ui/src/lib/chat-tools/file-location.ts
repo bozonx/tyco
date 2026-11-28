@@ -1,10 +1,17 @@
 /**
- * Where a path of the file tools points: the chat's attachments, the profile's
- * workspace or a project. See `dev_docs/chat-files.md`
+ * The model's root folder of the profile files. The name is kept for the paths
+ * of saved chats; it is not the AI workspace that holds the profile. See
+ * `dev_docs/chat-files.md`
+ */
+export const PROFILE_FILES_ROOT = 'workspace'
+
+/**
+ * Where a path of the file tools points: the chat's attachments, the profile
+ * files or a project. See `dev_docs/chat-files.md`
  */
 export type FileLocation =
   | { kind: 'attachments' }
-  | { kind: 'workspace' }
+  | { kind: 'profileFiles' }
   | { kind: 'project'; projectId: string }
 
 /**
@@ -14,15 +21,16 @@ export type FileLocation =
 export function fileRootPathOf(path: string): string | undefined {
   const parts = path.split(/[\\/]/).filter((part) => part && part !== '.')
   if (parts[0] === 'projects' && parts[1]) return `projects/${parts[1]}`
-  if (parts[0] === 'workspace' || parts[0] === 'attachments') return parts[0]
+  if (parts[0] === PROFILE_FILES_ROOT || parts[0] === 'attachments')
+    return parts[0]
   return undefined
 }
 
 export function fileLocationOf(path: string): FileLocation | undefined {
   const rootPath = fileRootPathOf(path)
   if (!rootPath) return undefined
-  if (rootPath === 'workspace' || rootPath === 'attachments')
-    return { kind: rootPath }
+  if (rootPath === PROFILE_FILES_ROOT) return { kind: 'profileFiles' }
+  if (rootPath === 'attachments') return { kind: 'attachments' }
   return { kind: 'project', projectId: rootPath.slice('projects/'.length) }
 }
 

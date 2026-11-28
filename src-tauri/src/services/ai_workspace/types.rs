@@ -22,7 +22,7 @@ impl ProjectPermission {
     /// What a profile has in a project it stores no permission for: reading
     /// without asking, changes with confirmation. Keep in sync with
     /// `DEFAULT_PROJECT_ACCESS_LEVEL` in `lib/ai-profiles/project-access.ts`.
-    pub fn workspace_default() -> Self {
+    pub fn project_default() -> Self {
         Self {
             read: ProjectAccessMode::Allow,
             write: ProjectAccessMode::Ask,

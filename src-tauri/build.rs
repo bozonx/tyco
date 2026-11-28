@@ -169,7 +169,7 @@ fn main() {
             "save_ai_profile",
             "save_ai_project",
             "save_chat",
-            "save_chat_file_to_workspace",
+            "save_chat_file_to_profile_files",
             "save_dialog",
             "save_user_config",
             "search_ai_profile_memory",

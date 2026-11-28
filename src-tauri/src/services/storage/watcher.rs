@@ -14,6 +14,7 @@ use super::user_data::UserData;
 use super::user_files::{conflict_original, is_linkable_dir, is_temporary_name};
 use crate::errors::AppError;
 use crate::locks::MutexExt;
+use crate::services::ai_workspace::PROFILE_FILES_DIR;
 use crate::services::background::BackgroundServices;
 use crate::state::AppState;
 
@@ -503,7 +504,6 @@ pub fn setup(app: &AppHandle) -> Result<(), AppError> {
 
 const WORKSPACE_MARKER: &str = crate::services::ai_workspace::marker::WORKSPACE_MARKER_FILE;
 const WORKSPACE_SETTINGS: &str = crate::services::ai_workspace::settings::WORKSPACE_SETTINGS_FILE;
-const PROFILE_FILES_DIR: &str = "workspace";
 
 /// `profiles/<id>/workspace`: the Files of a profile, never data of the app.
 fn is_profile_files_dir(path: &Path) -> bool {

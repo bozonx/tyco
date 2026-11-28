@@ -10,6 +10,15 @@ Rust backend and a Vue 3 frontend, organized as a pnpm + Turborepo monorepo.
   commit messages, non-i18n strings. Locale files are the only exception.
 - Keep changes focused; do not refactor unrelated code unless the task needs it.
 
+## Terms
+
+- **AI workspace** ("workspace", ru «пространство»): a folder of profiles,
+  projects, their chats and memory. Never call it a "vault"; `ai-vault/`,
+  `tyco-vault*.json`, `aiVaults` and `vaultId` are only its stored format.
+- **Profile files** (UI "Files", ru «файлы профиля»): the profile's own folder.
+  Never call it a "workspace"; `workspace/` is only its model path and folder
+  name. See `dev_docs/architecture.md`, "Terms: AI workspace and profile files".
+
 ## Layout
 
 - `apps/desktop-ui/` — Vue 3 + Vite + Tailwind CSS + CodeMirror 6 frontend

@@ -267,7 +267,7 @@ pub fn run() {
             commands::ai_files::preview_ai_file_change,
             commands::ai_files::read_ai_file_bytes,
             commands::ai_files::run_ai_file_tool,
-            commands::ai_files::save_chat_file_to_workspace,
+            commands::ai_files::save_chat_file_to_profile_files,
             commands::ai_web::run_ai_web_tool,
             commands::ai_web::cancel_ai_web_tool,
             commands::ai_workspace::add_ai_profile_memory_fact,

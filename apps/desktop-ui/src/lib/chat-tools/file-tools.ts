@@ -14,7 +14,7 @@ import { isSensitivePath, sensitiveFileRules } from '@tyco/shared'
 import type { JsonSchema } from '@tyco/plugin-sdk'
 
 import { isStricterAccess, stricterAccess } from './chat-tool-policy'
-import { fileRootPathOf } from './file-location'
+import { fileRootPathOf, PROFILE_FILES_ROOT } from './file-location'
 import type {
   ChatToolAlwaysAllowTarget,
   ChatToolContext,
@@ -400,8 +400,8 @@ const FILE_TOOLS: readonly FileToolSpec[] = [
 
 /**
  * The file tools of a conversation: the files attached to it, read-only, and in
- * a profile chat with the files group on, its workspace and the projects it has
- * permissions for. Without the group the attachments are read through the
+ * a profile chat with the files group on, the profile files and the projects it
+ * has permissions for. Without the group the attachments are read through the
  * always-on `attachments` group. The folders and permissions are read for every
  * turn; Rust checks them again on every call
  */
@@ -497,7 +497,7 @@ export function createFileToolProvider(
       if (targets.some((target) => !target.root)) return 'allow'
       const access = stricterAccess(
         ...targets.map(({ root, access }) =>
-          root!.path === 'workspace' &&
+          root!.path === PROFILE_FILES_ROOT &&
           access !== 'read' &&
           !(spec.name === 'write_file' && asInput(input).createOnly === true)
             ? stricterAccess(root![access], 'ask')
@@ -644,7 +644,7 @@ export function createFileToolProvider(
       name: spec.name,
       source,
       risk: RISK_OF[spec.access],
-      // the project permissions decide; the workspace is the profile's own
+      // the project permissions decide; the profile files are the profile's own
       defaultPolicy: 'allow',
       readsPersonalData: true,
       labelKey: spec.labelKey,

@@ -650,11 +650,13 @@ a concurrently arriving folder returns `alreadyExists`.
 
 ### Workspaces
 
-A workspace contains profiles, projects, chats and memory. The UI calls each
-profile's `workspace/` folder **Files**. For compatibility with older builds on
+A workspace contains profiles, projects, chats and memory. Each profile also
+has the profile files, its own folder `profiles/<id>/workspace/` (**Files** in
+the UI); that folder is not a workspace. For compatibility with older builds on
 synced devices, the data format uses `ai-vault/`, `tyco-vault.json`,
 `tyco-vault-settings.json`, `aiVaults` and `vaultId`. Existing chats also keep
-their tool paths under `workspace/`.
+their tool paths under `workspace/`. These names stay in the format only; see
+the terms in `architecture.md`.
 
 A workspace is known by its marker `tyco-vault.json` (`formatVersion`, a
 `vaultId` made once, and the `name` of an attached workspace, the same on every

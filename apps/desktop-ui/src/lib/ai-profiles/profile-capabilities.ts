@@ -39,7 +39,7 @@ export function profileCapabilities(
   const { pluginIds = [], projectIds = [], commandIds = [] } = context
   const parts: ProfileCapabilityPart[] = []
   if (isSourceAvailable(catalog, FILES_SOURCE)) {
-    parts.push({ key: 'toolPermissions.summaryWorkspace' })
+    parts.push({ key: 'toolPermissions.summaryProfileFiles' })
     const levels = projectIds.flatMap((projectId) => {
       const level = effectiveProjectAccessLevel(
         profile.projectPermissions,

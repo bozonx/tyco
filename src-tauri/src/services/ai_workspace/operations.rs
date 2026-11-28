@@ -16,6 +16,9 @@ pub const PROJECT_FILE: &str = "project.json";
 const SOUL_FILE: &str = "SOUL.md";
 /// The chats of a profile, laid out as the app's own `chats` folder.
 const PROFILE_CHATS_DIR: &str = "chats";
+/// The folder of the profile files, named `workspace/` for the model and on
+/// disk; it is not the AI workspace that holds the profile.
+pub const PROFILE_FILES_DIR: &str = "workspace";
 pub(super) use crate::desktop_contract::MAX_PROFILE_TEMPERATURE as MAX_TEMPERATURE;
 
 /// The revision of a file: the SHA-256 of its bytes, empty when there is none.
@@ -280,9 +283,9 @@ pub fn create_profile(
     let content = profile_file_content(&profile)?;
     let laid_out = (|| -> Result<(), AppError> {
         create_private_dir(&staging.join(PROFILE_CHATS_DIR))?;
-        let workspace = staging.join("workspace");
+        let files = staging.join(PROFILE_FILES_DIR);
         for sub in ["generated", "downloads"] {
-            create_private_dir(&workspace.join(sub))?;
+            create_private_dir(&files.join(sub))?;
         }
         let memory = staging.join(super::memory::PROFILE_MEMORY_DIR);
         super::memory::ensure_memory_dir_initialized(&memory)?;
@@ -413,9 +416,9 @@ pub fn all_profile_chats_dirs(workspace_root: &Path) -> Result<Vec<PathBuf>, App
     Ok(dirs)
 }
 
-/// The folder of the profile's own files, the one its file tools always reach.
-pub fn profile_workspace_dir(workspace_root: &Path, id: &str) -> Result<PathBuf, AppError> {
-    let dir = existing_profile_dir(workspace_root, id)?.join("workspace");
+/// The folder of the profile files, the one its file tools always reach.
+pub fn profile_files_dir(workspace_root: &Path, id: &str) -> Result<PathBuf, AppError> {
+    let dir = existing_profile_dir(workspace_root, id)?.join(PROFILE_FILES_DIR);
     create_private_dir(&dir)?;
     Ok(dir)
 }
