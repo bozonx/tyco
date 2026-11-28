@@ -101,6 +101,7 @@ describe('window actions', () => {
 
   it.each([
     ['openHistory', 'history'],
+    ['openSettings', 'config'],
     ['voiceInput', 'voice'],
     ['listen', 'listen'],
   ] as const)(

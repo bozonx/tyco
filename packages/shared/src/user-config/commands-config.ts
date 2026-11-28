@@ -13,6 +13,7 @@ export const STANDARD_ACTION_IDS = [
   'correction',
   'directCorrection',
   'openHistory',
+  'openSettings',
   'openEditor',
   'openDialog',
   'voiceInput',

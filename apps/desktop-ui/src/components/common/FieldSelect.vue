@@ -36,6 +36,7 @@
         :key="sectionIndex"
         :role="section.label ? 'group' : 'presentation'"
         :aria-label="section.label"
+        class="field-select-section"
       >
         <div
           v-if="section.label"
@@ -270,11 +271,21 @@ function onKeydown(event: KeyboardEvent) {
   text-align: start;
 }
 
+.field-select-section + .field-select-section {
+  margin-top: var(--space-xs);
+  padding-top: var(--space-xs);
+  border-top: 1px solid var(--app-border);
+}
+
 .field-select-group-label {
-  padding: 0.25rem var(--space-sm);
-  color: var(--app-text-muted);
-  font-size: var(--text-caption);
-  font-weight: 500;
+  padding: 0.375rem var(--space-sm) 0.25rem;
+  color: var(--app-text-faint);
+  font-size: var(--text-micro);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: default;
+  user-select: none;
 }
 
 .field-select-panel {

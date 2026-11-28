@@ -68,6 +68,7 @@ export interface ActionMenuDependencies extends InvocationRunnerDependencies {
     mode:
       | 'editor'
       | 'history'
+      | 'config'
       | 'dialog'
       | 'voice'
       | 'listen'
@@ -471,6 +472,14 @@ export function createActionMenuModel(deps: ActionMenuDependencies) {
           icon: 'mdi:history',
           action: async () => {
             await deps.activateMode?.('history')
+          },
+        },
+        {
+          id: 'openSettings',
+          labelKey: 'nav.settings',
+          icon: 'mdi:cog-outline',
+          action: async () => {
+            await deps.activateMode?.('config')
           },
         },
         {
