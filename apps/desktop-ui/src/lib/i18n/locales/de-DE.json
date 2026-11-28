@@ -173,7 +173,8 @@
       "deletePath": "In den Papierkorb verschieben",
       "editFile": "Datei bearbeiten",
       "group": "Dateien",
-      "groupHint": "Dateien lesen und erstellen. Was du speichern lässt, landet in den Dateien des Profils; verbundene Projekte enthalten deine eigene Arbeit",
+      "groupHint": "Dateien lesen, durchsuchen, erstellen, ändern, verschieben und löschen. Was Sie speichern lassen, landet in den Profildateien; verbundene Projekte enthalten Ihre eigene Arbeit.",
+      "groupNotes": "• Wo: in den Chats eines Profils – seine Dateien und die Projekte, auf die es zugreifen darf, gemäß dem Zugriff jedes Projekts. An einen Chat angehängte Dateien werden in jedem Chat gelesen; KI-Befehle haben keine Dateien.\n• Kein anderer Zugriff: Der Assistent erreicht und durchsucht keine anderen Ordner des Computers. Für andere Dateien erstellen Sie einen Befehl, der etwas Bestimmtes mit bestimmten Dateien oder Ordnern tut, und lassen den Assistenten ihn ausführen.\n• Papierkorb: Gelöschte Dateien und Ordner kommen in den Papierkorb des Systems, wo Sie sie wiederherstellen oder endgültig löschen. Auf Laufwerken ohne Papierkorb (manche externe oder Netzlaufwerke) wird nichts gelöscht.\n• Formate: liest Textdateien, PDF und DOCX; schreibt nur Textdateien. Bilder, Archive und andere Binärdateien werden nicht geöffnet.\n• Änderungen: Der Assistent ändert nur Dateien, die er in diesem Chat gelesen hat und die sich seitdem nicht geändert haben. Eine Änderung, die vorher fragt, zeigt, was sich ändert. .git-Ordner bleiben unerreichbar.",
       "hiddenLines": "… weitere geänderte Zeilen: {count}",
       "listFiles": "Dateien auflisten",
       "movePath": "Verschieben",
@@ -199,6 +200,7 @@
       "fetchLabel": "Webseite lesen",
       "group": "Websuche",
       "groupHint": "Im Web suchen und Webseiten lesen mit Jina AI.",
+      "groupNotes": "API-Schlüssel und Seitenlimits werden global in den LLM-Einstellungen konfiguriert.",
       "searchLabel": "Websuche"
     },
     "system": {
@@ -1096,7 +1098,6 @@
     "maxToolStepsInvalid": "Geben Sie eine ganze Zahl von 1 bis 50 ein",
     "profileTools": "Werkzeuge",
     "profileToolsHint": "Was der Agent des Profils nutzen darf. „Fragen“: Jeder Aufruf wartet auf Ihre Bestätigung; „Ohne Nachfrage“: Er läuft sofort. Hat ein Chat bereits Ihre Daten gelesen, fragt ein Werkzeug, das sie nach außen sendet, einmal pro Chat – auch ohne Nachfrage. Der Dateizugriff wird im Bereich „Projekte“ eingestellt.",
-    "profileWebSearchLlmNotice": "API-Schlüssel und Seitenlimits werden global in den LLM-Einstellungen konfiguriert.",
     "projectBadgeExternal": "Extern",
     "projectConvertChooseFolder": "Ordner wählen…",
     "projectConvertConfirmExternal": "Extern machen",

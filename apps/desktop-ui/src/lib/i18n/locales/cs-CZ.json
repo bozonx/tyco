@@ -173,7 +173,8 @@
       "deletePath": "Přesunout do koše",
       "editFile": "Upravit soubor",
       "group": "Soubory",
-      "groupHint": "Čtení a vytváření souborů. Co požádáte uložit, jde do souborů profilu; připojené projekty obsahují vaši vlastní práci",
+      "groupHint": "Čtení, hledání, vytváření, úprava, přesun a mazání souborů. Co necháte uložit, jde do souborů profilu; připojené projekty obsahují vaši vlastní práci.",
+      "groupNotes": "• Kde: v chatech profilu — jeho soubory a projekty, ke kterým má přístup, podle přístupu každého projektu. Soubory připojené k chatu se čtou v libovolném chatu; příkazy AI soubory nemají.\n• Žádný jiný přístup: asistent nedosáhne na jiné složky počítače a neprohledává je. Pro jiné soubory vytvořte příkaz, který dělá konkrétní věc s konkrétními soubory nebo složkami, a nechte asistenta jej spouštět.\n• Koš: smazané soubory a složky jdou do systémového koše, kde je obnovíte nebo koš vysypete. Na disku bez koše (některé externí nebo síťové) se nic nesmaže.\n• Formáty: čte textové soubory, PDF a DOCX; zapisuje jen textové soubory. Obrázky, archivy a jiné binární soubory se neotevírají.\n• Změny: asistent mění jen soubory, které v tomto chatu přečetl a které se od té doby nezměnily. Změna s potvrzením nejdřív ukáže, co se změní. Složky .git jsou nedostupné.",
       "hiddenLines": "… další změněné řádky: {count}",
       "listFiles": "Vypsat soubory",
       "movePath": "Přesunout",
@@ -199,6 +200,7 @@
       "fetchLabel": "Přečíst webovou stránku",
       "group": "Webové vyhledávání",
       "groupHint": "Vyhledávání na webu a čtení stránek přes Jina AI.",
+      "groupNotes": "Klíč API a limity velikosti stránek se konfigurují globálně v nastavení LLM.",
       "searchLabel": "Webové vyhledávání"
     },
     "system": {
@@ -1096,7 +1098,6 @@
     "maxToolStepsInvalid": "Zadejte celé číslo od 1 do 50",
     "profileTools": "Nástroje",
     "profileToolsHint": "Co smí agent profilu používat. „Ptát se“: každé volání čeká na vaše potvrzení; „Bez ptaní“: provede se hned. Jakmile chat přečetl vaše data, nástroj, který je posílá ven, se zeptá jednou za chat i bez ptaní. Přístup k souborům se nastavuje v sekci Projekty.",
-    "profileWebSearchLlmNotice": "Klíč API a limity velikosti stránek se konfigurují globálně v nastavení LLM.",
     "projectBadgeExternal": "Externí",
     "projectConvertChooseFolder": "Zvolit složku…",
     "projectConvertConfirmExternal": "Udělat externím",

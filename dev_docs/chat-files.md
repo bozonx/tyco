@@ -104,6 +104,36 @@ lists and searches. Deleting or moving a link acts on the link itself; a move
 across filesystems copies a file or a whole folder (links as they are) and
 removes the source only once the copy is in place.
 
+What the tools do with a file:
+
+- **Formats.** `read_file` reads text, and PDF and DOCX, whose text the
+  webview extracts. A known binary format (images, media, archives, programs,
+  other office files, fonts, databases: `UNSUPPORTED_EXTENSIONS` in
+  `files/reader.rs`) is refused by its extension before its bytes are read;
+  any other file whose first 8 KiB hold a NUL byte is refused as binary. A
+  write or an edit changes text files only, and an edit needs UTF-8 (a BOM is
+  kept). A content search skips the formats it cannot read.
+- **Read before a change.** `ReadFile` gives the `version` of the whole file
+  (SHA-256 of its bytes), and a write or an edit gives the version it wrote.
+  Replacing or editing an existing file needs the `readVersion` of the
+  conversation, which must still match the file: Rust refuses a change to a
+  file the conversation has not read, or that changed since. The webview keeps
+  the versions per chat in memory (`lib/chat-tools/file-read-versions.ts`),
+  forgets those of what a call moved or deleted, and names them itself: the
+  model never sees them. After a restart the model reads a file again.
+- **Edits.** `edit_file` takes a list of `{ oldText, newText, replaceAll }`,
+  applied in turn to the result of the one before, all or none; the model may
+  give a single change as `oldText` and `newText`.
+- **Lists and searches** walk hidden files like any other and leave out what
+  `.gitignore` ignores; `.git` and a project's `project.json` stay out of
+  every tool.
+- **Deleting** moves to the system trash (`trash` crate: the freedesktop
+  trash on Linux, the Shell on Windows), which only takes a path. Right before
+  it, the path's parent is checked to be still the folder validated through
+  the pinned root handle (`Resolved::ensure_ambient_path`), so a folder
+  replaced by a link meanwhile is refused. Where a drive has no trash the call
+  fails; nothing is ever deleted for good.
+
 `attachments/<name>` names an attachment by its file name; equal names get
 ` (2)`, ` (3)` in the order they were attached. The webview sends the list of
 `{ name, id }` of its conversation, Rust validates the names and reads the

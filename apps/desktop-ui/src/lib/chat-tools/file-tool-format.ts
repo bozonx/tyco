@@ -165,6 +165,6 @@ export function formatFileRoots(roots: readonly AiFileRoot[]): string {
           '- Name the path of every file you create or change in your answer.',
         ]
       : []),
-    'Read a file before you change it: edit_file needs text copied exactly from the file. Deleted files go to the trash.',
+    'Read a file with read_file before you change or replace it: a change is refused when the file was not read in this conversation, or changed since. Several changes to one file go in one edit_file call. Deleted files go to the system trash, from where the user can restore them.',
   ].join('\n')
 }

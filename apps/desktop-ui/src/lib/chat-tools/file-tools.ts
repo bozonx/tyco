@@ -1,5 +1,6 @@
 import type {
   AiAttachedFile,
+  AiFileTextEdit,
   AiFileChangePreview,
   AiFileRoot,
   AiFileToolOutput,
@@ -26,6 +27,7 @@ import {
   isSourceEnabledInProfile,
   type ToolSourceRef,
 } from './tool-catalog'
+import { createFileReadVersions } from './file-read-versions'
 import {
   formatFileRoots,
   formatFileToolOutput,
@@ -61,6 +63,11 @@ export interface FileToolsDependencies {
     path: string,
     mediaType: string
   ) => Promise<string>
+  /**
+   * The conversation the calls belong to, whose reads a write or an edit names;
+   * calls without one share a key
+   */
+  getConversationId?: () => string | null | undefined
   warn?: (message: string) => void
 }
 
@@ -96,6 +103,27 @@ const PATH: JsonSchema = {
 }
 
 type FileAccess = 'read' | 'write' | 'delete'
+
+const TEXT_EDIT_PROPERTIES: Record<string, JsonSchema> = {
+  oldText: { type: 'string', description: 'The text to replace' },
+  newText: { type: 'string', description: 'What replaces it' },
+  replaceAll: {
+    type: 'boolean',
+    description: 'Replace every occurrence instead of exactly one',
+  },
+}
+
+const textEditOf = (input: Input): AiFileTextEdit => ({
+  oldText: text(input.oldText),
+  newText: text(input.newText),
+  ...(input.replaceAll === true ? { replaceAll: true } : {}),
+})
+
+/** The edits of a call: its list, or the one change it names itself */
+const textEditsOf = (input: Input): AiFileTextEdit[] =>
+  Array.isArray(input.edits)
+    ? input.edits.map((edit) => textEditOf(asInput(edit)))
+    : [textEditOf(input)]
 
 interface FileToolSpec {
   name: string
@@ -137,7 +165,7 @@ const FILE_TOOLS: readonly FileToolSpec[] = [
     labelKey: 'chatTools.files.listFiles',
     icon: 'mdi:folder-open-outline',
     description:
-      'Lists the files and folders in a folder. Without a path it lists the folders you can reach. Ignored and hidden files are left out.',
+      'Lists the files and folders in a folder, hidden ones too. Without a path it lists the folders you can reach. Files ignored by .gitignore are left out.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -171,7 +199,7 @@ const FILE_TOOLS: readonly FileToolSpec[] = [
     labelKey: 'chatTools.files.readFile',
     icon: 'mdi:file-document-outline',
     description:
-      'Reads a text file, a PDF or a DOCX. A long file comes in pages of lines: the output says which offset to read on from.',
+      'Reads a text file, a PDF or a DOCX; other formats (images, archives, programs…) cannot be opened. A long file comes in pages of lines: the output says which offset to read on from.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -246,7 +274,7 @@ const FILE_TOOLS: readonly FileToolSpec[] = [
     labelKey: 'chatTools.files.writeFile',
     icon: 'mdi:file-edit-outline',
     description:
-      'Creates a text file of any format (Markdown, code, JSON, CSV…), or replaces the whole content of one. Folders on the way are created. Files the user asks to save go to workspace/ unless they name a project. Set createOnly when creating a new file to prevent overwrites. To change part of a file, use edit_file.',
+      'Creates a text file of any format (Markdown, code, JSON, CSV…), or replaces the whole content of one; read an existing file with read_file before replacing it. Folders on the way are created. Files the user asks to save go to workspace/ unless they name a project. Set createOnly when creating a new file to prevent overwrites. To change part of a file, use edit_file.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -274,28 +302,31 @@ const FILE_TOOLS: readonly FileToolSpec[] = [
     labelKey: 'chatTools.files.editFile',
     icon: 'mdi:file-replace-outline',
     description:
-      'Replaces a fragment of a text file. oldText must be copied exactly from the file and appear in it once, unless replaceAll is set.',
+      'Replaces fragments of a text file read with read_file. Each oldText must be copied exactly from the file and appear in it once, unless replaceAll is set. Give one change as oldText and newText, or several changes to the file as edits: they apply in order, each to the result of the one before, all or none.',
     inputSchema: {
       type: 'object',
       properties: {
         path: PATH,
-        oldText: { type: 'string', description: 'The text to replace' },
-        newText: { type: 'string', description: 'What replaces it' },
-        replaceAll: {
-          type: 'boolean',
-          description: 'Replace every occurrence instead of exactly one',
+        ...TEXT_EDIT_PROPERTIES,
+        edits: {
+          type: 'array',
+          minItems: 1,
+          description: 'Several changes, instead of oldText and newText',
+          items: {
+            type: 'object',
+            properties: TEXT_EDIT_PROPERTIES,
+            required: ['oldText', 'newText'],
+          },
         },
       },
-      required: ['path', 'oldText', 'newText'],
+      required: ['path'],
     },
     access: 'write',
     paths: (input) => [text(input.path)],
     request: (input) => ({
       operation: 'editFile',
       path: text(input.path),
-      oldText: text(input.oldText),
-      newText: text(input.newText),
-      ...(input.replaceAll === true ? { replaceAll: true } : {}),
+      edits: textEditsOf(input),
     }),
     hasPreview: true,
   },
@@ -348,6 +379,43 @@ export function createFileToolProvider(
 ): ChatToolProvider {
   // the roots a turn's tools were made with, for its instructions
   const turnRoots = new WeakMap<ChatToolContext, AiFileRoot[]>()
+  const readVersions = createFileReadVersions()
+  const conversationId = () => deps.getConversationId?.() ?? ''
+
+  /** A write or an edit names the version the conversation read */
+  function withReadVersion(request: AiFileToolRequest): AiFileToolRequest {
+    if (request.operation !== 'writeFile' && request.operation !== 'editFile')
+      return request
+    const readVersion = readVersions.get(conversationId(), request.path)
+    return readVersion ? { ...request, readVersion } : request
+  }
+
+  /** Notes what a call read or wrote, and forgets what it moved or deleted */
+  function noteVersions(request: AiFileToolRequest, output: AiFileToolOutput) {
+    const id = conversationId()
+    switch (output.operation) {
+      case 'readFile':
+      case 'writeFile':
+      case 'editFile':
+        if (output.version)
+          readVersions.note(
+            id,
+            ['path' in request ? (request.path ?? '') : '', output.path],
+            output.version
+          )
+        return
+      case 'movePath':
+        readVersions.forget(id, output.from)
+        if (request.operation === 'movePath')
+          readVersions.forget(id, request.from)
+        return
+      case 'deletePath':
+        readVersions.forget(id, output.path)
+        if (request.operation === 'deletePath')
+          readVersions.forget(id, request.path)
+        return
+    }
+  }
 
   function definition(
     spec: FileToolSpec,
@@ -439,15 +507,15 @@ export function createFileToolProvider(
     const execute = async (input: unknown, options: ChatToolExecuteOptions) => {
       await recheckAccess(input)
       if (options.signal.aborted) throw options.signal.reason
-      const request = spec.request(
-        asInput(input),
-        options.outputLimitCharacters
+      const request = withReadVersion(
+        spec.request(asInput(input), options.outputLimitCharacters)
       )
       const preview = previews.get(options.toolCallId)
       previews.delete(options.toolCallId)
       const output = preview
         ? await deps.run(scope, request, preview)
         : await deps.run(scope, request)
+      noteVersions(request, output)
       if (output.operation !== 'readDocument')
         return formatFileToolOutput(output)
       const documentText = await deps.readDocumentText(
@@ -501,7 +569,7 @@ export function createFileToolProvider(
             ) => {
               const change = await deps.preview(
                 scope,
-                spec.request(asInput(input), 0)
+                withReadVersion(spec.request(asInput(input), 0))
               )
               if (toolCallId) previews.set(toolCallId, change)
               return { kind: 'file-change' as const, ...change }

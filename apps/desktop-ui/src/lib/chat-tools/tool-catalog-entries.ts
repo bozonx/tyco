@@ -21,8 +21,11 @@ export interface CatalogSourceEntry {
   source: ToolSourceRef
   labelKey?: string
   label?: string
+  /** What the source is for */
   descriptionKey?: string
   description?: string
+  /** What is important to know about it, shown with its description */
+  notesKey?: string
   icon: string
   tools: readonly CatalogToolEntry[]
   /** The permissions of a plugin, shown with its tools */
@@ -37,6 +40,7 @@ export const CORE_CATALOG: readonly CatalogSourceEntry[] = [
     source: FILES_SOURCE,
     labelKey: 'chatTools.files.group',
     descriptionKey: 'chatTools.files.groupHint',
+    notesKey: 'chatTools.files.groupNotes',
     icon: 'mdi:folder-outline',
     tools: FILE_TOOL_CATALOG.map((tool) => ({ ...tool, source: FILES_SOURCE })),
   },
@@ -44,6 +48,7 @@ export const CORE_CATALOG: readonly CatalogSourceEntry[] = [
     source: WEB_SOURCE,
     labelKey: 'chatTools.web.group',
     descriptionKey: 'chatTools.web.groupHint',
+    notesKey: 'chatTools.web.groupNotes',
     icon: 'mdi:search-web',
     tools: [
       {
@@ -70,6 +75,29 @@ export const CORE_CATALOG: readonly CatalogSourceEntry[] = [
     tools: SYSTEM_TOOL_CATALOG,
   },
 ]
+
+type Translate = (key: string, params?: Record<string, unknown>) => string
+
+/**
+ * The hint of a source wherever its tools are set: what it is for, what is
+ * important to know about it and the permissions of a plugin. Undefined when
+ * there is nothing to tell
+ */
+export function toolSourceInfo(
+  entry: CatalogSourceEntry,
+  t: Translate
+): string | undefined {
+  const description =
+    entry.description ?? (entry.descriptionKey ? t(entry.descriptionKey) : '')
+  const notes = entry.notesKey ? t(entry.notesKey) : ''
+  const capabilities = entry.capabilities?.length
+    ? t('toolPermissions.pluginCapabilities', {
+        capabilities: entry.capabilities.join(', '),
+      })
+    : ''
+  const info = [description, notes, capabilities].filter(Boolean).join('\n\n')
+  return info || undefined
+}
 
 /** The i18n key of a risk's name */
 export const TOOL_RISK_LABEL_KEYS: Record<ToolRisk, string> = {

@@ -57,6 +57,31 @@ impl Resolved<'_> {
         Ok((self.directory.open_dir(parent)?, name))
     }
 
+    /// Checks, right before an operation that only takes an ambient path,
+    /// such as moving to the trash, that the path still leads into the folder
+    /// validated through the pinned root: a parent replaced by a link or by
+    /// another folder since is refused.
+    pub(super) fn ensure_ambient_path(&self) -> Result<(), AppError> {
+        let changed = || {
+            AppError::invalid_input(format!(
+                "{} was moved or replaced during the call: try again",
+                self.virtual_path()
+            ))
+        };
+        let (parent, _) = self.parent(false)?;
+        let ambient_parent = self.path.parent().ok_or_else(changed)?;
+        let canonical = fs::canonicalize(ambient_parent).map_err(|_| changed())?;
+        if canonical != ambient_parent || !canonical.starts_with(&self.root_dir) {
+            return Err(changed());
+        }
+        if !crate::services::platform::filesystem::is_same_dir(&parent, ambient_parent)
+            .map_err(|_| changed())?
+        {
+            return Err(changed());
+        }
+        Ok(())
+    }
+
     pub(super) fn is_root(&self) -> bool {
         self.path == self.root_dir
     }
@@ -387,6 +412,37 @@ mod tests {
         assert_eq!(
             fs::read_to_string(workspace.join("held/file.txt")).unwrap(),
             "inside"
+        );
+    }
+
+    #[test]
+    fn a_parent_replaced_before_the_trash_is_refused() {
+        let directory = TestDir::new("sandbox-trash-swap");
+        let workspace = directory.join("workspace");
+        let outside = directory.join("outside");
+        fs::create_dir_all(workspace.join("nested")).unwrap();
+        fs::write(workspace.join("nested/file.txt"), "inside").unwrap();
+        fs::create_dir(&outside).unwrap();
+        fs::write(outside.join("file.txt"), "outside").unwrap();
+        let files = ConversationFiles::from_roots(vec![AiFileRoot::for_test(
+            WORKSPACE_ROOT,
+            &workspace,
+            ProjectAccessMode::Allow,
+            ProjectAccessMode::Allow,
+            false,
+        )]);
+        let target = files
+            .resolve("workspace/nested/file.txt", Access::Delete, false)
+            .unwrap();
+        target.ensure_ambient_path().unwrap();
+
+        // a link in place of the parent
+        fs::rename(workspace.join("nested"), workspace.join("held")).unwrap();
+        symlink(&outside, workspace.join("nested")).unwrap();
+        assert!(target.ensure_ambient_path().is_err());
+        assert_eq!(
+            fs::read_to_string(outside.join("file.txt")).unwrap(),
+            "outside"
         );
     }
 }

@@ -72,6 +72,7 @@ import {
   CORE_CATALOG,
   type CatalogSourceEntry,
   type CatalogToolEntry,
+  toolSourceInfo,
 } from '../../lib/chat-tools/tool-catalog-entries'
 import Badge from '../common/Badge.vue'
 import FieldSwitch from '../common/FieldSwitch.vue'
@@ -106,13 +107,7 @@ const sourceLabel = (entry: CatalogSourceEntry) =>
 const toolLabel = (tool: CatalogToolEntry) =>
   tool.label ?? t(tool.labelKey ?? tool.name)
 
-/** Only what the list does not tell: the permissions a plugin runs with */
-const sourceInfo = (entry: CatalogSourceEntry) =>
-  entry.capabilities?.length
-    ? t('toolPermissions.pluginCapabilities', {
-        capabilities: entry.capabilities.join(', '),
-      })
-    : undefined
+const sourceInfo = (entry: CatalogSourceEntry) => toolSourceInfo(entry, t)
 
 const isSourceOn = (entry: CatalogSourceEntry) =>
   isSourceAvailable(catalog.value, entry.source)

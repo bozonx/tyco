@@ -173,7 +173,8 @@
       "deletePath": "Mettre à la corbeille",
       "editFile": "Modifier un fichier",
       "group": "Fichiers",
-      "groupHint": "Lire et créer des fichiers. Ce que vous demandez d’enregistrer va dans les fichiers du profil ; les projets connectés contiennent votre propre travail",
+      "groupHint": "Lire, rechercher, créer, modifier, déplacer et supprimer des fichiers. Ce que vous demandez d'enregistrer va dans les fichiers du profil ; les projets connectés contiennent votre propre travail.",
+      "groupNotes": "• Où : dans les chats d'un profil — ses fichiers et les projets auxquels il a accès, selon l'accès de chaque projet. Les fichiers joints à un chat se lisent dans n'importe quel chat ; les commandes IA n'ont pas de fichiers.\n• Aucun autre accès : l'assistant n'atteint ni ne fouille les autres dossiers de l'ordinateur. Pour d'autres fichiers, créez une commande qui fait une action précise sur des fichiers ou dossiers précis, et laissez l'assistant l'exécuter.\n• Corbeille : les fichiers et dossiers supprimés vont dans la corbeille du système, où vous les restaurez ou la videz. Sur un disque sans corbeille (certains disques externes ou réseau), rien n'est supprimé.\n• Formats : lit les fichiers texte, PDF et DOCX ; n'écrit que des fichiers texte. Les images, archives et autres fichiers binaires ne sont pas ouverts.\n• Modifications : l'assistant ne modifie que les fichiers lus dans ce chat et inchangés depuis. Une modification qui demande d'abord montre ce qui va changer. Les dossiers .git restent inaccessibles.",
       "hiddenLines": "… autres lignes modifiées : {count}",
       "listFiles": "Lister les fichiers",
       "movePath": "Déplacer",
@@ -199,6 +200,7 @@
       "fetchLabel": "Lire la page Web",
       "group": "Recherche Web",
       "groupHint": "Rechercher sur le web et lire des pages avec Jina AI.",
+      "groupNotes": "La clé API et la limite de taille des pages sont configurées globalement dans les paramètres LLM.",
       "searchLabel": "Recherche Web"
     },
     "system": {
@@ -1096,7 +1098,6 @@
     "maxToolStepsInvalid": "Saisissez un nombre entier de 1 à 50",
     "profileTools": "Outils",
     "profileToolsHint": "Ce que l’agent du profil peut utiliser. « Demander » : chaque appel attend votre confirmation ; « Sans demander » : il s’exécute aussitôt. Une fois qu’un chat a lu vos données, un outil qui les envoie à l’extérieur demande une fois par chat, même sans demander. L’accès aux fichiers se règle dans la section Projets.",
-    "profileWebSearchLlmNotice": "La clé API et la limite de taille des pages sont configurées globalement dans les paramètres LLM.",
     "projectBadgeExternal": "Externe",
     "projectConvertChooseFolder": "Choisir un dossier…",
     "projectConvertConfirmExternal": "Rendre externe",

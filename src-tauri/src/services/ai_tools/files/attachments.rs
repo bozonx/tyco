@@ -6,7 +6,7 @@ use std::collections::HashSet;
 
 use serde::Deserialize;
 
-use super::reader::{document_media_type, text_of, DEFAULT_READ_LINES};
+use super::reader::{file_format, text_of, unreadable, FileFormat, DEFAULT_READ_LINES};
 use super::{
     page_lines_from, AiFileRoot, AiFileToolOutput, ConversationFiles, DirEntry, EntryKind,
     MAX_READ_BYTES,
@@ -182,11 +182,15 @@ impl ConversationFiles<'_> {
     ) -> Result<AiFileToolOutput, AppError> {
         let file = self.attached(path)?;
         let shown = shown(&file.name);
-        if let Some(media_type) = document_media_type(std::path::Path::new(&file.name)) {
-            return Ok(AiFileToolOutput::ReadDocument {
-                path: shown,
-                media_type: media_type.into(),
-            });
+        match file_format(std::path::Path::new(&file.name)) {
+            FileFormat::Text => {}
+            FileFormat::Document(media_type) => {
+                return Ok(AiFileToolOutput::ReadDocument {
+                    path: shown,
+                    media_type: media_type.into(),
+                })
+            }
+            FileFormat::Unsupported(extension) => return Err(unreadable(&shown, extension)),
         }
         let text = text_of(self.attachment_bytes(path)?, &shown)?;
         let page = page_lines_from(
@@ -204,6 +208,7 @@ impl ConversationFiles<'_> {
             total_lines: page.total_lines,
             next_offset: page.next_offset,
             next_character_offset: page.next_character_offset,
+            version: None,
         })
     }
 

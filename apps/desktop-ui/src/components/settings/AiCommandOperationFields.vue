@@ -154,6 +154,7 @@ import {
 import {
   CORE_CATALOG,
   TOOL_RISK_LABEL_KEYS,
+  toolSourceInfo,
 } from '../../lib/chat-tools/tool-catalog-entries'
 import { normalizeCommands } from '../../lib/commands/command-config'
 import { commandLabel } from '../../lib/commands/command-runtime'
@@ -217,6 +218,7 @@ const candidateGroups = computed<ToolCandidateGroup[]>(() => {
       id,
       label: t(entry.labelKey!),
       icon: entry.icon,
+      info: toolSourceInfo(entry, t),
       emptyMessage: '',
       items: available(entry.tools).map((tool): ToolCandidate => ({
         ref: { sourceKind: 'core', sourceId: id, toolName: tool.name },
@@ -271,6 +273,7 @@ const candidateGroups = computed<ToolCandidateGroup[]>(() => {
         id: `plugin:${entry.source.id}`,
         label: entry.label ?? entry.source.id,
         icon: entry.icon,
+        info: toolSourceInfo(entry, t),
         emptyMessage: '',
         items: available(entry.tools).map((tool): ToolCandidate => ({
           ref: {

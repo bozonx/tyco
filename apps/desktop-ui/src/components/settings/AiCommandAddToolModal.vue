@@ -47,6 +47,7 @@
                 aria-hidden="true"
               />
               <span class="add-tool-group-title">{{ group.label }}</span>
+              <InfoTooltip v-if="group.info" :text="group.info" />
             </div>
 
             <div class="add-tool-group-items" role="list">
@@ -92,6 +93,7 @@
                 aria-hidden="true"
               />
               <span class="add-tool-group-title">{{ group.label }}</span>
+              <InfoTooltip v-if="group.info" :text="group.info" />
             </div>
             <p class="add-tool-group-empty">{{ group.emptyMessage }}</p>
           </div>
@@ -117,6 +119,7 @@ import Badge from '../common/Badge.vue'
 import BaseDialog from '../common/BaseDialog.vue'
 import FieldInput from '../common/FieldInput.vue'
 import IconButton from '../common/IconButton.vue'
+import InfoTooltip from '../common/InfoTooltip.vue'
 import type { ToolRef, ToolRisk } from '@tyco/shared'
 
 export interface ToolCandidate {
@@ -129,6 +132,8 @@ export interface ToolCandidateGroup {
   id: string
   label: string
   icon: string
+  /** The hint of the source, as where its tools are set elsewhere */
+  info?: string
   emptyMessage?: string
   items: ToolCandidate[]
 }

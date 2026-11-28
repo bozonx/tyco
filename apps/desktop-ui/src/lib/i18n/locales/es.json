@@ -173,7 +173,8 @@
       "deletePath": "Mover a la papelera",
       "editFile": "Editar archivo",
       "group": "Archivos",
-      "groupHint": "Leer y crear archivos. Lo que pidas guardar va a los archivos del perfil; los proyectos conectados contienen tu propio trabajo",
+      "groupHint": "Leer, buscar, crear, cambiar, mover y eliminar archivos. Lo que pides guardar va a los archivos del perfil; los proyectos conectados contienen tu propio trabajo.",
+      "groupNotes": "• Dónde: en los chats de un perfil: sus archivos y los proyectos a los que puede acceder, según el acceso de cada proyecto. Los archivos adjuntos a un chat se leen en cualquier chat; los comandos de IA no tienen archivos.\n• Sin otro acceso: el asistente no llega ni busca en otras carpetas del ordenador. Para otros archivos, crea un comando que haga algo concreto con archivos o carpetas concretos y deja que el asistente lo ejecute.\n• Papelera: los archivos y carpetas eliminados van a la papelera del sistema, donde los restauras o la vacías. En una unidad sin papelera (algunas externas o de red) no se elimina nada.\n• Formatos: lee archivos de texto, PDF y DOCX; solo escribe archivos de texto. Las imágenes, archivos comprimidos y otros binarios no se abren.\n• Cambios: el asistente solo cambia archivos que ha leído en este chat y que no han cambiado desde entonces. Un cambio que pregunta antes muestra qué cambiará. Las carpetas .git quedan fuera de su alcance.",
       "hiddenLines": "… más líneas modificadas: {count}",
       "listFiles": "Listar archivos",
       "movePath": "Mover",
@@ -199,6 +200,7 @@
       "fetchLabel": "Leer página web",
       "group": "Búsqueda web",
       "groupHint": "Buscar en la web y leer páginas con Jina AI.",
+      "groupNotes": "La clave de API y el límite de tamaño de página se configuran globalmente en los ajustes de LLM.",
       "searchLabel": "Búsqueda web"
     },
     "system": {
@@ -1096,7 +1098,6 @@
     "maxToolStepsInvalid": "Introduce un número entero del 1 al 50",
     "profileTools": "Herramientas",
     "profileToolsHint": "Lo que puede usar el agente del perfil. «Preguntar»: cada llamada espera tu confirmación; «Sin preguntar»: se ejecuta al instante. Cuando un chat ya leyó tus datos, una herramienta que los envía fuera pregunta una vez por chat, incluso sin preguntar. El acceso a archivos se configura en la sección Proyectos.",
-    "profileWebSearchLlmNotice": "La clave de API y el límite de tamaño de página se configuran globalmente en los ajustes de LLM.",
     "projectBadgeExternal": "Externo",
     "projectConvertChooseFolder": "Elegir carpeta…",
     "projectConvertConfirmExternal": "Hacer externo",

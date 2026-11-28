@@ -1,10 +1,12 @@
 use std::io;
+use std::path::Path;
 
 use super::scoped_io;
 
-use super::reader::read_existing_text;
+use super::reader::{file_format, read_existing_text, version_of, FileFormat};
+use super::sandbox::Resolved;
 use super::{
-    Access, AiFileChangePreview, AiFileToolOutput, AiFileToolRequest, ConversationFiles,
+    Access, AiFileChangePreview, AiFileToolOutput, AiFileToolRequest, ConversationFiles, TextEdit,
     MAX_WRITE_BYTES,
 };
 use crate::errors::AppError;
@@ -15,22 +17,19 @@ impl ConversationFiles<'_> {
         path: &str,
         content: &str,
         create_only: bool,
+        read_version: Option<&str>,
     ) -> Result<AiFileToolOutput, AppError> {
         ensure_write_size(content.len())?;
         let target = self.resolve(path, Access::Write, true)?;
-        if target.is_root() {
-            return Err(AppError::invalid_input(format!("{path} is a folder")));
-        }
-        let is_created = match target.directory.metadata(target.relative_path()) {
-            Ok(metadata) if metadata.is_dir() => {
-                return Err(AppError::invalid_input(format!("{path} is a folder")))
-            }
-            Ok(_) => false,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => true,
-            Err(error) => return Err(error.into()),
-        };
+        let is_created = existing_text_file(&target, path)?.is_none();
         if create_only && !is_created {
-            return Err(AppError::invalid_input(format!("{path} already exists")));
+            return Err(AppError::invalid_input(format!(
+                "{path} already exists: read it, then replace it without createOnly or edit it"
+            )));
+        }
+        if !is_created {
+            let existing = read_existing_text(&target, path)?;
+            ensure_read_version(path, &existing.version, read_version)?;
         }
         let (parent, name) = target.parent(true)?;
         scoped_io::write_file(&parent, name, content.as_bytes(), !create_only)?;
@@ -38,24 +37,24 @@ impl ConversationFiles<'_> {
             path: target.virtual_path(),
             is_created,
             bytes: content.len(),
+            version: version_of(content.as_bytes()),
         })
     }
 
     pub(super) fn edit_file(
         &self,
         path: &str,
-        old_text: &str,
-        new_text: &str,
-        replace_all: bool,
+        edits: &[TextEdit],
+        read_version: Option<&str>,
     ) -> Result<AiFileToolOutput, AppError> {
         let target = self.resolve(path, Access::Write, true)?;
-        let before = read_existing_text(&target, path)?;
-        let (after, replacement_count) = apply_edit(&before, old_text, new_text, replace_all)?;
+        let (after, replacement_count) = edited_text(&target, path, edits, read_version)?.1;
         let (parent, name) = target.parent(false)?;
         scoped_io::write_file(&parent, name, after.as_bytes(), true)?;
         Ok(AiFileToolOutput::EditFile {
             path: target.virtual_path(),
             replacement_count,
+            version: version_of(after.as_bytes()),
         })
     }
 
@@ -119,16 +118,21 @@ impl ConversationFiles<'_> {
             _ => {}
         }
         match request {
-            AiFileToolRequest::WriteFile { path, content, .. } => {
+            AiFileToolRequest::WriteFile {
+                path,
+                content,
+                read_version,
+                ..
+            } => {
                 ensure_write_size(content.len())?;
                 let target = self.resolve(&path, Access::Write, true)?;
-                if target.is_root() {
-                    return Err(AppError::invalid_input(format!("{path} is a folder")));
-                }
-                let before = match target.directory.metadata(target.relative_path()) {
-                    Ok(_) => Some(read_existing_text(&target, &path)?),
-                    Err(error) if error.kind() == io::ErrorKind::NotFound => None,
-                    Err(error) => return Err(error.into()),
+                let before = match existing_text_file(&target, &path)? {
+                    Some(()) => {
+                        let existing = read_existing_text(&target, &path)?;
+                        ensure_read_version(&path, &existing.version, read_version.as_deref())?;
+                        Some(existing.text)
+                    }
+                    None => None,
                 };
                 Ok(AiFileChangePreview {
                     path: target.virtual_path(),
@@ -138,13 +142,12 @@ impl ConversationFiles<'_> {
             }
             AiFileToolRequest::EditFile {
                 path,
-                old_text,
-                new_text,
-                replace_all,
+                edits,
+                read_version,
             } => {
                 let target = self.resolve(&path, Access::Write, true)?;
-                let before = read_existing_text(&target, &path)?;
-                let (after, _) = apply_edit(&before, &old_text, &new_text, replace_all)?;
+                let (before, (after, _)) =
+                    edited_text(&target, &path, &edits, read_version.as_deref())?;
                 Ok(AiFileChangePreview {
                     path: target.virtual_path(),
                     before: Some(before),
@@ -158,6 +161,101 @@ impl ConversationFiles<'_> {
     }
 }
 
+/// Some for a file that exists, none for one a write creates; refuses a
+/// folder and a file of a format the tools do not write.
+fn existing_text_file(target: &Resolved<'_>, shown: &str) -> Result<Option<()>, AppError> {
+    if target.is_root() {
+        return Err(AppError::invalid_input(format!("{shown} is a folder")));
+    }
+    ensure_text_format(&target.path, shown)?;
+    match target.directory.metadata(target.relative_path()) {
+        Ok(metadata) if metadata.is_dir() => {
+            Err(AppError::invalid_input(format!("{shown} is a folder")))
+        }
+        Ok(_) => Ok(Some(())),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error.into()),
+    }
+}
+
+/// The text of a file before and after its edits, once the edits are
+/// checked to apply to the version the conversation read.
+fn edited_text(
+    target: &Resolved<'_>,
+    shown: &str,
+    edits: &[TextEdit],
+    read_version: Option<&str>,
+) -> Result<(String, (String, usize)), AppError> {
+    ensure_text_format(&target.path, shown)?;
+    let existing = read_existing_text(target, shown)?;
+    ensure_read_version(shown, &existing.version, read_version)?;
+    let edited = apply_edits(&existing.text, edits)?;
+    Ok((existing.text, edited))
+}
+
+/// Refuses a change to a file the conversation has not read, or that changed
+/// since it read it: the model would change what it has not seen.
+fn ensure_read_version(
+    shown: &str,
+    current: &str,
+    read_version: Option<&str>,
+) -> Result<(), AppError> {
+    match read_version {
+        Some(version) if version == current => Ok(()),
+        Some(_) => Err(AppError::invalid_input(format!(
+            "{shown} changed since you last read it: read it again before changing it"
+        ))),
+        None => Err(AppError::invalid_input(format!(
+            "Read {shown} with read_file before changing it"
+        ))),
+    }
+}
+
+/// The tools write text only: never a document or a binary format.
+fn ensure_text_format(path: &Path, shown: &str) -> Result<(), AppError> {
+    let extension = match file_format(path) {
+        FileFormat::Text => return Ok(()),
+        FileFormat::Document(_) => path
+            .extension()
+            .map(|extension| extension.to_string_lossy().to_ascii_lowercase())
+            .unwrap_or_default(),
+        FileFormat::Unsupported(extension) => extension.to_string(),
+    };
+    Err(AppError::invalid_input(format!(
+        "{shown} is a .{extension} file: the file tools write text files only"
+    )))
+}
+
+/// The text with every edit applied in turn: all of them or none.
+pub(in crate::services::ai_tools) fn apply_edits(
+    text: &str,
+    edits: &[TextEdit],
+) -> Result<(String, usize), AppError> {
+    if edits.is_empty() {
+        return Err(AppError::invalid_input(
+            "edits is empty: name at least one oldText and newText",
+        ));
+    }
+    let mut result = text.to_string();
+    let mut replacement_count = 0;
+    for (index, edit) in edits.iter().enumerate() {
+        let (edited, count) = apply_edit(&result, &edit.old_text, &edit.new_text, edit.replace_all)
+            .map_err(|error| match error {
+                AppError::InvalidInput(message) if edits.len() > 1 => {
+                    AppError::InvalidInput(format!(
+                        "Edit {} of {}: {message}; no edit was made",
+                        index + 1,
+                        edits.len()
+                    ))
+                }
+                other => other,
+            })?;
+        result = edited;
+        replacement_count += count;
+    }
+    Ok((result, replacement_count))
+}
+
 /// The text with `old_text` replaced: exactly once, or everywhere with
 /// `replace_all`. Line ends of the file are kept when the model wrote `\n`.
 pub(in crate::services::ai_tools) fn apply_edit(
@@ -168,7 +266,7 @@ pub(in crate::services::ai_tools) fn apply_edit(
 ) -> Result<(String, usize), AppError> {
     if old_text.is_empty() {
         return Err(AppError::invalid_input(
-            "old_text is empty: write the whole file with write_file instead",
+            "oldText is empty: write the whole file with write_file instead",
         ));
     }
     let (old_text, new_text) =
@@ -190,12 +288,12 @@ pub(in crate::services::ai_tools) fn apply_edit(
     }
     match count {
         0 => Err(AppError::invalid_input(
-            "old_text was not found in the file: read it again and copy the text exactly",
+            "oldText was not found in the file: read it again and copy the text exactly",
         )),
         1 => Ok((text.replacen(old_text.as_str(), &new_text, 1), 1)),
         _ if replace_all => Ok((text.replace(old_text.as_str(), &new_text), count)),
         _ => Err(AppError::invalid_input(format!(
-            "old_text was found {count} times: add surrounding text to make it unique, or set replaceAll"
+            "oldText was found {count} times: add surrounding text to make it unique, or set replaceAll"
         ))),
     }
 }

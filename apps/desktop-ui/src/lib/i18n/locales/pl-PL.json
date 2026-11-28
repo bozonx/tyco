@@ -173,7 +173,8 @@
       "deletePath": "Przenieś do kosza",
       "editFile": "Edytuj plik",
       "group": "Pliki",
-      "groupHint": "Odczyt i tworzenie plików. To, co poprosisz zapisać, trafia do plików profilu; podłączone projekty zawierają twoją własną pracę",
+      "groupHint": "Odczyt, wyszukiwanie, tworzenie, zmiana, przenoszenie i usuwanie plików. To, co każesz zapisać, trafia do plików profilu; połączone projekty zawierają Twoją własną pracę.",
+      "groupNotes": "• Gdzie: w czatach profilu — jego pliki i projekty, do których ma dostęp, zgodnie z dostępem każdego projektu. Pliki dołączone do czatu są czytane w każdym czacie; polecenia AI nie mają plików.\n• Brak innego dostępu: asystent nie sięga do innych folderów komputera ani ich nie przeszukuje. Do innych plików utwórz polecenie, które wykonuje konkretną czynność na konkretnych plikach lub folderach, i pozwól asystentowi je uruchamiać.\n• Kosz: usunięte pliki i foldery trafiają do kosza systemowego, gdzie można je przywrócić lub opróżnić kosz. Na dysku bez kosza (niektóre zewnętrzne lub sieciowe) nic nie zostanie usunięte.\n• Formaty: czyta pliki tekstowe, PDF i DOCX; zapisuje tylko pliki tekstowe. Obrazy, archiwa i inne pliki binarne nie są otwierane.\n• Zmiany: asystent zmienia tylko pliki przeczytane w tym czacie, które od tego czasu się nie zmieniły. Zmiana wymagająca potwierdzenia najpierw pokazuje, co się zmieni. Foldery .git są niedostępne.",
       "hiddenLines": "… więcej zmienionych wierszy: {count}",
       "listFiles": "Wyświetl pliki",
       "movePath": "Przenieś",
@@ -199,6 +200,7 @@
       "fetchLabel": "Czytaj stronę",
       "group": "Wyszukiwanie w internecie",
       "groupHint": "Wyszukiwanie w internecie i czytanie stron przez Jina AI.",
+      "groupNotes": "Klucz API oraz limity rozmiaru stron są konfigurowane globalnie w ustawieniach LLM.",
       "searchLabel": "Wyszukiwanie w internecie"
     },
     "system": {
@@ -1096,7 +1098,6 @@
     "maxToolStepsInvalid": "Wpisz liczbę całkowitą od 1 do 50",
     "profileTools": "Narzędzia",
     "profileToolsHint": "Czego może używać agent profilu. „Pytaj”: każde wywołanie czeka na Twoje potwierdzenie; „Bez pytania”: działa od razu. Gdy czat przeczytał już Twoje dane, narzędzie wysyłające je na zewnątrz zapyta raz na czat, nawet bez pytania. Dostęp do plików ustawia się w sekcji Projekty.",
-    "profileWebSearchLlmNotice": "Klucz API oraz limity rozmiaru stron są konfigurowane globalnie w ustawieniach LLM.",
     "projectBadgeExternal": "Zewnętrzny",
     "projectConvertChooseFolder": "Wybierz folder…",
     "projectConvertConfirmExternal": "Ustaw jako zewnętrzny",

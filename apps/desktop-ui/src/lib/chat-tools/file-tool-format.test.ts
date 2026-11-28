@@ -117,6 +117,7 @@ describe('file-tool-format', () => {
         path: 'workspace/a.md',
         isCreated: true,
         bytes: 12,
+        version: 'v1',
       })
     ).toBe('Created workspace/a.md (12 bytes).')
     expect(
@@ -124,6 +125,7 @@ describe('file-tool-format', () => {
         operation: 'editFile',
         path: 'workspace/a.md',
         replacementCount: 1,
+        version: 'v2',
       })
     ).toBe('Edited workspace/a.md: 1 replacement.')
     expect(

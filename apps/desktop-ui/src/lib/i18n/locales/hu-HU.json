@@ -173,7 +173,8 @@
       "deletePath": "Áthelyezés a kukába",
       "editFile": "Fájl szerkesztése",
       "group": "Fájlok",
-      "groupHint": "Fájlok olvasása és létrehozása. Amit menteni kér, a profil fájljai közé kerül; a csatolt projektekben a saját munkája van",
+      "groupHint": "Fájlok olvasása, keresése, létrehozása, módosítása, áthelyezése és törlése. Amit menteni kér, a profil fájljaiba kerül; a csatolt projektek a saját munkáját tartalmazzák.",
+      "groupNotes": "• Hol: egy profil csevegéseiben — a profil fájljai és az elérhető projektek, az egyes projektek hozzáférése szerint. A csevegéshez csatolt fájlok bármely csevegésben olvashatók; az MI-parancsoknak nincsenek fájljai.\n• Más hozzáférés nincs: az asszisztens nem éri el és nem keresi a számítógép más mappáit. Más fájlokhoz hozzon létre egy parancsot, amely konkrét dolgot végez konkrét fájlokkal vagy mappákkal, és engedje, hogy az asszisztens futtassa.\n• Lomtár: a törölt fájlok és mappák a rendszer lomtárába kerülnek, ahol visszaállíthatók vagy a lomtár üríthető. Lomtár nélküli meghajtón (egyes külső vagy hálózati meghajtók) semmi sem törlődik.\n• Formátumok: szövegfájlokat, PDF-et és DOCX-et olvas; csak szövegfájlokat ír. Képeket, archívumokat és más bináris fájlokat nem nyit meg.\n• Módosítások: az asszisztens csak olyan fájlt módosít, amelyet ebben a csevegésben elolvasott, és azóta nem változott. A jóváhagyást kérő módosítás előbb megmutatja, mi változik. A .git mappák elérhetetlenek.",
       "hiddenLines": "… további módosított sorok: {count}",
       "listFiles": "Fájlok listázása",
       "movePath": "Áthelyezés",
@@ -199,6 +200,7 @@
       "fetchLabel": "Weboldal olvasása",
       "group": "Webes keresés",
       "groupHint": "Webes keresés és oldalak olvasása a Jina AI-jal.",
+      "groupNotes": "Az API-kulcs és az oldalméret-korlátok globálisan, az LLM beállításaiban konfigurálhatók.",
       "searchLabel": "Webes keresés"
     },
     "system": {
@@ -1096,7 +1098,6 @@
     "maxToolStepsInvalid": "Adjon meg egy egész számot 1 és 50 között",
     "profileTools": "Eszközök",
     "profileToolsHint": "Mit használhat a profil ügynöke. „Kérdés”: minden hívás a megerősítésére vár; „Kérdés nélkül”: azonnal lefut. Ha egy csevegés már olvasta az adatait, a kifelé küldő eszköz csevegésenként egyszer rákérdez, kérdés nélkül is. A fájlhozzáférés a Projektek részben állítható.",
-    "profileWebSearchLlmNotice": "Az API-kulcs és az oldalméret-korlátok globálisan, az LLM beállításaiban konfigurálhatók.",
     "projectBadgeExternal": "Külső",
     "projectConvertChooseFolder": "Mappa kiválasztása…",
     "projectConvertConfirmExternal": "Legyen külső",

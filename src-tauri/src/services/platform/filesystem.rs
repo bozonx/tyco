@@ -25,6 +25,47 @@ pub(crate) fn open_read(dir: &Dir, path: &Path) -> io::Result<File> {
     dir.open_with(path, &options)
 }
 
+/// Whether the ambient `path` leads to the very folder `dir` holds: for an
+/// operation that only takes a path, such as moving to the trash, right after
+/// the folder was validated through its handle.
+pub(crate) fn is_same_dir(dir: &Dir, path: &Path) -> io::Result<bool> {
+    #[cfg(unix)]
+    {
+        use cap_std::fs::MetadataExt as _;
+        use std::os::unix::fs::MetadataExt as _;
+        let pinned = dir.dir_metadata()?;
+        let ambient = std::fs::metadata(path)?;
+        Ok(ambient.is_dir() && pinned.dev() == ambient.dev() && pinned.ino() == ambient.ino())
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt as _;
+        use std::os::windows::io::{AsRawHandle as _, RawHandle};
+        use windows_sys::Win32::Storage::FileSystem::{
+            GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION, FILE_FLAG_BACKUP_SEMANTICS,
+        };
+        fn identity(handle: RawHandle) -> io::Result<(u32, u32, u32)> {
+            // SAFETY: a plain-data struct the call fills in.
+            let mut info: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
+            // SAFETY: `handle` is an open handle owned by the caller.
+            if unsafe { GetFileInformationByHandle(handle, &mut info) } == 0 {
+                return Err(io::Error::last_os_error());
+            }
+            Ok((
+                info.dwVolumeSerialNumber,
+                info.nFileIndexHigh,
+                info.nFileIndexLow,
+            ))
+        }
+        let pinned = dir.try_clone()?.into_std_file();
+        let ambient = std::fs::OpenOptions::new()
+            .read(true)
+            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+            .open(path)?;
+        Ok(identity(pinned.as_raw_handle())? == identity(ambient.as_raw_handle())?)
+    }
+}
+
 /// Atomically move a single entry between pinned parents, refusing to replace
 /// any destination, including one created after the caller's existence check.
 pub(crate) fn rename_no_replace(
@@ -335,6 +376,21 @@ mod tests {
     use crate::services::test_support::TestDir;
     use std::ffi::OsStr;
     use std::fs;
+
+    #[test]
+    fn a_folder_handle_is_told_from_another_folder() {
+        let root = TestDir::new("same-dir");
+        fs::create_dir(root.join("first")).unwrap();
+        fs::create_dir(root.join("second")).unwrap();
+        let first =
+            Dir::open_ambient_dir(root.join("first"), cap_std::ambient_authority()).unwrap();
+        assert!(is_same_dir(&first, &root.join("first")).unwrap());
+        assert!(!is_same_dir(&first, &root.join("second")).unwrap());
+        fs::rename(root.join("first"), root.join("moved")).unwrap();
+        fs::create_dir(root.join("first")).unwrap();
+        assert!(!is_same_dir(&first, &root.join("first")).unwrap());
+        assert!(is_same_dir(&first, &root.join("moved")).unwrap());
+    }
 
     #[test]
     fn publication_never_replaces_files_or_directories() {

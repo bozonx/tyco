@@ -35,10 +35,10 @@ pub(super) fn attachment_part_of(path: &str) -> bool {
 }
 #[cfg(test)]
 pub(super) use self::reader::page_lines;
-pub(super) use self::reader::page_lines_from;
+pub(super) use self::reader::{file_format, page_lines_from, FileFormat};
 pub(super) use self::sandbox::{is_forbidden, virtual_path, Resolved};
 #[cfg(test)]
-pub(super) use self::writer::apply_edit;
+pub(super) use self::writer::{apply_edit, apply_edits};
 
 pub const WORKSPACE_ROOT: &str = "workspace";
 pub const PROJECTS_ROOT: &str = "projects";
@@ -170,14 +170,19 @@ pub enum AiFileToolRequest {
         #[serde(default)]
         #[ts(as = "Option<bool>", optional)]
         create_only: bool,
+        /// The `version` the conversation last read or wrote of the file:
+        /// replacing an existing file needs it, and it must still match.
+        #[ts(optional = nullable)]
+        read_version: Option<String>,
     },
     EditFile {
         path: String,
-        old_text: String,
-        new_text: String,
-        #[serde(default)]
-        #[ts(as = "Option<bool>", optional)]
-        replace_all: bool,
+        /// Applied one after another, each to the result of the one before;
+        /// all of them or none.
+        edits: Vec<TextEdit>,
+        /// As for `WriteFile`: an edit needs it.
+        #[ts(optional = nullable)]
+        read_version: Option<String>,
     },
     MovePath {
         from: String,
@@ -188,8 +193,19 @@ pub enum AiFileToolRequest {
     },
 }
 
+/// One replacement of an `EditFile`.
+#[derive(Debug, Clone, Deserialize, PartialEq, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(rename = "AiFileTextEdit")]
+pub struct TextEdit {
+    pub old_text: String,
+    pub new_text: String,
+    #[serde(default)]
+    #[ts(as = "Option<bool>", optional)]
+    pub replace_all: bool,
+}
+
 impl AiFileToolRequest {
-    /// The name the model calls the tool by.
     /// Whether the call only reads the conversation's attachments.
     pub fn reads_attachments(&self) -> bool {
         match self {
@@ -200,6 +216,7 @@ impl AiFileToolRequest {
         }
     }
 
+    /// The name the model calls the tool by.
     pub fn tool_name(&self) -> &'static str {
         match self {
             Self::ListDir { .. } => "list_files",
@@ -274,6 +291,12 @@ pub enum AiFileToolOutput {
         #[serde(skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         next_character_offset: Option<usize>,
+        /// The version of the whole file, which a write or an edit names to
+        /// show that the file was read and has not changed since; none for an
+        /// attachment, which is never changed.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        version: Option<String>,
     },
     /// A PDF or DOCX: the webview reads its text from the bytes.
     ReadDocument {
@@ -288,10 +311,13 @@ pub enum AiFileToolOutput {
         path: String,
         is_created: bool,
         bytes: usize,
+        /// The version of the file as written, to change it again.
+        version: String,
     },
     EditFile {
         path: String,
         replacement_count: usize,
+        version: String,
     },
     MovePath {
         from: String,
@@ -467,13 +493,13 @@ impl ConversationFiles<'_> {
                 path,
                 content,
                 create_only,
-            } => self.write_file(&path, &content, create_only),
+                read_version,
+            } => self.write_file(&path, &content, create_only, read_version.as_deref()),
             AiFileToolRequest::EditFile {
                 path,
-                old_text,
-                new_text,
-                replace_all,
-            } => self.edit_file(&path, &old_text, &new_text, replace_all),
+                edits,
+                read_version,
+            } => self.edit_file(&path, &edits, read_version.as_deref()),
             AiFileToolRequest::MovePath { from, to } => self.move_path(&from, &to),
             AiFileToolRequest::DeletePath { path } => {
                 let target = self.resolve(&path, Access::Delete, false)?;
@@ -483,6 +509,7 @@ impl ConversationFiles<'_> {
                 fs::symlink_metadata(&target.path)
                     .map_err(|_| AppError::invalid_input(format!("{path} does not exist")))?;
                 let path = target.virtual_path();
+                target.ensure_ambient_path()?;
                 remove(&target.path)?;
                 Ok(AiFileToolOutput::DeletePath { path })
             }

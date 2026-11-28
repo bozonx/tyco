@@ -381,11 +381,115 @@ describe('file-tools', () => {
     expect(deps.preview).toHaveBeenCalledWith(SCOPE, {
       operation: 'editFile',
       path: 'workspace/a.md',
-      oldText: 'old',
-      newText: 'new',
+      edits: [{ oldText: 'old', newText: 'new' }],
     })
     expect(tools.get('delete_path')!.preview).toBeUndefined()
     expect(tools.get('read_file')!.preview).toBeUndefined()
+  })
+
+  it('sends several edits to one file in one call', async () => {
+    const { provider, deps } = setup()
+    deps.run.mockResolvedValue({
+      operation: 'editFile',
+      path: 'workspace/a.md',
+      replacementCount: 3,
+      version: 'v2',
+    })
+    const tools = await toolsOf(provider)
+    expect(
+      await execute(tools.get('edit_file'), {
+        path: 'workspace/a.md',
+        edits: [
+          { oldText: 'a', newText: 'b' },
+          { oldText: 'c', newText: 'd', replaceAll: true },
+        ],
+      })
+    ).toBe('Edited workspace/a.md: 3 replacements.')
+    expect(deps.run).toHaveBeenCalledWith(SCOPE, {
+      operation: 'editFile',
+      path: 'workspace/a.md',
+      edits: [
+        { oldText: 'a', newText: 'b' },
+        { oldText: 'c', newText: 'd', replaceAll: true },
+      ],
+    })
+  })
+
+  it('names the version the conversation read in a later change', async () => {
+    let chatId = 'chat-1'
+    const { provider, deps } = setup({ getConversationId: () => chatId })
+    const tools = await toolsOf(provider)
+    deps.run.mockResolvedValueOnce({
+      operation: 'readFile',
+      path: 'workspace/notes/a.md',
+      content: 'old',
+      startLine: 1,
+      endLine: 1,
+      totalLines: 1,
+      version: 'v1',
+    })
+    await execute(tools.get('read_file'), { path: './workspace//notes/a.md' })
+
+    const edit = {
+      path: 'workspace/notes/a.md',
+      oldText: 'old',
+      newText: 'new',
+    }
+    deps.run.mockResolvedValueOnce({
+      operation: 'editFile',
+      path: 'workspace/notes/a.md',
+      replacementCount: 1,
+      version: 'v2',
+    })
+    await execute(tools.get('edit_file'), edit)
+    expect(deps.run).toHaveBeenLastCalledWith(
+      SCOPE,
+      expect.objectContaining({ readVersion: 'v1' })
+    )
+
+    // the version a change gave is the one named next
+    deps.run.mockResolvedValueOnce({
+      operation: 'editFile',
+      path: 'workspace/notes/a.md',
+      replacementCount: 1,
+      version: 'v3',
+    })
+    await execute(tools.get('edit_file'), edit)
+    expect(deps.run).toHaveBeenLastCalledWith(
+      SCOPE,
+      expect.objectContaining({ readVersion: 'v2' })
+    )
+
+    // another conversation has not read it
+    chatId = 'chat-2'
+    deps.run.mockResolvedValueOnce({
+      operation: 'editFile',
+      path: 'workspace/notes/a.md',
+      replacementCount: 1,
+      version: 'v4',
+    })
+    await execute(tools.get('edit_file'), edit)
+    expect(deps.run.mock.lastCall![1]).not.toHaveProperty('readVersion')
+
+    // a moved folder takes its versions away
+    chatId = 'chat-1'
+    deps.run.mockResolvedValueOnce({
+      operation: 'movePath',
+      from: 'workspace/notes',
+      to: 'workspace/old',
+    })
+    await execute(tools.get('move_path'), {
+      from: 'workspace/notes',
+      to: 'workspace/old',
+    })
+    deps.run.mockResolvedValueOnce({
+      operation: 'editFile',
+      path: 'workspace/notes/a.md',
+      replacementCount: 1,
+      version: 'v5',
+    })
+    await execute(tools.get('edit_file'), edit)
+    expect(deps.run.mock.lastCall![1]).not.toHaveProperty('readVersion')
   })
 
   it('tells the model the folders it reaches, through the registry', async () => {

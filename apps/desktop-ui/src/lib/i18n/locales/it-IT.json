@@ -173,7 +173,8 @@
       "deletePath": "Sposta nel cestino",
       "editFile": "Modifica file",
       "group": "File",
-      "groupHint": "Leggere e creare file. Ciò che chiedi di salvare va nei file del profilo; i progetti collegati contengono il tuo lavoro",
+      "groupHint": "Leggere, cercare, creare, modificare, spostare ed eliminare file. Ciò che chiedi di salvare va nei file del profilo; i progetti collegati contengono il tuo lavoro.",
+      "groupNotes": "• Dove: nelle chat di un profilo — i suoi file e i progetti a cui può accedere, secondo l'accesso di ciascun progetto. I file allegati a una chat si leggono in qualsiasi chat; i comandi IA non hanno file.\n• Nessun altro accesso: l'assistente non raggiunge né cerca altre cartelle del computer. Per altri file, crea un comando che faccia un'azione precisa su file o cartelle precisi e lascia che l'assistente lo esegua.\n• Cestino: i file e le cartelle eliminati vanno nel cestino di sistema, dove li ripristini o lo svuoti. Su un'unità senza cestino (alcune esterne o di rete) non viene eliminato nulla.\n• Formati: legge file di testo, PDF e DOCX; scrive solo file di testo. Immagini, archivi e altri file binari non vengono aperti.\n• Modifiche: l'assistente modifica solo i file letti in questa chat e non cambiati da allora. Una modifica che chiede prima mostra cosa cambierà. Le cartelle .git restano irraggiungibili.",
       "hiddenLines": "… altre righe modificate: {count}",
       "listFiles": "Elenca i file",
       "movePath": "Sposta",
@@ -199,6 +200,7 @@
       "fetchLabel": "Leggi pagina web",
       "group": "Ricerca web",
       "groupHint": "Cerca sul web e leggi pagine con Jina AI.",
+      "groupNotes": "La chiave API e i limiti di dimensione della pagina sono configurati globalmente nelle impostazioni LLM.",
       "searchLabel": "Ricerca web"
     },
     "system": {
@@ -1096,7 +1098,6 @@
     "maxToolStepsInvalid": "Inserisci un numero intero da 1 a 50",
     "profileTools": "Strumenti",
     "profileToolsHint": "Cosa può usare l’agente del profilo. «Chiedi»: ogni chiamata attende la tua conferma; «Senza chiedere»: viene eseguito subito. Quando una chat ha già letto i tuoi dati, uno strumento che li invia all’esterno chiede una volta per chat, anche senza chiedere. L’accesso ai file si imposta nella sezione Progetti.",
-    "profileWebSearchLlmNotice": "La chiave API e i limiti di dimensione della pagina sono configurati globalmente nelle impostazioni LLM.",
     "projectBadgeExternal": "Esterno",
     "projectConvertChooseFolder": "Scegli cartella…",
     "projectConvertConfirmExternal": "Rendi esterno",

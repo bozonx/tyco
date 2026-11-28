@@ -173,7 +173,8 @@
       "deletePath": "Move to trash",
       "editFile": "Edit file",
       "group": "Files",
-      "groupHint": "Read and create files. What you ask to save goes to the profile files; connected projects hold your own work",
+      "groupHint": "Read, search, create, change, move and delete files. What you ask to save goes to the profile files; connected projects hold your own work.",
+      "groupNotes": "• Where: in the chats of a profile — its files and the projects it may reach, by each project's access. Files attached to a chat are read in any chat; AI commands have no files.\n• No other access: the assistant cannot reach or search other folders of the computer. For other files, create a command that does a specific thing with specific files or folders, and let the assistant run it.\n• Trash: deleted files and folders go to the system trash, where you restore or empty them. On a drive without a trash (some external or network drives) nothing is deleted.\n• Formats: reads text files, PDF and DOCX; writes text files only. Images, archives and other binary files are not opened.\n• Changes: the assistant changes only files it has read in this chat and that have not changed since. A change that asks first shows what will change. .git folders stay out of reach.",
       "hiddenLines": "… more changed lines: {count}",
       "listFiles": "List files",
       "movePath": "Move",
@@ -199,6 +200,7 @@
       "fetchLabel": "Read webpage",
       "group": "Web Search",
       "groupHint": "Search the web and read web pages using Jina AI.",
+      "groupNotes": "API key and page size limits are configured globally in LLM settings.",
       "searchLabel": "Web search"
     },
     "system": {
@@ -1096,7 +1098,6 @@
     "maxToolStepsInvalid": "Enter a whole number from 1 to 50",
     "profileTools": "Tools",
     "profileToolsHint": "What the profile's agent may use. Ask: every call waits for your confirmation; No asking: it runs at once. Once a chat has read your data, a tool that sends it outside asks once per chat even without asking. File access is set in the Projects section.",
-    "profileWebSearchLlmNotice": "API key and page size limits are configured globally in LLM settings.",
     "projectBadgeExternal": "External",
     "projectConvertChooseFolder": "Choose folder…",
     "projectConvertConfirmExternal": "Make External",

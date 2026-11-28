@@ -38,6 +38,12 @@ something new.
 
   Moving a file out of a folder counts as deleting it there.
 
+- What the file tools do with those files: they read text files, PDF and
+  DOCX and write text files only; images, archives and other binary files are
+  not opened. The assistant changes only a file it has read in the chat, and
+  only while it has not changed since. Deleted files and folders go to the
+  system trash, where you restore them; on a drive without a trash nothing is
+  deleted. Hidden files are listed; `.git` folders stay out of reach.
 - The files and screenshots you attach to the conversation.
 - The web (search and reading pages), unless you turn it off in the profile.
 - Today's date with the day of the week, your time zone and the name of your
@@ -51,7 +57,10 @@ something new.
   the computer, your folders or your network.
 
 Nothing else. To give an assistant a folder on your computer, add it to the
-workspace as an external project; there is no other way.
+workspace as an external project; there is no other way. The file tools cannot
+reach or search the rest of the computer. For a task on other files, make a
+command that does that specific thing with those files or folders, and let
+the assistant run it.
 
 ## What plugins and commands add
 

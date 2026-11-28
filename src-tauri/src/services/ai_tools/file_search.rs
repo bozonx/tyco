@@ -1,6 +1,7 @@
 //! Walking the roots of the file tools: listing a folder and searching files
-//! by name and content. `.gitignore` is respected and hidden files are
-//! skipped, as in ripgrep, so the model is not buried in build output.
+//! by name and content. `.gitignore` is respected, as in ripgrep, so the
+//! model is not buried in build output; hidden files are walked like any
+//! other, only `.git` and the files Tyco owns stay out.
 
 use std::path::Path;
 
@@ -10,8 +11,8 @@ use grep_searcher::{sinks, BinaryDetection, SearcherBuilder};
 use ignore::{DirEntry as WalkEntry, WalkBuilder};
 
 use super::files::{
-    is_forbidden, virtual_path, Access, AiFileRoot, AiFileToolOutput, ConversationFiles, DirEntry,
-    EntryKind, Resolved, SearchMatch,
+    file_format, is_forbidden, virtual_path, Access, AiFileRoot, AiFileToolOutput,
+    ConversationFiles, DirEntry, EntryKind, FileFormat, Resolved, SearchMatch,
 };
 use crate::errors::AppError;
 use crate::services::ai_workspace::ProjectAccessMode;
@@ -49,6 +50,7 @@ fn walker(target: &Resolved<'_>, max_depth: Option<usize>) -> ignore::Walk {
     WalkBuilder::new(&target.path)
         .max_depth(max_depth)
         .require_git(false)
+        .hidden(false)
         .follow_links(false)
         .sort_by_file_name(|a, b| a.cmp(b))
         .filter_entry(move |entry| {
@@ -204,7 +206,9 @@ pub(super) fn search(
             });
             continue;
         };
-        if bytes.len() as u64 > MAX_SEARCH_FILE_BYTES {
+        if bytes.len() as u64 > MAX_SEARCH_FILE_BYTES
+            || file_format(Path::new(name)) != FileFormat::Text
+        {
             continue;
         }
         let mut is_full = false;
@@ -264,7 +268,7 @@ pub(super) fn search(
                 });
                 continue;
             };
-            if meta.len() > MAX_SEARCH_FILE_BYTES {
+            if meta.len() > MAX_SEARCH_FILE_BYTES || file_format(entry.path()) != FileFormat::Text {
                 continue;
             }
             let mut is_full = false;

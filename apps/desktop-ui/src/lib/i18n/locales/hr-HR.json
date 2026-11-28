@@ -173,7 +173,8 @@
       "deletePath": "Premjesti u smeće",
       "editFile": "Uredi datoteku",
       "group": "Datoteke",
-      "groupHint": "Čitanje i stvaranje datoteka. Ono što zatražite da se spremi ide u datoteke profila; povezani projekti sadrže vaš vlastiti rad",
+      "groupHint": "Čitanje, pretraživanje, stvaranje, mijenjanje, premještanje i brisanje datoteka. Ono što tražite da se spremi ide u datoteke profila; povezani projekti sadrže vaš vlastiti rad.",
+      "groupNotes": "• Gdje: u razgovorima profila — njegove datoteke i projekti kojima smije pristupiti, prema pristupu svakog projekta. Datoteke priložene razgovoru čitaju se u svakom razgovoru; AI naredbe nemaju datoteke.\n• Nema drugog pristupa: asistent ne doseže i ne pretražuje druge mape računala. Za druge datoteke izradite naredbu koja radi određenu stvar s određenim datotekama ili mapama i dopustite asistentu da je pokreće.\n• Koš: izbrisane datoteke i mape idu u sistemski koš, gdje ih vraćate ili praznite koš. Na disku bez koša (neki vanjski ili mrežni) ništa se ne briše.\n• Formati: čita tekstualne datoteke, PDF i DOCX; zapisuje samo tekstualne datoteke. Slike, arhive i druge binarne datoteke ne otvaraju se.\n• Promjene: asistent mijenja samo datoteke koje je pročitao u ovom razgovoru i koje se otad nisu promijenile. Promjena koja prvo pita pokazuje što će se promijeniti. Mape .git su nedostupne.",
       "hiddenLines": "… još promijenjenih redaka: {count}",
       "listFiles": "Popis datoteka",
       "movePath": "Premjesti",
@@ -199,6 +200,7 @@
       "fetchLabel": "Pročitaj web-stranicu",
       "group": "Web pretraživanje",
       "groupHint": "Pretraživanje weba i čitanje stranica putem Jina AI.",
+      "groupNotes": "API ključ i ograničenja veličine stranice konfiguriraju se globalno u postavkama LLM-a.",
       "searchLabel": "Web pretraživanje"
     },
     "system": {
@@ -1096,7 +1098,6 @@
     "maxToolStepsInvalid": "Unesite cijeli broj od 1 do 50",
     "profileTools": "Alati",
     "profileToolsHint": "Što agent profila smije koristiti. „Pitaj”: svaki poziv čeka vašu potvrdu; „Bez pitanja”: izvodi se odmah. Kad je razgovor već pročitao vaše podatke, alat koji ih šalje van pita jednom po razgovoru, čak i bez pitanja. Pristup datotekama postavlja se u odjeljku Projekti.",
-    "profileWebSearchLlmNotice": "API ključ i ograničenja veličine stranice konfiguriraju se globalno u postavkama LLM-a.",
     "projectBadgeExternal": "Vanjski",
     "projectConvertChooseFolder": "Odaberi mapu…",
     "projectConvertConfirmExternal": "Učini vanjskim",

@@ -46,6 +46,22 @@ fn run(
     })
 }
 
+/// The version of a file as `read_file` gives it, for a change to name.
+fn version(files: &ConversationFiles, path: &str) -> String {
+    match run(
+        files,
+        serde_json::json!({"operation": "readFile", "path": path}),
+    )
+    .unwrap()
+    {
+        AiFileToolOutput::ReadFile {
+            version: Some(version),
+            ..
+        } => version,
+        other => panic!("not a read: {other:?}"),
+    }
+}
+
 fn message(result: Result<AiFileToolOutput, AppError>) -> String {
     result.unwrap_err().to_string()
 }
@@ -383,12 +399,22 @@ fn long_lines_can_be_read_completely_with_unicode_cursors() {
 #[test]
 fn binary_and_large_files_are_not_read() {
     let (dir, files) = fixture("ai_files_binary");
-    fs::write(dir.join("workspace/blob.bin"), [1u8, 0, 2]).unwrap();
+    fs::write(dir.join("workspace/blob.dat"), [1u8, 0, 2]).unwrap();
     let error = message(run(
         &files,
-        serde_json::json!({"operation": "readFile", "path": "workspace/blob.bin"}),
+        serde_json::json!({"operation": "readFile", "path": "workspace/blob.dat"}),
     ));
     assert!(error.contains("binary"), "{error}");
+    // a known binary format is refused by its name, before its bytes are read
+    fs::write(dir.join("workspace/photo.PNG"), "not really an image").unwrap();
+    let error = message(run(
+        &files,
+        serde_json::json!({"operation": "readFile", "path": "workspace/photo.PNG"}),
+    ));
+    assert!(
+        error.contains(".png file") && error.contains("cannot open"),
+        "{error}"
+    );
 
     let large = fs::File::create(dir.join("workspace/large.txt")).unwrap();
     large.set_len(MAX_READ_BYTES + 1).unwrap();
@@ -426,6 +452,7 @@ fn writes_create_folders_and_report_what_they_did() {
             path: "projects/site/src/app.js".into(),
             is_created: true,
             bytes: 10,
+            version: crate::services::sha256::sha256_hex("let a = 1\n"),
         }
     );
     assert_eq!(
@@ -475,6 +502,7 @@ fn reviewed_write_does_not_overwrite_a_changed_file() {
         path: "workspace/note.md".into(),
         content: "Approved content".into(),
         create_only: false,
+        read_version: Some(version(&files, "workspace/note.md")),
     };
     let preview = files.preview(request.clone()).unwrap();
     fs::write(&path, "Changed after review").unwrap();
@@ -490,6 +518,7 @@ fn a_create_only_write_preserves_an_existing_file() {
         path: "workspace/new.md".into(),
         content: "New file".into(),
         create_only: true,
+        read_version: None,
     };
     assert!(files.run(request.clone()).is_ok());
     fs::write(&path, "Changed").unwrap();
@@ -505,7 +534,8 @@ fn a_preview_changes_nothing() {
         .preview(
             serde_json::from_value(serde_json::json!({
                 "operation": "editFile", "path": "projects/site/page.md",
-                "oldText": "world", "newText": "there"
+                "edits": [{"oldText": "world", "newText": "there"}],
+                "readVersion": version(&files, "projects/site/page.md"),
             }))
             .unwrap(),
         )
@@ -983,11 +1013,15 @@ fn edits_reject_expansion_beyond_the_limit_before_building_the_result() {
 fn oversized_edits_and_previews_leave_the_file_unchanged() {
     let (directory, files) = fixture("ai-files-edit-limit");
     fs::write(directory.join("workspace/file.txt"), "aa").unwrap();
+    let read_version = Some(version(&files, "workspace/file.txt"));
     let edit = AiFileToolRequest::EditFile {
         path: "workspace/file.txt".into(),
-        old_text: "a".into(),
-        new_text: "b".repeat(MAX_WRITE_BYTES / 2 + 1),
-        replace_all: true,
+        edits: vec![TextEdit {
+            old_text: "a".into(),
+            new_text: "b".repeat(MAX_WRITE_BYTES / 2 + 1),
+            replace_all: true,
+        }],
+        read_version: read_version.clone(),
     };
     assert!(matches!(
         files.preview(edit.clone()),
@@ -999,6 +1033,7 @@ fn oversized_edits_and_previews_leave_the_file_unchanged() {
             path: "workspace/file.txt".into(),
             content: "b".repeat(MAX_WRITE_BYTES + 1),
             create_only: false,
+            read_version,
         }),
         Err(AppError::ResourceLimit(_))
     ));
@@ -1075,6 +1110,7 @@ fn text_is_read_without_a_bom_and_with_invalid_bytes_replaced() {
             total_lines: 0,
             next_offset: None,
             next_character_offset: None,
+            version: Some(crate::services::sha256::sha256_hex("")),
         }
     );
     assert!(matches!(
@@ -1227,18 +1263,24 @@ fn writes_report_overwrites_and_refuse_folders_and_binary_edits() {
     let (dir, files) = fixture("ai_files_overwrite");
     fs::write(dir.join("workspace/note.md"), "old").unwrap();
     fs::create_dir(dir.join("workspace/folder")).unwrap();
-    fs::write(dir.join("workspace/blob.bin"), [b'a', 0, b'b']).unwrap();
+    fs::write(dir.join("workspace/blob.dat"), [b'a', 0, b'b']).unwrap();
+    fs::write(dir.join("workspace/archive.zip"), "a").unwrap();
+    fs::write(dir.join("workspace/report.pdf"), "a").unwrap();
 
     assert_eq!(
         run(
             &files,
-            serde_json::json!({"operation": "writeFile", "path": "workspace/note.md", "content": "new"})
+            serde_json::json!({
+                "operation": "writeFile", "path": "workspace/note.md", "content": "new",
+                "readVersion": version(&files, "workspace/note.md"),
+            })
         )
         .unwrap(),
         AiFileToolOutput::WriteFile {
             path: "workspace/note.md".into(),
             is_created: false,
             bytes: 3,
+            version: crate::services::sha256::sha256_hex("new"),
         }
     );
     assert_eq!(
@@ -1255,9 +1297,26 @@ fn writes_report_overwrites_and_refuse_folders_and_binary_edits() {
     }
     let error = message(run(
         &files,
-        serde_json::json!({"operation": "editFile", "path": "workspace/blob.bin", "oldText": "a", "newText": "c"}),
+        serde_json::json!({"operation": "editFile", "path": "workspace/blob.dat", "edits": [{"oldText": "a", "newText": "c"}]}),
     ));
     assert!(error.contains("binary"), "{error}");
+    for path in [
+        "workspace/archive.zip",
+        "workspace/report.pdf",
+        "workspace/new.png",
+    ] {
+        let error = message(run(
+            &files,
+            serde_json::json!({"operation": "writeFile", "path": path, "content": "x"}),
+        ));
+        assert!(error.contains("text files only"), "{path}: {error}");
+        let error = message(run(
+            &files,
+            serde_json::json!({"operation": "editFile", "path": path, "edits": [{"oldText": "a", "newText": "c"}]}),
+        ));
+        assert!(error.contains("text files only"), "{path}: {error}");
+    }
+    assert!(!dir.join("workspace/new.png").exists());
     let error = message(run(
         &files,
         serde_json::json!({"operation": "movePath", "from": "workspace", "to": "projects/site/workspace"}),
@@ -1281,7 +1340,7 @@ fn editing_invalid_utf8_rejects_without_modifying_any_bytes() {
         &files,
         serde_json::json!({
             "operation": "editFile", "path": "workspace/legacy.txt",
-            "oldText": "target", "newText": "changed", "replaceAll": false
+            "edits": [{"oldText": "target", "newText": "changed", "replaceAll": false}]
         }),
     );
     assert!(result.unwrap_err().to_string().contains("UTF-8"));
@@ -1297,7 +1356,8 @@ fn editing_utf8_preserves_the_bom() {
         &files,
         serde_json::json!({
             "operation": "editFile", "path": "workspace/bom.txt",
-            "oldText": "target", "newText": "changed", "replaceAll": false
+            "edits": [{"oldText": "target", "newText": "changed", "replaceAll": false}],
+            "readVersion": version(&files, "workspace/bom.txt"),
         }),
     )
     .unwrap();
@@ -1328,4 +1388,159 @@ fn a_file_tool_off_in_the_profile_is_ignored() {
         serde_json::json!({"operation": "readFile", "path": "workspace/b.txt"}),
     )
     .is_ok());
+}
+
+#[test]
+fn a_change_needs_the_version_the_conversation_read() {
+    let (dir, files) = fixture("ai_files_read_first");
+    let path = dir.join("workspace/note.md");
+    fs::write(&path, "one two\n").unwrap();
+    let edit = |read_version: Option<String>| {
+        serde_json::json!({
+            "operation": "editFile", "path": "workspace/note.md",
+            "edits": [{"oldText": "one", "newText": "1"}],
+            "readVersion": read_version,
+        })
+    };
+
+    let error = message(run(&files, edit(None)));
+    assert!(error.contains("Read workspace/note.md"), "{error}");
+    let error = message(run(
+        &files,
+        serde_json::json!({"operation": "writeFile", "path": "workspace/note.md", "content": "x"}),
+    ));
+    assert!(error.contains("Read workspace/note.md"), "{error}");
+
+    let read = version(&files, "workspace/note.md");
+    fs::write(&path, "one two three\n").unwrap();
+    let error = message(run(&files, edit(Some(read))));
+    assert!(error.contains("changed since you last read it"), "{error}");
+    assert_eq!(fs::read_to_string(&path).unwrap(), "one two three\n");
+
+    // the version a change gives is the one to change the file again with
+    let AiFileToolOutput::EditFile {
+        version: edited, ..
+    } = run(&files, edit(Some(version(&files, "workspace/note.md")))).unwrap()
+    else {
+        panic!("not an edit")
+    };
+    let AiFileToolOutput::WriteFile {
+        version: written, ..
+    } = run(
+        &files,
+        serde_json::json!({
+            "operation": "writeFile", "path": "workspace/note.md", "content": "new",
+            "readVersion": edited,
+        }),
+    )
+    .unwrap()
+    else {
+        panic!("not a write")
+    };
+    assert_eq!(written, version(&files, "workspace/note.md"));
+    // a new file needs none
+    run(
+        &files,
+        serde_json::json!({"operation": "writeFile", "path": "workspace/fresh.md", "content": "x"}),
+    )
+    .unwrap();
+}
+
+#[test]
+fn several_edits_apply_in_turn_or_not_at_all() {
+    let edits = |pairs: &[(&str, &str)]| -> Vec<TextEdit> {
+        pairs
+            .iter()
+            .map(|(old, new)| TextEdit {
+                old_text: (*old).into(),
+                new_text: (*new).into(),
+                replace_all: false,
+            })
+            .collect()
+    };
+    // each edit sees the result of the one before
+    assert_eq!(
+        apply_edits("a b c", &edits(&[("a", "x"), ("x b", "y")])).unwrap(),
+        ("y c".into(), 2)
+    );
+    let error = apply_edits("a b c", &edits(&[("a", "x"), ("z", "y")]))
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("Edit 2 of 2") && error.contains("not found"),
+        "{error}"
+    );
+    assert!(apply_edits("a", &[]).is_err());
+
+    let (dir, files) = fixture("ai_files_multi_edit");
+    let path = dir.join("workspace/code.rs");
+    fs::write(&path, "fn a() {}\nfn b() {}\n").unwrap();
+    let error = message(run(
+        &files,
+        serde_json::json!({
+            "operation": "editFile", "path": "workspace/code.rs",
+            "edits": [{"oldText": "fn a", "newText": "fn first"}, {"oldText": "fn c", "newText": "fn third"}],
+            "readVersion": version(&files, "workspace/code.rs"),
+        }),
+    ));
+    assert!(error.contains("no edit was made"), "{error}");
+    assert_eq!(fs::read_to_string(&path).unwrap(), "fn a() {}\nfn b() {}\n");
+    let output = run(
+        &files,
+        serde_json::json!({
+            "operation": "editFile", "path": "workspace/code.rs",
+            "edits": [{"oldText": "fn a", "newText": "fn first"}, {"oldText": "fn b", "newText": "fn second"}],
+            "readVersion": version(&files, "workspace/code.rs"),
+        }),
+    )
+    .unwrap();
+    assert!(matches!(
+        output,
+        AiFileToolOutput::EditFile {
+            replacement_count: 2,
+            ..
+        }
+    ));
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        "fn first() {}\nfn second() {}\n"
+    );
+}
+
+#[test]
+fn hidden_files_are_listed_and_searched() {
+    let (dir, files) = fixture("ai_files_dotfiles");
+    fs::create_dir_all(dir.join("site/.github/workflows")).unwrap();
+    fs::write(dir.join("site/.github/workflows/ci.yml"), "on: push\n").unwrap();
+    fs::write(dir.join("site/.editorconfig"), "root = true\n").unwrap();
+    fs::create_dir_all(dir.join("site/.git")).unwrap();
+    fs::write(dir.join("site/.git/HEAD"), "push\n").unwrap();
+
+    let AiFileToolOutput::ListDir { entries, .. } = run(
+        &files,
+        serde_json::json!({"operation": "listDir", "path": "projects/site", "depth": 3}),
+    )
+    .unwrap() else {
+        panic!("not a listing")
+    };
+    assert_eq!(
+        entries.iter().map(|e| e.path.as_str()).collect::<Vec<_>>(),
+        [
+            "projects/site/.editorconfig",
+            "projects/site/.github/",
+            "projects/site/.github/workflows/",
+            "projects/site/.github/workflows/ci.yml",
+        ]
+    );
+    let AiFileToolOutput::SearchFiles { matches, .. } = run(
+        &files,
+        serde_json::json!({"operation": "searchFiles", "path": "projects/site", "query": "push"}),
+    )
+    .unwrap() else {
+        panic!("not a search")
+    };
+    assert_eq!(
+        matches.iter().map(|m| m.path.as_str()).collect::<Vec<_>>(),
+        ["projects/site/.github/workflows/ci.yml"]
+    );
 }

@@ -173,7 +173,8 @@
       "deletePath": "Mută în coșul de gunoi",
       "editFile": "Editează fișierul",
       "group": "Fișiere",
-      "groupHint": "Citire și creare de fișiere. Ce ceri să fie salvat ajunge în fișierele profilului; proiectele conectate conțin munca ta",
+      "groupHint": "Citirea, căutarea, crearea, modificarea, mutarea și ștergerea fișierelor. Ce cereți să fie salvat ajunge în fișierele profilului; proiectele conectate conțin propria dvs. muncă.",
+      "groupNotes": "• Unde: în chaturile unui profil — fișierele lui și proiectele la care are acces, după accesul fiecărui proiect. Fișierele atașate unui chat se citesc în orice chat; comenzile AI nu au fișiere.\n• Niciun alt acces: asistentul nu ajunge la alte foldere ale computerului și nu le caută. Pentru alte fișiere, creați o comandă care face un lucru anume cu fișiere sau foldere anume și lăsați asistentul să o ruleze.\n• Coș: fișierele și folderele șterse ajung în coșul sistemului, de unde le restaurați sau îl goliți. Pe o unitate fără coș (unele externe sau de rețea) nu se șterge nimic.\n• Formate: citește fișiere text, PDF și DOCX; scrie doar fișiere text. Imaginile, arhivele și alte fișiere binare nu se deschid.\n• Modificări: asistentul modifică doar fișierele citite în acest chat și care nu s-au schimbat de atunci. O modificare care cere confirmare arată mai întâi ce se schimbă. Folderele .git rămân inaccesibile.",
       "hiddenLines": "… alte rânduri modificate: {count}",
       "listFiles": "Listează fișierele",
       "movePath": "Mută",
@@ -199,6 +200,7 @@
       "fetchLabel": "Citește pagina web",
       "group": "Căutare web",
       "groupHint": "Căutare pe web și citirea paginilor cu Jina AI.",
+      "groupNotes": "Cheia API și limitele de dimensiune a paginii sunt configurate global în setările LLM.",
       "searchLabel": "Căutare web"
     },
     "system": {
@@ -1096,7 +1098,6 @@
     "maxToolStepsInvalid": "Introduceți un număr întreg de la 1 la 50",
     "profileTools": "Instrumente",
     "profileToolsHint": "Ce poate folosi agentul profilului. „Întreabă”: fiecare apel așteaptă confirmarea ta; „Fără întrebări”: rulează imediat. După ce un chat ți-a citit datele, un instrument care le trimite în afară întreabă o dată pe chat, chiar și fără întrebări. Accesul la fișiere se setează în secțiunea Proiecte.",
-    "profileWebSearchLlmNotice": "Cheia API și limitele de dimensiune a paginii sunt configurate global în setările LLM.",
     "projectBadgeExternal": "Extern",
     "projectConvertChooseFolder": "Alege dosarul…",
     "projectConvertConfirmExternal": "Fă-l extern",

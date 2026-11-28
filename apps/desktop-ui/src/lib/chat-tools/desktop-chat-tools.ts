@@ -234,6 +234,7 @@ export function createDesktopChatTools(deps: DesktopChatToolsDependencies) {
         path,
         mediaType
       ),
+    getConversationId: deps.getChatId,
     warn: deps.warn,
   })
   const memoryToolProvider = createMemoryToolProvider({

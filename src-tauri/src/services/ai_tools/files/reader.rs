@@ -84,13 +84,19 @@ impl ConversationFiles<'_> {
                 meta.len()
             )));
         }
-        if let Some(media_type) = document_media_type(&target.path) {
-            return Ok(AiFileToolOutput::ReadDocument {
-                path: target.virtual_path(),
-                media_type: media_type.into(),
-            });
+        match file_format(&target.path) {
+            FileFormat::Text => {}
+            FileFormat::Document(media_type) => {
+                return Ok(AiFileToolOutput::ReadDocument {
+                    path: target.virtual_path(),
+                    media_type: media_type.into(),
+                })
+            }
+            FileFormat::Unsupported(extension) => return Err(unreadable(path, extension)),
         }
-        let text = read_text(&target, path, MAX_READ_BYTES)?;
+        let bytes = read_scoped_bytes(&target, path, MAX_READ_BYTES)?;
+        let version = version_of(&bytes);
+        let text = text_of(bytes, path)?;
         let page = page_lines_from(
             &text,
             offset.unwrap_or(1),
@@ -106,22 +112,73 @@ impl ConversationFiles<'_> {
             total_lines: page.total_lines,
             next_offset: page.next_offset,
             next_character_offset: page.next_character_offset,
+            version: Some(version),
         })
     }
 }
 
-pub(super) fn document_media_type(path: &Path) -> Option<&'static str> {
-    let extension = path.extension()?.to_string_lossy().to_ascii_lowercase();
+/// What the file tools make of a file, by its name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::services::ai_tools) enum FileFormat {
+    /// Read as text when its bytes are text, which is checked too.
+    Text,
+    /// A PDF or a DOCX, whose text the webview extracts; never written.
+    Document(&'static str),
+    /// A format known not to be text, by its extension: never opened.
+    Unsupported(&'static str),
+}
+
+/// The extensions of the formats the tools do not open: images, media,
+/// archives, programs, office files other than DOCX, fonts and databases.
+const UNSUPPORTED_EXTENSIONS: &[&str] = &[
+    // images
+    "png", "jpg", "jpeg", "gif", "webp", "bmp", "ico", "icns", "tif", "tiff", "heic", "heif",
+    "avif", "psd", "xcf", "raw", "cr2", "nef", "dng", //
+    // audio and video
+    "mp3", "wav", "flac", "ogg", "oga", "opus", "m4a", "aac", "wma", "mid", "midi", "mp4", "m4v",
+    "mkv", "avi", "mov", "webm", "wmv", "flv", "mpg", "mpeg", "3gp", //
+    // archives and disk images
+    "zip", "tar", "gz", "tgz", "bz2", "xz", "zst", "7z", "rar", "lz", "lzma", "cab", "iso", "img",
+    "dmg", "vhd", "vhdx", "qcow2", //
+    // programs, libraries and packages
+    "exe", "dll", "so", "dylib", "bin", "o", "obj", "a", "lib", "class", "jar", "war", "wasm",
+    "pyc", "pyo", "msi", "deb", "rpm", "apk", "aab", "ipa", "appimage", "snap", "flatpak", //
+    // office documents other than DOCX
+    "doc", "dot", "dotx", "docm", "xls", "xlsx", "xlsm", "ppt", "pptx", "odt", "ods", "odp", "odg",
+    "pages", "numbers", "key", "epub", "mobi", "djvu", //
+    // fonts
+    "ttf", "otf", "woff", "woff2", "eot", //
+    // databases
+    "sqlite", "sqlite3", "db", "mdb", "accdb", "realm",
+];
+
+pub(in crate::services::ai_tools) fn file_format(path: &Path) -> FileFormat {
+    let Some(extension) = path.extension() else {
+        return FileFormat::Text;
+    };
+    let extension = extension.to_string_lossy().to_ascii_lowercase();
     match extension.as_str() {
-        "pdf" => Some("application/pdf"),
-        "docx" => Some("application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
-        _ => None,
+        "pdf" => FileFormat::Document("application/pdf"),
+        "docx" => FileFormat::Document(
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        ),
+        _ => UNSUPPORTED_EXTENSIONS
+            .iter()
+            .find(|known| **known == extension)
+            .map_or(FileFormat::Text, |known| FileFormat::Unsupported(known)),
     }
 }
 
-/// The text of a file; a binary one is refused.
-fn read_text(target: &Resolved<'_>, shown: &str, max_bytes: u64) -> Result<String, AppError> {
-    text_of(read_scoped_bytes(target, shown, max_bytes)?, shown)
+/// Why a file of a format the tools do not open is not read.
+pub(super) fn unreadable(shown: &str, extension: &str) -> AppError {
+    AppError::invalid_input(format!(
+        "{shown} is a .{extension} file, which the file tools cannot open: they read text files, PDF and DOCX"
+    ))
+}
+
+/// The version of a file's bytes, see `AiFileToolOutput::ReadFile`.
+pub(super) fn version_of(bytes: &[u8]) -> String {
+    crate::services::sha256::sha256_hex(bytes)
 }
 
 /// The text of the bytes of a file; a binary one is refused.
@@ -139,16 +196,27 @@ pub(super) fn text_of(bytes: Vec<u8>, shown: &str) -> Result<String, AppError> {
         .unwrap_or(text))
 }
 
-pub(super) fn read_existing_text(target: &Resolved<'_>, shown: &str) -> Result<String, AppError> {
+/// The text of a file a write or an edit is to change, with its version.
+pub(super) struct ExistingText {
+    pub text: String,
+    pub version: String,
+}
+
+pub(super) fn read_existing_text(
+    target: &Resolved<'_>,
+    shown: &str,
+) -> Result<ExistingText, AppError> {
     let bytes = read_scoped_bytes(target, shown, MAX_WRITE_BYTES as u64)?;
     if bytes.contains(&0) {
         return Err(AppError::invalid_input(format!("{shown} is a binary file")));
     }
+    let version = version_of(&bytes);
     // Editing must never replace undecodable bytes elsewhere in the file.
     // Keep a UTF-8 BOM so that an unrelated edit preserves the encoding marker.
-    String::from_utf8(bytes).map_err(|_| {
+    let text = String::from_utf8(bytes).map_err(|_| {
         AppError::invalid_input(format!("{shown} is not UTF-8 and cannot be edited safely"))
-    })
+    })?;
+    Ok(ExistingText { text, version })
 }
 
 /// Bound the actual read as well as metadata: another writer may grow the file.

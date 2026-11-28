@@ -68,9 +68,10 @@ import {
   withSourceState,
   withToolState,
 } from '../../lib/chat-tools/tool-catalog'
-import type {
-  CatalogSourceEntry,
-  CatalogToolEntry,
+import {
+  type CatalogSourceEntry,
+  type CatalogToolEntry,
+  toolSourceInfo,
 } from '../../lib/chat-tools/tool-catalog-entries'
 import Badge from '../common/Badge.vue'
 import SegmentedControl from '../common/SegmentedControl.vue'
@@ -131,17 +132,5 @@ const sourceLabel = (entry: CatalogSourceEntry) =>
 const toolLabel = (tool: CatalogToolEntry) =>
   tool.label ?? t(tool.labelKey ?? tool.name)
 
-function sourceInfo(entry: CatalogSourceEntry): string {
-  const description = entry.description ?? t(entry.descriptionKey ?? '')
-  const capabilities = entry.capabilities?.length
-    ? t('toolPermissions.pluginCapabilities', {
-        capabilities: entry.capabilities.join(', '),
-      })
-    : ''
-  const webNotice =
-    entry.source.kind === 'core' && entry.source.id === 'web'
-      ? t('settings.profileWebSearchLlmNotice')
-      : ''
-  return [description, capabilities, webNotice].filter(Boolean).join('\n\n')
-}
+const sourceInfo = (entry: CatalogSourceEntry) => toolSourceInfo(entry, t)
 </script>

@@ -173,7 +173,8 @@
       "deletePath": "Çöp kutusuna taşı",
       "editFile": "Dosya düzenle",
       "group": "Dosyalar",
-      "groupHint": "Dosya okuma ve oluşturma. Kaydetmesini istedikleriniz profil dosyalarına gider; bağlı projelerde kendi çalışmanız bulunur",
+      "groupHint": "Dosyaları okuma, arama, oluşturma, değiştirme, taşıma ve silme. Kaydetmesini istedikleriniz profil dosyalarına gider; bağlı projeler sizin kendi çalışmanızı içerir.",
+      "groupNotes": "• Nerede: bir profilin sohbetlerinde — profilin dosyaları ve her projenin erişimine göre ulaşabildiği projeler. Bir sohbete eklenen dosyalar her sohbette okunur; yapay zekâ komutlarının dosyası yoktur.\n• Başka erişim yok: asistan bilgisayarın diğer klasörlerine ulaşamaz ve onlarda arama yapamaz. Diğer dosyalar için belirli dosya veya klasörlerle belirli bir iş yapan bir komut oluşturun ve asistanın onu çalıştırmasına izin verin.\n• Çöp kutusu: silinen dosya ve klasörler sistemin çöp kutusuna gider; oradan geri yükleyebilir veya boşaltabilirsiniz. Çöp kutusu olmayan bir sürücüde (bazı harici veya ağ sürücüleri) hiçbir şey silinmez.\n• Biçimler: metin dosyalarını, PDF ve DOCX'i okur; yalnızca metin dosyası yazar. Görüntüler, arşivler ve diğer ikili dosyalar açılmaz.\n• Değişiklikler: asistan yalnızca bu sohbette okuduğu ve o zamandan beri değişmemiş dosyaları değiştirir. Önce soran bir değişiklik neyin değişeceğini gösterir. .git klasörlerine erişilemez.",
       "hiddenLines": "… daha fazla değişen satır: {count}",
       "listFiles": "Dosyaları listele",
       "movePath": "Taşı",
@@ -199,6 +200,7 @@
       "fetchLabel": "Web sayfasını oku",
       "group": "Web Araması",
       "groupHint": "Jina AI ile web’de arama ve sayfa okuma.",
+      "groupNotes": "API anahtarı ve sayfa boyutu sınırları, LLM ayarlarında genel olarak yapılandırılır.",
       "searchLabel": "Web araması"
     },
     "system": {
@@ -1096,7 +1098,6 @@
     "maxToolStepsInvalid": "1 ile 50 arasında bir tam sayı girin",
     "profileTools": "Araçlar",
     "profileToolsHint": "Profilin ajanının neleri kullanabileceği. “Sor”: her çağrı onayınızı bekler; “Sormadan”: hemen çalışır. Bir sohbet verilerinizi okuduktan sonra bunları dışarı gönderen bir araç, sormadan ayarında bile sohbet başına bir kez sorar. Dosya erişimi Projeler bölümünde ayarlanır.",
-    "profileWebSearchLlmNotice": "API anahtarı ve sayfa boyutu sınırları, LLM ayarlarında genel olarak yapılandırılır.",
     "projectBadgeExternal": "Harici",
     "projectConvertChooseFolder": "Klasör seç…",
     "projectConvertConfirmExternal": "Harici Yap",

@@ -1,6 +1,6 @@
 // Generated from src-tauri by scripts/generate-desktop-commands.mjs.
 // Do not edit: run pnpm generate:desktop.
-// Source hash: db87a7fc35f5e864057539113b4d567fe0b04f39ffa228767aeb0f5488971a11
+// Source hash: d3872a59bdab54f4d27518c7b2f26d0d9ab377c5ef0b5203aaaabc85ec3f11a4
 import type { PluginManifest } from '@tyco/plugin-sdk'
 import type { ChatMessagePart } from '../desktop/chat'
 import type { UserConfig } from '../user-config'
@@ -93,6 +93,13 @@ export type AiFileSearchMatch = {
   text?: string
 }
 
+/** One replacement of an `EditFile`. */
+export type AiFileTextEdit = {
+  oldText: string
+  newText: string
+  replaceAll?: boolean
+}
+
 /** What a file tool did, for the webview to tell the model. */
 export type AiFileToolOutput =
   | {
@@ -112,6 +119,12 @@ export type AiFileToolOutput =
       nextOffset?: number
       /** Characters to skip when continuing a partially read line. */
       nextCharacterOffset?: number
+      /**
+       * The version of the whole file, which a write or an edit names to show
+       * that the file was read and has not changed since; none for an
+       * attachment, which is never changed.
+       */
+      version?: string
     }
   | { operation: 'readDocument'; path: string; mediaType: string }
   | {
@@ -119,8 +132,20 @@ export type AiFileToolOutput =
       matches: Array<AiFileSearchMatch>
       isTruncated: boolean
     }
-  | { operation: 'writeFile'; path: string; isCreated: boolean; bytes: number }
-  | { operation: 'editFile'; path: string; replacementCount: number }
+  | {
+      operation: 'writeFile'
+      path: string
+      isCreated: boolean
+      bytes: number
+      /** The version of the file as written, to change it again. */
+      version: string
+    }
+  | {
+      operation: 'editFile'
+      path: string
+      replacementCount: number
+      version: string
+    }
   | { operation: 'movePath'; from: string; to: string }
   | { operation: 'deletePath'; path: string }
 
@@ -161,13 +186,22 @@ export type AiFileToolRequest =
       path: string
       content: string
       createOnly?: boolean
+      /**
+       * The `version` the conversation last read or wrote of the file:
+       * replacing an existing file needs it, and it must still match.
+       */
+      readVersion?: string | null
     }
   | {
       operation: 'editFile'
       path: string
-      oldText: string
-      newText: string
-      replaceAll?: boolean
+      /**
+       * Applied one after another, each to the result of the one before; all of
+       * them or none.
+       */
+      edits: Array<AiFileTextEdit>
+      /** As for `WriteFile`: an edit needs it. */
+      readVersion?: string | null
     }
   | { operation: 'movePath'; from: string; to: string }
   | { operation: 'deletePath'; path: string }
