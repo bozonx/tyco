@@ -15,13 +15,18 @@ describe('FastNote plugin', () => {
     vi.restoreAllMocks()
   })
 
-  it('registers the note tool with its default commands, an action item and a toolbar button', () => {
+  it('registers the note tool for voice, an action item and a toolbar button', () => {
     const { actionItems, toolbarItems, tools } = setup({})
 
     expect(tools.map((tool) => tool.id)).toEqual(['write'])
     expect(tools[0].configFields?.map((field) => field.name)).not.toContain(
       'clearInputAfterSave'
     )
+    // spoken without a command, the tool is no type of command
+    expect(tools[0]).toMatchObject({
+      voicePhrasesKey: 'local.voicePhrases',
+      canCreateCommand: false,
+    })
     expect(actionItems).toHaveLength(1)
     expect(actionItems[0]).toMatchObject({
       id: 'write',

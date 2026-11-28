@@ -15,7 +15,10 @@ import type { RegisteredOperation } from '../operations/operation-types'
 
 /** Whether a tool can be chosen to create a command from in the commands library */
 export function isCommandOperation(
-  tool: Pick<RegisteredOperation, 'id' | 'owner' | 'configFields'>
+  tool: Pick<
+    RegisteredOperation,
+    'id' | 'owner' | 'configFields' | 'canCreateCommand'
+  >
 ): boolean {
   if (
     tool.id === 'script' ||
@@ -24,7 +27,11 @@ export function isCommandOperation(
   ) {
     return true
   }
-  if (tool.owner.kind === 'plugin' && (tool.configFields?.length ?? 0) > 0) {
+  if (
+    tool.owner.kind === 'plugin' &&
+    tool.canCreateCommand !== false &&
+    (tool.configFields?.length ?? 0) > 0
+  ) {
     return true
   }
   return false

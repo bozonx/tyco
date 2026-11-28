@@ -478,6 +478,14 @@ describe('commands of the core tools', () => {
         configFields: [{ name: 'folder', type: 'text' }],
       })
     ).toBe(true)
+    expect(
+      isCommandOperation({
+        id: 'Plugin.action',
+        owner: { kind: 'plugin', pluginId: 'plugin' },
+        configFields: [{ name: 'folder', type: 'text' }],
+        canCreateCommand: false,
+      })
+    ).toBe(false)
   })
 })
 

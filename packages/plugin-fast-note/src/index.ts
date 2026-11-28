@@ -97,8 +97,9 @@ const FIELDS: InputConfigItem[] = [
 ]
 
 /**
- * What a command may set for itself; clearing the editor stays a setting of the
- * plugin, since only the menu and the toolbar have an editor
+ * The settings a call of the tool reads; the notes folder among them makes the
+ * host hold the tool back until the folder is set on this device. Clearing the
+ * editor stays a setting of the plugin: only the menu and the toolbar have one
  */
 const COMMAND_FIELDS = FIELDS.filter(
   (field) => field.name !== 'clearInputAfterSave'
@@ -156,8 +157,10 @@ export default function pluginIndex(): PluginDefinition {
           'Saves the text as a new note, or appends it to a note, in the notes folder of the user',
         inputSchema: TEXT_INPUT_SCHEMA,
         configFields: COMMAND_FIELDS,
-        // spoken without a command: "note <text>" saves with the plugin settings
+        // spoken without a command: "note <text>" saves with the plugin
+        // settings, so a command of the tool adds nothing
         voicePhrasesKey: 'local.voicePhrases',
+        canCreateCommand: false,
         previewConfig: (config) => {
           const settings = config as Partial<FastNoteConfig>
           const effective = getEffectiveConfig(settings)

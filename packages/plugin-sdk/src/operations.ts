@@ -225,6 +225,13 @@ export interface OperationDefinition {
   /** Rendered in the command editor, same format as plugin settings */
   configFields?: InputConfigItem[]
   /**
+   * Whether the user can make commands of the operation in the command
+   * library. An operation with `configFields` can unless it sets `false`: one
+   * called by voice without a command (`voicePhrasesKey`) or from the toolbar
+   * gains nothing from a command of its own
+   */
+  canCreateCommand?: boolean
+  /**
    * What a new command of the tool does with its output; a tool that turns a
    * text into another one replaces the selection
    */

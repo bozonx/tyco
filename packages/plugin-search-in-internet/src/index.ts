@@ -52,7 +52,6 @@ export default function pluginIndex(): PluginDefinition {
         icon: 'mdi:search-web',
         description: 'Opens a web search for the text in the browser',
         inputSchema: TEXT_INPUT_SCHEMA,
-        configFields: [urlField],
         run: async ({ input, config }) => {
           const text = String(input.text ?? '').trim()
           if (!text) {

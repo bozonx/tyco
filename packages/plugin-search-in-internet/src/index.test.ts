@@ -18,6 +18,9 @@ describe('SearchInInternet plugin', () => {
     const { actionItems, toolbarItems, tools } = setup({})
 
     expect(tools.map((tool) => tool.id)).toEqual(['search'])
+    // a type of no command and of no voice call: the URL is a plugin setting
+    expect(tools[0]?.configFields).toBeUndefined()
+    expect(tools[0]?.voicePhrasesKey).toBeUndefined()
     expect(actionItems).toHaveLength(1)
     expect(actionItems[0]).toMatchObject({
       id: 'search',

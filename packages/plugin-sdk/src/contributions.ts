@@ -43,6 +43,7 @@ export function validateContribution(
     'useFullEditorText',
     'preserveWhitespace',
     'canSelectPlatforms',
+    'canCreateCommand',
   ])
     if (value[field] !== undefined && typeof value[field] !== 'boolean')
       throw new Error(`Invalid contribution ${field}`)

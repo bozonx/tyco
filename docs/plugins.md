@@ -82,15 +82,18 @@ Rules to keep in mind:
 - **What you can register:** case, format and edit items (they get the
   selection, or the whole text when nothing is selected; mark an item
   `selectionOnly` when the whole text would be a surprise), toolbar buttons,
-  action-menu items and operations. An operation can be put on the toolbar by its id and
-  used by the user's commands.
+  action-menu items and operations. An operation can be put on the toolbar by its id. One
+  with `configFields` is a type of command in the command library, unless it
+  sets `canCreateCommand: false`.
 - **Voice without a command.** An operation that sets `voicePhrasesKey` (a
   `local.*` message with phrases separated by `;`) is called by voice with
   the plugin settings, without a command of the user: FastNote saves a note
   on "note <text>". The phrases of every locale are recognized. In the plugin
   settings the user turns the voice call off or replaces its phrases.
-  Commands made of the operation keep their own phrases. Leave the key out
-  when a voice call would surprise: SearchInInternet has none.
+  Such an operation usually sets `canCreateCommand: false`, as FastNote does:
+  a command of it would only repeat the voice call. Leave the key out when a
+  voice call would surprise: SearchInInternet has none and is no type of
+  command either.
 - **Selection in voice calls.** A voice command of an operation ignores the
   selected text unless the operation sets `voiceSelectionRole`: `text` runs on
   the selection instead of the spoken text, `attach` puts the spoken words
