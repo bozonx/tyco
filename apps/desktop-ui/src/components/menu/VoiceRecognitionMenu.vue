@@ -532,8 +532,27 @@ const keyPresses = createKeyPressTracker()
  */
 const isTypingKey = (event: KeyboardEvent) =>
   event.isComposing || event.keyCode === 229 || isTextEntryTarget(event.target)
+/**
+ * Enter and Space finish the dictation; their path is logged to find why a key
+ * sometimes does nothing
+ */
+const logFinishKey = (phase: string, event: KeyboardEvent, note = '') => {
+  if (
+    event.code !== 'Enter' &&
+    event.code !== 'NumpadEnter' &&
+    event.code !== 'Space'
+  )
+    return
+  const target = event.target as HTMLElement | null
+  clientLogger.debug(
+    `Voice ${phase} ${event.code} key=${JSON.stringify(event.key)} keyCode=${event.keyCode} composing=${event.isComposing} repeat=${event.repeat} prevented=${event.defaultPrevented} target=${target?.tagName ?? 'none'}${target?.className ? `.${String(target.className).split(' ')[0]}` : ''} active=${document.activeElement?.tagName ?? 'none'} focus=${document.hasFocus()} ${note}`,
+    'stt'
+  )
+}
 const trackKeyDown = (event: KeyboardEvent) => {
-  if (!isTypingKey(event)) keyPresses.press(event.code)
+  const isTyping = isTypingKey(event)
+  if (!isTyping) keyPresses.press(event.code)
+  logFinishKey('keydown', event, isTyping ? 'ignored as typing' : 'tracked')
 }
 const forgetKeys = () => keyPresses.clear()
 
@@ -555,7 +574,13 @@ function findMatchingStyle(event: KeyboardEvent) {
 }
 
 function handleKeyUp(event: KeyboardEvent) {
-  if (!keyPresses.release(event.code)) return
+  const wasPressedHere = keyPresses.release(event.code)
+  logFinishKey(
+    'keyup',
+    event,
+    wasPressedHere ? 'pressed here' : 'no keydown seen'
+  )
+  if (!wasPressedHere) return
   if (isTypingKey(event)) return
   if (event.defaultPrevented) return
 

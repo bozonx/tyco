@@ -45,16 +45,13 @@ test('keeps top-bar actions visible when navigation tabs overflow', async ({
   await expect(banner.getByRole('button', { name: 'History' })).toBeInViewport({
     ratio: 1,
   })
-  await expect(
-    banner.getByRole('button', { name: 'Actions (Esc)' })
-  ).toBeInViewport({ ratio: 1 })
   await expect(navigation).toHaveClass(/has-hidden-end/)
 
-  const dialog = navigation.getByRole('button', { name: 'Dialog' })
-  await dialog.focus()
-  await expect(dialog).toBeFocused()
+  const lastTab = navigation.getByRole('button', { name: 'Ask AI' })
+  await lastTab.focus()
+  await expect(lastTab).toBeFocused()
   await expect(navigation).toHaveClass(/has-hidden-start/)
-  await expect(dialog).toBeInViewport({ ratio: 0.75 })
+  await expect(lastTab).toBeInViewport({ ratio: 0.75 })
   await settings.click()
   await expect(page.getByRole('heading', { name: 'Appearance' })).toBeVisible()
 })

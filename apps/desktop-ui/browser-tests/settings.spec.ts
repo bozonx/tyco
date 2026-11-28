@@ -228,10 +228,10 @@ test('creates a project with Enter and explains invalid edits', async ({
   await page.getByRole('button', { name: 'New Project', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'New Project' })
   await dialog
-    .getByRole('textbox', { name: 'Project Name' })
+    .getByRole('textbox', { name: 'Name', exact: true })
     .fill('Browser project')
-  await dialog.getByRole('textbox', { name: 'Project Name' }).press('Enter')
-  const name = page.getByRole('textbox', { name: 'Project Name' })
+  await dialog.getByRole('textbox', { name: 'Name', exact: true }).press('Enter')
+  const name = page.getByRole('textbox', { name: 'Name', exact: true })
   await expect(name).toHaveValue('Browser project')
   await name.fill('')
   await expect(name).toHaveAttribute('aria-invalid', 'true')

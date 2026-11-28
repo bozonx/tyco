@@ -2,7 +2,7 @@
   <BaseDialog
     class="create-entity-dialog"
     :open="open"
-    :labelledby="titleId"
+    :label="title"
     @close="close"
   >
     <form class="create-entity-modal" @submit.prevent="handleSubmit">
