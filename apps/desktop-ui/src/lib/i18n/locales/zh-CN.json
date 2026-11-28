@@ -691,7 +691,11 @@
     "dialog": "对话",
     "profileWorkspace": "工作区：{name}",
     "profileAbilities": "可用：{list}",
-    "profileMemory": "记忆：{mode}"
+    "profileMemory": "记忆：{mode}",
+    "openProfileSettings": "打开配置文件设置",
+    "openAskAiSettings": "打开“询问 AI”设置",
+    "openDialogSettings": "打开对话设置",
+    "openEditorSettings": "打开编辑器设置"
   },
   "selection": {
     "cancelled": "已取消",

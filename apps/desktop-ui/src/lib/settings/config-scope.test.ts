@@ -33,6 +33,8 @@ const DEVICE_FIELD_NOTES: Record<
     'SettingsWorkspaceSection.vue',
     'attachedDeviceScopedHint',
   ],
+  // the order of the profile tabs, changed by dragging them
+  'aiVaults.profileTabOrder': null,
   'stt.microphoneId': [
     'SettingsVoiceTab.vue',
     ':error="micTestError"\n        device-scoped',

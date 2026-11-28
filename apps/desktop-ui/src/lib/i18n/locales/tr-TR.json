@@ -691,7 +691,11 @@
     "dialog": "Diyalog",
     "profileWorkspace": "Çalışma alanı: {name}",
     "profileAbilities": "Kullanılabilir: {list}",
-    "profileMemory": "Bellek: {mode}"
+    "profileMemory": "Bellek: {mode}",
+    "openProfileSettings": "Profil ayarlarını aç",
+    "openAskAiSettings": "“Yapay Zekâya Sor” ayarlarını aç",
+    "openDialogSettings": "Diyalog ayarlarını aç",
+    "openEditorSettings": "Düzenleyici ayarlarını aç"
   },
   "selection": {
     "cancelled": "İptal edildi",

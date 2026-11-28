@@ -115,6 +115,16 @@
       :disabled="!dialog.isActive"
       @click="dialog.showSubtitles()"
     />
+    <IconButton
+      class="dialog-toolbar-search"
+      :variant="dialog.isSearchOpen ? 'neutral' : 'ghost'"
+      :active="dialog.isSearchOpen"
+      :aria-pressed="dialog.isSearchOpen"
+      icon="mdi:magnify"
+      :label="t('dialog.searchInDialog')"
+      :title="t('dialog.searchInDialog')"
+      @click="dialog.toggleSearch()"
+    />
     <Button
       class="dialog-toolbar-new"
       variant="neutral"
@@ -126,16 +136,6 @@
     >
       {{ t('dialog.newDialog') }}
     </Button>
-    <IconButton
-      class="dialog-toolbar-search"
-      :variant="dialog.isSearchOpen ? 'neutral' : 'ghost'"
-      :active="dialog.isSearchOpen"
-      :aria-pressed="dialog.isSearchOpen"
-      icon="mdi:magnify"
-      :label="t('dialog.searchInDialog')"
-      :title="t('dialog.searchInDialog')"
-      @click="dialog.toggleSearch()"
-    />
     <IconButton
       class="dialog-toolbar-history"
       :variant="dialog.isHistoryOpen ? 'neutral' : 'ghost'"

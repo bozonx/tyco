@@ -691,7 +691,11 @@
     "dialog": "Dialog",
     "profileWorkspace": "Spațiu: {name}",
     "profileAbilities": "Disponibil: {list}",
-    "profileMemory": "Memorie: {mode}"
+    "profileMemory": "Memorie: {mode}",
+    "openProfileSettings": "Deschide setările profilului",
+    "openAskAiSettings": "Deschide setările „Întreabă AI”",
+    "openDialogSettings": "Deschide setările dialogului",
+    "openEditorSettings": "Deschide setările editorului"
   },
   "selection": {
     "cancelled": "Anulat",

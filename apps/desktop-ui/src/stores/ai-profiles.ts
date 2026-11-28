@@ -15,10 +15,16 @@ import { desktopClient } from '../lib/desktop/client'
 import { describeError } from '../lib/errors/describe-error'
 import { translate } from '../lib/i18n'
 import { createAiProfilesModel } from '../lib/ai-profiles/ai-profiles-model'
+import {
+  moveProfileTab,
+  orderProfileTabs,
+  sortByName,
+} from '../lib/ai-profiles/entity-order'
 import { createAiProjectsModel } from '../lib/ai-profiles/ai-projects-model'
 import { createProfileChatsModel } from '../lib/ai-profiles/profile-chats'
 import { createIpcChatSessionStorageDriver } from '../lib/chat/chat-session-storage'
 import { resultOrThrow } from '../lib/ipc/ipc-model'
+import { moveItem } from '../lib/sortable/sortable-list'
 import { useDesktopStore } from './desktop'
 import { useIpcStore } from './ipc'
 
@@ -342,9 +348,76 @@ export const useAiProfilesStore = defineStore('ai-profiles', () => {
       await call('undo_ai_profile_memory', { profileId, file, chatId })
     )
 
+  /** Profiles and projects by name everywhere but in the tabs */
+  const profiles = computed(() => sortByName(profilesModel.profiles.value))
+  const projects = computed(() => sortByName(projectsModel.projects.value))
+  /** The profile tabs in the order the user dragged them into */
+  const profileTabs = computed(() =>
+    orderProfileTabs(
+      profiles.value,
+      desktopStore.userConfig?.aiVaults?.profileTabOrder
+    )
+  )
+  const moveProfileTabTo = async (from: number, to: number) => {
+    const aiVaults = desktopStore.userConfig.aiVaults
+    const connected = new Set(['', ...connectedWorkspaceIds.value])
+    const response = await desktopStore.updateUserConfig({
+      aiVaults: {
+        ...aiVaults,
+        profileTabOrder: moveProfileTab(
+          aiVaults?.profileTabOrder,
+          profileTabs.value.map((profile) => profile.id),
+          from,
+          to,
+          // a profile of a connected workspace that is not listed was removed
+          (id) => connected.has(workspaceOfRef(id))
+        ),
+      },
+    })
+    if (!response.success)
+      clientLogger.error(
+        'Could not save the order of the profile tabs',
+        response.error,
+        'ai-profiles'
+      )
+    return response.success
+  }
+  /** Moves an attached workspace; the main one always stays first */
+  const moveAttachedWorkspace = async (from: number, to: number) => {
+    const aiVaults = desktopStore.userConfig.aiVaults
+    const shown = moveItem(
+      workspaces.value
+        .filter((workspace) => !workspace.isMain)
+        .map((workspace) => workspace.workspaceId),
+      from,
+      to
+    )
+    // entries the list does not show keep their place at the end
+    const rank = (vaultId: string) => {
+      const index = shown.indexOf(vaultId)
+      return index < 0 ? shown.length : index
+    }
+    const attached = [...aiVaults.attached].sort(
+      (a, b) => rank(a.vaultId) - rank(b.vaultId)
+    )
+    const response = await desktopStore.updateUserConfig({
+      aiVaults: { ...aiVaults, attached },
+    })
+    if (!response.success)
+      clientLogger.error(
+        'Could not save the order of the workspaces',
+        response.error,
+        'ai-profiles'
+      )
+    return response.success
+  }
+
   return {
-    profiles: readonly(profilesModel.profiles),
-    projects: readonly(projectsModel.projects),
+    profiles,
+    projects,
+    profileTabs,
+    moveProfileTab: moveProfileTabTo,
+    moveAttachedWorkspace,
     workspaceError: readonly(workspaceError),
     /** Gives an external project its folder on this device */
     setProjectFolder: async (id: string): Promise<boolean> => {

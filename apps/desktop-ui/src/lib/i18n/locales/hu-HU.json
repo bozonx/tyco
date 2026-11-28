@@ -691,7 +691,11 @@
     "dialog": "Párbeszéd",
     "profileWorkspace": "Munkaterület: {name}",
     "profileAbilities": "Elérhető: {list}",
-    "profileMemory": "Memória: {mode}"
+    "profileMemory": "Memória: {mode}",
+    "openProfileSettings": "Profilbeállítások megnyitása",
+    "openAskAiSettings": "A „Kérdezze az MI-t” beállításainak megnyitása",
+    "openDialogSettings": "Párbeszéd-beállítások megnyitása",
+    "openEditorSettings": "Szerkesztő beállításainak megnyitása"
   },
   "selection": {
     "cancelled": "Megszakítva",

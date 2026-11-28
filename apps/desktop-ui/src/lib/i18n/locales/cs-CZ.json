@@ -691,7 +691,11 @@
     "dialog": "Dialog",
     "profileWorkspace": "Prostor: {name}",
     "profileAbilities": "Dostupné: {list}",
-    "profileMemory": "Paměť: {mode}"
+    "profileMemory": "Paměť: {mode}",
+    "openProfileSettings": "Otevřít nastavení profilu",
+    "openAskAiSettings": "Otevřít nastavení „Zeptat se AI“",
+    "openDialogSettings": "Otevřít nastavení dialogu",
+    "openEditorSettings": "Otevřít nastavení editoru"
   },
   "selection": {
     "cancelled": "Zrušeno",

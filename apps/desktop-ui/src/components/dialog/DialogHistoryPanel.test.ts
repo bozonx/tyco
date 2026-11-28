@@ -74,27 +74,29 @@ describe('DialogHistoryPanel.vue', () => {
     expect(sendSpy).toHaveBeenCalledOnce()
   })
 
-  it('renders search input in header and focuses it on mount, without new dialog button', async () => {
-    const dialogHistoryStore = useDialogHistoryStore()
-    await dialogHistoryStore.loadDialogs()
+  it.each([
+    [true, 'focuses its search when opened on the page'],
+    [false, 'leaves the focus alone when open with the page'],
+  ])(
+    'renders search input in header, without new dialog button: %s, %s',
+    async (autofocusSearch) => {
+      const dialogHistoryStore = useDialogHistoryStore()
+      await dialogHistoryStore.loadDialogs()
 
-    const wrapper = mount(DialogHistoryPanel, {
-      global: { plugins: [i18n, desktop.pinia] },
-      attachTo: document.body,
-    })
-    await flushPromises()
+      const wrapper = mount(DialogHistoryPanel, {
+        props: { autofocusSearch },
+        global: { plugins: [i18n, desktop.pinia] },
+        attachTo: document.body,
+      })
+      await flushPromises()
 
-    const header = wrapper.find('.panel-header')
-    expect(header.exists()).toBe(true)
+      const header = wrapper.find('.panel-header')
+      expect(header.text()).not.toContain(i18n.global.t('dialog.newDialog'))
+      const input = header.find('input[type="search"]')
+      expect(input.exists()).toBe(true)
+      expect(document.activeElement === input.element).toBe(autofocusSearch)
 
-    // No new dialog button in panel
-    expect(header.text()).not.toContain(i18n.global.t('dialog.newDialog'))
-
-    // Search input is rendered in header
-    const input = header.find('input[type="search"]')
-    expect(input.exists()).toBe(true)
-    expect(document.activeElement).toBe(input.element)
-
-    wrapper.unmount()
-  })
+      wrapper.unmount()
+    }
+  )
 })

@@ -93,6 +93,7 @@
       <DialogHistoryPanel
         v-if="dialog.isHistoryOpen"
         class="dialog-history-drawer"
+        :autofocus-search="isViewMounted"
         @navigate="closeMobileHistory"
       />
     </div>
@@ -100,7 +101,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 
 import AppIcon from '../components/common/AppIcon.vue'
 import Button from '../components/common/Button.vue'
@@ -118,6 +119,9 @@ import { appNavigation } from '../navigation'
 import { useDialogStore } from '../stores/dialog'
 
 const dialog = useDialogStore()
+// history open when the page opens does not take the focus; opened later, its search does
+const isViewMounted = ref(false)
+onMounted(() => (isViewMounted.value = true))
 const { t } = useI18n()
 const dialogBodyRef = ref<HTMLElement | null>(null)
 const contentSearch = useContentSearch({ containerRef: dialogBodyRef })

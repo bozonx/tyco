@@ -1089,6 +1089,11 @@
           },
           "default": [],
           "x-scope": "device"
+        },
+        "profileTabOrder": {
+          "type": "array",
+          "items": { "type": "string" },
+          "x-scope": "device"
         }
       },
       "required": ["attached"],

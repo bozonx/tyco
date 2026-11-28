@@ -691,7 +691,11 @@
     "dialog": "会話",
     "profileWorkspace": "ワークスペース: {name}",
     "profileAbilities": "利用可能: {list}",
-    "profileMemory": "メモリ: {mode}"
+    "profileMemory": "メモリ: {mode}",
+    "openProfileSettings": "プロファイル設定を開く",
+    "openAskAiSettings": "「AIに質問」の設定を開く",
+    "openDialogSettings": "ダイアログ設定を開く",
+    "openEditorSettings": "エディター設定を開く"
   },
   "selection": {
     "cancelled": "キャンセルされました",

@@ -691,7 +691,11 @@
     "dialog": "Dialog",
     "profileWorkspace": "Workspace: {name}",
     "profileAbilities": "Can use: {list}",
-    "profileMemory": "Memory: {mode}"
+    "profileMemory": "Memory: {mode}",
+    "openProfileSettings": "Open profile settings",
+    "openAskAiSettings": "Open “Ask AI” settings",
+    "openDialogSettings": "Open dialog settings",
+    "openEditorSettings": "Open editor settings"
   },
   "selection": {
     "cancelled": "Cancelled",

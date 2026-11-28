@@ -319,7 +319,7 @@ field inside a list item or a map entry: a device field may live in a user
 section (`appearance.uiScalePercent`), never in a user entity.
 
 The device fields are `hotkeys`, `windowInsertion`, `externalAccess`,
-`appearance.uiScalePercent`, `aiVaults.attached`, `stt.microphoneId`,
+`appearance.uiScalePercent`, `aiVaults.attached`, `aiVaults.profileTabOrder`, `stt.microphoneId`,
 `stt.listenAppId`, `stt.listenAppLabel`, `stt.providers.sherpaOnnx`,
 `isInDevelopment` and `variableValues`. An unknown field goes back
 to the file it was read from, so a device field of a newer build never reaches

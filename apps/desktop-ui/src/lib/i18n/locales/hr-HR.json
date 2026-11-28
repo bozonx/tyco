@@ -691,7 +691,11 @@
     "dialog": "Dijalog",
     "profileWorkspace": "Prostor: {name}",
     "profileAbilities": "Dostupno: {list}",
-    "profileMemory": "Memorija: {mode}"
+    "profileMemory": "Memorija: {mode}",
+    "openProfileSettings": "Otvori postavke profila",
+    "openAskAiSettings": "Otvori postavke „Pitaj AI”",
+    "openDialogSettings": "Otvori postavke dijaloga",
+    "openEditorSettings": "Otvori postavke uređivača"
   },
   "selection": {
     "cancelled": "Otkazano",

@@ -156,6 +156,10 @@ import type { DialogSummary } from '@tyco/shared'
 const MAX_DIALOG_TITLE_LENGTH = 120
 const SEARCH_DEBOUNCE_MS = 200
 
+const props = defineProps<{
+  /** Focus the search on opening: true when opened on the page, not with it */
+  autofocusSearch?: boolean
+}>()
 const emit = defineEmits<{ (e: 'navigate'): void }>()
 
 const { t, locale } = useI18n()
@@ -185,14 +189,9 @@ const focusSearch = async () => {
   searchInputRef.value?.focus()
 }
 
-onMounted(focusSearch)
-
-watch(
-  () => dialog.isHistoryOpen,
-  (isOpen) => {
-    if (isOpen) void focusSearch()
-  }
-)
+onMounted(() => {
+  if (props.autofocusSearch) void focusSearch()
+})
 
 const listKey = computed(() =>
   dialogHistory.dialogs

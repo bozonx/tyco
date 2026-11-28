@@ -12,9 +12,27 @@ const AUTO_SCROLL_SPEED = 960
 const DRAG_THRESHOLD = 4
 let cancelActiveDrag: (() => void) | null = null
 
+type SortAxis = 'x' | 'y'
+
 interface ScrollContainer {
   element: HTMLElement
-  startScrollTop: number
+  startScroll: number
+}
+
+const scrollOf = (element: HTMLElement, axis: SortAxis) =>
+  axis === 'x' ? element.scrollLeft : element.scrollTop
+
+function scrollBy(element: HTMLElement, axis: SortAxis, delta: number) {
+  if (axis === 'x') element.scrollLeft += delta
+  else element.scrollTop += delta
+}
+
+/** The extent of an element along the axis, as the sortable math reads it */
+function axisRect(element: HTMLElement, axis: SortAxis): SortableRect {
+  const rect = element.getBoundingClientRect()
+  return axis === 'x'
+    ? { top: rect.left, height: rect.width }
+    : { top: rect.top, height: rect.height }
 }
 
 interface DragSession {
@@ -34,39 +52,55 @@ interface DragSession {
   active: boolean
 }
 
-function findScrollParents(element: HTMLElement): ScrollContainer[] {
+function canScroll(element: HTMLElement, axis: SortAxis) {
+  return axis === 'x'
+    ? element.scrollWidth > element.clientWidth
+    : element.scrollHeight > element.clientHeight
+}
+
+function findScrollParents(
+  element: HTMLElement,
+  axis: SortAxis
+): ScrollContainer[] {
   const result: ScrollContainer[] = []
   let current: HTMLElement | null = element
   while (current) {
-    const { overflowY } = getComputedStyle(current)
+    const style = getComputedStyle(current)
+    const overflow = axis === 'x' ? style.overflowX : style.overflowY
     if (
-      (overflowY === 'auto' || overflowY === 'scroll') &&
-      current.scrollHeight > current.clientHeight
-    ) {
-      result.push({ element: current, startScrollTop: current.scrollTop })
-    }
+      (overflow === 'auto' || overflow === 'scroll') &&
+      canScroll(current, axis)
+    )
+      result.push({ element: current, startScroll: scrollOf(current, axis) })
     current = current.parentElement
   }
   const root = document.scrollingElement as HTMLElement | null
   if (
     root &&
-    root.scrollHeight > root.clientHeight &&
+    canScroll(root, axis) &&
     !result.some(({ element }) => element === root)
   ) {
-    result.push({ element: root, startScrollTop: root.scrollTop })
+    result.push({ element: root, startScroll: scrollOf(root, axis) })
   }
   return result
 }
 
-/** Pointer-driven vertical reordering; swap mode preserves fixed shortcut slots. */
+/**
+ * Pointer-driven reordering, vertical by default; swap mode preserves fixed
+ * shortcut slots
+ */
 export function useSortableList(
   container: Ref<HTMLElement | null>,
   onMove: (from: number, to: number) => void,
   options: {
     mode?: 'sort' | 'swap'
     getItemKeys?: () => readonly unknown[]
+    /** `x` for a row, e.g. tabs */
+    axis?: SortAxis
   } = {}
 ) {
+  const axis = options.axis ?? 'y'
+  const along = (x: number, y: number) => (axis === 'x' ? x : y)
   const draggedIndex = ref<number | null>(null)
   const targetIndex = ref<number | null>(null)
   const offsetY = ref(0)
@@ -85,8 +119,8 @@ export function useSortableList(
     )
   const scrollDelta = (current: DragSession) =>
     current.scrollers.reduce(
-      (sum, { element, startScrollTop }) =>
-        sum + element.scrollTop - startScrollTop,
+      (sum, { element, startScroll }) =>
+        sum + scrollOf(element, axis) - startScroll,
       0
     )
 
@@ -97,9 +131,8 @@ export function useSortableList(
       next.every(
         (item, index) =>
           item === current.items[index] &&
-          Math.abs(
-            item.getBoundingClientRect().height - current.rects[index].height
-          ) <= 4
+          Math.abs(axisRect(item, axis).height - current.rects[index].height) <=
+            4
       )
     )
   }
@@ -122,7 +155,10 @@ export function useSortableList(
       draggedIndex.value = session.from
       document.body.classList.add('is-sorting')
     }
-    offsetY.value = session.clientY - session.startY + scrollDelta(session)
+    offsetY.value =
+      along(session.clientX, session.clientY) -
+      along(session.startX, session.startY) +
+      scrollDelta(session)
     if (options.mode === 'swap') {
       targetIndex.value = session.items.findIndex((item) => {
         const rect = item.getBoundingClientRect()
@@ -162,19 +198,26 @@ export function useSortableList(
               right: window.innerWidth,
             }
           : element.getBoundingClientRect()
-      if (session.clientX < bounds.left || session.clientX > bounds.right)
-        continue
-      const edge = Math.min(AUTO_SCROLL_EDGE, (bounds.bottom - bounds.top) / 2)
+      const [cross, crossStart, crossEnd] =
+        axis === 'x'
+          ? [session.clientY, bounds.top, bounds.bottom]
+          : [session.clientX, bounds.left, bounds.right]
+      if (cross < crossStart || cross > crossEnd) continue
+      const [point, start, end] =
+        axis === 'x'
+          ? [session.clientX, bounds.left, bounds.right]
+          : [session.clientY, bounds.top, bounds.bottom]
+      const edge = Math.min(AUTO_SCROLL_EDGE, (end - start) / 2)
       const direction =
-        session.clientY < bounds.top + edge
-          ? -Math.min(1, (bounds.top + edge - session.clientY) / edge)
-          : session.clientY > bounds.bottom - edge
-            ? Math.min(1, (session.clientY - bounds.bottom + edge) / edge)
+        point < start + edge
+          ? -Math.min(1, (start + edge - point) / edge)
+          : point > end - edge
+            ? Math.min(1, (point - end + edge) / edge)
             : 0
       if (direction !== 0) shouldContinue = true
-      const before = element.scrollTop
-      element.scrollTop += direction * AUTO_SCROLL_SPEED * elapsedSeconds
-      if (element.scrollTop !== before) break
+      const before = scrollOf(element, axis)
+      scrollBy(element, axis, direction * AUTO_SCROLL_SPEED * elapsedSeconds)
+      if (scrollOf(element, axis) !== before) break
     }
     update()
     if (session?.active && shouldContinue)
@@ -306,15 +349,12 @@ export function useSortableList(
       handle,
       savedHandleTitle,
       items: currentItems,
-      rects: currentItems.map((item) => {
-        const rect = item.getBoundingClientRect()
-        return { top: rect.top, height: rect.height }
-      }),
+      rects: currentItems.map((item) => axisRect(item, axis)),
       startY: event.clientY,
       startX: event.clientX,
       clientY: event.clientY,
       clientX: event.clientX,
-      scrollers: findScrollParents(container.value),
+      scrollers: findScrollParents(container.value, axis),
       frame: null,
       lastFrameTime: null,
       active: false,

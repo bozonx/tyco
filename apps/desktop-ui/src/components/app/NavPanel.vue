@@ -22,6 +22,7 @@
         }"
         @pointerdown="preventMouseFocus"
         @click="editorNavigation.toEditor()"
+        @contextmenu.prevent="openTabMenu($event, 'editor')"
       >
         <AppIcon icon="mdi:pencil-outline" size="md" />
         {{ t('nav.editor') }}
@@ -34,6 +35,7 @@
         :class="{ 'is-active': isDialogActive }"
         @pointerdown="preventMouseFocus"
         @click="openDialog"
+        @contextmenu.prevent="openTabMenu($event, 'dialog')"
       >
         <AppIcon
           :icon="
@@ -52,21 +54,28 @@
         :class="{ 'is-active': isBaseChatActive }"
         @pointerdown="preventMouseFocus"
         @click="openChat"
+        @contextmenu.prevent="openTabMenu($event, 'chat')"
       >
         <AppIcon icon="mdi:chat-processing-outline" size="md" />
         {{ t('nav.aiChat') }}
       </button>
       <div v-if="isInDevelopment" class="topbar-divider" aria-hidden="true" />
       <button
-        v-for="profile in profiles"
+        v-for="(profile, index) in profiles"
         :key="profile.id"
         type="button"
-        class="topbar-tab"
+        class="topbar-tab profile-tab"
+        data-sortable-item
         :aria-current="isProfileActive(profile.id) ? 'page' : undefined"
-        :class="{ 'is-active': isProfileActive(profile.id) }"
-        :title="profileSummary.tooltip(profile)"
-        @pointerdown="preventMouseFocus"
+        :class="{
+          'is-active': isProfileActive(profile.id),
+          'is-dragged': draggedIndex === index,
+        }"
+        :style="tabShiftStyle(index)"
+        :title="isSorting ? undefined : profileSummary.tooltip(profile)"
+        @pointerdown="startDrag(index, $event)"
         @click="openProfileChat(profile.id)"
+        @contextmenu.prevent="openTabMenu($event, `ai-profile:${profile.id}`)"
       >
         <span class="truncate max-w-[120px]">{{ profile.name }}</span>
         <span
@@ -108,6 +117,14 @@
         icon="mdi:cog-outline"
       />
     </div>
+    <TabContextMenu
+      v-if="tabMenu"
+      :x="tabMenu.x"
+      :y="tabMenu.y"
+      :label="tabMenu.label"
+      @select="openTabSettings"
+      @close="tabMenu = null"
+    />
   </header>
 </template>
 
@@ -125,6 +142,8 @@ import {
 import { useEditorNavigation } from '../../composables/use-editor-navigation'
 import { useI18n } from '../../composables/use-i18n'
 import { useProfileSummary } from '../../composables/use-profile-summary'
+import { useSortableList } from '../../composables/use-sortable-list'
+import useToast from '../../composables/use-toast'
 import { APP_ROUTES } from '../../lib/navigation/routes'
 import { preventMouseFocus } from '../../lib/ui/focus'
 import { appNavigation } from '../../navigation'
@@ -139,6 +158,7 @@ import AppIcon from '../common/AppIcon.vue'
 import Button from '../common/Button.vue'
 import IconButton from '../common/IconButton.vue'
 import QuietRunChip from './QuietRunChip.vue'
+import TabContextMenu from './TabContextMenu.vue'
 
 const editorNavigation = useEditorNavigation()
 const chatStore = useChatStore()
@@ -159,10 +179,51 @@ const isDialogActive = computed(() =>
 )
 const isInDevelopment = computed(() => desktopStore.userConfig.isInDevelopment)
 const profiles = computed(() =>
-  isInDevelopment.value ? aiProfilesStore.profiles : []
+  isInDevelopment.value ? aiProfilesStore.profileTabs : []
 )
 
 const tabsRef = ref<HTMLElement | null>(null)
+const { toastKey } = useToast()
+
+// profile tabs are dragged straight away; a click without moving opens one
+const { draggedIndex, isSorting, startDrag, itemOffset } = useSortableList(
+  tabsRef,
+  (from, to) =>
+    void aiProfilesStore.moveProfileTab(from, to).then((isSaved) => {
+      if (!isSaved) toastKey('settings.saveFailed', 'error')
+    }),
+  { axis: 'x', getItemKeys: () => profiles.value.map(({ id }) => id) }
+)
+function tabShiftStyle(index: number) {
+  const offset = itemOffset(index)
+  return offset ? { transform: `translateX(${offset}px)` } : undefined
+}
+
+/** The settings each tab opens from its menu */
+const TAB_SETTINGS_LABELS: Record<string, string> = {
+  editor: 'nav.openEditorSettings',
+  dialog: 'nav.openDialogSettings',
+  chat: 'nav.openAskAiSettings',
+}
+const tabMenu = ref<{
+  x: number
+  y: number
+  label: string
+  settingsTab: string
+} | null>(null)
+function openTabMenu(event: MouseEvent, settingsTab: string) {
+  tabMenu.value = {
+    x: event.clientX,
+    y: event.clientY,
+    label: t(TAB_SETTINGS_LABELS[settingsTab] ?? 'nav.openProfileSettings'),
+    settingsTab,
+  }
+}
+function openTabSettings() {
+  if (!tabMenu.value) return
+  menuModalsStore.closeAll()
+  void appNavigation.goToConfig(tabMenu.value.settingsTab)
+}
 /** Which edges of the navigation tabs hide tabs behind them */
 const hasHiddenTabs = reactive({ start: false, end: false })
 
@@ -273,6 +334,14 @@ function openHistory() {
   font-weight: 600;
   line-height: 1rem;
   text-overflow: ellipsis;
+}
+
+.profile-tab.is-dragged {
+  position: relative;
+  z-index: 1;
+  background: var(--app-surface-raised);
+  box-shadow: var(--app-shadow-md);
+  cursor: grabbing;
 }
 
 .topbar-divider {

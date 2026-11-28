@@ -31,9 +31,16 @@ const mocks = vi.hoisted(() => ({
   },
   menuModalsStore: { closeAll: vi.fn() },
   aiProfilesStore: {
-    profiles: [] as { id: string; name: string }[],
+    profiles: [] as { id: string; name: string; memoryMode?: 'auto' }[],
+    // the tabs in their own order; the store orders them
+    get profileTabs() {
+      return this.profiles
+    },
+    projects: [],
+    workspaces: [{ workspaceId: 'work', name: 'Work' }],
     isLoaded: true,
     loadAll: vi.fn(),
+    moveProfileTab: vi.fn(async () => true),
   },
 }))
 
@@ -43,9 +50,11 @@ vi.mock('../../composables/use-editor-navigation', () => ({
   useEditorNavigation: () => mocks.editorNavigation,
 }))
 
-vi.mock('../../composables/use-i18n', () => ({
-  useI18n: () => ({ t: (key: string) => key }),
-}))
+vi.mock('../../composables/use-i18n', async () => {
+  const { ref } = await import('vue')
+  const locale = ref('en-US')
+  return { useI18n: () => ({ t: (key: string) => key, locale }) }
+})
 
 vi.mock('../../navigation', () => ({ appNavigation: mocks.appNavigation }))
 
@@ -92,7 +101,7 @@ describe('NavPanel.vue', () => {
     desktop.setUserConfig({ isInDevelopment: false })
     mocks.aiProfilesStore.profiles = [{ id: 'writer', name: 'Writer' }]
     const wrapper = shallowMount(NavPanel)
-    expect(wrapper.find('.profiles-tabs-container').exists()).toBe(false)
+    expect(wrapper.find('.profile-tab').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('nav.aiChat')
     expect(wrapper.find('[label="nav.history"]').exists()).toBe(true)
   })
@@ -139,10 +148,7 @@ describe('NavPanel.vue', () => {
     const wrapper = shallowMount(NavPanel)
 
     expect(wrapper.find('.topbar-divider').exists()).toBe(true)
-    const container = wrapper.find('.profiles-tabs-container')
-    expect(container.exists()).toBe(true)
-
-    const tabs = container.findAll('button')
+    const tabs = wrapper.findAll('.profile-tab')
     expect(tabs.length).toBe(2)
     expect(tabs[0].text()).toContain('Writer')
     expect(tabs[1].text()).toContain('Coder')
@@ -173,7 +179,7 @@ describe('NavPanel.vue', () => {
     mocks.aiProfilesStore.profiles = [{ id: 'writer', name: 'Writer' }]
     const wrapper = shallowMount(NavPanel)
 
-    const profileTab = wrapper.find('.profiles-tabs-container button')
+    const profileTab = wrapper.find('.profile-tab')
     await profileTab.trigger('click')
 
     expect(mocks.menuModalsStore.closeAll).toHaveBeenCalled()
@@ -197,11 +203,41 @@ describe('NavPanel.vue', () => {
     mocks.aiProfilesStore.profiles = [{ id: 'writer', name: 'Writer' }]
     const wrapper = shallowMount(NavPanel)
 
-    const container = wrapper.find('.profiles-tabs-container')
+    const container = wrapper.find('.topbar-nav')
     const element = container.element as HTMLElement
     element.scrollLeft = 0
 
     await container.trigger('wheel', { deltaY: 50, deltaX: 0 })
     expect(element.scrollLeft).toBe(50)
   })
+
+  it('names the attached workspace of a profile on its tab', () => {
+    mocks.aiProfilesStore.profiles = [
+      { id: 'writer', name: 'Writer' },
+      { id: 'work:coder', name: 'Coder' },
+    ]
+    const wrapper = shallowMount(NavPanel)
+
+    const tabs = wrapper.findAll('.profile-tab')
+    expect(tabs[0].find('.workspace-badge').exists()).toBe(false)
+    expect(tabs[1].find('.workspace-badge').text()).toBe('Work')
+  })
+
+  it.each([
+    ['.profile-tab', 'nav.openProfileSettings', 'ai-profile:writer'],
+    ['.topbar-tab', 'nav.openEditorSettings', 'editor'],
+  ])(
+    'opens the settings of a tab from its menu',
+    async (selector, label, settingsTab) => {
+      mocks.aiProfilesStore.profiles = [{ id: 'writer', name: 'Writer' }]
+      const wrapper = shallowMount(NavPanel)
+
+      await wrapper.find(selector).trigger('contextmenu')
+      const menu = wrapper.findComponent({ name: 'TabContextMenu' })
+      expect(menu.props('label')).toBe(label)
+      menu.vm.$emit('select')
+
+      expect(mocks.appNavigation.goToConfig).toHaveBeenCalledWith(settingsTab)
+    }
+  )
 })

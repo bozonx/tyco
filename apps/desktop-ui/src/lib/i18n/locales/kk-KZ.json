@@ -691,7 +691,11 @@
     "dialog": "Диалог",
     "profileWorkspace": "Кеңістік: {name}",
     "profileAbilities": "Қолжетімді: {list}",
-    "profileMemory": "Жад: {mode}"
+    "profileMemory": "Жад: {mode}",
+    "openProfileSettings": "Профиль баптауларын ашу",
+    "openAskAiSettings": "«ЖИ-ден сұрау» баптауларын ашу",
+    "openDialogSettings": "Диалог баптауларын ашу",
+    "openEditorSettings": "Редактор баптауларын ашу"
   },
   "selection": {
     "cancelled": "Бас тартылды",

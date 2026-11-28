@@ -691,7 +691,11 @@
     "dialog": "Діалог",
     "profileWorkspace": "Простір: {name}",
     "profileAbilities": "Доступно: {list}",
-    "profileMemory": "Пам’ять: {mode}"
+    "profileMemory": "Пам’ять: {mode}",
+    "openProfileSettings": "Відкрити налаштування профілю",
+    "openAskAiSettings": "Відкрити налаштування «Запитати ШІ»",
+    "openDialogSettings": "Відкрити налаштування діалогу",
+    "openEditorSettings": "Відкрити налаштування редактора"
   },
   "selection": {
     "cancelled": "Скасовано",

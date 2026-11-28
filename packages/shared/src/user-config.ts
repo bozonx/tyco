@@ -312,6 +312,11 @@ export interface UserConfig {
 /** The workspaces this device has attached besides the main one */
 export interface AiWorkspacesConfig {
   attached: AttachedWorkspaceConfig[]
+  /**
+   * The profile references in the order of their tabs on this device; tabs it
+   * does not name come last
+   */
+  profileTabOrder?: string[]
 }
 
 export interface AttachedWorkspaceConfig {

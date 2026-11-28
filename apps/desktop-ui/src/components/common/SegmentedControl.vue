@@ -1,5 +1,6 @@
 <template>
   <div
+    ref="groupRef"
     v-bind="groupAttrs()"
     class="segmented-control"
     :class="{ 'hide-labels': hideLabelsOnSmallScreens }"
@@ -8,12 +9,18 @@
     :aria-label="label"
   >
     <label
-      v-for="option in options"
+      v-for="(option, index) in options"
       :key="option.id"
       class="segmented-option"
-      :class="{ active: option.id === props.modelValue }"
-      :title="option.title ?? option.name"
-      @pointerdown="preventMouseFocus"
+      :class="{
+        active: option.id === props.modelValue,
+        'is-dragged':
+          isSortable(index) && draggedIndex === index - (sortableFrom ?? 0),
+      }"
+      :style="shiftStyle(index)"
+      :title="isSorting ? undefined : (option.title ?? option.name)"
+      :data-sortable-item="isSortable(index) ? '' : undefined"
+      @pointerdown="onPointerDown(index, $event)"
     >
       <input
         class="sr-only"
@@ -33,9 +40,10 @@
 </template>
 
 <script setup lang="ts" generic="T extends string | number">
-import { useId } from 'vue'
+import { ref, useId } from 'vue'
 
 import { useFieldControl } from '../../composables/use-field-control'
+import { useSortableList } from '../../composables/use-sortable-list'
 import type { ControlOption } from '../../lib/ui/control-option'
 import type { ControlSize } from '../../lib/ui/control-types'
 import { preventMouseFocus } from '../../lib/ui/focus'
@@ -48,13 +56,43 @@ const props = defineProps<{
   options: ControlOption<T>[]
   size?: ControlSize
   hideLabelsOnSmallScreens?: boolean
+  /**
+   * The options from this index on can be dragged into another order; the ones
+   * before it stay where they are
+   */
+  sortableFrom?: number
 }>()
 const controlAttrs = useFieldControl({
   register: false,
   getLabel: () => props.label,
 })
 
-const emit = defineEmits<{ (e: 'update:modelValue', value: T): void }>()
+const emit = defineEmits<{
+  (e: 'update:modelValue', value: T): void
+  /** Indexes among the sortable options */
+  (e: 'move', from: number, to: number): void
+}>()
+
+const groupRef = ref<HTMLElement | null>(null)
+const isSortable = (index: number) =>
+  props.sortableFrom !== undefined && index >= props.sortableFrom
+const { draggedIndex, isSorting, startDrag, itemOffset } = useSortableList(
+  groupRef,
+  (from, to) => emit('move', from, to),
+  { axis: 'x', getItemKeys: () => props.options.map(({ id }) => id) }
+)
+
+function onPointerDown(index: number, event: PointerEvent) {
+  if (isSortable(index) && !controlAttrs().disabled)
+    startDrag(index - props.sortableFrom!, event)
+  else preventMouseFocus(event)
+}
+
+function shiftStyle(index: number) {
+  if (!isSortable(index)) return undefined
+  const offset = itemOffset(index - props.sortableFrom!)
+  return offset ? { transform: `translateX(${offset}px)` } : undefined
+}
 
 function groupAttrs() {
   const { disabled, required, ...attrs } = controlAttrs()
@@ -106,6 +144,12 @@ const name = useId()
     color var(--transition-fast),
     background-color var(--transition-fast),
     box-shadow var(--transition-fast);
+}
+
+.segmented-option.is-dragged {
+  z-index: 1;
+  box-shadow: var(--app-shadow-md);
+  cursor: grabbing;
 }
 
 .segmented-option:has(:disabled) {

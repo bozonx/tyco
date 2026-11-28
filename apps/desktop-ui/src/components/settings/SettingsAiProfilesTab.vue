@@ -7,7 +7,9 @@
         :model-value="activeWorkspace.workspaceId"
         :options="workspaceOptions"
         data-testid="workspace-switcher"
+        :sortable-from="1"
         @update:model-value="selectWorkspace"
+        @move="moveWorkspace"
       />
       <SettingsWorkspaceAttach @attached="selectWorkspace" />
     </div>
@@ -296,7 +298,7 @@ import type { AiProject, WorkspaceInfo } from '@tyco/shared'
 
 const { t } = useI18n()
 const { navigate } = useSettingsContext()
-const { toastError } = useToast()
+const { toastError, toastKey } = useToast()
 const aiProfilesStore = useAiProfilesStore()
 
 const profiles = computed(() => aiProfilesStore.profiles)
@@ -331,6 +333,11 @@ const workspaceOptions = computed(() =>
     icon: workspace.status === 'connected' ? undefined : 'mdi:alert-outline',
   }))
 )
+/** Drags an attached workspace; the main one stays first */
+async function moveWorkspace(from: number, to: number) {
+  if (!(await aiProfilesStore.moveAttachedWorkspace(from, to)))
+    toastKey('settings.saveFailed', 'error')
+}
 function selectWorkspace(workspaceId: string) {
   lastWorkspaceId.value = workspaceId
 }

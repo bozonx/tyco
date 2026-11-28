@@ -691,7 +691,11 @@
     "dialog": "대화",
     "profileWorkspace": "작업 공간: {name}",
     "profileAbilities": "사용 가능: {list}",
-    "profileMemory": "메모리: {mode}"
+    "profileMemory": "메모리: {mode}",
+    "openProfileSettings": "프로필 설정 열기",
+    "openAskAiSettings": "\"AI에게 질문\" 설정 열기",
+    "openDialogSettings": "대화 설정 열기",
+    "openEditorSettings": "편집기 설정 열기"
   },
   "selection": {
     "cancelled": "취소됨",

@@ -691,7 +691,11 @@
     "dialog": "Dialog",
     "profileWorkspace": "Arbeitsbereich: {name}",
     "profileAbilities": "Verfügbar: {list}",
-    "profileMemory": "Gedächtnis: {mode}"
+    "profileMemory": "Gedächtnis: {mode}",
+    "openProfileSettings": "Profileinstellungen öffnen",
+    "openAskAiSettings": "Einstellungen von „KI fragen“ öffnen",
+    "openDialogSettings": "Dialogeinstellungen öffnen",
+    "openEditorSettings": "Editor-Einstellungen öffnen"
   },
   "selection": {
     "cancelled": "Abgebrochen",
