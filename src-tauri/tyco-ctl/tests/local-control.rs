@@ -13,8 +13,8 @@ fn server_fixture() {
         Request::Status => Response::json(&serde_json::json!({"apiVersion":API_VERSION})),
         Request::Run { request } if request.quiet && request.target == "busy" =>
             Response::coded_error(ErrorCode::Busy, "Quiet slot occupied"),
-        Request::Run { request } if request.quiet && request.target == "ask" =>
-            Response::coded_error(ErrorCode::ConfirmationRequired, "Confirmation required"),
+        Request::Run { request } if request.quiet && request.target == "denied" =>
+            Response::coded_error(ErrorCode::AccessDenied, "Quiet runs not allowed"),
         Request::Run { request } => Response::json(&serde_json::json!({"id":"test-job","commandId":request.target,"state":"succeeded","output":request.text})),
         Request::JobStatus { .. } => Response::json(&serde_json::json!({"id":"test-job","commandId":"test","state":"failed","error":"Test failure","code":"ExecutionFailed"})),
         _ => Response::coded_error(ErrorCode::AccessDenied, "Test denial"),
@@ -148,7 +148,7 @@ fn cli_round_trip_and_failures() {
     assert_eq!(error["code"], "ExecutionFailed");
     for (args, code) in [
         (["run", "busy", "--quiet", "--wait"], 8),
-        (["run", "ask", "--quiet", "--wait"], 3),
+        (["run", "denied", "--quiet", "--wait"], 3),
         (["run", "test", "--quiet", "--selection"], 2),
     ] {
         assert_eq!(

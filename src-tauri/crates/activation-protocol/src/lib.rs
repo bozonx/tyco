@@ -125,8 +125,6 @@ pub enum Request {
 /// and D-Bus error names (`org.tyco.Error.<code>`) depend on them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ErrorCode {
-    /// A tool cannot run until the user confirms its access.
-    ConfirmationRequired,
     /// The operation needs access to the interactive desktop.
     QuietRunUnsupported,
     /// A request or its input the API cannot take.
@@ -157,9 +155,8 @@ pub enum ErrorCode {
 }
 
 impl ErrorCode {
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 19] = [
         Self::QuietRunUnsupported,
-        Self::ConfirmationRequired,
         Self::InvalidInput,
         Self::InvalidRequest,
         Self::InputRequired,
@@ -182,7 +179,6 @@ impl ErrorCode {
 
     pub fn as_str(self) -> &'static str {
         match self {
-            Self::ConfirmationRequired => "ConfirmationRequired",
             Self::QuietRunUnsupported => "QuietRunUnsupported",
             Self::InvalidInput => "InvalidInput",
             Self::InvalidRequest => "InvalidRequest",
@@ -218,7 +214,7 @@ impl ErrorCode {
             | Self::InvalidRequest
             | Self::InputRequired
             | Self::AmbiguousName => 2,
-            Self::AccessDenied | Self::ConfirmationRequired => 3,
+            Self::AccessDenied => 3,
             Self::Busy => 8,
             Self::NotReady => 9,
             Self::NotFound | Self::Unavailable | Self::Disabled => 4,

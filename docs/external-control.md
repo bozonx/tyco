@@ -334,17 +334,16 @@ does not interrupt a quiet run. A second quiet run returns `Busy` with exit
 status 8 and stays out of the UI. There is no queue.
 
 Pass required input explicitly. `--selection` and `--replace` are incompatible
-with `--quiet` (`InvalidInput`). Missing input gives `InputRequired`. An
-AI command tool set to **Ask** in the command settings prompts for approval
-during a visible run. A quiet run returns `ConfirmationRequired` before
-execution if its tool whitelist contains **Ask**. A confirmation requested
-during quiet execution also fails the job with that code.
+with `--quiet` (`InvalidInput`). Missing input gives `InputRequired`. An AI
+command never asks for confirmation: every tool on its list runs with full
+access, in a quiet run as in a visible one.
 
 Commands that insert text, write to the clipboard, or open a chat return
 `QuietRunUnsupported` (exit status 2). The same check covers nested commands.
 Plugin operations must opt in, and plugins with editor or browser access are
-excluded. Quiet AI commands can use compatible library commands, built-in
-web tools, and the date/time tool when that development tool is available.
+excluded. Quiet AI commands can use compatible library commands, the built-in
+web and system tools, and the date/time tool when that development tool is
+available.
 Profile memory and project file tools require a profile context. Command
 settings explain when a configured operation or tool prevents quiet runs.
 `tyco-ctl commands describe` reports eligibility in `canRunQuietly` and

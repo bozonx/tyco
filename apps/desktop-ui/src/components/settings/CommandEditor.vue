@@ -340,7 +340,6 @@ const quietRunIssue = computed(() => {
     if (command.operationId !== 'core.aiTask') continue
     for (const ref of aiCommandOperationConfigOf(command.operationConfig)
       .tools) {
-      if (ref.policy === 'ask') return 'commands.quietConfirmationRequired'
       if (
         !isQuietTool({ kind: ref.sourceKind, id: ref.sourceId }, ref.toolName)
       )

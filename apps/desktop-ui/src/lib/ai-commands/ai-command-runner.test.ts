@@ -148,7 +148,7 @@ it('does not answer with the status of a command that returned no text', async (
   ).toBe('')
 })
 it.each([true, false])(
-  'handles a tool approval request (quiet: %s)',
+  'denies a tool approval request without asking (quiet: %s)',
   async (isQuiet) => {
     let didRequest = false
     const stream = vi.fn(async function* (): AsyncGenerator<LlmStreamEvent> {
@@ -194,29 +194,16 @@ it.each([true, false])(
         ],
       }
     })
-    const requestApproval = vi.fn(async () => 'allow-once' as const)
     const run = createAiCommandRunner({
       stream,
       instructions: () => '',
       defaultMaxSteps: () => 2,
-      requestApproval,
     })
     const result = run({ prompt: 'Look up the time', tools: [] }, '', [], {
       signal: new AbortController().signal,
       isQuiet,
     })
-    if (isQuiet) {
-      await expect(result).rejects.toMatchObject({
-        code: 'ConfirmationRequired',
-      })
-      expect(requestApproval).not.toHaveBeenCalled()
-    } else {
-      await expect(result).resolves.toBe('Finished')
-      expect(requestApproval).toHaveBeenCalledWith(
-        expect.objectContaining({ approvalId: 'approval' }),
-        expect.any(AbortSignal)
-      )
-    }
+    await expect(result).resolves.toBe('Finished')
   }
 )
 

@@ -143,8 +143,10 @@ over IPC):
 - `profile`: the profile's settings as above; `ask` reaches the user in the
   chat window.
 - `aiCommand`: its whitelist `AiCommandOperationConfig.tools: ToolRef[]`, all
-  `allow`, since an AI command often runs with no window to ask in. No files or
-  memory. An AI command never runs itself or a command that led to it, and
+  `allow`, in a visible run and a quiet one alike: an AI command runs on its
+  own, and the whitelist is the user's grant. There is no per-tool `ask` and
+  nothing to confirm; the runner's policy cannot ask (`canAsk: false`), so a
+  call the whitelist does not grant is denied. No files or memory. An AI command never runs itself or a command that led to it, and
   nests at most `AI_COMMAND_MAX_DEPTH` deep. Called from a profile chat it runs
   in its own context; the chat asks about the call by its risk.
 

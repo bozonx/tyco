@@ -67,21 +67,27 @@ commands you select.
 - No tool changes settings, permissions, the list of tools, profiles, projects
   or commands. Nothing an assistant reads — a web page, a file, a tool's output
   — can raise its permissions.
-- No "never ask" mode.
+- No "never ask" mode for a profile. An AI command is the one place where
+  nothing asks: its list is that choice, made by you (see below).
 
 ## Where tools are available
 
 | Where          | Tools                                                              | Asks?                                                 |
 | -------------- | ------------------------------------------------------------------ | ----------------------------------------------------- |
 | Ask AI         | the web (switch in Settings → Ask AI), your attachments            | asks about new destinations after reading attachments |
-| AI command     | only what you put on its list: commands, web, system, plugin tools | the whitelist grants by default                       |
+| AI command     | only what you put on its list: commands, web, system, plugin tools | never: everything on its list runs with full access   |
 | A profile chat | as set in the profile                                              | by each tool's setting                                |
 
 "Ask AI" is meant for quick answers and checking facts: pick a fast model for
-it. It never sees your files, memory or commands. An AI command often runs with
-no window to ask in. Its whitelist grants access by default, and it has no
-files or memory. A [quiet external run](external-control.md#quiet-runs-and-scheduling)
-fails if it needs tool confirmation.
+it. It never sees your files, memory or commands.
+
+An AI command runs on its own, often with no window and nobody to ask. Its list
+of tools is your decision: every tool you add runs with full access and never
+asks for confirmation, whether the command runs with a window or as a
+[quiet external run](external-control.md#quiet-runs-and-scheduling). The text
+the command works on — a selection from a web page or an email — can steer the
+model, so add only tools you trust with that text. An AI command has no files
+or memory.
 
 ## When an assistant asks
 

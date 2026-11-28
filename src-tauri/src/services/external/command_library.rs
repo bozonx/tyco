@@ -458,8 +458,9 @@ pub fn is_quiet_run_allowed(command: &Value) -> bool {
     command.get("isQuietRunAllowed").and_then(Value::as_bool) == Some(true)
 }
 
-/// AI command whitelists normally grant tools directly. An explicit ask
-/// anywhere in the reachable command chain requires a visible run.
+/// Why the command cannot run quietly: an operation or a whitelisted tool
+/// anywhere in its reachable command chain needs the interactive desktop. The
+/// whitelist grants its tools, so nothing in an AI command asks.
 pub fn quiet_run_error(
     config: &Value,
     command_id: &str,
@@ -501,16 +502,13 @@ pub fn quiet_run_error(
             .into_iter()
             .flatten()
         {
-            if tool["policy"] == "ask" {
-                return Some(ErrorCode::ConfirmationRequired);
-            }
             match tool["sourceKind"].as_str() {
                 Some("commands") => {
                     if let Some(id) = tool["toolName"].as_str() {
                         pending.push(id.to_owned());
                     }
                 }
-                Some("core") if tool["sourceId"] == "web" => {}
+                Some("core") if tool["sourceId"] == "web" || tool["sourceId"] == "system" => {}
                 Some("core")
                     if tool["sourceId"] == "debug" && tool["toolName"] == "get_current_time" => {}
                 _ => return Some(ErrorCode::QuietRunUnsupported),

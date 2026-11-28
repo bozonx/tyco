@@ -513,12 +513,10 @@ fn validate_quiet_run(
         )));
     };
     if let Some(code) = command_library::quiet_run_error(config, id, Some(catalog)) {
-        let message = if code == ErrorCode::ConfirmationRequired {
-            "A tool in this command requires confirmation"
-        } else {
-            "An operation or tool in this command does not support quiet runs"
-        };
-        return Err(Box::new(Response::coded_error(code, message)));
+        return Err(Box::new(Response::coded_error(
+            code,
+            "An operation or tool in this command does not support quiet runs",
+        )));
     }
     Ok(())
 }

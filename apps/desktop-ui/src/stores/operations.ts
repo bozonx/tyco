@@ -1,5 +1,4 @@
 import { defineStore } from 'pinia'
-import { onScopeDispose } from 'vue'
 
 import {
   APP_CONFIG,
@@ -24,7 +23,6 @@ import {
   createDebugChatToolProvider,
   isDebugChatToolsEnabled,
 } from '../lib/chat-tools/debug-chat-tools'
-import { createChatToolApprovals } from '../lib/chat-tools/chat-tool-approvals'
 import { createDesktopWebToolProvider } from '../lib/chat-tools/desktop-chat-tools'
 import { invokeDesktop } from '../lib/desktop/invoke'
 import { clientLogger } from '../lib/logger'
@@ -199,8 +197,6 @@ export const useOperationsStore = defineStore('tools', () => {
   const debugTools = isDebugChatToolsEnabled()
     ? [createDebugChatToolProvider()]
     : []
-  const toolApprovals = createChatToolApprovals()
-  onScopeDispose(toolApprovals.cancelAll)
   const webTools = createDesktopWebToolProvider({
     invoke: invokeDesktop,
     warn: (message) => clientLogger.warn(message, 'tools'),
@@ -248,7 +244,6 @@ export const useOperationsStore = defineStore('tools', () => {
     variables: () => environment().variables,
     toolProviders: () => [webTools, systemTools, pluginTools, ...debugTools],
     toolCatalog: () => desktopStore.userConfig?.tools,
-    requestApproval: toolApprovals.request,
   })
 
   const registry = createOperationRegistry([
@@ -273,11 +268,5 @@ export const useOperationsStore = defineStore('tools', () => {
     ...coreOperations,
     aiCommandOperation,
   ])
-  return {
-    ...registry,
-    environment,
-    provideAskInChat,
-    pendingToolApprovals: toolApprovals.pending,
-    answerToolApproval: toolApprovals.answer,
-  }
+  return { ...registry, environment, provideAskInChat }
 })

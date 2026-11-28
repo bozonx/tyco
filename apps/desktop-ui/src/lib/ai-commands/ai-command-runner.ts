@@ -7,7 +7,6 @@ import type {
 import {
   runChatToolLoop,
   type ChatToolLoopState,
-  type ChatToolLoopDependencies,
 } from '../chat-tools/chat-tool-loop'
 import { createChatToolPolicy } from '../chat-tools/chat-tool-policy'
 import {
@@ -54,7 +53,6 @@ export interface AiCommandRunnerDependencies {
   instructions: () => string | Promise<string>
   /** The call limit of a command without its own, see `llm.maxToolSteps` */
   defaultMaxSteps: () => number
-  requestApproval?: ChatToolLoopDependencies['requestApproval']
 }
 
 export interface AiCommandRunOptions {
@@ -110,13 +108,9 @@ function answerText(state: ChatToolLoopState): string {
     .join('')
 }
 
+/** A command the agent ran in a quiet run needs the desktop */
 export class QuietRunToolError extends Error {
-  constructor(
-    readonly code: 'ConfirmationRequired' | 'QuietRunUnsupported',
-    message: string
-  ) {
-    super(message)
-  }
+  readonly code = 'QuietRunUnsupported'
 }
 
 /**
@@ -136,20 +130,17 @@ export function createAiCommandRunner(deps: AiCommandRunnerDependencies) {
     options: AiCommandRunOptions
   ): Promise<string> => {
     const maxSteps = deps.defaultMaxSteps()
-    const confirmationAbort = options.isQuiet
-      ? new AbortController()
-      : undefined
-    const signal = confirmationAbort
-      ? AbortSignal.any([options.signal, confirmationAbort.signal])
+    const quietAbort = options.isQuiet ? new AbortController() : undefined
+    const signal = quietAbort
+      ? AbortSignal.any([options.signal, quietAbort.signal])
       : options.signal
-    const failQuietRun = (code: QuietRunToolError['code'], message: string) => {
-      const error = new QuietRunToolError(code, message)
-      confirmationAbort?.abort(error)
+    const failQuietRun = (message: string) => {
+      const error = new QuietRunToolError(message)
+      quietAbort?.abort(error)
       return error
     }
-    const checkConfirmation = () => {
-      if (confirmationAbort?.signal.aborted)
-        confirmationAbort.signal.throwIfAborted()
+    const checkQuietRun = () => {
+      if (quietAbort?.signal.aborted) quietAbort.signal.throwIfAborted()
     }
     let callsUsed = 0
     /** What the last command that ran returned */
@@ -178,15 +169,8 @@ export function createAiCommandRunner(deps: AiCommandRunnerDependencies) {
             isRecord(input) ? input : {},
             signal
           )
-          if (
-            options.isQuiet &&
-            (outcome.code === 'ConfirmationRequired' ||
-              outcome.code === 'QuietRunUnsupported')
-          )
-            throw failQuietRun(
-              outcome.code,
-              outcome.message ?? 'A tool cannot run quietly'
-            )
+          if (options.isQuiet && outcome.code === 'QuietRunUnsupported')
+            throw failQuietRun(outcome.message ?? 'A tool cannot run quietly')
           const result = toolResultForModel(outcome)
           // only a text the command returned may stand for the answer, never
           // a status such as `Done` or an i18n key
@@ -211,11 +195,9 @@ export function createAiCommandRunner(deps: AiCommandRunnerDependencies) {
         }),
     })
 
-    // Whitelisted tools usually run directly. Quiet jobs surface any request
-    // for confirmation as a terminal error.
-    const policy = createChatToolPolicy({
-      canAsk: options.isQuiet === true || Boolean(deps.requestApproval),
-    })
+    // the whitelist grants every tool on it: an AI command never asks, in a
+    // visible run as in a quiet one
+    const policy = createChatToolPolicy({ canAsk: false })
     const scope: ToolScope = {
       kind: 'aiCommand',
       isQuiet: options.isQuiet,
@@ -251,14 +233,8 @@ export function createAiCommandRunner(deps: AiCommandRunnerDependencies) {
       {
         stream: (prompt, streamOptions) =>
           deps.stream('aiTask', prompt, streamOptions),
-        requestApproval: async (approval, signal) => {
-          if (options.isQuiet)
-            throw failQuietRun(
-              'ConfirmationRequired',
-              'A tool in this command requires confirmation'
-            )
-          return (await deps.requestApproval?.(approval, signal)) ?? 'deny'
-        },
+        // nothing asks: a call the whitelist does not grant is denied
+        requestApproval: () => Promise.resolve('deny'),
         policy,
       },
       {
@@ -287,10 +263,10 @@ export function createAiCommandRunner(deps: AiCommandRunnerDependencies) {
         },
       }
     ).catch((error: unknown) => {
-      checkConfirmation()
+      checkQuietRun()
       throw error
     })
-    checkConfirmation()
+    checkQuietRun()
     const final = cleanLlmOutput(answerText(state), text)
     // commands ran but the model said nothing after them: their output is the answer
     return final.trim() ? final : lastResult

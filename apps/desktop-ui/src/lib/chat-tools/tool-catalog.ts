@@ -439,7 +439,7 @@ export type ToolScope =
       settings: ProfileToolSettings | undefined
       catalog: ToolCatalogSettings | undefined
     }
-  /** An AI command: its whitelist and any explicit tool policies */
+  /** An AI command: its whitelist, every tool on it runs without asking */
   | {
       kind: 'aiCommand'
       commandId: string
@@ -477,13 +477,6 @@ export function toolStateIn(scope: ToolScope, tool: CatalogTool): ToolState {
     case 'aiCommand':
       if (!isToolAvailable(scope.catalog, tool)) return 'off'
       if (scope.isQuiet && !isQuietTool(tool.source, tool.name)) return 'off'
-      if (
-        scope.tools.some(
-          (ref) =>
-            ref.policy === 'ask' && whitelistHas([ref], tool.source, tool.name)
-        )
-      )
-        return 'ask'
       return whitelistHas(scope.tools, tool.source, tool.name) ? 'allow' : 'off'
   }
 }

@@ -61,12 +61,6 @@
               {{ t(TOOL_RISK_LABEL_KEYS[item.risk]) }}
             </Badge>
           </div>
-          <FieldSelect
-            :model-value="toolPolicy(item.ref)"
-            :title="item.label"
-            :options="toolPolicyOptions"
-            @update:model-value="setToolPolicy(item.ref, $event)"
-          />
           <IconButton
             size="sm"
             variant="ghost"
@@ -128,7 +122,6 @@
         })
       "
       :confirm-text="t('common.delete')"
-      danger
       @confirm="confirmRemoveTool"
       @cancel="toolToRemove = null"
     />
@@ -170,7 +163,6 @@ import Button from '../common/Button.vue'
 import ConfirmModal from '../common/ConfirmModal.vue'
 import FieldPromptTextArea from '../common/FieldPromptTextArea.vue'
 import FieldRow from '../common/FieldRow.vue'
-import FieldSelect from '../common/FieldSelect.vue'
 import IconButton from '../common/IconButton.vue'
 import AiCommandAddToolModal, {
   type ToolCandidate,
@@ -325,29 +317,6 @@ const unavailable = computed(() =>
   )
 )
 
-const toolPolicyOptions = computed(() => [
-  { id: 'allow', name: t('settings.accessAllow') },
-  { id: 'ask', name: t('settings.accessAsk') },
-])
-
-const toolPolicy = (ref: ToolRef) =>
-  config.value.tools.some(
-    (item) =>
-      item.policy === 'ask' &&
-      whitelistHas(
-        [item],
-        { kind: ref.sourceKind, id: ref.sourceId },
-        ref.toolName ?? ''
-      )
-  )
-    ? 'ask'
-    : 'allow'
-
-function setToolPolicy(ref: ToolRef, value: string | number | undefined) {
-  if (value !== 'ask' && value !== 'allow') return
-  toggleTool({ ...ref, ...(value === 'ask' && { policy: 'ask' }) }, true)
-}
-
 function toggleTool(ref: ToolRef, isAllowed: boolean) {
   // a whole source on the list is split into its tools to take one off
   const expanded = config.value.tools.flatMap((item) =>
@@ -360,10 +329,7 @@ function toggleTool(ref: ToolRef, isAllowed: boolean) {
               candidate.ref.sourceKind === ref.sourceKind &&
               candidate.ref.sourceId === ref.sourceId
           )
-          .map((candidate) => ({
-            ...candidate.ref,
-            ...(item.policy && { policy: item.policy }),
-          }))
+          .map((candidate) => candidate.ref)
       : [item]
   )
   const others = expanded.filter((item) => !isSameToolRef(item, ref))

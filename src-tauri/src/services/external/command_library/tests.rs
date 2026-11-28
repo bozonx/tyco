@@ -487,7 +487,7 @@ fn legacy_translate_commands_are_not_callable() {
 }
 
 #[test]
-fn quiet_runs_refuse_confirmation_in_reachable_command_whitelists() {
+fn quiet_runs_check_reachable_command_whitelists() {
     let mut config = json!({
         "commands": [
             {"id": "parent", "operationId": "core.aiTask", "operationConfig": {"tools": [
@@ -495,7 +495,8 @@ fn quiet_runs_refuse_confirmation_in_reachable_command_whitelists() {
             ]}},
             {"id": "child", "operationId": "core.aiTask", "operationConfig": {"tools": [
                 {"sourceKind": "commands", "sourceId": "commands", "toolName": "parent"},
-                {"sourceKind": "core", "sourceId": "web", "policy": "ask"}
+                {"sourceKind": "core", "sourceId": "web"},
+                {"sourceKind": "core", "sourceId": "system"}
             ]}}
         ]
     });
@@ -504,11 +505,6 @@ fn quiet_runs_refuse_confirmation_in_reachable_command_whitelists() {
     ai.id = "core.aiTask".into();
     catalog.insert(ai.id.clone(), ai);
     use tyco_activation_protocol::ErrorCode;
-    assert_eq!(
-        quiet_run_error(&config, "parent", Some(&catalog)),
-        Some(ErrorCode::ConfirmationRequired)
-    );
-    config["commands"][1]["operationConfig"]["tools"][1]["policy"] = json!("allow");
     assert_eq!(quiet_run_error(&config, "parent", Some(&catalog)), None);
     config["commands"][1]["operationId"] = json!("core.copy");
     assert_eq!(
