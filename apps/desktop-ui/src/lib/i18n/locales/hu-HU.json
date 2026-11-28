@@ -207,7 +207,7 @@
     },
     "commands": {
       "group": "Parancsok",
-      "groupHint": "A modell futtathatja a parancsaidat. Csak az MI-nek szóló leírással rendelkező parancsok érhetők el. A „Kérdezzen” beállításnál minden futtatás a megerősítésedre vár.",
+      "groupHint": "A modell eszközként futtathatja a parancsaidat. Látja a parancs nevét és az MI-nek szóló leírását, és akkor választja, ha illik a feladathoz. A leírás nélküli vagy más rendszerre készült parancsokat nem kínálja fel. Parancsokat és leírásokat a Beállítások → Parancsok helyen adhatsz hozzá. Az „Összes parancs” a később hozzáadottakat is tartalmazza, a „Kiválasztottak” csak a bejelölteket. A „Kérdezés” mellett minden futtatás a megerősítésedre vár.",
       "needsDescription": "Leírás szükséges az AI számára a parancs beállításaiban",
       "noCommands": "Még nincsenek egyéni parancsok konfigurálva.",
       "noCommandsHint": "Először hozzon létre parancsokat a Beállítások → Parancsok menüben.",
@@ -217,8 +217,7 @@
       "pickMode": "Mely parancsok",
       "pickAll": "Minden parancs",
       "pickSome": "Kiválasztottak",
-      "pickAllHint": "Minden MI-leírással rendelkező parancs elérhető, az újak is.",
-      "pickSomeHint": "Csak a bejelölt parancsok érhetők el. Egy új parancs addig nem kerül be, amíg be nem jelölöd."
+      "openSettings": "Parancsok beállítása"
     },
     "replyBlocks": { "toolLabel": "Válaszblokkok" }
   },

@@ -207,7 +207,7 @@
     },
     "commands": {
       "group": "Polecenia",
-      "groupHint": "Model może uruchamiać Twoje polecenia. Dostępne są tylko polecenia z opisem dla AI. „Pytaj” sprawia, że każde uruchomienie czeka na Twoje potwierdzenie.",
+      "groupHint": "Model może uruchamiać Twoje polecenia jako narzędzia. Widzi nazwę polecenia i jego opis dla AI, a wybiera polecenie, gdy pasuje do zadania. Polecenia bez takiego opisu lub dla innego systemu nie są oferowane. Polecenia i ich opisy dodasz w Ustawienia → Polecenia. „Wszystkie polecenia” obejmują też dodane później, „Wybrane” — tylko zaznaczone. „Pytaj” sprawia, że każde uruchomienie czeka na Twoje potwierdzenie.",
       "needsDescription": "Wymaga opisu dla AI w ustawieniach polecenia",
       "noCommands": "Nie skonfigurowano jeszcze poleceń użytkownika.",
       "noCommandsHint": "Najpierw utwórz polecenia w Ustawienia → Polecenia.",
@@ -217,8 +217,7 @@
       "pickMode": "Które polecenia",
       "pickAll": "Wszystkie polecenia",
       "pickSome": "Wybrane",
-      "pickAllHint": "Dostępne są wszystkie polecenia z opisem dla AI, także nowe.",
-      "pickSomeHint": "Dostępne są tylko zaznaczone polecenia. Nowe polecenie nie zostanie dodane, dopóki go nie zaznaczysz."
+      "openSettings": "Skonfiguruj polecenia"
     },
     "replyBlocks": { "toolLabel": "Warianty odpowiedzi" }
   },

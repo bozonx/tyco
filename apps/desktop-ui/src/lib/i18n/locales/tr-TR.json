@@ -207,7 +207,7 @@
     },
     "commands": {
       "group": "Komutlar",
-      "groupHint": "Model komutlarınızı çalıştırabilir. Yalnızca yapay zekâ için açıklaması olan komutlar sunulur. \"Sor\" seçeneğinde her çalıştırma onayınızı bekler.",
+      "groupHint": "Model, komutlarınızı araç olarak çalıştırabilir. Komutun adını ve yapay zekâ için açıklamasını görür, göreve uyduğunda komutu seçer. Böyle bir açıklaması olmayan veya başka bir sistem için olan komutlar sunulmaz. Komutları ve açıklamalarını Ayarlar → Komutlar bölümünden ekleyin. “Tüm komutlar” sonradan eklenenleri de kapsar; “Seçilenler” yalnızca işaretlileri. “Sor” seçeneğinde her çalıştırma onayınızı bekler.",
       "needsDescription": "Komut ayarlarında yapay zeka için bir açıklama gereklidir",
       "noCommands": "Henüz özel komut yapılandırılmadı.",
       "noCommandsHint": "Önce Ayarlar → Komutlar bölümünde komut oluşturun.",
@@ -217,8 +217,7 @@
       "pickMode": "Hangi komutlar",
       "pickAll": "Tüm komutlar",
       "pickSome": "Seçilenler",
-      "pickAllHint": "Yapay zekâ açıklaması olan tüm komutlar, yeniler de dahil, kullanılabilir.",
-      "pickSomeHint": "Yalnızca işaretli komutlar kullanılabilir. Yeni bir komut siz işaretleyene kadar eklenmez."
+      "openSettings": "Komutları ayarla"
     },
     "replyBlocks": { "toolLabel": "Yanıt blokları" }
   },

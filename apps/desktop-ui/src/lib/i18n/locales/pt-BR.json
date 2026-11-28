@@ -207,7 +207,7 @@
     },
     "commands": {
       "group": "Comandos",
-      "groupHint": "O modelo pode executar seus comandos. Só são oferecidos comandos com uma descrição para a IA. \"Perguntar\" faz cada execução esperar sua confirmação.",
+      "groupHint": "O modelo pode executar seus comandos como ferramentas. Ele vê o nome de um comando e sua descrição para a IA e escolhe o comando quando ele serve para a tarefa. Comandos sem essa descrição ou para outro sistema não são oferecidos. Adicione comandos e descrições em Configurações → Comandos. “Todos os comandos” inclui os adicionados depois; “Selecionados”, só os marcados. “Perguntar” faz cada execução aguardar sua confirmação.",
       "needsDescription": "Requer uma descrição para a IA nas configurações do comando",
       "noCommands": "Nenhum comando personalizado configurado ainda.",
       "noCommandsHint": "Crie comandos primeiro em Configurações → Comandos.",
@@ -217,8 +217,7 @@
       "pickMode": "Quais comandos",
       "pickAll": "Todos os comandos",
       "pickSome": "Selecionados",
-      "pickAllHint": "Todos os comandos com descrição para a IA ficam disponíveis, inclusive os novos.",
-      "pickSomeHint": "Só os comandos marcados ficam disponíveis. Um comando novo não é adicionado até você marcá-lo."
+      "openSettings": "Configurar comandos"
     },
     "replyBlocks": { "toolLabel": "Blocos de resposta" }
   },

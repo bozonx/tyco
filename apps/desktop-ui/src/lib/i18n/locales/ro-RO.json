@@ -207,7 +207,7 @@
     },
     "commands": {
       "group": "Comenzi",
-      "groupHint": "Modelul poate rula comenzile tale. Sunt oferite doar comenzile cu o descriere pentru IA. „Întreabă” face ca fiecare rulare să aștepte confirmarea ta.",
+      "groupHint": "Modelul poate rula comenzile tale ca instrumente. Vede numele unei comenzi și descrierea ei pentru IA și alege comanda când se potrivește sarcinii. Comenzile fără o astfel de descriere sau pentru alt sistem nu sunt oferite. Adaugă comenzi și descrieri în Setări → Comenzi. „Toate comenzile” le include și pe cele adăugate ulterior; „Selectate” doar pe cele bifate. „Întreabă” face ca fiecare rulare să aștepte confirmarea ta.",
       "needsDescription": "Necesită o descriere pentru AI în setările comenzii",
       "noCommands": "Nu există încă comenzi personalizate configurate.",
       "noCommandsHint": "Creați mai întâi comenzi în Setări → Comenzi.",
@@ -217,8 +217,7 @@
       "pickMode": "Ce comenzi",
       "pickAll": "Toate comenzile",
       "pickSome": "Selectate",
-      "pickAllHint": "Sunt disponibile toate comenzile cu descriere pentru IA, inclusiv cele noi.",
-      "pickSomeHint": "Sunt disponibile doar comenzile bifate. O comandă nouă nu este adăugată până nu o bifezi."
+      "openSettings": "Configurează comenzile"
     },
     "replyBlocks": { "toolLabel": "Blocuri de răspuns" }
   },

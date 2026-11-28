@@ -207,7 +207,7 @@
     },
     "commands": {
       "group": "Příkazy",
-      "groupHint": "Model smí spouštět vaše příkazy. Nabízejí se jen příkazy s popisem pro AI. „Ptát se“ nechá každé spuštění čekat na vaše potvrzení.",
+      "groupHint": "Model může spouštět vaše příkazy jako nástroje. Vidí název příkazu a jeho popis pro AI a vybere příkaz, když se k úloze hodí. Příkazy bez takového popisu nebo pro jiný systém se nenabízejí. Příkazy a jejich popisy přidáte v Nastavení → Příkazy. „Všechny příkazy“ zahrnují i později přidané, „Vybrané“ jen zaškrtnuté. „Ptát se“ nechá každé spuštění čekat na vaše potvrzení.",
       "needsDescription": "Vyžaduje popis pro AI v nastavení příkazu",
       "noCommands": "Zatím nejsou nakonfigurovány žádné uživatelské příkazy.",
       "noCommandsHint": "Nejprve vytvořte příkazy v Nastavení → Příkazy.",
@@ -217,8 +217,7 @@
       "pickMode": "Které příkazy",
       "pickAll": "Všechny příkazy",
       "pickSome": "Vybrané",
-      "pickAllHint": "Dostupné jsou všechny příkazy s popisem pro AI, i nové.",
-      "pickSomeHint": "Dostupné jsou jen zaškrtnuté příkazy. Nový příkaz se nepřidá, dokud ho nezaškrtnete."
+      "openSettings": "Nastavit příkazy"
     },
     "replyBlocks": { "toolLabel": "Varianty odpovědí" }
   },

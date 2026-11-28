@@ -207,7 +207,7 @@
     },
     "commands": {
       "group": "Naredbe",
-      "groupHint": "Model smije pokretati vaše naredbe. Nude se samo naredbe s opisom za AI. „Pitaj” znači da svako pokretanje čeka vašu potvrdu.",
+      "groupHint": "Model može pokretati vaše naredbe kao alate. Vidi naziv naredbe i njezin opis za AI te odabire naredbu kad odgovara zadatku. Naredbe bez takvog opisa ili za drugi sustav ne nude se. Naredbe i njihove opise dodajte u Postavke → Naredbe. „Sve naredbe” uključuju i kasnije dodane, „Odabrane” samo označene. „Pitaj” znači da svako pokretanje čeka vašu potvrdu.",
       "needsDescription": "Potreban je opis za AI u postavkama naredbe",
       "noCommands": "Još nema konfiguriranih prilagođenih naredbi.",
       "noCommandsHint": "Prvo stvorite naredbe u Postavke → Naredbe.",
@@ -217,8 +217,7 @@
       "pickMode": "Koje naredbe",
       "pickAll": "Sve naredbe",
       "pickSome": "Odabrane",
-      "pickAllHint": "Dostupne su sve naredbe s opisom za AI, i nove.",
-      "pickSomeHint": "Dostupne su samo označene naredbe. Nova naredba ne dodaje se dok je ne označite."
+      "openSettings": "Postavi naredbe"
     },
     "replyBlocks": { "toolLabel": "Blokovi odgovora" }
   },

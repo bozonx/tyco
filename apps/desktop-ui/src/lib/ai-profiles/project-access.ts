@@ -4,10 +4,7 @@ import { stricterAccess } from '../chat-tools/chat-tool-policy'
 
 /** A level the settings offer for a project a profile is connected to */
 export type SelectableProjectAccessLevel =
-  | 'read'
-  | 'readWrite'
-  | 'write'
-  | 'full'
+  'read' | 'readWrite' | 'write' | 'full'
 
 /**
  * How far a profile may go in a project it is connected to; `custom` for

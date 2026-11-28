@@ -3,6 +3,11 @@
     :title="t('chatTools.commands.group')"
     :info="t('chatTools.commands.groupHint')"
   >
+    <template v-if="settings" #description>
+      <InlineAction @click="settings.navigate('commands')">
+        {{ t('chatTools.commands.openSettings') }}
+      </InlineAction>
+    </template>
     <template #actions>
       <Badge v-if="!isAvailable" tone="muted">
         {{ t('toolPermissions.sourceOffEverywhere') }}
@@ -62,39 +67,24 @@
             </Button>
           </template>
         </div>
-        <p class="profile-command-mode-hint">
-          {{
-            isPicking
-              ? t('chatTools.commands.pickSomeHint')
-              : t('chatTools.commands.pickAllHint')
-          }}
-        </p>
-
-        <div class="profile-command-tools-list">
-          <div
+        <ul class="profile-command-tools-list">
+          <li
             v-for="command in supportedCommands"
             :key="command.id"
             class="profile-command-item"
+            :title="command.description"
           >
-            <div class="profile-command-item-header">
-              <FieldCheckbox
-                v-if="isPicking"
-                :model-value="isPicked(command.id)"
-                :label="commandLabel(command)"
-                @update:model-value="toggle(command.id, $event)"
-              />
-              <span v-else class="profile-command-title">
-                {{ commandLabel(command) }}
-              </span>
-              <Badge v-if="command.platforms?.length" tone="muted">
-                {{ formatPlatforms(command) }}
-              </Badge>
-            </div>
-            <p v-if="command.description" class="profile-command-description">
-              {{ command.description }}
-            </p>
-          </div>
-        </div>
+            <FieldCheckbox
+              v-if="isPicking"
+              :model-value="isPicked(command.id)"
+              :label="commandLabel(command)"
+              @update:model-value="toggle(command.id, $event)"
+            />
+            <span v-else class="profile-command-title">
+              {{ commandLabel(command) }}
+            </span>
+          </li>
+        </ul>
       </template>
 
       <!-- Unsupported commands section -->
@@ -163,7 +153,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, inject, ref } from 'vue'
 
 import { useI18n } from '../../composables/use-i18n'
 import { commandRiskLookup } from '../../lib/ai-commands/ai-command-config'
@@ -178,11 +168,13 @@ import {
   withSourceState,
 } from '../../lib/chat-tools/tool-catalog'
 import { commandLabel } from '../../lib/commands/command-runtime'
+import { SETTINGS_CONTEXT_KEY } from '../../lib/settings/settings-context'
 import { isOnPlatform } from '../../lib/variables/command-variables'
 import AppIcon from '../common/AppIcon.vue'
 import Badge from '../common/Badge.vue'
 import Button from '../common/Button.vue'
 import FieldCheckbox from '../common/FieldCheckbox.vue'
+import InlineAction from '../common/InlineAction.vue'
 import SegmentedControl from '../common/SegmentedControl.vue'
 import SettingsSection from './SettingsSection.vue'
 import type {
@@ -206,6 +198,9 @@ const props = defineProps<{
 const emit = defineEmits<{ update: [tools: ProfileToolSettings] }>()
 
 const { t } = useI18n()
+
+/** Absent outside the settings window, e.g. in isolated tests */
+const settings = inject(SETTINGS_CONTEXT_KEY, null)
 
 const isUnsupportedOpen = ref(false)
 
@@ -348,7 +343,41 @@ function deselectAll() {
   gap: var(--space-xs);
 }
 
-.profile-command-tools-list,
+.profile-command-tools-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--app-border-subtle);
+  border-radius: var(--radius-md);
+  background-color: var(--app-border-subtle);
+  overflow: hidden;
+}
+
+.profile-command-tools-list > .profile-command-item {
+  min-width: 0;
+  padding: var(--space-xs) var(--space-md);
+  border-bottom: none;
+  background-color: var(--app-surface-raised);
+}
+
+.profile-command-tools-list > .profile-command-item:hover {
+  background-color: var(--app-hover);
+}
+
+.profile-command-tools-list > .profile-command-item:last-child:nth-child(odd) {
+  grid-column: span 2;
+}
+
+.profile-command-title {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .profile-command-unsupported-list {
   display: flex;
   flex-direction: column;
@@ -391,12 +420,6 @@ function deselectAll() {
 
 .profile-command-title {
   font-size: var(--text-body);
-}
-
-.profile-command-mode-hint {
-  margin: 0;
-  font-size: var(--text-caption);
-  color: var(--app-text-muted);
 }
 
 .profile-command-unsupported-title {

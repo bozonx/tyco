@@ -207,7 +207,7 @@
     },
     "commands": {
       "group": "Commands",
-      "groupHint": "Let the model run your commands. Only commands with a description for the AI are offered. \"Ask\" makes each run wait for your confirmation.",
+      "groupHint": "The model can run your commands as tools. It sees a command's name and its description for the AI, and picks the command when the task fits. A command without such a description, or made for another system, is not offered. Add commands and their descriptions in Settings → Commands. “All commands” includes ones added later; “Selected” offers only those you check. “Ask” makes each run wait for your confirmation.",
       "needsDescription": "Requires a description for AI in command settings",
       "noCommands": "No custom commands configured yet.",
       "noCommandsHint": "Create commands in Settings → Commands first.",
@@ -217,8 +217,7 @@
       "pickMode": "Which commands",
       "pickAll": "All commands",
       "pickSome": "Selected",
-      "pickAllHint": "Every command with a description for the AI is available, new ones too.",
-      "pickSomeHint": "Only the checked commands are available. A new command is not added until you check it."
+      "openSettings": "Set up commands"
     },
     "replyBlocks": { "toolLabel": "Reply Blocks" }
   },

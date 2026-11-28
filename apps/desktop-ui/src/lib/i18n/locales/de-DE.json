@@ -207,7 +207,7 @@
     },
     "commands": {
       "group": "Befehle",
-      "groupHint": "Das Modell darf Ihre Befehle ausführen. Angeboten werden nur Befehle mit einer Beschreibung für die KI. „Nachfragen“ lässt jeden Start auf Ihre Bestätigung warten.",
+      "groupHint": "Das Modell kann Ihre Befehle als Werkzeuge ausführen. Es sieht den Namen eines Befehls und seine Beschreibung für die KI und wählt den Befehl, wenn er zur Aufgabe passt. Befehle ohne solche Beschreibung oder für ein anderes System werden nicht angeboten. Befehle und ihre Beschreibungen fügen Sie unter Einstellungen → Befehle hinzu. „Alle Befehle“ umfasst auch später hinzugefügte, „Ausgewählte“ nur die markierten. „Fragen“ lässt jede Ausführung auf Ihre Bestätigung warten.",
       "needsDescription": "Erfordert eine Beschreibung für KI in den Befehlseinstellungen",
       "noCommands": "Noch keine benutzerdefinierten Befehle konfiguriert.",
       "noCommandsHint": "Erstellen Sie zuerst Befehle unter Einstellungen → Befehle.",
@@ -217,8 +217,7 @@
       "pickMode": "Welche Befehle",
       "pickAll": "Alle Befehle",
       "pickSome": "Ausgewählte",
-      "pickAllHint": "Alle Befehle mit einer Beschreibung für die KI sind verfügbar, auch neue.",
-      "pickSomeHint": "Nur die markierten Befehle sind verfügbar. Ein neuer Befehl kommt erst hinzu, wenn Sie ihn markieren."
+      "openSettings": "Befehle einrichten"
     },
     "replyBlocks": { "toolLabel": "Antwortblöcke" }
   },

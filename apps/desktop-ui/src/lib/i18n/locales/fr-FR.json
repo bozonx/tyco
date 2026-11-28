@@ -207,7 +207,7 @@
     },
     "commands": {
       "group": "Commandes",
-      "groupHint": "Le modèle peut lancer vos commandes. Seules les commandes avec une description pour l’IA sont proposées. « Demander » fait attendre chaque lancement votre confirmation.",
+      "groupHint": "Le modèle peut exécuter vos commandes comme outils. Il voit le nom d’une commande et sa description pour l’IA, et choisit la commande quand elle convient à la tâche. Les commandes sans cette description ou destinées à un autre système ne sont pas proposées. Ajoutez des commandes et leurs descriptions dans Paramètres → Commandes. « Toutes les commandes » inclut celles ajoutées plus tard ; « Sélectionnées » seulement celles cochées. « Demander » fait attendre chaque exécution votre confirmation.",
       "needsDescription": "Nécessite une description pour l’IA dans les paramètres de la commande",
       "noCommands": "Aucune commande personnalisée configurée pour le moment.",
       "noCommandsHint": "Créez d'abord des commandes dans Paramètres → Commandes.",
@@ -217,8 +217,7 @@
       "pickMode": "Quelles commandes",
       "pickAll": "Toutes les commandes",
       "pickSome": "Sélectionnées",
-      "pickAllHint": "Toutes les commandes avec une description pour l’IA sont disponibles, nouvelles comprises.",
-      "pickSomeHint": "Seules les commandes cochées sont disponibles. Une nouvelle commande n’est ajoutée que lorsque vous la cochez."
+      "openSettings": "Configurer les commandes"
     },
     "replyBlocks": { "toolLabel": "Blocs de réponse" }
   },

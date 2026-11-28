@@ -71,7 +71,7 @@ describe('SettingsProfileCommandTools', () => {
   it('offers every command by default, without checkboxes', () => {
     const wrapper = mountTools()
     expect(wrapper.text()).toContain('Format Code')
-    expect(wrapper.text()).toContain('chatTools.commands.pickAllHint')
+    expect(wrapper.find('li').attributes('title')).toBe('Formats selected code')
     expect(wrapper.findAll('input[type="checkbox"]')).toHaveLength(0)
     const [policy, mode] = wrapper.findAllComponents(SegmentedControl)
     // running a command asks by default
