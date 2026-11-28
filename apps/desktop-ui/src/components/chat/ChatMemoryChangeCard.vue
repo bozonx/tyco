@@ -3,10 +3,15 @@
     <div class="memory-card-header">
       <AppIcon icon="mdi:brain" size="md" class="memory-card-icon" />
       <span class="memory-card-title">
-        {{ t('chatTools.memory.memoryUpdated', { file: fileName }) }}
+        {{
+          isForgotten
+            ? t('chatTools.memory.memoryForgotten', { file: fileName })
+            : t('chatTools.memory.memoryUpdated', { file: fileName })
+        }}
       </span>
       <div class="memory-card-actions">
         <Button
+          v-if="!isForgotten"
           size="xs"
           variant="ghost"
           icon="mdi:undo"
@@ -78,6 +83,12 @@ const fileName = computed(() => {
   return typeof f === 'string' && f.trim() ? f.trim() : 'core.md'
 })
 
+/** A forgetting shows nothing of what was forgotten and cannot be undone */
+const isForgotten = computed(
+  () =>
+    props.call.toolName === 'memory_replace' && inputData.value.forget === true
+)
+
 interface DiffLine {
   kind: 'added' | 'removed'
   text: string
@@ -93,6 +104,7 @@ const lines = computed<DiffLine[]>(() => {
   }
 
   if (tool === 'memory_replace') {
+    if (isForgotten.value) return []
     const oldText = typeof data.old === 'string' ? data.old.trim() : ''
     const newText = typeof data.new === 'string' ? data.new.trim() : ''
     const res: DiffLine[] = []

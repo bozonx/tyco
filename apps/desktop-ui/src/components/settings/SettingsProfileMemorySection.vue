@@ -273,6 +273,7 @@ import {
   memoryLimitCharacters,
   needsMemoryCompaction,
 } from '../../lib/chat/chat-profile-memory'
+import { isIpcErrorCode } from '../../lib/ipc/ipc-model'
 import { normalizeLlmConfig } from '../../lib/llm/llm-config'
 import { useAiProfilesStore } from '../../stores/ai-profiles'
 import { useDesktopStore } from '../../stores/desktop'
@@ -404,11 +405,25 @@ function topicWarning(
   return null
 }
 
+/** A save over the limit of the file says which limit; others say what failed */
+function reportMemoryWriteError(error: unknown, file: string) {
+  if (file && isIpcErrorCode(error, 'resourceLimit')) {
+    toastKey('settings.profileMemoryTooLong', 'error', {
+      file,
+      limit: new Intl.NumberFormat(locale.value).format(
+        memoryLimitCharacters(file)
+      ),
+    })
+    return
+  }
+  toastError(error)
+}
+
 const editor = createMemoryEditorModel({
   read: (id, file) => aiProfilesStore.readMemory(id, file),
   write: (id, file, content, expected) =>
     aiProfilesStore.writeMemory(id, file, content, expected),
-  reportError: toastError,
+  reportError: (error) => reportMemoryWriteError(error, editingFile.value),
   onSaved: () => {
     toastKey('settings.profileMemoryFileSaved', 'info')
     void loadTopics()
@@ -440,7 +455,7 @@ const compaction = createMemoryCompactionModel({
       runModel: (prompt) => llmStore.client.run('chat', prompt, { modelId }),
     })
   },
-  reportError: toastError,
+  reportError: (error) => reportMemoryWriteError(error, compactingFile.value),
   onUnchanged: () => toastKey('settings.profileMemoryCompactNoChange', 'info'),
   onApplied: (id, file, original, content) => {
     editor.replaceContent(id, file, original, content)

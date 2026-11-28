@@ -1,6 +1,6 @@
 // Generated from src-tauri by scripts/generate-desktop-commands.mjs.
 // Do not edit: run pnpm generate:desktop.
-// Source hash: d3872a59bdab54f4d27518c7b2f26d0d9ab377c5ef0b5203aaaabc85ec3f11a4
+// Source hash: 3cc174f9a2337c1c10c03a8f9d133965ca0b80906ad4744431b26ac6e6ea3797
 import type { PluginManifest } from '@tyco/plugin-sdk'
 import type { ChatMessagePart } from '../desktop/chat'
 import type { UserConfig } from '../user-config'
@@ -939,7 +939,14 @@ export type ProfileMemoryChange = {
 
 /** What a change of a memory file was, as the journal names it. */
 export type ProfileMemoryChangeKind =
-  'add' | 'replace' | 'rewrite' | 'compact' | 'edit' | 'undo' | 'delete'
+  | 'add'
+  | 'replace'
+  | 'rewrite'
+  | 'compact'
+  | 'edit'
+  | 'undo'
+  | 'delete'
+  | 'forget'
 
 /** One change of the memory journal. */
 export type ProfileMemoryJournalEntry = {

@@ -111,6 +111,32 @@ describe('ChatMemoryChangeCard', () => {
     )
   })
 
+  it('shows nothing of a forgotten fact and offers no undo', () => {
+    const wrapper = mount(ChatMemoryChangeCard, {
+      props: {
+        call: {
+          type: 'tool-call',
+          toolCallId: 'cf',
+          toolName: 'memory_replace',
+          input: {
+            file: 'core.md',
+            old: '- Lives in Kazan',
+            new: '',
+            forget: true,
+          },
+          state: 'done',
+        },
+      },
+      global: {
+        plugins: [desktop.pinia],
+        stubs: { AppIcon: true, Button: clickableButton },
+      },
+    })
+    expect(wrapper.text()).toContain('chatTools.memory.memoryForgotten:core.md')
+    expect(wrapper.text()).not.toContain('Kazan')
+    expect(wrapper.text()).not.toContain('chatTools.memory.undo')
+  })
+
   it('calls undo IPC on undo click', async () => {
     desktop.backend.handle('undo_ai_profile_memory', ({ file }) => ({
       file,

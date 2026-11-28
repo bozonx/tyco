@@ -48,6 +48,9 @@ pub struct MemoryJournalChange<'a> {
     pub before: Option<&'a str>,
     /// The file after the change; none when it was removed.
     pub after: Option<&'a str>,
+    /// Writes the entry without the changed lines: what was removed is
+    /// being forgotten.
+    pub omit_text: bool,
 }
 
 pub fn memory_journal_dir(memory_dir: &Path) -> PathBuf {
@@ -74,6 +77,7 @@ pub(crate) fn record_memory_change_at(
     if lines.is_empty() {
         return Ok(());
     }
+    let lines = if change.omit_text { Vec::new() } else { lines };
     let mut entry = format!(
         "{ENTRY_HEADER}{} {} {}",
         now.to_rfc3339_opts(SecondsFormat::Secs, false),
@@ -198,6 +202,82 @@ pub fn memory_journal_file_path(memory_dir: &Path, file: &str) -> Result<PathBuf
         )));
     }
     Ok(path)
+}
+
+/// Removes the journal files of every device older than the retention,
+/// for a profile that writes nothing for a long time.
+pub fn prune_memory_journal(memory_dir: &Path) {
+    let dir = memory_journal_dir(memory_dir);
+    if !dir.is_dir() {
+        return;
+    }
+    let _guard = JOURNAL_LOCK.locked();
+    prune_old_journals(&dir, chrono::Local::now().fixed_offset());
+}
+
+/// What to erase from the journals.
+#[derive(Debug, Clone, Copy)]
+pub enum JournalErasure<'a> {
+    /// The changed lines equal to one of these, in every entry; blank lines
+    /// are never erased.
+    Lines(&'a [&'a str]),
+    /// Every changed line of the entries of this memory file.
+    File(&'a str),
+}
+
+/// Erases text from the journals of every device. A file of another device
+/// is rewritten too: what is forgotten must not stay on any of them.
+pub fn erase_memory_journal(
+    memory_dir: &Path,
+    erasure: JournalErasure<'_>,
+) -> Result<(), AppError> {
+    let lines: std::collections::HashSet<&str> = match erasure {
+        JournalErasure::Lines(lines) => {
+            let lines: std::collections::HashSet<&str> = lines
+                .iter()
+                .copied()
+                .filter(|line| !line.trim().is_empty())
+                .collect();
+            if lines.is_empty() {
+                return Ok(());
+            }
+            lines
+        }
+        JournalErasure::File(_) => std::collections::HashSet::new(),
+    };
+    let dir = memory_journal_dir(memory_dir);
+    let _guard = JOURNAL_LOCK.locked();
+    for journal in list_memory_journal_files(memory_dir)? {
+        let path = dir.join(&journal.file);
+        let content = fs::read_to_string(&path)?;
+        let erased = erase_lines(&content, |file, text| match erasure {
+            JournalErasure::Lines(_) => lines.contains(text),
+            JournalErasure::File(erased_file) => file == Some(erased_file),
+        });
+        if erased != content {
+            write_private(&path, &erased)?;
+        }
+    }
+    Ok(())
+}
+
+/// The journal text without the changed lines `erase` picks, given the file
+/// of their entry and their text.
+fn erase_lines(content: &str, erase: impl Fn(Option<&str>, &str) -> bool) -> String {
+    let mut out = String::with_capacity(content.len());
+    let mut file: Option<&str> = None;
+    for line in content.lines() {
+        if let Some(header) = line.strip_prefix(ENTRY_HEADER) {
+            file = header.split_whitespace().nth(2);
+        } else if let Some(text) = changed_line(line, '+').or_else(|| changed_line(line, '-')) {
+            if erase(file, text) {
+                continue;
+            }
+        }
+        out.push_str(line);
+        out.push('\n');
+    }
+    out
 }
 
 /// Removes the journals of every device.
@@ -422,7 +502,68 @@ mod tests {
             chat_key: Some("chat-1"),
             before,
             after,
+            omit_text: false,
         }
+    }
+
+    #[test]
+    fn a_forgotten_line_leaves_every_journal() {
+        let dir = TestDir::new("tyco_memory_journal_forget_");
+        let now = at("2026-11-01T00:00:00+00:00");
+        for device in ["desk", "laptop"] {
+            record_memory_change_at(
+                &dir,
+                change(
+                    ProfileMemoryChangeKind::Add,
+                    Some(""),
+                    Some("- secret\n- kept\n"),
+                ),
+                now,
+                device,
+            )
+            .unwrap();
+        }
+        let mut forget = change(
+            ProfileMemoryChangeKind::Forget,
+            Some("- secret\n"),
+            Some(""),
+        );
+        forget.omit_text = true;
+        record_memory_change_at(&dir, forget, now, "desk").unwrap();
+        erase_memory_journal(&dir, JournalErasure::Lines(&["- secret", ""])).unwrap();
+
+        let entries = recent_memory_changes(&dir, 10).unwrap();
+        assert_eq!(entries.len(), 3);
+        assert!(entries
+            .iter()
+            .all(|entry| !entry.added.contains(&"- secret".to_owned())));
+        assert!(entries.iter().any(|entry| entry.added == ["- kept"]));
+        let forgotten = entries
+            .iter()
+            .find(|entry| entry.kind == ProfileMemoryChangeKind::Forget)
+            .unwrap();
+        assert!(forgotten.removed.is_empty());
+    }
+
+    #[test]
+    fn erasing_for_one_file_keeps_the_others() {
+        let dir = TestDir::new("tyco_memory_journal_erase_file_");
+        let now = at("2026-11-01T00:00:00+00:00");
+        let mut topic = change(ProfileMemoryChangeKind::Add, None, Some("- same\n"));
+        topic.file = "notes.md";
+        record_memory_change_at(&dir, topic, now, "desk").unwrap();
+        record_memory_change_at(
+            &dir,
+            change(ProfileMemoryChangeKind::Add, None, Some("- same\n")),
+            now,
+            "desk",
+        )
+        .unwrap();
+        erase_memory_journal(&dir, JournalErasure::File("notes.md")).unwrap();
+        let entries = recent_memory_changes(&dir, 10).unwrap();
+        let of = |file: &str| entries.iter().find(|entry| entry.file == file).unwrap();
+        assert!(of("notes.md").added.is_empty());
+        assert_eq!(of("core.md").added, ["- same"]);
     }
 
     #[test]

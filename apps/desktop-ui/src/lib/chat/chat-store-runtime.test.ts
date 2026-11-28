@@ -149,6 +149,44 @@ describe('chat-store-runtime', () => {
     }
   })
 
+  it('compacts a profile memory file over the threshold after the answer', async () => {
+    const deps = runtimeDependencies('writer')
+    const core = `# Core memory\n${'x'.repeat(4600)}\n`
+    const invoke = vi.fn(async (command: string) => {
+      if (command === 'list_ai_profile_memory_topics')
+        return [
+          {
+            file: 'core.md',
+            title: 'Core memory',
+            bytes: core.length,
+            characters: core.length,
+            updatedAt: 1,
+          },
+        ]
+      if (command === 'peek_ai_profile_memory') return core
+      return undefined
+    })
+    deps.invoke = invoke as unknown as typeof invokeDesktop
+    deps.runModel = vi.fn(async () => '# Core memory\n- short')
+    const runtime = createChatStoreRuntime(deps)
+    try {
+      expect(await runtime.sendMessage('Question')).toBe('reply')
+      await vi.waitFor(() =>
+        expect(invoke).toHaveBeenCalledWith(
+          'save_compacted_ai_profile_memory',
+          {
+            profileId: 'writer',
+            file: 'core.md',
+            content: '# Core memory\n- short',
+            expectedContent: core,
+          }
+        )
+      )
+    } finally {
+      runtime.dispose()
+    }
+  })
+
   it('reports toast error when saving chat history fails', async () => {
     const history = createFakeHistory()
     // the question and the answer are both written, and both fail

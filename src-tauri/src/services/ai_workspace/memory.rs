@@ -256,6 +256,50 @@ fn journal_change(
     before: Option<&str>,
     after: Option<&str>,
 ) {
+    record_journal_change(
+        memory_dir,
+        kind,
+        normalized_file,
+        chat_id,
+        before,
+        after,
+        false,
+    );
+}
+
+/// Writes a change to the journal without its text and erases from the
+/// journals what it forgets.
+fn journal_erasing_change(
+    memory_dir: &Path,
+    kind: ProfileMemoryChangeKind,
+    normalized_file: &str,
+    before: Option<&str>,
+    after: Option<&str>,
+    erasure: memory_journal::JournalErasure<'_>,
+) {
+    record_journal_change(memory_dir, kind, normalized_file, None, before, after, true);
+    if let Err(error) = memory_journal::erase_memory_journal(memory_dir, erasure) {
+        log::warn!("Could not erase forgotten memory from the journal: {error}");
+    }
+}
+
+/// The lines of `before` that `after` no longer has.
+fn removed_lines<'a>(before: &'a str, after: &'a str) -> Vec<&'a str> {
+    memory_journal::diff_lines(before, after)
+        .into_iter()
+        .filter_map(|(sign, line)| (sign == '-').then_some(line))
+        .collect()
+}
+
+fn record_journal_change(
+    memory_dir: &Path,
+    kind: ProfileMemoryChangeKind,
+    normalized_file: &str,
+    chat_id: Option<&str>,
+    before: Option<&str>,
+    after: Option<&str>,
+    omit_text: bool,
+) {
     let chat_key = chat_id
         .map(str::trim)
         .filter(|id| !id.is_empty())
@@ -268,9 +312,94 @@ fn journal_change(
             chat_key: chat_key.as_deref(),
             before,
             after,
+            omit_text,
         },
     ) {
         log::warn!("Could not write the memory journal: {error}");
+    }
+}
+
+/// The snapshot folders of every chat.
+fn chat_snapshot_dirs(memory_dir: &Path) -> Vec<PathBuf> {
+    let Ok(entries) = fs::read_dir(memory_dir.join(MEMORY_SNAPSHOTS_DIR)) else {
+        return Vec::new();
+    };
+    entries
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.is_dir())
+        .collect()
+}
+
+/// Erases forgotten lines from the undo snapshots of every chat, so that an
+/// undo never brings them back.
+fn erase_snapshot_lines(memory_dir: &Path, lines: &[&str]) {
+    let lines: std::collections::HashSet<&str> = lines
+        .iter()
+        .copied()
+        .filter(|line| !line.trim().is_empty())
+        .collect();
+    if lines.is_empty() {
+        return;
+    }
+    for dir in chat_snapshot_dirs(memory_dir) {
+        let Ok(entries) = fs::read_dir(&dir) else {
+            continue;
+        };
+        for path in entries.flatten().map(|entry| entry.path()) {
+            if path.extension().is_none_or(|ext| ext != "snapshot") {
+                continue;
+            }
+            let Ok(content) = fs::read_to_string(&path) else {
+                continue;
+            };
+            let kept: Vec<&str> = content
+                .lines()
+                .filter(|line| !lines.contains(line))
+                .collect();
+            if kept.len() == content.lines().count() {
+                continue;
+            }
+            let mut erased = kept.join("\n");
+            if content.ends_with('\n') {
+                erased.push('\n');
+            }
+            if let Err(error) = write_private(&path, &erased) {
+                log::warn!(
+                    "Could not erase forgotten memory from {}: {error}",
+                    path.display()
+                );
+            }
+        }
+    }
+}
+
+/// Removes the undo state of a file from every chat: the file is gone, and an
+/// undo must not bring it back.
+fn drop_file_snapshots(memory_dir: &Path, normalized_file: &str) {
+    for dir in chat_snapshot_dirs(memory_dir) {
+        for suffix in ["snapshot", "absent", "last"] {
+            let path = dir.join(format!("{normalized_file}.{suffix}"));
+            if fs::remove_file(&path).is_ok() {
+                crate::services::storage::watcher::deleted(&path);
+            }
+        }
+    }
+}
+
+/// A compaction keeps what the chats' changes made, so it does not block
+/// their undo: a chat whose change left `before` now counts `after` as its
+/// own. An undo restores the file as it was before the chat.
+fn carry_chat_changes(memory_dir: &Path, normalized_file: &str, before: &str, after: &str) {
+    let before_hash = hash_content(before);
+    for dir in chat_snapshot_dirs(memory_dir) {
+        let path = dir.join(format!("{normalized_file}.last"));
+        let is_last = fs::read_to_string(&path).is_ok_and(|hash| hash.trim() == before_hash);
+        if is_last {
+            if let Err(error) = write_private(&path, &hash_content(after)) {
+                log::warn!("Could not keep the undo of {}: {error}", path.display());
+            }
+        }
     }
 }
 
@@ -530,7 +659,14 @@ pub fn store_compacted_profile_memory(
         content,
         Some(expected_content),
         ProfileMemoryChangeKind::Compact,
-    )
+    )?;
+    carry_chat_changes(
+        &profile_memory_dir(workspace_root, profile_id)?,
+        &normalize_and_validate_memory_file(file)?,
+        expected_content,
+        content,
+    );
+    Ok(())
 }
 
 fn store_profile_memory(
@@ -828,6 +964,7 @@ fn apply_memory_replace(text: &str, old_text: &str, new_text: &str) -> Result<St
 
 /// Replaces an outdated fact or thesis with a new one.
 /// If `new_text` is empty, deletes the thesis.
+#[cfg(test)]
 pub fn replace_profile_memory(
     workspace_root: &Path,
     versions: &MemoryReadVersions,
@@ -837,6 +974,61 @@ pub fn replace_profile_memory(
     old_text: &str,
     new_text: &str,
 ) -> Result<ProfileMemoryChange, AppError> {
+    change_profile_memory_text(
+        workspace_root,
+        versions,
+        profile_id,
+        chat_id,
+        file,
+        old_text,
+        new_text,
+        false,
+    )
+}
+
+/// Removes a fact the user asked to forget, see `change_profile_memory_text`.
+#[cfg(test)]
+pub fn forget_profile_memory(
+    workspace_root: &Path,
+    versions: &MemoryReadVersions,
+    profile_id: &str,
+    chat_id: Option<&str>,
+    file: &str,
+    old_text: &str,
+) -> Result<ProfileMemoryChange, AppError> {
+    change_profile_memory_text(
+        workspace_root,
+        versions,
+        profile_id,
+        chat_id,
+        file,
+        old_text,
+        "",
+        true,
+    )
+}
+
+/// Replaces an outdated fact or thesis with a new one; an empty `new_text`
+/// removes it. With `forget` the user asked to forget it, and it leaves no
+/// trace: the journal records that something was forgotten, not what, and the
+/// removed lines are erased from the journals and the undo snapshots of every
+/// chat.
+#[allow(clippy::too_many_arguments)]
+pub fn change_profile_memory_text(
+    workspace_root: &Path,
+    versions: &MemoryReadVersions,
+    profile_id: &str,
+    chat_id: Option<&str>,
+    file: &str,
+    old_text: &str,
+    new_text: &str,
+    forget: bool,
+) -> Result<ProfileMemoryChange, AppError> {
+    if forget && !new_text.is_empty() {
+        return Err(AppError::InvalidInput(
+            "A fact to forget is removed: leave the new text empty".into(),
+        ));
+    }
     validate_id(profile_id)?;
     let normalized = normalize_and_validate_memory_file(file)?;
     ensure_model_may_write(workspace_root, profile_id)?;
@@ -872,14 +1064,27 @@ pub fn replace_profile_memory(
     write_private(&target_path, &after)?;
     versions.record(workspace_root, profile_id, chat_id, &normalized, &after);
     note_chat_change(&memory_dir, chat_id, &normalized, &after)?;
-    journal_change(
-        &memory_dir,
-        ProfileMemoryChangeKind::Replace,
-        &normalized,
-        chat_id,
-        Some(&before),
-        Some(&after),
-    );
+    if forget {
+        let removed = removed_lines(&before, &after);
+        erase_snapshot_lines(&memory_dir, &removed);
+        journal_erasing_change(
+            &memory_dir,
+            ProfileMemoryChangeKind::Forget,
+            &normalized,
+            Some(&before),
+            Some(&after),
+            memory_journal::JournalErasure::Lines(&removed),
+        );
+    } else {
+        journal_change(
+            &memory_dir,
+            ProfileMemoryChangeKind::Replace,
+            &normalized,
+            chat_id,
+            Some(&before),
+            Some(&after),
+        );
+    }
 
     Ok(ProfileMemoryChange {
         file: normalized,
@@ -1185,7 +1390,9 @@ pub fn list_profile_memory_topics(
 
 /// Deletes one memory file. `core.md` always exists: it is reset to its
 /// default instead. The reads of the file are forgotten, so a chat that read
-/// it reads it again before changing it.
+/// it reads it again before changing it. The user deletes a file to have it
+/// forgotten: the text of all its journal entries is erased, and no chat can
+/// undo its way back to it.
 pub fn delete_profile_memory_file(
     workspace_root: &Path,
     versions: &MemoryReadVersions,
@@ -1214,13 +1421,14 @@ pub fn delete_profile_memory_file(
         None
     };
     versions.forget(workspace_root, profile_id, &normalized);
-    journal_change(
+    drop_file_snapshots(&memory_dir, &normalized);
+    journal_erasing_change(
         &memory_dir,
         ProfileMemoryChangeKind::Delete,
         &normalized,
-        None,
         before.as_deref(),
         after,
+        memory_journal::JournalErasure::File(&normalized),
     );
     Ok(())
 }
@@ -1231,7 +1439,9 @@ pub fn list_profile_memory_journal(
     profile_id: &str,
 ) -> Result<Vec<ProfileMemoryJournalFile>, AppError> {
     validate_id(profile_id)?;
-    memory_journal::list_memory_journal_files(&profile_memory_dir(workspace_root, profile_id)?)
+    let memory_dir = profile_memory_dir(workspace_root, profile_id)?;
+    memory_journal::prune_memory_journal(&memory_dir);
+    memory_journal::list_memory_journal_files(&memory_dir)
 }
 
 /// The latest changes of a profile's memory, at most `limit`, the newest first.
@@ -1241,10 +1451,9 @@ pub fn recent_profile_memory_changes(
     limit: usize,
 ) -> Result<Vec<ProfileMemoryJournalEntry>, AppError> {
     validate_id(profile_id)?;
-    memory_journal::recent_memory_changes(
-        &profile_memory_dir(workspace_root, profile_id)?,
-        limit.clamp(1, MAX_MEMORY_JOURNAL_ENTRIES),
-    )
+    let memory_dir = profile_memory_dir(workspace_root, profile_id)?;
+    memory_journal::prune_memory_journal(&memory_dir);
+    memory_journal::recent_memory_changes(&memory_dir, limit.clamp(1, MAX_MEMORY_JOURNAL_ENTRIES))
 }
 
 /// The path of a journal file of a profile; the webview names only the file.

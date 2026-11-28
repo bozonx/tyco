@@ -129,8 +129,12 @@ pub enum ProfileMemoryChangeKind {
     Edit,
     /// The user undid the changes of a chat.
     Undo,
-    /// The user deleted the file, or reset `core.md`.
+    /// The user deleted the file, or reset `core.md`; what it held is
+    /// erased from the journal.
     Delete,
+    /// A fact the user asked to forget was removed; it is erased from the
+    /// journal and from the undo snapshots.
+    Forget,
 }
 
 impl ProfileMemoryChangeKind {
@@ -143,6 +147,7 @@ impl ProfileMemoryChangeKind {
             Self::Edit => "edit",
             Self::Undo => "undo",
             Self::Delete => "delete",
+            Self::Forget => "forget",
         }
     }
 
@@ -155,6 +160,7 @@ impl ProfileMemoryChangeKind {
             "edit" => Self::Edit,
             "undo" => Self::Undo,
             "delete" => Self::Delete,
+            "forget" => Self::Forget,
             _ => return None,
         })
     }

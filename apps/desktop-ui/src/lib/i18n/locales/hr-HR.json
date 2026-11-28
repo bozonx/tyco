@@ -194,7 +194,8 @@
       "searchLabel": "Pretraži memoriju",
       "undo": "Poništi",
       "undoSuccess": "Promjena memorije poništena",
-      "undone": "Poništeno"
+      "undone": "Poništeno",
+      "memoryForgotten": "Zaboravljeno · {file}"
     },
     "web": {
       "fetchLabel": "Pročitaj web-stranicu",
@@ -1427,7 +1428,8 @@
     "actionWebhookHeaderUseSecretVariable": "Ovo zaglavlje izgleda kao vjerodajnice. Držite vrijednost u tajnoj varijabli da ne ostane u postavkama.",
     "profileMemoryCharacters": "{characters} od {limit} znakova",
     "profileMemoryOverLimit": "Prekoračeno ograničenje",
-    "profileMemoryNearLimit": "Blizu ograničenja"
+    "profileMemoryNearLimit": "Blizu ograničenja",
+    "profileMemoryTooLong": "{file} je duži od ograničenja od {limit} znakova. Skratite ga ili sažmite."
   },
   "shortcuts": { "insertIntoEditor": "Umetni u uređivač" },
   "theme": {
@@ -1922,7 +1924,8 @@
       "compact": "Sažeto",
       "edit": "Uređeno",
       "undo": "Poništeno",
-      "delete": "Izbrisano"
+      "delete": "Izbrisano",
+      "forget": "Zaboravljeno"
     }
   }
 }

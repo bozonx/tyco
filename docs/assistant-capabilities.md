@@ -23,6 +23,10 @@ something new.
   in your text editor. A memory file has a size limit (5,000 characters for
   `core.md`, 16,000 for a topic); a file that grows close to it is compacted
   after the answer.
+  Ask the assistant to forget something and it leaves no trace: the journal
+  records only that something was forgotten, and the text is erased from it.
+  Deleting a memory file in the settings erases its text from the journal as
+  well. The chat where you asked still holds your words until you delete it.
 - The projects of its workspace, each with its own permission. A new
   project starts at **Ask before changes**: the assistant reads it without
   asking and asks before changing anything. Reading a connected project never

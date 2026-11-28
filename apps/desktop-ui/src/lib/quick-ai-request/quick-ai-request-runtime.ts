@@ -9,6 +9,7 @@ import {
 } from '@tyco/shared'
 import { computed } from 'vue'
 
+import { createDesktopMemoryAutoCompaction } from '../ai-profiles/memory-auto-compaction'
 import { alwaysAllowedProfilePatchOf } from '../ai-profiles/profile-always-allow'
 import { createDesktopChatTools } from '../chat-tools/desktop-chat-tools'
 import type { PluginChatToolsDependencies } from '../chat-tools/plugin-chat-tools'
@@ -24,6 +25,7 @@ import type { createLlmActions } from '../llm/llm-actions'
 import { LlmError } from '../llm/llm-client'
 import { normalizeLlmConfig } from '../llm/llm-config'
 import { formatLlmError } from '../llm/llm-errors'
+import type { LlmPrompt } from '../llm/llm-prompt'
 import { isSecretUsable, type SecretsStatus } from '../net/secrets'
 import type { OperationLookup } from '../operations/operation-types'
 import type { CommandEnvironment } from '../variables/command-variables'
@@ -47,6 +49,11 @@ export interface QuickAiRequestRuntimeDependencies {
     'sendChatMessage' | 'generateChatTitle'
   >
   loadImage: (id: string) => Promise<Uint8Array<ArrayBuffer>>
+  /**
+   * Runs a prompt of the app itself, such as a memory compaction, on the model
+   * `modelId`; without it the memory of a profile is not compacted
+   */
+  runModel?: (prompt: LlmPrompt, modelId?: string) => Promise<string>
 
   getUserConfig: () => UserConfig
   /** The chat history settings of the workspace of a profile */
@@ -93,6 +100,18 @@ export function createQuickAiRequestRuntime(
   const profileOf = (id: string | null) =>
     id ? deps.getProfile(id) : undefined
 
+  // memory that grew near its limit is compacted once the answer is done, on
+  // the model of the last turn
+  let lastModelId: string | undefined
+  const runModel = deps.runModel
+  const memoryCompaction = runModel
+    ? createDesktopMemoryAutoCompaction({
+        invoke: deps.invoke,
+        runModel: (prompt) => runModel(prompt, lastModelId),
+        warn: (message) => deps.warn(message, 'profile'),
+      })
+    : undefined
+
   /**
    * The conversation: its chat id, kept when it moves to the full chat, and its
    * tools, so that a call allowed "for this session" stays allowed for the
@@ -115,6 +134,7 @@ export function createQuickAiRequestRuntime(
         canUseTools: () => true,
         getMemoryMode: () => profile?.memoryMode,
         getChatId: () => chatId,
+        onMemoryChange: memoryCompaction?.noteChange,
         getAttachedFiles: () => model.attachedFiles(),
         isAskAiWebEnabled: () =>
           deps.getUserConfig()?.llm?.tasks.chat.isWebSearchEnabled,
@@ -198,7 +218,12 @@ export function createQuickAiRequestRuntime(
               refreshProfile: deps.refreshProfile,
               readSoul: deps.readSoul,
               readCoreMemory: (id) => deps.readMemory(id, 'core.md'),
-              listMemoryTopics: deps.listMemoryTopics,
+              listMemoryTopics: async (id) => {
+                const topics = await deps.listMemoryTopics(id)
+                if (profileOf(id)?.memoryMode === 'auto')
+                  memoryCompaction?.noteTopics(id, topics)
+                return topics
+              },
               warn: (message) => deps.warn(message, 'profile'),
             })
           : '',
@@ -218,19 +243,24 @@ export function createQuickAiRequestRuntime(
         toolOutputBudgetCharacters,
         profileOf(profileId)
       )
-      return deps.llmActions.sendChatMessage(
-        message,
-        prevMessages,
-        instructions,
-        {
-          ...options,
-          ...turn,
-          rules: profileId
-            ? undefined
-            : deps.getUserConfig()?.llm?.tasks.chat.rule,
-          loadImage: deps.loadImage,
-        }
-      )
+      lastModelId = options.modelId
+      try {
+        return await deps.llmActions.sendChatMessage(
+          message,
+          prevMessages,
+          instructions,
+          {
+            ...options,
+            ...turn,
+            rules: profileId
+              ? undefined
+              : deps.getUserConfig()?.llm?.tasks.chat.rule,
+            loadImage: deps.loadImage,
+          }
+        )
+      } finally {
+        void memoryCompaction?.flush()
+      }
     },
     answerToolApproval: (approvalId, decision) =>
       session.currentTools()?.answerApproval(approvalId, decision),
@@ -315,6 +345,8 @@ export function createQuickAiRequestRuntime(
     /** Ends the request: its answer stops, the calls waiting are cancelled */
     dispose: () => {
       if (model.isGenerating.value) model.stopGeneration()
+      // a compaction under way finishes: the request ends as soon as its
+      // answer is taken, and the quick window stays loaded
       session.dispose()
     },
   }

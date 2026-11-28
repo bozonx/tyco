@@ -194,7 +194,8 @@
       "searchLabel": "Αναζήτηση στη μνήμη",
       "undo": "Αναίρεση",
       "undoSuccess": "Η αλλαγή μνήμης αναιρέθηκε",
-      "undone": "Αναιρέθηκε"
+      "undone": "Αναιρέθηκε",
+      "memoryForgotten": "Ξεχάστηκε · {file}"
     },
     "web": {
       "fetchLabel": "Ανάγνωση ιστοσελίδας",
@@ -1427,7 +1428,8 @@
     "actionWebhookHeaderUseSecretVariable": "Αυτή η κεφαλίδα μοιάζει με διαπιστευτήρια. Κρατήστε την τιμή σε μυστική μεταβλητή ώστε να μη μένει στις ρυθμίσεις.",
     "profileMemoryCharacters": "{characters} από {limit} χαρακτήρες",
     "profileMemoryOverLimit": "Πάνω από το όριο",
-    "profileMemoryNearLimit": "Κοντά στο όριο"
+    "profileMemoryNearLimit": "Κοντά στο όριο",
+    "profileMemoryTooLong": "Το {file} ξεπερνά το όριο των {limit} χαρακτήρων. Συντομεύστε ή συμπτύξτε το."
   },
   "shortcuts": { "insertIntoEditor": "Εισαγωγή στον επεξεργαστή" },
   "theme": {
@@ -1922,7 +1924,8 @@
       "compact": "Συμπτύχθηκε",
       "edit": "Επεξεργάστηκε",
       "undo": "Αναιρέθηκε",
-      "delete": "Διαγράφηκε"
+      "delete": "Διαγράφηκε",
+      "forget": "Ξεχάστηκε"
     }
   }
 }

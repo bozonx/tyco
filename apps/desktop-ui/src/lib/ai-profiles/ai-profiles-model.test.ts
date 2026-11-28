@@ -368,10 +368,7 @@ describe('ai-profiles-model', () => {
     await model.updateProfile('tech-writer', {
       temperature: 0.3,
       memoryMode: 'read-only',
-      tools: {
-        sources: {},
-        tools: { 'core:files:write_file': 'ask' },
-      },
+      tools: { sources: {}, tools: { 'core:files:write_file': 'ask' } },
     })
 
     const copy = await model.duplicateProfile('tech-writer', 'Tech Writer 2')
@@ -386,10 +383,7 @@ describe('ai-profiles-model', () => {
       modelId: 'gpt-4o',
       temperature: 0.3,
       projectPermissions: mockProfile.projectPermissions,
-      tools: {
-        sources: {},
-        tools: { 'core:files:write_file': 'ask' },
-      },
+      tools: { sources: {}, tools: { 'core:files:write_file': 'ask' } },
       createdAt: 2000,
       updatedAt: 2000,
     })

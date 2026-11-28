@@ -97,6 +97,7 @@ export interface DesktopChatToolsInvoke {
       file: string
       oldText: string
       newText: string
+      forget?: boolean | null
     }
   ): Promise<ProfileMemoryChange>
   (
@@ -253,13 +254,14 @@ export function createDesktopChatTools(deps: DesktopChatToolsDependencies) {
         section: placement?.section ?? null,
         description: placement?.description ?? null,
       }),
-    replaceMemory: (id, file, oldText, newText, chatId) =>
+    replaceMemory: (id, file, oldText, newText, chatId, forget) =>
       deps.invoke('replace_ai_profile_memory', {
         profileId: id,
         chatId,
         file,
         oldText,
         newText,
+        forget: forget || null,
       }),
     rewriteMemory: (id, file, content, chatId) =>
       deps.invoke('rewrite_ai_profile_memory', {

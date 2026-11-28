@@ -408,6 +408,8 @@ const runtime = createQuickAiRequestRuntime({
   call: ipcStore.call,
   callOrNotify: ipcStore.callOrNotify,
   llmActions: llmStore.actions,
+  runModel: (prompt, modelId) =>
+    llmStore.client.run('chat', prompt, { modelId }),
   loadImage: (id) => getChatImage(id),
   getUserConfig: () => desktopStore.userConfig,
   getWorkspaceChatHistory: aiProfilesStore.workspaceChatHistoryOf,

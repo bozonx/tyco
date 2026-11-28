@@ -194,7 +194,8 @@
       "searchLabel": "Hledat v paměti",
       "undo": "Vrátit zpět",
       "undoSuccess": "Změna paměti byla vrácena",
-      "undone": "Vráceno"
+      "undone": "Vráceno",
+      "memoryForgotten": "Zapomenuto · {file}"
     },
     "web": {
       "fetchLabel": "Přečíst webovou stránku",
@@ -1427,7 +1428,8 @@
     "actionWebhookHeaderUseSecretVariable": "Tato hlavička vypadá jako přihlašovací údaje. Uložte hodnotu do tajné proměnné, aby nezůstala v nastavení.",
     "profileMemoryCharacters": "{characters} z {limit} znaků",
     "profileMemoryOverLimit": "Překročen limit",
-    "profileMemoryNearLimit": "Blízko limitu"
+    "profileMemoryNearLimit": "Blízko limitu",
+    "profileMemoryTooLong": "{file} je delší než jeho limit {limit} znaků. Zkraťte jej nebo zhustěte."
   },
   "shortcuts": { "insertIntoEditor": "Vložit do editoru" },
   "theme": {
@@ -1922,7 +1924,8 @@
       "compact": "Zhuštěno",
       "edit": "Upraveno",
       "undo": "Vráceno",
-      "delete": "Smazáno"
+      "delete": "Smazáno",
+      "forget": "Zapomenuto"
     }
   }
 }

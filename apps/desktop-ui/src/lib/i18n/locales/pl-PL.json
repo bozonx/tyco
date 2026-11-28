@@ -194,7 +194,8 @@
       "searchLabel": "Szukaj w pamięci",
       "undo": "Cofnij",
       "undoSuccess": "Cofnięto zmianę w pamięci",
-      "undone": "Cofnięto"
+      "undone": "Cofnięto",
+      "memoryForgotten": "Zapomniano · {file}"
     },
     "web": {
       "fetchLabel": "Czytaj stronę",
@@ -1427,7 +1428,8 @@
     "actionWebhookHeaderUseSecretVariable": "Ten nagłówek wygląda na dane uwierzytelniające. Trzymaj jego wartość w zmiennej tajnej, aby nie zostawała w ustawieniach.",
     "profileMemoryCharacters": "{characters} z {limit} znaków",
     "profileMemoryOverLimit": "Przekroczono limit",
-    "profileMemoryNearLimit": "Blisko limitu"
+    "profileMemoryNearLimit": "Blisko limitu",
+    "profileMemoryTooLong": "{file} przekracza limit {limit} znaków. Skróć lub skompaktuj plik."
   },
   "shortcuts": { "insertIntoEditor": "Wstaw do edytora" },
   "theme": {
@@ -1922,7 +1924,8 @@
       "compact": "Skompaktowano",
       "edit": "Edytowano",
       "undo": "Cofnięto",
-      "delete": "Usunięto"
+      "delete": "Usunięto",
+      "forget": "Zapomniano"
     }
   }
 }

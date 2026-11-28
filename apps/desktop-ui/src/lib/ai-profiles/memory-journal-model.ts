@@ -16,6 +16,7 @@ export const MEMORY_CHANGE_ICONS: Record<ProfileMemoryChangeKind, string> = {
   edit: 'mdi:square-edit-outline',
   undo: 'mdi:undo',
   delete: 'mdi:trash-can-outline',
+  forget: 'mdi:eraser',
 }
 
 /** The message keys naming each kind of change */
@@ -28,6 +29,7 @@ export const MEMORY_CHANGE_LABEL_KEYS: Record<ProfileMemoryChangeKind, string> =
     edit: 'memoryJournal.kind.edit',
     undo: 'memoryJournal.kind.undo',
     delete: 'memoryJournal.kind.delete',
+    forget: 'memoryJournal.kind.forget',
   }
 
 /** The longest line of a change shown in a list */

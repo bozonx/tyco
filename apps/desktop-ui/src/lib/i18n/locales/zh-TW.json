@@ -194,7 +194,8 @@
       "searchLabel": "搜尋記憶",
       "undo": "復原",
       "undoSuccess": "已復原記憶變更",
-      "undone": "已復原"
+      "undone": "已復原",
+      "memoryForgotten": "已遺忘 · {file}"
     },
     "web": {
       "fetchLabel": "閱讀網頁",
@@ -1427,7 +1428,8 @@
     "actionWebhookHeaderUseSecretVariable": "此標頭看起來是憑證。請將其值保存在機密變數中，以免留在設定裡。",
     "profileMemoryCharacters": "{characters} / {limit} 個字元",
     "profileMemoryOverLimit": "超出上限",
-    "profileMemoryNearLimit": "接近上限"
+    "profileMemoryNearLimit": "接近上限",
+    "profileMemoryTooLong": "{file} 超出了 {limit} 個字元的上限。請縮短或壓縮它。"
   },
   "shortcuts": { "insertIntoEditor": "插入至編輯器" },
   "theme": {
@@ -1918,7 +1920,8 @@
       "compact": "已壓縮",
       "edit": "已編輯",
       "undo": "已復原",
-      "delete": "已刪除"
+      "delete": "已刪除",
+      "forget": "已遺忘"
     }
   }
 }

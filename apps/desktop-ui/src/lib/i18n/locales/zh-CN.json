@@ -194,7 +194,8 @@
       "searchLabel": "搜索记忆",
       "undo": "撤销",
       "undoSuccess": "已撤销记忆更改",
-      "undone": "已撤销"
+      "undone": "已撤销",
+      "memoryForgotten": "已遗忘 · {file}"
     },
     "web": {
       "fetchLabel": "阅读网页",
@@ -1427,7 +1428,8 @@
     "actionWebhookHeaderUseSecretVariable": "此标头看起来是凭据。请将其值保存在机密变量中，以免留在设置里。",
     "profileMemoryCharacters": "{characters} / {limit} 个字符",
     "profileMemoryOverLimit": "超出上限",
-    "profileMemoryNearLimit": "接近上限"
+    "profileMemoryNearLimit": "接近上限",
+    "profileMemoryTooLong": "{file} 超出了 {limit} 个字符的上限。请缩短或压缩它。"
   },
   "shortcuts": { "insertIntoEditor": "插入到编辑器" },
   "theme": {
@@ -1918,7 +1920,8 @@
       "compact": "已压缩",
       "edit": "已编辑",
       "undo": "已撤销",
-      "delete": "已删除"
+      "delete": "已删除",
+      "forget": "已遗忘"
     }
   }
 }

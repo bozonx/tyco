@@ -194,7 +194,8 @@
       "searchLabel": "メモリ内を検索",
       "undo": "元に戻す",
       "undoSuccess": "メモリの変更を元に戻しました",
-      "undone": "元に戻しました"
+      "undone": "元に戻しました",
+      "memoryForgotten": "忘却 · {file}"
     },
     "web": {
       "fetchLabel": "ウェブページを読み取る",
@@ -1427,7 +1428,8 @@
     "actionWebhookHeaderUseSecretVariable": "このヘッダーは認証情報のようです。設定に残らないよう、値はシークレット変数に保存してください。",
     "profileMemoryCharacters": "{characters} / {limit} 文字",
     "profileMemoryOverLimit": "上限超過",
-    "profileMemoryNearLimit": "上限に近い"
+    "profileMemoryNearLimit": "上限に近い",
+    "profileMemoryTooLong": "{file} は上限の {limit} 文字を超えています。短くするか圧縮してください。"
   },
   "shortcuts": { "insertIntoEditor": "エディターに挿入" },
   "theme": {
@@ -1918,7 +1920,8 @@
       "compact": "圧縮",
       "edit": "編集",
       "undo": "取り消し",
-      "delete": "削除"
+      "delete": "削除",
+      "forget": "忘却"
     }
   }
 }

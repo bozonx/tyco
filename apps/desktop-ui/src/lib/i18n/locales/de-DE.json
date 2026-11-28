@@ -194,7 +194,8 @@
       "searchLabel": "Im Speicher suchen",
       "undo": "Rückgängig",
       "undoSuccess": "Speicheränderung rückgängig gemacht",
-      "undone": "Rückgängig gemacht"
+      "undone": "Rückgängig gemacht",
+      "memoryForgotten": "Vergessen · {file}"
     },
     "web": {
       "fetchLabel": "Webseite lesen",
@@ -1427,7 +1428,8 @@
     "actionWebhookHeaderUseSecretVariable": "Dieser Header sieht nach Zugangsdaten aus. Legen Sie den Wert in einer geheimen Variable ab, damit er nicht in den Einstellungen bleibt.",
     "profileMemoryCharacters": "{characters} von {limit} Zeichen",
     "profileMemoryOverLimit": "Über dem Limit",
-    "profileMemoryNearLimit": "Nahe am Limit"
+    "profileMemoryNearLimit": "Nahe am Limit",
+    "profileMemoryTooLong": "{file} ist länger als sein Limit von {limit} Zeichen. Kürze die Datei oder verdichte sie."
   },
   "shortcuts": { "insertIntoEditor": "In den Editor einfügen" },
   "theme": {
@@ -1922,7 +1924,8 @@
       "compact": "Verdichtet",
       "edit": "Bearbeitet",
       "undo": "Rückgängig gemacht",
-      "delete": "Gelöscht"
+      "delete": "Gelöscht",
+      "forget": "Vergessen"
     }
   }
 }

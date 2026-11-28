@@ -194,7 +194,8 @@
       "searchLabel": "메모리 검색",
       "undo": "실행 취소",
       "undoSuccess": "메모리 변경이 실행 취소되었습니다",
-      "undone": "실행 취소됨"
+      "undone": "실행 취소됨",
+      "memoryForgotten": "잊음 · {file}"
     },
     "web": {
       "fetchLabel": "웹 페이지 읽기",
@@ -1427,7 +1428,8 @@
     "actionWebhookHeaderUseSecretVariable": "이 헤더는 자격 증명으로 보입니다. 설정에 남지 않도록 값을 비밀 변수에 보관하세요.",
     "profileMemoryCharacters": "{characters} / {limit}자",
     "profileMemoryOverLimit": "한도 초과",
-    "profileMemoryNearLimit": "한도에 가까움"
+    "profileMemoryNearLimit": "한도에 가까움",
+    "profileMemoryTooLong": "{file}이(가) {limit}자 한도를 넘었습니다. 줄이거나 압축하세요."
   },
   "shortcuts": { "insertIntoEditor": "편집기에 삽입" },
   "theme": {
@@ -1922,7 +1924,8 @@
       "compact": "압축됨",
       "edit": "편집됨",
       "undo": "취소됨",
-      "delete": "삭제됨"
+      "delete": "삭제됨",
+      "forget": "잊음"
     }
   }
 }

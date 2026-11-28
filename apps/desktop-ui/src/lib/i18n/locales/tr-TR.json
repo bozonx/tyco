@@ -194,7 +194,8 @@
       "searchLabel": "Bellekte ara",
       "undo": "Geri al",
       "undoSuccess": "Bellek değişikliği geri alındı",
-      "undone": "Geri alındı"
+      "undone": "Geri alındı",
+      "memoryForgotten": "Unutuldu · {file}"
     },
     "web": {
       "fetchLabel": "Web sayfasını oku",
@@ -1427,7 +1428,8 @@
     "actionWebhookHeaderUseSecretVariable": "Bu başlık kimlik bilgisi gibi görünüyor. Ayarlarda kalmaması için değerini gizli bir değişkende tutun.",
     "profileMemoryCharacters": "{characters} / {limit} karakter",
     "profileMemoryOverLimit": "Sınır aşıldı",
-    "profileMemoryNearLimit": "Sınıra yakın"
+    "profileMemoryNearLimit": "Sınıra yakın",
+    "profileMemoryTooLong": "{file}, {limit} karakterlik sınırından uzun. Kısaltın veya sıkıştırın."
   },
   "shortcuts": { "insertIntoEditor": "Editöre ekle" },
   "theme": {
@@ -1918,7 +1920,8 @@
       "compact": "Sıkıştırıldı",
       "edit": "Düzenlendi",
       "undo": "Geri alındı",
-      "delete": "Silindi"
+      "delete": "Silindi",
+      "forget": "Unutuldu"
     }
   }
 }

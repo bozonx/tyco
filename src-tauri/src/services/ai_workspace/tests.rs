@@ -1905,10 +1905,10 @@ fn memory_changes_go_to_the_journal() {
         ]
     );
     assert_eq!(changes[2].chat_id.as_deref(), Some("chat-1"));
-    assert!(changes[2].added.contains(&"- Allergic to nuts".to_owned()));
-    assert_eq!(changes[1].removed, ["- Allergic to nuts"]);
-    assert_eq!(changes[1].added, ["- Nut allergy"]);
-    assert!(changes[0].removed.contains(&"- Nut allergy".to_owned()));
+    // the file is deleted: its lines are gone from its entries, the entries stay
+    assert!(changes
+        .iter()
+        .all(|change| change.added.is_empty() && change.removed.is_empty()));
 
     let journal = list_profile_memory_journal(&workspace_root, "journaled").unwrap();
     assert_eq!(journal.len(), 1);
@@ -1919,5 +1919,181 @@ fn memory_changes_go_to_the_journal() {
         recent_profile_memory_changes(&workspace_root, "journaled", 10)
             .unwrap()
             .is_empty()
+    );
+}
+
+#[test]
+fn a_forgotten_fact_leaves_memory_journal_and_undo() {
+    let versions = MemoryReadVersions::default();
+    let test_dir = TestDir::new("ai_workspace_memory_forget");
+    let workspace_root = test_dir.join("workspace");
+    create_profile(&workspace_root, profile("forgetful", 1000), "").unwrap();
+    add_profile_memory_fact(
+        &workspace_root,
+        &versions,
+        "forgetful",
+        Some("a"),
+        "core.md",
+        "Lives in Kazan",
+    )
+    .unwrap();
+    add_profile_memory_fact(
+        &workspace_root,
+        &versions,
+        "forgetful",
+        Some("b"),
+        "core.md",
+        "Likes tea",
+    )
+    .unwrap();
+    // a new value cannot come with a forgetting
+    assert!(change_profile_memory_text(
+        &workspace_root,
+        &versions,
+        "forgetful",
+        Some("b"),
+        "core.md",
+        "- Lives in Kazan",
+        "- Lives in Moscow",
+        true,
+    )
+    .is_err());
+    forget_profile_memory(
+        &workspace_root,
+        &versions,
+        "forgetful",
+        Some("b"),
+        "core.md",
+        "- Lives in Kazan\n",
+    )
+    .unwrap();
+
+    let memory_dir = profile_memory_dir(&workspace_root, "forgetful").unwrap();
+    let mut texts = vec![peek_profile_memory(&workspace_root, "forgetful", "core.md").unwrap()];
+    for dir in [memory_dir.join("journal"), memory_dir.join(".snapshots/b")] {
+        for entry in fs::read_dir(dir).unwrap() {
+            texts.push(fs::read_to_string(entry.unwrap().path()).unwrap_or_default());
+        }
+    }
+    assert!(
+        texts.iter().all(|text| !text.contains("Kazan")),
+        "{texts:#?}"
+    );
+    let changes = recent_profile_memory_changes(&workspace_root, "forgetful", 10).unwrap();
+    assert_eq!(changes[0].kind, ProfileMemoryChangeKind::Forget);
+    assert!(changes[0].removed.is_empty());
+    assert!(changes.iter().any(|change| change.added == ["- Likes tea"]));
+
+    // an undo of the chat that saw the fact does not bring it back
+    undo_profile_memory(
+        &workspace_root,
+        &versions,
+        "forgetful",
+        Some("b"),
+        "core.md",
+    )
+    .unwrap();
+    assert!(
+        !peek_profile_memory(&workspace_root, "forgetful", "core.md")
+            .unwrap()
+            .contains("Kazan")
+    );
+}
+
+#[test]
+fn a_deleted_file_leaves_no_text_or_undo_behind() {
+    let versions = MemoryReadVersions::default();
+    let test_dir = TestDir::new("ai_workspace_memory_delete_erase");
+    let workspace_root = test_dir.join("workspace");
+    create_profile(&workspace_root, profile("deleter", 1000), "").unwrap();
+    add_profile_memory_fact(
+        &workspace_root,
+        &versions,
+        "deleter",
+        Some("a"),
+        "health.md",
+        "Asthma",
+    )
+    .unwrap();
+    add_profile_memory_fact(
+        &workspace_root,
+        &versions,
+        "deleter",
+        Some("a"),
+        "core.md",
+        "Asthma",
+    )
+    .unwrap();
+    delete_profile_memory_file(&workspace_root, &versions, "deleter", "health.md").unwrap();
+
+    let changes = recent_profile_memory_changes(&workspace_root, "deleter", 10).unwrap();
+    let of = |file: &str, kind| {
+        changes
+            .iter()
+            .find(|change| change.file == file && change.kind == kind)
+            .unwrap()
+    };
+    assert!(of("health.md", ProfileMemoryChangeKind::Delete)
+        .removed
+        .is_empty());
+    assert!(!of("health.md", ProfileMemoryChangeKind::Add)
+        .added
+        .contains(&"- Asthma".to_owned()));
+    // the same line of another file stays
+    assert_eq!(
+        of("core.md", ProfileMemoryChangeKind::Add).added,
+        ["- Asthma"]
+    );
+    assert!(undo_profile_memory(
+        &workspace_root,
+        &versions,
+        "deleter",
+        Some("a"),
+        "health.md"
+    )
+    .is_err());
+    assert!(!profile_memory_dir(&workspace_root, "deleter")
+        .unwrap()
+        .join("topics/health.md")
+        .exists());
+}
+
+#[test]
+fn a_compaction_keeps_the_undo_of_a_chat() {
+    let versions = MemoryReadVersions::default();
+    let test_dir = TestDir::new("ai_workspace_memory_compact_undo");
+    let workspace_root = test_dir.join("workspace");
+    create_profile(&workspace_root, profile("compacted", 1000), "").unwrap();
+    let original = peek_profile_memory(&workspace_root, "compacted", "core.md").unwrap();
+    add_profile_memory_fact(
+        &workspace_root,
+        &versions,
+        "compacted",
+        Some("a"),
+        "core.md",
+        "Fact",
+    )
+    .unwrap();
+    let grown = peek_profile_memory(&workspace_root, "compacted", "core.md").unwrap();
+    store_compacted_profile_memory(
+        &workspace_root,
+        &versions,
+        "compacted",
+        "core.md",
+        "# Core memory\n\n- Fact\n",
+        &grown,
+    )
+    .unwrap();
+    undo_profile_memory(
+        &workspace_root,
+        &versions,
+        "compacted",
+        Some("a"),
+        "core.md",
+    )
+    .unwrap();
+    assert_eq!(
+        peek_profile_memory(&workspace_root, "compacted", "core.md").unwrap(),
+        original
     );
 }

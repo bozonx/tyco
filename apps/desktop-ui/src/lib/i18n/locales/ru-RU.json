@@ -194,7 +194,8 @@
       "searchLabel": "Поиск в памяти",
       "undo": "Отменить",
       "undoSuccess": "Изменение памяти отменено",
-      "undone": "Отменено"
+      "undone": "Отменено",
+      "memoryForgotten": "Забыто · {file}"
     },
     "web": {
       "fetchLabel": "Чтение веб-страницы",
@@ -1427,7 +1428,8 @@
     "actionWebhookHeaderUseSecretVariable": "Похоже, этот заголовок содержит учётные данные. Храните значение в секретной переменной, чтобы оно не оставалось в настройках.",
     "profileMemoryCharacters": "{characters} из {limit} символов",
     "profileMemoryOverLimit": "Превышен лимит",
-    "profileMemoryNearLimit": "Близко к лимиту"
+    "profileMemoryNearLimit": "Близко к лимиту",
+    "profileMemoryTooLong": "{file} длиннее лимита в {limit} символов. Сократите или ужмите файл."
   },
   "shortcuts": { "insertIntoEditor": "Вставить в редактор" },
   "theme": {
@@ -1922,7 +1924,8 @@
       "compact": "Ужато",
       "edit": "Отредактировано",
       "undo": "Отменено",
-      "delete": "Удалено"
+      "delete": "Удалено",
+      "forget": "Забыто"
     }
   }
 }

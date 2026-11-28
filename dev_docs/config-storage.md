@@ -570,8 +570,18 @@ write of a memory file (`add`, `replace`, `rewrite`, `compact`, the user's
 and the lines it removed and added, as in a diff. A device writes only
 `memory/journal/<YYYY-MM>_<host>.log`, so synced devices never share a file;
 readers merge the files of every device by time. Files of months more than
-twelve back are removed when a change is written; the retention is not a
-setting. Deleting the journal is its own action of the settings
+twelve back are removed when a change is written or the journal is listed;
+the retention is not a setting.
+
+Forgetting leaves no trace. A fact the user asked to forget is removed with
+`replace_ai_profile_memory` and `forget` (the model sets it only on the
+user's request): its entry, `forget`, names the file but holds no text, and
+the removed lines are erased from the journals of every device and from the
+undo snapshots of every chat, so an undo never brings them back. Deleting a
+file in the settings is forgetting it: its `delete` entry holds no text, the
+text of all its earlier entries is erased, and its undo state is dropped from
+every chat. Rewriting another device's journal file may make a sync tool keep
+a conflicting copy; forgetting accepts that. Deleting the journal is its own action of the settings
 (`delete_ai_profile_memory_journal`) and leaves the memory untouched. The
 webview names a journal file only by its name; Rust checks the name and opens
 the file (`open_ai_profile_memory_journal`).
@@ -581,9 +591,16 @@ Memory files have limits in characters, not bytes (`MAX_MEMORY_CORE_CHARS`
 16,000, what the memory tool of the Claude API shows of a file at once). A
 write over the limit is refused unless it does not make the file longer, so a
 file that arrived oversized can still be shortened. A file is never split: a
-chat that grew one past 80% of its limit compacts it after the answer
-(`lib/ai-profiles/memory-auto-compaction.ts`) on its own model, stored with
-`save_compacted_ai_profile_memory` only over the text it was made from.
+chat, or a quick request, compacts a file past 80% of its limit after the
+answer (`lib/ai-profiles/memory-auto-compaction.ts`) on its own model, stored
+with `save_compacted_ai_profile_memory` only over the text it was made from.
+A file is due when a change of the model grew it, or when the list of files
+read before a turn shows it over the threshold, so a file that came in too
+long to take any change is compacted too. A file compaction could not bring
+under the threshold, or that failed, is tried again only once it grew by a
+tenth of its limit. A compaction keeps the undo of the chats: a chat whose
+change it compacted counts the compacted text as its own, and its undo still
+restores the file as it was before the chat.
 
 A new profile is laid out in a hidden `profiles/.creating-<id>-<uuid>` folder
 and renamed into place, so a failure never leaves a folder that takes the id.

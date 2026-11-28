@@ -26,8 +26,14 @@ const DEVICE_FIELD_NOTES: Record<
     `:label="t('settings.uiScale')" device-scoped`,
   ],
   hotkeys: ['SettingsGlobalActionsTab.vue', 'hotkeysDeviceScopedHint'],
-  externalAccess: ['SettingsCommandsTab.vue', 'device-scoped'],
-  windowInsertion: ['SettingsGeneralTab.vue', 'device-scoped'],
+  externalAccess: [
+    'SettingsGeneralTab.vue',
+    `:title="t('settings.sectionExternalControl')"\n      device-scoped`,
+  ],
+  windowInsertion: [
+    'SettingsGeneralTab.vue',
+    `:title="t('settings.sectionWindowInsertion')"\n      device-scoped`,
+  ],
   variableValues: ['SettingsVariablesTab.vue', `t('variables.hint'`],
   'aiVaults.attached': [
     'SettingsWorkspaceSection.vue',

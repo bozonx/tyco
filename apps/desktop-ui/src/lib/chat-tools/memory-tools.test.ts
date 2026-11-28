@@ -218,6 +218,35 @@ describe('memory-tools', () => {
       })
     })
 
+    it('forgets a fact only when told to', async () => {
+      const deps = createFakeMemoryDeps()
+      const provider = createMemoryToolProvider(deps)
+      const tools = await provider.tools({
+        ...toolContext('prof-1'),
+        modelId: 'gpt-4',
+        memoryMode: 'auto',
+      })
+      const replaceTool = tools.find((t) => t.name === 'memory_replace')!
+      const result = await replaceTool.execute(
+        { file: 'core.md', old: '- Lives in Kazan', new: '', forget: true },
+        {
+          signal: new AbortController().signal,
+          toolCallId: 'call-f',
+          outputLimitCharacters: 1000,
+        }
+      )
+      expect(deps.replaceMemory).toHaveBeenCalledWith(
+        'prof-1',
+        'core.md',
+        '- Lives in Kazan',
+        '',
+        'chat-123',
+        true
+      )
+      expect(result).toBe('Forgot the text in core.md')
+      expect(MEMORY_INSTRUCTIONS_FULL).toContain('forget: true')
+    })
+
     it('tells the model the size limits of memory files', () => {
       expect(MEMORY_INSTRUCTIONS_FULL).toContain('5,000 characters')
       expect(MEMORY_INSTRUCTIONS_FULL).toContain('16,000 for a topic')
@@ -247,7 +276,8 @@ describe('memory-tools', () => {
         'health.md',
         'Allergy to dust',
         'Mild dust allergy',
-        'chat-123'
+        'chat-123',
+        false
       )
       expect(replaceResult).toBe('Replaced text in health.md')
 

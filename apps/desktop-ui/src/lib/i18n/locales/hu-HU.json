@@ -194,7 +194,8 @@
       "searchLabel": "Keresés a memóriában",
       "undo": "Visszavonás",
       "undoSuccess": "Memóriaváltoztatás visszavonva",
-      "undone": "Visszavonva"
+      "undone": "Visszavonva",
+      "memoryForgotten": "Elfelejtve · {file}"
     },
     "web": {
       "fetchLabel": "Weboldal olvasása",
@@ -1427,7 +1428,8 @@
     "actionWebhookHeaderUseSecretVariable": "Ez a fejléc hitelesítő adatnak tűnik. Tárolja az értékét titkos változóban, hogy ne maradjon a beállításokban.",
     "profileMemoryCharacters": "{characters} / {limit} karakter",
     "profileMemoryOverLimit": "Túllépte a korlátot",
-    "profileMemoryNearLimit": "Közel a korláthoz"
+    "profileMemoryNearLimit": "Közel a korláthoz",
+    "profileMemoryTooLong": "{file} hosszabb a(z) {limit} karakteres korlátnál. Rövidítsd vagy tömörítsd."
   },
   "shortcuts": { "insertIntoEditor": "Beillesztés a szerkesztőbe" },
   "theme": {
@@ -1922,7 +1924,8 @@
       "compact": "Tömörítve",
       "edit": "Szerkesztve",
       "undo": "Visszavonva",
-      "delete": "Törölve"
+      "delete": "Törölve",
+      "forget": "Elfelejtve"
     }
   }
 }

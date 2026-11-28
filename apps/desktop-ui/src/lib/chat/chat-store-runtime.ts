@@ -47,8 +47,7 @@ import { createChatProfileRuntime } from './chat-profile-runtime'
 import { profileTurnOptions } from './chat-profile-turn'
 import { alwaysAllowedProfilePatchOf } from '../ai-profiles/profile-always-allow'
 import { createChatRemoval } from './chat-removal'
-import { createMemoryAutoCompaction } from '../ai-profiles/memory-auto-compaction'
-import { compactMemoryContent } from '../ai-profiles/memory-compaction'
+import { createDesktopMemoryAutoCompaction } from '../ai-profiles/memory-auto-compaction'
 import type { LlmPrompt } from '../llm/llm-prompt'
 
 type SendChatOptions = NonNullable<
@@ -155,6 +154,18 @@ export function createChatStoreRuntime(deps: ChatStoreRuntimeDependencies) {
   const profile = computed(() =>
     profileId ? deps.getProfile(profileId) : undefined
   )
+  // memory that grew near its limit is compacted once the answer is done, on
+  // the model of the chat
+  const runModel = deps.runModel
+  const memoryCompaction =
+    profileId && runModel
+      ? createDesktopMemoryAutoCompaction({
+          invoke: deps.invoke,
+          runModel: (prompt) => runModel(prompt, selectedModel.value?.id),
+          warn,
+        })
+      : undefined
+
   const {
     soul,
     lastProfileChatId,
@@ -171,8 +182,15 @@ export function createChatStoreRuntime(deps: ChatStoreRuntimeDependencies) {
     readSoul: (id) => deps.readSoul(id),
     readCoreMemory: (id) =>
       deps.invoke('peek_ai_profile_memory', { profileId: id, file: 'core.md' }),
-    listMemoryTopics: (id) =>
-      deps.invoke('list_ai_profile_memory_topics', { profileId: id }),
+    listMemoryTopics: async (id) => {
+      const topics = await deps.invoke('list_ai_profile_memory_topics', {
+        profileId: id,
+      })
+      // a file over the threshold is compacted even if no write reaches it
+      if (profile.value?.memoryMode === 'auto')
+        memoryCompaction?.noteTopics(id, topics)
+      return topics
+    },
     warn,
   })
 
@@ -190,31 +208,6 @@ export function createChatStoreRuntime(deps: ChatStoreRuntimeDependencies) {
       profileMaxOutputTokens: profile.value?.maxOutputTokens,
     })
   )
-
-  // memory a chat grew near its limit is compacted once the answer is done,
-  // on the model of the chat
-  const runModel = deps.runModel
-  const memoryCompaction =
-    profileId && runModel
-      ? createMemoryAutoCompaction({
-          read: (id, file) =>
-            deps.invoke('peek_ai_profile_memory', { profileId: id, file }),
-          compact: (file, content) =>
-            compactMemoryContent({
-              file,
-              content,
-              runModel: (prompt) => runModel(prompt, selectedModel.value?.id),
-            }),
-          store: (id, file, content, expectedContent) =>
-            deps.invoke('save_compacted_ai_profile_memory', {
-              profileId: id,
-              file,
-              content,
-              expectedContent,
-            }),
-          warn,
-        })
-      : undefined
 
   const chatTools = createDesktopChatTools({
     profileId,

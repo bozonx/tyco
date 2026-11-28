@@ -194,7 +194,8 @@
       "searchLabel": "Пошук у памʼяті",
       "undo": "Скасувати",
       "undoSuccess": "Зміну памʼяті скасовано",
-      "undone": "Скасовано"
+      "undone": "Скасовано",
+      "memoryForgotten": "Забуто · {file}"
     },
     "web": {
       "fetchLabel": "Читати веб-сторінку",
@@ -1427,7 +1428,8 @@
     "actionWebhookHeaderUseSecretVariable": "Схоже, цей заголовок містить облікові дані. Зберігайте значення в секретній змінній, щоб воно не залишалося в налаштуваннях.",
     "profileMemoryCharacters": "{characters} з {limit} символів",
     "profileMemoryOverLimit": "Перевищено ліміт",
-    "profileMemoryNearLimit": "Близько до ліміту"
+    "profileMemoryNearLimit": "Близько до ліміту",
+    "profileMemoryTooLong": "{file} довший за ліміт у {limit} символів. Скоротіть або стисніть файл."
   },
   "shortcuts": { "insertIntoEditor": "Вставити в редактор" },
   "theme": {
@@ -1922,7 +1924,8 @@
       "compact": "Стиснуто",
       "edit": "Відредаговано",
       "undo": "Скасовано",
-      "delete": "Видалено"
+      "delete": "Видалено",
+      "forget": "Забуто"
     }
   }
 }

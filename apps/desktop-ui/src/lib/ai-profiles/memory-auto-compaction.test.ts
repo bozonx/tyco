@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { createMemoryAutoCompaction } from './memory-auto-compaction'
+import {
+  createDesktopMemoryAutoCompaction,
+  createMemoryAutoCompaction,
+} from './memory-auto-compaction'
 
 const long = (characters: number) => `# Core\n${'x'.repeat(characters)}\n`
 
@@ -72,5 +75,88 @@ describe('createMemoryAutoCompaction', () => {
     compaction.dispose()
     await compaction.flush()
     expect(deps.read).not.toHaveBeenCalled()
+  })
+
+  it('tries a file it could not bring under the threshold only once it grew', async () => {
+    const core = long(4500)
+    const stillLong = long(4200)
+    const { deps, compaction } = setup({ 'core.md': core }, stillLong)
+    compaction.noteChange('doc', { file: 'core.md', after: core })
+    await compaction.flush()
+    expect(deps.store).toHaveBeenCalledTimes(1)
+    // a small growth after it costs no request
+    compaction.noteChange('doc', { file: 'core.md', after: long(4300) })
+    await compaction.flush()
+    expect(deps.compact).toHaveBeenCalledTimes(1)
+    // a growth by a tenth of the limit is tried again
+    compaction.noteChange('doc', { file: 'core.md', after: long(4800) })
+    await compaction.flush()
+    expect(deps.compact).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not retry after every answer while offline', async () => {
+    const core = long(4500)
+    const { deps, compaction } = setup({ 'core.md': core })
+    deps.compact.mockRejectedValue(new Error('offline'))
+    for (let turn = 0; turn < 3; turn += 1) {
+      compaction.noteChange('doc', { file: 'core.md', after: core })
+      await compaction.flush()
+    }
+    expect(deps.compact).toHaveBeenCalledTimes(1)
+  })
+
+  it('compacts a listed file over the threshold that no write can reach', async () => {
+    const core = long(5200)
+    const { deps, compaction } = setup({ 'core.md': core })
+    compaction.noteTopics('doc', [
+      {
+        file: 'core.md',
+        title: 'Core',
+        bytes: 5210,
+        characters: 5210,
+        updatedAt: 1,
+      },
+      {
+        file: 'notes.md',
+        title: 'Notes',
+        bytes: 100,
+        characters: 100,
+        updatedAt: 1,
+      },
+    ])
+    await compaction.flush()
+    expect(deps.read).toHaveBeenCalledTimes(1)
+    expect(deps.store).toHaveBeenCalledWith(
+      'doc',
+      'core.md',
+      expect.any(String),
+      core
+    )
+  })
+})
+
+describe('createDesktopMemoryAutoCompaction', () => {
+  it('reads and stores through the memory commands', async () => {
+    const core = long(4500)
+    const invoke = vi.fn(async (command: string) =>
+      command === 'peek_ai_profile_memory' ? core : undefined
+    )
+    const compaction = createDesktopMemoryAutoCompaction({
+      invoke: invoke as never,
+      runModel: async () => '# Core\n- short\n',
+      warn: vi.fn(),
+    })
+    compaction.noteChange('doc', { file: 'core.md', after: core })
+    await compaction.flush()
+    expect(invoke).toHaveBeenCalledWith('peek_ai_profile_memory', {
+      profileId: 'doc',
+      file: 'core.md',
+    })
+    expect(invoke).toHaveBeenCalledWith('save_compacted_ai_profile_memory', {
+      profileId: 'doc',
+      file: 'core.md',
+      content: '# Core\n- short',
+      expectedContent: core,
+    })
   })
 })

@@ -194,7 +194,8 @@
       "searchLabel": "Search memory",
       "undo": "Undo",
       "undoSuccess": "Memory change undone",
-      "undone": "Undone"
+      "undone": "Undone",
+      "memoryForgotten": "Forgotten · {file}"
     },
     "web": {
       "fetchLabel": "Read webpage",
@@ -1427,7 +1428,8 @@
     "actionWebhookHeaderUseSecretVariable": "This header looks like a credential. Keep its value in a secret variable so that it does not stay in the settings.",
     "profileMemoryCharacters": "{characters} of {limit} characters",
     "profileMemoryOverLimit": "Over the limit",
-    "profileMemoryNearLimit": "Near the limit"
+    "profileMemoryNearLimit": "Near the limit",
+    "profileMemoryTooLong": "{file} is longer than its limit of {limit} characters. Shorten it or compact it."
   },
   "shortcuts": { "insertIntoEditor": "Insert into editor" },
   "theme": {
@@ -1922,7 +1924,8 @@
       "compact": "Compacted",
       "edit": "Edited",
       "undo": "Undone",
-      "delete": "Deleted"
+      "delete": "Deleted",
+      "forget": "Forgotten"
     }
   }
 }

@@ -194,7 +194,8 @@
       "searchLabel": "Căutare în memorie",
       "undo": "Anulare",
       "undoSuccess": "Modificare a memoriei anulată",
-      "undone": "Anulat"
+      "undone": "Anulat",
+      "memoryForgotten": "Uitat · {file}"
     },
     "web": {
       "fetchLabel": "Citește pagina web",
@@ -1427,7 +1428,8 @@
     "actionWebhookHeaderUseSecretVariable": "Acest antet pare să conțină date de autentificare. Păstrați valoarea într-o variabilă secretă ca să nu rămână în setări.",
     "profileMemoryCharacters": "{characters} din {limit} caractere",
     "profileMemoryOverLimit": "Peste limită",
-    "profileMemoryNearLimit": "Aproape de limită"
+    "profileMemoryNearLimit": "Aproape de limită",
+    "profileMemoryTooLong": "{file} depășește limita de {limit} caractere. Scurtează-l sau compactează-l."
   },
   "shortcuts": { "insertIntoEditor": "Inserează în editor" },
   "theme": {
@@ -1922,7 +1924,8 @@
       "compact": "Compactat",
       "edit": "Editat",
       "undo": "Anulat",
-      "delete": "Șters"
+      "delete": "Șters",
+      "forget": "Uitat"
     }
   }
 }

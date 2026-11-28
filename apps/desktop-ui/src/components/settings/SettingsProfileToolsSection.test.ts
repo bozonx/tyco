@@ -64,7 +64,9 @@ describe('SettingsProfileToolsSection', () => {
       },
     })
     expect(
-      (wrapper.findAllComponents(SegmentedControl)[0] as any).props('modelValue')
+      (wrapper.findAllComponents(SegmentedControl)[0] as any).props(
+        'modelValue'
+      )
     ).toBe('mixed')
   })
 

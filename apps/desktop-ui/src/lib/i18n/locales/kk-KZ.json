@@ -194,7 +194,8 @@
       "searchLabel": "Жадыдан іздеу",
       "undo": "Болдырмау",
       "undoSuccess": "Жады өзгерісі болдырылмады",
-      "undone": "Болдырылмады"
+      "undone": "Болдырылмады",
+      "memoryForgotten": "Ұмытылды · {file}"
     },
     "web": {
       "fetchLabel": "Веб-бетті оқу",
@@ -1427,7 +1428,8 @@
     "actionWebhookHeaderUseSecretVariable": "Бұл тақырып тіркелгі деректеріне ұқсайды. Мәні баптауларда қалмауы үшін оны құпия айнымалыда сақтаңыз.",
     "profileMemoryCharacters": "{characters} / {limit} таңба",
     "profileMemoryOverLimit": "Шектен асты",
-    "profileMemoryNearLimit": "Шекке жақын"
+    "profileMemoryNearLimit": "Шекке жақын",
+    "profileMemoryTooLong": "{file} {limit} таңба шегінен ұзын. Файлды қысқартыңыз немесе ықшамдаңыз."
   },
   "shortcuts": { "insertIntoEditor": "Редакторға кірістіру" },
   "theme": {
@@ -1922,7 +1924,8 @@
       "compact": "Ықшамдалды",
       "edit": "Өңделді",
       "undo": "Болдырылмады",
-      "delete": "Жойылды"
+      "delete": "Жойылды",
+      "forget": "Ұмытылды"
     }
   }
 }

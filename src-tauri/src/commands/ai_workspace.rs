@@ -482,7 +482,8 @@ pub async fn add_ai_profile_memory_fact(
     .await?
 }
 
-/// Replaces an outdated fact or thesis with a new one.
+/// Replaces an outdated fact or thesis with a new one; with `forget` removes
+/// a fact the user asked to forget, leaving no trace of it.
 #[tauri::command]
 pub async fn replace_ai_profile_memory(
     app: AppHandle,
@@ -491,11 +492,12 @@ pub async fn replace_ai_profile_memory(
     file: String,
     old_text: String,
     new_text: String,
+    forget: Option<bool>,
 ) -> Result<ProfileMemoryChange, AppError> {
     run_blocking(move || {
         let (workspace_id, profile_id) = ai_workspace::split_ref(&profile_id);
         ai_workspace::with_workspace(&app, workspace_id, |dir| {
-            ai_workspace::replace_profile_memory(
+            ai_workspace::change_profile_memory_text(
                 dir,
                 &app.state::<ai_workspace::MemoryReadVersions>(),
                 profile_id,
@@ -503,6 +505,7 @@ pub async fn replace_ai_profile_memory(
                 &file,
                 &old_text,
                 &new_text,
+                forget.unwrap_or(false),
             )
         })
     })

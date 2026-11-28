@@ -438,6 +438,7 @@ export interface DesktopCommands {
       file: string
       oldText: string
       newText: string
+      forget?: boolean | null
     }
     result: ProfileMemoryChange
   }

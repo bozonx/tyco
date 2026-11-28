@@ -194,7 +194,8 @@
       "searchLabel": "მეხსიერებაში ძიება",
       "undo": "გაუქმება",
       "undoSuccess": "მეხსიერების ცვლილება გაუქმდა",
-      "undone": "გაუქმებულია"
+      "undone": "გაუქმებულია",
+      "memoryForgotten": "დავიწყებულია · {file}"
     },
     "web": {
       "fetchLabel": "ვებ-გვერდის წაკითხვა",
@@ -1427,7 +1428,8 @@
     "actionWebhookHeaderUseSecretVariable": "ეს სათაური ავტორიზაციის მონაცემებს ჰგავს. შეინახეთ მნიშვნელობა საიდუმლო ცვლადში, რომ პარამეტრებში არ დარჩეს.",
     "profileMemoryCharacters": "{characters} / {limit} სიმბოლო",
     "profileMemoryOverLimit": "ლიმიტი გადაჭარბებულია",
-    "profileMemoryNearLimit": "ლიმიტთან ახლოს"
+    "profileMemoryNearLimit": "ლიმიტთან ახლოს",
+    "profileMemoryTooLong": "{file} აღემატება {limit} სიმბოლოს ლიმიტს. შეამოკლეთ ან შეკუმშეთ."
   },
   "shortcuts": { "insertIntoEditor": "რედაქტორში ჩასმა" },
   "theme": {
@@ -1922,7 +1924,8 @@
       "compact": "შეიკუმშა",
       "edit": "ჩასწორდა",
       "undo": "გაუქმდა",
-      "delete": "წაიშალა"
+      "delete": "წაიშალა",
+      "forget": "დავიწყებულია"
     }
   }
 }

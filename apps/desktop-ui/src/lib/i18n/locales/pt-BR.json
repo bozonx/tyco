@@ -194,7 +194,8 @@
       "searchLabel": "Pesquisar na memória",
       "undo": "Desfazer",
       "undoSuccess": "Alteração na memória desfeita",
-      "undone": "Desfeito"
+      "undone": "Desfeito",
+      "memoryForgotten": "Esquecido · {file}"
     },
     "web": {
       "fetchLabel": "Ler página da Web",
@@ -1427,7 +1428,8 @@
     "actionWebhookHeaderUseSecretVariable": "Este cabeçalho parece conter credenciais. Guarde o valor em uma variável secreta para que ele não fique nas configurações.",
     "profileMemoryCharacters": "{characters} de {limit} caracteres",
     "profileMemoryOverLimit": "Acima do limite",
-    "profileMemoryNearLimit": "Perto do limite"
+    "profileMemoryNearLimit": "Perto do limite",
+    "profileMemoryTooLong": "{file} passa do limite de {limit} caracteres. Encurte ou compacte o arquivo."
   },
   "shortcuts": { "insertIntoEditor": "Inserir no editor" },
   "theme": {
@@ -1922,7 +1924,8 @@
       "compact": "Compactado",
       "edit": "Editado",
       "undo": "Desfeito",
-      "delete": "Excluído"
+      "delete": "Excluído",
+      "forget": "Esquecido"
     }
   }
 }
