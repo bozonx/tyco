@@ -13,24 +13,6 @@ export interface ProjectTransferCheck {
   notices: ProjectFilesMessage[]
 }
 
-const SIZE_UNITS = ['byte', 'kilobyte', 'megabyte', 'gigabyte', 'terabyte']
-
-/** `bytes` as a short size in the units of `locale`: "18 MB" */
-export function formatByteSize(bytes: number, locale: string): string {
-  let value = Math.max(0, bytes)
-  let unit = 0
-  while (value >= 1024 && unit < SIZE_UNITS.length - 1) {
-    value /= 1024
-    unit += 1
-  }
-  return new Intl.NumberFormat(locale, {
-    style: 'unit',
-    unit: SIZE_UNITS[unit],
-    unitDisplay: 'short',
-    maximumFractionDigits: unit === 0 || value >= 10 ? 0 : 1,
-  }).format(value)
-}
-
 /** At most `limit` names, the rest as "…" */
 function listNames(names: readonly string[], limit = 3): string {
   const shown = names.slice(0, limit).join(', ')
@@ -40,7 +22,7 @@ function listNames(names: readonly string[], limit = 3): string {
 /**
  * What a conversion would meet: files to move into a folder that has the same
  * names, links leading out of the project, a git repository going to the synced
- * workspace, a copy to another disk. `isTransferring` is false when an external
+ * workspace, a move to another disk. `isTransferring` is false when an external
  * project becomes internal without its files.
  */
 export function checkProjectTransfer(
@@ -49,6 +31,8 @@ export function checkProjectTransfer(
 ): ProjectTransferCheck {
   const check: ProjectTransferCheck = { blockers: [], notices: [] }
   if (!options.isTransferring) return check
+  if (!options.toExternal && preview.sharedFolderCount > 0)
+    check.blockers.push({ key: 'settings.projectConvertTrashShared' })
   if (preview.takenNames.length > 0)
     check.blockers.push({
       key: 'settings.projectConvertTakenNames',

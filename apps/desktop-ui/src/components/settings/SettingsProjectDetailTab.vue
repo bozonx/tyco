@@ -458,6 +458,7 @@ const inspectTransfer = (targetPath?: string) =>
 
 /** Changes the type after the edits typed so far are stored */
 async function handleConvert(options: ConvertProjectOptions) {
+  if (isConvertBusy.value) return
   await runConverting(async () => {
     await editor.flush()
     const { project: converted, isSourceLeft } =

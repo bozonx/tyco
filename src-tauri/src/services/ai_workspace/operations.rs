@@ -773,7 +773,8 @@ pub fn inspect_project_transfer(
         return Err(not_found("Project", id));
     }
     let stored = read_project(&dir)?;
-    let (source, destination) = if stored.is_external {
+    let is_external = stored.is_external;
+    let (source, destination) = if is_external {
         let source = project_files_dir_checked(
             workspace_root,
             paths,
@@ -794,7 +795,7 @@ pub fn inspect_project_transfer(
         }
         (dir, target)
     };
-    let entries = project_entries(&source)?;
+    let entries = project_entries(&source, !is_external)?;
     let mut taken_names = Vec::new();
     if let Some(destination) = &destination {
         for entry in &entries {
@@ -811,7 +812,7 @@ pub fn inspect_project_transfer(
         is_other_disk: destination.as_deref().is_some_and(|destination| {
             crate::services::platform::filesystem::is_other_disk(&source, destination)
         }),
-        shared_folder_count: if stored.is_external {
+        shared_folder_count: if is_external {
             shared_folder_count(paths, id, &source)
         } else {
             0
@@ -888,7 +889,7 @@ pub fn convert_project(
             AppError::InvalidInput("External project requires a target path".into())
         })?;
         let target = Path::new(target);
-        copy_project_files(&dir, target)?;
+        copy_project_files(&dir, target, true)?;
         let revision = write_checked(
             &dir.join(PROJECT_FILE),
             &project_file_content(&converted)?,
@@ -916,7 +917,7 @@ pub fn convert_project(
                         .into(),
                 ));
             }
-            copy_project_files(&source, &dir)?;
+            copy_project_files(&source, &dir, false)?;
             Some(source)
         } else {
             None
@@ -941,12 +942,12 @@ pub fn convert_project(
     }
 }
 
-/// The entries of a project folder, without the description of the project.
-fn project_entries(dir: &Path) -> Result<Vec<PathBuf>, AppError> {
+/// The entries of a project folder, excluding TyCo metadata for internal projects.
+fn project_entries(dir: &Path, is_internal: bool) -> Result<Vec<PathBuf>, AppError> {
     let mut entries = Vec::new();
     for entry in fs::read_dir(dir)? {
         let entry = entry?;
-        if entry.file_name() != PROJECT_FILE {
+        if !is_internal || entry.file_name() != PROJECT_FILE {
             entries.push(entry.path());
         }
     }
@@ -956,8 +957,8 @@ fn project_entries(dir: &Path) -> Result<Vec<PathBuf>, AppError> {
 /// Copies the files of the project folder `from` into `to`. Refuses before
 /// copying anything when a name is taken in `to` or a link leads out of
 /// `from`; on a failure removes what it copied.
-fn copy_project_files(from: &Path, to: &Path) -> Result<(), AppError> {
-    let entries = project_entries(from)?;
+fn copy_project_files(from: &Path, to: &Path, is_internal: bool) -> Result<(), AppError> {
+    let entries = project_entries(from, is_internal)?;
     for entry in &entries {
         let destination = to.join(entry.file_name().unwrap_or_default());
         if destination.symlink_metadata().is_ok() {
@@ -989,7 +990,7 @@ fn copy_project_files(from: &Path, to: &Path) -> Result<(), AppError> {
 /// Removes the files of an internal project folder, keeping its description.
 /// Goes on past a file it cannot remove; returns whether all are gone.
 fn remove_project_files(dir: &Path) -> bool {
-    let entries = match project_entries(dir) {
+    let entries = match project_entries(dir, true) {
         Ok(entries) => entries,
         Err(error) => {
             log::warn!("Could not list {}: {error}", dir.display());

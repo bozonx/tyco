@@ -1339,6 +1339,25 @@ fn converting_a_project_moves_its_files_out_and_copies_them_back() {
     assert!(own.join(PROJECT_FILE).is_file());
 
     // back: copied into the workspace, the folder of the user stays
+    // An external folder can have its own project.json, which must not be discarded.
+    fs::write(site.join(PROJECT_FILE), "user data").unwrap();
+    let preview = inspect_project_transfer(&workspace_root, &paths(), "docs", None).unwrap();
+    assert_eq!(preview.taken_names, vec![PROJECT_FILE]);
+    let discard = |_: &Path| panic!("the conflicting source must not be discarded");
+    assert!(matches!(
+        convert_project(
+            &workspace_root,
+            &paths(),
+            "docs",
+            None,
+            true,
+            Some(&discard),
+            None
+        ),
+        Err(AppError::AlreadyExists(_))
+    ));
+    fs::remove_file(site.join(PROJECT_FILE)).unwrap();
+
     fs::write(own.join("b.md"), "taken").unwrap();
     let preview = inspect_project_transfer(&workspace_root, &paths(), "docs", None).unwrap();
     assert_eq!(preview.taken_names, vec!["b.md"]);

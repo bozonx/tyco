@@ -657,7 +657,10 @@ dialog of the settings that first shows `inspect_ai_project_transfer`: the
 files to transfer (`TreeSummary`: count, bytes, a `.git` folder, links that
 lead out of the files), the names taken in the destination, whether it is
 another disk, and how many other projects of this device use the same
-folder. An internal project always moves its files (all but `project.json`)
+folder. The settings dialog previews the destination and always requests a
+move when a source folder is available. A shared source folder blocks the
+move. Once confirmed, the dialog displays indeterminate progress and stays
+open until the operation settles. An internal project always moves its files (all but `project.json`)
 to the new folder. An external one copies the files of its folder on this
 device into the workspace with `transferFiles`, and with `trashSource` then moves
 that folder to the trash, which a folder another project of this device uses

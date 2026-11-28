@@ -27,6 +27,7 @@ const preview = (
 
 const mountDialog = (props: {
   toExternal: boolean
+  isBusy?: boolean
   hasSourceFolder?: boolean
   inspect?: (targetPath?: string) => Promise<ProjectTransferPreview>
 }) =>
@@ -38,7 +39,15 @@ const mountDialog = (props: {
       inspect: vi.fn(async () => preview()),
       ...props,
     },
-    global: { stubs: { BaseDialog: { template: '<div><slot /></div>' } } },
+    global: {
+      stubs: {
+        BaseDialog: {
+          name: 'BaseDialog',
+          emits: ['close'],
+          template: '<div><slot /></div>',
+        },
+      },
+    },
   })
 
 const openDialog = async (wrapper: ReturnType<typeof mountDialog>) => {
@@ -55,9 +64,8 @@ describe('SettingsProjectConvertDialog.vue', () => {
     expect(wrapper.findComponent({ name: 'SegmentedControl' }).exists()).toBe(
       false
     )
-    expect(wrapper.get('[data-testid="convert-summary"]').text()).toBe(
-      'settings.projectConvertFileSummary'
-    )
+    expect(wrapper.text()).toContain('settings.projectConvertToExternalMessage')
+    expect(wrapper.find('[data-testid="convert-summary"]').exists()).toBe(false)
     const confirm = wrapper.get('[data-testid="convert-confirm"]')
     expect(confirm.attributes('disabled')).toBeDefined()
 
@@ -88,28 +96,25 @@ describe('SettingsProjectConvertDialog.vue', () => {
     ).toBeDefined()
   })
 
-  it('copies the files of an external project, or moves its folder to the trash', async () => {
+  it('moves external project files into the workspace and sends the original folder to the trash', async () => {
     const wrapper = mountDialog({
       toExternal: false,
       hasSourceFolder: true,
       inspect: vi.fn(async () => preview({}, { hasGit: true })),
     })
     await openDialog(wrapper)
-    expect(wrapper.text()).toContain('settings.projectConvertCopyHint')
     expect(wrapper.text()).toContain('settings.projectConvertHasGit')
-    await wrapper.get('form').trigger('submit')
-    await wrapper
-      .findComponent({ name: 'SegmentedControl' })
-      .vm.$emit('update:modelValue', 'move')
     expect(wrapper.text()).toContain('settings.projectConvertMoveHint')
+    expect(wrapper.findComponent({ name: 'SegmentedControl' }).exists()).toBe(
+      false
+    )
     await wrapper.get('form').trigger('submit')
     expect(wrapper.emitted('confirm')).toEqual([
-      [{ targetPath: undefined, transferFiles: true, trashSource: false }],
       [{ targetPath: undefined, transferFiles: true, trashSource: true }],
     ])
   })
 
-  it('only copies from a folder another project uses', async () => {
+  it('blocks a move from a folder another project uses', async () => {
     const wrapper = mountDialog({
       toExternal: false,
       hasSourceFolder: true,
@@ -117,16 +122,34 @@ describe('SettingsProjectConvertDialog.vue', () => {
     })
     await openDialog(wrapper)
     expect(wrapper.text()).toContain('settings.projectConvertTrashShared')
-    expect(wrapper.findComponent({ name: 'SegmentedControl' }).exists()).toBe(
-      false
-    )
+    expect(
+      wrapper.get('[data-testid="convert-confirm"]').attributes('disabled')
+    ).toBeDefined()
     await wrapper.get('form').trigger('submit')
-    expect(wrapper.emitted('confirm')).toEqual([
-      [{ targetPath: undefined, transferFiles: true, trashSource: false }],
-    ])
+    expect(wrapper.emitted('confirm')).toBeUndefined()
   })
 
-  it('has nothing to copy for a project without its folder on this device', async () => {
+  it.each([true, false])(
+    'shows progress and ignores dismissal while moving (toExternal: %s)',
+    async (toExternal) => {
+      const wrapper = mountDialog({ toExternal, hasSourceFolder: true })
+      await openDialog(wrapper)
+      await wrapper.setProps({ isBusy: true })
+      expect(wrapper.get('progress').attributes('value')).toBeUndefined()
+      expect(wrapper.text()).toContain('settings.projectConvertMoving')
+      expect(wrapper.find('button').exists()).toBe(false)
+      wrapper.getComponent({ name: 'BaseDialog' }).vm.$emit('close')
+      await wrapper.get('form').trigger('submit')
+      expect(wrapper.emitted('cancel')).toBeUndefined()
+      expect(wrapper.emitted('confirm')).toBeUndefined()
+
+      await wrapper.setProps({ isBusy: false })
+      wrapper.getComponent({ name: 'BaseDialog' }).vm.$emit('close')
+      expect(wrapper.emitted('cancel')).toHaveLength(1)
+    }
+  )
+
+  it('changes the type without moving files when no folder is linked on this device', async () => {
     const inspect = vi.fn(async () => preview())
     const wrapper = mountDialog({ toExternal: false, inspect })
     await openDialog(wrapper)

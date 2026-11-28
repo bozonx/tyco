@@ -1,11 +1,7 @@
 import type { AiProject, ProjectTransferPreview } from '@tyco/shared'
 import { describe, expect, it } from 'vitest'
 
-import {
-  checkProjectTransfer,
-  formatByteSize,
-  isProjectEmpty,
-} from './project-files'
+import { checkProjectTransfer, isProjectEmpty } from './project-files'
 
 const preview = (
   changes: Partial<ProjectTransferPreview> = {},
@@ -33,14 +29,6 @@ const project = (changes: Partial<AiProject> = {}): AiProject => ({
   ...changes,
 })
 
-describe('formatByteSize', () => {
-  it('picks the unit by size', () => {
-    expect(formatByteSize(512, 'en-US')).toBe('512 byte')
-    expect(formatByteSize(1536, 'en-US')).toBe('1.5 kB')
-    expect(formatByteSize(18 * 1024 * 1024, 'en-US')).toBe('18 MB')
-  })
-})
-
 describe('checkProjectTransfer', () => {
   it('blocks on taken names and links leading out of the project', () => {
     const check = checkProjectTransfer(
@@ -62,7 +50,7 @@ describe('checkProjectTransfer', () => {
     ])
   })
 
-  it('warns of git going into the workspace and a copy to another disk', () => {
+  it('warns of git going into the workspace and a move to another disk', () => {
     const shown = preview({ isOtherDisk: true }, { hasGit: true })
     expect(
       checkProjectTransfer(shown, { toExternal: false, isTransferring: true })
