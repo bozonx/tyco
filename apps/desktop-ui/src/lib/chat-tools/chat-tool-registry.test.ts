@@ -34,7 +34,7 @@ const settings = (
   const result: ProfileToolSettings = {
     sources: { 'plugin:off': { isEnabled: false } },
     tools: {},
-    commandIds: [],
+
   }
   for (const [id, group] of Object.entries(groups)) {
     if (!group.isEnabled || group.access === 'deny')

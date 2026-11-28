@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import type { CommandConfig } from '@tyco/shared'
+import type { CommandConfig, ProfileToolSettings } from '@tyco/shared'
 
 import Button from '../common/Button.vue'
 import SegmentedControl from '../common/SegmentedControl.vue'
@@ -60,7 +60,7 @@ const mountTools = (
   })
 
 const lastUpdate = (wrapper: ReturnType<typeof mountTools>) =>
-  wrapper.emitted('update')?.at(-1)?.[0]
+  wrapper.emitted('update')?.at(-1)?.[0] as ProfileToolSettings | undefined
 
 describe('SettingsProfileCommandTools', () => {
   it('renders empty state when no commands configured', () => {
@@ -73,10 +73,10 @@ describe('SettingsProfileCommandTools', () => {
     expect(wrapper.text()).toContain('Format Code')
     expect(wrapper.find('li').attributes('title')).toBe('Formats selected code')
     expect(wrapper.findAll('input[type="checkbox"]')).toHaveLength(0)
-    const [policy, mode] = wrapper.findAllComponents(SegmentedControl)
+    const [policy, mode] = wrapper.findAllComponents(SegmentedControl) as any[]
     // running a command asks by default
-    expect(policy!.props('modelValue')).toBe('ask')
-    expect(mode!.props('modelValue')).toBe('all')
+    expect(policy.props('modelValue')).toBe('ask')
+    expect(mode.props('modelValue')).toBe('all')
   })
 
   it('sets the policy of every command at once', () => {

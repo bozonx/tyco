@@ -371,7 +371,6 @@ describe('ai-profiles-model', () => {
       tools: {
         sources: {},
         tools: { 'core:files:write_file': 'ask' },
-        commandIds: [],
       },
     })
 
@@ -390,7 +389,6 @@ describe('ai-profiles-model', () => {
       tools: {
         sources: {},
         tools: { 'core:files:write_file': 'ask' },
-        commandIds: [],
       },
       createdAt: 2000,
       updatedAt: 2000,

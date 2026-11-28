@@ -210,7 +210,7 @@ describe('desktop-chat-tools', () => {
     const result = await chatTools.turnTools(
       'gpt-4',
       5000,
-      toolSettings({ commandIds: ['custom-cmd'] })
+      toolSettings({ pickedCommandIds: ['custom-cmd'] })
     )
 
     expect(result.canUseTools).toBe(true)

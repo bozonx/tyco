@@ -6,7 +6,7 @@ import { alwaysAllowedProfilePatchOf } from './profile-always-allow'
 
 describe('alwaysAllowedProfilePatchOf', () => {
   const profile: Pick<AiProfile, 'tools' | 'projectPermissions'> = {
-    tools: { sources: {}, tools: {}, commandIds: [] },
+    tools: { sources: {}, tools: {} },
     projectPermissions: {
       book: { read: 'allow', write: 'ask', delete: 'ask' },
     },

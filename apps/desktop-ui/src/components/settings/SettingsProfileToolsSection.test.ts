@@ -40,7 +40,7 @@ describe('SettingsProfileToolsSection', () => {
     const wrapper = mount(SettingsProfileToolsSection, {
       props: { sources: [web], tools: undefined, catalog: undefined },
     })
-    const header = wrapper.findAllComponents(SegmentedControl)[0]!
+    const header = wrapper.findAllComponents(SegmentedControl)[0] as any
     expect(header.props('modelValue')).toBe('allow')
     header.vm.$emit('update:modelValue', 'off')
     header.vm.$emit('update:modelValue', 'ask')
@@ -64,7 +64,7 @@ describe('SettingsProfileToolsSection', () => {
       },
     })
     expect(
-      wrapper.findAllComponents(SegmentedControl)[0]!.props('modelValue')
+      (wrapper.findAllComponents(SegmentedControl)[0] as any).props('modelValue')
     ).toBe('mixed')
   })
 
