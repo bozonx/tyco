@@ -244,6 +244,12 @@ describe('memory-tools', () => {
         true
       )
       expect(result).toBe('Forgot the text in core.md')
+      // the chat keeps the call without what was forgotten
+      expect(
+        replaceTool.storedInput?.({ old: '- Lives in Kazan', forget: true })
+      ).toEqual({ old: '', forget: true })
+      const kept = { old: '- outdated', new: '' }
+      expect(replaceTool.storedInput?.(kept)).toBe(kept)
       expect(MEMORY_INSTRUCTIONS_FULL).toContain('forget: true')
     })
 

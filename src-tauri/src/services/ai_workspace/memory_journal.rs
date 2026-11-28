@@ -13,6 +13,7 @@
 //! + - Prefers short answers
 //! ```
 
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -29,6 +30,9 @@ pub const MEMORY_JOURNAL_DIR: &str = "journal";
 pub const MEMORY_JOURNAL_RETENTION_MONTHS: i32 = 12;
 const ENTRY_HEADER: &str = "=== ";
 const JOURNAL_EXTENSION: &str = ".log";
+/// The forgotten things of a device: `forgotten_<device>.txt`.
+const TOMBSTONE_PREFIX: &str = "forgotten_";
+const TOMBSTONE_EXTENSION: &str = ".txt";
 const MAX_DEVICE_NAME_LEN: usize = 32;
 /// Above this many line pairs a diff gives up matching lines and lists the
 /// whole old and new text.
@@ -100,6 +104,8 @@ pub(crate) fn record_memory_change_at(
     let dir = memory_journal_dir(memory_dir);
     create_private_dir(&dir)?;
     prune_old_journals(&dir, now);
+    // a sync may have brought back what this device forgot elsewhere
+    scrub_own_journals(&dir, device)?;
     let path = dir.join(journal_file_name(now, device));
     let mut content = match fs::read_to_string(&path) {
         Ok(content) => content,
@@ -180,6 +186,19 @@ pub fn recent_memory_changes(
             index += 1;
         }
     }
+    // a file of another device may still hold what was forgotten on this one
+    let tombstones = read_tombstones(&dir);
+    if !tombstones.is_empty() {
+        for entry in &mut entries {
+            let (file, at) = (Some(entry.file.as_str()), Some(entry.timestamp_ms));
+            entry
+                .added
+                .retain(|text| !tombstones.erases(file, at, text));
+            entry
+                .removed
+                .retain(|text| !tombstones.erases(file, at, text));
+        }
+    }
     // a later line of a file is the later change within one second
     entries.reverse();
     entries.sort_by_key(|entry| std::cmp::Reverse(entry.timestamp_ms));
@@ -204,8 +223,9 @@ pub fn memory_journal_file_path(memory_dir: &Path, file: &str) -> Result<PathBuf
     Ok(path)
 }
 
-/// Removes the journal files of every device older than the retention,
-/// for a profile that writes nothing for a long time.
+/// Removes the journal files of every device older than the retention, for a
+/// profile that writes nothing for a long time, and erases from the files of
+/// this device what another one forgot.
 pub fn prune_memory_journal(memory_dir: &Path) {
     let dir = memory_journal_dir(memory_dir);
     if !dir.is_dir() {
@@ -213,6 +233,9 @@ pub fn prune_memory_journal(memory_dir: &Path) {
     }
     let _guard = JOURNAL_LOCK.locked();
     prune_old_journals(&dir, chrono::Local::now().fixed_offset());
+    if let Err(error) = scrub_own_journals(&dir, &journal_device_name()) {
+        log::warn!("Could not erase forgotten memory from the journal: {error}");
+    }
 }
 
 /// What to erase from the journals.
@@ -221,56 +244,237 @@ pub enum JournalErasure<'a> {
     /// The changed lines equal to one of these, in every entry; blank lines
     /// are never erased.
     Lines(&'a [&'a str]),
-    /// Every changed line of the entries of this memory file.
+    /// Every changed line of the entries of this memory file written until now.
     File(&'a str),
 }
 
-/// Erases text from the journals of every device. A file of another device
-/// is rewritten too: what is forgotten must not stay on any of them.
-pub fn erase_memory_journal(
-    memory_dir: &Path,
-    erasure: JournalErasure<'_>,
-) -> Result<(), AppError> {
-    let lines: std::collections::HashSet<&str> = match erasure {
-        JournalErasure::Lines(lines) => {
-            let lines: std::collections::HashSet<&str> = lines
-                .iter()
-                .copied()
-                .filter(|line| !line.trim().is_empty())
-                .collect();
-            if lines.is_empty() {
-                return Ok(());
-            }
-            lines
+/// What was forgotten, as the tombstone files of every device list it: the
+/// hashes of forgotten lines, never their text, and the memory files whose
+/// entries until a time were erased.
+#[derive(Debug, Default)]
+struct Tombstones {
+    /// The latest forgetting of each line hash, in milliseconds.
+    lines: HashMap<String, i64>,
+    /// The latest erasure of each memory file, in milliseconds.
+    files: HashMap<String, i64>,
+}
+
+/// Keeps the later of two times of one key.
+fn keep_latest(map: &mut HashMap<String, i64>, key: &str, until: i64) {
+    let latest = map.entry(key.to_owned()).or_insert(until);
+    *latest = (*latest).max(until);
+}
+
+impl Tombstones {
+    fn is_empty(&self) -> bool {
+        self.lines.is_empty() && self.files.is_empty()
+    }
+
+    /// Whether a changed line of an entry of `file` at `timestamp_ms` is
+    /// forgotten. What was saved again after it was forgotten stays.
+    fn erases(&self, file: Option<&str>, timestamp_ms: Option<i64>, text: &str) -> bool {
+        if text.trim().is_empty() {
+            return false;
         }
-        JournalErasure::File(_) => std::collections::HashSet::new(),
+        let until = |time: Option<&i64>| {
+            time.is_some_and(|until| timestamp_ms.is_none_or(|at| at <= *until))
+        };
+        until(file.and_then(|file| self.files.get(file))) || until(self.lines.get(&line_hash(text)))
+    }
+}
+
+fn line_hash(text: &str) -> String {
+    crate::services::sha256::sha256_hex(text.as_bytes())
+}
+
+fn tombstone_file_name(device: &str) -> String {
+    format!("{TOMBSTONE_PREFIX}{device}{TOMBSTONE_EXTENSION}")
+}
+
+fn is_tombstone_file_name(name: &str) -> bool {
+    name.strip_prefix(TOMBSTONE_PREFIX)
+        .and_then(|rest| rest.strip_suffix(TOMBSTONE_EXTENSION))
+        .is_some_and(|device| !device.is_empty())
+}
+
+/// The tombstones of every device. A line it cannot read is skipped.
+fn read_tombstones(dir: &Path) -> Tombstones {
+    let mut tombstones = Tombstones::default();
+    let Ok(entries) = fs::read_dir(dir) else {
+        return tombstones;
     };
-    let dir = memory_journal_dir(memory_dir);
-    let _guard = JOURNAL_LOCK.locked();
-    for journal in list_memory_journal_files(memory_dir)? {
-        let path = dir.join(&journal.file);
-        let content = fs::read_to_string(&path)?;
-        let erased = erase_lines(&content, |file, text| match erasure {
-            JournalErasure::Lines(_) => lines.contains(text),
-            JournalErasure::File(erased_file) => file == Some(erased_file),
-        });
-        if erased != content {
-            write_private(&path, &erased)?;
+    for entry in entries.flatten() {
+        let is_tombstone = entry
+            .file_name()
+            .to_str()
+            .is_some_and(is_tombstone_file_name);
+        if !is_tombstone {
+            continue;
+        }
+        let Ok(content) = fs::read_to_string(entry.path()) else {
+            continue;
+        };
+        for line in content.lines() {
+            let mut parts = line.split_whitespace().skip(1);
+            let (Some(kind), Some(key), Some(Ok(until))) = (
+                parts.next(),
+                parts.next(),
+                parts.next().map(str::parse::<i64>),
+            ) else {
+                continue;
+            };
+            match kind {
+                "line" => keep_latest(&mut tombstones.lines, key, until),
+                "file" => keep_latest(&mut tombstones.files, key, until),
+                _ => {}
+            }
+        }
+    }
+    tombstones
+}
+
+/// Adds tombstones to the file of this device, dropping those of months past
+/// the retention: no journal file is that old.
+fn add_tombstones(
+    dir: &Path,
+    device: &str,
+    now: DateTime<FixedOffset>,
+    lines: &[String],
+) -> Result<(), AppError> {
+    let path = dir.join(tombstone_file_name(device));
+    let current = now.year() * 12 + now.month0() as i32;
+    let existing = fs::read_to_string(&path).unwrap_or_default();
+    let mut content = String::new();
+    for line in existing.lines() {
+        let is_recent = line
+            .split_whitespace()
+            .next()
+            .and_then(parse_month)
+            .is_some_and(|(year, month)| {
+                current - (year * 12 + month as i32 - 1) <= MEMORY_JOURNAL_RETENTION_MONTHS
+            });
+        if is_recent {
+            content.push_str(line);
+            content.push('\n');
+        }
+    }
+    let month = format!("{:04}-{:02}", now.year(), now.month());
+    for line in lines {
+        content.push_str(&month);
+        content.push(' ');
+        content.push_str(line);
+        content.push('\n');
+    }
+    write_private(&path, &content)
+}
+
+/// Whether `name` is a sync tool's copy of a journal file, such as
+/// `2026-11_desk.sync-conflict-….log` or `2026-11_desk (conflicted copy).log`.
+fn is_journal_copy_name(name: &str) -> bool {
+    !is_journal_file_name(name)
+        && !name.starts_with(crate::services::atomic_file::TEMPORARY_FILE_PREFIX)
+        && name
+            .split_once('_')
+            .is_some_and(|(month, _)| parse_month(month).is_some())
+}
+
+/// Rewrites the journal files `pick` names without what the tombstones
+/// forget.
+fn scrub_journal_files(
+    dir: &Path,
+    tombstones: &Tombstones,
+    pick: impl Fn(&str) -> bool,
+) -> Result<(), AppError> {
+    if tombstones.is_empty() {
+        return Ok(());
+    }
+    let Ok(entries) = fs::read_dir(dir) else {
+        return Ok(());
+    };
+    for entry in entries.flatten() {
+        let Some(name) = entry.file_name().to_str().map(str::to_owned) else {
+            continue;
+        };
+        if !pick(&name) || !entry.path().is_file() {
+            continue;
+        }
+        let content = fs::read_to_string(entry.path())?;
+        let scrubbed = erase_lines(&content, |file, at, text| tombstones.erases(file, at, text));
+        if scrubbed != content {
+            write_private(&entry.path(), &scrubbed)?;
         }
     }
     Ok(())
 }
 
+/// Erases text from the journals of every device, and keeps a tombstone of
+/// it, so that a device whose file a sync brings back with the text erases it
+/// again. The files of other devices are rewritten at once as well: what is
+/// forgotten must not wait for them to start.
+pub fn erase_memory_journal(
+    memory_dir: &Path,
+    erasure: JournalErasure<'_>,
+) -> Result<(), AppError> {
+    let now = chrono::Local::now().fixed_offset();
+    erase_memory_journal_at(memory_dir, erasure, now, &journal_device_name())
+}
+
+pub(crate) fn erase_memory_journal_at(
+    memory_dir: &Path,
+    erasure: JournalErasure<'_>,
+    now: DateTime<FixedOffset>,
+    device: &str,
+) -> Result<(), AppError> {
+    let until = now.timestamp_millis();
+    let lines: Vec<String> = match erasure {
+        JournalErasure::Lines(lines) => lines
+            .iter()
+            .filter(|line| !line.trim().is_empty())
+            .map(|line| format!("line {} {until}", line_hash(line)))
+            .collect::<HashSet<_>>()
+            .into_iter()
+            .collect(),
+        JournalErasure::File(file) => vec![format!("file {file} {until}")],
+    };
+    if lines.is_empty() {
+        return Ok(());
+    }
+    let dir = memory_journal_dir(memory_dir);
+    let _guard = JOURNAL_LOCK.locked();
+    create_private_dir(&dir)?;
+    add_tombstones(&dir, device, now, &lines)?;
+    let tombstones = read_tombstones(&dir);
+    scrub_journal_files(&dir, &tombstones, |name| {
+        is_journal_file_name(name) || is_journal_copy_name(name)
+    })
+}
+
+/// Erases what the tombstones forget from the files of this device and from
+/// the copies sync tools made, which no device writes.
+fn scrub_own_journals(dir: &Path, device: &str) -> Result<(), AppError> {
+    let tombstones = read_tombstones(dir);
+    let own = format!("_{device}{JOURNAL_EXTENSION}");
+    scrub_journal_files(dir, &tombstones, |name| {
+        (is_journal_file_name(name) && name.ends_with(&own)) || is_journal_copy_name(name)
+    })
+}
+
 /// The journal text without the changed lines `erase` picks, given the file
-/// of their entry and their text.
-fn erase_lines(content: &str, erase: impl Fn(Option<&str>, &str) -> bool) -> String {
+/// and the time of their entry and their text.
+fn erase_lines(content: &str, erase: impl Fn(Option<&str>, Option<i64>, &str) -> bool) -> String {
     let mut out = String::with_capacity(content.len());
     let mut file: Option<&str> = None;
+    let mut at: Option<i64> = None;
     for line in content.lines() {
         if let Some(header) = line.strip_prefix(ENTRY_HEADER) {
-            file = header.split_whitespace().nth(2);
+            let mut parts = header.split_whitespace();
+            at = parts
+                .next()
+                .and_then(|time| DateTime::parse_from_rfc3339(time).ok())
+                .map(|time| time.timestamp_millis());
+            file = parts.nth(1);
         } else if let Some(text) = changed_line(line, '+').or_else(|| changed_line(line, '-')) {
-            if erase(file, text) {
+            if erase(file, at, text) {
                 continue;
             }
         }
@@ -543,6 +747,67 @@ mod tests {
             .find(|entry| entry.kind == ProfileMemoryChangeKind::Forget)
             .unwrap();
         assert!(forgotten.removed.is_empty());
+    }
+
+    #[test]
+    fn a_forgetting_outlives_a_sync_that_brings_the_text_back() {
+        let dir = TestDir::new("tyco_memory_journal_tombstones_");
+        let journal = memory_journal_dir(&dir);
+        let before = at("2026-11-01T00:00:00+00:00");
+        let forgotten_at = at("2026-11-02T00:00:00+00:00");
+        record_memory_change_at(
+            &dir,
+            change(ProfileMemoryChangeKind::Add, None, Some("- secret\n")),
+            before,
+            "laptop",
+        )
+        .unwrap();
+        let old_laptop = fs::read_to_string(journal.join("2026-11_laptop.log")).unwrap();
+        erase_memory_journal_at(
+            &dir,
+            JournalErasure::Lines(&["- secret"]),
+            forgotten_at,
+            "desk",
+        )
+        .unwrap();
+        let tombstones = fs::read_to_string(journal.join("forgotten_desk.txt")).unwrap();
+        assert!(
+            !tombstones.contains("secret"),
+            "a tombstone keeps only a hash"
+        );
+
+        // the laptop wrote at the same time: its old text comes back, and a
+        // sync tool keeps a conflicting copy of it too
+        fs::write(journal.join("2026-11_laptop.log"), &old_laptop).unwrap();
+        fs::write(
+            journal.join("2026-11_laptop.sync-conflict-1.log"),
+            &old_laptop,
+        )
+        .unwrap();
+        // readers never show it
+        let entries = recent_memory_changes(&dir, 10).unwrap();
+        assert!(entries.iter().all(|entry| entry.added.is_empty()));
+        // the laptop erases it from its own file when it next writes, and
+        // the copy goes with it
+        record_memory_change_at(
+            &dir,
+            change(
+                ProfileMemoryChangeKind::Add,
+                None,
+                Some("- secret\n- new\n"),
+            ),
+            at("2026-11-03T00:00:00+00:00"),
+            "laptop",
+        )
+        .unwrap();
+        let laptop = fs::read_to_string(journal.join("2026-11_laptop.log")).unwrap();
+        let copy = fs::read_to_string(journal.join("2026-11_laptop.sync-conflict-1.log")).unwrap();
+        assert_eq!(
+            laptop.matches("secret").count(),
+            1,
+            "saved again later, it stays: {laptop}"
+        );
+        assert!(!copy.contains("secret"));
     }
 
     #[test]

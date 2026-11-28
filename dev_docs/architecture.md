@@ -437,7 +437,9 @@ must align with the screen, and the restored quick window must respect panels.
 
 `build.rs` declares every app command in `AppManifest`. Capability files grant
 explicit command permissions to `main`, `quick`, or both, without remote or
-wildcard window access. The core event listener permissions are shared; native
+wildcard window access. `ai-chat.json` holds what a chat of a profile needs in
+both windows, since the quick request runs profile chats too: the profiles, their
+`SOUL.md`, the memory commands and the chat tools. The core event listener permissions are shared; native
 focus/visibility/resize permissions belong to `quick`. Plugins receive neither
 these capabilities nor direct network access. Plugin host operations enforce
 the SDK capability list separately. Sandbox messages use serializable snapshots

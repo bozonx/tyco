@@ -398,6 +398,61 @@ describe('chat-tool-loop', () => {
     expect(fake.calls[0].options.signal?.aborted).toBe(true)
   })
 
+  it('keeps the input of a call as its tool wants it stored', async () => {
+    const { deps, input } = setup([
+      [
+        {
+          type: 'tool-call',
+          toolCallId: 'f1',
+          toolName: 'memory_replace',
+          input: { file: 'core.md', old: '- secret', forget: true },
+        },
+        {
+          type: 'tool-result',
+          toolCallId: 'f1',
+          toolName: 'memory_replace',
+          output: 'Forgot the text in core.md',
+          isError: false,
+        },
+        { type: 'step-finish', step: 0, finishReason: 'tool-calls' },
+        { type: 'text', text: 'Forgotten.' },
+        { type: 'step-finish', step: 1, finishReason: 'stop' },
+        {
+          type: 'finish',
+          finishReason: 'stop',
+          text: 'Forgotten.',
+          responseMessages: [],
+        },
+      ],
+    ])
+    const definitions = new Map([
+      [
+        'memory_replace',
+        {
+          name: 'memory_replace',
+          source: { kind: 'core' as const, id: 'memory' },
+          risk: 'write' as const,
+          description: '',
+          inputSchema: { type: 'object' as const },
+          storedInput: (value: unknown) => ({
+            ...(value as Record<string, unknown>),
+            old: '',
+          }),
+          execute: async () => 'Forgot the text in core.md',
+        },
+      ],
+    ])
+
+    const result = await runChatToolLoop(deps, {
+      ...input,
+      tools: { ...toolSet, definitions },
+    })
+
+    const call = result.parts.find((part) => part.type === 'tool-call')
+    expect(call).toMatchObject({ input: { old: '', forget: true } })
+    expect(JSON.stringify(result.parts)).not.toContain('secret')
+  })
+
   it('offers no tools on the last step', async () => {
     const { deps, input, fake } = setup([textAnswer('Done')])
 

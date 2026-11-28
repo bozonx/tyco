@@ -412,8 +412,18 @@ export function createMemoryToolProvider(
       return file || '*'
     }
 
+    // the chat keeps no copy of what the user asked to forget
+    const storedInput =
+      spec.name === 'memory_replace'
+        ? (input: unknown) => {
+            const data = asInput(input)
+            return data.forget === true ? { ...data, old: '' } : input
+          }
+        : undefined
+
     return {
       name: spec.name,
+      ...(storedInput ? { storedInput } : {}),
       // the profile's own memory: it does not ask, the steps show its changes;
       // a change after a web page or a tool's output asks, since the memory
       // steers every chat to come

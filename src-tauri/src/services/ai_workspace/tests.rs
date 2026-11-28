@@ -1906,9 +1906,13 @@ fn memory_changes_go_to_the_journal() {
     );
     assert_eq!(changes[2].chat_id.as_deref(), Some("chat-1"));
     // the file is deleted: its lines are gone from its entries, the entries stay
-    assert!(changes
-        .iter()
-        .all(|change| change.added.is_empty() && change.removed.is_empty()));
+    assert!(
+        changes
+            .iter()
+            .flat_map(|change| change.added.iter().chain(&change.removed))
+            .all(|line| line.trim().is_empty()),
+        "{changes:#?}"
+    );
 
     let journal = list_profile_memory_journal(&workspace_root, "journaled").unwrap();
     assert_eq!(journal.len(), 1);

@@ -1,0 +1,29 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "ai-chat-capability",
+  "description": "AI profiles, their memory and the chat tools, for the chats of the main window and the quick request",
+  "windows": ["main", "quick"],
+  "permissions": [
+    "allow-list-ai-profiles",
+    "allow-list-ai-projects",
+    "allow-list-ai-workspaces",
+    "allow-get-ai-profile",
+    "allow-read-ai-profile-soul",
+    "allow-save-ai-profile",
+    "allow-list-ai-file-roots",
+    "allow-run-ai-file-tool",
+    "allow-preview-ai-file-change",
+    "allow-read-ai-file-bytes",
+    "allow-run-ai-web-tool",
+    "allow-cancel-ai-web-tool",
+    "allow-read-ai-profile-memory",
+    "allow-peek-ai-profile-memory",
+    "allow-search-ai-profile-memory",
+    "allow-add-ai-profile-memory-fact",
+    "allow-replace-ai-profile-memory",
+    "allow-rewrite-ai-profile-memory",
+    "allow-list-ai-profile-memory-topics",
+    "allow-save-compacted-ai-profile-memory",
+    "allow-undo-ai-profile-memory"
+  ]
+}

@@ -133,6 +133,11 @@ export interface ChatToolDefinition {
     signal: AbortSignal,
     toolCallId?: string
   ): Promise<ChatToolPreview | undefined>
+  /**
+   * The input the chat keeps once the call ran, e.g. without what the user
+   * asked to forget; the input itself when absent
+   */
+  storedInput?(input: unknown): unknown
   /** How much of the output the model is given */
   outputLimitCharacters?: number
   /**

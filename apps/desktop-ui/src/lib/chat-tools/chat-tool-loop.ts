@@ -223,6 +223,14 @@ export async function runChatToolLoop(
           }
           case 'tool-result': {
             setCallState(event.toolCallId, event.isError ? 'error' : 'done')
+            const storedInput = input.tools?.definitions.get(
+              event.toolName
+            )?.storedInput
+            if (storedInput && !event.isError)
+              updateCall(event.toolCallId, (call) => ({
+                ...call,
+                input: storedInput(call.input),
+              }))
             if (
               !event.isError &&
               input.tools?.definitions.get(event.toolName)?.endsTurn

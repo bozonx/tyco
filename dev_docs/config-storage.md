@@ -580,8 +580,19 @@ the removed lines are erased from the journals of every device and from the
 undo snapshots of every chat, so an undo never brings them back. Deleting a
 file in the settings is forgetting it: its `delete` entry holds no text, the
 text of all its earlier entries is erased, and its undo state is dropped from
-every chat. Rewriting another device's journal file may make a sync tool keep
-a conflicting copy; forgetting accepts that. Deleting the journal is its own action of the settings
+every chat. The chat keeps the call without the forgotten text
+(`storedInput` of the tool), so later turns do not send it back to the model.
+
+Forgetting rewrites the journal files of other devices at once, and a device
+that wrote at the same time may sync its old text back, or a sync tool may keep
+a conflicting copy. So a forgetting also leaves a tombstone in
+`journal/forgotten_<host>.txt`: the SHA-256 of each forgotten line, or the
+memory file and the time until which its entries are erased, never the text.
+Readers drop what a tombstone covers; each device erases it from its own files
+and from the copies of sync tools (names that start like a journal file) when
+it writes or lists the journal. A tombstone covers only entries written before
+it, so a fact saved again later shows again. Tombstones of months past the
+retention are dropped. Deleting the journal is its own action of the settings
 (`delete_ai_profile_memory_journal`) and leaves the memory untouched. The
 webview names a journal file only by its name; Rust checks the name and opens
 the file (`open_ai_profile_memory_journal`).
