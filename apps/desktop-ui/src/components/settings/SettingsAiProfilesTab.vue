@@ -53,6 +53,15 @@
                   @open="navigate(profileTab(profile.id))"
                 >
                   <template #actions>
+                    <Button
+                      size="xs"
+                      variant="ghost"
+                      square
+                      icon="mdi:folder-open-outline"
+                      :title="t('settings.openProfileFolder')"
+                      :aria-label="t('settings.openProfileFolder')"
+                      @click="openProfileFolder(profile.id)"
+                    />
                     <DropdownMenu
                       size="xs"
                       square
@@ -116,6 +125,16 @@
                     {{ t('settings.projectBadgeExternal') }}
                   </Badge>
                   <template #actions>
+                    <Button
+                      v-if="!isWithoutFolder(project)"
+                      size="xs"
+                      variant="ghost"
+                      square
+                      icon="mdi:folder-open-outline"
+                      :title="t('settings.projectFolderOpen')"
+                      :aria-label="t('settings.projectFolderOpen')"
+                      @click="openProjectFolder(project)"
+                    />
                     <DropdownMenu
                       size="xs"
                       square
@@ -329,6 +348,14 @@ const projectsWithoutFolder = computed(() =>
   activeProjects.value.filter(isWithoutFolder)
 )
 
+async function openProfileFolder(profileId: string) {
+  try {
+    await aiProfilesStore.openWorkspaceDir(profileId)
+  } catch (error) {
+    toastError(error)
+  }
+}
+
 async function openProjectFolder(project: AiProject) {
   try {
     await aiProfilesStore.openProjectFolder(project.id)
@@ -467,18 +494,16 @@ async function handleDeleteProfile() {
 // ---------------------------------------------------------------------------
 
 function projectMenuItems(project: AiProject): DropdownMenuItem[] {
+  const items: DropdownMenuItem[] = []
+  if (isWithoutFolder(project)) {
+    items.push({
+      label: t('settings.projectSetFolder'),
+      icon: 'mdi:folder-plus-outline',
+      action: () => setProjectFolder(project),
+    })
+  }
   return [
-    isWithoutFolder(project)
-      ? {
-          label: t('settings.projectSetFolder'),
-          icon: 'mdi:folder-plus-outline',
-          action: () => setProjectFolder(project),
-        }
-      : {
-          label: t('settings.projectFolderOpen'),
-          icon: 'mdi:folder-open-outline',
-          action: () => openProjectFolder(project),
-        },
+    ...items,
     ...moveItem('project', project),
     project.isExternal
       ? {

@@ -12,6 +12,7 @@ import {
   loadFakeDesktop,
   type TestDesktop,
 } from '../../test/install-fake-desktop'
+import { useAiProfilesStore } from '../../stores/ai-profiles'
 import { useSettingsSessionStore } from '../../stores/settings-session'
 import SettingsGeneralTab from './SettingsGeneralTab.vue'
 import Settings from './Settings.vue'
@@ -37,7 +38,10 @@ vi.mock(import('vue-router'), async (importOriginal) => {
 })
 
 vi.mock('../../composables/use-i18n', () => ({
-  useI18n: () => ({ t: (key: string) => key }),
+  useI18n: () => ({
+    t: (key: string, params?: { name?: string }) =>
+      params?.name ? `${key}: ${params.name}` : key,
+  }),
 }))
 
 vi.mock('../../composables/use-toast', () => ({
@@ -563,6 +567,43 @@ describe('Settings.vue', () => {
     expect(
       sections[1].find('[data-label="settings.voiceTextCorrection"]').exists()
     ).toBe(true)
+  })
+
+  it('shows the external badge in the project page heading', async () => {
+    desktop.backend.handle('list_ai_projects', () => [
+      {
+        id: 'external',
+        name: 'External',
+        isExternal: true,
+        createdAt: 1,
+        updatedAt: 1,
+      },
+      {
+        id: 'internal',
+        name: 'Internal',
+        isExternal: false,
+        createdAt: 1,
+        updatedAt: 1,
+      },
+    ])
+    await useAiProfilesStore().loadAll()
+    useRoute().query.tab = 'ai-project:external'
+    const wrapper = mount(Settings, {
+      global: { stubs: { SettingsProjectDetailTab: true } },
+    })
+
+    const heading = wrapper.get('h1')
+    expect(heading.get('span').text()).toBe(
+      'settings.projectPageTitle: External'
+    )
+    expect(heading.get('.ui-badge').text()).toBe(
+      'settings.projectBadgeExternal'
+    )
+
+    useRoute().query.tab = 'ai-project:internal'
+    await wrapper.vm.$nextTick()
+    expect(heading.text()).toBe('settings.projectPageTitle: Internal')
+    expect(heading.find('.ui-badge').exists()).toBe(false)
   })
 
   it('renders a heading for new profile and new project subpages', () => {

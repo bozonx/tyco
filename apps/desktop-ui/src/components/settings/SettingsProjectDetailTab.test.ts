@@ -176,10 +176,9 @@ describe('SettingsProjectDetailTab.vue', () => {
     expect(store.saveProject).not.toHaveBeenCalled()
   })
 
-  it('shows the type and folder of a project in one field', async () => {
+  it('shows the project folder and its actions', async () => {
     const internal = mountTab()
     const field = internal.get('[data-testid="project-folder"]')
-    expect(field.find('[data-testid="project-type"]').exists()).toBe(false)
     expect(field.text()).toContain('projects/notes')
     expect(field.text()).toContain('settings.projectConvertToExternal')
     expect(field.find('[data-testid="project-folder-pick"]').exists()).toBe(
@@ -196,9 +195,7 @@ describe('SettingsProjectDetailTab.vue', () => {
     store.projects[0]!.targetPath = '/work'
     const external = mountTab()
     const externalField = external.get('[data-testid="project-folder"]')
-    expect(externalField.get('[data-testid="project-type"]').text()).toBe(
-      'settings.projectBadgeExternal'
-    )
+    expect(externalField.text()).not.toContain('settings.projectBadgeExternal')
     expect(externalField.text()).not.toContain('projects/notes')
     expect(externalField.text()).toContain('/work')
     expect(externalField.text()).toContain('settings.projectConvertToInternal')

@@ -87,11 +87,6 @@
             :device-scoped="isExternal"
             data-testid="project-folder"
           >
-            <template #badge>
-              <Badge v-if="isExternal" tone="accent" data-testid="project-type">
-                {{ t('settings.projectBadgeExternal') }}
-              </Badge>
-            </template>
             <div class="flex w-full min-w-0 flex-col gap-2">
               <PathDisplay
                 :path="

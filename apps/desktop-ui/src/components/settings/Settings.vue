@@ -19,6 +19,9 @@
       <div class="settings-content-inner">
         <h1 v-if="showPageTitle" class="settings-page-title">
           <span>{{ currentTabTitle }}</span>
+          <Badge v-if="isExternalProjectPage" tone="accent">
+            {{ t('settings.projectBadgeExternal') }}
+          </Badge>
         </h1>
 
         <SettingsSaveStatus
@@ -120,6 +123,7 @@ import { useDesktopStore } from '../../stores/desktop'
 import { usePluginRuntimeStore } from '../../stores/plugin-runtime'
 import { useSecretsStore } from '../../stores/secrets'
 import { useSettingsSessionStore } from '../../stores/settings-session'
+import Badge from '../common/Badge.vue'
 import NavigationList from '../common/NavigationList.vue'
 import SettingsAccessibilityTab from './SettingsAccessibilityTab.vue'
 import SettingsAiProfilesTab from './SettingsAiProfilesTab.vue'
@@ -297,6 +301,15 @@ watch(
 const currentTabTitle = computed(() =>
   settingsTabTitle(currentTab.value, navigationSources.value)
 )
+const isExternalProjectPage = computed(() => {
+  const tab = current.value
+  return (
+    tab.kind === 'ai-project' &&
+    aiProfilesStore.projects.some(
+      (project) => project.id === tab.projectId && project.isExternal
+    )
+  )
+})
 const showPageTitle = computed(() => hasSettingsPageTitle(currentTab.value))
 
 const effectiveAppLanguage = computed(() =>
@@ -433,6 +446,8 @@ onUnmounted(() => {
 
 .settings-page-title {
   display: flex;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
   align-items: center;
   gap: var(--space-sm);
   margin: 0 0 var(--space-xl);

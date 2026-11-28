@@ -343,6 +343,9 @@ describe('SettingsAiProfilesTab.vue', () => {
     expect(site.props('description')).toBe(
       'settings.projectFolderNotSetOnDevice'
     )
+    expect(
+      site.find('button[aria-label="settings.projectFolderOpen"]').exists()
+    ).toBe(false)
     const menu = site.findComponent({ name: 'DropdownMenu' })
     const actions = menu.props('items') as Array<{
       label: string
@@ -360,6 +363,16 @@ describe('SettingsAiProfilesTab.vue', () => {
         }>
       ).map((item) => item.label)
     ).not.toContain('settings.projectSetFolder')
+  })
+
+  it('opens the profile folder from the list without navigating', async () => {
+    store.profiles.push(profile({ id: 'writer', name: 'Writer' }))
+    const wrapper = mountTab()
+    await wrapper
+      .get('button[aria-label="settings.openProfileFolder"]')
+      .trigger('click')
+    expect(store.openWorkspaceDir).toHaveBeenCalledWith('writer')
+    expect(context.navigate).not.toHaveBeenCalled()
   })
 
   it('duplicates and deletes a profile through its menu', async () => {
@@ -417,13 +430,17 @@ describe('SettingsAiProfilesTab.vue', () => {
     expect(badges.map((badge) => badge.text())).toEqual([
       'settings.projectBadgeExternal',
     ])
-    const items = projectMenu(wrapper, 'Site')
-    expect(items.map((item) => item.label)).toEqual([
-      'settings.projectFolderOpen',
+    expect(projectMenu(wrapper, 'Site').map((item) => item.label)).toEqual([
       'settings.disconnectProjectAction',
     ])
-    await items[0]!.action()
-    expect(store.openProjectFolder).toHaveBeenCalledWith('site')
+    const folderButtons = wrapper.findAll(
+      'button[aria-label="settings.projectFolderOpen"]'
+    )
+    expect(folderButtons).toHaveLength(2)
+    await folderButtons[0]!.trigger('click')
+    await folderButtons[1]!.trigger('click')
+    expect(store.openProjectFolder.mock.calls).toEqual([['notes'], ['site']])
+    expect(context.navigate).not.toHaveBeenCalled()
   })
 
   it.each([

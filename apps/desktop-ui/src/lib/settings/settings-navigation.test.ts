@@ -11,7 +11,8 @@ import {
 } from './settings-navigation'
 
 const sources = {
-  translate: (key: string) => key,
+  translate: (key: string, params?: { name: string }) =>
+    params ? `${key}: ${params.name}` : key,
   isInDevelopment: true,
   profiles: [{ id: 'writer', name: 'Writer' }],
   projects: [{ id: 'notes', name: 'Notes', isExternal: true }],
@@ -193,7 +194,12 @@ describe('settings navigation', () => {
     expect(settingsTabTitle('stt', sources)).toBe('settings.sttTab')
     expect(settingsTabTitle('plugins', sources)).toBe('settings.pluginsTab')
     expect(settingsTabTitle('plugin:case', sources)).toBe('Text case')
-    expect(settingsTabTitle('ai-profile:writer', sources)).toBe('Writer')
+    expect(settingsTabTitle('ai-profile:writer', sources)).toBe(
+      'settings.profilePageTitle: Writer'
+    )
+    expect(settingsTabTitle('ai-project:notes', sources)).toBe(
+      'settings.projectPageTitle: Notes'
+    )
     expect(settingsTabTitle('ai-profile:new', sources)).toBe(
       'settings.newProfile'
     )

@@ -200,7 +200,7 @@ export const projectTab = (projectId: string) => `ai-project:${projectId}`
 
 export interface SettingsNavigationSources {
   isInDevelopment?: boolean
-  translate: (key: string) => string
+  translate: (key: string, params?: { name: string }) => string
   profiles: readonly { id: string; name: string; icon?: string }[]
   projects: readonly { id: string; name: string; isExternal: boolean }[]
   plugins: readonly { pluginId: string; label: string; isEnabled: boolean }[]
@@ -365,20 +365,26 @@ export function settingsTabTitle(
         sources.plugins.find((plugin) => plugin.pluginId === parsed.pluginId)
           ?.label ?? ''
       )
-    case 'ai-profile':
+    case 'ai-profile': {
       if (parsed.profileId === NEW_ENTITY_ID)
         return translate('settings.newProfile')
-      return (
-        sources.profiles.find((profile) => profile.id === parsed.profileId)
-          ?.name || translate('settings.aiProfilesTab')
-      )
-    case 'ai-project':
+      const name = sources.profiles.find(
+        (profile) => profile.id === parsed.profileId
+      )?.name
+      return name
+        ? translate('settings.profilePageTitle', { name })
+        : translate('settings.aiProfilesTab')
+    }
+    case 'ai-project': {
       if (parsed.projectId === NEW_ENTITY_ID)
         return translate('settings.newProject')
-      return (
-        sources.projects.find((project) => project.id === parsed.projectId)
-          ?.name || translate('settings.projectsTitle')
-      )
+      const name = sources.projects.find(
+        (project) => project.id === parsed.projectId
+      )?.name
+      return name
+        ? translate('settings.projectPageTitle', { name })
+        : translate('settings.projectsTitle')
+    }
     default:
       return ''
   }
