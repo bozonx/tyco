@@ -280,10 +280,18 @@ through a supplied backend; clipboard and focused-window effects live in
 `platform/selection.rs`. Paste and hotkey policies accept substitutable input
 and registration adapters, including rollback after a shortcut conflict.
 Voice capture accepts an audio source, level output and polling runtime;
-`platform/audio.rs` opens the microphone through CPAL and the sound the
-computer plays natively: PipeWire on Linux (`audio/pipewire.rs`: the default
+`platform/audio.rs` opens the microphone and the sound the computer plays
+natively: PipeWire on Linux (`audio/pipewire.rs`: a source node, the default
 sink's monitor, or every output stream of one application, mixed by
-`voice/mixer.rs`) and WASAPI loopback on Windows (`audio/wasapi.rs`).
+`voice/mixer.rs`) and WASAPI on Windows (`audio/wasapi.rs`: a capture
+endpoint, default-output or process loopback). The microphone list is what
+the system sound settings show: PipeWire source nodes (`Audio/Source`,
+`Audio/Source/Virtual`, `Audio/Duplex`) by `node.name` and description, or
+active WASAPI capture endpoints by endpoint id and friendly name; the saved
+`stt.microphoneId` is that id. The system default is followed as it changes,
+and a chosen microphone that is missing or removed falls back to it. CPAL
+records only the default microphone where the native path is missing (Linux
+without PipeWire, then no list is offered; a failed WASAPI microphone; macOS).
 `microphoneAndSystemMix` opens the microphone and the system sound together;
 `voice/microphone_mix.rs` brings each to a common loudness (a slow gated gain,
 `LoudnessProfile`: the microphone holds below -40 dBFS and gains at most

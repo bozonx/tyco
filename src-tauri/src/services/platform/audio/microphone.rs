@@ -1,5 +1,6 @@
-//! CPAL microphone adapter. Capture policy and delivery live in the voice
-//! service.
+//! The microphone list shared by the platforms, and the CPAL adapter: the
+//! microphone where no native one exists (Linux without PipeWire, macOS).
+//! Capture policy and delivery live in the voice service.
 use std::collections::HashSet;
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
@@ -11,7 +12,32 @@ use crate::services::voice::{
     build_input_stream, AudioInputDevice, OpenedCapture, StreamContext, TARGET_SAMPLE_RATE_HZ,
 };
 
-/// Lists available input devices, placing the system default first.
+/// The microphones of `devices`, `(id, label)` pairs, without duplicates and
+/// with the system default first.
+pub(super) fn collect_input_devices(
+    devices: impl IntoIterator<Item = (String, String)>,
+    default_id: Option<&str>,
+) -> Vec<AudioInputDevice> {
+    let mut seen = HashSet::new();
+    let mut collected = Vec::new();
+    for (raw_id, raw_label) in devices {
+        let id = raw_id.trim();
+        if id.is_empty() || !seen.insert(id.to_owned()) {
+            continue;
+        }
+        let label = raw_label.trim();
+        collected.push(AudioInputDevice {
+            id: id.to_owned(),
+            label: if label.is_empty() { id } else { label }.to_owned(),
+            is_default: default_id == Some(id),
+        });
+    }
+    collected.sort_by_key(|device| !device.is_default);
+    collected
+}
+
+/// Lists the CPAL input devices, placing the system default first.
+#[cfg(not(any(target_os = "linux", target_os = "windows")))]
 pub(super) fn list_input_devices() -> Result<Vec<AudioInputDevice>, AppError> {
     let host = cpal::default_host();
     let default_name = host
@@ -20,29 +46,10 @@ pub(super) fn list_input_devices() -> Result<Vec<AudioInputDevice>, AppError> {
     let devices = host
         .input_devices()
         .map_err(|error| AppError::ServiceUnavailable(error.to_string()))?;
-    let names = devices.filter_map(|device| device.name().ok());
+    let names = devices
+        .filter_map(|device| device.name().ok())
+        .map(|name| (name.clone(), name));
     Ok(collect_input_devices(names, default_name.as_deref()))
-}
-
-fn collect_input_devices(
-    names: impl IntoIterator<Item = String>,
-    default_name: Option<&str>,
-) -> Vec<AudioInputDevice> {
-    let mut seen = HashSet::new();
-    let mut devices = Vec::new();
-    for raw_name in names {
-        let name = raw_name.trim();
-        if name.is_empty() || !seen.insert(name.to_owned()) {
-            continue;
-        }
-        devices.push(AudioInputDevice {
-            id: name.to_owned(),
-            label: name.to_owned(),
-            is_default: default_name == Some(name),
-        });
-    }
-    devices.sort_by_key(|device| !device.is_default);
-    devices
 }
 
 /// Opens `device_id` when given and present, otherwise the default input device.
@@ -218,31 +225,42 @@ mod tests {
         .is_none());
     }
 
+    fn pair(id: &str, label: &str) -> (String, String) {
+        (id.to_owned(), label.to_owned())
+    }
+
     #[test]
     fn deduplicates_input_devices_and_puts_default_first() {
         let devices = collect_input_devices(
             [
-                "Built-in Mic".to_owned(),
-                " ".to_owned(),
-                "USB Headset".to_owned(),
-                "Built-in Mic".to_owned(),
+                pair("alsa_input.pci", "Built-in Mic"),
+                pair(" ", "Blank"),
+                pair("alsa_input.usb", "USB Headset"),
+                pair("alsa_input.pci", "Built-in Mic again"),
             ],
-            Some("USB Headset"),
+            Some("alsa_input.usb"),
         );
         assert_eq!(
             devices,
             vec![
                 AudioInputDevice {
-                    id: "USB Headset".into(),
+                    id: "alsa_input.usb".into(),
                     label: "USB Headset".into(),
                     is_default: true,
                 },
                 AudioInputDevice {
-                    id: "Built-in Mic".into(),
+                    id: "alsa_input.pci".into(),
                     label: "Built-in Mic".into(),
                     is_default: false,
                 },
             ]
         );
+    }
+
+    #[test]
+    fn a_device_without_a_label_shows_its_id() {
+        let devices = collect_input_devices([pair("mic-1", "  ")], None);
+        assert_eq!(devices[0].label, "mic-1");
+        assert!(!devices[0].is_default);
     }
 }

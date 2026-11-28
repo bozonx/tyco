@@ -823,24 +823,55 @@ pub(crate) struct StreamContext {
     pub unprocessed_pcm_samples: Option<Arc<Mutex<Vec<i16>>>>,
 }
 
-/// Turns the interleaved float frames of a playback device into the
-/// samples of a `StreamContext`: mixed down and brought to its rate.
-pub(crate) struct PlaybackConverter {
+/// Turns the interleaved float frames of a native capture, playback or a
+/// microphone, into the samples of a `StreamContext`: mixed down and brought
+/// to its rate.
+pub(crate) struct FrameConverter {
     downsampler: Downsampler,
     fade_in: StartupFadeIn,
     channels: usize,
     converted: Vec<i16>,
 }
 
-impl PlaybackConverter {
+impl FrameConverter {
+    /// For a playback source.
     pub(crate) fn new(
         device_sample_rate_hz: u32,
         output_sample_rate_hz: u32,
         channels: usize,
     ) -> Self {
+        Self::with_fade_in(
+            device_sample_rate_hz,
+            output_sample_rate_hz,
+            channels,
+            PLAYBACK_FADE_IN_MS,
+        )
+    }
+
+    /// For a microphone: a longer fade-in hides the pop of a waking device.
+    #[cfg_attr(not(any(target_os = "linux", target_os = "windows")), allow(dead_code))]
+    pub(crate) fn microphone(
+        device_sample_rate_hz: u32,
+        output_sample_rate_hz: u32,
+        channels: usize,
+    ) -> Self {
+        Self::with_fade_in(
+            device_sample_rate_hz,
+            output_sample_rate_hz,
+            channels,
+            MICROPHONE_FADE_IN_MS,
+        )
+    }
+
+    fn with_fade_in(
+        device_sample_rate_hz: u32,
+        output_sample_rate_hz: u32,
+        channels: usize,
+        fade_in_ms: u32,
+    ) -> Self {
         Self {
             downsampler: Downsampler::new(device_sample_rate_hz, output_sample_rate_hz),
-            fade_in: StartupFadeIn::new(device_sample_rate_hz, PLAYBACK_FADE_IN_MS),
+            fade_in: StartupFadeIn::new(device_sample_rate_hz, fade_in_ms),
             channels: channels.max(1),
             converted: Vec::new(),
         }

@@ -23,8 +23,8 @@ use crate::errors::AppError;
 use crate::locks::MutexExt;
 use crate::services::voice::mixer::StreamMixer;
 use crate::services::voice::{
-    AudioApp, AudioAppId, CaptureSource, OpenedCapture, PlaybackConverter, SourceStatus,
-    StreamContext, TARGET_SAMPLE_RATE_HZ,
+    AudioApp, AudioAppId, AudioInputDevice, CaptureSource, FrameConverter, OpenedCapture,
+    SourceStatus, StreamContext, TARGET_SAMPLE_RATE_HZ,
 };
 
 const SETUP_TIMEOUT: Duration = Duration::from_secs(5);
@@ -292,18 +292,10 @@ pub(super) fn open_playback(
 ) -> Result<OpenedCapture<LoopThread>, AppError> {
     let mut context = StreamContext::new(stop_flag, TARGET_SAMPLE_RATE_HZ, TARGET_SAMPLE_RATE_HZ);
     context.fills_gaps = true;
-    let output = Output {
-        pending: Arc::clone(&context.pending_pcm_samples),
-        level: Arc::clone(&context.current_level),
-        callback_count: Arc::clone(&context.callback_count),
-        stream_error: Arc::clone(&context.stream_error),
-        status: Arc::clone(&context.status),
-        converter: Arc::new(Mutex::new(PlaybackConverter::new(
-            TARGET_SAMPLE_RATE_HZ,
-            TARGET_SAMPLE_RATE_HZ,
-            1,
-        ))),
-    };
+    let output = Output::of(
+        &context,
+        FrameConverter::new(TARGET_SAMPLE_RATE_HZ, TARGET_SAMPLE_RATE_HZ, 1),
+    );
     let source = source.clone();
     let stream = spawn_loop("tyco-pw-capture", move |main_loop, core, ready| {
         let state = match source {
@@ -330,10 +322,21 @@ struct Output {
     callback_count: Arc<std::sync::atomic::AtomicU64>,
     stream_error: Arc<Mutex<Option<String>>>,
     status: Arc<Mutex<SourceStatus>>,
-    converter: Arc<Mutex<PlaybackConverter>>,
+    converter: Arc<Mutex<FrameConverter>>,
 }
 
 impl Output {
+    fn of(context: &StreamContext, converter: FrameConverter) -> Self {
+        Self {
+            pending: Arc::clone(&context.pending_pcm_samples),
+            level: Arc::clone(&context.current_level),
+            callback_count: Arc::clone(&context.callback_count),
+            stream_error: Arc::clone(&context.stream_error),
+            status: Arc::clone(&context.status),
+            converter: Arc::new(Mutex::new(converter)),
+        }
+    }
+
     fn deliver(&self, samples: &[f32]) {
         let context = StreamContext {
             pending_pcm_samples: Arc::clone(&self.pending),
@@ -413,6 +416,241 @@ fn capture_system_mix(
     connect_capture(&stream, TARGET_SAMPLE_RATE_HZ)?;
     let core_listener = on_core_error(core, output);
     Ok(Box::new((stream, listener, core_listener)))
+}
+
+/// Starts recording the microphone `node_name`, or the default source when
+/// `None`. PipeWire converts the format and follows the default source as it
+/// changes; a chosen source that is missing or removed falls back to it.
+pub(super) fn open_microphone(
+    node_name: Option<&str>,
+    stop_flag: &Arc<AtomicBool>,
+) -> Result<OpenedCapture<LoopThread>, AppError> {
+    let context = StreamContext::new(stop_flag, TARGET_SAMPLE_RATE_HZ, TARGET_SAMPLE_RATE_HZ);
+    let output = Output::of(
+        &context,
+        FrameConverter::microphone(TARGET_SAMPLE_RATE_HZ, TARGET_SAMPLE_RATE_HZ, 1),
+    );
+    let target = node_name.map(str::to_owned);
+    let stream = spawn_loop("tyco-pw-microphone", move |main_loop, core, ready| {
+        let state = capture_microphone(core, target.as_deref(), output)?;
+        ready();
+        main_loop.run();
+        drop(state);
+        Ok(())
+    })?;
+    Ok(OpenedCapture {
+        stream,
+        context,
+        output_sample_rate_hz: TARGET_SAMPLE_RATE_HZ,
+    })
+}
+
+fn capture_microphone(
+    core: &pw::core::CoreRc,
+    target: Option<&str>,
+    output: Output,
+) -> Result<Box<dyn std::any::Any>, AppError> {
+    let mut props = properties! {
+        *pw::keys::MEDIA_TYPE => "Audio",
+        *pw::keys::MEDIA_CATEGORY => "Capture",
+    };
+    if let Some(target) = target {
+        props.insert("target.object", target);
+    }
+    let stream = pw::stream::StreamRc::new(core.clone(), "tyco-microphone", props)
+        .map_err(pipewire_error)?;
+    let process_output = output.clone();
+    let error_output = output.clone();
+    let mut samples = Vec::new();
+    let listener = stream
+        .add_local_listener::<()>()
+        .state_changed(move |_, _, _, state| {
+            if let pw::stream::StreamState::Error(message) = state {
+                error_output.fail(format!("PipeWire microphone failed: {message}"));
+            }
+        })
+        .process(move |stream, _| {
+            take_samples(stream, &mut samples);
+            if !samples.is_empty() {
+                process_output.deliver(&samples);
+            }
+        })
+        .register()
+        .map_err(pipewire_error)?;
+    connect_capture(&stream, TARGET_SAMPLE_RATE_HZ)?;
+    let core_listener = on_core_error(core, output);
+    Ok(Box::new((stream, listener, core_listener)))
+}
+
+/// Media classes of the nodes that record: microphones, the virtual sources
+/// of filters such as noise suppression, and pro-audio duplex devices.
+const SOURCE_CLASSES: [&str; 3] = ["Audio/Source", "Audio/Source/Virtual", "Audio/Duplex"];
+const DEFAULT_SOURCE_KEY: &str = "default.audio.source";
+
+/// The microphone a node is, by its props: `node.name` is stable between
+/// runs, the description is what the system settings show.
+fn microphone_of(get: impl Fn(&str) -> Option<String>) -> Option<(String, String)> {
+    let class = get(*pw::keys::MEDIA_CLASS)?;
+    if !SOURCE_CLASSES.contains(&class.as_str()) {
+        return None;
+    }
+    let name = get(*pw::keys::NODE_NAME)
+        .map(|name| name.trim().to_owned())
+        .filter(|name| !name.is_empty())?;
+    let label = [*pw::keys::NODE_DESCRIPTION, *pw::keys::NODE_NICK]
+        .into_iter()
+        .find_map(|key| {
+            get(key)
+                .map(|value| value.trim().to_owned())
+                .filter(|value| !value.is_empty())
+        })
+        .unwrap_or_else(|| name.clone());
+    Some((name, label))
+}
+
+/// The node name in a `default.audio.source` metadata value,
+/// `{"name":"alsa_input.…"}`.
+fn default_source_name(value: &str) -> Option<String> {
+    serde_json::from_str::<serde_json::Value>(value)
+        .ok()?
+        .get("name")?
+        .as_str()
+        .map(str::to_owned)
+}
+
+#[derive(Default)]
+struct MicrophoneList {
+    nodes: Vec<(String, String)>,
+    default_name: Option<String>,
+}
+
+/// Lists the sources of the PipeWire graph, the default one first.
+pub(super) fn list_microphones() -> Result<Vec<AudioInputDevice>, AppError> {
+    let (result_tx, result_rx) = mpsc::sync_channel(1);
+    // `spawn_loop` runs until dropped; this listing quits its own loop.
+    thread::Builder::new()
+        .name("tyco-pw-devices".into())
+        .spawn(move || {
+            let _ = result_tx.send(read_microphones());
+        })
+        .map_err(|error| AppError::Failed(format!("cannot start the PipeWire thread: {error}")))?;
+    let list = result_rx
+        .recv_timeout(SETUP_TIMEOUT)
+        .map_err(|_| AppError::ServiceUnavailable("PipeWire did not answer in time".into()))??;
+    Ok(super::microphone::collect_input_devices(
+        list.nodes,
+        list.default_name.as_deref(),
+    ))
+}
+
+/// Two roundtrips: the first brings the globals, the second the properties
+/// of the default metadata bound on the way.
+fn read_microphones() -> Result<MicrophoneList, AppError> {
+    pw::init();
+    let main_loop = pw::main_loop::MainLoopRc::new(None).map_err(pipewire_error)?;
+    let context = pw::context::ContextRc::new(&main_loop, None).map_err(pipewire_error)?;
+    let core = context.connect_rc(None).map_err(pipewire_error)?;
+    let registry = core.get_registry_rc().map_err(pipewire_error)?;
+    let list = Rc::new(RefCell::new(MicrophoneList::default()));
+    let metadata = Rc::new(RefCell::new(None));
+    let failed = Rc::new(RefCell::new(None));
+
+    let global_list = Rc::clone(&list);
+    let global_metadata = Rc::clone(&metadata);
+    let bind_registry = registry.downgrade();
+    let _registry_listener = registry
+        .add_listener_local()
+        .global(move |global| {
+            let Some(props) = global.props else {
+                return;
+            };
+            match global.type_ {
+                ObjectType::Node if !is_own(props) => {
+                    if let Some(node) = microphone_of(|key| props.get(key).map(str::to_owned)) {
+                        global_list.borrow_mut().nodes.push(node);
+                    }
+                }
+                ObjectType::Metadata if props.get("metadata.name") == Some("default") => {
+                    let Some(registry) = bind_registry.upgrade() else {
+                        return;
+                    };
+                    let Ok(proxy) = registry.bind::<pw::metadata::Metadata, _>(global) else {
+                        return;
+                    };
+                    let property_list = Rc::clone(&global_list);
+                    let listener = proxy
+                        .add_listener_local()
+                        .property(move |_, key, _, value| {
+                            if key == Some(DEFAULT_SOURCE_KEY) {
+                                property_list.borrow_mut().default_name =
+                                    value.and_then(default_source_name);
+                            }
+                            0
+                        })
+                        .register();
+                    *global_metadata.borrow_mut() = Some((proxy, listener));
+                }
+                _ => {}
+            }
+        })
+        .register();
+
+    let done_count = Rc::new(std::cell::Cell::new(0));
+    let done_loop = main_loop.downgrade();
+    let sync_core = core.downgrade();
+    let error_loop = main_loop.downgrade();
+    let error_failed = Rc::clone(&failed);
+    let _core_listener = core
+        .add_listener_local()
+        .done(move |_, _| {
+            done_count.set(done_count.get() + 1);
+            let next = (done_count.get() == 1)
+                .then(|| sync_core.upgrade())
+                .flatten()
+                .is_some_and(|core| core.sync(0).is_ok());
+            if !next {
+                if let Some(main_loop) = done_loop.upgrade() {
+                    main_loop.quit();
+                }
+            }
+        })
+        .error(move |id, _, res, message| {
+            if id == 0 && res != -libc::ENOENT && res != -libc::ENODEV {
+                *error_failed.borrow_mut() = Some(format!("PipeWire: {message}"));
+                if let Some(main_loop) = error_loop.upgrade() {
+                    main_loop.quit();
+                }
+            }
+        })
+        .register();
+
+    let timeout_loop = main_loop.downgrade();
+    let timed_out = Rc::new(std::cell::Cell::new(false));
+    let timer_timed_out = Rc::clone(&timed_out);
+    let timer = main_loop.loop_().add_timer(move |_| {
+        timer_timed_out.set(true);
+        if let Some(main_loop) = timeout_loop.upgrade() {
+            main_loop.quit();
+        }
+    });
+    timer
+        .update_timer(Some(Duration::from_secs(2)), None)
+        .into_result()
+        .map_err(|error| AppError::Failed(format!("PipeWire timer: {error}")))?;
+    core.sync(0).map_err(pipewire_error)?;
+    main_loop.run();
+
+    if let Some(message) = failed.borrow_mut().take() {
+        return Err(AppError::ServiceUnavailable(message));
+    }
+    if timed_out.get() {
+        return Err(AppError::ServiceUnavailable(
+            "PipeWire did not list the microphones in time".into(),
+        ));
+    }
+    drop(metadata.borrow_mut().take());
+    let list = std::mem::take(&mut *list.borrow_mut());
+    Ok(list)
 }
 
 /// The application behind a PipeWire client. Only the client knows it: a
@@ -871,6 +1109,57 @@ mod tests {
     }
 
     #[test]
+    fn a_source_node_is_a_microphone_with_its_description() {
+        assert_eq!(
+            microphone_of(lookup(&[
+                ("media.class", "Audio/Source"),
+                ("node.name", "alsa_input.usb-Blue_Yeti-00.analog-stereo"),
+                ("node.nick", "Yeti"),
+                ("node.description", "Yeti Stereo Microphone Analog Stereo"),
+            ])),
+            Some((
+                "alsa_input.usb-Blue_Yeti-00.analog-stereo".into(),
+                "Yeti Stereo Microphone Analog Stereo".into(),
+            ))
+        );
+        assert_eq!(
+            microphone_of(lookup(&[
+                ("media.class", "Audio/Source/Virtual"),
+                ("node.name", "rnnoise_source"),
+            ])),
+            Some(("rnnoise_source".into(), "rnnoise_source".into()))
+        );
+    }
+
+    #[test]
+    fn sinks_and_streams_are_not_microphones() {
+        for class in ["Audio/Sink", "Stream/Input/Audio", "Stream/Output/Audio"] {
+            let props = [("media.class", class), ("node.name", "node")];
+            let get = |key: &str| {
+                props
+                    .iter()
+                    .find(|(name, _)| *name == key)
+                    .map(|(_, value)| (*value).to_owned())
+            };
+            assert_eq!(microphone_of(get), None, "{class}");
+        }
+        assert_eq!(
+            microphone_of(lookup(&[("media.class", "Audio/Source")])),
+            None
+        );
+    }
+
+    #[test]
+    fn the_default_source_is_read_from_its_metadata_value() {
+        assert_eq!(
+            default_source_name(r#"{ "name": "alsa_input.pci-0000_00_1f.3.analog-stereo" }"#),
+            Some("alsa_input.pci-0000_00_1f.3.analog-stereo".into())
+        );
+        assert_eq!(default_source_name("not json"), None);
+        assert_eq!(default_source_name(r#"{"name": 3}"#), None);
+    }
+
+    #[test]
     fn the_binary_identifies_an_application() {
         assert_eq!(
             app_id_of(lookup(&[
@@ -1022,7 +1311,7 @@ mod core_error_tests {
             callback_count: Arc::clone(&context.callback_count),
             stream_error: Arc::clone(&context.stream_error),
             status: Arc::clone(&context.status),
-            converter: Arc::new(Mutex::new(PlaybackConverter::new(
+            converter: Arc::new(Mutex::new(FrameConverter::new(
                 TARGET_SAMPLE_RATE_HZ,
                 TARGET_SAMPLE_RATE_HZ,
                 1,

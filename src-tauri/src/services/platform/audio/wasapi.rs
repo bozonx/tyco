@@ -1,4 +1,5 @@
-//! Default-output WASAPI loopback for system sound and process loopback for
+//! WASAPI capture: the microphones (capture endpoints, by their endpoint id),
+//! default-output loopback for system sound and process loopback for
 //! application capture. Application support is probed at runtime.
 //! Streams request float32 stereo at 48 kHz, then mix down and resample.
 use std::collections::HashMap;
@@ -7,16 +8,17 @@ use std::sync::{mpsc, Arc, Mutex, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use windows::core::{implement, Interface, Ref, HRESULT, PWSTR};
-use windows::Win32::Foundation::{CloseHandle, HANDLE, WAIT_OBJECT_0};
+use windows::core::{implement, Interface, Ref, GUID, HRESULT, PCWSTR, PWSTR};
+use windows::Win32::Foundation::{CloseHandle, HANDLE, PROPERTYKEY, WAIT_OBJECT_0};
 use windows::Win32::Media::Audio::Endpoints::IAudioMeterInformation;
 use windows::Win32::Media::Audio::{
-    eConsole, eRender, ActivateAudioInterfaceAsync, AudioSessionStateActive,
+    eCapture, eConsole, eRender, ActivateAudioInterfaceAsync, AudioSessionStateActive, EDataFlow,
     IActivateAudioInterfaceAsyncOperation, IActivateAudioInterfaceCompletionHandler,
     IActivateAudioInterfaceCompletionHandler_Impl, IAudioCaptureClient, IAudioClient,
     IAudioSessionControl2, IAudioSessionManager2, IMMDevice, IMMDeviceEnumerator,
     MMDeviceEnumerator, AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM,
-    AUDCLNT_STREAMFLAGS_EVENTCALLBACK, AUDCLNT_STREAMFLAGS_LOOPBACK, AUDIOCLIENT_ACTIVATION_PARAMS,
+    AUDCLNT_STREAMFLAGS_EVENTCALLBACK, AUDCLNT_STREAMFLAGS_LOOPBACK,
+    AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY, AUDIOCLIENT_ACTIVATION_PARAMS,
     AUDIOCLIENT_ACTIVATION_PARAMS_0, AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK,
     AUDIOCLIENT_PROCESS_LOOPBACK_PARAMS, DEVICE_STATE_ACTIVE, PROCESS_LOOPBACK_MODE,
     PROCESS_LOOPBACK_MODE_EXCLUDE_TARGET_PROCESS_TREE,
@@ -24,11 +26,12 @@ use windows::Win32::Media::Audio::{
     WAVEFORMATEX,
 };
 use windows::Win32::System::Com::StructuredStorage::{
-    PROPVARIANT, PROPVARIANT_0, PROPVARIANT_0_0, PROPVARIANT_0_0_0,
+    PropVariantClear, PropVariantToStringAlloc, PROPVARIANT, PROPVARIANT_0, PROPVARIANT_0_0,
+    PROPVARIANT_0_0_0,
 };
 use windows::Win32::System::Com::{
     CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, BLOB, CLSCTX_ALL,
-    COINIT_MULTITHREADED,
+    COINIT_MULTITHREADED, STGM_READ,
 };
 use windows::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS,
@@ -45,7 +48,8 @@ use crate::errors::AppError;
 use crate::locks::MutexExt;
 use crate::services::voice::mixer::StreamMixer;
 use crate::services::voice::{
-    AudioApp, CaptureSource, OpenedCapture, PlaybackConverter, StreamContext, TARGET_SAMPLE_RATE_HZ,
+    AudioApp, AudioInputDevice, CaptureSource, FrameConverter, OpenedCapture, StreamContext,
+    TARGET_SAMPLE_RATE_HZ,
 };
 
 /// `WAVE_FORMAT_IEEE_FLOAT` of `mmreg.h`.
@@ -59,6 +63,12 @@ const WAIT_INTERVAL_MS: u32 = 100;
 /// How often a capture of an application looks for its process and session.
 const APP_CHECK_INTERVAL: Duration = Duration::from_millis(500);
 const APPS_EMIT_INTERVAL: Duration = Duration::from_millis(250);
+/// `PKEY_Device_FriendlyName` of `functiondiscoverykeys_devpkey.h`: the name
+/// the sound settings show, "Microphone (USB Audio)".
+const FRIENDLY_NAME_KEY: PROPERTYKEY = PROPERTYKEY {
+    fmtid: GUID::from_u128(0xa45c254e_df1c_4efd_8020_67d146a850e0),
+    pid: 14,
+};
 
 /// Probe activation and initialization instead of guessing from the OS build.
 pub(super) fn has_process_loopback() -> bool {
@@ -76,7 +86,7 @@ pub(super) fn has_process_loopback() -> bool {
             std::process::id(),
             PROCESS_LOOPBACK_MODE_EXCLUDE_TARGET_PROCESS_TREE,
         )
-        .and_then(LoopbackStream::start)
+        .and_then(WasapiStream::loopback)
         .is_ok()
     })
     .join()
@@ -159,7 +169,7 @@ pub(super) fn has_device_loopback() -> bool {
             return false;
         };
         default_output_device()
-            .and_then(|(_, device)| device_stream(&device))
+            .and_then(|(_, device)| device_stream(&device, false))
             .is_ok()
     })
     .join()
@@ -242,15 +252,26 @@ fn activate_process_loopback(
         .map_err(com_error)
 }
 
-/// A started loopback stream: an event signals each buffer.
-struct LoopbackStream {
+/// A started capture stream, loopback or input: an event signals each buffer.
+struct WasapiStream {
     client: IAudioClient,
     capture: IAudioCaptureClient,
     event: HANDLE,
 }
 
-impl LoopbackStream {
-    fn start(client: IAudioClient) -> Result<Self, AppError> {
+impl WasapiStream {
+    /// Records what `client` plays: a render endpoint or a process tree.
+    fn loopback(client: IAudioClient) -> Result<Self, AppError> {
+        Self::start(client, AUDCLNT_STREAMFLAGS_LOOPBACK)
+    }
+
+    /// Records a capture endpoint: a microphone, resampled by the audio
+    /// engine at its better quality.
+    fn input(client: IAudioClient) -> Result<Self, AppError> {
+        Self::start(client, AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY)
+    }
+
+    fn start(client: IAudioClient, mode_flags: u32) -> Result<Self, AppError> {
         let block_align = LOOPBACK_CHANNELS * 4;
         let format = WAVEFORMATEX {
             wFormatTag: WAVE_FORMAT_IEEE_FLOAT,
@@ -267,7 +288,7 @@ impl LoopbackStream {
             client
                 .Initialize(
                     AUDCLNT_SHAREMODE_SHARED,
-                    AUDCLNT_STREAMFLAGS_LOOPBACK
+                    mode_flags
                         | AUDCLNT_STREAMFLAGS_EVENTCALLBACK
                         | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM,
                     BUFFER_DURATION,
@@ -323,7 +344,7 @@ impl LoopbackStream {
     }
 }
 
-impl Drop for LoopbackStream {
+impl Drop for WasapiStream {
     fn drop(&mut self) {
         // SAFETY: the client was started and the event created in `start`
         unsafe {
@@ -370,10 +391,32 @@ pub(super) fn open_playback(
                 "Process loopback is unavailable on this Windows system".into(),
             ))
         }
-        _ => Target::Device,
+        _ => Target::Device(Endpoint::DefaultOutput),
     };
     let mut context = StreamContext::new(stop_flag, LOOPBACK_RATE_HZ, TARGET_SAMPLE_RATE_HZ);
     context.fills_gaps = true;
+    spawn_capture(target, context)
+}
+
+/// Starts recording the microphone with the endpoint id `microphone_id`, or
+/// the default one when it is `None`. The default is followed as it changes;
+/// a chosen microphone that is missing or removed falls back to it.
+pub(super) fn open_microphone(
+    microphone_id: Option<&str>,
+    stop_flag: &Arc<AtomicBool>,
+) -> Result<OpenedCapture<CaptureStream>, AppError> {
+    let endpoint = match microphone_id {
+        Some(id) => Endpoint::Input(id.to_owned()),
+        None => Endpoint::DefaultInput,
+    };
+    let context = StreamContext::new(stop_flag, LOOPBACK_RATE_HZ, TARGET_SAMPLE_RATE_HZ);
+    spawn_capture(Target::Device(endpoint), context)
+}
+
+fn spawn_capture(
+    target: Target,
+    context: StreamContext,
+) -> Result<OpenedCapture<CaptureStream>, AppError> {
     let shared = SharedContext::of(&context);
     let quit = Arc::new(AtomicBool::new(false));
     let thread_quit = Arc::clone(&quit);
@@ -394,47 +437,193 @@ pub(super) fn open_playback(
         }),
         Ok(Err(error)) => Err(error),
         Err(_) => Err(AppError::ServiceUnavailable(
-            "The loopback capture did not start in time".into(),
+            "The audio capture did not start in time".into(),
         )),
     }
 }
 
 enum Target {
     Application(String),
-    Device,
+    Device(Endpoint),
 }
 
-fn default_output_device() -> Result<(String, IMMDevice), AppError> {
-    // SAFETY: the caller has entered COM; GetId allocates with CoTaskMemAlloc.
-    unsafe {
-        let enumerator: IMMDeviceEnumerator =
-            CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).map_err(com_error)?;
-        let device = enumerator
-            .GetDefaultAudioEndpoint(eRender, eConsole)
-            .map_err(com_error)?;
-        let raw_id = device.GetId().map_err(com_error)?;
-        let id = raw_id.to_string();
-        CoTaskMemFree(Some(raw_id.0.cast()));
-        Ok((
-            id.map_err(|error| AppError::Failed(format!("Invalid output device id: {error}")))?,
-            device,
-        ))
+/// The endpoint a device capture records.
+#[derive(Clone, Debug, PartialEq)]
+enum Endpoint {
+    /// The default output, followed as it changes: the system sound.
+    DefaultOutput,
+    /// The default microphone, followed as it changes.
+    DefaultInput,
+    /// One microphone by its endpoint id.
+    Input(String),
+}
+
+impl Endpoint {
+    fn is_input(&self) -> bool {
+        !matches!(self, Self::DefaultOutput)
+    }
+
+    /// What is recorded once this endpoint is gone.
+    fn fallback(&self) -> Self {
+        match self {
+            Self::DefaultOutput => Self::DefaultOutput,
+            Self::DefaultInput | Self::Input(_) => Self::DefaultInput,
+        }
+    }
+
+    fn default_flow(&self) -> Option<EDataFlow> {
+        match self {
+            Self::DefaultOutput => Some(eRender),
+            Self::DefaultInput => Some(eCapture),
+            Self::Input(_) => None,
+        }
     }
 }
 
-fn device_stream(device: &IMMDevice) -> Result<LoopbackStream, AppError> {
-    // SAFETY: plain COM calls on this capture thread.
-    let client = unsafe { device.Activate::<IAudioClient>(CLSCTX_ALL, None) }.map_err(com_error)?;
-    LoopbackStream::start(client)
+fn device_enumerator() -> Result<IMMDeviceEnumerator, AppError> {
+    // SAFETY: the caller has entered COM
+    unsafe { CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL) }.map_err(com_error)
 }
 
-/// Old Windows fallback: reopen when the default endpoint changes.
+/// The endpoint id of `device`, which stays the same between runs.
+fn endpoint_id(device: &IMMDevice) -> Result<String, AppError> {
+    // SAFETY: the caller has entered COM; GetId allocates with CoTaskMemAlloc.
+    unsafe {
+        let raw_id = device.GetId().map_err(com_error)?;
+        let id = raw_id.to_string();
+        CoTaskMemFree(Some(raw_id.0.cast()));
+        id.map_err(|error| AppError::Failed(format!("Invalid audio device id: {error}")))
+    }
+}
+
+fn default_device(
+    enumerator: &IMMDeviceEnumerator,
+    flow: EDataFlow,
+) -> Result<(String, IMMDevice), AppError> {
+    // SAFETY: the caller has entered COM
+    let device =
+        unsafe { enumerator.GetDefaultAudioEndpoint(flow, eConsole) }.map_err(com_error)?;
+    Ok((endpoint_id(&device)?, device))
+}
+
+fn default_output_device() -> Result<(String, IMMDevice), AppError> {
+    default_device(&device_enumerator()?, eRender)
+}
+
+/// The microphone with the endpoint id `id` while it is plugged in.
+fn input_device(id: &str) -> Result<IMMDevice, AppError> {
+    let wide: Vec<u16> = id.encode_utf16().chain(std::iter::once(0)).collect();
+    // SAFETY: the caller has entered COM; `wide` is null-terminated and
+    // outlives the call
+    unsafe {
+        let device = device_enumerator()?
+            .GetDevice(PCWSTR(wide.as_ptr()))
+            .map_err(com_error)?;
+        if device.GetState().map_err(com_error)? != DEVICE_STATE_ACTIVE {
+            return Err(AppError::ServiceUnavailable(format!(
+                "The microphone {id} is not connected"
+            )));
+        }
+        Ok(device)
+    }
+}
+
+/// The name the sound settings show for `device`.
+fn friendly_name(device: &IMMDevice) -> Option<String> {
+    // SAFETY: the caller has entered COM; the variant is cleared and the
+    // string freed once read
+    unsafe {
+        let store = device.OpenPropertyStore(STGM_READ).ok()?;
+        let mut value = store.GetValue(&FRIENDLY_NAME_KEY).ok()?;
+        let text = PropVariantToStringAlloc(&value);
+        let _ = PropVariantClear(&mut value);
+        let text = text.ok()?;
+        let name = text.to_string().ok();
+        CoTaskMemFree(Some(text.0.cast()));
+        name
+    }
+}
+
+/// Lists the connected microphones by their endpoint ids, the default one
+/// first.
+pub(super) fn list_microphones() -> Result<Vec<AudioInputDevice>, AppError> {
+    thread::spawn(|| -> Result<Vec<AudioInputDevice>, AppError> {
+        let _com = ComScope::enter()?;
+        let enumerator = device_enumerator()?;
+        let mut devices = Vec::new();
+        // SAFETY: plain COM calls on this thread, which entered COM
+        unsafe {
+            let collection = enumerator
+                .EnumAudioEndpoints(eCapture, DEVICE_STATE_ACTIVE)
+                .map_err(com_error)?;
+            for index in 0..collection.GetCount().map_err(com_error)? {
+                let Ok(device) = collection.Item(index) else {
+                    continue;
+                };
+                let Ok(id) = endpoint_id(&device) else {
+                    continue;
+                };
+                let label = friendly_name(&device).unwrap_or_default();
+                devices.push((id, label));
+            }
+        }
+        let default_id = default_device(&enumerator, eCapture).ok().map(|(id, _)| id);
+        Ok(super::microphone::collect_input_devices(
+            devices,
+            default_id.as_deref(),
+        ))
+    })
+    .join()
+    .map_err(|_| AppError::Failed("The microphone list failed".into()))?
+}
+
+/// Resolves `endpoint` and starts recording it.
+fn open_endpoint(endpoint: &Endpoint) -> Result<(String, WasapiStream), AppError> {
+    let (id, device) = match endpoint {
+        Endpoint::DefaultOutput => default_output_device()?,
+        Endpoint::DefaultInput => default_device(&device_enumerator()?, eCapture)?,
+        Endpoint::Input(id) => (id.clone(), input_device(id)?),
+    };
+    let stream = device_stream(&device, endpoint.is_input())?;
+    Ok((id, stream))
+}
+
+/// The id of the current default endpoint, when `endpoint` follows one.
+fn current_default_id(endpoint: &Endpoint) -> Option<Result<String, AppError>> {
+    let flow = endpoint.default_flow()?;
+    Some(
+        device_enumerator()
+            .and_then(|enumerator| default_device(&enumerator, flow).map(|(id, _)| id)),
+    )
+}
+
+fn device_stream(device: &IMMDevice, is_input: bool) -> Result<WasapiStream, AppError> {
+    // SAFETY: plain COM calls on this capture thread.
+    let client = unsafe { device.Activate::<IAudioClient>(CLSCTX_ALL, None) }.map_err(com_error)?;
+    if is_input {
+        WasapiStream::input(client)
+    } else {
+        WasapiStream::loopback(client)
+    }
+}
+
+/// Records `endpoint`. A default one is reopened when the default changes;
+/// one that disappears gives way to its fallback, the default.
 fn run_device_capture(
+    mut endpoint: Endpoint,
     context: &StreamContext,
     quit: &AtomicBool,
     setup_tx: &mpsc::SyncSender<Result<(), AppError>>,
 ) {
-    let opened = default_output_device().and_then(|(id, device)| Ok((id, device_stream(&device)?)));
+    let opened = open_endpoint(&endpoint).or_else(|error| {
+        let fallback = endpoint.fallback();
+        if fallback == endpoint {
+            return Err(error);
+        }
+        log::warn!("Configured microphone not available, using the default: {error}");
+        endpoint = fallback;
+        open_endpoint(&endpoint)
+    });
     let (mut id, mut stream) = match opened {
         Ok(opened) => opened,
         Err(error) => {
@@ -443,18 +632,19 @@ fn run_device_capture(
         }
     };
     let _ = setup_tx.send(Ok(()));
-    let mut converter = PlaybackConverter::new(
-        LOOPBACK_RATE_HZ,
-        TARGET_SAMPLE_RATE_HZ,
-        usize::from(LOOPBACK_CHANNELS),
-    );
+    let channels = usize::from(LOOPBACK_CHANNELS);
+    let mut converter = if endpoint.is_input() {
+        FrameConverter::microphone(LOOPBACK_RATE_HZ, TARGET_SAMPLE_RATE_HZ, channels)
+    } else {
+        FrameConverter::new(LOOPBACK_RATE_HZ, TARGET_SAMPLE_RATE_HZ, channels)
+    };
     let mut checked = Instant::now();
     while !quit.load(Ordering::SeqCst) {
         if checked.elapsed() >= APP_CHECK_INTERVAL {
             checked = Instant::now();
-            match default_output_device() {
-                Ok((next_id, device)) if next_id != id => match device_stream(&device) {
-                    Ok(next) => {
+            match current_default_id(&endpoint) {
+                Some(Ok(next_id)) if next_id != id => match open_endpoint(&endpoint) {
+                    Ok((next_id, next)) => {
                         stream = next;
                         id = next_id;
                     }
@@ -463,7 +653,7 @@ fn run_device_capture(
                         return;
                     }
                 },
-                Err(error) => {
+                Some(Err(error)) => {
                     *context.stream_error.locked() = Some(error.to_string());
                     return;
                 }
@@ -474,9 +664,9 @@ fn run_device_capture(
             converter.deliver(context, frames)
         }) {
             // An endpoint can disappear before the next default-device poll.
-            // Try the current endpoint immediately before reporting a failure.
-            match default_output_device().and_then(|(id, device)| Ok((id, device_stream(&device)?)))
-            {
+            // Try the current default immediately before reporting a failure.
+            endpoint = endpoint.fallback();
+            match open_endpoint(&endpoint) {
                 Ok((next_id, next)) => {
                     id = next_id;
                     stream = next;
@@ -531,7 +721,7 @@ fn run_capture(
     };
     let context = &shared.context;
     match target {
-        Target::Device => run_device_capture(context, quit, setup_tx),
+        Target::Device(endpoint) => run_device_capture(endpoint, context, quit, setup_tx),
         Target::Application(app_id) => {
             context.status.locked().is_waiting = true;
             let _ = setup_tx.send(Ok(()));
@@ -550,9 +740,9 @@ fn run_application_capture(app_id: &str, context: &StreamContext, quit: &AtomicB
             return;
         }
     };
-    let mut recordings: HashMap<u32, LoopbackStream> = HashMap::new();
+    let mut recordings: HashMap<u32, WasapiStream> = HashMap::new();
     let mut mixer = StreamMixer::new(u64::from(LOOPBACK_RATE_HZ) / 5);
-    let mut converter = PlaybackConverter::new(LOOPBACK_RATE_HZ, TARGET_SAMPLE_RATE_HZ, 1);
+    let mut converter = FrameConverter::new(LOOPBACK_RATE_HZ, TARGET_SAMPLE_RATE_HZ, 1);
     let mut has_seen = false;
     let mut last_check: Option<Instant> = None;
     while !quit.load(Ordering::SeqCst) {
@@ -582,7 +772,7 @@ fn run_application_capture(app_id: &str, context: &StreamContext, quit: &AtomicB
                         root,
                         PROCESS_LOOPBACK_MODE_INCLUDE_TARGET_PROCESS_TREE,
                     )
-                    .and_then(LoopbackStream::start)
+                    .and_then(WasapiStream::loopback)
                     {
                         Ok(stream) => {
                             entry.insert(stream);
