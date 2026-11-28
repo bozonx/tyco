@@ -23,7 +23,7 @@
   "customSubfolderTemplate": "Prilagođeni predložak podmape",
   "customSubfolderTemplateInfo": "Podržava samo tokene datuma: {'{'}YYYY{'}'}, {'{'}YY{'}'}, {'{'}MM{'}'}, {'{'}DD{'}'}, {'{'}HH{'}'}, {'{'}mm{'}'}, {'{'}ss{'}'}, {'{'}WW{'}'}, {'{'}GGGG{'}'}, {'{'}zettel{'}'}, {'{'}timestamp{'}'} (GGGG je ISO godina tjedna; zettel uključuje milisekunde). Razdjelnik mapa je /.",
   "fileNameTemplate": "Predložak naziva datoteke",
-  "fileNameTemplateInfo": "Podržava tokene datuma ({'{'}YYYY{'}'}, {'{'}YY{'}'}, {'{'}MM{'}'}, {'{'}DD{'}'}, {'{'}HH{'}'}, {'{'}mm{'}'}, {'{'}ss{'}'}, {'{'}WW{'}'}, {'{'}GGGG{'}'}, {'{'}zettel{'}'}, {'{'}timestamp{'}'}), kao i {'{'}title{'}'} i {'{'}slug{'}'}. U slučaju podudaranja naziva datoteke dobivaju brojčani sufiks.",
+  "fileNameTemplateInfo": "Podržava tokene datuma ({'{'}YYYY{'}'}, {'{'}YY{'}'}, {'{'}MM{'}'}, {'{'}DD{'}'}, {'{'}HH{'}'}, {'{'}mm{'}'}, {'{'}ss{'}'}, {'{'}WW{'}'}, {'{'}GGGG{'}'}, {'{'}zettel{'}'}, {'{'}timestamp{'}'}), kao i {'{'}title{'}'} i {'{'}slug{'}'}. Pri stvaranju nove bilješke zauzetom nazivu datoteke dodaje se broj. U načinu dodavanja tekst se dodaje na kraj datoteke s tim nazivom.",
   "contentTemplate": "Predložak sadržaja",
   "contentTemplateInfo": "Podržava tokene datuma, {'{'}title{'}'} i obavezni {'{'}content{'}'}. Za vitičastu zagradu napišite {'{'}{'{'} ili {'}'}{'}'}. Ako naslov koristi {'{'}title{'}'}, prvi redak se ne ponavlja ispod njega. Način dodavanja stvara datoteku ako ne postoji.",
   "clearInputAfterSave": "Očisti polje za unos nakon spremanja",

@@ -23,7 +23,7 @@
   "customSubfolderTemplate": "Modelo de subpasta",
   "customSubfolderTemplateInfo": "Suporta apenas tokens de data: {'{'}YYYY{'}'}, {'{'}YY{'}'}, {'{'}MM{'}'}, {'{'}DD{'}'}, {'{'}HH{'}'}, {'{'}mm{'}'}, {'{'}ss{'}'}, {'{'}WW{'}'}, {'{'}GGGG{'}'}, {'{'}zettel{'}'}, {'{'}timestamp{'}'} (GGGG é o ano da semana ISO; zettel inclui milissegundos). O separador de pastas é /.",
   "fileNameTemplate": "Modelo do nome de arquivo",
-  "fileNameTemplateInfo": "Suporta tokens de data ({'{'}YYYY{'}'}, {'{'}YY{'}'}, {'{'}MM{'}'}, {'{'}DD{'}'}, {'{'}HH{'}'}, {'{'}mm{'}'}, {'{'}ss{'}'}, {'{'}WW{'}'}, {'{'}GGGG{'}'}, {'{'}zettel{'}'}, {'{'}timestamp{'}'}), bem como {'{'}title{'}'} e {'{'}slug{'}'}. Os arquivos recebem um sufixo numérico em colisões de nomes.",
+  "fileNameTemplateInfo": "Suporta tokens de data ({'{'}YYYY{'}'}, {'{'}YY{'}'}, {'{'}MM{'}'}, {'{'}DD{'}'}, {'{'}HH{'}'}, {'{'}mm{'}'}, {'{'}ss{'}'}, {'{'}WW{'}'}, {'{'}GGGG{'}'}, {'{'}zettel{'}'}, {'{'}timestamp{'}'}), bem como {'{'}title{'}'} e {'{'}slug{'}'}. Ao criar uma nota, se o nome do arquivo já estiver em uso, ele recebe um número no final. No modo de acréscimo, o texto é adicionado ao fim do arquivo com esse nome.",
   "contentTemplate": "Modelo de conteúdo",
   "contentTemplateInfo": "Suporta tokens de data, {'{'}title{'}'} e o obrigatório {'{'}content{'}'}. Escreva {'{'}{'{'} ou {'}'}{'}'} para uma chave literal. Se um título usar {'{'}title{'}'}, a primeira linha não é repetida abaixo dele. O modo de anexar cria o arquivo se ele não existir.",
   "clearInputAfterSave": "Limpar o campo de entrada após salvar",

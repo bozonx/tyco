@@ -23,7 +23,7 @@
   "customSubfolderTemplate": "Egyéni almappasablon",
   "customSubfolderTemplateInfo": "Csak dátumtokeneket támogat: {'{'}YYYY{'}'}, {'{'}YY{'}'}, {'{'}MM{'}'}, {'{'}DD{'}'}, {'{'}HH{'}'}, {'{'}mm{'}'}, {'{'}ss{'}'}, {'{'}WW{'}'}, {'{'}GGGG{'}'}, {'{'}zettel{'}'}, {'{'}timestamp{'}'} (a GGGG az ISO-hét szerinti év; a zettel ezredmásodperceket is tartalmaz). A mappaelválasztó a /.",
   "fileNameTemplate": "Fájlnévsablon",
-  "fileNameTemplateInfo": "Támogatja a dátumtokeneket ({'{'}YYYY{'}'}, {'{'}YY{'}'}, {'{'}MM{'}'}, {'{'}DD{'}'}, {'{'}HH{'}'}, {'{'}mm{'}'}, {'{'}ss{'}'}, {'{'}WW{'}'}, {'{'}GGGG{'}'}, {'{'}zettel{'}'}, {'{'}timestamp{'}'}), valamint a {'{'}title{'}'} és {'{'}slug{'}'} tokeneket. Névütközés esetén a fájlok numerikus utótagot kapnak.",
+  "fileNameTemplateInfo": "Támogatja a dátumtokeneket ({'{'}YYYY{'}'}, {'{'}YY{'}'}, {'{'}MM{'}'}, {'{'}DD{'}'}, {'{'}HH{'}'}, {'{'}mm{'}'}, {'{'}ss{'}'}, {'{'}WW{'}'}, {'{'}GGGG{'}'}, {'{'}zettel{'}'}, {'{'}timestamp{'}'}), valamint a {'{'}title{'}'} és {'{'}slug{'}'} tokeneket. Új jegyzet létrehozásakor a már foglalt fájlnév számozott utótagot kap. Hozzáfűzéskor a szöveg az ilyen nevű fájl végére kerül.",
   "contentTemplate": "Tartalomsablon",
   "contentTemplateInfo": "Támogatja a dátumtokeneket, a {'{'}title{'}'} tokent és a kötelező {'{'}content{'}'} tokent. Kapcsos zárójelhez írja: {'{'}{'{'} vagy {'}'}{'}'}. Ha egy címsor a {'{'}title{'}'} tokent használja, az első sor nem ismétlődik alatta. A hozzáfűzés mód létrehozza a fájlt, ha hiányzik.",
   "clearInputAfterSave": "Bemeneti mező törlése mentés után",

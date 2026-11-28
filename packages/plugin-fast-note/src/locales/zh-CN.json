@@ -23,7 +23,7 @@
   "customSubfolderTemplate": "自定义子文件夹模板",
   "customSubfolderTemplateInfo": "仅支持日期标记：{'{'}YYYY{'}'}、{'{'}YY{'}'}、{'{'}MM{'}'}、{'{'}DD{'}'}、{'{'}HH{'}'}、{'{'}mm{'}'}、{'{'}ss{'}'}、{'{'}WW{'}'}、{'{'}GGGG{'}'}、{'{'}zettel{'}'}、{'{'}timestamp{'}'}（GGGG 是 ISO 周年；zettel 包含毫秒）。文件夹分隔符为 /。",
   "fileNameTemplate": "文件名模板",
-  "fileNameTemplateInfo": "支持日期标记（{'{'}YYYY{'}'}、{'{'}YY{'}'}、{'{'}MM{'}'}、{'{'}DD{'}'}、{'{'}HH{'}'}、{'{'}mm{'}'}、{'{'}ss{'}'}、{'{'}WW{'}'}、{'{'}GGGG{'}'}、{'{'}zettel{'}'}、{'{'}timestamp{'}'}），以及 {'{'}title{'}'} 和 {'{'}slug{'}'}。文件名冲突时文件会获得数字后缀。",
+  "fileNameTemplateInfo": "支持日期标记（{'{'}YYYY{'}'}、{'{'}YY{'}'}、{'{'}MM{'}'}、{'{'}DD{'}'}、{'{'}HH{'}'}、{'{'}mm{'}'}、{'{'}ss{'}'}、{'{'}WW{'}'}、{'{'}GGGG{'}'}、{'{'}zettel{'}'}、{'{'}timestamp{'}'}），以及 {'{'}title{'}'} 和 {'{'}slug{'}'}。创建新笔记时，如果文件名已被占用，会在名称后加上数字。追加模式会把文本添加到同名文件的末尾。",
   "contentTemplate": "内容模板",
   "contentTemplateInfo": "支持日期令牌、{'{'}title{'}'} 和必需的 {'{'}content{'}'}。要输入花括号，请写 {'{'}{'{'} 或 {'}'}{'}'}。如果标题使用 {'{'}title{'}'}，第一行不会在其下方重复。追加模式会在文件不存在时创建文件。",
   "clearInputAfterSave": "保存后清空输入框",

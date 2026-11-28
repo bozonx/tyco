@@ -23,7 +23,7 @@
   "customSubfolderTemplate": "Modèle de sous-dossier",
   "customSubfolderTemplateInfo": "Prend en charge uniquement les jetons de date : {'{'}YYYY{'}'}, {'{'}YY{'}'}, {'{'}MM{'}'}, {'{'}DD{'}'}, {'{'}HH{'}'}, {'{'}mm{'}'}, {'{'}ss{'}'}, {'{'}WW{'}'}, {'{'}GGGG{'}'}, {'{'}zettel{'}'}, {'{'}timestamp{'}'} (GGGG est l'année de la semaine ISO ; zettel inclut les millisecondes). Le séparateur de dossiers est /.",
   "fileNameTemplate": "Modèle de nom de fichier",
-  "fileNameTemplateInfo": "Prend en charge les jetons de date ({'{'}YYYY{'}'}, {'{'}YY{'}'}, {'{'}MM{'}'}, {'{'}DD{'}'}, {'{'}HH{'}'}, {'{'}mm{'}'}, {'{'}ss{'}'}, {'{'}WW{'}'}, {'{'}GGGG{'}'}, {'{'}zettel{'}'}, {'{'}timestamp{'}'}), ainsi que {'{'}title{'}'} et {'{'}slug{'}'}. En cas de conflit de nom, les fichiers reçoivent un suffixe numérique.",
+  "fileNameTemplateInfo": "Prend en charge les jetons de date ({'{'}YYYY{'}'}, {'{'}YY{'}'}, {'{'}MM{'}'}, {'{'}DD{'}'}, {'{'}HH{'}'}, {'{'}mm{'}'}, {'{'}ss{'}'}, {'{'}WW{'}'}, {'{'}GGGG{'}'}, {'{'}zettel{'}'}, {'{'}timestamp{'}'}), ainsi que {'{'}title{'}'} et {'{'}slug{'}'}. À la création d’une note, un numéro est ajouté si le nom de fichier est déjà pris. En mode ajout, le texte est ajouté à la fin du fichier portant ce nom.",
   "contentTemplate": "Modèle de contenu",
   "contentTemplateInfo": "Prend en charge les jetons de date, {'{'}title{'}'} et le jeton obligatoire {'{'}content{'}'}. Écrivez {'{'}{'{'} ou {'}'}{'}'} pour une accolade littérale. Si un titre utilise {'{'}title{'}'}, la première ligne n'est pas répétée en dessous. Le mode ajout crée le fichier s'il n'existe pas.",
   "clearInputAfterSave": "Effacer le champ de saisie après l'enregistrement",

@@ -23,7 +23,7 @@
   "customSubfolderTemplate": "Custom subfolder template",
   "customSubfolderTemplateInfo": "Supports date tokens only: {'{'}YYYY{'}'}, {'{'}YY{'}'}, {'{'}MM{'}'}, {'{'}DD{'}'}, {'{'}HH{'}'}, {'{'}mm{'}'}, {'{'}ss{'}'}, {'{'}WW{'}'}, {'{'}GGGG{'}'}, {'{'}zettel{'}'}, {'{'}timestamp{'}'} (GGGG is the ISO week year; zettel includes milliseconds). Folder separator is /.",
   "fileNameTemplate": "File name template",
-  "fileNameTemplateInfo": "Supports date tokens ({'{'}YYYY{'}'}, {'{'}YY{'}'}, {'{'}MM{'}'}, {'{'}DD{'}'}, {'{'}HH{'}'}, {'{'}mm{'}'}, {'{'}ss{'}'}, {'{'}WW{'}'}, {'{'}GGGG{'}'}, {'{'}zettel{'}'}, {'{'}timestamp{'}'}), as well as {'{'}title{'}'} and {'{'}slug{'}'}. Files receive a numeric suffix on name collisions.",
+  "fileNameTemplateInfo": "Supports date tokens ({'{'}YYYY{'}'}, {'{'}YY{'}'}, {'{'}MM{'}'}, {'{'}DD{'}'}, {'{'}HH{'}'}, {'{'}mm{'}'}, {'{'}ss{'}'}, {'{'}WW{'}'}, {'{'}GGGG{'}'}, {'{'}zettel{'}'}, {'{'}timestamp{'}'}), as well as {'{'}title{'}'} and {'{'}slug{'}'}. If the name is already taken, TyCo adds a number to the new file name. Append mode adds the text to the file with that name.",
   "contentTemplate": "Content template",
   "contentTemplateInfo": "Supports date tokens, {'{'}title{'}'}, and required {'{'}content{'}'}. Write {'{'}{'{'} or {'}'}{'}'} for a literal brace. When a heading uses {'{'}title{'}'}, the first line is not repeated below it. Append mode creates the file if missing.",
   "clearInputAfterSave": "Clear input field after saving",

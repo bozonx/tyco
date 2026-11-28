@@ -23,7 +23,7 @@
   "customSubfolderTemplate": "Benutzerdefinierte Unterordnervorlage",
   "customSubfolderTemplateInfo": "Unterstützt nur Datums-Token: {'{'}YYYY{'}'}, {'{'}YY{'}'}, {'{'}MM{'}'}, {'{'}DD{'}'}, {'{'}HH{'}'}, {'{'}mm{'}'}, {'{'}ss{'}'}, {'{'}WW{'}'}, {'{'}GGGG{'}'}, {'{'}zettel{'}'}, {'{'}timestamp{'}'} (GGGG ist das ISO-Wochenjahr; zettel enthält Millisekunden). Ordner-Trennzeichen ist /.",
   "fileNameTemplate": "Dateinamensvorlage",
-  "fileNameTemplateInfo": "Unterstützt Datums-Token ({'{'}YYYY{'}'}, {'{'}YY{'}'}, {'{'}MM{'}'}, {'{'}DD{'}'}, {'{'}HH{'}'}, {'{'}mm{'}'}, {'{'}ss{'}'}, {'{'}WW{'}'}, {'{'}GGGG{'}'}, {'{'}zettel{'}'}, {'{'}timestamp{'}'}) sowie {'{'}title{'}'} und {'{'}slug{'}'}. Bei Namenskonflikten erhalten Dateien ein numerisches Suffix.",
+  "fileNameTemplateInfo": "Unterstützt Datums-Token ({'{'}YYYY{'}'}, {'{'}YY{'}'}, {'{'}MM{'}'}, {'{'}DD{'}'}, {'{'}HH{'}'}, {'{'}mm{'}'}, {'{'}ss{'}'}, {'{'}WW{'}'}, {'{'}GGGG{'}'}, {'{'}zettel{'}'}, {'{'}timestamp{'}'}) sowie {'{'}title{'}'} und {'{'}slug{'}'}. Beim Erstellen einer neuen Notiz erhält ein bereits belegter Dateiname einen Nummernzusatz. Im Anfügemodus wird der Text an die Datei mit diesem Namen angehängt.",
   "contentTemplate": "Inhaltssvorlage",
   "contentTemplateInfo": "Unterstützt Datums-Token, {'{'}title{'}'} und das erforderliche {'{'}content{'}'}. Schreiben Sie {'{'}{'{'} oder {'}'}{'}'} für eine geschweifte Klammer. Verwendet eine Überschrift {'{'}title{'}'}, wird die erste Zeile darunter nicht wiederholt. Der Anhangmodus erstellt die Datei, falls nicht vorhanden.",
   "clearInputAfterSave": "Eingabefeld nach dem Speichern leeren",

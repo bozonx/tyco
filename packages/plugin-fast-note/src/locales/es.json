@@ -23,7 +23,7 @@
   "customSubfolderTemplate": "Plantilla de subcarpeta",
   "customSubfolderTemplateInfo": "Solo admite tokens de fecha: {'{'}YYYY{'}'}, {'{'}YY{'}'}, {'{'}MM{'}'}, {'{'}DD{'}'}, {'{'}HH{'}'}, {'{'}mm{'}'}, {'{'}ss{'}'}, {'{'}WW{'}'}, {'{'}GGGG{'}'}, {'{'}zettel{'}'}, {'{'}timestamp{'}'} (GGGG es el año ISO de la semana; zettel incluye milisegundos). El separador de carpetas es /.",
   "fileNameTemplate": "Plantilla del nombre de archivo",
-  "fileNameTemplateInfo": "Admite tokens de fecha ({'{'}YYYY{'}'}, {'{'}YY{'}'}, {'{'}MM{'}'}, {'{'}DD{'}'}, {'{'}HH{'}'}, {'{'}mm{'}'}, {'{'}ss{'}'}, {'{'}WW{'}'}, {'{'}GGGG{'}'}, {'{'}zettel{'}'}, {'{'}timestamp{'}'}), además de {'{'}title{'}'} y {'{'}slug{'}'}. Los archivos reciben un sufijo numérico si el nombre ya existe.",
+  "fileNameTemplateInfo": "Admite tokens de fecha ({'{'}YYYY{'}'}, {'{'}YY{'}'}, {'{'}MM{'}'}, {'{'}DD{'}'}, {'{'}HH{'}'}, {'{'}mm{'}'}, {'{'}ss{'}'}, {'{'}WW{'}'}, {'{'}GGGG{'}'}, {'{'}zettel{'}'}, {'{'}timestamp{'}'}), además de {'{'}title{'}'} y {'{'}slug{'}'}. Al crear una nota nueva, si el nombre ya está en uso, se añade un número. En el modo de añadir, el texto se agrega al archivo con ese nombre.",
   "contentTemplate": "Plantilla de contenido",
   "contentTemplateInfo": "Admite tokens de fecha, {'{'}title{'}'} y el obligatorio {'{'}content{'}'}. Escribe {'{'}{'{'} o {'}'}{'}'} para una llave literal. Si un encabezado usa {'{'}title{'}'}, la primera línea no se repite debajo. El modo de anexar crea el archivo si no existe.",
   "clearInputAfterSave": "Limpiar el campo de entrada después de guardar",

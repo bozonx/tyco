@@ -23,7 +23,7 @@
   "customSubfolderTemplate": "自訂子資料夾範本",
   "customSubfolderTemplateInfo": "僅支援日期標記：{'{'}YYYY{'}'}、{'{'}YY{'}'}、{'{'}MM{'}'}、{'{'}DD{'}'}、{'{'}HH{'}'}、{'{'}mm{'}'}、{'{'}ss{'}'}、{'{'}WW{'}'}、{'{'}GGGG{'}'}、{'{'}zettel{'}'}、{'{'}timestamp{'}'} (GGGG 是 ISO 週年；zettel 包含毫秒)。資料夾分隔符為 /。",
   "fileNameTemplate": "檔案名稱範本",
-  "fileNameTemplateInfo": "支援日期標記 ({'{'}YYYY{'}'}、{'{'}YY{'}'}、{'{'}MM{'}'}、{'{'}DD{'}'}、{'{'}HH{'}'}、{'{'}mm{'}'}、{'{'}ss{'}'}、{'{'}WW{'}'}、{'{'}GGGG{'}'}、{'{'}zettel{'}'}、{'{'}timestamp{'}'})，以及 {'{'}title{'}'} 和 {'{'}slug{'}'}。名稱衝突時檔案會獲得數字後綴。",
+  "fileNameTemplateInfo": "支援日期標記 ({'{'}YYYY{'}'}、{'{'}YY{'}'}、{'{'}MM{'}'}、{'{'}DD{'}'}、{'{'}HH{'}'}、{'{'}mm{'}'}、{'{'}ss{'}'}、{'{'}WW{'}'}、{'{'}GGGG{'}'}、{'{'}zettel{'}'}、{'{'}timestamp{'}'})，以及 {'{'}title{'}'} 和 {'{'}slug{'}'}。建立新筆記時，若檔名已被使用，會在名稱後加上數字。附加模式會將文字加到同名檔案的末尾。",
   "contentTemplate": "內容範本",
   "contentTemplateInfo": "支援日期權杖、{'{'}title{'}'} 以及必要的 {'{'}content{'}'}。若要輸入大括號，請寫 {'{'}{'{'} 或 {'}'}{'}'}。如果標題使用 {'{'}title{'}'}，第一行不會在其下方重複。附加模式會在檔案不存在時建立檔案。",
   "clearInputAfterSave": "儲存後清除輸入欄位",

@@ -23,7 +23,7 @@
   "customSubfolderTemplate": "Vlastní šablona podsložky",
   "customSubfolderTemplateInfo": "Podporuje pouze tokeny data: {'{'}YYYY{'}'}, {'{'}YY{'}'}, {'{'}MM{'}'}, {'{'}DD{'}'}, {'{'}HH{'}'}, {'{'}mm{'}'}, {'{'}ss{'}'}, {'{'}WW{'}'}, {'{'}GGGG{'}'}, {'{'}zettel{'}'}, {'{'}timestamp{'}'} (GGGG je rok ISO týdne; zettel obsahuje milisekundy). Oddělovač složek je /.",
   "fileNameTemplate": "Šablona názvu souboru",
-  "fileNameTemplateInfo": "Podporuje tokeny data ({'{'}YYYY{'}'}, {'{'}YY{'}'}, {'{'}MM{'}'}, {'{'}DD{'}'}, {'{'}HH{'}'}, {'{'}mm{'}'}, {'{'}ss{'}'}, {'{'}WW{'}'}, {'{'}GGGG{'}'}, {'{'}zettel{'}'}, {'{'}timestamp{'}'}), a také {'{'}title{'}'} a {'{'}slug{'}'}. Při shodě názvů obdrží soubory číselnou příponu.",
+  "fileNameTemplateInfo": "Podporuje tokeny data ({'{'}YYYY{'}'}, {'{'}YY{'}'}, {'{'}MM{'}'}, {'{'}DD{'}'}, {'{'}HH{'}'}, {'{'}mm{'}'}, {'{'}ss{'}'}, {'{'}WW{'}'}, {'{'}GGGG{'}'}, {'{'}zettel{'}'}, {'{'}timestamp{'}'}), a také {'{'}title{'}'} a {'{'}slug{'}'}. Při vytváření nové poznámky se k obsazenému názvu přidá číslo. V režimu připojování se text přidá do souboru s tímto názvem.",
   "contentTemplate": "Šablona obsahu",
   "contentTemplateInfo": "Podporuje tokeny data, {'{'}title{'}'} a povinný {'{'}content{'}'}. Pro složenou závorku napište {'{'}{'{'} nebo {'}'}{'}'}. Pokud nadpis používá {'{'}title{'}'}, první řádek se pod ním neopakuje. Režim připojení vytvoří soubor, pokud chybí.",
   "clearInputAfterSave": "Po uložení vymazat vstupní pole",

@@ -23,7 +23,7 @@
   "customSubfolderTemplate": "Alt klasör şablonu",
   "customSubfolderTemplateInfo": "Yalnızca tarih belirteçlerini destekler: {'{'}YYYY{'}'}, {'{'}YY{'}'}, {'{'}MM{'}'}, {'{'}DD{'}'}, {'{'}HH{'}'}, {'{'}mm{'}'}, {'{'}ss{'}'}, {'{'}WW{'}'}, {'{'}GGGG{'}'}, {'{'}zettel{'}'}, {'{'}timestamp{'}'} (GGGG ISO hafta yılıdır; zettel milisaniye içerir). Klasör ayırıcı / işaretidir.",
   "fileNameTemplate": "Dosya adı şablonu",
-  "fileNameTemplateInfo": "Tarih belirteçlerini ({'{'}YYYY{'}'}, {'{'}YY{'}'}, {'{'}MM{'}'}, {'{'}DD{'}'}, {'{'}HH{'}'}, {'{'}mm{'}'}, {'{'}ss{'}'}, {'{'}WW{'}'}, {'{'}GGGG{'}'}, {'{'}zettel{'}'}, {'{'}timestamp{'}'}) ve ayrıca {'{'}title{'}'} ile {'{'}slug{'}'} belirteçlerini destekler. Ad çakışmasında dosyalara sayısal ek verilir.",
+  "fileNameTemplateInfo": "Tarih belirteçlerini ({'{'}YYYY{'}'}, {'{'}YY{'}'}, {'{'}MM{'}'}, {'{'}DD{'}'}, {'{'}HH{'}'}, {'{'}mm{'}'}, {'{'}ss{'}'}, {'{'}WW{'}'}, {'{'}GGGG{'}'}, {'{'}zettel{'}'}, {'{'}timestamp{'}'}) ve ayrıca {'{'}title{'}'} ile {'{'}slug{'}'} belirteçlerini destekler. Yeni not oluşturulurken kullanılan bir dosya adının sonuna sayı eklenir. Sona ekleme modunda metin, o ada sahip dosyanın sonuna eklenir.",
   "contentTemplate": "İçerik şablonu",
   "contentTemplateInfo": "Tarih belirteçlerini, {'{'}title{'}'} ve zorunlu {'{'}content{'}'} belirtecini destekler. Süslü parantez yazmak için {'{'}{'{'} veya {'}'}{'}'} kullanın. Bir başlık {'{'}title{'}'} kullanıyorsa ilk satır altında tekrarlanmaz. Ekleme modu dosya yoksa oluşturur.",
   "clearInputAfterSave": "Kaydettikten sonra giriş alanını temizle",
