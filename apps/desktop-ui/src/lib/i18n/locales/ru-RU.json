@@ -164,7 +164,8 @@
     "toolAllowAlways": "Всегда разрешать",
     "toolAllowAlwaysWriteDelete": "Всегда разрешать запись и удаление",
     "toolAllowAlwaysDelete": "Всегда разрешать удаление",
-    "searchInChat": "Поиск в чате"
+    "searchInChat": "Поиск в чате",
+    "profileMemory": "Память: {mode}"
   },
   "chatTools": {
     "files": {
@@ -687,7 +688,10 @@
     "history": "История",
     "menu": "Меню",
     "settings": "Настройки",
-    "dialog": "Диалог"
+    "dialog": "Диалог",
+    "profileWorkspace": "Пространство: {name}",
+    "profileAbilities": "Доступно: {list}",
+    "profileMemory": "Память: {mode}"
   },
   "selection": {
     "cancelled": "Отменено",
@@ -1883,7 +1887,6 @@
     "summaryCommands": "команды: {count}",
     "summaryPlugins": "плагины: {count}",
     "summaryNothing": "только чат",
-    "summaryTitle": "Что может агент — открыть настройки профиля",
     "groupBuiltin": "Встроенные",
     "groupPlugins": "Плагины",
     "asksByDefault": "Спрашивает",

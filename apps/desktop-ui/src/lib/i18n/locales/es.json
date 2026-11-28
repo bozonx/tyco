@@ -164,7 +164,8 @@
     "toolAllowAlways": "Permitir siempre",
     "toolAllowAlwaysWriteDelete": "Permitir siempre escribir y eliminar",
     "toolAllowAlwaysDelete": "Permitir siempre eliminar",
-    "searchInChat": "Buscar en el chat"
+    "searchInChat": "Buscar en el chat",
+    "profileMemory": "Memoria: {mode}"
   },
   "chatTools": {
     "files": {
@@ -687,7 +688,10 @@
     "history": "Historial",
     "menu": "Menú",
     "settings": "Configuración",
-    "dialog": "Diálogo"
+    "dialog": "Diálogo",
+    "profileWorkspace": "Espacio: {name}",
+    "profileAbilities": "Disponible: {list}",
+    "profileMemory": "Memoria: {mode}"
   },
   "selection": {
     "cancelled": "Cancelado",
@@ -1883,7 +1887,6 @@
     "summaryCommands": "comandos: {count}",
     "summaryPlugins": "complementos: {count}",
     "summaryNothing": "solo chat",
-    "summaryTitle": "Lo que puede el agente: abrir los ajustes del perfil",
     "groupBuiltin": "Integradas",
     "groupPlugins": "Plugins",
     "asksByDefault": "Pregunta",

@@ -164,7 +164,8 @@
     "toolAllowAlways": "Завжди дозволяти",
     "toolAllowAlwaysWriteDelete": "Завжди дозволяти запис і видалення",
     "toolAllowAlwaysDelete": "Завжди дозволяти видалення",
-    "searchInChat": "Пошук у чаті"
+    "searchInChat": "Пошук у чаті",
+    "profileMemory": "Пам’ять: {mode}"
   },
   "chatTools": {
     "files": {
@@ -687,7 +688,10 @@
     "history": "Історія",
     "menu": "Меню",
     "settings": "Налаштування",
-    "dialog": "Діалог"
+    "dialog": "Діалог",
+    "profileWorkspace": "Простір: {name}",
+    "profileAbilities": "Доступно: {list}",
+    "profileMemory": "Пам’ять: {mode}"
   },
   "selection": {
     "cancelled": "Скасовано",
@@ -1883,7 +1887,6 @@
     "summaryCommands": "команди: {count}",
     "summaryPlugins": "плагіни: {count}",
     "summaryNothing": "лише чат",
-    "summaryTitle": "Що може агент — відкрити налаштування профілю",
     "groupBuiltin": "Вбудовані",
     "groupPlugins": "Плагіни",
     "asksByDefault": "Питає",

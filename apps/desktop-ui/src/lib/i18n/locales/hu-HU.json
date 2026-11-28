@@ -164,7 +164,8 @@
     "toolAllowAlways": "Mindig engedélyezve",
     "toolAllowAlwaysWriteDelete": "Írás és törlés mindig engedélyezve",
     "toolAllowAlwaysDelete": "Törlés mindig engedélyezve",
-    "searchInChat": "Keresés a csevegésben"
+    "searchInChat": "Keresés a csevegésben",
+    "profileMemory": "Memória: {mode}"
   },
   "chatTools": {
     "files": {
@@ -687,7 +688,10 @@
     "history": "Előzmények",
     "menu": "Menü",
     "settings": "Beállítások",
-    "dialog": "Párbeszéd"
+    "dialog": "Párbeszéd",
+    "profileWorkspace": "Munkaterület: {name}",
+    "profileAbilities": "Elérhető: {list}",
+    "profileMemory": "Memória: {mode}"
   },
   "selection": {
     "cancelled": "Megszakítva",
@@ -1883,7 +1887,6 @@
     "summaryCommands": "parancsok: {count}",
     "summaryPlugins": "bővítmények: {count}",
     "summaryNothing": "csak csevegés",
-    "summaryTitle": "Mire képes az ügynök – profilbeállítások megnyitása",
     "groupBuiltin": "Beépített",
     "groupPlugins": "Bővítmények",
     "asksByDefault": "Rákérdez",

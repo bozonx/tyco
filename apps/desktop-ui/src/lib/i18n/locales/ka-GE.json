@@ -164,7 +164,8 @@
     "toolAllowAlways": "ყოველთვის დაშვება",
     "toolAllowAlwaysWriteDelete": "ჩაწერისა და წაშლის ყოველთვის დაშვება",
     "toolAllowAlwaysDelete": "წაშლის ყოველთვის დაშვება",
-    "searchInChat": "ძებნა ჩატში"
+    "searchInChat": "ძებნა ჩატში",
+    "profileMemory": "მეხსიერება: {mode}"
   },
   "chatTools": {
     "files": {
@@ -687,7 +688,10 @@
     "history": "ისტორია",
     "menu": "მენიუ",
     "settings": "პარამეტრები",
-    "dialog": "დიალოგი"
+    "dialog": "დიალოგი",
+    "profileWorkspace": "სივრცე: {name}",
+    "profileAbilities": "ხელმისაწვდომია: {list}",
+    "profileMemory": "მეხსიერება: {mode}"
   },
   "selection": {
     "cancelled": "გაუქმებულია",
@@ -1883,7 +1887,6 @@
     "summaryCommands": "ბრძანებები: {count}",
     "summaryPlugins": "პლაგინები: {count}",
     "summaryNothing": "მხოლოდ ჩატი",
-    "summaryTitle": "რა შეუძლია აგენტს — პროფილის პარამეტრების გახსნა",
     "groupBuiltin": "ჩაშენებული",
     "groupPlugins": "დანამატები",
     "asksByDefault": "კითხულობს",

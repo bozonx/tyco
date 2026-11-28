@@ -1,3 +1,5 @@
+import type { DeepReadonly } from 'vue'
+
 import { profileCapabilities } from '../lib/ai-profiles/profile-capabilities'
 import { workspaceOfRef } from '../lib/ai-profiles/profile-ref'
 import { useAiProfilesStore } from '../stores/ai-profiles'
@@ -36,26 +38,31 @@ export function useProfileSummary() {
     )
   }
 
-  function capabilitiesText(profile: AiProfile): string {
+  function capabilitiesText(profile: DeepReadonly<AiProfile>): string {
     const workspaceId = workspaceOfRef(profile.id)
-    const parts = profileCapabilities(profile, desktopStore.userConfig?.tools, {
-      pluginIds: [
-        ...new Set(pluginChatTools.tools.map((tool) => tool.pluginId)),
-      ],
-      projectIds: (aiProfilesStore.projects ?? [])
-        .filter((project) => workspaceOfRef(project.id) === workspaceId)
-        .map((project) => project.id),
-      commandIds: (desktopStore.userConfig?.commands ?? [])
-        .filter((command) => command.isEnabled && command.description?.trim())
-        .map((command) => command.id),
-    }).map((part) => (part.params ? t(part.key, part.params) : t(part.key)))
+    // read only: the capabilities only look at the profile
+    const parts = profileCapabilities(
+      profile as AiProfile,
+      desktopStore.userConfig?.tools,
+      {
+        pluginIds: [
+          ...new Set(pluginChatTools.tools.map((tool) => tool.pluginId)),
+        ],
+        projectIds: (aiProfilesStore.projects ?? [])
+          .filter((project) => workspaceOfRef(project.id) === workspaceId)
+          .map((project) => project.id),
+        commandIds: (desktopStore.userConfig?.commands ?? [])
+          .filter((command) => command.isEnabled && command.description?.trim())
+          .map((command) => command.id),
+      }
+    ).map((part) => (part.params ? t(part.key, part.params) : t(part.key)))
     return parts.length
       ? parts.join(' · ')
       : t('toolPermissions.summaryNothing')
   }
 
   /** The multi-line tooltip of a profile tab */
-  function tooltip(profile: AiProfile): string {
+  function tooltip(profile: DeepReadonly<AiProfile>): string {
     const memoryMode = profile.memoryMode ?? 'auto'
     const workspace = workspaceName(profile.id)
     return [

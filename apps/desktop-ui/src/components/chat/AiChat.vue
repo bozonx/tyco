@@ -144,7 +144,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, toRaw, watch } from 'vue'
+import { computed, onMounted, toRaw } from 'vue'
 
 import { useChatFileDrop } from '../../composables/use-chat-file-drop'
 import { useChatScope } from '../../composables/use-chat-scope'
@@ -306,13 +306,6 @@ const contentSearch = useContentSearch({
   containerRef: scroller,
   scopeElementRef: dropZoneRef,
 })
-
-watch(
-  () => chatStore.searchRequestCount,
-  (count) => {
-    if (count > 0) contentSearch.open()
-  }
-)
 
 onMounted(() => {
   // Keys may have changed while the chat was not shown.

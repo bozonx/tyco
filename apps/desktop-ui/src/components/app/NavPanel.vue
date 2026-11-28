@@ -64,11 +64,17 @@
         class="topbar-tab"
         :aria-current="isProfileActive(profile.id) ? 'page' : undefined"
         :class="{ 'is-active': isProfileActive(profile.id) }"
-        :title="profile.name"
+        :title="profileSummary.tooltip(profile)"
         @pointerdown="preventMouseFocus"
         @click="openProfileChat(profile.id)"
       >
         <span class="truncate max-w-[120px]">{{ profile.name }}</span>
+        <span
+          v-if="profileSummary.workspaceName(profile.id)"
+          class="workspace-badge"
+        >
+          {{ profileSummary.workspaceName(profile.id) }}
+        </span>
       </button>
     </nav>
     <div class="topbar-actions flex flex-row gap-1 items-center">
@@ -118,6 +124,7 @@ import {
 
 import { useEditorNavigation } from '../../composables/use-editor-navigation'
 import { useI18n } from '../../composables/use-i18n'
+import { useProfileSummary } from '../../composables/use-profile-summary'
 import { APP_ROUTES } from '../../lib/navigation/routes'
 import { preventMouseFocus } from '../../lib/ui/focus'
 import { appNavigation } from '../../navigation'
@@ -139,6 +146,7 @@ const aiProfilesStore = useAiProfilesStore()
 const navPanelStore = useNavPanelStore()
 const menuModalsStore = useMenuModalsStore()
 const { t, locale } = useI18n()
+const profileSummary = useProfileSummary()
 
 const desktopStore = useDesktopStore()
 // the status alone: the dialog itself loads with its view
@@ -252,6 +260,19 @@ function openHistory() {
 <style scoped>
 .dialog-recording {
   color: var(--color-error);
+}
+
+.workspace-badge {
+  max-width: 6rem;
+  overflow: hidden;
+  padding: 0 0.375rem;
+  border: 1px solid var(--app-border-subtle);
+  border-radius: var(--radius-sm);
+  color: var(--app-text-muted);
+  font-size: var(--text-caption);
+  font-weight: 500;
+  line-height: 1.25rem;
+  text-overflow: ellipsis;
 }
 
 .topbar-divider {

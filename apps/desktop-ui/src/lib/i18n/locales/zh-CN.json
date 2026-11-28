@@ -164,7 +164,8 @@
     "toolAllowAlways": "始终允许",
     "toolAllowAlwaysWriteDelete": "始终允许写入和删除",
     "toolAllowAlwaysDelete": "始终允许删除",
-    "searchInChat": "在聊天中搜索"
+    "searchInChat": "在聊天中搜索",
+    "profileMemory": "记忆：{mode}"
   },
   "chatTools": {
     "files": {
@@ -687,7 +688,10 @@
     "history": "历史记录",
     "menu": "菜单",
     "settings": "设置",
-    "dialog": "对话"
+    "dialog": "对话",
+    "profileWorkspace": "工作区：{name}",
+    "profileAbilities": "可用：{list}",
+    "profileMemory": "记忆：{mode}"
   },
   "selection": {
     "cancelled": "已取消",
@@ -1879,7 +1883,6 @@
     "summaryCommands": "命令：{count}",
     "summaryPlugins": "插件：{count}",
     "summaryNothing": "仅对话",
-    "summaryTitle": "代理能做什么——打开配置文件设置",
     "groupBuiltin": "内置",
     "groupPlugins": "插件",
     "asksByDefault": "会询问",

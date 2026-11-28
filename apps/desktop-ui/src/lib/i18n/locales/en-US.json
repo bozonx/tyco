@@ -164,7 +164,8 @@
     "toolAllowBatch": "Allow all {count}",
     "toolAllowAlways": "Always allow",
     "toolAllowAlwaysWriteDelete": "Always allow writing and deleting",
-    "toolAllowAlwaysDelete": "Always allow deleting"
+    "toolAllowAlwaysDelete": "Always allow deleting",
+    "profileMemory": "Memory: {mode}"
   },
   "chatTools": {
     "files": {
@@ -687,7 +688,10 @@
     "history": "History",
     "menu": "Menu",
     "settings": "Settings",
-    "dialog": "Dialog"
+    "dialog": "Dialog",
+    "profileWorkspace": "Workspace: {name}",
+    "profileAbilities": "Can use: {list}",
+    "profileMemory": "Memory: {mode}"
   },
   "selection": {
     "cancelled": "Cancelled",
@@ -1883,7 +1887,6 @@
     "summaryCommands": "commands: {count}",
     "summaryPlugins": "plugins: {count}",
     "summaryNothing": "chat only",
-    "summaryTitle": "What the agent can do — open the profile settings",
     "groupBuiltin": "Built-in",
     "groupPlugins": "Plugins",
     "asksByDefault": "Asks",

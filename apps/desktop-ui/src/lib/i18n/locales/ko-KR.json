@@ -164,7 +164,8 @@
     "toolAllowAlways": "항상 허용",
     "toolAllowAlwaysWriteDelete": "쓰기와 삭제를 항상 허용",
     "toolAllowAlwaysDelete": "항상 삭제 허용",
-    "searchInChat": "채팅에서 검색"
+    "searchInChat": "채팅에서 검색",
+    "profileMemory": "메모리: {mode}"
   },
   "chatTools": {
     "files": {
@@ -687,7 +688,10 @@
     "history": "기록",
     "menu": "메뉴",
     "settings": "설정",
-    "dialog": "대화"
+    "dialog": "대화",
+    "profileWorkspace": "작업 공간: {name}",
+    "profileAbilities": "사용 가능: {list}",
+    "profileMemory": "메모리: {mode}"
   },
   "selection": {
     "cancelled": "취소됨",
@@ -1883,7 +1887,6 @@
     "summaryCommands": "명령: {count}",
     "summaryPlugins": "플러그인: {count}",
     "summaryNothing": "채팅만",
-    "summaryTitle": "에이전트가 할 수 있는 일 — 프로필 설정 열기",
     "groupBuiltin": "기본 제공",
     "groupPlugins": "플러그인",
     "asksByDefault": "확인 요청",

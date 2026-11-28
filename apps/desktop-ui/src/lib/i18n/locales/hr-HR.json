@@ -164,7 +164,8 @@
     "toolAllowAlways": "Uvijek dopusti",
     "toolAllowAlwaysWriteDelete": "Uvijek dopusti pisanje i brisanje",
     "toolAllowAlwaysDelete": "Uvijek dopusti brisanje",
-    "searchInChat": "Pretraži u razgovoru"
+    "searchInChat": "Pretraži u razgovoru",
+    "profileMemory": "Memorija: {mode}"
   },
   "chatTools": {
     "files": {
@@ -687,7 +688,10 @@
     "history": "Povijest",
     "menu": "Izbornik",
     "settings": "Postavke",
-    "dialog": "Dijalog"
+    "dialog": "Dijalog",
+    "profileWorkspace": "Prostor: {name}",
+    "profileAbilities": "Dostupno: {list}",
+    "profileMemory": "Memorija: {mode}"
   },
   "selection": {
     "cancelled": "Otkazano",
@@ -1883,7 +1887,6 @@
     "summaryCommands": "naredbe: {count}",
     "summaryPlugins": "dodaci: {count}",
     "summaryNothing": "samo razgovor",
-    "summaryTitle": "Što agent može — otvori postavke profila",
     "groupBuiltin": "Ugrađeni",
     "groupPlugins": "Dodaci",
     "asksByDefault": "Pita",

@@ -164,7 +164,8 @@
     "toolAllowAlways": "Vždy povolit",
     "toolAllowAlwaysWriteDelete": "Vždy povolit zápis a mazání",
     "toolAllowAlwaysDelete": "Vždy povolit mazání",
-    "searchInChat": "Hledat v chatu"
+    "searchInChat": "Hledat v chatu",
+    "profileMemory": "Paměť: {mode}"
   },
   "chatTools": {
     "files": {
@@ -687,7 +688,10 @@
     "history": "Historie",
     "menu": "Nabídka",
     "settings": "Nastavení",
-    "dialog": "Dialog"
+    "dialog": "Dialog",
+    "profileWorkspace": "Prostor: {name}",
+    "profileAbilities": "Dostupné: {list}",
+    "profileMemory": "Paměť: {mode}"
   },
   "selection": {
     "cancelled": "Zrušeno",
@@ -1883,7 +1887,6 @@
     "summaryCommands": "příkazy: {count}",
     "summaryPlugins": "pluginy: {count}",
     "summaryNothing": "jen chat",
-    "summaryTitle": "Co agent umí — otevřít nastavení profilu",
     "groupBuiltin": "Vestavěné",
     "groupPlugins": "Pluginy",
     "asksByDefault": "Ptá se",

@@ -164,7 +164,8 @@
     "toolAllowAlways": "一律允許",
     "toolAllowAlwaysWriteDelete": "一律允許寫入與刪除",
     "toolAllowAlwaysDelete": "一律允許刪除",
-    "searchInChat": "在聊天中搜尋"
+    "searchInChat": "在聊天中搜尋",
+    "profileMemory": "記憶：{mode}"
   },
   "chatTools": {
     "files": {
@@ -687,7 +688,10 @@
     "history": "歷史記錄",
     "menu": "選單",
     "settings": "設定",
-    "dialog": "對話"
+    "dialog": "對話",
+    "profileWorkspace": "工作區：{name}",
+    "profileAbilities": "可用：{list}",
+    "profileMemory": "記憶：{mode}"
   },
   "selection": {
     "cancelled": "已取消",
@@ -1879,7 +1883,6 @@
     "summaryCommands": "指令：{count}",
     "summaryPlugins": "外掛：{count}",
     "summaryNothing": "僅對話",
-    "summaryTitle": "代理能做什麼——開啟設定檔設定",
     "groupBuiltin": "內建",
     "groupPlugins": "外掛",
     "asksByDefault": "會詢問",

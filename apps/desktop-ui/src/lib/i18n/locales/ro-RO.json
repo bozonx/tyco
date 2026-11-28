@@ -164,7 +164,8 @@
     "toolAllowAlways": "Permite întotdeauna",
     "toolAllowAlwaysWriteDelete": "Permite întotdeauna scrierea și ștergerea",
     "toolAllowAlwaysDelete": "Permite mereu ștergerea",
-    "searchInChat": "Căutare în chat"
+    "searchInChat": "Căutare în chat",
+    "profileMemory": "Memorie: {mode}"
   },
   "chatTools": {
     "files": {
@@ -687,7 +688,10 @@
     "history": "Istoric",
     "menu": "Meniu",
     "settings": "Setări",
-    "dialog": "Dialog"
+    "dialog": "Dialog",
+    "profileWorkspace": "Spațiu: {name}",
+    "profileAbilities": "Disponibil: {list}",
+    "profileMemory": "Memorie: {mode}"
   },
   "selection": {
     "cancelled": "Anulat",
@@ -1883,7 +1887,6 @@
     "summaryCommands": "comenzi: {count}",
     "summaryPlugins": "pluginuri: {count}",
     "summaryNothing": "doar chat",
-    "summaryTitle": "Ce poate agentul — deschide setările profilului",
     "groupBuiltin": "Integrate",
     "groupPlugins": "Pluginuri",
     "asksByDefault": "Întreabă",

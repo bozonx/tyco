@@ -32,40 +32,6 @@
       @navigate="closeMobileSidebar"
     />
     <div class="chat-main">
-      <div v-if="profile" class="profile-header">
-        <span class="profile-name">{{ profile.name }}</span>
-        <button
-          type="button"
-          class="profile-capabilities"
-          :title="t('toolPermissions.summaryTitle')"
-          @pointerdown="preventMouseFocus"
-          @click="openProfileSettings"
-        >
-          {{ capabilitiesText }}
-        </button>
-        <div class="profile-header-actions">
-          <IconButton
-            class="profile-search"
-            :label="t('chat.searchInChat')"
-            :title="t('chat.searchInChat')"
-            icon="mdi:magnify"
-            @click="chatStore.requestSearch()"
-          />
-          <IconButton
-            class="profile-memory-indicator"
-            :icon="memoryModeIcon"
-            :label="memoryModeTooltip"
-            :title="memoryModeTooltip"
-            @click="openProfileSettings"
-          />
-          <IconButton
-            class="profile-settings"
-            :label="t('chat.profileSettings')"
-            icon="mdi:cog-outline"
-            @click="openProfileSettings"
-          />
-        </div>
-      </div>
       <div v-if="chatStore.toolPermissionCount" class="profile-header">
         <button
           type="button"
@@ -96,15 +62,11 @@ import {
   resolveChatScope,
 } from '../composables/use-chat-scope'
 import { useI18n } from '../composables/use-i18n'
-import { profileCapabilities } from '../lib/ai-profiles/profile-capabilities'
-import { workspaceOfRef } from '../lib/ai-profiles/profile-ref'
 import { preventMouseFocus } from '../lib/ui/focus'
 import { appNavigation } from '../navigation'
 import { useAiProfilesStore } from '../stores/ai-profiles'
 import { useChatLayoutStore } from '../stores/chat-layout'
 import { useDesktopStore } from '../stores/desktop'
-import { usePluginChatToolsStore } from '../stores/plugin-chat-tools'
-import type { ProfileMemoryMode } from '@tyco/shared'
 
 const desktopStore = useDesktopStore()
 const aiProfilesStore = useAiProfilesStore()
@@ -133,58 +95,9 @@ const profile = computed(() =>
   profileId.value ? aiProfilesStore.getProfile(profileId.value) : undefined
 )
 
-const MEMORY_MODE_ICONS: Record<ProfileMemoryMode, string> = {
-  auto: 'mdi:brain',
-  'read-only': 'mdi:eye-outline',
-  off: 'mdi:database-off-outline',
-}
-
-const memoryModeIcon = computed(
-  () => MEMORY_MODE_ICONS[profile.value?.memoryMode ?? 'auto']
-)
-
-const pluginChatTools = usePluginChatToolsStore()
-/** What the agent may do, in short; its settings are a click away */
-const capabilitiesText = computed(() => {
-  if (!profile.value) return ''
-  const pluginIds = [
-    ...new Set(pluginChatTools.tools.map((tool) => tool.pluginId)),
-  ]
-  const workspaceId = workspaceOfRef(profile.value.id)
-  const parts = profileCapabilities(
-    profile.value,
-    desktopStore.userConfig?.tools,
-    {
-      pluginIds,
-      projectIds: (aiProfilesStore.projects ?? [])
-        .filter((project) => workspaceOfRef(project.id) === workspaceId)
-        .map((project) => project.id),
-      commandIds: (desktopStore.userConfig?.commands ?? [])
-        .filter((command) => command.isEnabled && command.description?.trim())
-        .map((command) => command.id),
-    }
-  ).map((part) => (part.params ? t(part.key, part.params) : t(part.key)))
-  return parts.length ? parts.join(' · ') : t('toolPermissions.summaryNothing')
-})
-
-const memoryModeTooltip = computed(() => {
-  const mode = profile.value?.memoryMode ?? 'auto'
-  return t(`settings.profileMemoryMode${capitalizeMode(mode)}`)
-})
-
-function capitalizeMode(mode: string) {
-  if (mode === 'read-only') return 'ReadOnly'
-  return mode.charAt(0).toUpperCase() + mode.slice(1)
-}
-
 function closeMobileSidebar() {
   if (window.matchMedia('(max-width: 47.5rem)').matches)
     isSidebarOpen.value = false
-}
-
-function openProfileSettings() {
-  if (profileId.value)
-    void appNavigation.goToConfig(`ai-profile:${profileId.value}`)
 }
 
 // a profile chat opened by its route starts on its last chat
@@ -243,14 +156,6 @@ onMounted(() => {
   color: var(--app-text-muted);
   font-size: var(--text-control);
 }
-.profile-name {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--color-base-content);
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .profile-capabilities {
   min-width: 0;
   overflow: hidden;
@@ -264,12 +169,6 @@ onMounted(() => {
 }
 .profile-capabilities:hover {
   color: var(--color-base-content);
-}
-.profile-header-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2xs);
-  margin-left: auto;
 }
 .sidebar-closed-tools {
   position: absolute;

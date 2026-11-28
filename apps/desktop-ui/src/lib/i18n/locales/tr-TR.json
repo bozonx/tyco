@@ -164,7 +164,8 @@
     "toolAllowAlways": "Her zaman izin ver",
     "toolAllowAlwaysWriteDelete": "Yazma ve silmeye her zaman izin ver",
     "toolAllowAlwaysDelete": "Silmeye her zaman izin ver",
-    "searchInChat": "Sohbette ara"
+    "searchInChat": "Sohbette ara",
+    "profileMemory": "Bellek: {mode}"
   },
   "chatTools": {
     "files": {
@@ -687,7 +688,10 @@
     "history": "Geçmiş",
     "menu": "Menü",
     "settings": "Ayarlar",
-    "dialog": "Diyalog"
+    "dialog": "Diyalog",
+    "profileWorkspace": "Çalışma alanı: {name}",
+    "profileAbilities": "Kullanılabilir: {list}",
+    "profileMemory": "Bellek: {mode}"
   },
   "selection": {
     "cancelled": "İptal edildi",
@@ -1879,7 +1883,6 @@
     "summaryCommands": "komutlar: {count}",
     "summaryPlugins": "eklentiler: {count}",
     "summaryNothing": "yalnızca sohbet",
-    "summaryTitle": "Ajanın yapabilecekleri — profil ayarlarını aç",
     "groupBuiltin": "Yerleşik",
     "groupPlugins": "Eklentiler",
     "asksByDefault": "Sorar",

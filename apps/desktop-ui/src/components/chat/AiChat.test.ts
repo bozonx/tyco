@@ -7,7 +7,6 @@ import {
   loadFakeDesktop,
   type TestDesktop,
 } from '../../test/install-fake-desktop'
-import { useChatStore } from '../../stores/chat'
 
 const mocks = vi.hoisted(() => ({
   input: { value: 'Next question', clear: vi.fn() },
@@ -30,8 +29,6 @@ const mocks = vi.hoisted(() => ({
     answerToolApproval: vi.fn(),
     modelOptions: [] as any[],
     selectedModel: { id: 'm1', name: 'Model 1' } as any,
-    searchRequestCount: 0,
-    requestSearch: vi.fn(),
     retryLastTurn: vi.fn(async () => 'Retried answer'),
     regenerateMessage: vi.fn(async () => 'New answer'),
     sendInput: vi.fn(async () => true),
@@ -195,14 +192,15 @@ describe('AiChat.vue', () => {
     wrapper.unmount()
   })
 
-  it('renders content search bar when search is requested', async () => {
+  it('renders content search bar on Ctrl+F', async () => {
     const wrapper = mountChat()
     expect(wrapper.findComponent({ name: 'ContentSearchBar' }).exists()).toBe(
       false
     )
 
-    const chatStore = useChatStore()
-    chatStore.searchRequestCount++
+    window.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'f', ctrlKey: true })
+    )
     await flushPromises()
 
     expect(wrapper.findComponent({ name: 'ContentSearchBar' }).exists()).toBe(

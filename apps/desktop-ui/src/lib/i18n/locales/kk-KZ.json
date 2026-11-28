@@ -164,7 +164,8 @@
     "toolAllowAlways": "Әрқашан рұқсат ету",
     "toolAllowAlwaysWriteDelete": "Жазу мен жоюға әрқашан рұқсат ету",
     "toolAllowAlwaysDelete": "Жоюға әрқашан рұқсат ету",
-    "searchInChat": "Чаттан іздеу"
+    "searchInChat": "Чаттан іздеу",
+    "profileMemory": "Жад: {mode}"
   },
   "chatTools": {
     "files": {
@@ -687,7 +688,10 @@
     "history": "Тарих",
     "menu": "Мәзір",
     "settings": "Параметрлер",
-    "dialog": "Диалог"
+    "dialog": "Диалог",
+    "profileWorkspace": "Кеңістік: {name}",
+    "profileAbilities": "Қолжетімді: {list}",
+    "profileMemory": "Жад: {mode}"
   },
   "selection": {
     "cancelled": "Бас тартылды",
@@ -1883,7 +1887,6 @@
     "summaryCommands": "командалар: {count}",
     "summaryPlugins": "плагиндер: {count}",
     "summaryNothing": "тек чат",
-    "summaryTitle": "Агент не істей алады — профиль баптауын ашу",
     "groupBuiltin": "Кіріктірілген",
     "groupPlugins": "Плагиндер",
     "asksByDefault": "Сұрайды",

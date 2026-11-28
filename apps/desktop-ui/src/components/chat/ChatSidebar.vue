@@ -20,6 +20,15 @@
         icon="mdi:magnify"
       />
       <IconButton
+        v-if="profile"
+        size="sm"
+        variant="ghost"
+        class="profile-memory"
+        :icon="MEMORY_MODE_ICONS[profile.memoryMode ?? 'auto']"
+        :label="memoryLabel"
+        @click="openProfileMemory"
+      />
+      <IconButton
         size="sm"
         variant="ghost"
         @click="emit('collapse')"
@@ -244,6 +253,10 @@ import { useChatScope } from '../../composables/use-chat-scope'
 import { useCopyValue } from '../../composables/use-copy-value'
 import { useI18n } from '../../composables/use-i18n'
 import { useNow } from '../../composables/use-now'
+import {
+  MEMORY_MODE_ICONS,
+  useProfileSummary,
+} from '../../composables/use-profile-summary'
 import useToast from '../../composables/use-toast'
 import { formatChatToMarkdown } from '../../lib/chat/chat-export'
 import {
@@ -253,6 +266,7 @@ import {
 import { isChatHistoryOnDisk } from '../../lib/chat/chat-history-settings'
 import { clientLogger } from '../../lib/logger'
 import { preventMouseFocus } from '../../lib/ui/focus'
+import { appNavigation } from '../../navigation'
 import { useAiProfilesStore } from '../../stores/ai-profiles'
 import { useDesktopStore } from '../../stores/desktop'
 import AppIcon from '../common/AppIcon.vue'
@@ -278,6 +292,23 @@ const { chat: chatStore } = useChatScope()
 const history = chatStore.history
 const desktopStore = useDesktopStore()
 const aiProfilesStore = useAiProfilesStore()
+const { memoryModeKey } = useProfileSummary()
+
+const profile = computed(() =>
+  chatStore.profileId
+    ? aiProfilesStore.getProfile(chatStore.profileId)
+    : undefined
+)
+const memoryLabel = computed(() =>
+  t('chat.profileMemory', {
+    mode: t(memoryModeKey[profile.value?.memoryMode ?? 'auto']),
+  })
+)
+
+function openProfileMemory() {
+  if (chatStore.profileId)
+    void appNavigation.goToConfig(`ai-profile:${chatStore.profileId}`)
+}
 
 void history.loadChatHistory().catch((error) => {
   clientLogger.warn(`Could not load the chats: ${String(error)}`, 'chat')

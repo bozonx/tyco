@@ -164,7 +164,8 @@
     "toolAllowAlways": "Να επιτρέπεται πάντα",
     "toolAllowAlwaysWriteDelete": "Να επιτρέπεται πάντα η εγγραφή και η διαγραφή",
     "toolAllowAlwaysDelete": "Να επιτρέπεται πάντα η διαγραφή",
-    "searchInChat": "Αναζήτηση στη συνομιλία"
+    "searchInChat": "Αναζήτηση στη συνομιλία",
+    "profileMemory": "Μνήμη: {mode}"
   },
   "chatTools": {
     "files": {
@@ -687,7 +688,10 @@
     "history": "Ιστορικό",
     "menu": "Μενού",
     "settings": "Ρυθμίσεις",
-    "dialog": "Διάλογος"
+    "dialog": "Διάλογος",
+    "profileWorkspace": "Χώρος: {name}",
+    "profileAbilities": "Διαθέσιμα: {list}",
+    "profileMemory": "Μνήμη: {mode}"
   },
   "selection": {
     "cancelled": "Ακυρώθηκε",
@@ -1883,7 +1887,6 @@
     "summaryCommands": "εντολές: {count}",
     "summaryPlugins": "πρόσθετα: {count}",
     "summaryNothing": "μόνο συνομιλία",
-    "summaryTitle": "Τι μπορεί ο πράκτορας — άνοιγμα ρυθμίσεων προφίλ",
     "groupBuiltin": "Ενσωματωμένα",
     "groupPlugins": "Πρόσθετα",
     "asksByDefault": "Ρωτά",
