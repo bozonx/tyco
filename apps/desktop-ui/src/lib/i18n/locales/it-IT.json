@@ -1577,6 +1577,7 @@
     "title": "Comandi vocali",
     "missingSelection": "Il comando richiede del testo selezionato, ma non è selezionato nulla.",
     "phrasesPlaceholder": "Frasi di esempio, una per riga",
+    "pluginPhrasesInfo": "Frasi per l’avvio vocale, una per riga. Finché il campo è vuoto, funzionano le frasi del plugin in tutte le lingue.",
     "parameterMissing": "Scegli il valore del parametro accanto al nome del comando.",
     "phaseAwaitingParameter": "Pronuncia {parameter}...",
     "selectionAsText": "testo selezionato",

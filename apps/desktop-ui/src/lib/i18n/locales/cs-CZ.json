@@ -1577,6 +1577,7 @@
     "title": "Hlasové příkazy",
     "missingSelection": "Příkaz očekává vybraný text, ale nic není vybráno.",
     "phrasesPlaceholder": "Příklady frází, jedna na řádek",
+    "pluginPhrasesInfo": "Fráze pro hlasové spuštění, jedna na řádek. Dokud je pole prázdné, platí fráze pluginu ve všech jazycích.",
     "parameterMissing": "Vyberte hodnotu parametru vedle názvu příkazu.",
     "phaseAwaitingParameter": "Řekněte {parameter}...",
     "selectionAsText": "vybraný text",

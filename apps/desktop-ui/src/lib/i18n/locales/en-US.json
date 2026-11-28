@@ -1577,6 +1577,7 @@
     "title": "Voice commands",
     "missingSelection": "The command expects selected text, but nothing is selected.",
     "phrasesPlaceholder": "Sample phrases, one per line",
+    "pluginPhrasesInfo": "Phrases for the voice call, one per line. While the field is empty, the plugin's phrases in every language work.",
     "parameterMissing": "Choose the parameter value next to the command name.",
     "phaseAwaitingParameter": "Say {parameter}...",
     "selectionAsText": "selected text",

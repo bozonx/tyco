@@ -41,5 +41,6 @@
   "noteSaveDenied": "Schreiben in den Notizordner ist nicht erlaubt. Prüfen Sie seine Berechtigungen und ob der Ordner in den Einstellungen gespeichert ist.",
   "noteSaveInvalid": "Notizordner oder Dateiname ist ungültig. Prüfen Sie den Ordner oder kürzen Sie die Dateinamenvorlage.",
   "noteTooLarge": "Die Notiz ist zu groß oder der Datenträger ist voll.",
-  "previewText": "Beispielnotiz\nWeitere Details"
+  "previewText": "Beispielnotiz\nWeitere Details",
+  "voicePhrases": "Notiz;notiere"
 }

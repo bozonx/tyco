@@ -41,5 +41,6 @@
   "noteSaveDenied": "不允许写入笔记文件夹。请检查其权限，并确认该文件夹已保存在设置中。",
   "noteSaveInvalid": "笔记文件夹或文件名无效。请检查文件夹或缩短文件名模板。",
   "noteTooLarge": "笔记过大，或磁盘已满。",
-  "previewText": "示例笔记\n更多详情"
+  "previewText": "示例笔记\n更多详情",
+  "voicePhrases": "笔记;记笔记"
 }

@@ -156,6 +156,8 @@ export default function pluginIndex(): PluginDefinition {
           'Saves the text as a new note, or appends it to a note, in the notes folder of the user',
         inputSchema: TEXT_INPUT_SCHEMA,
         configFields: COMMAND_FIELDS,
+        // spoken without a command: "note <text>" saves with the plugin settings
+        voicePhrasesKey: 'local.voicePhrases',
         previewConfig: (config) => {
           const settings = config as Partial<FastNoteConfig>
           const effective = getEffectiveConfig(settings)

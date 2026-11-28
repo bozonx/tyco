@@ -41,5 +41,6 @@
   "noteSaveDenied": "La scrittura nella cartella note non è consentita. Controlla i permessi e che la cartella sia salvata nelle impostazioni.",
   "noteSaveInvalid": "La cartella note o il nome del file non è valido. Controlla la cartella o accorcia il modello del nome file.",
   "noteTooLarge": "La nota è troppo grande oppure il disco è pieno.",
-  "previewText": "Nota di esempio\nAltri dettagli"
+  "previewText": "Nota di esempio\nAltri dettagli",
+  "voicePhrases": "nota;prendi nota"
 }

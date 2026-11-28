@@ -41,5 +41,6 @@
   "noteSaveDenied": "Não é permitido gravar na pasta de notas. Verifique as permissões dela e se a pasta está salva nas configurações.",
   "noteSaveInvalid": "A pasta de notas ou o nome do arquivo não é válido. Verifique a pasta ou encurte o modelo de nome de arquivo.",
   "noteTooLarge": "A nota é grande demais ou o disco está cheio.",
-  "previewText": "Nota de exemplo\nMais detalhes"
+  "previewText": "Nota de exemplo\nMais detalhes",
+  "voicePhrases": "nota;anote"
 }

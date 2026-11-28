@@ -209,9 +209,11 @@ type NoteResult =
 - `getUnavailableReasonKey()` → `isAvailable(config): Promise<true | PluginMessage>`
   с кешем; хост показывает причину в редакторе команд и меню.
 - `canLogOutput`, `voiceOutputAction` — просто поля.
-- `voicePhrasesKey` — ключ `local.*` с фразами через `;` и `{name}` для
-  параметра, как у ядра; `defaultPhrasesKey` остаётся для подсказки при
-  создании команды.
+- `voicePhrasesKey` — готово: ключ `local.*` с фразами через `;`; операция
+  с ним вызывается голосом без команды, с настройками плагина
+  (`config-storage.md`, голосовой каталог). `defaultPhrasesKey` остаётся для
+  подсказки при создании команды. Осталось: фраза с `{name}` для параметра
+  плагина — после `voiceValuesKey`.
 - Параметры: `voiceValuesKey` (объект значений в локалях плагина),
   `voiceErrorKey`, декларативные `voiceVariants` (значение → дополнительные
   произношения, вне зависимости от локали), `preferVoiceValue` как
@@ -224,8 +226,8 @@ type NoteResult =
 плагинов. Тест: операция плагина с параметром-перечислением распознаётся с
 голоса так же, как `core.translate`.
 
-Потребители: SearchInInternet (голосовой выбор поисковика), FastNote (выбор
-шаблона голосом).
+Потребители: FastNote (выбор шаблона голосом). У SearchInInternet голосового
+вызова нет намеренно.
 
 ### 4.3. Сеть и секреты (`network`)
 

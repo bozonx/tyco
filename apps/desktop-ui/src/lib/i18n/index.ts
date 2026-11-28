@@ -63,3 +63,18 @@ export function translate(
 ): string {
   return adaptModShortcuts(globalI18n.t(key, params))
 }
+
+/**
+ * The message of the key in every locale, the messages of the plugins included;
+ * a locale without it adds nothing
+ */
+export function messageInEveryLocale(key: string): string[] {
+  return Object.keys(messages).flatMap((locale) => {
+    let value: unknown = i18n.global.getLocaleMessage(locale as UiLocale)
+    for (const part of key.split('.')) {
+      if (!value || typeof value !== 'object') return []
+      value = (value as Record<string, unknown>)[part]
+    }
+    return typeof value === 'string' ? [value] : []
+  })
+}

@@ -41,5 +41,6 @@
   "noteSaveDenied": "Zapis w folderze notatek jest niedozwolony. Sprawdź jego uprawnienia oraz czy folder jest zapisany w ustawieniach.",
   "noteSaveInvalid": "Folder notatek lub nazwa pliku są nieprawidłowe. Sprawdź folder lub skróć szablon nazwy pliku.",
   "noteTooLarge": "Notatka jest zbyt duża lub dysk jest pełny.",
-  "previewText": "Przykładowa notatka\nWięcej szczegółów"
+  "previewText": "Przykładowa notatka\nWięcej szczegółów",
+  "voicePhrases": "notatka;notatkę;zanotuj"
 }

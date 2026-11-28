@@ -10,6 +10,7 @@ import { onScopeDispose } from 'vue'
 import { translate } from '../lib/i18n'
 import { describeDictationError } from '../lib/stt/dictation-error'
 import { useDictationActions } from '../composables/use-dictation-actions'
+import { usePluginVoiceCommands } from '../composables/use-plugin-voice-commands'
 import { createVoiceCommandModel } from '../lib/voice-commands/voice-command-model'
 import { createCommandRunner } from '../lib/commands/command-runner'
 import { commandLabel } from '../lib/commands/command-runtime'
@@ -57,16 +58,19 @@ export const useVoiceCommandsStore = defineStore('voiceCommands', () => {
     useInvocationRunnerDependencies({ isResultFinal: true })
   )
 
+  const pluginVoiceCommands = usePluginVoiceCommands()
+
+  /** The commands of the user, then the voice calls the app and plugins bring */
   const effectiveCommands = (): readonly CommandConfig[] => {
     const userCommands = desktop.userConfig?.commands ?? []
-    if (desktop.userConfig?.translation?.isVoiceCommandEnabled !== false) {
-      if (
-        !userCommands.some((item) => item.id === BUILTIN_TRANSLATE_COMMAND_ID)
-      ) {
-        return [...userCommands, builtinTranslateCommand()]
-      }
-    }
-    return userCommands
+    const isTranslateAdded =
+      desktop.userConfig?.translation?.isVoiceCommandEnabled !== false &&
+      !userCommands.some((item) => item.id === BUILTIN_TRANSLATE_COMMAND_ID)
+    return [
+      ...userCommands,
+      ...(isTranslateAdded ? [builtinTranslateCommand()] : []),
+      ...pluginVoiceCommands(),
+    ]
   }
 
   /**

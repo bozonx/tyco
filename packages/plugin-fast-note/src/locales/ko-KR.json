@@ -41,5 +41,6 @@
   "noteSaveDenied": "메모 폴더에 쓸 수 없습니다. 폴더 권한과 폴더가 설정에 저장되어 있는지 확인하세요.",
   "noteSaveInvalid": "메모 폴더 또는 파일 이름이 올바르지 않습니다. 폴더를 확인하거나 파일 이름 템플릿을 줄이세요.",
   "noteTooLarge": "메모가 너무 크거나 디스크가 가득 찼습니다.",
-  "previewText": "예시 메모\n자세한 내용"
+  "previewText": "예시 메모\n자세한 내용",
+  "voicePhrases": "메모;메모해"
 }

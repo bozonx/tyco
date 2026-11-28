@@ -44,6 +44,9 @@ export function createPluginOperationAdapter(
       defaultPhrasesKey: definition.defaultPhrasesKey
         ? key(definition.defaultPhrasesKey)
         : undefined,
+      voicePhrasesKey: definition.voicePhrasesKey
+        ? key(definition.voicePhrasesKey)
+        : undefined,
       commandParameters: definition.commandParameters?.map((param) => ({
         ...param,
         labelKey: param.labelKey ? key(param.labelKey) : undefined,

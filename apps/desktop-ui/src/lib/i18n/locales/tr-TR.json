@@ -1577,6 +1577,7 @@
     "title": "Sesli komutlar",
     "missingSelection": "Komut seçili metin bekliyor, ancak hiçbir şey seçili değil.",
     "phrasesPlaceholder": "Örnek ifadeler, her satıra bir tane",
+    "pluginPhrasesInfo": "Sesle çalıştırma ifadeleri, her satıra bir tane. Alan boş kaldıkça eklentinin tüm dillerdeki ifadeleri çalışır.",
     "parameterMissing": "Komut adının yanından parametre değerini seçin.",
     "phaseAwaitingParameter": "Say {parameter}...",
     "selectionAsText": "seçili metin",

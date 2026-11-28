@@ -41,5 +41,6 @@
   "noteSaveDenied": "Pisanje u mapu s bilješkama nije dopušteno. Provjerite njezina dopuštenja i je li mapa spremljena u postavkama.",
   "noteSaveInvalid": "Mapa s bilješkama ili naziv datoteke nisu valjani. Provjerite mapu ili skratite predložak naziva datoteke.",
   "noteTooLarge": "Bilješka je prevelika ili je disk pun.",
-  "previewText": "Primjer bilješke\nViše pojedinosti"
+  "previewText": "Primjer bilješke\nViše pojedinosti",
+  "voicePhrases": "bilješka;bilješku;zapiši bilješku"
 }

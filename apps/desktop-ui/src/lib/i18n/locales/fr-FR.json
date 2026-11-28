@@ -1577,6 +1577,7 @@
     "title": "Commandes vocales",
     "missingSelection": "La commande attend un texte sélectionné, mais rien n’est sélectionné.",
     "phrasesPlaceholder": "Exemples de phrases, une par ligne",
+    "pluginPhrasesInfo": "Phrases pour l’appel vocal, une par ligne. Tant que le champ est vide, les phrases du plugin dans toutes les langues fonctionnent.",
     "parameterMissing": "Choisissez la valeur du paramètre à côté du nom de la commande.",
     "phaseAwaitingParameter": "Dites {parameter}...",
     "selectionAsText": "texte sélectionné",

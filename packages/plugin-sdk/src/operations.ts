@@ -232,6 +232,14 @@ export interface OperationDefinition {
   /** Phrases suggested when the user creates a command for this tool */
   defaultPhrasesKey?: string
   /**
+   * A `local.*` key of the phrases that call the operation by voice without a
+   * command, separated by `;`; `{name}` marks where a parameter is spoken. The
+   * phrases of every locale are recognized. The user turns the voice call on or
+   * off and may replace the phrases in the plugin settings; absent, the
+   * operation is spoken only through the commands the user makes of it
+   */
+  voicePhrasesKey?: string
+  /**
    * What a voice call does with the selected text, also read as
    * `call.context.selectionText`: `text` runs on it in place of spoken text,
    * `attach` puts the spoken words after it; absent, the tool ignores it

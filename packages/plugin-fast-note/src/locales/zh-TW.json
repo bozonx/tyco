@@ -41,5 +41,6 @@
   "noteSaveDenied": "不允許寫入筆記資料夾。請檢查其權限，並確認該資料夾已儲存在設定中。",
   "noteSaveInvalid": "筆記資料夾或檔案名稱無效。請檢查資料夾或縮短檔案名稱範本。",
   "noteTooLarge": "筆記過大，或磁碟已滿。",
-  "previewText": "範例筆記\n更多詳細資訊"
+  "previewText": "範例筆記\n更多詳細資訊",
+  "voicePhrases": "筆記;記筆記"
 }

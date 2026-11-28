@@ -33,6 +33,7 @@ export function validateContribution(
     'description',
     'descriptionKey',
     'defaultPhrasesKey',
+    'voicePhrasesKey',
   ])
     if (value[field] !== undefined && typeof value[field] !== 'string')
       throw new Error(`Invalid contribution ${field}`)

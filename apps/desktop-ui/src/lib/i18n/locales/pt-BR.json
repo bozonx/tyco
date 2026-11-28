@@ -1577,6 +1577,7 @@
     "title": "Comandos de voz",
     "missingSelection": "O comando espera um texto selecionado, mas nada está selecionado.",
     "phrasesPlaceholder": "Frases de exemplo, uma por linha",
+    "pluginPhrasesInfo": "Frases para acionar por voz, uma por linha. Enquanto o campo estiver vazio, valem as frases do plugin em todos os idiomas.",
     "parameterMissing": "Escolha o valor do parâmetro ao lado do nome do comando.",
     "phaseAwaitingParameter": "Diga {parameter}...",
     "selectionAsText": "texto selecionado",

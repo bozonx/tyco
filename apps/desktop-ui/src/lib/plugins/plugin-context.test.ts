@@ -558,6 +558,7 @@ describe('plugin context registrations', () => {
         labelKey: 'local.label',
         descriptionKey: 'local.description',
         defaultPhrasesKey: 'local.phrases',
+        voicePhrasesKey: 'local.voicePhrases',
       },
     ])
     const registered = vi.mocked(deps.registerOperations).mock.calls[0]![0][0]!
@@ -565,6 +566,7 @@ describe('plugin context registrations', () => {
       labelKey: pluginMessageKey('Example', 'local.label'),
       descriptionKey: pluginMessageKey('Example', 'local.description'),
       defaultPhrasesKey: pluginMessageKey('Example', 'local.phrases'),
+      voicePhrasesKey: pluginMessageKey('Example', 'local.voicePhrases'),
     })
     expect(registered.getUnavailableReasonKey?.()).toBe(undefined)
     controller.abort()

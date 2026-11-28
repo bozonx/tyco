@@ -2,6 +2,7 @@ import {
   llmSecretId,
   resolveHotkeyTarget,
   type ActionPageConfig,
+  type PluginVoiceConfig,
   type UserConfig,
 } from '@tyco/shared'
 import type { PluginFactory } from '../../types/plugins'
@@ -101,6 +102,33 @@ export function createSettingsOperations(deps: {
   }
 
   /**
+   * Changes the voice call of the plugin operation `operationId`, its id inside
+   * the plugin; the plugin settings stay as they are
+   */
+  const updatePluginVoice = (
+    pluginId: string,
+    operationId: string,
+    patch: Partial<PluginVoiceConfig>
+  ) => {
+    const config = deps.getConfig()
+    const current = config.plugins[pluginId]
+    const voice = current?.voice?.[operationId]
+    config.plugins[pluginId] = {
+      ...current,
+      isEnabled: current?.isEnabled ?? false,
+      settings: current?.settings ?? {},
+      voice: {
+        ...current?.voice,
+        [operationId]: {
+          isEnabled: voice?.isEnabled ?? true,
+          phrases: voice?.phrases ?? [],
+          ...patch,
+        },
+      },
+    }
+  }
+
+  /**
    * `id` is a hotkey id: a mode, the inline correction, or an action page, each
    * stored where it belongs
    */
@@ -115,5 +143,6 @@ export function createSettingsOperations(deps: {
     updateHotkey,
     updatePluginEnabled,
     updatePluginConfig,
+    updatePluginVoice,
   }
 }

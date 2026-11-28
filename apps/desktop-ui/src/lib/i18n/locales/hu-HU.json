@@ -1577,6 +1577,7 @@
     "title": "Hangparancsok",
     "missingSelection": "A parancs kijelölt szöveget vár, de nincs kijelölés.",
     "phrasesPlaceholder": "Példamondatok, soronként egy",
+    "pluginPhrasesInfo": "Hangvezérlési kifejezések, soronként egy. Amíg a mező üres, a bővítmény kifejezései minden nyelven működnek.",
     "parameterMissing": "Válassza ki a paraméter értékét a parancs neve mellett.",
     "phaseAwaitingParameter": "Mondja: {parameter}...",
     "selectionAsText": "kijelölt szöveg",

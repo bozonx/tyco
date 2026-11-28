@@ -1577,6 +1577,7 @@
     "title": "음성 명령",
     "missingSelection": "이 명령은 선택한 텍스트가 필요하지만 선택된 내용이 없습니다.",
     "phrasesPlaceholder": "예시 문구 (한 줄에 하나씩)",
+    "pluginPhrasesInfo": "음성으로 실행할 문구를 한 줄에 하나씩 입력하세요. 비어 있는 동안에는 모든 언어의 플러그인 문구가 사용됩니다.",
     "parameterMissing": "명령 이름 옆에서 매개변수 값을 선택하세요.",
     "phaseAwaitingParameter": "{parameter}을(를) 말하세요...",
     "selectionAsText": "선택한 텍스트",

@@ -1577,6 +1577,7 @@
     "title": "語音命令",
     "missingSelection": "此指令需要選取的文字，但未選取任何內容。",
     "phrasesPlaceholder": "範例詞，每行一個",
+    "pluginPhrasesInfo": "語音呼叫的短語，每行一個。欄位為空時，使用外掛在所有語言中的短語。",
     "parameterMissing": "請在命令名稱旁選擇參數值。",
     "phaseAwaitingParameter": "請說出 {parameter}...",
     "selectionAsText": "所選文字",

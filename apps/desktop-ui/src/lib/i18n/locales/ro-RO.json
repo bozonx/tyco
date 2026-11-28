@@ -1577,6 +1577,7 @@
     "title": "Comenzi vocale",
     "missingSelection": "Comanda așteaptă text selectat, dar nu este selectat nimic.",
     "phrasesPlaceholder": "Fraze demonstrative, câte una pe rând",
+    "pluginPhrasesInfo": "Fraze pentru apelarea vocală, câte una pe rând. Cât timp câmpul este gol, funcționează frazele pluginului în toate limbile.",
     "parameterMissing": "Alegeți valoarea parametrului lângă numele comenzii.",
     "phaseAwaitingParameter": "Spuneți {parameter}...",
     "selectionAsText": "textul selectat",

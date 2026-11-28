@@ -1577,6 +1577,7 @@
     "title": "Sprachbefehle",
     "missingSelection": "Der Befehl erwartet markierten Text, aber nichts ist markiert.",
     "phrasesPlaceholder": "Beispielphrasen, eine pro Zeile",
+    "pluginPhrasesInfo": "Phrasen für den Sprachaufruf, eine pro Zeile. Solange das Feld leer ist, gelten die Phrasen des Plugins in allen Sprachen.",
     "parameterMissing": "Wählen Sie den Parameterwert neben dem Befehlsnamen.",
     "phaseAwaitingParameter": "Nennen Sie {parameter}...",
     "selectionAsText": "markierter Text",

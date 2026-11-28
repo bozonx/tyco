@@ -37,6 +37,7 @@
           :tool="tool"
           :config="settings"
         />
+        <PluginVoiceFields :plugin-id="plugin.pluginId" />
       </div>
       <p v-else class="plugin-card-body plugin-detail-note">
         {{ t('settings.pluginDisabledHint') }}
@@ -56,6 +57,7 @@ import InlineNotice from '../common/InlineNotice.vue'
 import ConfigFields from './ConfigFields.vue'
 import OperationConfigPreview from './OperationConfigPreview.vue'
 import PluginCard from './PluginCard.vue'
+import PluginVoiceFields from './PluginVoiceFields.vue'
 import SettingsDetailHeader from './SettingsDetailHeader.vue'
 
 const props = defineProps<{ plugin: InstalledPluginItem }>()

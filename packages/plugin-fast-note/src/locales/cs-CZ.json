@@ -41,5 +41,6 @@
   "noteSaveDenied": "Zápis do složky poznámek není povolen. Zkontrolujte její oprávnění a to, že je složka uložena v nastavení.",
   "noteSaveInvalid": "Složka poznámek nebo název souboru není platný. Zkontrolujte složku nebo zkraťte šablonu názvu souboru.",
   "noteTooLarge": "Poznámka je příliš velká nebo je disk plný.",
-  "previewText": "Ukázková poznámka\nDalší podrobnosti"
+  "previewText": "Ukázková poznámka\nDalší podrobnosti",
+  "voicePhrases": "poznámka;poznámku;zapiš poznámku"
 }

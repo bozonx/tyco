@@ -1577,6 +1577,7 @@
     "title": "Polecenia głosowe",
     "missingSelection": "Polecenie oczekuje zaznaczonego tekstu, ale nic nie jest zaznaczone.",
     "phrasesPlaceholder": "Przykładowe frazy, jedna na wiersz",
+    "pluginPhrasesInfo": "Frazy wywołania głosowego, po jednej w wierszu. Dopóki pole jest puste, działają frazy wtyczki we wszystkich językach.",
     "parameterMissing": "Wybierz wartość parametru obok nazwy polecenia.",
     "phaseAwaitingParameter": "Powiedz {parameter}...",
     "selectionAsText": "zaznaczony tekst",

@@ -41,5 +41,6 @@
   "noteSaveDenied": "Notlar klasörüne yazmaya izin verilmiyor. Klasörün izinlerini ve ayarlarda kayıtlı olduğunu kontrol edin.",
   "noteSaveInvalid": "Notlar klasörü veya dosya adı geçersiz. Klasörü kontrol edin ya da dosya adı şablonunu kısaltın.",
   "noteTooLarge": "Not çok büyük veya disk dolu.",
-  "previewText": "Örnek not\nDaha fazla ayrıntı"
+  "previewText": "Örnek not\nDaha fazla ayrıntı",
+  "voicePhrases": "not al;notu kaydet"
 }

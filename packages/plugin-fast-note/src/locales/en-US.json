@@ -41,5 +41,6 @@
   "noteSaveDenied": "Writing to the notes folder is not allowed. Check its permissions and that the folder is saved in the settings.",
   "noteSaveInvalid": "The notes folder or file name is not valid. Check the folder or shorten the file name template.",
   "noteTooLarge": "The note is too large, or the disk is full.",
-  "previewText": "Example note\nMore details"
+  "previewText": "Example note\nMore details",
+  "voicePhrases": "note;take a note;save a note"
 }

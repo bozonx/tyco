@@ -41,5 +41,6 @@
   "noteSaveDenied": "Scrierea în dosarul de notițe nu este permisă. Verificați permisiunile dosarului și că este salvat în setări.",
   "noteSaveInvalid": "Dosarul de notițe sau numele fișierului nu este valid. Verificați dosarul sau scurtați șablonul numelui de fișier.",
   "noteTooLarge": "Nota este prea mare sau discul este plin.",
-  "previewText": "Notă de exemplu\nMai multe detalii"
+  "previewText": "Notă de exemplu\nMai multe detalii",
+  "voicePhrases": "notiță;notează"
 }

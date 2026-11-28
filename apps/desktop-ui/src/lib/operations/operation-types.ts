@@ -41,9 +41,10 @@ export interface OperationDefinition extends SdkOperationDefinition {
    */
   commandParameters?: readonly OperationCommandParameter[]
   /**
-   * The i18n key of the voice phrases of a command without phrases of its own,
-   * separated by `;`; `{name}` marks where a parameter is spoken, otherwise it
-   * follows the phrase
+   * The i18n key of the voice phrases, separated by `;`; `{name}` marks where a
+   * parameter is spoken, otherwise it follows the phrase. A core tool's command
+   * without phrases of its own is spoken with them; a plugin tool is called
+   * with them by voice without a command (`pluginVoiceCommands`)
    */
   voicePhrasesKey?: string
   /**

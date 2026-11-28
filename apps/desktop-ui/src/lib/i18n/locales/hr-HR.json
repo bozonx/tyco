@@ -1577,6 +1577,7 @@
     "title": "Glasovne naredbe",
     "missingSelection": "Naredba očekuje odabrani tekst, ali ništa nije odabrano.",
     "phrasesPlaceholder": "Primjeri fraza, jedna po retku",
+    "pluginPhrasesInfo": "Fraze za glasovno pokretanje, jedna po retku. Dok je polje prazno, vrijede fraze dodatka na svim jezicima.",
     "parameterMissing": "Odaberite vrijednost parametra pokraj naziva naredbe.",
     "phaseAwaitingParameter": "Recite {parameter}...",
     "selectionAsText": "odabrani tekst",

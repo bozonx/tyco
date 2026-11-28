@@ -84,6 +84,13 @@ Rules to keep in mind:
   `selectionOnly` when the whole text would be a surprise), toolbar buttons,
   action-menu items and operations. An operation can be put on the toolbar by its id and
   used by the user's commands.
+- **Voice without a command.** An operation that sets `voicePhrasesKey` (a
+  `local.*` message with phrases separated by `;`) is called by voice with
+  the plugin settings, without a command of the user: FastNote saves a note
+  on "note <text>". The phrases of every locale are recognized. In the plugin
+  settings the user turns the voice call off or replaces its phrases.
+  Commands made of the operation keep their own phrases. Leave the key out
+  when a voice call would surprise: SearchInInternet has none.
 - **Selection in voice calls.** A voice command of an operation ignores the
   selected text unless the operation sets `voiceSelectionRole`: `text` runs on
   the selection instead of the spoken text, `attach` puts the spoken words

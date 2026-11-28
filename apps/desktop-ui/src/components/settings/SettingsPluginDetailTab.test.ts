@@ -176,4 +176,48 @@ describe('SettingsPluginDetailTab.vue', () => {
     expect(wrapper.get('[role="alert"]').text()).toBe('plugin.sample.problem')
     expect(wrapper.get('pre').text()).toBe('/notes/note.md')
   })
+
+  it('turns the voice call of a plugin operation off and sets its phrases', async () => {
+    useOperationsStore().registerPluginOperations('SamplePlugin', [
+      {
+        id: 'write',
+        description: 'Writes',
+        inputSchema: { type: 'object' },
+        voicePhrasesKey: 'plugin.sample.voice',
+        run: async () => ({ ok: true }),
+      },
+    ])
+    const wrapper = mount(SettingsPluginDetailTab, {
+      props: { plugin: pluginWithConfig },
+      global: {
+        provide: context.provide,
+        stubs: {
+          ConfigFields: true,
+          FieldSwitch: {
+            props: ['modelValue', 'label'],
+            template:
+              '<button class="switch-stub" :data-label="label" @click="$emit(\'update:modelValue\', !modelValue)" />',
+          },
+          FieldTextArea: {
+            props: ['modelValue', 'placeholder'],
+            template:
+              '<textarea class="phrases-stub" :placeholder="placeholder" @input="$emit(\'update:modelValue\', $event.target.value)" />',
+          },
+        },
+      },
+    })
+
+    await wrapper.get('.phrases-stub').setValue('memo\nsave memo')
+    expect(context.draft.value.plugins.SamplePlugin?.voice).toEqual({
+      write: { isEnabled: true, phrases: ['memo', 'save memo'] },
+    })
+    const voiceSwitch = wrapper
+      .findAll('.switch-stub')
+      .find((item) => item.attributes('data-label') === 'voiceCommands.enabled')
+    await voiceSwitch!.trigger('click')
+    expect(context.draft.value.plugins.SamplePlugin?.voice).toEqual({
+      write: { isEnabled: false, phrases: ['memo', 'save memo'] },
+    })
+    expect(wrapper.find('.phrases-stub').exists()).toBe(false)
+  })
 })

@@ -41,5 +41,6 @@
   "noteSaveDenied": "A jegyzetek mappájába írás nem engedélyezett. Ellenőrizze a mappa jogosultságait, és hogy el van-e mentve a beállításokban.",
   "noteSaveInvalid": "A jegyzetek mappája vagy a fájlnév érvénytelen. Ellenőrizze a mappát, vagy rövidítse a fájlnévsablont.",
   "noteTooLarge": "A jegyzet túl nagy, vagy megtelt a lemez.",
-  "previewText": "Példajegyzet\nTovábbi részletek"
+  "previewText": "Példajegyzet\nTovábbi részletek",
+  "voicePhrases": "jegyzet;jegyzetelj"
 }

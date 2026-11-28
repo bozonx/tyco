@@ -45,6 +45,8 @@
 import { computed } from 'vue'
 
 import { useI18n } from '../../composables/use-i18n'
+import { usePluginVoiceCommands } from '../../composables/use-plugin-voice-commands'
+import { commandLabel } from '../../lib/commands/command-runtime'
 import {
   compileVoiceRoutes,
   findVoiceConflicts,
@@ -66,18 +68,19 @@ const emit = defineEmits<{ update: [patch: Partial<CommandConfig>] }>()
 const { t } = useI18n()
 const desktopStore = useDesktopStore()
 const operationsStore = useOperationsStore()
+const pluginVoiceCommands = usePluginVoiceCommands()
+/** The commands spoken beside this one, the voice calls of plugins included */
+const voiceCatalog = computed(() => [
+  ...(
+    props.userConfig?.commands ??
+    desktopStore.userConfig.commands ??
+    []
+  ).filter((item) => item.id !== props.command.id),
+  ...pluginVoiceCommands(props.userConfig),
+  props.command,
+])
 const voiceRoutes = computed(() =>
-  compileVoiceRoutes(
-    [
-      ...(
-        props.userConfig?.commands ??
-        desktopStore.userConfig.commands ??
-        []
-      ).filter((item) => item.id !== props.command.id),
-      props.command,
-    ],
-    operationsStore
-  )
+  compileVoiceRoutes(voiceCatalog.value, operationsStore)
 )
 /**
  * A command whose phrase names a parameter shows the phrases of its tool, the
@@ -95,7 +98,10 @@ const parameterIssue = computed(() =>
   voiceParameterIssue(props.command, operationsStore)
 )
 const voiceConflicts = computed(() =>
-  findVoiceConflicts(voiceRoutes.value, props.command.id)
+  findVoiceConflicts(voiceRoutes.value, props.command.id).map((id) => {
+    const other = voiceCatalog.value.find((item) => item.id === id)
+    return other ? commandLabel(other) : id
+  })
 )
 </script>
 <style scoped>

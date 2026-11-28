@@ -1196,6 +1196,25 @@
             "required": [],
             "additionalProperties": true,
             "default": {}
+          },
+          "voice": {
+            "type": "object",
+            "properties": {},
+            "required": [],
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "isEnabled": { "type": "boolean", "default": true },
+                "phrases": {
+                  "type": "array",
+                  "items": { "type": "string", "default": "" },
+                  "default": []
+                }
+              },
+              "required": ["isEnabled", "phrases"],
+              "default": { "isEnabled": true, "phrases": [] }
+            },
+            "default": {}
           }
         },
         "required": ["isEnabled", "settings"],

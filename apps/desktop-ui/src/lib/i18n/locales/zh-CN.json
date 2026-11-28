@@ -1577,6 +1577,7 @@
     "title": "语音命令",
     "missingSelection": "该命令需要所选文本，但未选择任何内容。",
     "phrasesPlaceholder": "示例短语，每行一条",
+    "pluginPhrasesInfo": "语音调用的短语，每行一个。字段为空时，使用插件在所有语言中的短语。",
     "parameterMissing": "请在命令名称旁选择参数值。",
     "phaseAwaitingParameter": "Say {parameter}...",
     "selectionAsText": "所选文本",

@@ -41,5 +41,6 @@
   "noteSaveDenied": "L'écriture dans le dossier de notes n'est pas autorisée. Vérifiez ses permissions et que le dossier est enregistré dans les paramètres.",
   "noteSaveInvalid": "Le dossier de notes ou le nom de fichier n'est pas valide. Vérifiez le dossier ou raccourcissez le modèle de nom de fichier.",
   "noteTooLarge": "La note est trop volumineuse ou le disque est plein.",
-  "previewText": "Exemple de note\nPlus de détails"
+  "previewText": "Exemple de note\nPlus de détails",
+  "voicePhrases": "note;prends une note"
 }

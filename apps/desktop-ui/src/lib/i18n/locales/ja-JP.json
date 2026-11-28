@@ -1577,6 +1577,7 @@
     "title": "音声コマンド",
     "missingSelection": "このコマンドは選択したテキストを必要としますが、何も選択されていません。",
     "phrasesPlaceholder": "フレーズの例（1行に1つ）",
+    "pluginPhrasesInfo": "音声で呼び出すフレーズを1行に1つずつ入力します。空欄の間は、すべての言語のプラグインのフレーズが使われます。",
     "parameterMissing": "コマンド名の横でパラメーターの値を選択してください。",
     "phaseAwaitingParameter": "{parameter} を話してください...",
     "selectionAsText": "選択したテキスト",

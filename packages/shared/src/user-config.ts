@@ -168,11 +168,22 @@ export interface HotkeysConfig {
 /** The hotkeys of activation modes and action pages */
 export type HotkeyId = keyof HotkeysConfig
 
+/**
+ * The voice call of a plugin operation without a command; empty `phrases` take
+ * those the operation declares
+ */
+export interface PluginVoiceConfig {
+  isEnabled: boolean
+  phrases: string[]
+}
+
 /** Per-plugin state: the plugin owns `settings` */
 export interface PluginEntryConfig {
   settingsVersion?: number
   isEnabled: boolean
   settings: Record<string, unknown>
+  /** By the local id of the operation; an absent entry is enabled */
+  voice?: Record<string, PluginVoiceConfig>
 }
 
 /** A named text transformation rule of the transformation library */

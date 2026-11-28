@@ -169,4 +169,20 @@ describe('settings operations', () => {
       settings: { value: 'custom' },
     })
   })
+
+  it('changes the voice call of a plugin operation beside its settings', () => {
+    const f = fixture()
+    const model = f.model
+    f.config.plugins.test = { isEnabled: true, settings: { mode: 'fast' } }
+    model.updatePluginVoice('test', 'write', { isEnabled: false })
+    expect(f.config.plugins.test).toEqual({
+      isEnabled: true,
+      settings: { mode: 'fast' },
+      voice: { write: { isEnabled: false, phrases: [] } },
+    })
+    model.updatePluginVoice('test', 'write', { phrases: ['memo'] })
+    expect(f.config.plugins.test.voice).toEqual({
+      write: { isEnabled: false, phrases: ['memo'] },
+    })
+  })
 })
