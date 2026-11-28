@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useEditorInputStore } from '../stores/editor-input'
 import { installCloseWindowKeys } from '../test/close-window-keys'
 import { MenuModals, useMenuModalsStore } from '../stores/menu-modals'
-import { useNavPanelStore } from '../stores/nav-panel'
+import Editor from '../components/editor/Editor.vue'
 import { loadFakeDesktop, type TestDesktop } from '../test/install-fake-desktop'
 import EditorView from './EditorView.vue'
 
@@ -37,9 +37,6 @@ describe('Editor actions shortcut', () => {
     const modals = useMenuModalsStore()
     const open = vi.spyOn(modals, 'nextModal')
     const wrapper = mount(EditorView, { global: { stubs: { Editor: true } } })
-    expect(useNavPanelStore().navPanelState.escapeButtonLabelKey).toBe(
-      'menu.actions'
-    )
     const press = (repeat = false) => {
       const event = new KeyboardEvent('keydown', {
         code: 'Enter',
@@ -53,7 +50,7 @@ describe('Editor actions shortcut', () => {
     press(true)
     expect(open).not.toHaveBeenCalled()
     expect(press().defaultPrevented).toBe(false)
-    useNavPanelStore().navPanelState.onEscape?.()
+    wrapper.getComponent(Editor).vm.$emit('open-actions')
     expect(open).toHaveBeenCalledWith(MenuModals.INSERT, {
       text: 'Editor text',
     })
@@ -199,7 +196,7 @@ describe('Editor actions shortcut', () => {
     const modals = useMenuModalsStore()
     const open = vi.spyOn(modals, 'nextModal')
     const wrapper = mount(EditorView, { global: { stubs: { Editor: true } } })
-    useNavPanelStore().navPanelState.onEscape?.()
+    wrapper.getComponent(Editor).vm.$emit('open-actions')
     expect(open).toHaveBeenCalledWith(MenuModals.INSERT, {
       text: 'Selected favorite',
     })

@@ -22,7 +22,7 @@ describe('Editor.vue toolbar', () => {
     vi.clearAllMocks()
   })
 
-  it('renders Case and Format dropdowns in the left column and icon buttons in the right column', () => {
+  it('renders Case and Format dropdowns in the left column and action buttons in the right column', async () => {
     const wrapper = mount(Editor, {
       global: {
         stubs: {
@@ -73,7 +73,11 @@ describe('Editor.vue toolbar', () => {
       'action.transformationMenu',
       'action.translationMenu',
       'action.insertIntoWindow',
+      'menu.actions (Esc)',
     ])
+    expect(wrapper.find('.toolbar-divider').exists()).toBe(false)
+    await rightColumn.get('button[title="menu.actions (Esc)"]').trigger('click')
+    expect(wrapper.emitted('open-actions')).toHaveLength(1)
   })
 
   it('toggles the Markdown view with one highlighted button that resets on leave', async () => {
@@ -155,6 +159,12 @@ describe('Editor.vue toolbar', () => {
 
     const leftColumn = wrapper.find('[data-testid="editor-toolbar-left"]')
     const rightColumn = wrapper.find('[data-testid="editor-toolbar-right"]')
+    expect(leftColumn.get('.toolbar-divider').element.nextElementSibling).toBe(
+      leftBtn.element
+    )
+    expect(
+      rightColumn.get('.toolbar-divider').element.previousElementSibling
+    ).toBe(rightBtn.element)
     expect(
       leftColumn
         .findAll('.btn-stub:not(.view-mode-toggle)')
@@ -170,6 +180,7 @@ describe('Editor.vue toolbar', () => {
       'action.transformationMenu',
       'action.translationMenu',
       'action.insertIntoWindow',
+      'menu.actions (Esc)',
     ])
   })
 

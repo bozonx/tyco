@@ -4,6 +4,7 @@
       <!-- Toolbar above editor -->
       <EditorToolbar
         v-show="!compact"
+        @open-actions="emit('open-actions')"
         @ask-ai="handleAskAi"
         @styling="handleStyling"
         @transformation="handleTransformation"
@@ -97,6 +98,7 @@ import EditorToolbar from './EditorToolbar.vue'
 const props = withDefaults(defineProps<{ compact?: boolean }>(), {
   compact: false,
 })
+const emit = defineEmits<{ 'open-actions': [] }>()
 const slots = useSlots()
 
 const actionMenuStore = useActionMenuStore()

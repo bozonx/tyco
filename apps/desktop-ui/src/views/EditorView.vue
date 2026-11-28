@@ -1,21 +1,21 @@
 <template>
   <div class="editor-view">
-    <Editor v-if="desktopStore.desktopState" :compact="false" />
+    <Editor
+      v-if="desktopStore.desktopState"
+      :compact="false"
+      @open-actions="openInsertMenu"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { onScopeDispose } from 'vue'
-
 import Editor from '../components/editor/Editor.vue'
 import { useDismissibleLayer } from '../composables/use-dismissible-layer'
 import { useDesktopStore } from '../stores/desktop'
 import { useEditorInputStore } from '../stores/editor-input'
 import { MenuModals, useMenuModalsStore } from '../stores/menu-modals'
-import { useNavPanelStore } from '../stores/nav-panel'
 
 const desktopStore = useDesktopStore()
-const navPanelStore = useNavPanelStore()
 const menuModalsStore = useMenuModalsStore()
 const editorInputStore = useEditorInputStore()
 
@@ -25,16 +25,6 @@ function openInsertMenu() {
     text: editorInputStore.actionText(),
   })
 }
-
-navPanelStore.resetNavPanelState({
-  onEscape: () => {
-    openInsertMenu()
-  },
-  escapeButtonLabelKey: 'menu.actions',
-})
-onScopeDispose(() => {
-  navPanelStore.resetNavPanelState()
-})
 
 useDismissibleLayer({
   isOpen: () => !menuModalsStore.hasOpenModal && !menuModalsStore.pendingModal,

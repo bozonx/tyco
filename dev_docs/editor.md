@@ -101,6 +101,11 @@ Case and Format menus list core items first, then plugin items:
 
 An item marked `selectionOnly` is disabled in menus while nothing is selected.
 Toolbar buttons that open action menus find them by action ID, never by label.
+The top toolbar places core editing controls first, followed by left-positioned
+plugin tools. The right-aligned group starts with right-positioned plugin
+actions, followed by the built-in actions and the Actions (Esc) button.
+Dividers separate plugin contributions from built-in controls on each side
+when the corresponding plugin group is present.
 
 ## Applied result feedback
 

@@ -1,7 +1,9 @@
 <template>
-  <div class="editor-toolbar flex items-center justify-between gap-2">
-    <!-- Left column: view mode, Case and Format dropdowns, then plugin items -->
-    <div data-testid="editor-toolbar-left" class="flex items-center gap-1">
+  <div class="editor-toolbar flex flex-wrap items-center gap-2">
+    <div
+      data-testid="editor-toolbar-left"
+      class="flex min-w-0 flex-[1_1_min-content] flex-wrap items-center gap-1"
+    >
       <IconButton
         size="sm"
         variant="ghost"
@@ -24,12 +26,24 @@
       />
       <DropdownMenu :label="t('editor.case')" :items="caseDropdownItems" />
       <DropdownMenu :label="t('editor.format')" :items="formatDropdownItems" />
+      <div
+        v-if="leftToolbarItems.length"
+        class="toolbar-divider"
+        aria-hidden="true"
+      />
       <EditorToolbarItems :items="leftToolbarItems" />
     </div>
 
-    <!-- Right column: plugin items, then Ask AI, Styling, Transformation, Translation & Insert to window -->
-    <div data-testid="editor-toolbar-right" class="flex items-center gap-1">
+    <div
+      data-testid="editor-toolbar-right"
+      class="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1"
+    >
       <EditorToolbarItems :items="rightToolbarItems" />
+      <div
+        v-if="rightToolbarItems.length"
+        class="toolbar-divider"
+        aria-hidden="true"
+      />
       <IconButton
         size="sm"
         variant="ghost"
@@ -77,6 +91,15 @@
         :label="scoped(insertLabel)"
         icon="mdi:application-export"
       />
+      <Button
+        size="sm"
+        variant="neutral"
+        icon="mdi:lightning-bolt-outline"
+        :title="actionsLabel"
+        @click="emit('open-actions')"
+      >
+        {{ actionsLabel }}
+      </Button>
     </div>
   </div>
 </template>
@@ -96,11 +119,13 @@ import type { EditItem } from '../../stores/edit-menu'
 import { useEditMenuStore } from '../../stores/edit-menu'
 import { useEditorInputStore } from '../../stores/editor-input'
 import { useToolbarStore } from '../../stores/toolbar'
+import Button from '../common/Button.vue'
 import DropdownMenu, { type DropdownMenuItem } from '../common/DropdownMenu.vue'
 import IconButton from '../common/IconButton.vue'
 import EditorToolbarItems from './EditorToolbarItems.vue'
 
 const emit = defineEmits<{
+  'open-actions': []
   'ask-ai': []
   styling: []
   transformation: []
@@ -120,6 +145,7 @@ const insertLabel = computed(() =>
     : t('action.insertIntoWindow')
 )
 const { t } = useI18n()
+const actionsLabel = computed(() => `${t('menu.actions')} (Esc)`)
 const { toastKey, toastError } = useToast()
 
 async function saveFavorite() {
@@ -175,8 +201,10 @@ const scoped = (label: string) =>
   background-color: var(--app-surface);
 }
 
-.editor-toolbar > div:first-child {
-  min-width: 0;
-  flex-wrap: wrap;
+.toolbar-divider {
+  flex: none;
+  height: 1rem;
+  margin-inline: var(--space-xs);
+  border-inline-start: 1px solid var(--app-border);
 }
 </style>
