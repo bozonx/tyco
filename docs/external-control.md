@@ -90,7 +90,8 @@ busctl --user call org.tyco.Service /org/tyco/Object org.tyco.Interface \
   OpenWithSelection s selection-actions:2
 ```
 
-Selection capture requires **Allow external selection capture and replacement**.
+Selection capture requires **Allow external programs to read and replace selected text**
+in Settings → General → External control.
 Executing an external library command requires that command's individual
 grant; there is no global command-execution grant. Supplied text is visible in process
 arguments. Use `tyco-ctl run --stdin` to keep input out of process arguments.
@@ -104,11 +105,9 @@ Settings → Commands, or **Available from outside** in its settings. The comman
 must also be enabled. Quiet runs additionally require **Allow quiet runs**
 in that command’s settings. Both grants start off for new commands.
 
-The **External access** section below the list holds one capability that is
-independent of the command grants:
-
-- **Read and replace selected text**: permits explicit `--selection`,
-  `--replace`, and selection actions.
+In Settings → General → External control, **Allow external programs to read and
+replace selected text** permits explicit `--selection`, `--replace`, and
+selection actions. This setting is independent of the command grants.
 
 It is off by default. Internal hotkeys and UI actions do not acquire external
 permissions merely because they share the underlying execution code.

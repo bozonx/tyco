@@ -353,16 +353,6 @@ describe('SettingsCommandsTab.vue', () => {
     expect(commands[2].isEnabled).toBe(false)
   })
 
-  it('grants selection capture without touching the commands', async () => {
-    const wrapper = mountTab()
-    const commands = context.draft.value.commands
-    await wrapper.findAll('.field-row input[type="checkbox"]')[0].setValue(true)
-    expect(context.draft.value.externalAccess).toEqual({
-      canAccessSelection: true,
-    })
-    expect(context.draft.value.commands).toBe(commands)
-  })
-
   it('updates the command run timeout setting including 0 for unbounded', async () => {
     const wrapper = mountTab()
     const numberInputs = wrapper.findAll(

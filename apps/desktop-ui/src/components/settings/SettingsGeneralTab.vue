@@ -34,6 +34,21 @@
       </FieldRow>
     </SettingsSection>
 
+    <SettingsSection
+      :title="t('settings.sectionExternalControl')"
+      device-scoped
+    >
+      <FieldRow
+        :label="t('settings.externalSelection')"
+        :info="t('settings.externalSelectionInfo')"
+      >
+        <FieldSwitch
+          v-model="canAccessSelection"
+          :title="t('settings.externalSelection')"
+        />
+      </FieldRow>
+    </SettingsSection>
+
     <UserDataFolder />
     <StorageLocations />
     <div class="development-features-row">
@@ -69,15 +84,32 @@ import { preventMouseFocus } from '../../lib/ui/focus'
 import FieldCheckbox from '../common/FieldCheckbox.vue'
 import FieldRow from '../common/FieldRow.vue'
 import FieldSelect from '../common/FieldSelect.vue'
+import FieldSwitch from '../common/FieldSwitch.vue'
 import SegmentedControl from '../common/SegmentedControl.vue'
 import SettingsSection from './SettingsSection.vue'
 import StorageLocations from './StorageLocations.vue'
 import TextInsertionStatus from './TextInsertionStatus.vue'
 import UserDataFolder from './UserDataFolder.vue'
-import { type PasteShortcut, type ThemeMode } from '@tyco/shared'
+import {
+  DEFAULT_EXTERNAL_ACCESS,
+  type PasteShortcut,
+  type ThemeMode,
+} from '@tyco/shared'
 
 const { t } = useI18n()
 const { draft: userConfig } = useSettingsContext()
+const canAccessSelection = computed({
+  get: () =>
+    userConfig.value.externalAccess?.canAccessSelection ??
+    DEFAULT_EXTERNAL_ACCESS.canAccessSelection,
+  set: (value: boolean) => {
+    userConfig.value.externalAccess = {
+      ...userConfig.value.externalAccess,
+      canAccessSelection: value,
+    }
+  },
+})
+
 const themeOptions = computed<{ id: ThemeMode; name: string; icon: string }[]>(
   () => [
     { id: 'auto', name: t('theme.auto'), icon: 'mdi:theme-light-dark' },

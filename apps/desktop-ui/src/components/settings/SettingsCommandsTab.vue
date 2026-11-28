@@ -88,17 +88,6 @@
         :info="t('commands.aiDescription')"
       />
       <FieldRow
-        :label="t('commands.externalSelection')"
-        :info="t('commands.externalSelectionInfo')"
-        device-scoped
-      >
-        <FieldSwitch
-          :model-value="externalAccess.canAccessSelection"
-          :title="t('commands.externalSelection')"
-          @update:model-value="setExternalAccess('canAccessSelection', $event)"
-        />
-      </FieldRow>
-      <FieldRow
         :label="t('commands.runTimeoutLabel')"
         :info="
           t('commands.runTimeoutInfo', {
@@ -163,7 +152,6 @@ import Button from '../common/Button.vue'
 import ConfirmModal from '../common/ConfirmModal.vue'
 import FieldNumber from '../common/FieldNumber.vue'
 import FieldRow from '../common/FieldRow.vue'
-import FieldSwitch from '../common/FieldSwitch.vue'
 import StateMessage from '../common/StateMessage.vue'
 import CommandCard from './CommandCard.vue'
 import SettingsCreateCommandModal, {
@@ -175,8 +163,6 @@ import {
   COMMAND_RUN_TIMEOUT_DEFAULT_SEC,
   COMMAND_RUN_TIMEOUT_MAX_SEC,
   type CommandConfig,
-  DEFAULT_EXTERNAL_ACCESS,
-  type ExternalAccess,
   MAX_TOOL_STEPS,
   maxToolStepsOf,
 } from '@tyco/shared'
@@ -191,15 +177,6 @@ const { t } = useI18n()
 const { toastKey } = useToast()
 const desktopStore = useDesktopStore()
 const operationsStore = useOperationsStore()
-
-const externalAccess = computed<ExternalAccess>(() => ({
-  canAccessSelection:
-    userConfig.value.externalAccess?.canAccessSelection ??
-    DEFAULT_EXTERNAL_ACCESS.canAccessSelection,
-}))
-const setExternalAccess = (key: keyof ExternalAccess, value: boolean) => {
-  userConfig.value.externalAccess = { ...externalAccess.value, [key]: value }
-}
 
 const commandRunTimeoutSec = computed<number>(
   () => userConfig.value.commandRunTimeoutSec ?? COMMAND_RUN_TIMEOUT_DEFAULT_SEC

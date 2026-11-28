@@ -63,19 +63,38 @@ describe('SettingsGeneralTab.vue', () => {
     })
   }
 
-  it('renders appearance and window insertion sections and storage locations', () => {
+  it('renders appearance, window insertion, external control, and storage locations', () => {
     const config = createConfig()
     const wrapper = mountTab(config)
 
     const sections = wrapper.findAll('.section-stub')
-    expect(sections).toHaveLength(2)
+    expect(sections).toHaveLength(3)
     expect(sections[0].attributes('data-title')).toBe(
       'settings.sectionAppearance'
     )
     expect(sections[1].attributes('data-title')).toBe(
       'settings.sectionWindowInsertion'
     )
+    expect(sections[2].attributes('data-title')).toBe(
+      'settings.sectionExternalControl'
+    )
     expect(wrapper.find('.storage-locations-stub').exists()).toBe(true)
+  })
+
+  it('grants and revokes external selection access without touching commands', async () => {
+    const config = createConfig({ externalAccess: undefined })
+    const commands = config.commands
+    const wrapper = mountTab(config)
+    const selectionSwitch = wrapper.get<HTMLInputElement>(
+      '[data-title="settings.sectionExternalControl"] [data-label="settings.externalSelection"] input[type="checkbox"]'
+    )
+
+    expect(selectionSwitch.element.checked).toBe(false)
+    await selectionSwitch.setValue(true)
+    expect(config.externalAccess).toEqual({ canAccessSelection: true })
+    await selectionSwitch.setValue(false)
+    expect(config.externalAccess).toEqual({ canAccessSelection: false })
+    expect(config.commands).toBe(commands)
   })
 
   it('reveals development features and deletes the flag when unchecked', async () => {
@@ -85,7 +104,9 @@ describe('SettingsGeneralTab.vue', () => {
     await wrapper.get('.development-features-trigger').trigger('click')
     expect(config.isInDevelopment).toBe(true)
     expect(wrapper.text()).toContain('settings.developmentFeatures')
-    await wrapper.get('input[type="checkbox"]').setValue(false)
+    await wrapper
+      .get('.development-features-row input[type="checkbox"]')
+      .setValue(false)
     expect(Object.hasOwn(config, 'isInDevelopment')).toBe(false)
     expect(wrapper.find('.development-features-trigger').exists()).toBe(true)
   })
