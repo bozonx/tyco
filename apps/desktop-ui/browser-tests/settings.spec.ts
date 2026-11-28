@@ -230,7 +230,9 @@ test('creates a project with Enter and explains invalid edits', async ({
   await dialog
     .getByRole('textbox', { name: 'Name', exact: true })
     .fill('Browser project')
-  await dialog.getByRole('textbox', { name: 'Name', exact: true }).press('Enter')
+  await dialog
+    .getByRole('textbox', { name: 'Name', exact: true })
+    .press('Enter')
   const name = page.getByRole('textbox', { name: 'Name', exact: true })
   await expect(name).toHaveValue('Browser project')
   await name.fill('')

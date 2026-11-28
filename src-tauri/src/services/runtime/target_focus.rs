@@ -54,6 +54,15 @@ pub fn forget_target_window(app: &AppHandle, window_id: &str) -> Result<(), AppE
     if state.snapshot().activation.target_window_id.as_deref() != Some(window_id) {
         return Ok(());
     }
+    log::info!(
+        "The target window {window_id} ({}) was closed: nothing can be inserted into it",
+        state
+            .snapshot()
+            .activation
+            .target_app_name
+            .as_deref()
+            .unwrap_or("unknown app")
+    );
     state.update_snapshot(|snapshot| {
         if snapshot.activation.target_window_id.as_deref() == Some(window_id) {
             snapshot.activation.target_window_id = None;

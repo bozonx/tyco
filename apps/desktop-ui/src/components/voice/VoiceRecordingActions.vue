@@ -90,8 +90,7 @@
         <ShortcutButton
           v-if="isExternal"
           :size="compact ? 'sm' : 'md'"
-          :keys="hasNoTarget ? primaryKeys : ['Shift', 'Space']"
-          :variant="hasNoTarget ? 'primary' : 'ghost'"
+          :keys="['Shift', 'Space']"
           :disabled="isFinishing"
           @click="() => finish('next')"
         >
@@ -100,14 +99,18 @@
         <ShortcutButton
           :size="compact ? 'sm' : 'md'"
           :keys="hasNoTarget ? [] : primaryKeys"
-          :variant="hasNoTarget ? 'ghost' : 'primary'"
+          variant="primary"
           :loading="isFinishing && !hasNoTarget"
           :disabled="isFinishing || hasNoTarget"
           :title="isExternal ? insertTarget.title.value : undefined"
           @click="() => finish('insert')"
         >
           {{
-            isFinishing && !hasNoTarget ? t('common.inProgress') : insertLabel
+            hasNoTarget
+              ? t('menu.noInsertTarget')
+              : isFinishing
+                ? t('common.inProgress')
+                : insertLabel
           }}
         </ShortcutButton>
       </template>
@@ -166,9 +169,6 @@ const notice = computed(() => {
   // lost the focus is just a window the user left
   if (isQuickWindow() && isFocusAway.value) {
     return { icon: 'mdi:keyboard-off-outline', text: t('menu.keyboardAway') }
-  }
-  if (hasNoTarget.value) {
-    return { icon: 'mdi:window-close', text: t('menu.noInsertTarget') }
   }
   return undefined
 })

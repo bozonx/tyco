@@ -130,7 +130,7 @@ describe('VoiceRecordingActions', () => {
     expect(insert.attributes('title')).toBe('Insert into Thunderbird')
   })
 
-  it('leads to the actions once the target window is gone', async () => {
+  it('blocks insertion in place once the target window is gone', async () => {
     const intents: unknown[] = []
     desktop.setState({ windowId: null })
     const wrapper = mountActions({
@@ -139,15 +139,15 @@ describe('VoiceRecordingActions', () => {
         intents.push(intent)
       },
     })
-    expect(wrapper.find('.voice-actions-notice').text()).toBe(
-      'No window to insert into'
-    )
-    const primary = wrapper.find('.shortcut.is-primary')
-    expect(primary.text()).toContain('Actions')
-    expect(primaryKeys(wrapper)).toEqual(['Space', 'Enter'])
-    const insert = wrapper.findAll('.shortcut').at(-1)!
+    expect(wrapper.find('.voice-actions-notice').exists()).toBe(false)
+    const [actions, insert] = wrapper.findAll('.shortcut')
+    expect(actions.findAll('kbd').map((key) => key.text())).toEqual([
+      'Shift',
+      'Space',
+    ])
+    expect(insert.text()).toContain('No window to insert into')
     expect(insert.attributes('disabled')).toBeDefined()
-    await primary.trigger('click')
+    await actions.trigger('click')
     expect(intents).toEqual(['next'])
   })
 
