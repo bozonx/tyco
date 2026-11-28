@@ -1880,7 +1880,7 @@
     "leakQuestion": "Este chat ya leyó tus datos y esta llamada llegaría a un sitio nuevo.",
     "untrustedQuestion": "Este chat ha leído una página web o el resultado de una herramienta, y esta llamada cambiaría la memoria que verán todos los chats siguientes.",
     "catalogHint": "Las herramientas son acciones que la IA realiza por sí misma: leer y cambiar archivos, buscar en internet. Aquí se puede desactivar cualquier herramienta: ningún perfil ni comando de IA recibe una herramienta desactivada.\n\nCada perfil configura las herramientas activadas en sus ajustes: cuáles usar y cuáles confirmar antes. La IA accede a los archivos solo según los permisos del proyecto. Un comando de IA usa solo las herramientas de su lista.\n\n«Preguntar a la IA» no depende de esta página: solo usa la búsqueda web, que se activa en sus propios ajustes.",
-    "summaryWorkspace": "espacio de trabajo",
+    "summaryWorkspace": "archivos del perfil",
     "summaryProjects": "proyectos: {count}",
     "summaryProjectsRead": "proyectos: {count} (lectura)",
     "summaryWeb": "web",

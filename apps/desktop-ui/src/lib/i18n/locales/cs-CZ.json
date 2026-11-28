@@ -1880,7 +1880,7 @@
     "leakQuestion": "Tento chat už četl vaše data a toto volání by se dostalo na nové místo.",
     "untrustedQuestion": "Tento chat už přečetl webovou stránku nebo výstup nástroje a toto volání by změnilo paměť, kterou uvidí všechny další chaty.",
     "catalogHint": "Nástroje jsou akce, které AI provádí sama: čte a mění soubory, hledá na internetu. Zde lze vypnout kterýkoli nástroj: vypnutý nástroj nedostane žádný profil ani příkaz AI.\n\nZapnuté nástroje si každý profil nastavuje sám: které používat a na co se nejdřív ptát. K souborům má AI přístup jen podle oprávnění projektu. Příkaz AI používá jen nástroje ze svého seznamu.\n\n„Zeptat se AI“ se této stránky netýká: používá jen vyhledávání na webu, které se zapíná v jeho vlastním nastavení.",
-    "summaryWorkspace": "pracovní prostor",
+    "summaryWorkspace": "soubory profilu",
     "summaryProjects": "projekty: {count}",
     "summaryProjectsRead": "projekty: {count} (čtení)",
     "summaryWeb": "web",

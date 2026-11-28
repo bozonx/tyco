@@ -1876,7 +1876,7 @@
     "leakQuestion": "Bu sohbet verilerinizi okudu ve bu çağrı yeni bir yere ulaşacak.",
     "untrustedQuestion": "Bu sohbet bir web sayfasını veya bir aracın çıktısını okudu ve bu çağrı, sonraki tüm sohbetlerin gördüğü belleği değiştirecek.",
     "catalogHint": "Araçlar, yapay zekânın kendi başına yaptığı işlemlerdir: dosyaları okur ve değiştirir, internette arar. Burada herhangi bir aracı kapatabilirsiniz: kapalı bir aracı hiçbir profil ve YZ komutu almaz.\n\nAçık araçları her profil kendi ayarlarında düzenler: hangilerini kullanacağını ve hangileri için önce onay isteyeceğini. Yapay zekâ dosyalara yalnızca proje izinlerine göre erişir. Bir YZ komutu yalnızca kendi listesindeki araçları kullanır.\n\n“YZ'ye sor” bu sayfaya bağlı değildir: yalnızca kendi ayarlarında açılan web aramasını kullanır.",
-    "summaryWorkspace": "çalışma alanı",
+    "summaryWorkspace": "profil dosyaları",
     "summaryProjects": "projeler: {count}",
     "summaryProjectsRead": "projeler: {count} (okuma)",
     "summaryWeb": "web",

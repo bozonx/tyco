@@ -1876,7 +1876,7 @@
     "leakQuestion": "此对话已读取你的数据，而此调用会访问一个新的地方。",
     "untrustedQuestion": "此聊天已读取网页或工具的输出，而此调用会更改之后所有聊天都会看到的记忆。",
     "catalogHint": "工具是 AI 自行执行的操作：读取和修改文件、联网搜索。这里可以关闭任何工具：关闭的工具不会提供给任何配置文件或 AI 命令。\n\n已开启的工具由各配置文件在自己的设置中调整：使用哪些、哪些需要先确认。AI 只能按项目权限访问文件。AI 命令只使用其列表中的工具。\n\n“问 AI”不受此页面影响：它只使用联网搜索，并在自己的设置中单独开关。",
-    "summaryWorkspace": "工作区",
+    "summaryWorkspace": "配置文件的文件",
     "summaryProjects": "项目：{count}",
     "summaryProjectsRead": "项目：{count}（只读）",
     "summaryWeb": "网络",

@@ -1880,7 +1880,7 @@
     "leakQuestion": "Ovaj je razgovor pročitao vaše podatke, a ovaj bi poziv dosegnuo novo mjesto.",
     "untrustedQuestion": "Ovaj je razgovor već pročitao web-stranicu ili rezultat alata, a ovaj bi poziv promijenio memoriju koju vide svi sljedeći razgovori.",
     "catalogHint": "Alati su radnje koje AI izvodi sam: čita i mijenja datoteke, pretražuje internet. Ovdje se može isključiti bilo koji alat: isključeni alat ne dobiva nijedan profil ni AI naredba.\n\nUključene alate svaki profil postavlja kod sebe: koje koristiti i za što najprije tražiti potvrdu. Datotekama AI pristupa samo prema dozvolama projekta. AI naredba koristi samo alate sa svog popisa.\n\n„Pitaj AI” ne ovisi o ovoj stranici: koristi samo pretraživanje interneta, koje se uključuje u njegovim vlastitim postavkama.",
-    "summaryWorkspace": "radni prostor",
+    "summaryWorkspace": "datoteke profila",
     "summaryProjects": "projekti: {count}",
     "summaryProjectsRead": "projekti: {count} (čitanje)",
     "summaryWeb": "web",
