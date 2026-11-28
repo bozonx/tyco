@@ -1,3 +1,4 @@
+import { isVariableSecretRef, variableSecretRef } from './secret-ids'
 import {
   ACTION_SELECTION_PLACEHOLDER,
   ACTION_TEXT_PLACEHOLDER,
@@ -14,6 +15,12 @@ export interface VariableConfig {
   id: string
   /** What templates refer to, e.g. `NOTES_DIR` */
   name: string
+  /**
+   * The value is kept in the secret store of the device, not in the config. It
+   * goes only into the headers and the body of a webhook and the command of a
+   * script; no other variable may refer to it
+   */
+  isSecret?: boolean
 }
 
 /** What a variable name looks like */
@@ -33,7 +40,11 @@ export const BUILTIN_VARIABLES = ['TYCO_USER_DIR', 'TYCO_DEVICE_ID'] as const
  */
 export type VariablePlace = 'text' | 'url' | 'header' | 'json'
 
-/** The values variables have on this device, by name; one unset is absent */
+/**
+ * The values variables have on this device, by name; one unset is absent. A
+ * secret variable stands for its secret reference (`variableSecretRef`), which
+ * the proxy fills
+ */
 export type VariableValues = Readonly<Record<string, string>>
 
 const REFERENCE_SOURCE = String.raw`\{\{var:([A-Za-z_][A-Za-z0-9_]*)\}\}`
@@ -57,9 +68,17 @@ export function resolveVariables(
   const resolved: Record<string, string> = {}
   const missing = new Set<string>()
   const cycles = new Set<string>()
+  const nestedSecrets = new Set<string>()
   const visiting = new Set<string>()
   const visited = new Set<string>()
-  const visit = (name: string): void => {
+  const visit = (name: string, isNested: boolean): void => {
+    const raw = values[name]
+    // a secret value is literal, and no other variable refers to it
+    if (raw !== undefined && isVariableSecretRef(raw)) {
+      if (isNested) nestedSecrets.add(name)
+      else resolved[name] = raw
+      return
+    }
     if (visiting.has(name)) {
       cycles.add(name)
       return
@@ -77,7 +96,7 @@ export function resolveVariables(
     }
     visiting.add(name)
     const dependencies = variableReferences(value)
-    for (const dependency of dependencies) visit(dependency)
+    for (const dependency of dependencies) visit(dependency, true)
     visiting.delete(name)
     if (dependencies.every((dependency) => Object.hasOwn(resolved, dependency)))
       resolved[name] = value.replace(
@@ -85,11 +104,12 @@ export function resolveVariables(
         (_token, dependency: string) => resolved[dependency]!
       )
   }
-  for (const name of names) visit(name)
+  for (const name of names) visit(name, false)
   return {
     values: resolved as VariableValues,
     missing: [...missing],
     cycles: [...cycles],
+    nestedSecrets: [...nestedSecrets],
   }
 }
 
@@ -139,9 +159,14 @@ export interface BuiltinVariableValues {
   deviceId: string
 }
 
+/** Whether `place` takes a secret variable */
+export const canTakeSecretVariables = (place: VariablePlace): boolean =>
+  place === 'header' || place === 'json'
+
 /**
  * The values of the variables on this device: each declared one with the value
- * the device set, and the built-in ones
+ * the device set, a secret one with its secret reference, and the built-in
+ * ones
  */
 export function variableValuesOf(
   config: {
@@ -152,6 +177,10 @@ export function variableValuesOf(
 ): VariableValues {
   const values: Record<string, string> = {}
   for (const variable of config.variables) {
+    if (variable.isSecret) {
+      values[variable.name] = variableSecretRef(variable.id)
+      continue
+    }
     const value = config.variableValues[variable.id]
     if (value?.trim()) values[variable.name] = value
   }
@@ -167,6 +196,18 @@ export type VariableSubstitution =
   /** A value cannot go there, e.g. a line break into a header */
   | { ok: false; missing: []; invalidName: string }
   | { ok: false; missing: []; cycles: string[] }
+  /** A secret variable where it cannot go, see `canTakeSecretVariables` */
+  | { ok: false; missing: []; secretName: string }
+
+/** Options of `substituteVariables` */
+export interface SubstitutionOptions {
+  /**
+   * What stands for a secret variable in the body of a webhook instead of its
+   * reference, e.g. a marker the proxy fills; `isJson` when it is inside a JSON
+   * string
+   */
+  bodySecret?: (ref: string, isJson: boolean) => string
+}
 
 const TOKEN_SOURCE = String.raw`\{\{TEXT\}\}|\{\{SELECTION\}\}|${REFERENCE_SOURCE}`
 
@@ -190,9 +231,17 @@ export function substituteVariables(
   values: VariableValues,
   place: VariablePlace,
   text?: string | null,
-  selection?: string | null
+  selection?: string | null,
+  options: SubstitutionOptions = {}
 ): VariableSubstitution {
-  const resolved = resolveVariables(variableReferences(template), values)
+  const names = variableReferences(template)
+  const misplaced = canTakeSecretVariables(place)
+    ? undefined
+    : names.find((name) => isVariableSecretRef(values[name] ?? ''))
+  if (misplaced) return { ok: false, missing: [], secretName: misplaced }
+  const resolved = resolveVariables(names, values)
+  if (resolved.nestedSecrets.length)
+    return { ok: false, missing: [], secretName: resolved.nestedSecrets[0]! }
   if (resolved.cycles.length)
     return { ok: false, missing: [], cycles: resolved.cycles }
   if (resolved.missing.length) return { ok: false, missing: resolved.missing }
@@ -215,8 +264,13 @@ export function substituteVariables(
       : place === 'url'
         ? encodeURIComponent(selection ?? '')
         : (selection ?? '')
-  const valueOf = (token: string, name: string | undefined) => {
-    if (name !== undefined) return values[name]!
+  const valueOf = (token: string, name: string | undefined, isJson = false) => {
+    if (name !== undefined) {
+      const value = values[name]!
+      return options.bodySecret && isVariableSecretRef(value)
+        ? options.bodySecret(value, isJson)
+        : value
+    }
     if (token === ACTION_SELECTION_PLACEHOLDER) return selectionValue ?? token
     return textValue ?? token
   }
@@ -237,13 +291,14 @@ export function substituteVariables(
  */
 function fillBody(
   template: string,
-  valueOf: (token: string, name: string | undefined) => string
+  valueOf: (token: string, name: string | undefined, isJson?: boolean) => string
 ): string {
   if (template.trim() === ACTION_TEXT_PLACEHOLDER)
     return valueOf(ACTION_TEXT_PLACEHOLDER, undefined)
   if (template.trim() === ACTION_SELECTION_PLACEHOLDER)
     return valueOf(ACTION_SELECTION_PLACEHOLDER, undefined)
-  if (isJson(fillJson(template, () => ''))) return fillJson(template, valueOf)
+  if (isJson(fillJson(template, () => '')))
+    return fillJson(template, (token, name) => valueOf(token, name, true))
   return template.replace(
     new RegExp(TOKEN_SOURCE, 'g'),
     (token, name: string | undefined) => valueOf(token, name)

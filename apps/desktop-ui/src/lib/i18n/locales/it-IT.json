@@ -952,7 +952,6 @@
     "invalidBaseUrl": "Inserisci prima un indirizzo http(s) valido",
     "keyRemoveFailed": "Impossibile rimuovere la chiave",
     "keySaveFailed": "Impossibile aggiornare la chiave",
-    "keySavedOnDevice": "La chiave è salvata solo su questo dispositivo",
     "languagesTab": "Lingue di traduzione",
     "llmConnections": "Connessioni",
     "llmConnectionsHint": "Dove Tyco invia le richieste IA: Google, OpenRouter, DeepSeek o qualsiasi server con un’API compatibile con OpenAI, come Ollama o LM Studio in locale. I modelli si aggiungono all’interno della loro connessione. Una chiave salvata va nell’archivio sicuro e non viene più mostrata.",
@@ -1184,7 +1183,6 @@
     "saveRetry": "Riprova il salvataggio",
     "saveUseTheirs": "Usa le modifiche dell'altra finestra per queste impostazioni",
     "searchFavoritesPlaceholder": "Cerca tra i preferiti...",
-    "secretNotSetOnDevice": "La chiave non è ancora impostata su questo dispositivo. Inseriscila qui: le chiavi non vengono mai sincronizzate.",
     "secretStorageUnavailable": "Il portachiavi di sistema non è disponibile o è bloccato, quindi le chiavi API non possono essere né salvate né lette. Installa o sblocca GNOME Keyring, KWallet o KeePassXC.",
     "sectionAccessibility": "Accessibilità",
     "sectionAppearance": "Aspetto",
@@ -1420,13 +1418,8 @@
     "profileMemoryResetCoreConfirm": "Svuotare il file di memoria principale core.md? Il contenuto sarà sostituito da un modello vuoto.",
     "profileMemoryCompactConfirmTitle": "Compattare la memoria?",
     "profileMemoryCompactConfirm": "Il modello riscrive {file} in forma più breve, togliendo ripetizioni e voci superate. La richiesta consuma token. Vedrai le modifiche prima del salvataggio e potrai rifiutarle.",
-    "actionWebhookHeaderReplacePlaceholder": "Salvato. Inserisci un nuovo valore per sostituirlo",
-    "actionWebhookHeadersInfo": "Un valore normale resta nelle impostazioni e può contenere variabili. Con il lucchetto il valore è segreto: va nell’archivio sicuro ed è inviato solo all’indirizzo del webhook — usalo per i token, ad es. Authorization: Bearer …",
-    "actionWebhookHeaderUnsaved": "Non ancora salvato: premi Salva accanto al valore. Andrà nell’archivio sicuro.",
-    "actionWebhookHeaderNeedsUrl": "Inserisci prima un URL valido: il valore è legato all’indirizzo del webhook.",
-    "actionWebhookHeaderSecretPlaceholder": "Valore segreto",
-    "actionWebhookHeaderMakeSecret": "Rendi segreto il valore",
-    "actionWebhookHeaderMakePlain": "Rendi normale il valore"
+    "actionWebhookHeadersInfo": "I valori possono contenere variabili. Per i token, ad es. Authorization: Bearer …, inserisci una variabile segreta: il suo valore resta nel portachiavi di sistema e va solo ai webhook che la usano.",
+    "actionWebhookHeaderUseSecretVariable": "Questa intestazione sembra contenere credenziali. Tieni il valore in una variabile segreta così non resta nelle impostazioni."
   },
   "shortcuts": { "insertIntoEditor": "Inserisci nell’editor" },
   "theme": {
@@ -1484,10 +1477,11 @@
     "voiceRecognitionFailed": "Impossibile avviare il riconoscimento vocale",
     "webhookEmptyUrl": "L’URL del webhook è vuoto",
     "webhookFailed": "Richiesta al webhook non riuscita",
-    "webhookKeyNotSet": "La chiave di questo webhook non è impostata su questo dispositivo; inseriscila nelle impostazioni del comando",
+    "webhookKeyNotSet": "Una variabile segreta di questo webhook non ha un valore su questo dispositivo; impostalo in Impostazioni → Variabili",
     "webhookSuccess": "Webhook inviato correttamente",
     "soundBusyWithDialog": "L'audio è occupato dal dialogo: interrompilo per registrare",
-    "scriptStarted": "Il comando è stato avviato"
+    "scriptStarted": "Il comando è stato avviato",
+    "secretVariableNotAllowed": "Una variabile segreta non si può usare qui"
   },
   "operations": {
     "aiTask": "Comando IA",
@@ -1662,7 +1656,7 @@
     "manage": "Gestisci variabili…",
     "name": "Nome",
     "nameHint": "Ad esempio NOTES_DIR. I comandi vi fanno riferimento per nome; rinominarla li aggiorna.",
-    "notForSecrets": "I valori sono salvati in chiaro e possono finire in un prompt o in un URL. Non inserire chiavi qui: usa i campi delle chiavi.",
+    "secretsNote": "I valori delle variabili normali sono salvati in chiaro e possono finire in un prompt o in un URL. Per chiavi e token, contrassegna la variabile come segreta.",
     "remove": "Rimuovi variabile",
     "removeConfirmMessage": "{name} è usata da comandi, provider o altre variabili: {count}. Smetteranno di funzionare finché la variabile non verrà dichiarata di nuovo.",
     "removeConfirmTitle": "Rimuovere la variabile?",
@@ -1673,7 +1667,16 @@
     "value": "Valore",
     "valueNotSet": "Nessun valore su questo dispositivo: i comandi che la usano non vengono eseguiti",
     "valuePlaceholder": "Un percorso, un indirizzo o altro testo",
-    "removeConfirmPrompt": "Rimuovere la variabile «{name}»?"
+    "removeConfirmPrompt": "Rimuovere la variabile «{name}»?",
+    "secret": "Segreta",
+    "secretInfo": "Il valore di una variabile segreta è conservato nel portachiavi di sistema di questo dispositivo, non nelle impostazioni, e non viene più mostrato. Ogni computer imposta il proprio valore.",
+    "secretWhereTitle": "Dove si può usare",
+    "secretWhereHeaders": "Le intestazioni di un webhook, ad es. Authorization: Bearer …",
+    "secretWhereBody": "Il corpo di un webhook",
+    "secretWhereScript": "Il comando di uno script: il valore passa nella variabile d’ambiente {env}, e solo agli script che usano la variabile",
+    "secretNotElsewhere": "Non si può usare altrove: né in un URL, né in una cartella di lavoro, né nel prompt di un comando IA, né nell’indirizzo di un provider, né nel valore di un’altra variabile.",
+    "secretOnDevice": "Un webhook invia il valore solo al proprio indirizzo, e il valore non finisce nei log. Se la variabile torna normale, il valore salvato viene eliminato.",
+    "hintSecretNotAllowed": "{name} è una variabile segreta e non si può usare qui"
   },
   "favorites": {
     "noMatches": "Nessun preferito corrispondente",

@@ -952,7 +952,6 @@
     "invalidBaseUrl": "請先輸入有效的 http(s) 位址",
     "keyRemoveFailed": "無法移除金鑰",
     "keySaveFailed": "更新金鑰失敗",
-    "keySavedOnDevice": "金鑰僅儲存在此裝置上",
     "languagesTab": "翻譯語言",
     "llmConnections": "連線",
     "llmConnectionsHint": "Tyco 發送 AI 請求的端點：Google、OpenRouter、DeepSeek 或任何具有 OpenAI 相容 API 的伺服器，例如本機的 Ollama 或 LM Studio。模型會在各連線內部新增。儲存的金鑰將存入安全存放區，不再顯示。",
@@ -1184,7 +1183,6 @@
     "saveRetry": "重試儲存",
     "saveUseTheirs": "這些設定採用另一個視窗中的變更",
     "searchFavoritesPlaceholder": "搜尋我的最愛…",
-    "secretNotSetOnDevice": "此裝置上尚未設定金鑰。請在此輸入：金鑰從不同步。",
     "secretStorageUnavailable": "系統金鑰圈無法使用或已鎖定，因此無法儲存或讀取 API 金鑰。請安裝或解鎖 GNOME Keyring、KWallet 或 KeePassXC。",
     "sectionAccessibility": "無障礙輔助",
     "sectionAppearance": "外觀",
@@ -1420,13 +1418,8 @@
     "profileMemoryResetCoreConfirm": "要清空主記憶檔案 core.md 嗎？其內容將被替換為空白範本。",
     "profileMemoryCompactConfirmTitle": "壓縮記憶？",
     "profileMemoryCompactConfirm": "模型會把 {file} 改寫得更短，去除重複和過時的內容。此請求會消耗 token。儲存前你會看到變更，並可以拒絕。",
-    "actionWebhookHeaderReplacePlaceholder": "已儲存。輸入新值以取代",
-    "actionWebhookHeadersInfo": "一般值保存在設定中，可以包含變數。上鎖後值為機密：它會存入安全儲存區，且只傳送到 Webhook 的位址——用於權杖，例如 Authorization: Bearer …",
-    "actionWebhookHeaderUnsaved": "尚未儲存：請按值旁邊的「儲存」。它會存入安全儲存區。",
-    "actionWebhookHeaderNeedsUrl": "請先輸入有效的 URL：值會綁定到 Webhook 的位址。",
-    "actionWebhookHeaderSecretPlaceholder": "機密值",
-    "actionWebhookHeaderMakeSecret": "設為機密值",
-    "actionWebhookHeaderMakePlain": "設為一般值"
+    "actionWebhookHeadersInfo": "值可以包含變數。對於權杖，例如 Authorization: Bearer …，請插入機密變數：其值保存在系統鑰匙圈中，只會傳送給使用它的 Webhook。",
+    "actionWebhookHeaderUseSecretVariable": "此標頭看起來是憑證。請將其值保存在機密變數中，以免留在設定裡。"
   },
   "shortcuts": { "insertIntoEditor": "插入至編輯器" },
   "theme": {
@@ -1484,10 +1477,11 @@
     "voiceRecognitionFailed": "啟動語音辨識失敗",
     "webhookEmptyUrl": "Webhook URL 為空",
     "webhookFailed": "Webhook 請求失敗",
-    "webhookKeyNotSet": "此裝置上未設定此 Webhook 的金鑰；請在命令設定中輸入",
+    "webhookKeyNotSet": "此 Webhook 的機密變數在此裝置上沒有值；請在「設定 → 變數」中設定",
     "webhookSuccess": "Webhook 發送成功",
     "soundBusyWithDialog": "聲音正被對話佔用：請先停止對話再錄音",
-    "scriptStarted": "命令已啟動"
+    "scriptStarted": "命令已啟動",
+    "secretVariableNotAllowed": "機密變數不能在此使用"
   },
   "operations": {
     "aiTask": "AI 指令",
@@ -1658,7 +1652,7 @@
     "manage": "管理變數…",
     "name": "名稱",
     "nameHint": "例如 NOTES_DIR。命令依名稱參照變數；重新命名會一併更新命令。",
-    "notForSecrets": "值以明文儲存，可能進入提示詞或 URL。請勿在此存放金鑰，請使用金鑰欄位。",
+    "secretsNote": "一般變數的值以明文保存，可能進入提示詞或 URL。對於金鑰和權杖，請將變數標記為機密。",
     "remove": "移除變數",
     "removeConfirmMessage": "{name} 被命令、供應商或其他變數使用：{count}。重新宣告此變數之前，它們將無法正常運作。",
     "removeConfirmTitle": "刪除此變數？",
@@ -1669,7 +1663,16 @@
     "value": "值",
     "valueNotSet": "此裝置上沒有值：使用它的命令不會執行",
     "valuePlaceholder": "路徑、位址或其他文字",
-    "removeConfirmPrompt": "要刪除變數「{name}」嗎？"
+    "removeConfirmPrompt": "要刪除變數「{name}」嗎？",
+    "secret": "機密",
+    "secretInfo": "機密變數的值保存在此裝置的系統鑰匙圈中，而非設定裡，且不會再次顯示。每台電腦各自設定自己的值。",
+    "secretWhereTitle": "可使用的位置",
+    "secretWhereHeaders": "Webhook 標頭，例如 Authorization: Bearer …",
+    "secretWhereBody": "Webhook 的請求本文",
+    "secretWhereScript": "指令碼命令：值透過環境變數 {env} 傳遞，且只傳給使用該變數的指令碼",
+    "secretNotElsewhere": "不能用於其他位置：URL、工作資料夾、AI 命令的提示詞、提供者位址或其他變數的值都不行。",
+    "secretOnDevice": "Webhook 只會把值傳送到它自己的位址，且值不會寫入記錄。將變數改回一般變數會刪除已保存的值。",
+    "hintSecretNotAllowed": "{name} 是機密變數，不能在此使用"
   },
   "favorites": {
     "noMatches": "沒有相符的收藏",

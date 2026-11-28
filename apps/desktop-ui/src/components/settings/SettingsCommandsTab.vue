@@ -154,14 +154,11 @@ import {
   commandLabel,
   commandUnavailableReason,
 } from '../../lib/commands/command-runtime'
-import { clientLogger } from '../../lib/logger'
 import { operationLabel } from '../../lib/operations/operation-label'
 import { slotList } from '../../lib/shortcut-slots/shortcut-slots'
 import { moveItem } from '../../lib/sortable/sortable-list'
 import { useDesktopStore } from '../../stores/desktop'
 import { useOperationsStore } from '../../stores/operations'
-import { useSecretsStore } from '../../stores/secrets'
-import { useSettingsSessionStore } from '../../stores/settings-session'
 import Button from '../common/Button.vue'
 import ConfirmModal from '../common/ConfirmModal.vue'
 import FieldNumber from '../common/FieldNumber.vue'
@@ -191,9 +188,8 @@ const props = defineProps<{
 const { draft: userConfig, navigate } = useSettingsContext()
 
 const { t } = useI18n()
-const { toastKey, toastError } = useToast()
+const { toastKey } = useToast()
 const desktopStore = useDesktopStore()
-const secretsStore = useSecretsStore()
 const operationsStore = useOperationsStore()
 
 const externalAccess = computed<ExternalAccess>(() => ({
@@ -389,7 +385,6 @@ function updateCommand(index: number, command: CommandConfig) {
   )
 }
 
-const settingsSession = useSettingsSessionStore()
 const { removeCommand } = createCommandRemovalModel({
   getCommands: rawCommands,
   getActionPages: () => userConfig.value.actionPages ?? [],
@@ -400,15 +395,6 @@ const { removeCommand } = createCommandRemovalModel({
   getCustomActionSlots: () => userConfig.value.customActionSlots,
   updateCustomActionSlots: (slots) => {
     userConfig.value.customActionSlots = slots
-  },
-  removeSecret: (id) => secretsStore.removeSecret(id),
-  persist: settingsSession.persist,
-  isSaved: settingsSession.isSaved,
-  notifyError: (error) => {
-    clientLogger.error('Could not remove command secrets', {
-      error: String(error),
-    })
-    toastError(error, 'settings.keyRemoveFailed')
   },
 })
 

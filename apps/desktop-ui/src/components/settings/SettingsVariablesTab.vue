@@ -22,7 +22,7 @@
                 class="variables-popover-notice-icon"
               />
               <span class="variables-popover-notice-text">
-                {{ t('variables.notForSecrets') }}
+                {{ t('variables.secretsNote') }}
               </span>
             </div>
 
@@ -181,21 +181,77 @@
                       t('variables.value')
                     }}</span>
                     <span
-                      v-if="!draft.variableValues[variable.id]?.trim()"
+                      v-if="!hasValue(variable)"
                       class="variable-value-warning"
                     >
                       {{ t('variables.valueNotSet') }}
                     </span>
                   </div>
-                  <DropdownMenu
-                    size="xs"
-                    align="right"
-                    icon="mdi:folder-search-outline"
-                    :label="t('variables.browse')"
-                    :items="browseItems(variable.id)"
-                  />
+                  <div class="variable-value-actions">
+                    <div class="variable-secret-toggle">
+                      <FieldCheckbox
+                        :model-value="Boolean(variable.isSecret)"
+                        :label="t('variables.secret')"
+                        :disabled="secretBusyId === variable.id"
+                        :data-testid="`variable-secret-${variable.id}`"
+                        @update:model-value="setSecret(variable, $event)"
+                      />
+                      <InfoPopover
+                        :aria-label="t('common.info')"
+                        placement="bottom"
+                        align="end"
+                        panel-class="panel-wide"
+                      >
+                        <div class="variables-popover-content">
+                          <p class="variables-popover-hint">
+                            {{ t('variables.secretInfo') }}
+                          </p>
+                          <div class="variables-popover-builtins-title">
+                            {{ t('variables.secretWhereTitle') }}
+                          </div>
+                          <ul class="variables-popover-list">
+                            <li>{{ t('variables.secretWhereHeaders') }}</li>
+                            <li>{{ t('variables.secretWhereBody') }}</li>
+                            <li>
+                              {{
+                                t('variables.secretWhereScript', {
+                                  env: 'TYCO_VAR_NAME',
+                                })
+                              }}
+                            </li>
+                          </ul>
+                          <p class="variables-popover-hint">
+                            {{ t('variables.secretNotElsewhere') }}
+                          </p>
+                          <p class="variables-popover-hint">
+                            {{ t('variables.secretOnDevice') }}
+                          </p>
+                        </div>
+                      </InfoPopover>
+                    </div>
+                    <DropdownMenu
+                      v-if="!variable.isSecret"
+                      size="xs"
+                      align="right"
+                      icon="mdi:folder-search-outline"
+                      :label="t('variables.browse')"
+                      :items="browseItems(variable.id)"
+                    />
+                  </div>
                 </div>
+                <template v-if="variable.isSecret">
+                  <SecretKeyField
+                    :model-value="secretDrafts[variable.id] ?? ''"
+                    :has-key="hasSecretValue(variable.id)"
+                    :save="() => saveSecretValue(variable.id)"
+                    :remove="() => removeSecretValue(variable.id)"
+                    :data-testid="`variable-secret-value-${variable.id}`"
+                    @update:model-value="secretDrafts[variable.id] = $event"
+                  />
+                  <SecretStorageNotice />
+                </template>
                 <FieldPromptTextArea
+                  v-else
                   :ref="(el) => setValueRef(variable.id, el)"
                   class="variable-value-field"
                   :model-value="draft.variableValues[variable.id] ?? ''"
@@ -210,7 +266,10 @@
                 />
               </div>
               <VariableReferenceHints
-                v-if="draft.variableValues[variable.id]?.trim()"
+                v-if="
+                  !variable.isSecret &&
+                  draft.variableValues[variable.id]?.trim()
+                "
                 :templates="[variablePlaceholder(variable.name)]"
               />
             </div>
@@ -227,17 +286,21 @@ import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { useI18n } from '../../composables/use-i18n'
 import { useSettingsContext } from '../../composables/use-settings-context'
 import { useSortableList } from '../../composables/use-sortable-list'
+import useToast from '../../composables/use-toast'
 import { moveItem } from '../../lib/sortable/sortable-list'
 import { variableUsage } from '../../lib/variables/command-variables'
 import {
   addVariable,
+  hasVariableValue,
   removeVariable,
   renameVariableIn,
+  setVariableSecret,
   setVariableValue,
   unsetVariables,
 } from '../../lib/variables/variables-settings'
 import { useDesktopStore } from '../../stores/desktop'
 import { useIpcStore } from '../../stores/ipc'
+import { useSecretsStore } from '../../stores/secrets'
 import AppIcon from '../common/AppIcon.vue'
 import Badge from '../common/Badge.vue'
 import Button from '../common/Button.vue'
@@ -245,14 +308,21 @@ import ConfirmModal from '../common/ConfirmModal.vue'
 import CopyButton from '../common/CopyButton.vue'
 import DragHandle from '../common/DragHandle.vue'
 import DropdownMenu, { type DropdownMenuItem } from '../common/DropdownMenu.vue'
+import FieldCheckbox from '../common/FieldCheckbox.vue'
 import FieldInput from '../common/FieldInput.vue'
 import FieldPromptTextArea from '../common/FieldPromptTextArea.vue'
 import IconButton from '../common/IconButton.vue'
 import InfoPopover from '../common/InfoPopover.vue'
 import InlineNotice from '../common/InlineNotice.vue'
+import SecretKeyField from './SecretKeyField.vue'
+import SecretStorageNotice from './SecretStorageNotice.vue'
 import SettingsSection from './SettingsSection.vue'
 import VariableReferenceHints from './VariableReferenceHints.vue'
-import { type VariableConfig, variablePlaceholder } from '@tyco/shared'
+import {
+  type VariableConfig,
+  variablePlaceholder,
+  variableSecretId,
+} from '@tyco/shared'
 
 /** `focusVariableId` opens the tab on the value of that variable */
 const props = defineProps<{ focusVariableId?: string }>()
@@ -262,8 +332,69 @@ const { draft } = useSettingsContext()
 const desktop = useDesktopStore()
 const ipc = useIpcStore()
 
+const secretsStore = useSecretsStore()
+const { toastError } = useToast()
+
 const variables = computed(() => draft.value.variables)
-const unsetCount = computed(() => unsetVariables(draft.value).length)
+/** Whether this device has the value of the secret variable `id` */
+const hasSecretValue = (id: string): boolean =>
+  Object.hasOwn(secretsStore.secrets, variableSecretId(id))
+const hasValue = (variable: VariableConfig): boolean =>
+  hasVariableValue(variable, draft.value, hasSecretValue)
+const unsetCount = computed(
+  () => unsetVariables(draft.value, hasSecretValue).length
+)
+
+/** The secret values typed in, not saved yet */
+const secretDrafts = reactive<Record<string, string>>({})
+/** The variable whose value is being moved into the secret store */
+const secretBusyId = ref<string | null>(null)
+
+/** Stores the typed value of the secret variable `id` on this device */
+async function saveSecretValue(id: string) {
+  const value = secretDrafts[id]?.trim()
+  if (!value) return
+  try {
+    await secretsStore.setSecret(variableSecretId(id), value)
+    delete secretDrafts[id]
+  } catch (error) {
+    toastError(error, 'settings.keySaveFailed')
+  }
+}
+
+async function removeSecretValue(id: string) {
+  try {
+    await secretsStore.removeSecret(variableSecretId(id))
+  } catch (error) {
+    toastError(error, 'settings.keyRemoveFailed')
+  }
+}
+
+/**
+ * Makes a variable secret or plain. A plain value moves into the secret store
+ * first, so it never stays in the config; a secret one is not shown back, and
+ * the backend removes it once the config is saved
+ */
+async function setSecret(variable: VariableConfig, isSecret: boolean) {
+  if (!isSecret) {
+    delete secretDrafts[variable.id]
+    setVariableSecret(draft.value, variable.id, false)
+    return
+  }
+  const value = draft.value.variableValues[variable.id]?.trim()
+  if (value) {
+    secretBusyId.value = variable.id
+    try {
+      await secretsStore.setSecret(variableSecretId(variable.id), value)
+    } catch (error) {
+      toastError(error, 'settings.keySaveFailed')
+      return
+    } finally {
+      secretBusyId.value = null
+    }
+  }
+  setVariableSecret(draft.value, variable.id, true)
+}
 
 const listRef = ref<HTMLElement | null>(null)
 const { draggedIndex, isSorting, startDrag, itemOffset } = useSortableList(
@@ -334,6 +465,7 @@ function commitName(id: string) {
 
 function remove(id: string) {
   removeVariable(draft.value, id)
+  delete secretDrafts[id]
   delete nameDrafts[id]
   delete nameErrors[id]
 }
@@ -353,8 +485,7 @@ function usageCountOf(name: string): number {
 function isVariableEmpty(id: string): boolean {
   const variable = draft.value.variables.find((item) => item.id === id)
   if (!variable) return true
-  const value = draft.value.variableValues[id]?.trim() ?? ''
-  if (value.length > 0) return false
+  if (hasValue(variable) || secretDrafts[id]?.trim()) return false
   const name = (nameDrafts[id] ?? variable.name).trim()
   if (name.length > 0 && !/^VAR(_\d+)?$/i.test(name)) return false
   return true
@@ -706,6 +837,26 @@ const builtins = computed(() => [
 
 .variable-value-field {
   width: 100%;
+}
+
+.variable-value-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.variable-secret-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2xs);
+}
+
+.variables-popover-list {
+  margin: 0;
+  padding-left: var(--space-md);
+  list-style: disc;
+  font-size: var(--text-caption);
+  line-height: var(--leading-normal);
 }
 
 .variables-empty {

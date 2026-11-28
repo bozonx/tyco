@@ -4,6 +4,7 @@ use crate::{
     models::ScriptActionRequest,
     services::{
         custom_actions::{self, SavedScriptRun, ScriptExecutionResult},
+        secrets::SecretStore,
         storage,
     },
     state::AppState,
@@ -23,6 +24,7 @@ pub async fn execute_script_action(
             &app.state::<custom_actions::ScriptRuns>(),
             &config,
             &variables,
+            || app.state::<SecretStore>().snapshot(),
             &SavedScriptRun {
                 command_id: &request.command_id,
                 text: &request.text,

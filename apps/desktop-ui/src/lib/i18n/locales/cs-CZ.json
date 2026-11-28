@@ -952,7 +952,6 @@
     "invalidBaseUrl": "Nejprve zadejte platnou adresu http(s)",
     "keyRemoveFailed": "Klíč se nepodařilo odebrat",
     "keySaveFailed": "Klíč se nepodařilo aktualizovat",
-    "keySavedOnDevice": "Klíč je uložen jen na tomto zařízení",
     "languagesTab": "Jazyky překladu",
     "llmConnections": "Připojení",
     "llmConnectionsHint": "Kam Tyco posílá požadavky na AI: Google, OpenRouter, DeepSeek nebo libovolný server s API kompatibilním s OpenAI, třeba místní Ollama či LM Studio. Modely se přidávají uvnitř svého připojení. Uložený klíč jde do zabezpečeného úložiště a už se nikdy nezobrazí.",
@@ -1184,7 +1183,6 @@
     "saveRetry": "Zkusit uložit znovu",
     "saveUseTheirs": "Převzít změny z jiného okna pro tato nastavení",
     "searchFavoritesPlaceholder": "Hledat v oblíbených...",
-    "secretNotSetOnDevice": "Klíč na tomto zařízení zatím není nastaven. Zadejte ho zde: klíče se nikdy nesynchronizují.",
     "secretStorageUnavailable": "Systémová klíčenka je nedostupná nebo zamčená, takže klíče API nelze uložit ani přečíst. Nainstalujte nebo odemkněte GNOME Keyring, KWallet nebo KeePassXC.",
     "sectionAccessibility": "Přístupnost",
     "sectionAppearance": "Vzhled",
@@ -1420,13 +1418,8 @@
     "profileMemoryResetCoreConfirm": "Vyprázdnit hlavní soubor paměti core.md? Jeho obsah nahradí prázdná šablona.",
     "profileMemoryCompactConfirmTitle": "Zhustit paměť?",
     "profileMemoryCompactConfirm": "Model přepíše {file} kratší: odstraní opakování a zastaralé položky. Požadavek spotřebuje tokeny. Před uložením uvidíte změny a můžete je odmítnout.",
-    "actionWebhookHeaderReplacePlaceholder": "Uloženo. Zadejte novou hodnotu pro nahrazení",
-    "actionWebhookHeadersInfo": "Běžná hodnota se ukládá v nastavení a může obsahovat proměnné. Se zámkem je hodnota tajná: ukládá se do zabezpečeného úložiště a posílá se jen na adresu webhooku — použijte ji pro tokeny, např. Authorization: Bearer …",
-    "actionWebhookHeaderUnsaved": "Zatím neuloženo: stiskněte Uložit vedle hodnoty. Uloží se do zabezpečeného úložiště.",
-    "actionWebhookHeaderNeedsUrl": "Nejprve zadejte platnou URL: hodnota se váže na adresu webhooku.",
-    "actionWebhookHeaderSecretPlaceholder": "Tajná hodnota",
-    "actionWebhookHeaderMakeSecret": "Nastavit hodnotu jako tajnou",
-    "actionWebhookHeaderMakePlain": "Nastavit hodnotu jako běžnou"
+    "actionWebhookHeadersInfo": "Hodnoty mohou obsahovat proměnné. Pro tokeny, např. Authorization: Bearer …, vložte tajnou proměnnou: její hodnota zůstává v systémové klíčence a odesílá se jen webhookům, které ji používají.",
+    "actionWebhookHeaderUseSecretVariable": "Tato hlavička vypadá jako přihlašovací údaje. Uložte hodnotu do tajné proměnné, aby nezůstala v nastavení."
   },
   "shortcuts": { "insertIntoEditor": "Vložit do editoru" },
   "theme": {
@@ -1484,10 +1477,11 @@
     "voiceRecognitionFailed": "Rozpoznávání řeči se nepodařilo spustit",
     "webhookEmptyUrl": "URL webhooku je prázdná",
     "webhookFailed": "Požadavek na webhook selhal",
-    "webhookKeyNotSet": "Klíč tohoto webhooku není na tomto zařízení nastaven; zadejte ho v nastavení příkazu",
+    "webhookKeyNotSet": "Tajná proměnná tohoto webhooku nemá na tomto zařízení hodnotu; nastavte ji v Nastavení → Proměnné",
     "webhookSuccess": "Webhook byl úspěšně odeslán",
     "soundBusyWithDialog": "Zvuk je obsazen dialogem: zastavte ho, abyste mohli nahrávat",
-    "scriptStarted": "Příkaz byl spuštěn"
+    "scriptStarted": "Příkaz byl spuštěn",
+    "secretVariableNotAllowed": "Tajnou proměnnou zde nelze použít"
   },
   "operations": {
     "aiTask": "AI příkaz",
@@ -1662,7 +1656,7 @@
     "manage": "Spravovat proměnné…",
     "name": "Název",
     "nameHint": "Například NOTES_DIR. Příkazy na ni odkazují názvem; přejmenování je aktualizuje.",
-    "notForSecrets": "Hodnoty se ukládají jako prostý text a mohou se dostat do promptu nebo URL. Neukládejte sem klíče — na ty jsou pole klíčů.",
+    "secretsNote": "Hodnoty běžných proměnných se ukládají jako prostý text a mohou se dostat do promptu nebo URL. Pro klíče a tokeny označte proměnnou jako tajnou.",
     "remove": "Odebrat proměnnou",
     "removeConfirmMessage": "{name} používají příkazy, poskytovatelé nebo jiné proměnné: {count}. Přestanou fungovat, dokud nebude proměnná znovu deklarována.",
     "removeConfirmTitle": "Odebrat proměnnou?",
@@ -1673,7 +1667,16 @@
     "value": "Hodnota",
     "valueNotSet": "Žádná hodnota na tomto zařízení: příkazy, které ji používají, se nespustí",
     "valuePlaceholder": "Cesta, adresa nebo jiný text",
-    "removeConfirmPrompt": "Odebrat proměnnou „{name}“?"
+    "removeConfirmPrompt": "Odebrat proměnnou „{name}“?",
+    "secret": "Tajná",
+    "secretInfo": "Hodnota tajné proměnné je uložena v systémové klíčence tohoto zařízení, ne v nastavení, a znovu se nezobrazí. Každý počítač nastavuje vlastní hodnotu.",
+    "secretWhereTitle": "Kde ji lze použít",
+    "secretWhereHeaders": "Hlavičky webhooku, např. Authorization: Bearer …",
+    "secretWhereBody": "Tělo webhooku",
+    "secretWhereScript": "Příkaz skriptu: hodnota se předává v proměnné prostředí {env}, a jen skriptům, které proměnnou používají",
+    "secretNotElsewhere": "Jinde ji použít nelze: ani v URL, ani v pracovní složce, ani v promptu příkazu AI, ani v adrese poskytovatele, ani v hodnotě jiné proměnné.",
+    "secretOnDevice": "Webhook odesílá hodnotu jen na svou adresu a do protokolů se nedostane. Když proměnnou znovu nastavíte jako běžnou, uložená hodnota se smaže.",
+    "hintSecretNotAllowed": "{name} je tajná proměnná a zde ji nelze použít"
   },
   "favorites": {
     "noMatches": "Žádné odpovídající oblíbené",

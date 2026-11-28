@@ -11,15 +11,15 @@ use tauri::{AppHandle, Manager};
 
 use super::secrets::SecretStore;
 use super::storage::HistorySettings;
-use super::{hotkeys, runtime, secrets::webhook, storage};
+use super::{hotkeys, runtime, secrets::references, storage};
 use crate::{errors::AppError, models::DesktopSnapshot, state::AppState};
 
-trait HeaderSecrets {
+trait VariableSecrets {
     fn retain(self);
     fn commit(self, previous: &Value, next: &Value);
 }
 
-impl HeaderSecrets for webhook::PendingHeaderSecrets<'_> {
+impl VariableSecrets for references::PendingVariableSecrets<'_> {
     fn retain(self) {
         self.retain();
     }
@@ -29,7 +29,7 @@ impl HeaderSecrets for webhook::PendingHeaderSecrets<'_> {
 }
 
 trait SettingsHost {
-    type Secrets: HeaderSecrets;
+    type Secrets: VariableSecrets;
     fn protect(&self, config: &mut Value) -> Result<Self::Secrets, AppError>;
     /// `config` with the changes another device synced meanwhile; nothing is
     /// written.
@@ -66,9 +66,9 @@ struct AppSettingsHost<'a> {
 }
 
 impl<'a> SettingsHost for AppSettingsHost<'a> {
-    type Secrets = webhook::PendingHeaderSecrets<'a>;
+    type Secrets = references::PendingVariableSecrets<'a>;
     fn protect(&self, _config: &mut Value) -> Result<Self::Secrets, AppError> {
-        Ok(webhook::track_for_save(self.secrets))
+        Ok(references::track_for_save(self.secrets))
     }
     fn with_disk_changes(&self, config: &Value) -> Result<Value, AppError> {
         let files = self.app.state::<persist::ConfigFiles>();
@@ -285,7 +285,7 @@ fn save_attempt(
                 Err(failure) => {
                     // the files may hold the new references or the old ones
                     if failure.is_uncertain {
-                        pending.take().expect("pending header secrets").retain();
+                        pending.take().expect("pending variable secrets").retain();
                     }
                     return Err(failure.error);
                 }
@@ -298,7 +298,7 @@ fn save_attempt(
         })
     })?;
     pending
-        .expect("pending header secrets")
+        .expect("pending variable secrets")
         .commit(&previous, &snapshot.settings.user_config);
     host.publish(state);
     if !conflicts.is_empty() {
@@ -315,7 +315,7 @@ mod tests {
     use std::cell::RefCell;
 
     struct FakeSecrets;
-    impl HeaderSecrets for FakeSecrets {
+    impl VariableSecrets for FakeSecrets {
         fn retain(self) {}
         fn commit(self, _: &Value, _: &Value) {}
     }

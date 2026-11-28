@@ -328,13 +328,18 @@ pub fn execute_script(
         cwd: String::from("(default)"),
         should_log_output: request.should_log_output,
         started: Instant::now(),
+        secret_values: request
+            .variables
+            .secret_values()
+            .map(str::to_owned)
+            .collect(),
     };
     let fail = |log: &LogContext, message: String| {
         log.write(&empty_result(), Some(&message));
         AppError::Failed(message)
     };
 
-    variables::substitute(request.command, request.variables, variables::Place::Text)
+    variables::substitute(request.command, request.variables, variables::Place::Script)
         .inspect_err(|error| log.write(&empty_result(), Some(&error.to_string())))?;
     let working_dir = request
         .working_dir
@@ -461,7 +466,7 @@ fn script_command(request: &ScriptRequest) -> std::process::Command {
     let mut command = shell::command(&shell::substitute_all(request.command, &placeholders));
     command.env(shell::TEXT_ENV, text);
     command.env(shell::SELECTION_ENV, selection);
-    command.envs(request.variables.env());
+    command.envs(request.variables.env(request.command));
     command
 }
 
@@ -734,6 +739,43 @@ mod tests {
             PathBuf::from(cwd.trim()).canonicalize().unwrap(),
             dir.canonicalize().unwrap()
         );
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    #[test]
+    fn integration_a_script_gets_a_secret_variable_only_through_its_command() {
+        let dir = TestDir::new("script-secret-variable");
+        let variables = VariableValues::default().with_secret("TOKEN", Some("s3cret 'quoted'"));
+        let run = |command: &str| {
+            execute_script(
+                &ScriptRuns::default(),
+                &ScriptRequest {
+                    variables: &variables,
+                    should_log_output: true,
+                    ..request(command, "")
+                },
+                Some(&dir),
+            )
+        };
+        let used = run("printf '%s|%s' {{var:TOKEN}} \"$TYCO_VAR_TOKEN\"").unwrap();
+        assert_eq!(used.stdout, "s3cret 'quoted'|s3cret 'quoted'");
+        // a command that does not refer to it does not get it
+        let unused = run("printf '%s' \"${TYCO_VAR_TOKEN:-none}\"").unwrap();
+        assert_eq!(unused.stdout, "none");
+        let log = std::fs::read_to_string(super::super::action_log_path(&dir)).unwrap();
+        assert!(!log.contains("s3cret"), "{log}");
+        // nor a working folder
+        let error = execute_script(
+            &ScriptRuns::default(),
+            &ScriptRequest {
+                working_dir: Some("{{var:TOKEN}}"),
+                variables: &variables,
+                ..request("true", "")
+            },
+            None,
+        )
+        .unwrap_err();
+        assert!(!error.to_string().contains("s3cret"), "{error}");
     }
 
     #[cfg(not(target_os = "windows"))]

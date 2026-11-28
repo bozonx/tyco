@@ -3,13 +3,15 @@ import type { FetchFunction } from '@bozonx/ai-kit'
 import {
   ACTION_TEXT_PLACEHOLDER,
   ACTION_SELECTION_PLACEHOLDER,
+  SECRET_REF_PREFIX,
   substituteVariables,
+  type SubstitutionOptions,
   type VariablePlace,
   type VariableValues,
   type WebhookOperationConfig,
 } from '@tyco/shared'
 
-import { isSecretRef } from '../net/secrets'
+import type { BodySecret, TauriRequestInit } from '../net/tauri-fetch'
 
 const MAX_LOG_RESPONSE_CHARS = 4096
 /** How much of an error response the failure message quotes */
@@ -49,16 +51,23 @@ function filled(
   variables: VariableValues,
   place: VariablePlace,
   text: string | null,
-  selectionText?: string | null
+  selectionText?: string | null,
+  options?: SubstitutionOptions
 ): string {
   const result = substituteVariables(
     template,
     variables,
     place,
     text,
-    selectionText
+    selectionText,
+    options
   )
   if (result.ok) return result.value
+  if ('secretName' in result)
+    throw new WebhookConfigError(
+      'toast.secretVariableNotAllowed',
+      result.secretName
+    )
   if ('cycles' in result)
     throw new Error(`Cyclic variable references: ${result.cycles.join(', ')}`)
   if (result.missing.length)
@@ -81,17 +90,47 @@ function isJson(value: string): boolean {
 }
 
 /**
+ * Puts a marker made up for this request in place of each secret variable of
+ * the body; the proxy fills in the value. The text of the request cannot guess
+ * a marker, so a reference in it is never filled
+ */
+function createBodySecrets(createMarker: () => string) {
+  const secrets: BodySecret[] = []
+  const markerOf = (ref: string, isJson: boolean): string => {
+    const secretId = ref.slice(SECRET_REF_PREFIX.length)
+    const known = secrets.find(
+      (secret) => secret.secretId === secretId && secret.isJson === isJson
+    )
+    if (known) return known.marker
+    const marker = createMarker()
+    secrets.push({ marker, secretId, isJson })
+    return marker
+  }
+  return { secrets, markerOf }
+}
+
+/** A marker of a body secret: random, of the characters JSON keeps as they are */
+const randomBodySecretMarker = (): string =>
+  `tyco-body-secret-${crypto.randomUUID().replaceAll('-', '')}`
+
+/**
  * The request for `text`; the text goes only where `{{TEXT}}` stands, and
- * `null` is a call without text
+ * `null` is a call without text. A secret variable goes into a header as its
+ * reference and into the body as a marker of `init.bodySecrets`
  */
 export function buildWebhookRequest(
   target: WebhookTarget,
   text: string | null,
   variables: VariableValues = {},
-  selectionText?: string | null
-): { url: string; init: RequestInit & { headers: Record<string, string> } } {
+  selectionText?: string | null,
+  createMarker: () => string = randomBodySecretMarker
+): {
+  url: string
+  init: TauriRequestInit & { headers: Record<string, string> }
+} {
   const method = target.method || 'POST'
   const url = filled(target.url.trim(), variables, 'url', text, selectionText)
+  const bodySecrets = createBodySecrets(createMarker)
 
   const headers: Record<string, string> = { 'user-agent': 'Tyco-Desktop' }
   let body: string | undefined
@@ -104,7 +143,9 @@ export function buildWebhookRequest(
           timestamp: Date.now(),
           source: 'tyco',
         })
-      : filled(rawTemplate, variables, 'json', text, selectionText)
+      : filled(rawTemplate, variables, 'json', text, selectionText, {
+          bodySecret: bodySecrets.markerOf,
+        })
     headers['content-type'] =
       template !== ACTION_TEXT_PLACEHOLDER &&
       template !== ACTION_SELECTION_PLACEHOLDER &&
@@ -115,13 +156,25 @@ export function buildWebhookRequest(
 
   for (const [name, value] of Object.entries(target.headers ?? {})) {
     if (!name.trim()) continue
-    // a key reference is filled by the proxy, never with a variable
-    headers[name.trim().toLowerCase()] = isSecretRef(value)
-      ? value
-      : filled(value, variables, 'header', null)
+    headers[name.trim().toLowerCase()] = filled(
+      value,
+      variables,
+      'header',
+      null
+    )
   }
 
-  return { url, init: { method, headers, body } }
+  return {
+    url,
+    init: {
+      method,
+      headers,
+      body,
+      ...(bodySecrets.secrets.length
+        ? { bodySecrets: bodySecrets.secrets }
+        : {}),
+    },
+  }
 }
 
 /**

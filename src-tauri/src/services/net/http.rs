@@ -28,6 +28,23 @@ pub struct FetchRequest {
     pub body: Option<String>,
     /// A request of the app itself rather than of an AI provider.
     pub purpose: Option<FetchPurpose>,
+    /// The values of secret variables to put into the body of a webhook, see
+    /// `request::fill_body_secrets`.
+    #[serde(default)]
+    #[ts(as = "Option<Vec<BodySecret>>", optional)]
+    pub body_secrets: Vec<BodySecret>,
+}
+
+/// Where the value of a secret goes into the body: the webview writes a
+/// marker it made up for this request, which the text of the request cannot
+/// guess, in place of the value.
+#[derive(Debug, Clone, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct BodySecret {
+    pub marker: String,
+    pub secret_id: String,
+    /// The marker stands inside a JSON string: the value is escaped for it.
+    pub is_json: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, TS)]

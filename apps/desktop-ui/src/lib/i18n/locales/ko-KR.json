@@ -952,7 +952,6 @@
     "invalidBaseUrl": "먼저 유효한 http(s) 주소를 입력하세요",
     "keyRemoveFailed": "키를 제거하지 못했습니다",
     "keySaveFailed": "키 업데이트 실패",
-    "keySavedOnDevice": "키가 이 기기에만 저장되었습니다",
     "languagesTab": "번역 언어",
     "llmConnections": "연결",
     "llmConnectionsHint": "Tyco가 AI 요청을 보낼 위치: Google, OpenRouter, DeepSeek 또는 로컬 Ollama, LM Studio와 같이 OpenAI 호환 API를 지원하는 서버입니다. 모델은 각 연결 내에서 추가됩니다. 저장된 키는 보안 저장소로 이동하며 다시 표시되지 않습니다.",
@@ -1184,7 +1183,6 @@
     "saveRetry": "저장 다시 시도",
     "saveUseTheirs": "이 설정에는 다른 창의 변경 사항 사용",
     "searchFavoritesPlaceholder": "즐겨찾기 검색...",
-    "secretNotSetOnDevice": "이 기기에는 아직 키가 설정되지 않았습니다. 여기에 입력하세요. 키는 동기화되지 않습니다.",
     "secretStorageUnavailable": "시스템 키체인을 사용할 수 없거나 잠겨 있어 API 키를 저장하거나 읽을 수 없습니다. GNOME Keyring, KWallet 또는 KeePassXC를 설치하거나 잠금을 해제하세요.",
     "sectionAccessibility": "접근성",
     "sectionAppearance": "모양",
@@ -1420,13 +1418,8 @@
     "profileMemoryResetCoreConfirm": "주 기억 파일 core.md를 비울까요? 내용이 빈 템플릿으로 바뀝니다.",
     "profileMemoryCompactConfirmTitle": "기억을 압축할까요?",
     "profileMemoryCompactConfirm": "모델이 {file}을(를) 반복과 오래된 내용을 빼고 더 짧게 다시 씁니다. 요청에는 토큰이 사용됩니다. 저장하기 전에 변경 사항을 보고 거부할 수 있습니다.",
-    "actionWebhookHeaderReplacePlaceholder": "저장됨. 교체할 새 값을 입력하세요",
-    "actionWebhookHeadersInfo": "일반 값은 설정에 저장되며 변수를 포함할 수 있습니다. 자물쇠를 켜면 값이 비밀이 되어 보안 저장소에 저장되고 웹훅 주소로만 전송됩니다. 토큰에 사용하세요(예: Authorization: Bearer …)",
-    "actionWebhookHeaderUnsaved": "아직 저장되지 않았습니다. 값 옆의 저장을 누르세요. 보안 저장소에 저장됩니다.",
-    "actionWebhookHeaderNeedsUrl": "먼저 올바른 URL을 입력하세요. 값은 웹훅 주소에 연결됩니다.",
-    "actionWebhookHeaderSecretPlaceholder": "비밀 값",
-    "actionWebhookHeaderMakeSecret": "값을 비밀로 설정",
-    "actionWebhookHeaderMakePlain": "값을 일반으로 설정"
+    "actionWebhookHeadersInfo": "값에는 변수를 넣을 수 있습니다. Authorization: Bearer … 같은 토큰에는 비밀 변수를 넣으세요. 값은 시스템 키체인에 보관되며 그 변수를 사용하는 웹훅으로만 전송됩니다.",
+    "actionWebhookHeaderUseSecretVariable": "이 헤더는 자격 증명으로 보입니다. 설정에 남지 않도록 값을 비밀 변수에 보관하세요."
   },
   "shortcuts": { "insertIntoEditor": "편집기에 삽입" },
   "theme": {
@@ -1484,10 +1477,11 @@
     "voiceRecognitionFailed": "음성 인식을 시작하지 못했습니다",
     "webhookEmptyUrl": "웹후크 URL이 비어 있습니다",
     "webhookFailed": "웹후크 요청 실패",
-    "webhookKeyNotSet": "이 웹훅의 키가 이 기기에 설정되지 않았습니다. 명령 설정에서 입력하세요",
+    "webhookKeyNotSet": "이 웹훅의 비밀 변수에 이 기기의 값이 없습니다. 설정 → 변수에서 설정하세요",
     "webhookSuccess": "웹후크가 성공적으로 전송되었습니다",
     "soundBusyWithDialog": "소리가 대화에서 사용 중입니다. 녹음하려면 대화를 중지하세요",
-    "scriptStarted": "명령을 시작했습니다"
+    "scriptStarted": "명령을 시작했습니다",
+    "secretVariableNotAllowed": "비밀 변수는 여기에서 사용할 수 없습니다"
   },
   "operations": {
     "aiTask": "AI 명령",
@@ -1662,7 +1656,7 @@
     "manage": "변수 관리…",
     "name": "이름",
     "nameHint": "예: NOTES_DIR. 명령은 이름으로 참조하며, 이름을 바꾸면 명령도 갱신됩니다.",
-    "notForSecrets": "값은 일반 텍스트로 저장되며 프롬프트나 URL에 들어갈 수 있습니다. 키는 여기에 두지 말고 키 입력란을 사용하세요.",
+    "secretsNote": "일반 변수의 값은 일반 텍스트로 저장되며 프롬프트나 URL에 들어갈 수 있습니다. 키와 토큰에는 변수를 비밀로 표시하세요.",
     "remove": "변수 삭제",
     "removeConfirmMessage": "{name}을 사용하는 명령, 공급자 또는 다른 변수: {count}. 변수를 다시 선언할 때까지 작동하지 않습니다.",
     "removeConfirmTitle": "변수를 삭제할까요?",
@@ -1673,7 +1667,16 @@
     "value": "값",
     "valueNotSet": "이 기기에 값이 없음: 이 변수를 쓰는 명령은 실행되지 않습니다",
     "valuePlaceholder": "경로, 주소 또는 다른 텍스트",
-    "removeConfirmPrompt": "“{name}” 변수를 삭제하시겠습니까?"
+    "removeConfirmPrompt": "“{name}” 변수를 삭제하시겠습니까?",
+    "secret": "비밀",
+    "secretInfo": "비밀 변수의 값은 설정이 아니라 이 기기의 시스템 키체인에 보관되며 다시 표시되지 않습니다. 컴퓨터마다 각자 값을 설정합니다.",
+    "secretWhereTitle": "사용할 수 있는 곳",
+    "secretWhereHeaders": "웹훅 헤더(예: Authorization: Bearer …)",
+    "secretWhereBody": "웹훅 본문",
+    "secretWhereScript": "스크립트 명령: 값은 환경 변수 {env}로 전달되며, 그 변수를 사용하는 스크립트에만 전달됩니다",
+    "secretNotElsewhere": "다른 곳에서는 사용할 수 없습니다: URL, 작업 폴더, AI 명령 프롬프트, 공급자 주소, 다른 변수의 값에는 쓸 수 없습니다.",
+    "secretOnDevice": "웹훅은 값을 자신의 주소로만 보내며, 값은 로그에 남지 않습니다. 변수를 다시 일반으로 바꾸면 저장된 값이 삭제됩니다.",
+    "hintSecretNotAllowed": "{name}은(는) 비밀 변수이므로 여기에서 사용할 수 없습니다"
   },
   "favorites": {
     "noMatches": "일치하는 즐겨찾기 없음",

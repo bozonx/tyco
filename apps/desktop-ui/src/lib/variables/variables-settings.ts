@@ -4,6 +4,7 @@ import {
   variableReferences,
   resolveVariables,
   renameVariableReferences,
+  variableSecretRef,
   type UserConfig,
   type VariableConfig,
   type VariableNameIssue,
@@ -104,6 +105,24 @@ export function renameVariableIn(
   return undefined
 }
 
+/**
+ * Makes the variable `id` secret or plain. Its value is kept in the secret
+ * store, not in the config: a plain value it had leaves the config, and a
+ * secret one is not shown back, so a plain variable starts without a value
+ */
+export function setVariableSecret(
+  config: VariablesConfig,
+  id: string,
+  isSecret: boolean
+): void {
+  config.variables = config.variables.map((variable) => {
+    if (variable.id !== id) return variable
+    const { isSecret: _previous, ...rest } = variable
+    return isSecret ? { ...rest, isSecret: true } : rest
+  })
+  setVariableValue(config, id, '')
+}
+
 /** Removes the declaration and the value this device has for it */
 export function removeVariable(config: VariablesConfig, id: string): void {
   config.variables = config.variables.filter((variable) => variable.id !== id)
@@ -120,12 +139,26 @@ export function setVariableValue(
   config.variableValues = value.trim() ? { ...rest, [id]: value } : rest
 }
 
+/**
+ * Whether the variable has a value on this device: a secret one in the secret
+ * store, see `hasSecretValue`
+ */
+export const hasVariableValue = (
+  variable: VariableConfig,
+  config: Pick<UserConfig, 'variableValues'>,
+  hasSecretValue: (variableId: string) => boolean
+): boolean =>
+  variable.isSecret
+    ? hasSecretValue(variable.id)
+    : Boolean(config.variableValues[variable.id]?.trim())
+
 /** The declared variables without a value on this device */
 export const unsetVariables = (
-  config: Pick<UserConfig, 'variables' | 'variableValues'>
+  config: Pick<UserConfig, 'variables' | 'variableValues'>,
+  hasSecretValue: (variableId: string) => boolean = () => false
 ): VariableConfig[] =>
   config.variables.filter(
-    (variable) => !config.variableValues[variable.id]?.trim()
+    (variable) => !hasVariableValue(variable, config, hasSecretValue)
   )
 
 /**
@@ -135,6 +168,8 @@ export const unsetVariables = (
  */
 export type VariableReferenceIssue =
   | { kind: 'cycle'; name: string }
+  /** A secret variable where it cannot go, or in the value of a variable */
+  | { kind: 'secretNotAllowed'; name: string }
   | { kind: 'notSet'; name: string; variableId: string }
   | { kind: 'notDeclared'; name: string }
   | { kind: 'invalidName'; name: string }
@@ -142,29 +177,58 @@ export type VariableReferenceIssue =
 
 const builtinNames: readonly string[] = BUILTIN_VARIABLES
 
+/** What the field of `templates` takes, and what this device has */
+export interface VariableReferenceOptions {
+  /** The field takes secret variables, see `canTakeSecretVariables` */
+  canUseSecrets?: boolean
+  /** Whether this device has the value of the secret variable */
+  hasSecretValue?: (variableId: string) => boolean
+}
+
 /** The issues of the references in `templates`, each name once */
 export function variableReferenceIssues(
   templates: readonly string[],
-  config: Pick<UserConfig, 'variables' | 'variableValues'>
+  config: Pick<UserConfig, 'variables' | 'variableValues'>,
+  options: VariableReferenceOptions = {}
 ): VariableReferenceIssue[] {
+  const hasSecretValue = options.hasSecretValue ?? (() => true)
   const values = Object.fromEntries(
     config.variables.flatMap((variable) => {
+      if (variable.isSecret)
+        return [[variable.name, variableSecretRef(variable.id)]]
       const value = config.variableValues[variable.id]
       return value?.trim() ? [[variable.name, value]] : []
     })
   )
   for (const name of builtinNames) values[name] = ''
-  const resolved = resolveVariables(
-    templates.flatMap(variableReferences),
-    values
+  const referenced = templates.flatMap(variableReferences)
+  const resolved = resolveVariables(referenced, values)
+  const isSecret = (name: string) =>
+    config.variables.some((item) => item.name === name && item.isSecret)
+  const misplaced = new Set([
+    ...resolved.nestedSecrets,
+    ...(options.canUseSecrets ? [] : referenced.filter(isSecret)),
+  ])
+  const unsetSecrets = config.variables.filter(
+    (variable) =>
+      variable.isSecret &&
+      referenced.includes(variable.name) &&
+      !misplaced.has(variable.name) &&
+      !hasSecretValue(variable.id)
   )
-  const names = new Set([...resolved.missing, ...resolved.cycles])
+  const names = new Set([
+    ...misplaced,
+    ...resolved.missing,
+    ...resolved.cycles,
+    ...unsetSecrets.map((variable) => variable.name),
+  ])
   return [...names].flatMap((name): VariableReferenceIssue[] => {
+    if (misplaced.has(name)) return [{ kind: 'secretNotAllowed', name }]
     if (resolved.cycles.includes(name)) return [{ kind: 'cycle', name }]
     if (builtinNames.includes(name)) return []
     const variable = config.variables.find((item) => item.name === name)
     if (variable)
-      return config.variableValues[variable.id]?.trim()
+      return hasVariableValue(variable, config, hasSecretValue)
         ? []
         : [{ kind: 'notSet', name, variableId: variable.id }]
     const upper = name.toUpperCase()

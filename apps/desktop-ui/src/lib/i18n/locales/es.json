@@ -952,7 +952,6 @@
     "invalidBaseUrl": "Primero introduce una dirección http(s) válida",
     "keyRemoveFailed": "No se pudo eliminar la clave",
     "keySaveFailed": "No se pudo actualizar la clave",
-    "keySavedOnDevice": "La clave se ha guardado solo en este dispositivo",
     "languagesTab": "Idiomas de traducción",
     "llmConnections": "Conexiones",
     "llmConnectionsHint": "Adónde envía Tyco las solicitudes de IA: Google, OpenRouter, DeepSeek o cualquier servidor con una API compatible con OpenAI, como un Ollama o LM Studio local. Los modelos se agregan dentro de su conexión. Una clave guardada va al almacenamiento seguro y no se vuelve a mostrar.",
@@ -1184,7 +1183,6 @@
     "saveRetry": "Reintentar el guardado",
     "saveUseTheirs": "Tomar los cambios de la otra ventana para estos ajustes",
     "searchFavoritesPlaceholder": "Buscar favoritos...",
-    "secretNotSetOnDevice": "La clave aún no está definida en este dispositivo. Introdúcela aquí: las claves nunca se sincronizan.",
     "secretStorageUnavailable": "El llavero del sistema no está disponible o está bloqueado, así que las claves de API no se pueden guardar ni leer. Instala o desbloquea GNOME Keyring, KWallet o KeePassXC.",
     "sectionAccessibility": "Accesibilidad",
     "sectionAppearance": "Apariencia",
@@ -1420,13 +1418,8 @@
     "profileMemoryResetCoreConfirm": "¿Vaciar el archivo de memoria principal core.md? Su contenido se sustituirá por una plantilla vacía.",
     "profileMemoryCompactConfirmTitle": "¿Compactar la memoria?",
     "profileMemoryCompactConfirm": "El modelo reescribirá {file} más corto, quitando repeticiones y lo obsoleto. La petición consume tokens. Verás los cambios antes de guardarlos y podrás descartarlos.",
-    "actionWebhookHeaderReplacePlaceholder": "Guardado. Introduce un valor nuevo para reemplazarlo",
-    "actionWebhookHeadersInfo": "Un valor normal se guarda en los ajustes y puede contener variables. Con el candado, el valor es secreto: va al almacén seguro y solo se envía a la dirección del webhook; úsalo para tokens, p. ej. Authorization: Bearer …",
-    "actionWebhookHeaderUnsaved": "Aún no se ha guardado: pulsa Guardar junto al valor. Irá al almacén seguro.",
-    "actionWebhookHeaderNeedsUrl": "Introduce primero una URL válida: el valor se vincula a la dirección del webhook.",
-    "actionWebhookHeaderSecretPlaceholder": "Valor secreto",
-    "actionWebhookHeaderMakeSecret": "Hacer secreto el valor",
-    "actionWebhookHeaderMakePlain": "Hacer normal el valor"
+    "actionWebhookHeadersInfo": "Los valores pueden contener variables. Para tokens, p. ej. Authorization: Bearer …, inserta una variable secreta: su valor queda en el llavero del sistema y solo se envía a los webhooks que la usan.",
+    "actionWebhookHeaderUseSecretVariable": "Este encabezado parece contener credenciales. Guarda su valor en una variable secreta para que no quede en la configuración."
   },
   "shortcuts": { "insertIntoEditor": "Insertar en el editor" },
   "theme": {
@@ -1484,10 +1477,11 @@
     "voiceRecognitionFailed": "No se pudo iniciar el reconocimiento de voz",
     "webhookEmptyUrl": "La URL del webhook está vacía",
     "webhookFailed": "La solicitud al webhook falló",
-    "webhookKeyNotSet": "La clave de este webhook no está definida en este dispositivo; introdúcela en los ajustes del comando",
+    "webhookKeyNotSet": "Una variable secreta de este webhook no tiene valor en este dispositivo; defínelo en Configuración → Variables",
     "webhookSuccess": "Webhook enviado correctamente",
     "soundBusyWithDialog": "El sonido está ocupado por el diálogo: deténgalo para grabar",
-    "scriptStarted": "Se inició el comando"
+    "scriptStarted": "Se inició el comando",
+    "secretVariableNotAllowed": "Una variable secreta no se puede usar aquí"
   },
   "operations": {
     "aiTask": "Comando de IA",
@@ -1662,7 +1656,7 @@
     "manage": "Gestionar variables…",
     "name": "Nombre",
     "nameHint": "Por ejemplo NOTES_DIR. Los comandos se refieren a ella por su nombre; al renombrarla se actualizan.",
-    "notForSecrets": "Los valores se guardan como texto plano y pueden acabar en un prompt o una URL. No guardes claves aquí: usa los campos de clave.",
+    "secretsNote": "Los valores de las variables normales se guardan como texto sin cifrar y pueden acabar en un prompt o una URL. Para claves y tokens, marca la variable como secreta.",
     "remove": "Eliminar variable",
     "removeConfirmMessage": "{name} se usa en comandos, proveedores u otras variables: {count}. Dejarán de funcionar hasta que se vuelva a declarar la variable.",
     "removeConfirmTitle": "¿Eliminar la variable?",
@@ -1673,7 +1667,16 @@
     "value": "Valor",
     "valueNotSet": "Sin valor en este dispositivo: los comandos que la usan no se ejecutan",
     "valuePlaceholder": "Una ruta, una dirección u otro texto",
-    "removeConfirmPrompt": "¿Eliminar la variable «{name}»?"
+    "removeConfirmPrompt": "¿Eliminar la variable «{name}»?",
+    "secret": "Secreta",
+    "secretInfo": "El valor de una variable secreta se guarda en el llavero del sistema de este dispositivo, no en la configuración, y no se vuelve a mostrar. Cada equipo define su propio valor.",
+    "secretWhereTitle": "Dónde se puede usar",
+    "secretWhereHeaders": "Encabezados de un webhook, p. ej. Authorization: Bearer …",
+    "secretWhereBody": "El cuerpo de un webhook",
+    "secretWhereScript": "El comando de un script: el valor se pasa en la variable de entorno {env}, y solo a los scripts que usan la variable",
+    "secretNotElsewhere": "No se puede usar en ningún otro sitio: ni en una URL, ni en una carpeta de trabajo, ni en el prompt de un comando de IA, ni en la dirección de un proveedor, ni en el valor de otra variable.",
+    "secretOnDevice": "Un webhook envía el valor solo a su propia dirección, y no llega a los registros. Si la variable vuelve a ser normal, se elimina el valor guardado.",
+    "hintSecretNotAllowed": "{name} es una variable secreta y no se puede usar aquí"
   },
   "favorites": {
     "noMatches": "No hay favoritos que coincidan",

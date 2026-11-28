@@ -34,22 +34,35 @@ import {
   addVariable,
   variableReferenceIssues,
 } from '../../lib/variables/variables-settings'
+import { useSecretsStore } from '../../stores/secrets'
 import AppIcon from '../common/AppIcon.vue'
 import InlineAction from '../common/InlineAction.vue'
-import { variableNameIssue } from '@tyco/shared'
+import { variableNameIssue, variableSecretId } from '@tyco/shared'
 
 /**
  * What the `{{var:NAME}}` of `templates` need on this device: a variable that
- * is not declared, one without a value here, or a name to correct
+ * is not declared, one without a value here, a name to correct, or a secret
+ * variable the field does not take
  */
-const props = defineProps<{ templates: readonly string[] }>()
+const props = defineProps<{
+  templates: readonly string[]
+  /** The field takes secret variables, see `canTakeSecretVariables` */
+  canUseSecrets?: boolean
+}>()
 
 const { t } = useI18n()
 const context = inject(SETTINGS_CONTEXT_KEY, null)
+const secretsStore = useSecretsStore()
 
 const issues = computed(() => {
   const config = context?.draft.value
-  return config ? variableReferenceIssues(props.templates, config) : []
+  return config
+    ? variableReferenceIssues(props.templates, config, {
+        canUseSecrets: props.canUseSecrets,
+        hasSecretValue: (id) =>
+          Object.hasOwn(secretsStore.secrets, variableSecretId(id)),
+      })
+    : []
 })
 
 function canDeclare(name: string): boolean {
@@ -69,6 +82,8 @@ function messageOf(issue: VariableReferenceIssue): string {
   switch (issue.kind) {
     case 'cycle':
       return t('variables.hintCycle', { name: issue.name })
+    case 'secretNotAllowed':
+      return t('variables.hintSecretNotAllowed', { name: issue.name })
     case 'notSet':
       return t('variables.hintNotSet', { name: issue.name })
     case 'notDeclared':

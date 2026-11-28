@@ -952,7 +952,6 @@
     "invalidBaseUrl": "Saisissez d’abord une adresse http(s) valide",
     "keyRemoveFailed": "Impossible de supprimer la clé",
     "keySaveFailed": "Impossible de mettre à jour la clé",
-    "keySavedOnDevice": "La clé est enregistrée sur cet appareil uniquement",
     "languagesTab": "Langues de traduction",
     "llmConnections": "Connexions",
     "llmConnectionsHint": "Où Tyco envoie les requêtes IA : Google, OpenRouter, DeepSeek ou tout serveur doté d’une API compatible OpenAI, comme un Ollama ou un LM Studio local. Les modèles s’ajoutent dans leur connexion. Une clé enregistrée va dans le stockage sécurisé et n’est plus jamais affichée.",
@@ -1184,7 +1183,6 @@
     "saveRetry": "Réessayer l’enregistrement",
     "saveUseTheirs": "Reprendre les modifications de l'autre fenêtre pour ces paramètres",
     "searchFavoritesPlaceholder": "Rechercher des favoris…",
-    "secretNotSetOnDevice": "La clé n’est pas encore définie sur cet appareil. Saisissez-la ici : les clés ne sont jamais synchronisées.",
     "secretStorageUnavailable": "Le trousseau du système est indisponible ou verrouillé : les clés d’API ne peuvent être ni enregistrées ni lues. Installez ou déverrouillez GNOME Keyring, KWallet ou KeePassXC.",
     "sectionAccessibility": "Accessibilité",
     "sectionAppearance": "Apparence",
@@ -1420,13 +1418,8 @@
     "profileMemoryResetCoreConfirm": "Vider le fichier de mémoire principal core.md ? Son contenu sera remplacé par un modèle vide.",
     "profileMemoryCompactConfirmTitle": "Compacter la mémoire ?",
     "profileMemoryCompactConfirm": "Le modèle réécrit {file} plus court en supprimant les répétitions et ce qui est dépassé. La requête consomme des jetons. Vous verrez les changements avant l’enregistrement et pourrez les refuser.",
-    "actionWebhookHeaderReplacePlaceholder": "Enregistré. Saisissez une nouvelle valeur pour la remplacer",
-    "actionWebhookHeadersInfo": "Une valeur normale est conservée dans les paramètres et peut contenir des variables. Avec le cadenas, la valeur est secrète : elle va dans le stockage sécurisé et n’est envoyée qu’à l’adresse du webhook — à utiliser pour les jetons, p. ex. Authorization: Bearer …",
-    "actionWebhookHeaderUnsaved": "Pas encore enregistré : cliquez sur Enregistrer à côté de la valeur. Elle ira dans le stockage sécurisé.",
-    "actionWebhookHeaderNeedsUrl": "Saisissez d’abord une URL valide : la valeur est liée à l’adresse du webhook.",
-    "actionWebhookHeaderSecretPlaceholder": "Valeur secrète",
-    "actionWebhookHeaderMakeSecret": "Rendre la valeur secrète",
-    "actionWebhookHeaderMakePlain": "Rendre la valeur normale"
+    "actionWebhookHeadersInfo": "Les valeurs peuvent contenir des variables. Pour les jetons, par ex. Authorization: Bearer …, insérez une variable secrète : sa valeur reste dans le trousseau du système et n’est envoyée qu’aux webhooks qui l’utilisent.",
+    "actionWebhookHeaderUseSecretVariable": "Cet en-tête semble contenir des identifiants. Gardez sa valeur dans une variable secrète pour qu’elle ne reste pas dans les paramètres."
   },
   "shortcuts": { "insertIntoEditor": "Insérer dans l’éditeur" },
   "theme": {
@@ -1484,10 +1477,11 @@
     "voiceRecognitionFailed": "Impossible de démarrer la reconnaissance vocale",
     "webhookEmptyUrl": "L’URL du webhook est vide",
     "webhookFailed": "La requête au webhook a échoué",
-    "webhookKeyNotSet": "La clé de ce webhook n’est pas définie sur cet appareil ; saisissez-la dans les paramètres de la commande",
+    "webhookKeyNotSet": "Une variable secrète de ce webhook n’a pas de valeur sur cet appareil ; définissez-la dans Paramètres → Variables",
     "webhookSuccess": "Webhook envoyé avec succès",
     "soundBusyWithDialog": "Le son est occupé par le dialogue : arrêtez-le pour enregistrer",
-    "scriptStarted": "La commande a été lancée"
+    "scriptStarted": "La commande a été lancée",
+    "secretVariableNotAllowed": "Une variable secrète ne peut pas être utilisée ici"
   },
   "operations": {
     "aiTask": "Commande IA",
@@ -1662,7 +1656,7 @@
     "manage": "Gérer les variables…",
     "name": "Nom",
     "nameHint": "Par exemple NOTES_DIR. Les commandes y font référence par son nom ; un renommage les met à jour.",
-    "notForSecrets": "Les valeurs sont stockées en clair et peuvent finir dans un prompt ou une URL. N’y mettez pas de clés : utilisez les champs de clé.",
+    "secretsNote": "Les valeurs des variables ordinaires sont stockées en clair et peuvent se retrouver dans un prompt ou une URL. Pour les clés et les jetons, marquez la variable comme secrète.",
     "remove": "Supprimer la variable",
     "removeConfirmMessage": "{name} est utilisée par des commandes, des fournisseurs ou d’autres variables : {count}. Ils cesseront de fonctionner jusqu’à ce que la variable soit déclarée à nouveau.",
     "removeConfirmTitle": "Supprimer la variable ?",
@@ -1673,7 +1667,16 @@
     "value": "Valeur",
     "valueNotSet": "Aucune valeur sur cet appareil : les commandes qui l’utilisent ne s’exécutent pas",
     "valuePlaceholder": "Un chemin, une adresse ou un autre texte",
-    "removeConfirmPrompt": "Supprimer la variable « {name} » ?"
+    "removeConfirmPrompt": "Supprimer la variable « {name} » ?",
+    "secret": "Secrète",
+    "secretInfo": "La valeur d’une variable secrète est conservée dans le trousseau du système de cet appareil, pas dans les paramètres, et n’est plus affichée. Chaque ordinateur définit sa propre valeur.",
+    "secretWhereTitle": "Où l’utiliser",
+    "secretWhereHeaders": "Les en-têtes d’un webhook, par ex. Authorization: Bearer …",
+    "secretWhereBody": "Le corps d’un webhook",
+    "secretWhereScript": "La commande d’un script : la valeur est transmise dans la variable d’environnement {env}, et seulement aux scripts qui utilisent la variable",
+    "secretNotElsewhere": "Elle ne peut pas être utilisée ailleurs : ni dans une URL, ni dans un dossier de travail, ni dans le prompt d’une commande IA, ni dans l’adresse d’un fournisseur, ni dans la valeur d’une autre variable.",
+    "secretOnDevice": "Un webhook n’envoie la valeur qu’à sa propre adresse, et elle n’apparaît pas dans les journaux. Rendre la variable ordinaire supprime la valeur enregistrée.",
+    "hintSecretNotAllowed": "{name} est une variable secrète et ne peut pas être utilisée ici"
   },
   "favorites": {
     "noMatches": "Aucun favori correspondant",

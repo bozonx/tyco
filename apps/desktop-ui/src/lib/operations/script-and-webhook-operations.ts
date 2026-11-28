@@ -4,7 +4,9 @@ import {
   type ScriptActionRequest,
   type ScriptExecutionResult,
   scriptTakesText,
+  type VariableValues,
   type WebhookOperationConfig,
+  variableReferences,
   webhookTakesText,
 } from '@tyco/shared'
 
@@ -44,6 +46,8 @@ export interface ScriptAndWebhookOperationDependencies {
    * another one is not sent
    */
   secretIds?: () => Promise<ReadonlySet<string>>
+  /** The values of the variables on this device */
+  variables?: () => VariableValues
   /** Resolves with the response body; rejects once `signal` aborts */
   executeWebhook?: (
     target: WebhookTarget,
@@ -157,12 +161,25 @@ function createScriptOperation(
   }
 }
 
-/** The keys a webhook refers to: its secret headers */
-function webhookSecretIds(config: WebhookOperationConfig): string[] {
-  return Object.values(config.headers ?? {}).flatMap((value) => {
-    const id = secretIdFromRef(value)
+/**
+ * The keys a webhook refers to: the values of the secret variables its headers
+ * and body refer to
+ */
+function webhookSecretIds(
+  config: WebhookOperationConfig,
+  variables: VariableValues
+): string[] {
+  const templates = [
+    ...Object.values(config.headers ?? {}),
+    ...((config.method || 'POST') === 'POST'
+      ? [config.payloadTemplate ?? '']
+      : []),
+  ]
+  const ids = templates.flatMap(variableReferences).flatMap((name) => {
+    const id = secretIdFromRef(variables[name] ?? '')
     return id ? [id] : []
   })
+  return [...new Set(ids)]
 }
 
 function createWebhookOperation(
@@ -190,7 +207,8 @@ function createWebhookOperation(
       // entered here is asked for rather than the request sent without it
       if (deps.secretIds) {
         const known = await deps.secretIds()
-        if (webhookSecretIds(config).some((id) => !known.has(id)))
+        const variables = deps.variables?.() ?? {}
+        if (webhookSecretIds(config, variables).some((id) => !known.has(id)))
           return {
             ok: false,
             level: 'warn',

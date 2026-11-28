@@ -1,10 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { type ActionPageConfig } from '@tyco/shared'
 
-import { secretRef } from '../net/secrets'
 import { createCommand } from './command-config'
-import { commandSecretIds, isSecretReferenced } from './command-secrets'
 import {
   createCommandRemovalModel,
   removeCommandFromAiCommands,
@@ -17,7 +15,7 @@ describe('command removal model', () => {
       ...createCommand('webhook', 'test'),
       operationConfig: {
         url: 'https://example.com',
-        headers: { authorization: 'tyco-secret:webhook.header.test' },
+        headers: { authorization: 'Bearer {{var:TOKEN}}' },
       },
     }
     let commands = [command]
@@ -27,7 +25,6 @@ describe('command removal model', () => {
         slots: { q: { type: 'command', commandId: command.id } },
       },
     ]
-    const removeSecret = vi.fn().mockResolvedValue(undefined)
     const model = createCommandRemovalModel({
       getCommands: () => commands,
       getActionPages: () => pages,
@@ -37,15 +34,10 @@ describe('command removal model', () => {
       updateActionPages: (value) => {
         pages = value
       },
-      removeSecret,
-      persist: vi.fn().mockResolvedValue(undefined),
-      isSaved: () => true,
-      notifyError: vi.fn(),
     })
     return {
       command,
       model,
-      removeSecret,
       getCommands: () => commands,
       getPages: () => pages,
       setPages: (value: ActionPageConfig[]) => {
@@ -59,91 +51,6 @@ describe('command removal model', () => {
     f.model.removeCommand(f.command)
     expect(f.getCommands()).toEqual([])
     expect(f.getPages()[0]?.slots).toEqual({})
-  })
-
-  it('cleans up webhook secrets after removal', async () => {
-    const f = fixture()
-    f.model.removeCommand(f.command)
-    await vi.waitFor(() =>
-      expect(f.removeSecret).toHaveBeenCalledExactlyOnceWith(
-        'webhook.header.test'
-      )
-    )
-  })
-
-  it('keeps a secret another command still refers to', async () => {
-    const f = fixture()
-    const twin = {
-      ...createCommand('webhook', 'twin'),
-      operationConfig: {
-        url: 'https://example.com',
-        headers: { authorization: secretRef('webhook.header.test') },
-      },
-    }
-    let commands = [f.command, twin]
-    const removeSecret = vi.fn().mockResolvedValue(undefined)
-    const persist = vi.fn().mockResolvedValue(undefined)
-    const model = createCommandRemovalModel({
-      getCommands: () => commands,
-      getActionPages: () => [],
-      updateCommands: (value) => {
-        commands = value as typeof commands
-      },
-      updateActionPages: vi.fn(),
-      removeSecret,
-      persist,
-      isSaved: () => true,
-      notifyError: vi.fn(),
-    })
-    model.removeCommand(f.command)
-    await vi.waitFor(() => expect(persist).toHaveBeenCalled())
-    await Promise.resolve()
-    expect(removeSecret).not.toHaveBeenCalled()
-  })
-
-  it('finds the secrets of a webhook in its headers', () => {
-    const command = {
-      ...createCommand('webhook', 'hook'),
-      operationConfig: {
-        url: 'https://example.com',
-        headers: {
-          authorization: secretRef('webhook.header.a'),
-          'x-key': secretRef('webhook.header.b'),
-          plain: 'value',
-        },
-      },
-    }
-    expect(commandSecretIds(command).sort()).toEqual([
-      'webhook.header.a',
-      'webhook.header.b',
-    ])
-    expect(commandSecretIds(createCommand('script', 'script'))).toEqual([])
-    expect(isSecretReferenced([command], 'webhook.header.b')).toBe(true)
-    // an id that only contains another one is not a reference to it
-    expect(isSecretReferenced([command], 'webhook.header')).toBe(false)
-  })
-
-  it('handles secret cleanup failure without breaking command deletion', async () => {
-    const f = fixture()
-    const notifyError = vi.fn()
-    const error = new Error('Secret removal failed')
-    f.removeSecret.mockRejectedValue(error)
-    let commands = [f.command]
-    const model = createCommandRemovalModel({
-      getCommands: () => commands,
-      getActionPages: () => [],
-      updateCommands: (value) => {
-        commands = value as typeof commands
-      },
-      updateActionPages: vi.fn(),
-      removeSecret: f.removeSecret,
-      persist: vi.fn().mockResolvedValue(undefined),
-      isSaved: () => true,
-      notifyError,
-    })
-    model.removeCommand(f.command)
-    await vi.waitFor(() => expect(notifyError).toHaveBeenCalledWith(error))
-    expect(commands).toEqual([])
   })
 
   it('leaves the custom hotkeys of the command without action', () => {

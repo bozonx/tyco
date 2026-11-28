@@ -1,6 +1,6 @@
 // Generated from src-tauri by scripts/generate-desktop-commands.mjs.
 // Do not edit: run pnpm generate:desktop.
-// Source hash: c2469a6518724afa2c3853dbbb718f555980c6c632aa2c564553bccd3a6b65c7
+// Source hash: b3de67f71244566d51aee99b251bd3b51be6dddac7cf4294d478ba648cd171fb
 import type { PluginManifest } from '@tyco/plugin-sdk'
 import type { ChatMessagePart } from '../desktop/chat'
 import type { UserConfig } from '../user-config'
@@ -285,6 +285,18 @@ export type AudioAppsEvent = { type: 'apps'; apps: Array<AudioApp> }
 
 /** An input device (microphone) available on this machine. */
 export type AudioInputDevice = { id: string; label: string; isDefault: boolean }
+
+/**
+ * Where the value of a secret goes into the body: the webview writes a marker
+ * it made up for this request, which the text of the request cannot guess, in
+ * place of the value.
+ */
+export type BodySecret = {
+  marker: string
+  secretId: string
+  /** The marker stands inside a JSON string: the value is escaped for it. */
+  isJson: boolean
+}
 
 /** Where the audio of a capture comes from. */
 export type CaptureSource =
@@ -768,6 +780,11 @@ export type FetchRequest = {
   body?: string | null
   /** A request of the app itself rather than of an AI provider. */
   purpose?: FetchPurpose | null
+  /**
+   * The values of secret variables to put into the body of a webhook, see
+   * `request::fill_body_secrets`.
+   */
+  bodySecrets?: Array<BodySecret>
 }
 
 export type HotkeyApplyRequest = {

@@ -13,6 +13,7 @@ use std::path::Path;
 
 use serde_json::Value;
 
+use crate::services::secrets::Secrets;
 use crate::services::variables::VariableValues;
 use crate::{errors::AppError, models::user_config};
 
@@ -28,11 +29,13 @@ pub struct SavedScriptRun<'a> {
 }
 
 /// Runs the saved script `run.command_id` of `config`, its variables filled
-/// with `variables`, the values of this device.
+/// with `variables`, the values of this device. `secrets` is read only when
+/// the command refers to a secret variable.
 pub fn execute_saved_script(
     runs: &ScriptRuns,
     config: &Value,
     variables: &VariableValues,
+    secrets: impl FnOnce() -> Secrets,
     run: &SavedScriptRun,
     log_dir: Option<&Path>,
 ) -> Result<ScriptExecutionResult, AppError> {
@@ -55,6 +58,8 @@ pub fn execute_saved_script(
         )));
     }
     let operation_config = &command.operation_config;
+    let mut variables = variables.clone();
+    variables.load_secrets(&operation_config.command, secrets);
     execute_script(
         runs,
         &ScriptRequest {
@@ -68,7 +73,7 @@ pub fn execute_saved_script(
             is_detached: operation_config.is_detached,
             should_log_output: run.should_log_output,
             run_id: run.run_id,
-            variables,
+            variables: &variables,
         },
         log_dir,
     )
@@ -91,6 +96,7 @@ mod tests {
                 &ScriptRuns::default(),
                 &config,
                 &VariableValues::default(),
+                Secrets::new,
                 &SavedScriptRun {
                     command_id,
                     text: "",

@@ -46,17 +46,18 @@ describe('a window without the clients', () => {
 })
 
 describe('webhook keys', () => {
-  it('asks for a secret header not set on this device', async () => {
+  it('asks for a secret variable not set on this device', async () => {
     const executeWebhook = vi.fn()
     const [, webhook] = createScriptAndWebhookOperations({
       executeWebhook,
-      secretIds: async () => new Set<string>(),
+      secretIds: async () => new Set<string>(['var.other']),
+      variables: () => ({ TOKEN: 'tyco-secret:var.token', PLAIN: 'p' }),
     })
     const result = await webhook.run({
       input: {},
       config: {
         url: 'https://x.test',
-        headers: { Authorization: 'tyco-secret:webhook.header.a' },
+        headers: { Authorization: 'Bearer {{var:TOKEN}} {{var:PLAIN}}' },
       },
       source: 'menu',
       signal: new AbortController().signal,

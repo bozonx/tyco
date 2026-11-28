@@ -952,7 +952,6 @@
     "invalidBaseUrl": "Enter a valid http(s) address first",
     "keyRemoveFailed": "Failed to remove the key",
     "keySaveFailed": "Failed to update the key",
-    "keySavedOnDevice": "The key is saved on this device only",
     "languagesTab": "Translation languages",
     "llmConnections": "Connections",
     "llmConnectionsHint": "Where Tyco sends AI requests: Google, OpenRouter, DeepSeek or any server with an OpenAI-compatible API, such as a local Ollama or LM Studio. Models are added inside their connection. A saved key goes to secure storage and is never shown again.",
@@ -1184,7 +1183,6 @@
     "saveRetry": "Retry saving",
     "saveUseTheirs": "Take the other window's changes for these settings",
     "searchFavoritesPlaceholder": "Search favorites…",
-    "secretNotSetOnDevice": "The key is not set on this device yet. Enter it here: keys are never synced.",
     "secretStorageUnavailable": "The system keychain is unavailable or locked, so API keys can be neither saved nor read. Install or unlock GNOME Keyring, KWallet or KeePassXC.",
     "sectionAccessibility": "Accessibility",
     "sectionAppearance": "Appearance",
@@ -1420,13 +1418,8 @@
     "profileMemoryResetCoreConfirm": "Clear the main memory file core.md? Its content is replaced with an empty template.",
     "profileMemoryCompactConfirmTitle": "Compact the memory?",
     "profileMemoryCompactConfirm": "The model rewrites {file} shorter, removing repetitions and outdated items. The request uses tokens. You see the changes before they are saved and can reject them.",
-    "actionWebhookHeaderReplacePlaceholder": "Saved. Enter a new value to replace it",
-    "actionWebhookHeadersInfo": "A plain value is kept in the settings and may contain variables. With the lock, a value is secret: it goes to the secure store and is sent only to the webhook’s address — use it for tokens, e.g. Authorization: Bearer …",
-    "actionWebhookHeaderUnsaved": "Not saved yet: press Save next to the value. It goes to the secure store.",
-    "actionWebhookHeaderNeedsUrl": "Enter a valid URL first: a value is bound to the webhook’s address.",
-    "actionWebhookHeaderSecretPlaceholder": "Secret value",
-    "actionWebhookHeaderMakeSecret": "Make the value secret",
-    "actionWebhookHeaderMakePlain": "Make the value plain"
+    "actionWebhookHeadersInfo": "Values may contain variables. For tokens, e.g. Authorization: Bearer …, insert a secret variable: its value stays in the system keychain and goes only to the webhooks that use it.",
+    "actionWebhookHeaderUseSecretVariable": "This header looks like a credential. Keep its value in a secret variable so that it does not stay in the settings."
   },
   "shortcuts": { "insertIntoEditor": "Insert into editor" },
   "theme": {
@@ -1484,10 +1477,11 @@
     "voiceRecognitionFailed": "Failed to start voice recognition",
     "webhookEmptyUrl": "Webhook URL is empty",
     "webhookFailed": "Webhook request failed",
-    "webhookKeyNotSet": "The key of this webhook is not set on this device; enter it in the command settings",
+    "webhookKeyNotSet": "A secret variable of this webhook has no value on this device; set it in Settings → Variables",
     "webhookSuccess": "Webhook sent successfully",
     "soundBusyWithDialog": "The sound is busy with the dialog: stop it to record",
-    "scriptStarted": "The command was started"
+    "scriptStarted": "The command was started",
+    "secretVariableNotAllowed": "A secret variable cannot be used here"
   },
   "operations": {
     "aiTask": "AI command",
@@ -1662,7 +1656,7 @@
     "manage": "Manage variables…",
     "name": "Name",
     "nameHint": "For example NOTES_DIR. Commands refer to it by name; renaming updates them.",
-    "notForSecrets": "Values are stored as plain text and may go into a prompt or a URL. Do not put keys here: use the key fields instead.",
+    "secretsNote": "Values of ordinary variables are stored as plain text and may go into a prompt or a URL. For keys and tokens, mark the variable as secret.",
     "remove": "Remove variable",
     "removeConfirmMessage": "{name} is used by commands, providers or other variables: {count}. They will stop working until the variable is declared again.",
     "removeConfirmTitle": "Remove the variable?",
@@ -1673,7 +1667,16 @@
     "value": "Value",
     "valueNotSet": "No value on this device: commands that use it do not run",
     "valuePlaceholder": "A path, an address or other text",
-    "removeConfirmPrompt": "Remove variable “{name}”?"
+    "removeConfirmPrompt": "Remove variable “{name}”?",
+    "secret": "Secret",
+    "secretInfo": "The value of a secret variable is kept in the system keychain of this device, not in the settings, and is not shown again. Each computer sets its own value.",
+    "secretWhereTitle": "Where it can be used",
+    "secretWhereHeaders": "Webhook headers, e.g. Authorization: Bearer …",
+    "secretWhereBody": "The body of a webhook",
+    "secretWhereScript": "The command of a script: the value is passed in the {env} environment variable, and only to scripts that use the variable",
+    "secretNotElsewhere": "It cannot be used anywhere else: not in a URL, a working folder, an AI command prompt, a provider address or the value of another variable.",
+    "secretOnDevice": "A webhook sends the value only to its own address, and it is kept out of the logs. Making the variable ordinary again deletes the stored value.",
+    "hintSecretNotAllowed": "{name} is a secret variable and cannot be used here"
   },
   "favorites": {
     "noMatches": "No matching favorites",

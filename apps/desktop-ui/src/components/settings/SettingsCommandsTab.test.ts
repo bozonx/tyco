@@ -18,23 +18,12 @@ vi.mock('../../composables/use-i18n', () => ({
   }),
 }))
 
-const removeSecret = vi.fn().mockResolvedValue(undefined)
 const toastKey = vi.fn()
 
 vi.mock('../../composables/use-toast', () => ({
   default: () => ({ toastKey }),
 }))
 
-vi.mock('../../stores/settings-session', () => ({
-  useSettingsSessionStore: () => ({
-    persist: vi.fn().mockResolvedValue(undefined),
-    isSaved: () => true,
-  }),
-}))
-
-vi.mock('../../stores/secrets', () => ({
-  useSecretsStore: () => ({ removeSecret }),
-}))
 vi.mock('../../stores/operations', async () => {
   const { testOperations } = await import('../../lib/operations/testing')
   const tools = testOperations()
@@ -46,7 +35,7 @@ const webhook = {
   name: 'Hook',
   operationConfig: {
     url: 'https://x.test',
-    headers: { Authorization: 'tyco-secret:webhook.header.wh1' },
+    headers: { Authorization: 'Bearer {{var:TOKEN}}' },
   },
 }
 const script = { ...createCommand('script', 'sc1'), name: 'Backup' }
@@ -282,7 +271,6 @@ describe('SettingsCommandsTab.vue', () => {
   })
 
   it('opens confirmation dialog on delete and cancels without deleting', async () => {
-    removeSecret.mockClear()
     const wrapper = mountTab()
     await pickMenuItem(wrapper, 0, 1)
 
@@ -296,11 +284,9 @@ describe('SettingsCommandsTab.vue', () => {
     await nextTick()
     expect(modal.props('open')).toBe(false)
     expect(commandIds()).toEqual(['wh1', 'sc1'])
-    expect(removeSecret).not.toHaveBeenCalled()
   })
 
   it('deletes command and its action page slots upon confirmation', async () => {
-    removeSecret.mockClear()
     const wrapper = mountTab()
     await pickMenuItem(wrapper, 0, 1)
 
@@ -314,20 +300,6 @@ describe('SettingsCommandsTab.vue', () => {
       w: { type: 'standard', actionId: 'translationMenu' },
     })
     expect(wrapper.find('.commands-notice').exists()).toBe(false)
-  })
-
-  it('removes webhook secrets upon confirmed deletion', async () => {
-    removeSecret.mockClear()
-    const wrapper = mountTab()
-    await pickMenuItem(wrapper, 0, 1)
-
-    const modal = wrapper.findComponent({ name: 'ConfirmModal' })
-    await modal.vm.$emit('confirm')
-    await nextTick()
-
-    await vi.waitFor(() =>
-      expect(removeSecret).toHaveBeenCalledWith('webhook.header.wh1')
-    )
   })
 
   it('deletes an empty command immediately without confirmation', async () => {

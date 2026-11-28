@@ -952,7 +952,6 @@
     "invalidBaseUrl": "Geben Sie zuerst eine gültige http(s)-Adresse ein",
     "keyRemoveFailed": "Der Schlüssel konnte nicht entfernt werden",
     "keySaveFailed": "Der Schlüssel konnte nicht aktualisiert werden",
-    "keySavedOnDevice": "Der Schlüssel ist nur auf diesem Gerät gespeichert",
     "languagesTab": "Übersetzungssprachen",
     "llmConnections": "Verbindungen",
     "llmConnectionsHint": "Wohin Tyco KI-Anfragen sendet: Google, OpenRouter, DeepSeek oder ein beliebiger Server mit OpenAI-kompatibler API, etwa ein lokales Ollama oder LM Studio. Modelle werden innerhalb ihrer Verbindung hinzugefügt. Ein gespeicherter Schlüssel kommt in den sicheren Speicher und wird nie wieder angezeigt.",
@@ -1184,7 +1183,6 @@
     "saveRetry": "Speichern erneut versuchen",
     "saveUseTheirs": "Änderungen aus dem anderen Fenster für diese Einstellungen übernehmen",
     "searchFavoritesPlaceholder": "Favoriten suchen…",
-    "secretNotSetOnDevice": "Der Schlüssel ist auf diesem Gerät noch nicht gesetzt. Gib ihn hier ein: Schlüssel werden nie synchronisiert.",
     "secretStorageUnavailable": "Der Schlüsselbund des Systems ist nicht verfügbar oder gesperrt, daher können API-Schlüssel weder gespeichert noch gelesen werden. Installieren oder entsperren Sie GNOME Keyring, KWallet oder KeePassXC.",
     "sectionAccessibility": "Barrierefreiheit",
     "sectionAppearance": "Darstellung",
@@ -1420,13 +1418,8 @@
     "profileMemoryResetCoreConfirm": "Die Hauptgedächtnisdatei core.md leeren? Ihr Inhalt wird durch eine leere Vorlage ersetzt.",
     "profileMemoryCompactConfirmTitle": "Gedächtnis verdichten?",
     "profileMemoryCompactConfirm": "Das Modell schreibt {file} kürzer neu und entfernt Wiederholungen und Veraltetes. Die Anfrage verbraucht Tokens. Vor dem Speichern sehen Sie die Änderungen und können sie verwerfen.",
-    "actionWebhookHeaderReplacePlaceholder": "Gespeichert. Geben Sie einen neuen Wert ein, um ihn zu ersetzen",
-    "actionWebhookHeadersInfo": "Ein normaler Wert steht in den Einstellungen und darf Variablen enthalten. Mit dem Schloss ist ein Wert geheim: Er kommt in den sicheren Speicher und wird nur an die Adresse des Webhooks gesendet — nutze das für Tokens, z. B. Authorization: Bearer …",
-    "actionWebhookHeaderUnsaved": "Noch nicht gespeichert: Klicke neben dem Wert auf Speichern. Er kommt in den sicheren Speicher.",
-    "actionWebhookHeaderNeedsUrl": "Gib zuerst eine gültige URL ein: Ein Wert wird an die Adresse des Webhooks gebunden.",
-    "actionWebhookHeaderSecretPlaceholder": "Geheimer Wert",
-    "actionWebhookHeaderMakeSecret": "Wert geheim machen",
-    "actionWebhookHeaderMakePlain": "Wert als normal festlegen"
+    "actionWebhookHeadersInfo": "Werte können Variablen enthalten. Für Tokens, z. B. Authorization: Bearer …, fügen Sie eine geheime Variable ein: Ihr Wert bleibt im Schlüsselbund des Systems und geht nur an die Webhooks, die sie verwenden.",
+    "actionWebhookHeaderUseSecretVariable": "Dieser Header sieht nach Zugangsdaten aus. Legen Sie den Wert in einer geheimen Variable ab, damit er nicht in den Einstellungen bleibt."
   },
   "shortcuts": { "insertIntoEditor": "In den Editor einfügen" },
   "theme": {
@@ -1484,10 +1477,11 @@
     "voiceRecognitionFailed": "Die Spracherkennung konnte nicht gestartet werden",
     "webhookEmptyUrl": "Die Webhook-URL ist leer",
     "webhookFailed": "Webhook-Anfrage fehlgeschlagen",
-    "webhookKeyNotSet": "Der Schlüssel dieses Webhooks ist auf diesem Gerät nicht gesetzt; gib ihn in den Befehlseinstellungen ein",
+    "webhookKeyNotSet": "Eine geheime Variable dieses Webhooks hat auf diesem Gerät keinen Wert; legen Sie ihn unter Einstellungen → Variablen fest",
     "webhookSuccess": "Webhook erfolgreich gesendet",
     "soundBusyWithDialog": "Der Ton wird vom Dialog belegt: Beenden Sie ihn, um aufzunehmen",
-    "scriptStarted": "Der Befehl wurde gestartet"
+    "scriptStarted": "Der Befehl wurde gestartet",
+    "secretVariableNotAllowed": "Eine geheime Variable kann hier nicht verwendet werden"
   },
   "operations": {
     "aiTask": "KI-Befehl",
@@ -1662,7 +1656,7 @@
     "manage": "Variablen verwalten…",
     "name": "Name",
     "nameHint": "Zum Beispiel NOTES_DIR. Befehle verweisen über den Namen darauf; eine Umbenennung aktualisiert sie.",
-    "notForSecrets": "Werte werden als Klartext gespeichert und können in einen Prompt oder eine URL gelangen. Speichern Sie hier keine Schlüssel – dafür gibt es die Schlüsselfelder.",
+    "secretsNote": "Werte normaler Variablen werden als Klartext gespeichert und können in einen Prompt oder eine URL gelangen. Markieren Sie die Variable für Schlüssel und Tokens als geheim.",
     "remove": "Variable entfernen",
     "removeConfirmMessage": "{name} wird von Befehlen, Anbietern oder anderen Variablen verwendet: {count}. Sie funktionieren erst wieder, wenn die Variable erneut deklariert wird.",
     "removeConfirmTitle": "Variable entfernen?",
@@ -1673,7 +1667,16 @@
     "value": "Wert",
     "valueNotSet": "Kein Wert auf diesem Gerät: Befehle, die sie nutzen, werden nicht ausgeführt",
     "valuePlaceholder": "Ein Pfad, eine Adresse oder anderer Text",
-    "removeConfirmPrompt": "Variable „{name}“ entfernen?"
+    "removeConfirmPrompt": "Variable „{name}“ entfernen?",
+    "secret": "Geheim",
+    "secretInfo": "Der Wert einer geheimen Variable liegt im Schlüsselbund des Systems auf diesem Gerät, nicht in den Einstellungen, und wird nicht wieder angezeigt. Jeder Computer setzt seinen eigenen Wert.",
+    "secretWhereTitle": "Wo sie verwendet werden kann",
+    "secretWhereHeaders": "Header eines Webhooks, z. B. Authorization: Bearer …",
+    "secretWhereBody": "Der Body eines Webhooks",
+    "secretWhereScript": "Der Befehl eines Skripts: Der Wert wird in der Umgebungsvariable {env} übergeben, und nur an Skripte, die die Variable verwenden",
+    "secretNotElsewhere": "Anderswo ist sie nicht verwendbar: nicht in einer URL, einem Arbeitsordner, dem Prompt eines KI-Befehls, der Adresse eines Anbieters oder dem Wert einer anderen Variable.",
+    "secretOnDevice": "Ein Webhook sendet den Wert nur an seine eigene Adresse, und er gelangt nicht in die Protokolle. Wird die Variable wieder normal, wird der gespeicherte Wert gelöscht.",
+    "hintSecretNotAllowed": "{name} ist eine geheime Variable und kann hier nicht verwendet werden"
   },
   "favorites": {
     "noMatches": "Keine passenden Favoriten",

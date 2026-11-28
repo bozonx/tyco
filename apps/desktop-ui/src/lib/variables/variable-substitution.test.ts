@@ -93,3 +93,44 @@ describe('URL templates', () => {
     expect(isValid('not a url {{var:X}}')).toBe(false)
   })
 })
+
+describe('secret variables', () => {
+  const values = variableValuesOf(
+    {
+      variables: [
+        { id: 'token', name: 'TOKEN', isSecret: true },
+        { id: 'url', name: 'URL' },
+      ],
+      // a plain value a secret variable had is never used
+      variableValues: { token: 'stale', url: 'https://x/{{var:TOKEN}}' },
+    },
+    { userDir: '', deviceId: '' }
+  )
+
+  it('stand for their reference, which the proxy fills', () => {
+    expect(values.TOKEN).toBe('tyco-secret:var.token')
+    expect(
+      substituteVariables('Bearer {{var:TOKEN}}', values, 'header')
+    ).toEqual({ ok: true, value: 'Bearer tyco-secret:var.token' })
+    expect(
+      substituteVariables('{"t":{{var:TOKEN}}}', values, 'json', null, null, {
+        bodySecret: (ref, isJson) => `<${ref}:${isJson}>`,
+      })
+    ).toEqual({ ok: true, value: '{"t":"<tyco-secret:var.token:true>"}' })
+  })
+
+  it('go nowhere else, and no variable refers to them', () => {
+    for (const place of ['text', 'url'] as const)
+      expect(substituteVariables('{{var:TOKEN}}', values, place)).toEqual({
+        ok: false,
+        missing: [],
+        secretName: 'TOKEN',
+      })
+    expect(substituteVariables('{{var:URL}}', values, 'header')).toEqual({
+      ok: false,
+      missing: [],
+      secretName: 'TOKEN',
+    })
+    expect(missingVariables(['{{var:TOKEN}}'], values)).toEqual([])
+  })
+})

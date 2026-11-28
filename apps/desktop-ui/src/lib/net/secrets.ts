@@ -1,10 +1,13 @@
-import type { SecretStatus, VaultState } from '@tyco/shared'
+import {
+  SECRET_REF_PREFIX,
+  type SecretStatus,
+  type VaultState,
+} from '@tyco/shared'
 import type { KeyProvider } from '@bozonx/ai-kit'
 
 import type { NetIpc } from './net-ipc'
 
-/** Stands in for a key; the Rust proxy substitutes the value on the way out */
-export const SECRET_REF_PREFIX = 'tyco-secret:'
+export { SECRET_REF_PREFIX }
 
 export function isSecretRef(value: unknown): value is string {
   return typeof value === 'string' && value.startsWith(SECRET_REF_PREFIX)

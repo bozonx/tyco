@@ -952,7 +952,6 @@
     "invalidBaseUrl": "Mai întâi introduceți o adresă http(s) validă",
     "keyRemoveFailed": "Cheia nu a putut fi eliminată",
     "keySaveFailed": "Cheia nu a putut fi actualizată",
-    "keySavedOnDevice": "Cheia a fost salvată doar pe acest dispozitiv",
     "languagesTab": "Limbi de traducere",
     "llmConnections": "Conexiuni",
     "llmConnectionsHint": "Unde trimite Tyco cererile AI: Google, OpenRouter, DeepSeek sau orice server cu un API compatibil OpenAI, cum ar fi Ollama sau LM Studio local. Modelele se adaugă în cadrul conexiunii lor. O cheie salvată ajunge în stocarea securizată și nu mai este afișată niciodată.",
@@ -1184,7 +1183,6 @@
     "saveRetry": "Reîncearcă salvarea",
     "saveUseTheirs": "Preia modificările din cealaltă fereastră pentru aceste setări",
     "searchFavoritesPlaceholder": "Caută favorite…",
-    "secretNotSetOnDevice": "Cheia nu este încă setată pe acest dispozitiv. Introduceți-o aici: cheile nu se sincronizează niciodată.",
     "secretStorageUnavailable": "Breloul de chei al sistemului nu este disponibil sau este blocat, așa că cheile API nu pot fi nici salvate, nici citite. Instalați sau deblocați GNOME Keyring, KWallet sau KeePassXC.",
     "sectionAccessibility": "Accesibilitate",
     "sectionAppearance": "Aspect",
@@ -1420,13 +1418,8 @@
     "profileMemoryResetCoreConfirm": "Golești fișierul principal de memorie core.md? Conținutul va fi înlocuit cu un șablon gol.",
     "profileMemoryCompactConfirmTitle": "Compactezi memoria?",
     "profileMemoryCompactConfirm": "Modelul rescrie {file} mai scurt, eliminând repetările și ce e depășit. Cererea consumă tokeni. Vei vedea modificările înainte de salvare și le poți respinge.",
-    "actionWebhookHeaderReplacePlaceholder": "Salvat. Introduceți o valoare nouă pentru a o înlocui",
-    "actionWebhookHeadersInfo": "O valoare obișnuită este păstrată în setări și poate conține variabile. Cu lacătul, valoarea este secretă: ajunge în spațiul de stocare securizat și este trimisă doar la adresa webhook-ului — folosiți-o pentru tokenuri, de ex. Authorization: Bearer …",
-    "actionWebhookHeaderUnsaved": "Încă nesalvat: apăsați Salvează lângă valoare. Ajunge în spațiul de stocare securizat.",
-    "actionWebhookHeaderNeedsUrl": "Introduceți mai întâi un URL valid: valoarea este legată de adresa webhook-ului.",
-    "actionWebhookHeaderSecretPlaceholder": "Valoare secretă",
-    "actionWebhookHeaderMakeSecret": "Fă valoarea secretă",
-    "actionWebhookHeaderMakePlain": "Fă valoarea obișnuită"
+    "actionWebhookHeadersInfo": "Valorile pot conține variabile. Pentru tokenuri, de ex. Authorization: Bearer …, inserați o variabilă secretă: valoarea ei rămâne în portcheiul sistemului și merge doar la webhook-urile care o folosesc.",
+    "actionWebhookHeaderUseSecretVariable": "Acest antet pare să conțină date de autentificare. Păstrați valoarea într-o variabilă secretă ca să nu rămână în setări."
   },
   "shortcuts": { "insertIntoEditor": "Inserează în editor" },
   "theme": {
@@ -1484,10 +1477,11 @@
     "voiceRecognitionFailed": "Recunoașterea vocală nu a putut porni",
     "webhookEmptyUrl": "URL-ul webhookului este gol",
     "webhookFailed": "Cererea către webhook a eșuat",
-    "webhookKeyNotSet": "Cheia acestui webhook nu este setată pe acest dispozitiv; introduceți-o în setările comenzii",
+    "webhookKeyNotSet": "O variabilă secretă a acestui webhook nu are valoare pe acest dispozitiv; setați-o în Setări → Variabile",
     "webhookSuccess": "Webhook trimis cu succes",
     "soundBusyWithDialog": "Sunetul este ocupat de dialog: opriți-l pentru a înregistra",
-    "scriptStarted": "Comanda a fost pornită"
+    "scriptStarted": "Comanda a fost pornită",
+    "secretVariableNotAllowed": "O variabilă secretă nu poate fi folosită aici"
   },
   "operations": {
     "aiTask": "Comandă AI",
@@ -1662,7 +1656,7 @@
     "manage": "Gestionează variabilele…",
     "name": "Nume",
     "nameHint": "De exemplu NOTES_DIR. Comenzile se referă la ea prin nume; redenumirea le actualizează.",
-    "notForSecrets": "Valorile sunt stocate ca text simplu și pot ajunge într-un prompt sau un URL. Nu păstrați chei aici: folosiți câmpurile pentru chei.",
+    "secretsNote": "Valorile variabilelor obișnuite sunt stocate ca text simplu și pot ajunge într-un prompt sau un URL. Pentru chei și tokenuri, marcați variabila ca secretă.",
     "remove": "Elimină variabila",
     "removeConfirmMessage": "{name} este folosită de comenzi, furnizori sau alte variabile: {count}. Acestea nu vor mai funcționa până când variabila nu va fi declarată din nou.",
     "removeConfirmTitle": "Eliminați variabila?",
@@ -1673,7 +1667,16 @@
     "value": "Valoare",
     "valueNotSet": "Nicio valoare pe acest dispozitiv: comenzile care o folosesc nu rulează",
     "valuePlaceholder": "O cale, o adresă sau alt text",
-    "removeConfirmPrompt": "Eliminați variabila „{name}”?"
+    "removeConfirmPrompt": "Eliminați variabila „{name}”?",
+    "secret": "Secretă",
+    "secretInfo": "Valoarea unei variabile secrete este păstrată în portcheiul sistemului de pe acest dispozitiv, nu în setări, și nu mai este afișată. Fiecare computer își setează propria valoare.",
+    "secretWhereTitle": "Unde poate fi folosită",
+    "secretWhereHeaders": "Antetele unui webhook, de ex. Authorization: Bearer …",
+    "secretWhereBody": "Corpul unui webhook",
+    "secretWhereScript": "Comanda unui script: valoarea este transmisă în variabila de mediu {env}, și doar scripturilor care folosesc variabila",
+    "secretNotElsewhere": "Nu poate fi folosită altundeva: nici într-un URL, nici într-un dosar de lucru, nici în promptul unei comenzi AI, nici în adresa unui furnizor, nici în valoarea altei variabile.",
+    "secretOnDevice": "Un webhook trimite valoarea doar la propria adresă, iar ea nu ajunge în jurnale. Dacă variabila redevine obișnuită, valoarea salvată se șterge.",
+    "hintSecretNotAllowed": "{name} este o variabilă secretă și nu poate fi folosită aici"
   },
   "favorites": {
     "noMatches": "Nu există favorite care să se potrivească",

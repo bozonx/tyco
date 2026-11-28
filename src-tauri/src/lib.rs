@@ -206,7 +206,7 @@ pub fn run() {
                     let state = secrets_app.state::<AppState>();
                     let _settings = state.lock_settings_update();
                     if *state.user_config() == user_config.value {
-                        services::secrets::webhook::cleanup_after_startup(
+                        services::secrets::references::cleanup_after_startup(
                             &store,
                             &user_config.value,
                         );

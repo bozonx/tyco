@@ -81,13 +81,16 @@ pub fn append_action_log(log_dir: &Path, entry: &str) -> std::io::Result<()> {
     file.write_all(entry.as_bytes())
 }
 
+/// Writes a call of the action `name` to the log, the values of
+/// `secret_values` and whatever looks like a key cut out of `details`.
 pub fn log_custom_action(
     log_dir: &Path,
     name: &str,
     action_type: &str,
     details: &str,
+    secret_values: &[String],
 ) -> std::io::Result<()> {
-    let sanitized_details = redact_secrets(details.trim());
+    let sanitized_details = redact_secrets(&without_values(details.trim(), secret_values));
     let entry = format!(
         "[{}] [Action: \"{}\"] Type: {}\n{}\n{}\n",
         format_timestamp(),
@@ -205,11 +208,32 @@ pub(super) struct LogContext {
     pub(super) cwd: String,
     pub(super) should_log_output: bool,
     pub(super) started: Instant,
+    /// The values of the secret variables the script got: never logged.
+    pub(super) secret_values: Vec<String>,
+}
+
+/// The text a secret value is logged as.
+const REDACTED_SECRET: &str = "[secret]";
+
+/// `text` with every one of `values`, e.g. those of secret variables, cut out.
+fn without_values(text: &str, values: &[String]) -> String {
+    values
+        .iter()
+        .filter(|value| !value.is_empty())
+        .fold(text.to_owned(), |text, value| {
+            text.replace(value.as_str(), REDACTED_SECRET)
+        })
 }
 
 impl LogContext {
+    fn without_secret_values(&self, text: &str) -> String {
+        without_values(text, &self.secret_values)
+    }
+
     pub(super) fn write(&self, result: &ScriptExecutionResult, error: Option<&str>) {
         let duration = self.started.elapsed();
+        let error = error.map(|error| self.without_secret_values(error));
+        let error = error.as_deref();
         if let Some(error) = error {
             log::warn!("[Action: \"{}\"] {error}", self.name);
         } else if result.is_success {
@@ -236,8 +260,8 @@ impl LogContext {
             (None, true) => String::from("SUCCESS"),
             (None, false) => String::from("FAILED"),
         };
-        let stdout_sanitized = redact_secrets(result.stdout.trim());
-        let stderr_sanitized = redact_secrets(result.stderr.trim());
+        let stdout_sanitized = redact_secrets(&self.without_secret_values(result.stdout.trim()));
+        let stderr_sanitized = redact_secrets(&self.without_secret_values(result.stderr.trim()));
         let command_sanitized = redact_secrets(self.command.trim());
         let entry = format!(
             "[{}] [Action: \"{}\"] Status: {} (exit code: {:?}) Duration: {:?}\nCommand: {}\nCWD: {}\n--- stdout ---\n{}\n--- stderr ---\n{}\n{}\n",
@@ -310,13 +334,46 @@ mod tests {
         assert!(truncate(text, 3).starts_with("\u{00e9}\n"));
     }
     #[test]
+    fn a_script_log_never_holds_the_value_of_a_secret_variable() {
+        let dir = TestDir::new("tyco_test_secret_variable_log_");
+        let log = LogContext {
+            dir: Some(dir.to_path_buf()),
+            name: String::from("Deploy"),
+            command: String::from("deploy --token {{var:TOKEN}}"),
+            cwd: String::from("(default)"),
+            should_log_output: true,
+            started: Instant::now(),
+            secret_values: vec![String::from("plain-looking-value")],
+        };
+        let result = ScriptExecutionResult {
+            is_success: false,
+            exit_code: Some(1),
+            stdout: String::from("using plain-looking-value"),
+            stderr: String::from("bad token plain-looking-value"),
+            is_detached: false,
+        };
+        log.write(&result, Some("failed with plain-looking-value"));
+        let contents = fs::read_to_string(dir.join(LOG_FILE_NAME)).unwrap();
+        assert!(!contents.contains("plain-looking-value"), "{contents}");
+        assert!(contents.contains("{{var:TOKEN}}"));
+        assert!(contents.contains(REDACTED_SECRET));
+    }
+    #[test]
     fn custom_action_log_redacts_secrets() {
         let dir = TestDir::new("tyco_test_action_log_");
         let secret = "sk-1234567890abcdef1234567890abcdef";
-        log_custom_action(&dir, "test", "script", &format!("Token: {secret}")).unwrap();
+        log_custom_action(
+            &dir,
+            "test",
+            "script",
+            &format!("Token: {secret}\nEcho: plain-looking-value"),
+            &[String::from("plain-looking-value")],
+        )
+        .unwrap();
 
         let contents = fs::read_to_string(dir.join(LOG_FILE_NAME)).unwrap();
         assert!(!contents.contains(secret));
         assert!(contents.contains("[REDACTED"));
+        assert!(!contents.contains("plain-looking-value"));
     }
 }

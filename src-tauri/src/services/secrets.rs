@@ -12,9 +12,9 @@
 use crate::locks::MutexExt;
 pub mod detector;
 mod origins;
+pub mod references;
 #[cfg(test)]
 mod tests;
-pub mod webhook;
 
 pub use origins::{is_id_char, origin_of};
 
@@ -33,6 +33,10 @@ use crate::services::storage::app_paths::{dev_paths_from_env, AppPaths};
 
 pub const SECRETS_FILE_NAME: &str = "secrets.json";
 pub const SECRET_REF_PREFIX: &str = "tyco-secret:";
+/// The secrets of the secret variables, `var.<variable id>`. Such a secret has
+/// no origins of its own: it goes to the webhooks that refer to its variable,
+/// see `net::authorization`.
+pub const VARIABLE_SECRET_PREFIX: &str = "var.";
 
 /// Looked up to learn whether the vault can be reached at all. Not a valid
 /// secret id, so it never names a real secret.
@@ -212,8 +216,9 @@ impl SecretStore {
     }
 
     /// Stores a secret in the vault. Origins default to the provider's own
-    /// for a built-in id and are required for any other. Fails when there is
-    /// no vault: the value is never written to a file.
+    /// for a built-in id and are required for any other but that of a
+    /// variable. Fails when there is no vault: the value is never written to
+    /// a file.
     pub fn set(&self, id: &str, value: &str, origins: Option<Vec<String>>) -> Result<(), AppError> {
         let (value, origins) = checked_secret(id, value, origins)?;
 
@@ -265,6 +270,19 @@ impl SecretStore {
         state.stored.remove(id);
         state.vault_values.remove(id);
         self.persist(&state)
+    }
+
+    /// The values of the secret variables read from the vault so far, e.g. to
+    /// keep them out of a log. Never reaches the vault itself: that may show
+    /// an unlock prompt.
+    pub fn read_variable_values(&self) -> Vec<String> {
+        let state = self.lock();
+        state
+            .stored
+            .keys()
+            .filter(|id| id.starts_with(VARIABLE_SECRET_PREFIX))
+            .filter_map(|id| state.value(id).cloned())
+            .collect()
     }
 
     /// A copy for one request, so the lock is not held across network I/O.

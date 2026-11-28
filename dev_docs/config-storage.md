@@ -182,9 +182,9 @@ Conventions:
 - An id is stable and independent of the display name.
 
 Script operations use `workingDirectory` and `isDetached`; a webhook header
-value is either plain text, which may hold variables, or a secret reference
-the webview made when the user saved a value marked secret (Authorization
-included); commands use `isLlmArgumentParsingEnabled`. The standard
+value is a template that may hold variables, a secret variable for a token
+(`Authorization: Bearer {{var:TOKEN}}`); commands use
+`isLlmArgumentParsingEnabled`. The standard
 menu actions `transformationMenu`, `stylingMenu` and `translationMenu` open a
 menu to pick from; one transformation, style or language is an item of the
 `transformation`, `styling` or `translation` type.
@@ -206,13 +206,36 @@ to it.
 
 A variable gives a command, or the base URL of an `openaiCompatible` provider,
 a value that differs between devices: a folder, a local server. Its declaration
-is the user's (`variables: [{ id, name }]`), its value the
+is the user's (`variables: [{ id, name, isSecret }]`), its value the
 device's (`variableValues: { "<variable id>": "<value>" }`, `x-scope: device`):
 a device refers to the shared entity, and the value of a variable that is gone
 is dropped. A name matches `^[A-Z][A-Z0-9_]*$`, is unique without case and
 never starts with `TYCO_`, the prefix of the built-in `TYCO_USER_DIR` (the user
 data folder) and `TYCO_DEVICE_ID`. Values are plain text and may go into a
 prompt or a URL; keys stay in the secret store.
+
+A secret variable (`isSecret: true`) keeps its value in the secret store of
+the device under `var.<variable id>`, never in `variableValues`; the webview
+never sees it. It goes only into the headers and the body of a webhook and the
+command of a script, its value is literal, and no other variable may refer to
+it; anywhere else the run stops and names the variable
+(`canTakeSecretVariables`, `Place::Script`). In the webview it stands for its
+reference `tyco-secret:var.<id>`:
+
+- in a header the reference stays as it is, and the proxy fills it in;
+- in a body the webview writes a random marker of the request in its place and
+  sends `bodySecrets` (marker, secret id, whether it stands in a JSON string),
+  honored only for a request of the `webhook` purpose
+  (`request::fill_body_secrets`). The text of a run cannot guess a marker, so a
+  reference it holds is never filled;
+- the value has no origins of its own: for a webhook request the proxy binds it
+  to the origins of the webhooks whose headers or body refer to the variable,
+  with their URLs as they are on this device (`NetworkPolicy::
+bind_variable_secrets`), so changing a URL needs no new key; no other request
+  can send it;
+- a script gets it in `TYCO_VAR_<NAME>` only when its command refers to it,
+  read from the store only then; the action log cuts its value out of the
+  command output and errors.
 
 A template refers to a variable as `{{var:NAME}}`. User variable values may
 reference other variables with the same syntax, including built-in variables;
@@ -241,8 +264,8 @@ live in `@tyco/shared` (`variables.ts`) and `services::variables`, checked by
 `packages/shared/fixtures/variable-substitution.json`. Scripts are filled by the
 backend; webhooks, AI commands and provider URLs by the webview, which gets the
 values in the joined config. The backend fills the URLs too where it decides by
-them: the origins the network policy allows and the origin a webhook header key
-is bound to, which comes from the URL as it is on this device. A save checks the
+them: the origins the network policy allows and those a secret variable goes
+to, which come from the URLs as they are on this device. A save checks the
 template, not the value: a reference to an undeclared variable is accepted and
 shown. Renaming a variable renames `{{var:…}}` in the fields that are filled and
 in provider base URLs.
@@ -714,30 +737,27 @@ clean up their own files.
 
 A secret id names what the key is for: `llm.<provider id>`,
 `translation.deepl`, `translation.google`, `stt.deepgram` and
-`webhook.header.<uuid>` (see `packages/shared/src/secret-ids.ts`). Ids of
+`var.<variable id>` (see `packages/shared/src/secret-ids.ts`). Ids of
 earlier versions, digests included, stay valid as they are.
 
 The values and `secrets.json` belong to the device and are never synced: each
-machine has its own keys under the ids the shared config refers to. So an id
-is made once, with the reference to it, and never changes:
-`webhook.header.<uuid>` when a header first becomes secret. A key entered again goes under the id the config
-has, at once and on this device only; the config does not change, and a
-settings undo does not bring the old value back. The origins of a key are
-those of the URL on this device. A key a device has no value for is a state,
-not an error: the request is not sent, and the settings say that the key is not
-set on this device. Newly created header secrets are rolled back when config
-saving fails, unless restoring the config also fails and the disk's references
-are uncertain.
+machine has its own keys under the ids the shared config refers to. The value
+of a secret variable goes under the id of its variable, at once and on this
+device only; the config does not change, and a settings undo does not bring
+the old value back. A key a device has no value for is a state, not an error:
+the request or the script is not run, and the settings say that the value is
+not set on this device. Making a variable secret moves its plain value into the
+store before the config drops it.
 
-After a successful save, obsolete header secrets are collected while retaining
-references for commands still offered for undo. Final command removal waits for
-successful config persistence, then removes unused authorization and header
-secrets. The backend refuses deleting a key still referenced by the saved config.
-Startup collects the unreferenced managed webhook secrets of this device, and
-removes nothing from the config for a missing key; it does not run while the
-user data folder is not connected or read only, when the config is newer, was
-set aside as broken, or has a conflicting copy of a sync tool next to it, as
-uncertain references keep the keys. A failed workspace-only deletion keeps its metadata for a later retry.
+After a successful save, the values of the variables the save made plain or
+removed are deleted (`secrets::references`). The backend refuses deleting a
+key still referenced by the saved config; the value of a secret variable may
+always be deleted. Startup deletes the values no secret variable of the config
+has, and removes nothing from the config for a missing key; it does not run
+while the user data folder is not connected or read only, when the config is
+newer, was set aside as broken, or has a conflicting copy of a sync tool next
+to it, as uncertain references keep the keys. A failed workspace-only deletion
+keeps its metadata for a later retry.
 The system vault holds the key values; `secrets.json` holds only their ids and
 origins.
 

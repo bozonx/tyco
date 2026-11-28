@@ -11,6 +11,7 @@
         ref="commandRef"
         multiline
         can-use-variables
+        can-use-secret-variables
         :model-value="script.command"
         :placeholder="
           t('settings.actionCommandPlaceholder', { placeholder: TEXT })

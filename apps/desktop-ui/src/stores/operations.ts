@@ -256,6 +256,7 @@ export const useOperationsStore = defineStore('tools', () => {
       ...createScriptActionClient(ipcStore.call),
       secretIds: async () =>
         new Set(Object.keys(await useSecretsStore().client.status())),
+      variables: () => environment().variables,
       executeWebhook: (target, text, signal, selectionText) =>
         executeWebhook(
           target,

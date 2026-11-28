@@ -47,14 +47,11 @@ describe('the JSON body', () => {
 describe('variables of a webhook', () => {
   const variables = { HOOKS: 'https://hooks.example', TOKEN: 'a "b"' }
 
-  it('fill the URL, a plain header and the body, not a key reference', () => {
+  it('fill the URL, a header and the body', () => {
     const { url, init } = buildWebhookRequest(
       webhook({
         url: '{{var:HOOKS}}/run?q={{TEXT}}',
-        headers: {
-          'X-Token': 'Token {{var:TOKEN}}',
-          'X-Key': 'tyco-secret:webhook.header.1',
-        },
+        headers: { 'X-Token': 'Token {{var:TOKEN}}' },
         payloadTemplate: '{"token":"{{var:TOKEN}}","text":{{TEXT}}}',
       }),
       'a b',
@@ -62,11 +59,75 @@ describe('variables of a webhook', () => {
     )
     expect(url).toBe('https://hooks.example/run?q=a%20b')
     expect(init.headers['x-token']).toBe('Token a "b"')
-    expect(init.headers['x-key']).toBe('tyco-secret:webhook.header.1')
     expect(JSON.parse(init.body as string)).toEqual({
       token: 'a "b"',
       text: 'a b',
     })
+  })
+
+  it('put a secret one into a header as its reference and into the body as a marker', () => {
+    let count = 0
+    const marker = () => `tyco-body-secret-${++count}-0123456789abcdef`
+    const secret = { KEY: 'tyco-secret:var.key' }
+    const { init } = buildWebhookRequest(
+      webhook({
+        url: 'https://hooks.example/run',
+        headers: { Authorization: 'Bearer {{var:KEY}}' },
+        payloadTemplate:
+          '{"key":"k={{var:KEY}}","bare":{{var:KEY}},"text":{{TEXT}}}',
+      }),
+      // a reference in the text is never filled: it gets no marker
+      'tyco-secret:var.key',
+      secret,
+      null,
+      marker
+    )
+    expect(init.headers.authorization).toBe('Bearer tyco-secret:var.key')
+    const first = 'tyco-body-secret-1-0123456789abcdef'
+    expect(JSON.parse(init.body as string)).toEqual({
+      key: `k=${first}`,
+      bare: first,
+      text: 'tyco-secret:var.key',
+    })
+    expect(init.bodySecrets).toEqual([
+      { marker: first, secretId: 'var.key', isJson: true },
+    ])
+    const plain = buildWebhookRequest(
+      webhook({
+        url: 'https://hooks.example',
+        payloadTemplate: 'key={{var:KEY}}',
+      }),
+      null,
+      secret,
+      null,
+      marker
+    )
+    expect(plain.init.bodySecrets).toEqual([
+      {
+        marker: 'tyco-body-secret-2-0123456789abcdef',
+        secretId: 'var.key',
+        isJson: false,
+      },
+    ])
+    // without secrets the request carries none
+    expect(
+      buildWebhookRequest(webhook({ url: 'https://hooks.example' }), null).init
+    ).not.toHaveProperty('bodySecrets')
+  })
+
+  it('refuse a secret one in the URL, naming it', () => {
+    expect(() =>
+      buildWebhookRequest(
+        webhook({ url: 'https://hooks.example/{{var:KEY}}' }),
+        null,
+        { KEY: 'tyco-secret:var.key' }
+      )
+    ).toThrow(
+      expect.objectContaining({
+        messageKey: 'toast.secretVariableNotAllowed',
+        message: 'KEY',
+      })
+    )
   })
 
   it('stop the request when one has no value here, naming it', () => {
@@ -136,21 +197,13 @@ describe('buildWebhookRequest', () => {
     expect(body).toMatchObject({ action: 'My Webhook', source: 'tyco' })
   })
 
-  it('adds the custom headers, keeping secret references for the proxy', () => {
+  it('adds the custom headers', () => {
     const { init } = buildWebhookRequest(
-      webhook({
-        id: 'ABC',
-        headers: {
-          'X-Token': 't',
-          ' ': 'skip',
-          Authorization: 'tyco-secret:webhook.header.abc',
-        },
-      }),
+      webhook({ id: 'ABC', headers: { 'X-Token': 't', ' ': 'skip' } }),
       'a'
     )
     expect(init.headers['x-token']).toBe('t')
     expect(init.headers[' ']).toBeUndefined()
-    expect(init.headers.authorization).toBe('tyco-secret:webhook.header.abc')
   })
 })
 

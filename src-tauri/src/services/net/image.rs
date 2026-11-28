@@ -126,6 +126,7 @@ mod tests {
             headers: vec![],
             body: None,
             purpose: Some(crate::services::net::http::FetchPurpose::ChatImage),
+            body_secrets: Vec::new(),
         };
         assert!(validate_request(&request).is_ok());
         request

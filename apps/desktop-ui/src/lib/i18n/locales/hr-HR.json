@@ -952,7 +952,6 @@
     "invalidBaseUrl": "Najprije unesite valjanu http(s) adresu",
     "keyRemoveFailed": "Uklanjanje ključa nije uspjelo",
     "keySaveFailed": "Ključ se nije mogao ažurirati",
-    "keySavedOnDevice": "Ključ je spremljen samo na ovom uređaju",
     "languagesTab": "Jezici prijevoda",
     "llmConnections": "Veze",
     "llmConnectionsHint": "Kamo Tyco šalje AI zahtjeve: Google, OpenRouter, DeepSeek ili bilo koji poslužitelj s API-jem kompatibilnim s OpenAI-jem, npr. lokalni Ollama ili LM Studio. Modeli se dodaju unutar svoje veze. Spremljeni ključ ide u sigurnu pohranu i više se nikad ne prikazuje.",
@@ -1184,7 +1183,6 @@
     "saveRetry": "Ponovi spremanje",
     "saveUseTheirs": "Preuzmi promjene iz drugog prozora za ove postavke",
     "searchFavoritesPlaceholder": "Pretraži favorite…",
-    "secretNotSetOnDevice": "Ključ još nije postavljen na ovom uređaju. Unesite ga ovdje: ključevi se nikad ne sinkroniziraju.",
     "secretStorageUnavailable": "Privjesak ključeva sustava nije dostupan ili je zaključan, pa se API ključevi ne mogu ni spremiti ni pročitati. Instalirajte ili otključajte GNOME Keyring, KWallet ili KeePassXC.",
     "sectionAccessibility": "Pristupačnost",
     "sectionAppearance": "Izgled",
@@ -1420,13 +1418,8 @@
     "profileMemoryResetCoreConfirm": "Isprazniti glavnu datoteku memorije core.md? Njezin sadržaj zamijenit će prazan predložak.",
     "profileMemoryCompactConfirmTitle": "Sažeti memoriju?",
     "profileMemoryCompactConfirm": "Model će prepisati {file} kraće, uklanjajući ponavljanja i zastarjelo. Zahtjev troši tokene. Prije spremanja vidjet ćete promjene i moći ih odbiti.",
-    "actionWebhookHeaderReplacePlaceholder": "Spremljeno. Unesite novu vrijednost za zamjenu",
-    "actionWebhookHeadersInfo": "Obična vrijednost čuva se u postavkama i može sadržavati varijable. S lokotom je vrijednost tajna: ide u sigurnu pohranu i šalje se samo na adresu webhooka — koristite je za tokene, npr. Authorization: Bearer …",
-    "actionWebhookHeaderUnsaved": "Još nije spremljeno: pritisnite Spremi pokraj vrijednosti. Ide u sigurnu pohranu.",
-    "actionWebhookHeaderNeedsUrl": "Najprije unesite valjani URL: vrijednost se veže uz adresu webhooka.",
-    "actionWebhookHeaderSecretPlaceholder": "Tajna vrijednost",
-    "actionWebhookHeaderMakeSecret": "Učini vrijednost tajnom",
-    "actionWebhookHeaderMakePlain": "Učini vrijednost običnom"
+    "actionWebhookHeadersInfo": "Vrijednosti mogu sadržavati varijable. Za tokene, npr. Authorization: Bearer …, umetnite tajnu varijablu: njezina vrijednost ostaje u sustavskom privjesku ključeva i šalje se samo webhookovima koji je koriste.",
+    "actionWebhookHeaderUseSecretVariable": "Ovo zaglavlje izgleda kao vjerodajnice. Držite vrijednost u tajnoj varijabli da ne ostane u postavkama."
   },
   "shortcuts": { "insertIntoEditor": "Umetni u uređivač" },
   "theme": {
@@ -1484,10 +1477,11 @@
     "voiceRecognitionFailed": "Prepoznavanje govora nije se moglo pokrenuti",
     "webhookEmptyUrl": "URL webhooka je prazan",
     "webhookFailed": "Zahtjev prema webhooku nije uspio",
-    "webhookKeyNotSet": "Ključ ovog webhooka nije postavljen na ovom uređaju; unesite ga u postavkama naredbe",
+    "webhookKeyNotSet": "Tajna varijabla ovog webhooka nema vrijednost na ovom uređaju; postavite je u Postavke → Varijable",
     "webhookSuccess": "Webhook je uspješno poslan",
     "soundBusyWithDialog": "Zvuk zauzima dijalog: zaustavite ga da biste snimali",
-    "scriptStarted": "Naredba je pokrenuta"
+    "scriptStarted": "Naredba je pokrenuta",
+    "secretVariableNotAllowed": "Tajna varijabla ne može se koristiti ovdje"
   },
   "operations": {
     "aiTask": "AI naredba",
@@ -1662,7 +1656,7 @@
     "manage": "Upravljanje varijablama…",
     "name": "Naziv",
     "nameHint": "Primjerice NOTES_DIR. Naredbe se na nju pozivaju nazivom; preimenovanje ih ažurira.",
-    "notForSecrets": "Vrijednosti se spremaju kao običan tekst i mogu završiti u promptu ili URL-u. Ne spremajte ovdje ključeve — za njih postoje polja ključeva.",
+    "secretsNote": "Vrijednosti običnih varijabli spremaju se kao običan tekst i mogu dospjeti u prompt ili URL. Za ključeve i tokene označite varijablu kao tajnu.",
     "remove": "Ukloni varijablu",
     "removeConfirmMessage": "{name} koriste naredbe, pružatelji usluga ili druge varijable: {count}. Prestat će raditi dok se varijabla ponovno ne deklarira.",
     "removeConfirmTitle": "Ukloniti varijablu?",
@@ -1673,7 +1667,16 @@
     "value": "Vrijednost",
     "valueNotSet": "Nema vrijednosti na ovom uređaju: naredbe koje je koriste ne izvršavaju se",
     "valuePlaceholder": "Putanja, adresa ili drugi tekst",
-    "removeConfirmPrompt": "Ukloniti varijablu „{name}”?"
+    "removeConfirmPrompt": "Ukloniti varijablu „{name}”?",
+    "secret": "Tajna",
+    "secretInfo": "Vrijednost tajne varijable čuva se u sustavskom privjesku ključeva ovog uređaja, ne u postavkama, i više se ne prikazuje. Svako računalo postavlja vlastitu vrijednost.",
+    "secretWhereTitle": "Gdje se može koristiti",
+    "secretWhereHeaders": "Zaglavlja webhooka, npr. Authorization: Bearer …",
+    "secretWhereBody": "Tijelo webhooka",
+    "secretWhereScript": "Naredba skripte: vrijednost se prosljeđuje u varijabli okruženja {env}, i to samo skriptama koje koriste varijablu",
+    "secretNotElsewhere": "Ne može se koristiti nigdje drugdje: ni u URL-u, ni u radnoj mapi, ni u promptu AI naredbe, ni u adresi pružatelja, ni u vrijednosti druge varijable.",
+    "secretOnDevice": "Webhook šalje vrijednost samo na vlastitu adresu, a ona ne dospijeva u zapisnike. Ako varijablu ponovno učinite običnom, spremljena vrijednost se briše.",
+    "hintSecretNotAllowed": "{name} je tajna varijabla i ne može se koristiti ovdje"
   },
   "favorites": {
     "noMatches": "Nema podudarnih favorita",

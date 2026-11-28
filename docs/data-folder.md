@@ -96,8 +96,10 @@ opened for reading only.
 
 Set up the values that belong to this computer:
 
-- API keys and secret webhook headers, stored in this computer's secret store;
-- command variables, such as local server URLs and directory paths;
+- API keys, stored in this computer's secret store;
+- command variables, such as local server URLs and directory paths; the
+  value of a secret variable (a token, for example) is kept in this computer's
+  secret store too;
 - FastNote folders, global hotkeys and other device settings;
 - the attached workspaces and the folders of external projects.
 

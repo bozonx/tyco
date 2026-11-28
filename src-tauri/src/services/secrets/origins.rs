@@ -3,7 +3,9 @@ use url::Url;
 
 use crate::errors::AppError;
 
-const MAX_ID_LEN: usize = 64;
+/// An entity id is up to 64 characters, and a namespace such as `var.` goes
+/// before it.
+const MAX_ID_LEN: usize = 68;
 
 /// Where the well-known providers live. A secret stored under one of these
 /// ids is bound to these origins unless the caller names others. An id names
@@ -40,6 +42,10 @@ pub(super) fn checked_secret<'a>(
         return Err(AppError::InvalidInput(format!("Secret \"{id}\" is empty")));
     }
 
+    // the webhooks that refer to the variable decide where it goes
+    if id.starts_with(super::VARIABLE_SECRET_PREFIX) {
+        return Ok((value, Vec::new()));
+    }
     let origins = match origins {
         Some(origins) if !origins.is_empty() => origins
             .iter()
@@ -234,6 +240,18 @@ mod tests {
         assert!(checked_secret("Bad Id", "key", None).is_err());
         assert!(checked_secret("custom", "key", None).is_err());
         assert!(checked_secret("custom", "key", Some(vec!["file:///etc".into()])).is_err());
+    }
+
+    #[test]
+    fn a_variable_secret_has_no_origins_of_its_own() {
+        let (_, origins) = checked_secret(
+            "var.token",
+            "key",
+            Some(vec!["https://api.example.com".into()]),
+        )
+        .unwrap();
+        assert!(origins.is_empty());
+        assert!(checked_secret(&format!("var.{}", "a".repeat(64)), "key", None).is_ok());
     }
 
     #[test]

@@ -2,7 +2,7 @@
 use super::{
     authorization::NetworkPolicy,
     http::{self, FetchRequest},
-    request::Protocol,
+    request::{fill_body_secrets, Protocol},
     socket::{self, SocketRequest},
     EventSink, NetState,
 };
@@ -20,16 +20,28 @@ pub async fn fetch<S: EventSink>(
     request: FetchRequest,
     sink: S,
 ) -> Result<u64, AppError> {
+    if !request.body_secrets.is_empty() && request.purpose != Some(http::FetchPurpose::Webhook) {
+        return Err(AppError::invalid_input(
+            "Only a webhook takes secrets in its body",
+        ));
+    }
     let (task, registration) = net.register_task(owner)?;
+    let mut body = http::decode_body(request.body.as_deref())?;
     let (prepared, client) = if request.purpose == Some(http::FetchPurpose::ChatImage) {
         crate::services::net::image::prepare_image(&request).await?
     } else {
         let secrets = secret_snapshot.await?;
+        // the values of secret variables go to the webhooks that use them
+        let secrets = if request.purpose == Some(http::FetchPurpose::Webhook) {
+            policy.bind_variable_secrets(secrets)
+        } else {
+            secrets
+        };
         let prepared = policy.prepare(Protocol::Http, &request.url, &request.headers, &secrets)?;
+        body = fill_body_secrets(&request.url, body, &request.body_secrets, &secrets)?;
         (prepared, net.client().clone())
     };
     let method = http::parse_method(&request.method)?;
-    let body = http::decode_body(request.body.as_deref())?;
 
     let id = task.id();
     let chunk_permits = task.response_chunk_permits();
@@ -118,6 +130,7 @@ mod tests {
             headers: Vec::new(),
             body: None,
             purpose: None,
+            body_secrets: Vec::new(),
         }
     }
     #[tokio::test]

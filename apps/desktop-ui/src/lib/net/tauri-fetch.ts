@@ -1,3 +1,4 @@
+import type { BodySecret } from '@tyco/shared'
 import type { FetchFunction } from '@bozonx/ai-kit'
 
 import { DEFAULT_MAX_QUEUED_BYTES } from './async-queue'
@@ -9,6 +10,17 @@ import {
   type FetchEvent,
   type NetIpc,
 } from './net-ipc'
+
+/**
+ * Where the value of a secret variable goes into the body of a webhook, see
+ * `request::fill_body_secrets` of the Rust proxy
+ */
+export type { BodySecret }
+
+/** A request that may carry body secrets, honored for webhooks only */
+export interface TauriRequestInit extends RequestInit {
+  bodySecrets?: BodySecret[]
+}
 
 /** Statuses a `Response` must be built without a body for */
 const NULL_BODY_STATUSES = new Set([101, 103, 204, 205, 304])
@@ -194,6 +206,9 @@ export function createTauriFetch(
             headers: [...request.headers],
             body: body && bytesToBase64(body),
             ...(purpose ? { purpose } : {}),
+            ...((init as TauriRequestInit | undefined)?.bodySecrets?.length
+              ? { bodySecrets: (init as TauriRequestInit).bodySecrets }
+              : {}),
           },
           onEvent: ipc.createChannel(onMessage),
         })

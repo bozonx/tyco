@@ -40,7 +40,10 @@ pub async fn delete_secret(app: AppHandle, id: String) -> Result<(), AppError> {
     with_store(&app, move |secrets| {
         let state = handle.state::<crate::state::AppState>();
         let _guard = state.lock_settings_update();
-        crate::services::secrets::webhook::ensure_secret_not_referenced(&state.user_config(), &id)?;
+        crate::services::secrets::references::ensure_secret_not_referenced(
+            &state.user_config(),
+            &id,
+        )?;
         secrets.remove(&id)
     })
     .await?

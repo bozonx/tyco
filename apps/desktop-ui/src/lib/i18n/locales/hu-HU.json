@@ -952,7 +952,6 @@
     "invalidBaseUrl": "Először adjon meg érvényes http(s)-címet",
     "keyRemoveFailed": "Nem sikerült eltávolítani a kulcsot",
     "keySaveFailed": "A kulcsot nem sikerült frissíteni",
-    "keySavedOnDevice": "A kulcs csak ezen az eszközön lett mentve",
     "languagesTab": "Fordítási nyelvek",
     "llmConnections": "Kapcsolatok",
     "llmConnectionsHint": "Hova küldi a Tyco az MI-kéréseket: Google, OpenRouter, DeepSeek vagy bármely OpenAI-kompatibilis API-val rendelkező szerver, például helyi Ollama vagy LM Studio. A modelleket a saját kapcsolatukon belül kell hozzáadni. A mentett kulcs a biztonságos tárolóba kerül, és soha többé nem jelenik meg.",
@@ -1184,7 +1183,6 @@
     "saveRetry": "Mentés újrapróbálása",
     "saveUseTheirs": "A másik ablak módosításainak átvétele ezekhez a beállításokhoz",
     "searchFavoritesPlaceholder": "Kedvencek keresése…",
-    "secretNotSetOnDevice": "A kulcs ezen az eszközön még nincs beállítva. Adja meg itt: a kulcsok soha nem szinkronizálódnak.",
     "secretStorageUnavailable": "A rendszer kulcstartója nem érhető el vagy zárolva van, ezért az API-kulcsok sem nem menthetők, sem nem olvashatók. Telepítse vagy oldja fel a GNOME Keyringet, a KWalletet vagy a KeePassXC-t.",
     "sectionAccessibility": "Akadálymentesség",
     "sectionAppearance": "Megjelenés",
@@ -1420,13 +1418,8 @@
     "profileMemoryResetCoreConfirm": "Kiüríted a fő memóriafájlt (core.md)? A tartalmát egy üres sablon váltja fel.",
     "profileMemoryCompactConfirmTitle": "Tömöríted a memóriát?",
     "profileMemoryCompactConfirm": "A modell rövidebben újraírja a(z) {file} fájlt, eltávolítva az ismétléseket és az elavult elemeket. A kérés tokeneket használ. Mentés előtt látod a változásokat, és elvetheted őket.",
-    "actionWebhookHeaderReplacePlaceholder": "Mentve. Adjon meg új értéket a cseréjéhez",
-    "actionWebhookHeadersInfo": "A normál érték a beállításokban marad, és változókat is tartalmazhat. A lakattal az érték titkos: a biztonságos tárolóba kerül, és csak a webhook címére lesz elküldve — tokenekhez használja, pl. Authorization: Bearer …",
-    "actionWebhookHeaderUnsaved": "Még nincs mentve: kattintson az érték melletti Mentés gombra. A biztonságos tárolóba kerül.",
-    "actionWebhookHeaderNeedsUrl": "Előbb adjon meg érvényes URL-t: az érték a webhook címéhez kötődik.",
-    "actionWebhookHeaderSecretPlaceholder": "Titkos érték",
-    "actionWebhookHeaderMakeSecret": "Érték titkossá tétele",
-    "actionWebhookHeaderMakePlain": "Érték normálissá tétele"
+    "actionWebhookHeadersInfo": "Az értékek tartalmazhatnak változókat. Tokenekhez, pl. Authorization: Bearer …, szúrjon be titkos változót: az értéke a rendszer kulcstartójában marad, és csak az azt használó webhookokhoz kerül.",
+    "actionWebhookHeaderUseSecretVariable": "Ez a fejléc hitelesítő adatnak tűnik. Tárolja az értékét titkos változóban, hogy ne maradjon a beállításokban."
   },
   "shortcuts": { "insertIntoEditor": "Beillesztés a szerkesztőbe" },
   "theme": {
@@ -1484,10 +1477,11 @@
     "voiceRecognitionFailed": "A beszédfelismerést nem sikerült elindítani",
     "webhookEmptyUrl": "A webhook URL-je üres",
     "webhookFailed": "A webhook-kérés sikertelen",
-    "webhookKeyNotSet": "Ennek a webhooknak a kulcsa nincs beállítva ezen az eszközön; adja meg a parancs beállításaiban",
+    "webhookKeyNotSet": "Ennek a webhooknak egy titkos változója nem kapott értéket ezen az eszközön; állítsa be a Beállítások → Változók alatt",
     "webhookSuccess": "A webhook sikeresen elküldve",
     "soundBusyWithDialog": "A hangot a párbeszéd foglalja: állítsa le a felvételhez",
-    "scriptStarted": "A parancs elindult"
+    "scriptStarted": "A parancs elindult",
+    "secretVariableNotAllowed": "Titkos változó itt nem használható"
   },
   "operations": {
     "aiTask": "MI-parancs",
@@ -1662,7 +1656,7 @@
     "manage": "Változók kezelése…",
     "name": "Név",
     "nameHint": "Például NOTES_DIR. A parancsok név szerint hivatkoznak rá; az átnevezés frissíti őket.",
-    "notForSecrets": "Az értékek egyszerű szövegként tárolódnak, és promptba vagy URL-be kerülhetnek. Ne tároljon itt kulcsokat — azokra a kulcsmezők valók.",
+    "secretsNote": "A szokásos változók értékei egyszerű szövegként tárolódnak, és promptba vagy URL-be kerülhetnek. Kulcsokhoz és tokenekhez jelölje a változót titkosnak.",
     "remove": "Változó eltávolítása",
     "removeConfirmMessage": "A(z) {name} változót parancsok, szolgáltatók vagy más változók használják: {count}. Nem működnek, amíg a változót újra nem deklarálja.",
     "removeConfirmTitle": "Eltávolítja a változót?",
@@ -1673,7 +1667,16 @@
     "value": "Érték",
     "valueNotSet": "Nincs érték ezen az eszközön: az ezt használó parancsok nem futnak",
     "valuePlaceholder": "Útvonal, cím vagy más szöveg",
-    "removeConfirmPrompt": "Törli a(z) „{name}” változót?"
+    "removeConfirmPrompt": "Törli a(z) „{name}” változót?",
+    "secret": "Titkos",
+    "secretInfo": "A titkos változó értéke ennek az eszköznek a rendszerkulcstartójában van, nem a beállításokban, és többé nem jelenik meg. Minden számítógép saját értéket állít be.",
+    "secretWhereTitle": "Hol használható",
+    "secretWhereHeaders": "Webhook fejlécei, pl. Authorization: Bearer …",
+    "secretWhereBody": "Webhook törzse",
+    "secretWhereScript": "Szkript parancsa: az érték a(z) {env} környezeti változóban kerül át, és csak a változót használó szkriptekhez",
+    "secretNotElsewhere": "Máshol nem használható: sem URL-ben, sem munkamappában, sem AI-parancs promptjában, sem szolgáltató címében, sem másik változó értékében.",
+    "secretOnDevice": "A webhook az értéket csak a saját címére küldi, és az nem kerül a naplókba. Ha a változót ismét szokásossá teszi, a tárolt érték törlődik.",
+    "hintSecretNotAllowed": "{name} titkos változó, itt nem használható"
   },
   "favorites": {
     "noMatches": "Nincsenek egyező kedvencek",

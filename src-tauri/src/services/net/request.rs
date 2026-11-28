@@ -6,7 +6,15 @@ use crate::errors::AppError;
 use url::form_urlencoded::byte_serialize;
 use url::Url;
 
-use crate::services::secrets::{is_id_char, origin_of, Secrets, SECRET_REF_PREFIX};
+use crate::services::secrets::{
+    is_id_char, origin_of, Secrets, SECRET_REF_PREFIX, VARIABLE_SECRET_PREFIX,
+};
+
+use super::http::BodySecret;
+
+/// The shortest marker of a body secret: one shorter could be guessed, or
+/// stand for a part of the text.
+const MIN_BODY_SECRET_MARKER_LEN: usize = 24;
 
 /// `tyco-secret:` as `encodeURIComponent` writes it into a query string.
 const ENCODED_REF_PREFIX: &str = "tyco-secret%3A";
@@ -84,19 +92,7 @@ pub fn prepare(
     secrets: &Secrets,
 ) -> Result<PreparedRequest, AppError> {
     let (mut url, origin) = parse_url(protocol, url)?;
-
-    let resolve = |id: &str| -> Result<&str, AppError> {
-        let entry = secrets.get(id).ok_or_else(|| {
-            AppError::InvalidInput(format!("The key \"{id}\" is not set on this device"))
-        })?;
-        if entry.origins.contains(&origin) {
-            Ok(entry.value.as_str())
-        } else {
-            Err(AppError::InvalidInput(format!(
-                "Secret \"{id}\" may not be sent to {origin}"
-            )))
-        }
-    };
+    let resolve = |id: &str| resolve_secret(secrets, id, &origin);
 
     if let Some(query) = url.query() {
         let query = replace_refs(query, ENCODED_REF_PREFIX, |id| {
@@ -120,6 +116,64 @@ pub fn prepare(
         .collect::<Result<Vec<_>, _>>()?;
 
     Ok(PreparedRequest { url, headers })
+}
+
+/// The value of the secret `id`, when it may go to `origin`.
+fn resolve_secret<'a>(secrets: &'a Secrets, id: &str, origin: &str) -> Result<&'a str, AppError> {
+    let entry = secrets.get(id).ok_or_else(|| {
+        AppError::InvalidInput(if id.starts_with(VARIABLE_SECRET_PREFIX) {
+            String::from("A secret variable of the webhook has no value on this device")
+        } else {
+            format!("The key \"{id}\" is not set on this device")
+        })
+    })?;
+    if entry.origins.iter().any(|allowed| allowed == origin) {
+        Ok(entry.value.as_str())
+    } else {
+        Err(AppError::InvalidInput(format!(
+            "Secret \"{id}\" may not be sent to {origin}"
+        )))
+    }
+}
+
+/// `body` with the value of each secret variable of `markers` in place of its
+/// marker, when it may go to the origin of `url`. Only the values of secret
+/// variables go into a body, and only where the webview put a marker: a
+/// reference in the text of the request is left as it is.
+pub fn fill_body_secrets(
+    url: &str,
+    body: Option<Vec<u8>>,
+    markers: &[BodySecret],
+    secrets: &Secrets,
+) -> Result<Option<Vec<u8>>, AppError> {
+    if markers.is_empty() {
+        return Ok(body);
+    }
+    let origin = request_origin(Protocol::Http, url)?;
+    let Some(body) = body else {
+        return Ok(None);
+    };
+    let mut text = String::from_utf8(body)
+        .map_err(|_| AppError::invalid_input("A body with secrets must be text"))?;
+    for marker in markers {
+        if marker.marker.len() < MIN_BODY_SECRET_MARKER_LEN {
+            return Err(AppError::invalid_input("Invalid body secret marker"));
+        }
+        if !marker.secret_id.starts_with(VARIABLE_SECRET_PREFIX) {
+            return Err(AppError::invalid_input(
+                "Only a secret variable goes into a request body",
+            ));
+        }
+        let value = resolve_secret(secrets, &marker.secret_id, &origin)?;
+        let value = if marker.is_json {
+            let quoted = serde_json::to_string(value)?;
+            quoted[1..quoted.len() - 1].to_owned()
+        } else {
+            value.to_owned()
+        };
+        text = text.replace(&marker.marker, &value);
+    }
+    Ok(Some(text.into_bytes()))
 }
 
 /// Replaces every `<prefix><id>` in `text` with what `resolve` returns for it.
@@ -151,6 +205,77 @@ fn replace_refs(
 mod tests {
     use super::*;
     use crate::services::secrets::SecretEntry;
+
+    fn body_secret(marker: &str, secret_id: &str, is_json: bool) -> BodySecret {
+        BodySecret {
+            marker: marker.into(),
+            secret_id: secret_id.into(),
+            is_json,
+        }
+    }
+
+    fn variable_secrets() -> Secrets {
+        let mut secrets = secrets();
+        secrets.insert(
+            "var.token".into(),
+            SecretEntry {
+                value: "a\"b".into(),
+                origins: vec!["https://hooks.example".into()],
+            },
+        );
+        secrets
+    }
+
+    const MARKER: &str = "tyco-body-secret-0123456789abcdef";
+
+    #[test]
+    fn fills_the_body_markers_of_secret_variables_escaped_for_json() {
+        let body = format!(r#"{{"token":"{MARKER}","text":"tyco-secret:var.token"}}"#);
+        let filled = fill_body_secrets(
+            "https://hooks.example/run",
+            Some(body.into_bytes()),
+            &[body_secret(MARKER, "var.token", true)],
+            &variable_secrets(),
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(
+            String::from_utf8(filled).unwrap(),
+            r#"{"token":"a\"b","text":"tyco-secret:var.token"}"#
+        );
+        let raw = fill_body_secrets(
+            "https://hooks.example/run",
+            Some(format!("key={MARKER}").into_bytes()),
+            &[body_secret(MARKER, "var.token", false)],
+            &variable_secrets(),
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(String::from_utf8(raw).unwrap(), "key=a\"b");
+    }
+
+    #[test]
+    fn refuses_body_secrets_for_another_origin_a_provider_key_or_a_short_marker() {
+        let secrets = variable_secrets();
+        let fill = |url: &str, marker: &str, id: &str| {
+            fill_body_secrets(
+                url,
+                Some(marker.as_bytes().to_vec()),
+                &[body_secret(marker, id, false)],
+                &secrets,
+            )
+        };
+        assert!(fill("https://other.example/run", MARKER, "var.token").is_err());
+        assert!(fill(
+            "https://generativelanguage.googleapis.com/x",
+            MARKER,
+            "llm.google"
+        )
+        .is_err());
+        assert!(fill("https://hooks.example/run", "short", "var.token").is_err());
+        let error = fill("https://hooks.example/run", MARKER, "var.unset").unwrap_err();
+        assert!(!error.to_string().contains("a\"b"), "{error}");
+    }
 
     #[test]
     fn messages_show_the_origin_of_a_url_only() {

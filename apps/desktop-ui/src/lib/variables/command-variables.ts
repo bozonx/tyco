@@ -12,8 +12,6 @@ import {
   type VariableValues,
 } from '@tyco/shared'
 
-import { secretIdFromRef } from '../net/secrets'
-
 /**
  * What decides whether a command runs on this device: the platform, for the
  * `platforms` of a command, and the values of the variables here
@@ -33,10 +31,6 @@ const VARIABLE_FIELDS: Readonly<Record<string, readonly string[]>> = {
 /** The names of the fields of `operationId` that take variables */
 const variableFieldsOf = (operationId: string): readonly string[] =>
   VARIABLE_FIELDS[operationId] ?? []
-
-/** Whether `value` of a webhook header is plain text, not a key reference */
-const isPlainHeader = (value: unknown): value is string =>
-  typeof value === 'string' && !secretIdFromRef(value)
 
 /**
  * The texts of a command's settings that may refer to variables: those the run
@@ -61,7 +55,7 @@ function commandVariableTemplates(
     for (const value of Object.values(
       operationConfig.headers as Record<string, unknown>
     ))
-      if (isPlainHeader(value)) texts.push(value)
+      if (typeof value === 'string') texts.push(value)
   }
   return texts
 }
@@ -100,7 +94,7 @@ function renameInOperationConfig(
       Object.entries(next.headers as Record<string, unknown>).map(
         ([name, value]) => [
           name,
-          isPlainHeader(value)
+          typeof value === 'string'
             ? renameVariableReferences(value, from, to)
             : value,
         ]

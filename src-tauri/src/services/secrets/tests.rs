@@ -305,59 +305,35 @@ fn a_development_home_gets_its_own_namespace() {
     );
 }
 
-/// Two devices share one config, each with its own keys: a key entered on
-/// one never changes the reference the other one follows, and the startup
-/// cleanup of one never takes the key of the other.
+/// Two devices share one config, each with its own keys: a value entered on
+/// one never changes the variable the other one follows, and the startup
+/// cleanup of one never takes the value of the other.
 #[test]
-fn two_devices_keep_their_own_keys_under_one_shared_reference() {
+fn two_devices_keep_their_own_values_of_one_shared_secret_variable() {
     let laptop = in_memory();
     let desktop = in_memory();
-    let header_id = String::from("webhook.header.shared");
-    let header_ref = serde_json::Value::String(format!("{SECRET_REF_PREFIX}{header_id}"));
-    let config = serde_json::json!({"commands": [{
-        "id": "hook",
-        "operationId": "webhook",
-        "operationConfig": {
-            "url": "https://hooks.example/path",
-            "headers": {"x-key": header_ref}
-        }
-    }]});
+    let secret_id = String::from("var.token");
+    let config = serde_json::json!({"variables": [
+        {"id": "token", "name": "TOKEN", "isSecret": true}
+    ]});
 
-    // the laptop stores its value under the id the config refers to
-    laptop
-        .set(
-            &header_id,
-            "laptop value",
-            Some(vec!["https://hooks.example".into()]),
-        )
-        .unwrap();
+    laptop.set(&secret_id, "laptop value", None).unwrap();
 
-    // the synced config reaches the desktop, which has no keys yet: its
+    // the synced config reaches the desktop, which has no value yet: its
     // startup cleanup and its save change neither the config nor the laptop
-    webhook::cleanup_after_startup(&desktop, &config);
-    webhook::track_for_save(&desktop).commit(&config, &config);
-    webhook::track_for_save(&laptop).commit(&config, &config);
+    references::cleanup_after_startup(&desktop, &config);
+    references::track_for_save(&desktop).commit(&config, &config);
+    references::track_for_save(&laptop).commit(&config, &config);
 
-    // the desktop enters its own value under the same id
-    desktop
-        .set(
-            &header_id,
-            "desktop value",
-            Some(vec!["https://hooks.example".into()]),
-        )
-        .unwrap();
-    webhook::cleanup_after_startup(&laptop, &config);
-    webhook::cleanup_after_startup(&desktop, &config);
+    desktop.set(&secret_id, "desktop value", None).unwrap();
+    references::cleanup_after_startup(&laptop, &config);
+    references::cleanup_after_startup(&desktop, &config);
 
-    assert_eq!(
-        config["commands"][0]["operationConfig"]["headers"]["x-key"],
-        header_ref
-    );
     let value =
         |store: &SecretStore, id: &str| store.snapshot().get(id).map(|entry| entry.value.clone());
-    assert_eq!(value(&laptop, &header_id).as_deref(), Some("laptop value"));
+    assert_eq!(value(&laptop, &secret_id).as_deref(), Some("laptop value"));
     assert_eq!(
-        value(&desktop, &header_id).as_deref(),
+        value(&desktop, &secret_id).as_deref(),
         Some("desktop value")
     );
 }

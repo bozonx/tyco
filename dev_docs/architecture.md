@@ -179,7 +179,7 @@ domain: `activation/` (coordinator, metrics, local socket), `settings/`
 (schema, three-way merge, version, defaults, session state), `external/`
 (the API shared by `tyco-ctl` and D-Bus, the command run slots, their jobs,
 commands and access step),
-`secrets/` (store, webhook headers, history redaction) and `voice/`.
+`secrets/` (store, values of secret variables, history redaction) and `voice/`.
 `services/platform/` owns OS/session APIs, the D-Bus server and the status
 overlay among them. `services/storage/` separates config loading, file paths,
 JSON files, editor history and chat history; existing callers use its public

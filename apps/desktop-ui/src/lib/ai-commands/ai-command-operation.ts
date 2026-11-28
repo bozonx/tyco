@@ -172,6 +172,13 @@ export function createAiCommandOperation(
           ok: false,
           message: `Cyclic variable references: ${prompt.cycles.join(', ')}`,
         }
+      // a secret variable never goes into a prompt
+      if (!prompt.ok && 'secretName' in prompt)
+        return {
+          ok: false,
+          messageKey: 'toast.secretVariableNotAllowed',
+          message: prompt.secretName,
+        }
       // an empty value is never put in quietly: the run says what is missing
       if (!prompt.ok)
         return {

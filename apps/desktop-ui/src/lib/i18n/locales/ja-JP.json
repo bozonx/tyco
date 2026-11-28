@@ -952,7 +952,6 @@
     "invalidBaseUrl": "有効な http(s) アドレスを入力してください",
     "keyRemoveFailed": "キーを削除できませんでした",
     "keySaveFailed": "キーの更新に失敗しました",
-    "keySavedOnDevice": "キーはこのデバイスにのみ保存されました",
     "languagesTab": "翻訳言語",
     "llmConnections": "接続",
     "llmConnectionsHint": "TyCoがAIリクエストを送信する場所：Google、OpenRouter、DeepSeek、またはローカルのOllamaやLM StudioなどのOpenAI互換APIを持つサーバー。モデルは接続内に追加されます。保存されたキーは安全なストレージに送られ、再表示されることはありません。",
@@ -1184,7 +1183,6 @@
     "saveRetry": "保存を再試行",
     "saveUseTheirs": "これらの設定には別のウィンドウの変更を使う",
     "searchFavoritesPlaceholder": "お気に入りを検索…",
-    "secretNotSetOnDevice": "このデバイスではキーがまだ設定されていません。ここに入力してください。キーは同期されません。",
     "secretStorageUnavailable": "システムキーチェーンが利用できないかロックされているため、APIキーを保存できません。",
     "sectionAccessibility": "アクセシビリティ",
     "sectionAppearance": "外観",
@@ -1420,13 +1418,8 @@
     "profileMemoryResetCoreConfirm": "メインの記憶ファイル core.md をクリアしますか？内容は空のテンプレートに置き換えられます。",
     "profileMemoryCompactConfirmTitle": "記憶を圧縮しますか？",
     "profileMemoryCompactConfirm": "モデルが {file} を短く書き直し、重複や古い内容を取り除きます。リクエストはトークンを消費します。保存前に変更を確認し、取り消すこともできます。",
-    "actionWebhookHeaderReplacePlaceholder": "保存済み。置き換える新しい値を入力してください",
-    "actionWebhookHeadersInfo": "通常の値は設定に保存され、変数を含められます。鍵をかけると値は秘密になり、安全なストアに保存されて Webhook のアドレスにのみ送信されます。トークンに使います（例: Authorization: Bearer …）",
-    "actionWebhookHeaderUnsaved": "まだ保存されていません。値の横の「保存」を押してください。安全なストアに保存されます。",
-    "actionWebhookHeaderNeedsUrl": "先に有効な URL を入力してください。値は Webhook のアドレスに紐づけられます。",
-    "actionWebhookHeaderSecretPlaceholder": "秘密の値",
-    "actionWebhookHeaderMakeSecret": "値を秘密にする",
-    "actionWebhookHeaderMakePlain": "値を通常にする"
+    "actionWebhookHeadersInfo": "値には変数を含められます。Authorization: Bearer … などのトークンにはシークレット変数を挿入してください。値はシステムのキーチェーンに保存され、その変数を使う Webhook にだけ送信されます。",
+    "actionWebhookHeaderUseSecretVariable": "このヘッダーは認証情報のようです。設定に残らないよう、値はシークレット変数に保存してください。"
   },
   "shortcuts": { "insertIntoEditor": "エディターに挿入" },
   "theme": {
@@ -1484,10 +1477,11 @@
     "voiceRecognitionFailed": "音声認識の開始に失敗しました",
     "webhookEmptyUrl": "Webhook URLが空です",
     "webhookFailed": "Webhookリクエストが失敗しました",
-    "webhookKeyNotSet": "この Webhook のキーはこのデバイスで設定されていません。コマンドの設定で入力してください",
+    "webhookKeyNotSet": "この Webhook のシークレット変数にはこのデバイスで値が設定されていません。設定 → 変数 で設定してください",
     "webhookSuccess": "Webhookが正常に送信されました",
     "soundBusyWithDialog": "音声は会話で使用中です。録音するには会話を停止してください",
-    "scriptStarted": "コマンドを起動しました"
+    "scriptStarted": "コマンドを起動しました",
+    "secretVariableNotAllowed": "シークレット変数はここでは使用できません"
   },
   "operations": {
     "aiTask": "AI コマンド",
@@ -1658,7 +1652,7 @@
     "manage": "変数を管理…",
     "name": "名前",
     "nameHint": "例: NOTES_DIR。コマンドは名前で参照します。名前を変えるとコマンドも更新されます。",
-    "notForSecrets": "値はプレーンテキストで保存され、プロンプトや URL に含まれることがあります。キーはここに置かず、キーの欄を使ってください。",
+    "secretsNote": "通常の変数の値はプレーンテキストで保存され、プロンプトや URL に含まれることがあります。キーやトークンには、変数をシークレットに設定してください。",
     "remove": "変数を削除",
     "removeConfirmMessage": "{name} はコマンド、プロバイダー、または他の変数で使用されています: {count}。変数を再び宣言するまで動作しなくなります。",
     "removeConfirmTitle": "変数を削除しますか？",
@@ -1669,7 +1663,16 @@
     "value": "値",
     "valueNotSet": "このデバイスに値がありません: この変数を使うコマンドは実行されません",
     "valuePlaceholder": "パス、アドレス、その他のテキスト",
-    "removeConfirmPrompt": "変数「{name}」を削除しますか？"
+    "removeConfirmPrompt": "変数「{name}」を削除しますか？",
+    "secret": "シークレット",
+    "secretInfo": "シークレット変数の値は設定ではなく、このデバイスのシステムキーチェーンに保存され、再表示されません。値はコンピューターごとに設定します。",
+    "secretWhereTitle": "使用できる場所",
+    "secretWhereHeaders": "Webhook のヘッダー（例: Authorization: Bearer …）",
+    "secretWhereBody": "Webhook の本文",
+    "secretWhereScript": "スクリプトのコマンド: 値は環境変数 {env} で渡され、その変数を使うスクリプトにだけ渡されます",
+    "secretNotElsewhere": "ほかの場所では使用できません: URL、作業フォルダー、AI コマンドのプロンプト、プロバイダーのアドレス、別の変数の値には使えません。",
+    "secretOnDevice": "Webhook は値を自身のアドレスにだけ送信し、値はログに残りません。変数を通常に戻すと、保存された値は削除されます。",
+    "hintSecretNotAllowed": "{name} はシークレット変数のため、ここでは使用できません"
   },
   "favorites": {
     "noMatches": "一致するお気に入りがありません",

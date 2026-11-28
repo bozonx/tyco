@@ -6,6 +6,7 @@ import {
   newVariableId,
   removeVariable,
   renameVariableIn,
+  setVariableSecret,
   setVariableValue,
   unsetVariables,
   variableReferenceIssues,
@@ -40,10 +41,7 @@ const config = () =>
           url: 'https://x.test/{{var:NOTES_DIR}}',
           method: 'GET',
           payloadTemplate: '{{var:OTHER}}',
-          headers: {
-            'X-A': '{{var:NOTES_DIR}}',
-            'X-B': 'tyco-secret:webhook.header.1',
-          },
+          headers: { 'X-A': '{{var:NOTES_DIR}}', 'X-B': 'fixed' },
         },
       },
       {
@@ -136,7 +134,7 @@ describe('variables settings', () => {
     expect(hook!.operationConfig.url).toBe('https://x.test/{{var:NOTES}}')
     expect(hook!.operationConfig.headers).toEqual({
       'X-A': '{{var:NOTES}}',
-      'X-B': 'tyco-secret:webhook.header.1',
+      'X-B': 'fixed',
     })
     expect(ask!.operationConfig.prompt).toBe('Look in {{var:NOTES}}')
     // a plugin field has its own templates
@@ -221,5 +219,49 @@ describe('variables settings', () => {
     )
     expect(local({})).toBe('')
     expect(renameVariable(draft, 'missing', 'X').commands).toBe(draft.commands)
+  })
+
+  it('makes a variable secret: its plain value leaves the config', () => {
+    const draft = config()
+    setVariableSecret(draft, 'notes', true)
+    expect(draft.variables[0]).toEqual({
+      id: 'notes',
+      name: 'NOTES_DIR',
+      isSecret: true,
+    })
+    expect(draft.variableValues).toEqual({})
+    expect(unsetVariables(draft).map((variable) => variable.id)).toEqual([
+      'notes',
+    ])
+    expect(unsetVariables(draft, () => true)).toEqual([])
+    setVariableSecret(draft, 'notes', false)
+    expect(draft.variables[0]).toEqual({ id: 'notes', name: 'NOTES_DIR' })
+  })
+
+  it('tells a secret variable where a field does not take it, or without a value', () => {
+    const draft = config()
+    draft.variables = [
+      ...draft.variables,
+      { id: 'token', name: 'TOKEN', isSecret: true },
+      { id: 'nested', name: 'NESTED' },
+    ]
+    draft.variableValues = { ...draft.variableValues, nested: '{{var:TOKEN}}' }
+    expect(variableReferenceIssues(['{{var:TOKEN}}'], draft)).toEqual([
+      { kind: 'secretNotAllowed', name: 'TOKEN' },
+    ])
+    expect(
+      variableReferenceIssues(['{{var:TOKEN}}'], draft, { canUseSecrets: true })
+    ).toEqual([])
+    expect(
+      variableReferenceIssues(['{{var:TOKEN}}'], draft, {
+        canUseSecrets: true,
+        hasSecretValue: () => false,
+      })
+    ).toEqual([{ kind: 'notSet', name: 'TOKEN', variableId: 'token' }])
+    expect(
+      variableReferenceIssues(['{{var:NESTED}}'], draft, {
+        canUseSecrets: true,
+      })
+    ).toEqual([{ kind: 'secretNotAllowed', name: 'TOKEN' }])
   })
 })

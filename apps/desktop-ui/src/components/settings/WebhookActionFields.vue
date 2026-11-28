@@ -41,6 +41,7 @@
       <ActionTemplateField
         multiline
         can-use-variables
+        can-use-secret-variables
         :model-value="webhook.payloadTemplate"
         :placeholder="t('settings.actionWebhookPayloadPlaceholder')"
         @update:model-value="update('payloadTemplate', $event)"
@@ -68,55 +69,14 @@
             :placeholder="t('settings.actionWebhookHeaderName')"
             @update:model-value="updateHeader(headerIndex, 0, $event)"
           />
-          <template v-if="secretRows[headerIndex]">
-            <FieldInput
-              class="flex-1"
-              type="password"
-              autocomplete="off"
-              :aria-label="t('settings.actionWebhookHeaderValue')"
-              :model-value="secretDrafts[headerIndex] ?? ''"
-              :placeholder="
-                secretIdOf(header[1])
-                  ? t('settings.actionWebhookHeaderReplacePlaceholder')
-                  : t('settings.actionWebhookHeaderSecretPlaceholder')
-              "
-              @update:model-value="secretDrafts[headerIndex] = $event"
-              @keydown.enter.prevent="saveHeaderValue(headerIndex)"
-            />
-            <Button
-              variant="primary"
-              size="sm"
-              :disabled="!canSaveHeaderValue(headerIndex)"
-              @click="saveHeaderValue(headerIndex)"
-            >
-              {{ t('common.save') }}
-            </Button>
-          </template>
           <ActionTemplateField
-            v-else
             can-use-variables
+            can-use-secret-variables
             without-text
             :aria-label="t('settings.actionWebhookHeaderValue')"
             :model-value="header[1]"
             :placeholder="t('settings.actionWebhookHeaderValue')"
             @update:model-value="updateHeader(headerIndex, 1, $event)"
-          />
-          <IconButton
-            variant="ghost"
-            size="sm"
-            :icon="
-              secretRows[headerIndex]
-                ? 'mdi:lock'
-                : 'mdi:lock-open-variant-outline'
-            "
-            :label="
-              secretRows[headerIndex]
-                ? t('settings.actionWebhookHeaderMakePlain')
-                : t('settings.actionWebhookHeaderMakeSecret')
-            "
-            :aria-pressed="secretRows[headerIndex] ? 'true' : 'false'"
-            data-testid="header-secret-toggle"
-            @click="toggleSecret(headerIndex)"
           />
           <IconButton
             variant="ghost"
@@ -127,22 +87,8 @@
           />
         </div>
       </div>
-      <p v-if="hasUnsavedHeaderValue" class="action-field-hint text-muted">
-        {{
-          originHere
-            ? t('settings.actionWebhookHeaderUnsaved')
-            : t('settings.actionWebhookHeaderNeedsUrl')
-        }}
-      </p>
-      <p v-if="hasHeaderMissingHere" class="action-field-warning">
-        {{ t('settings.secretNotSetOnDevice') }}
-      </p>
-      <p v-if="headerSecretOrigins.length" class="action-field-warning">
-        {{
-          t('settings.apiKeyBoundTo', {
-            origin: headerSecretOrigins.join(', '),
-          })
-        }}
+      <p v-if="hasPlainCredential" class="action-field-hint text-muted">
+        {{ t('settings.actionWebhookHeaderUseSecretVariable') }}
       </p>
       <p v-if="duplicateHeaders.size" class="action-field-warning">
         {{ t('settings.actionWebhookHeaderDuplicate') }}
@@ -162,14 +108,11 @@
   </div>
 </template>
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, inject, ref, watch } from 'vue'
 
 import { useCommandValidation } from '../../composables/use-command-validation'
 import { useI18n } from '../../composables/use-i18n'
-import { useSettingsVariables } from '../../composables/use-settings-variables'
-import useToast from '../../composables/use-toast'
 import { webhookOperationConfig } from '../../lib/commands/command-config'
-import { isSecretReferenced } from '../../lib/commands/command-secrets'
 import {
   type WebhookHeaderRow,
   addWebhookHeaderRow,
@@ -181,11 +124,7 @@ import {
   webhookHeaderRows,
   webhookHeadersFromRows,
 } from '../../lib/commands/webhook-header-rows'
-import { createWebhookSecretsModel } from '../../lib/commands/webhook-secrets-model'
-import { clientLogger } from '../../lib/logger'
-import { httpOrigin, secretIdFromRef, secretRef } from '../../lib/net/secrets'
-import { useSecretsStore } from '../../stores/secrets'
-import { useSettingsSessionStore } from '../../stores/settings-session'
+import { SETTINGS_CONTEXT_KEY } from '../../lib/settings/settings-context'
 import Button from '../common/Button.vue'
 import FieldInput from '../common/FieldInput.vue'
 import FieldRow from '../common/FieldRow.vue'
@@ -195,7 +134,7 @@ import ActionTemplateField from './ActionTemplateField.vue'
 import type { CommandConfig } from '@tyco/shared'
 import {
   ACTION_TEXT_PLACEHOLDER as TEXT,
-  substituteVariables,
+  variableReferences,
 } from '@tyco/shared'
 
 const props = defineProps<{ command: CommandConfig }>()
@@ -207,203 +146,73 @@ function update(field: string, value: unknown) {
 }
 
 const webhook = computed(() => webhookOperationConfig(props.command))
-const variables = useSettingsVariables()
-/** The URL as it is on this device; empty when a variable has no value here */
-const urlHere = computed(() => {
-  const url = substituteVariables(
-    webhook.value.url.trim(),
-    variables(),
-    'url',
-    ''
-  )
-  return url.ok ? url.value : ''
-})
-const secretsStore = useSecretsStore()
-const { toastKey, toastError, toastText } = useToast()
-// the rows live here, so a row without a name, with a repeated one or
-// with a secret value not saved yet is kept while it is edited. The config
-// gets the named headers: a plain value as it is, variables and all, and a
-// secret one as the reference to its value in the secret store
+const context = inject(SETTINGS_CONTEXT_KEY, null)
+// the rows live here, so a row without a name or with a repeated one is kept
+// while it is edited; the config gets the named headers
 const headerRows = ref<WebhookHeaderRow[]>([])
-/** Which rows hold a secret value */
-const secretRows = ref<boolean[]>([])
-/** The secret value typed into each row, not saved yet */
-const secretDrafts = ref<string[]>([])
 const configHeaders = computed(() =>
   props.command.operationId === 'webhook' ? webhook.value.headers : {}
 )
-const secretIdOf = (value: string): string | null => secretIdFromRef(value)
-/** A secret row goes to the config only once its value is saved */
-const configHeadersOf = (rows: readonly WebhookHeaderRow[]) =>
-  webhookHeadersFromRows(
-    rows.filter(
-      ([, value], index) => !secretRows.value[index] || secretIdOf(value)
-    )
-  )
 watch(
   [() => props.command.id, configHeaders],
   ([id], [previousId]) => {
     if (
       id === previousId &&
       isSameWebhookHeaders(
-        configHeadersOf(headerRows.value),
+        webhookHeadersFromRows(headerRows.value),
         configHeaders.value
       )
     )
       return
     headerRows.value = webhookHeaderRows(configHeaders.value)
-    secretRows.value = headerRows.value.map(([, value]) =>
-      Boolean(secretIdOf(value))
-    )
-    secretDrafts.value = headerRows.value.map(() => '')
   },
   { immediate: true }
 )
 const duplicateHeaders = computed(() =>
   duplicateWebhookHeaderRows(headerRows.value)
 )
-/** The origin a value is bound to: the one of the URL on this device */
-const originHere = computed(() => httpOrigin(urlHere.value))
-const hasUnsavedHeaderValue = computed(() =>
-  secretDrafts.value.some(
-    (draft, index) => secretRows.value[index] && draft.trim()
+
+/** The names of the secret variables of the settings */
+const secretNames = computed(
+  () =>
+    new Set(
+      (context?.draft.value.variables ?? [])
+        .filter((variable) => variable.isSecret)
+        .map((variable) => variable.name)
+    )
+)
+/**
+ * A header named like a credential, e.g. `Authorization`, whose value is typed
+ * as it is: a secret variable would keep it out of the config
+ */
+const hasPlainCredential = computed(() =>
+  headerRows.value.some(
+    ([name, value]) =>
+      isSensitiveHeaderName(name) &&
+      value.trim() !== '' &&
+      !variableReferences(value).some((ref) => secretNames.value.has(ref))
   )
 )
-const canSaveHeaderValue = (index: number) =>
-  Boolean(
-    originHere.value &&
-    secretDrafts.value[index]?.trim() &&
-    headerRows.value[index]?.[0].trim()
-  )
-const withAt = <T,>(items: readonly T[], index: number, item: T) =>
-  items.map((current, i) => (i === index ? item : current))
 
 function setHeaders(rows: WebhookHeaderRow[]) {
   headerRows.value = rows
-  const headers = configHeadersOf(rows)
+  const headers = webhookHeadersFromRows(rows)
   if (!isSameWebhookHeaders(headers, configHeaders.value))
     update('headers', headers)
 }
 
 function updateHeader(index: number, part: 0 | 1, value: string) {
-  // a name that tells of a key makes a new, empty row secret
-  if (
-    part === 0 &&
-    !secretRows.value[index] &&
-    !headerRows.value[index]?.[1] &&
-    isSensitiveHeaderName(value)
-  )
-    secretRows.value = withAt(secretRows.value, index, true)
   setHeaders(updateWebhookHeaderRow(headerRows.value, index, part, value))
 }
 
 function addHeader() {
   const rows = addWebhookHeaderRow(headerRows.value)
-  if (!rows) return
-  secretRows.value = [...secretRows.value, false]
-  secretDrafts.value = [...secretDrafts.value, '']
-  setHeaders(rows)
+  if (rows) setHeaders(rows)
 }
 
 function removeHeader(index: number) {
-  const id = secretIdOf(headerRows.value[index]?.[1] ?? '')
-  const without = <T,>(items: readonly T[]) =>
-    items.filter((_, i) => i !== index)
-  secretRows.value = without(secretRows.value)
-  secretDrafts.value = without(secretDrafts.value)
   setHeaders(removeWebhookHeaderRow(headerRows.value, index))
-  if (id) void removeUnusedSecret(id)
 }
-
-/**
- * Makes a value secret or plain. A plain value waits in the field to be saved
- * as a secret; a secret one is not shown back, so a plain value starts empty
- * and the stored one is removed once no config refers to it
- */
-function toggleSecret(index: number) {
-  const value = headerRows.value[index]?.[1] ?? ''
-  const isSecret = !secretRows.value[index]
-  secretRows.value = withAt(secretRows.value, index, isSecret)
-  secretDrafts.value = withAt(secretDrafts.value, index, isSecret ? value : '')
-  setHeaders(updateWebhookHeaderRow(headerRows.value, index, 1, ''))
-  const id = secretIdOf(value)
-  if (id) void removeUnusedSecret(id)
-}
-
-/**
- * Stores the typed value in the secret store: under the id the header has, or
- * under a new one that the header then refers to
- */
-async function saveHeaderValue(index: number) {
-  if (!canSaveHeaderValue(index)) return
-  const value = secretDrafts.value[index] ?? ''
-  const id = secretIdOf(headerRows.value[index]?.[1] ?? '')
-  const saved = id
-    ? (await replaceSecret(id, value)) && id
-    : await createSecret(value)
-  if (!saved) return
-  secretDrafts.value = withAt(secretDrafts.value, index, '')
-  if (!id) updateHeader(index, 1, secretRef(saved))
-}
-
-/** Secret headers whose value this device has not been given yet */
-const hasHeaderMissingHere = computed(() =>
-  headerRows.value.some(([, value]) => {
-    const id = secretIdOf(value)
-    return Boolean(id) && !Object.hasOwn(secretsStore.secrets, id!)
-  })
-)
-/**
- * The origins of the secret headers that do not go to the URL of the webhook:
- * the proxy refuses to send them there until their value is saved again
- */
-const headerSecretOrigins = computed(() => {
-  const origin = originHere.value
-  if (!origin) return []
-  const elsewhere = headerRows.value.flatMap(([, value]) => {
-    const id = secretIdOf(value)
-    const origins = id ? (secretsStore.secrets[id]?.origins ?? []) : []
-    return origins.length && !origins.includes(origin) ? origins : []
-  })
-  return [...new Set(elsewhere)]
-})
-
-const session = useSettingsSessionStore()
-const { createSecret, replaceSecret, removeUnusedSecret } =
-  createWebhookSecretsModel({
-    getUrl: () => webhook.value.url,
-    createId: () => crypto.randomUUID(),
-    isSecretReferenced: (id) =>
-      isSecretReferenced(session.draft?.commands ?? [], id),
-    setSecret: secretsStore.setSecret,
-    removeSecret: secretsStore.removeSecret,
-    afterRender: nextTick,
-    persist: session.persist,
-    isSaved: session.isSaved,
-    notifyInvalidOrigin: () => toastKey('settings.invalidBaseUrl', 'error'),
-    variables,
-    notifyVariablesNotSet: (names) =>
-      toastText(`${t('toast.variablesNotSet')}\n${names.join(', ')}`, 'error'),
-    notifySavedOnDevice: () => toastKey('settings.keySavedOnDevice', 'success'),
-    reportSaveError: (error) => toastError(error, 'settings.keySaveFailed'),
-    reportRemoveError: (error) => toastError(error, 'settings.keyRemoveFailed'),
-  })
-
-onMounted(() => {
-  const hasSecretHeader = headerRows.value.some(([, value]) =>
-    Boolean(secretIdOf(value))
-  )
-  if (hasSecretHeader)
-    void secretsStore
-      .refreshSecrets()
-      .catch((error: unknown) =>
-        clientLogger.error(
-          'Could not refresh webhook secrets',
-          error,
-          'webhook'
-        )
-      )
-})
 </script>
 <style scoped>
 .action-field-warning {

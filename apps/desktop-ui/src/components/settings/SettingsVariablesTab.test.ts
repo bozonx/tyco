@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
@@ -34,7 +34,7 @@ describe('SettingsVariablesTab.vue', () => {
   })
 
   const mountTab = (
-    variables: Array<{ id: string; name: string }> = [],
+    variables: Array<{ id: string; name: string; isSecret?: boolean }> = [],
     commands: Partial<UserConfig>['commands'] = [],
     variableValues: Record<string, string> = {}
   ) => {
@@ -90,7 +90,7 @@ describe('SettingsVariablesTab.vue', () => {
     const popover = wrapper.findComponent({ name: 'InfoPopover' })
     await popover.find('button').trigger('click')
     expect(popover.text()).toContain('variables.hint')
-    expect(popover.text()).toContain('variables.notForSecrets')
+    expect(popover.text()).toContain('variables.secretsNote')
     expect(popover.text()).toContain('variables.builtinTitle')
     expect(popover.text()).toContain('{{var:TYCO_USER_DIR}}')
     expect(popover.text()).toContain('{{var:TYCO_DEVICE_ID}}')
@@ -111,6 +111,55 @@ describe('SettingsVariablesTab.vue', () => {
     const cards = wrapper.findAll('.variable-card')
     expect(cards).toHaveLength(2)
     expect(cards[0]?.classes()).toContain('is-new')
+  })
+
+  it('moves a plain value into the secret store when the variable becomes secret', async () => {
+    const stored: Record<string, string> = {}
+    desktop.backend.handle('set_secret', ({ id, value }) => {
+      stored[id] = value
+    })
+    desktop.backend.handle('get_secret_statuses', () =>
+      Object.fromEntries(
+        Object.keys(stored).map((id) => [id, { origins: [], available: true }])
+      )
+    )
+    const { wrapper, context } = mountTab(
+      [{ id: 'token', name: 'TOKEN' }],
+      [],
+      { token: 'abc' }
+    )
+    await wrapper.get('[data-testid="variable-secret-token"]').setValue(true)
+    await flushPromises()
+    expect(stored).toEqual({ 'var.token': 'abc' })
+    expect(context.draft.value.variables[0]).toEqual({
+      id: 'token',
+      name: 'TOKEN',
+      isSecret: true,
+    })
+    // the value is not in the config, nor shown back
+    expect(context.draft.value.variableValues).toEqual({})
+    expect(wrapper.find('[data-testid="variable-value-token"]').exists()).toBe(
+      false
+    )
+    const field = wrapper.get('[data-testid="variable-secret-value-token"]')
+    expect(field.get('input').attributes('type')).toBe('password')
+    expect(wrapper.text()).not.toContain('variables.valueNotSet')
+  })
+
+  it('explains where a secret variable goes', async () => {
+    const { wrapper } = mountTab([
+      { id: 'token', name: 'TOKEN', isSecret: true },
+    ])
+    const popover = wrapper.findAllComponents({ name: 'InfoPopover' }).at(1)!
+    await popover.find('button').trigger('click')
+    for (const key of [
+      'variables.secretInfo',
+      'variables.secretWhereHeaders',
+      'variables.secretWhereBody',
+      'variables.secretWhereScript',
+      'variables.secretNotElsewhere',
+    ])
+      expect(popover.text()).toContain(key)
   })
 
   it('shows empty message when there are no variables', () => {

@@ -3,11 +3,12 @@ use crate::{
     errors::AppError,
     services::{
         custom_actions::{self, CommandRunRecord},
+        secrets::SecretStore,
         storage,
     },
 };
 use serde::Deserialize;
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 use ts_rs::TS;
 
 /// Writes a webhook call of the command `name` to the action log.
@@ -19,9 +20,15 @@ pub async fn log_webhook_call(
 ) -> Result<(), AppError> {
     run_blocking(move || {
         if let Ok(log_dir) = storage::app_log_dir(&app) {
-            if let Err(error) =
-                custom_actions::log_custom_action(&log_dir, &name, "webhook", &details)
-            {
+            // a response may echo what the request sent
+            let secret_values = app.state::<SecretStore>().read_variable_values();
+            if let Err(error) = custom_actions::log_custom_action(
+                &log_dir,
+                &name,
+                "webhook",
+                &details,
+                &secret_values,
+            ) {
                 log::warn!("Could not log the webhook call: {error}");
             }
         }

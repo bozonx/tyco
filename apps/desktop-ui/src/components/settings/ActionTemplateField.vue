@@ -30,6 +30,7 @@
       <VariableInsertMenu
         v-if="canUseVariables"
         :placeholders="withoutText ? [] : [TEXT]"
+        :can-use-secrets="canUseSecretVariables"
         @mousedown.prevent
         @insert="insert"
       />
@@ -39,6 +40,7 @@
   <VariableReferenceHints
     v-if="canUseVariables"
     :templates="[modelValue ?? '']"
+    :can-use-secrets="canUseSecretVariables"
   />
 </template>
 
@@ -66,6 +68,8 @@ const props = defineProps<{
   canUseVariables?: boolean
   /** The field does not take the text: no `{{TEXT}}` to insert */
   withoutText?: boolean
+  /** The field takes secret variables too, see `canTakeSecretVariables` */
+  canUseSecretVariables?: boolean
 }>()
 
 const emit = defineEmits<{ (e: 'update:modelValue', value: string): void }>()

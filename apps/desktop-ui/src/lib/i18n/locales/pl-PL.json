@@ -952,7 +952,6 @@
     "invalidBaseUrl": "Najpierw wpisz prawidłowy adres http(s)",
     "keyRemoveFailed": "Nie udało się usunąć klucza",
     "keySaveFailed": "Nie udało się zaktualizować klucza",
-    "keySavedOnDevice": "Klucz zapisano tylko na tym urządzeniu",
     "languagesTab": "Języki tłumaczenia",
     "llmConnections": "Połączenia",
     "llmConnectionsHint": "Dokąd Tyco wysyła zapytania AI: Google, OpenRouter, DeepSeek lub dowolny serwer z API zgodnym z OpenAI, np. lokalna Ollama lub LM Studio. Modele dodaje się wewnątrz połączenia. Zapisany klucz trafia do bezpiecznego magazynu i nigdy więcej nie jest wyświetlany.",
@@ -1184,7 +1183,6 @@
     "saveRetry": "Ponów zapisywanie",
     "saveUseTheirs": "Przyjmij zmiany z innego okna dla tych ustawień",
     "searchFavoritesPlaceholder": "Wyszukaj ulubione…",
-    "secretNotSetOnDevice": "Klucz nie jest jeszcze ustawiony na tym urządzeniu. Wpisz go tutaj: klucze nigdy nie są synchronizowane.",
     "secretStorageUnavailable": "Systemowy pęk kluczy jest niedostępny lub zablokowany, więc klucze API nie mogą być ani zapisane, ani odczytane. Zainstaluj lub odblokuj GNOME Keyring, KWallet lub KeePassXC.",
     "sectionAccessibility": "Ułatwienia dostępu",
     "sectionAppearance": "Wygląd",
@@ -1420,13 +1418,8 @@
     "profileMemoryResetCoreConfirm": "Wyczyścić główny plik pamięci core.md? Jego treść zostanie zastąpiona pustym szablonem.",
     "profileMemoryCompactConfirmTitle": "Skompaktować pamięć?",
     "profileMemoryCompactConfirm": "Model przepisze {file} krócej, usuwając powtórzenia i nieaktualne wpisy. Zapytanie zużywa tokeny. Przed zapisaniem zobaczysz zmiany i możesz je odrzucić.",
-    "actionWebhookHeaderReplacePlaceholder": "Zapisano. Wpisz nową wartość, aby ją zastąpić",
-    "actionWebhookHeadersInfo": "Zwykła wartość jest przechowywana w ustawieniach i może zawierać zmienne. Z kłódką wartość jest tajna: trafia do bezpiecznego magazynu i jest wysyłana tylko na adres webhooka — używaj jej do tokenów, np. Authorization: Bearer …",
-    "actionWebhookHeaderUnsaved": "Jeszcze nie zapisano: kliknij Zapisz obok wartości. Trafi do bezpiecznego magazynu.",
-    "actionWebhookHeaderNeedsUrl": "Najpierw podaj poprawny URL: wartość jest powiązana z adresem webhooka.",
-    "actionWebhookHeaderSecretPlaceholder": "Wartość tajna",
-    "actionWebhookHeaderMakeSecret": "Ustaw wartość jako tajną",
-    "actionWebhookHeaderMakePlain": "Ustaw wartość jako zwykłą"
+    "actionWebhookHeadersInfo": "Wartości mogą zawierać zmienne. Dla tokenów, np. Authorization: Bearer …, wstaw zmienną tajną: jej wartość zostaje w systemowym pęku kluczy i trafia tylko do webhooków, które jej używają.",
+    "actionWebhookHeaderUseSecretVariable": "Ten nagłówek wygląda na dane uwierzytelniające. Trzymaj jego wartość w zmiennej tajnej, aby nie zostawała w ustawieniach."
   },
   "shortcuts": { "insertIntoEditor": "Wstaw do edytora" },
   "theme": {
@@ -1484,10 +1477,11 @@
     "voiceRecognitionFailed": "Nie udało się uruchomić rozpoznawania mowy",
     "webhookEmptyUrl": "Adres URL webhooka jest pusty",
     "webhookFailed": "Zapytanie do webhooka nie powiodło się",
-    "webhookKeyNotSet": "Klucz tego webhooka nie jest ustawiony na tym urządzeniu; wpisz go w ustawieniach polecenia",
+    "webhookKeyNotSet": "Zmienna tajna tego webhooka nie ma wartości na tym urządzeniu; ustaw ją w Ustawienia → Zmienne",
     "webhookSuccess": "Webhook wysłany pomyślnie",
     "soundBusyWithDialog": "Dźwięk jest zajęty przez dialog: zatrzymaj go, aby nagrywać",
-    "scriptStarted": "Polecenie zostało uruchomione"
+    "scriptStarted": "Polecenie zostało uruchomione",
+    "secretVariableNotAllowed": "Zmiennej tajnej nie można tu użyć"
   },
   "operations": {
     "aiTask": "Polecenie AI",
@@ -1662,7 +1656,7 @@
     "manage": "Zarządzaj zmiennymi…",
     "name": "Nazwa",
     "nameHint": "Na przykład NOTES_DIR. Polecenia odwołują się do niej po nazwie; zmiana nazwy je aktualizuje.",
-    "notForSecrets": "Wartości są zapisywane jawnym tekstem i mogą trafić do promptu lub adresu URL. Nie przechowuj tu kluczy — służą do tego pola kluczy.",
+    "secretsNote": "Wartości zwykłych zmiennych są zapisywane jako zwykły tekst i mogą trafić do promptu lub adresu URL. Dla kluczy i tokenów oznacz zmienną jako tajną.",
     "remove": "Usuń zmienną",
     "removeConfirmMessage": "{name} jest używana przez polecenia, dostawców lub inne zmienne: {count}. Przestaną działać, dopóki zmienna nie zostanie ponownie zadeklarowana.",
     "removeConfirmTitle": "Usunąć zmienną?",
@@ -1673,7 +1667,16 @@
     "value": "Wartość",
     "valueNotSet": "Brak wartości na tym urządzeniu: polecenia, które jej używają, nie są wykonywane",
     "valuePlaceholder": "Ścieżka, adres lub inny tekst",
-    "removeConfirmPrompt": "Usunąć zmienną „{name}”?"
+    "removeConfirmPrompt": "Usunąć zmienną „{name}”?",
+    "secret": "Tajna",
+    "secretInfo": "Wartość zmiennej tajnej jest przechowywana w systemowym pęku kluczy tego urządzenia, a nie w ustawieniach, i nie jest ponownie wyświetlana. Każdy komputer ustawia własną wartość.",
+    "secretWhereTitle": "Gdzie można jej użyć",
+    "secretWhereHeaders": "Nagłówki webhooka, np. Authorization: Bearer …",
+    "secretWhereBody": "Treść żądania webhooka",
+    "secretWhereScript": "Polecenie skryptu: wartość jest przekazywana w zmiennej środowiskowej {env} i tylko do skryptów, które używają zmiennej",
+    "secretNotElsewhere": "Nie można jej użyć nigdzie indziej: ani w adresie URL, ani w folderze roboczym, ani w prompcie polecenia AI, ani w adresie dostawcy, ani w wartości innej zmiennej.",
+    "secretOnDevice": "Webhook wysyła wartość tylko na własny adres, a do logów ona nie trafia. Ponowne ustawienie zmiennej jako zwykłej usuwa zapisaną wartość.",
+    "hintSecretNotAllowed": "{name} to zmienna tajna i nie można jej tu użyć"
   },
   "favorites": {
     "noMatches": "Brak pasujących ulubionych",
