@@ -134,7 +134,7 @@
       </FieldRow>
       <SettingsTaskModel
         v-if="userConfig.stt.correctionMode !== 'off'"
-        task="voiceCorrection"
+        task="correction"
       />
       <FieldRow
         v-if="userConfig.stt.correctionMode !== 'off'"

@@ -145,8 +145,10 @@ hold the items themselves. Action pages are addressed by 1-based index
 (`selectionActions` or `selectionActions:1` for page 1, `selectionActions:2` for page 2, etc.).
 
 `llm.tasks` holds what each LLM task needs: `chat` (`rule` shared by chat and quick requests without a profile; the chat runs on
-the model picked in it), `correction`, `voiceCorrection` (`modelId`,
-`rule`; on when `stt.correctionMode !== 'off'`), `translation` (`modelId`, `rule`, `qualityGateRule` for the review
+the model picked in it), `correction` (`modelId`, `rule`; the one
+model of live correction, correction from the action menu and speech
+correction), `voiceCorrection` (`rule` only; runs on the `correction` model,
+on when `stt.correctionMode !== 'off'`), `translation` (`modelId`, `rule`, `qualityGateRule` for the review
 pass), `dialogTranslation` (`modelId`, `rule`; the dialog always translates
 with this model, without the review pass and with the translation glossary), `aiTask` (`modelId`; the model of every AI command, each of which
 has its own prompt), `rewrite` (`modelId`; shared by transformations and styling presets,

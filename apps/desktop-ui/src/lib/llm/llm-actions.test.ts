@@ -41,12 +41,12 @@ describe('LLM application actions', () => {
     )
   })
 
-  it('runs voice correction with its own instructions and rules', async () => {
+  it('runs voice correction on the correction model with its own instructions and rules', async () => {
     const f = fixture()
     f.userConfig.llm.tasks.voiceCorrection.rule = 'Voice rules'
     const signal = new AbortController().signal
     expect(await f.actions.voiceCorrection('Transcript', signal)).toBe('Answer')
-    expect(f.aiRequest).toHaveBeenCalledWith('voiceCorrection', 'Transcript', {
+    expect(f.aiRequest).toHaveBeenCalledWith('correction', 'Transcript', {
       instructions: APP_CONFIG.aiInstructions.voiceCorrection,
       rules: 'Voice rules',
       signal,
@@ -62,7 +62,7 @@ describe('LLM application actions', () => {
       await f.actions.contextualVoiceCorrection('Transcript', signal)
     ).toEqual({ edits: [] })
     expect(f.aiRequest).toHaveBeenCalledWith(
-      'voiceCorrection',
+      'correction',
       'Transcript',
       expect.objectContaining({
         instructions: expect.stringContaining('Never paraphrase'),
@@ -88,7 +88,7 @@ describe('LLM application actions', () => {
     ).toEqual({ edits: [{ old: 'a', new: 'b', reason: 'typo' }] })
     expect(f.aiRequest).toHaveBeenCalledTimes(2)
     expect(f.aiRequest).toHaveBeenLastCalledWith(
-      'voiceCorrection',
+      'correction',
       'Transcript',
       expect.objectContaining({
         instructions: expect.stringContaining('Return a valid raw JSON object'),

@@ -58,7 +58,7 @@ export function createLlmActions(deps: LlmActionsDependencies) {
   ) => {
     const userConfig = deps.getUserConfig()
 
-    return await aiRequest(LlmInstructionKind.VOICE_CORRECTION, text, {
+    return await aiRequest('correction', text, {
       instructions:
         deps.getAppConfig().aiInstructions[LlmInstructionKind.VOICE_CORRECTION],
       rules: voiceCorrectionRules(
@@ -180,30 +180,22 @@ export function createLlmActions(deps: LlmActionsDependencies) {
         replyTo
       )
       try {
-        const response = await aiRequest(
-          LlmInstructionKind.VOICE_CORRECTION,
-          text,
-          {
-            instructions: CONTEXTUAL_CORRECTION_INSTRUCTION,
-            rules,
-            schema: CONTEXTUAL_CORRECTION_SCHEMA,
-            notifyError: false,
-            signal,
-          }
-        )
+        const response = await aiRequest('correction', text, {
+          instructions: CONTEXTUAL_CORRECTION_INSTRUCTION,
+          rules,
+          schema: CONTEXTUAL_CORRECTION_SCHEMA,
+          notifyError: false,
+          signal,
+        })
         return CONTEXTUAL_CORRECTION_SCHEMA.parse(JSON.parse(response))
       } catch (error) {
         if (signal.aborted) throw error
-        const fallbackResponse = await aiRequest(
-          LlmInstructionKind.VOICE_CORRECTION,
-          text,
-          {
-            instructions: `${CONTEXTUAL_CORRECTION_INSTRUCTION}\nReturn a valid raw JSON object with the format: {"edits": [{"old": "...", "new": "...", "reason": "..."}]}`,
-            rules,
-            notifyError: false,
-            signal,
-          }
-        )
+        const fallbackResponse = await aiRequest('correction', text, {
+          instructions: `${CONTEXTUAL_CORRECTION_INSTRUCTION}\nReturn a valid raw JSON object with the format: {"edits": [{"old": "...", "new": "...", "reason": "..."}]}`,
+          rules,
+          notifyError: false,
+          signal,
+        })
         return CONTEXTUAL_CORRECTION_SCHEMA.parse(
           extractJsonFromResponse(fallbackResponse)
         )

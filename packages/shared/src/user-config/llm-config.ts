@@ -54,10 +54,9 @@ export interface LlmModel {
 export const LLM_TASKS = [
   'translation',
   'dialogTranslation',
-  'voiceCorrection',
   'correction',
-  'aiTask',
   'rewrite',
+  'aiTask',
 ] as const
 
 export type LlmTask = (typeof LLM_TASKS)[number]
@@ -89,7 +88,11 @@ export interface LlmTasksConfig {
   }
   /** The live translation of the dialog: what the other side says */
   dialogTranslation: LlmTaskConfig
-  voiceCorrection: LlmTaskConfig
+  /**
+   * The rule of the speech correction; the model is the one of `correction`, as
+   * it is the same job
+   */
+  voiceCorrection: Pick<LlmTaskConfig, 'rule'>
   /** Each AI command has its own prompt, see `AiCommandOperationConfig` */
   aiTask: Pick<LlmTaskConfig, 'modelId'>
   /** Each transformation and styling preset supplies its own prompt */

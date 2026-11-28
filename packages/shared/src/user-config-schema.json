@@ -882,12 +882,9 @@
             },
             "voiceCorrection": {
               "type": "object",
-              "properties": {
-                "modelId": { "type": "string", "default": "" },
-                "rule": { "type": "string", "default": "" }
-              },
-              "required": ["modelId", "rule"],
-              "default": { "modelId": "", "rule": "" }
+              "properties": { "rule": { "type": "string", "default": "" } },
+              "required": ["rule"],
+              "default": { "rule": "" }
             },
             "aiTask": {
               "type": "object",

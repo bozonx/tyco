@@ -57,6 +57,7 @@
           v-for="task in LLM_TASKS"
           :key="task"
           :label="t(TASK_LABEL_KEYS[task])"
+          :info="t(TASK_INFO_KEYS[task])"
         >
           <FieldSelect
             :model-value="llm.tasks[task]?.modelId"
@@ -167,10 +168,18 @@ import {
 const TASK_LABEL_KEYS = {
   translation: 'action.translationMenu',
   dialogTranslation: 'settings.dialogTranslationTask',
-  voiceCorrection: 'settings.voiceTextCorrection',
   correction: 'settings.textCorrection',
-  aiTask: 'settings.aiCommands',
   rewrite: 'settings.textRewrite',
+  aiTask: 'settings.aiCommands',
+} as const
+
+/** Where each model is used and what to pick for it */
+const TASK_INFO_KEYS = {
+  translation: 'settings.taskInfoTranslation',
+  dialogTranslation: 'settings.taskInfoDialogTranslation',
+  correction: 'settings.taskInfoCorrection',
+  rewrite: 'settings.taskInfoRewrite',
+  aiTask: 'settings.taskInfoAiTask',
 } as const
 
 const { t } = useI18n()

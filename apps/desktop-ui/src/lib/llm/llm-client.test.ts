@@ -177,7 +177,7 @@ describe('llm-client', () => {
     )
     const { client } = setup(fetch)
     expect(
-      await client.run('voiceCorrection', prompt, {
+      await client.run('correction', prompt, {
         schema: CONTEXTUAL_CORRECTION_SCHEMA,
       })
     ).toBe('{"edits":[]}')
