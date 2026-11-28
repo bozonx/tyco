@@ -25,9 +25,7 @@
     "insertIntoApp": "Do {app}",
     "insertIntoAppTitle": "Vložit do {app}"
   },
-  "app": {
-    "title": "TyCo"
-  },
+  "app": { "title": "TyCo" },
   "chat": {
     "addFile": "Přiložit soubor",
     "alertCaution": "Pozor",
@@ -222,9 +220,7 @@
       "pickAllHint": "Dostupné jsou všechny příkazy s popisem pro AI, i nové.",
       "pickSomeHint": "Dostupné jsou jen zaškrtnuté příkazy. Nový příkaz se nepřidá, dokud ho nezaškrtnete."
     },
-    "replyBlocks": {
-      "toolLabel": "Varianty odpovědí"
-    }
+    "replyBlocks": { "toolLabel": "Varianty odpovědí" }
   },
   "commandRun": {
     "stop": "Zastavit",
@@ -700,21 +696,15 @@
     "cancelled": "Zrušeno",
     "done": "Hotovo",
     "emptyResult": "Model vrátil prázdný výsledek",
-    "failed": {
-      "correction": "Oprava selhala"
-    },
+    "failed": { "correction": "Oprava selhala" },
     "focusChanged": "Mezitím se změnilo okno, proto byl výsledek zkopírován do schránky",
     "noSelection": "Nic není vybráno",
     "noTarget": "Žádné okno aplikace nemá fokus",
     "resultInClipboard": "Výsledek je ve schránce",
     "selectionChanged": "Výběr se mezitím změnil, proto byl výsledek zkopírován do schránky",
     "terminalSelection": "Výběr v terminálu nelze nahradit, proto byl výsledek zkopírován do schránky",
-    "unchanged": {
-      "correction": "Nenalezeny žádné chyby"
-    },
-    "working": {
-      "correction": "Opravuje se…"
-    }
+    "unchanged": { "correction": "Nenalezeny žádné chyby" },
+    "working": { "correction": "Opravuje se…" }
   },
   "settings": {
     "accessAllow": "Bez ptaní",
@@ -1436,9 +1426,7 @@
     "actionWebhookHeadersInfo": "Hodnoty mohou obsahovat proměnné. Pro tokeny, např. Authorization: Bearer …, vložte tajnou proměnnou: její hodnota zůstává v systémové klíčence a odesílá se jen webhookům, které ji používají.",
     "actionWebhookHeaderUseSecretVariable": "Tato hlavička vypadá jako přihlašovací údaje. Uložte hodnotu do tajné proměnné, aby nezůstala v nastavení."
   },
-  "shortcuts": {
-    "insertIntoEditor": "Vložit do editoru"
-  },
+  "shortcuts": { "insertIntoEditor": "Vložit do editoru" },
   "theme": {
     "auto": "Podle systému",
     "dark": "Tmavý",

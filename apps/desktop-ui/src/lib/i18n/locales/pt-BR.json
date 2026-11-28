@@ -25,9 +25,7 @@
     "insertIntoApp": "Em {app}",
     "insertIntoAppTitle": "Inserir em {app}"
   },
-  "app": {
-    "title": "TyCo"
-  },
+  "app": { "title": "TyCo" },
   "chat": {
     "addFile": "Anexar arquivo",
     "alertCaution": "Cuidado",
@@ -222,9 +220,7 @@
       "pickAllHint": "Todos os comandos com descrição para a IA ficam disponíveis, inclusive os novos.",
       "pickSomeHint": "Só os comandos marcados ficam disponíveis. Um comando novo não é adicionado até você marcá-lo."
     },
-    "replyBlocks": {
-      "toolLabel": "Blocos de resposta"
-    }
+    "replyBlocks": { "toolLabel": "Blocos de resposta" }
   },
   "commandRun": {
     "stop": "Parar",
@@ -700,21 +696,15 @@
     "cancelled": "Cancelado",
     "done": "Concluído",
     "emptyResult": "O modelo retornou um resultado vazio",
-    "failed": {
-      "correction": "A correção falhou"
-    },
+    "failed": { "correction": "A correção falhou" },
     "focusChanged": "A janela mudou nesse meio-tempo, então o resultado foi copiado para a área de transferência",
     "noSelection": "Nada está selecionado",
     "noTarget": "Nenhuma janela de aplicativo está em foco",
     "resultInClipboard": "O resultado está na área de transferência",
     "selectionChanged": "A seleção mudou nesse meio-tempo, então o resultado foi copiado para a área de transferência",
     "terminalSelection": "Uma seleção em um terminal não pode ser substituída, então o resultado foi copiado para a área de transferência",
-    "unchanged": {
-      "correction": "Nenhum erro encontrado"
-    },
-    "working": {
-      "correction": "Corrigindo…"
-    }
+    "unchanged": { "correction": "Nenhum erro encontrado" },
+    "working": { "correction": "Corrigindo…" }
   },
   "settings": {
     "accessAllow": "Sem perguntar",
@@ -1436,9 +1426,7 @@
     "actionWebhookHeadersInfo": "Os valores podem conter variáveis. Para tokens, ex. Authorization: Bearer …, insira uma variável secreta: o valor fica no chaveiro do sistema e só vai para os webhooks que a usam.",
     "actionWebhookHeaderUseSecretVariable": "Este cabeçalho parece conter credenciais. Guarde o valor em uma variável secreta para que ele não fique nas configurações."
   },
-  "shortcuts": {
-    "insertIntoEditor": "Inserir no editor"
-  },
+  "shortcuts": { "insertIntoEditor": "Inserir no editor" },
   "theme": {
     "auto": "Seguir o sistema",
     "dark": "Escuro",

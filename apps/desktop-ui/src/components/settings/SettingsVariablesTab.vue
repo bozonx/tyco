@@ -366,7 +366,6 @@ async function removeSecretValue(id: string) {
   }
 }
 
-
 const listRef = ref<HTMLElement | null>(null)
 const { draggedIndex, isSorting, startDrag, itemOffset } = useSortableList(
   listRef,
