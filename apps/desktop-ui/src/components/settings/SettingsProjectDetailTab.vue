@@ -65,7 +65,7 @@
           </FieldRow>
           <FieldRow
             v-if="!isNew || isExternal"
-            vertical
+            group
             :label="t('settings.projectFolder')"
             :info="
               isExternal
@@ -87,27 +87,12 @@
             :device-scoped="isExternal"
             data-testid="project-folder"
           >
-            <template v-if="!isNew" #action>
-              <Button
-                size="sm"
-                variant="neutral"
-                icon="mdi:swap-horizontal"
-                data-testid="project-convert"
-                @click="isConverting = true"
-              >
-                {{
-                  isExternal
-                    ? t('settings.projectConvertToInternal')
-                    : t('settings.projectConvertToExternal')
-                }}
-              </Button>
-            </template>
             <template #badge>
               <Badge v-if="isExternal" tone="accent" data-testid="project-type">
                 {{ t('settings.projectBadgeExternal') }}
               </Badge>
             </template>
-            <div class="project-folder">
+            <div class="flex w-full min-w-0 flex-col gap-2">
               <PathDisplay
                 :path="
                   isExternal ? targetPath : `projects/${splitRef(projectId).id}`
@@ -120,32 +105,46 @@
                 :can-open="canOpenFolder"
                 :open-label="t('settings.projectFolderOpen')"
                 @open="handleOpenFolder"
-              >
-                <template v-if="isExternal" #actions>
-                  <Button
-                    size="sm"
-                    :variant="targetPath.trim() ? 'ghost' : 'primary'"
-                    :icon="
-                      targetPath.trim()
-                        ? 'mdi:folder-edit-outline'
-                        : 'mdi:folder-open-outline'
-                    "
-                    :title="
-                      targetPath.trim()
-                        ? t('settings.projectFolderRelinkHint')
-                        : undefined
-                    "
-                    data-testid="project-folder-pick"
-                    @click="handlePickFolder"
-                  >
-                    {{
-                      targetPath.trim()
-                        ? t('settings.projectFolderChange')
-                        : t('settings.selectFolder')
-                    }}
-                  </Button>
-                </template>
-              </PathDisplay>
+              />
+              <div v-if="isExternal || !isNew" class="flex flex-wrap gap-2">
+                <Button
+                  v-if="isExternal"
+                  size="sm"
+                  :variant="targetPath.trim() ? 'ghost' : 'primary'"
+                  :icon="
+                    targetPath.trim()
+                      ? 'mdi:folder-edit-outline'
+                      : 'mdi:folder-open-outline'
+                  "
+                  :title="
+                    targetPath.trim()
+                      ? t('settings.projectFolderRelinkHint')
+                      : undefined
+                  "
+                  data-testid="project-folder-pick"
+                  @click="handlePickFolder"
+                >
+                  {{
+                    targetPath.trim()
+                      ? t('settings.projectFolderChange')
+                      : t('settings.selectFolder')
+                  }}
+                </Button>
+                <Button
+                  v-if="!isNew"
+                  size="sm"
+                  variant="neutral"
+                  icon="mdi:swap-horizontal"
+                  data-testid="project-convert"
+                  @click="isConverting = true"
+                >
+                  {{
+                    isExternal
+                      ? t('settings.projectConvertToInternal')
+                      : t('settings.projectConvertToExternal')
+                  }}
+                </Button>
+              </div>
             </div>
           </FieldRow>
         </SettingsSection>
@@ -493,12 +492,3 @@ async function handleCreate() {
   })
 }
 </script>
-
-<style scoped>
-.project-folder {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  min-width: 0;
-}
-</style>
