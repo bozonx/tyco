@@ -2,20 +2,45 @@ import type { ProfileMemoryTopic } from '@tyco/shared'
 
 import { ESTIMATED_CHARACTERS_PER_TOKEN } from '../llm/token-estimate'
 
-export const CORE_MEMORY_WARN_TOKENS = 1000
-export const CORE_MEMORY_HARD_LIMIT_TOKENS = 1500
-export const TOPIC_MEMORY_WARN_TOKENS = 2500
-export const TOPIC_MEMORY_HARD_LIMIT_TOKENS = 4000
+/**
+ * The size limits of memory files in characters, as `memory.rs` enforces them
+ * (`MAX_MEMORY_CORE_CHARS`, `MAX_MEMORY_TOPIC_CHARS`)
+ */
+export const CORE_MEMORY_LIMIT_CHARACTERS = 5000
+export const TOPIC_MEMORY_LIMIT_CHARACTERS = 16000
+/**
+ * A file past this share of its limit is compacted after the answer that grew
+ * it
+ */
+export const MEMORY_COMPACTION_SHARE = 0.8
 
-/** Estimates tokens from characters or bytes. */
-export function estimateMemoryTokens(value: string | number): number {
-  const characters = typeof value === 'string' ? value.length : value
-  return Math.ceil(characters / ESTIMATED_CHARACTERS_PER_TOKEN)
+/** The size limit of a memory file, in characters */
+export function memoryLimitCharacters(file: string): number {
+  return file === 'core.md'
+    ? CORE_MEMORY_LIMIT_CHARACTERS
+    : TOPIC_MEMORY_LIMIT_CHARACTERS
 }
 
-/** Converts tokens to safe character budget. */
-export function tokensToCharacters(tokens: number): number {
-  return tokens * ESTIMATED_CHARACTERS_PER_TOKEN
+/** Characters as Rust counts them: code points, not UTF-16 units */
+export function countMemoryCharacters(text: string): number {
+  let count = 0
+  for (const _ of text) count += 1
+  return count
+}
+
+/** Whether a memory file of this length is due for compaction */
+export function needsMemoryCompaction(
+  file: string,
+  characters: number
+): boolean {
+  return characters > memoryLimitCharacters(file) * MEMORY_COMPACTION_SHARE
+}
+
+/** Estimates tokens from characters. */
+export function estimateMemoryTokens(value: string | number): number {
+  const characters =
+    typeof value === 'string' ? countMemoryCharacters(value) : value
+  return Math.ceil(characters / ESTIMATED_CHARACTERS_PER_TOKEN)
 }
 
 /** Formats a byte size in KB or MB with one decimal digit, in `locale` */
@@ -30,22 +55,25 @@ export function formatMemoryTopicSize(bytes: number, locale: string): string {
 }
 
 /**
- * Clips core.md to the hard token limit if exceeded, cutting at a newline if
- * possible.
+ * Clips core.md to its limit if a sync or an older version left it longer,
+ * cutting at a newline if possible.
  */
 export function clipCoreMemory(coreText: string): {
   text: string
   isClipped: boolean
   tokens: number
 } {
-  const tokens = estimateMemoryTokens(coreText)
-  if (tokens <= CORE_MEMORY_HARD_LIMIT_TOKENS) {
-    return { text: coreText, isClipped: false, tokens }
+  const characters = Array.from(coreText)
+  if (characters.length <= CORE_MEMORY_LIMIT_CHARACTERS) {
+    return {
+      text: coreText,
+      isClipped: false,
+      tokens: estimateMemoryTokens(characters.length),
+    }
   }
-  const maxCharacters = tokensToCharacters(CORE_MEMORY_HARD_LIMIT_TOKENS)
-  let clipped = coreText.slice(0, maxCharacters)
+  let clipped = characters.slice(0, CORE_MEMORY_LIMIT_CHARACTERS).join('')
   const lastNewline = clipped.lastIndexOf('\n')
-  if (lastNewline > maxCharacters * 0.8) {
+  if (lastNewline > clipped.length * 0.8) {
     clipped = clipped.slice(0, lastNewline)
   }
   return {
@@ -56,42 +84,17 @@ export function clipCoreMemory(coreText: string): {
 }
 
 /**
- * Checks for size warnings on core.md and individual topic files. Only a model
- * that may write memory is asked to compact it
+ * The notes for the model about the size of memory. Only a clipped core.md
+ * needs one: compaction runs on its own, see `memory-auto-compaction.ts`
  */
 export function detectMemoryWarnings(options: {
-  coreTokens: number
   isCoreClipped: boolean
-  topics: readonly ProfileMemoryTopic[]
-  canWrite?: boolean
 }): string[] {
-  const canWrite = options.canWrite ?? true
-  const coreAdvice = canWrite
-    ? ' Compact it with memory_rewrite at the end of your answer and move details to topics.'
-    : ''
-  const topicAdvice = canWrite
-    ? ' Compact it with memory_rewrite at the end of your answer.'
-    : ''
-  const warnings: string[] = []
-  if (options.isCoreClipped) {
-    warnings.push(
-      `Warning: core.md is clipped in context (over the ${CORE_MEMORY_HARD_LIMIT_TOKENS} token limit).${coreAdvice}`
-    )
-  } else if (options.coreTokens > CORE_MEMORY_WARN_TOKENS) {
-    warnings.push(
-      `Warning: core.md is ${options.coreTokens} tokens, over the ${CORE_MEMORY_WARN_TOKENS} token budget.${coreAdvice}`
-    )
-  }
-  if (!canWrite) return warnings
-  for (const topic of options.topics) {
-    const topicTokens = estimateMemoryTokens(topic.bytes)
-    if (topicTokens > TOPIC_MEMORY_WARN_TOKENS) {
-      warnings.push(
-        `Warning: ${topic.file} is ${topicTokens} tokens, over the ${TOPIC_MEMORY_WARN_TOKENS} token budget.${topicAdvice}`
-      )
-    }
-  }
-  return warnings
+  return options.isCoreClipped
+    ? [
+        `Warning: core.md is over its limit of ${CORE_MEMORY_LIMIT_CHARACTERS} characters and clipped in context. Read the rest with memory_read when it matters.`,
+      ]
+    : []
 }
 
 /** Formats topics into an outline for model context. */
@@ -103,7 +106,7 @@ export function formatTopicsList(
   }
   return topics
     .map((topic) => {
-      const size = `~${estimateMemoryTokens(topic.bytes)} tokens`
+      const size = `~${estimateMemoryTokens(topic.characters)} tokens`
       const desc = topic.description?.trim() || topic.title?.trim()
       return desc
         ? `- ${topic.file} — ${desc} (${size})`
@@ -127,20 +130,13 @@ export interface ProfileMemoryContext {
 export function buildProfileMemoryBlock(options: {
   coreText: string
   topics: readonly ProfileMemoryTopic[]
-  /** Whether the model may change memory; true by default */
-  canWrite?: boolean
 }): ProfileMemoryContext {
   const {
     text: clippedCore,
     isClipped,
     tokens: coreTokens,
   } = clipCoreMemory(options.coreText)
-  const warnings = detectMemoryWarnings({
-    coreTokens,
-    isCoreClipped: isClipped,
-    topics: options.topics,
-    canWrite: options.canWrite,
-  })
+  const warnings = detectMemoryWarnings({ isCoreClipped: isClipped })
   const topicsSection = formatTopicsList(options.topics)
   const warningsSection = warnings.length ? `\n\n${warnings.join('\n')}` : ''
 

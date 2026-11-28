@@ -115,6 +115,9 @@ fn visit_command_types(visitor: &mut impl TypeVisitor) {
     visitor.visit::<models::StorageChangedEvent>();
     visitor.visit::<models::WorkspaceChange>();
     visitor.visit::<services::ai_workspace::ProfileMemoryChange>();
+    visitor.visit::<services::ai_workspace::ProfileMemoryChangeKind>();
+    visitor.visit::<services::ai_workspace::ProfileMemoryJournalEntry>();
+    visitor.visit::<services::ai_workspace::ProfileMemoryJournalFile>();
     visitor.visit::<services::ai_workspace::ProfileMemoryMode>();
     visitor.visit::<services::ai_workspace::ProfileToolSettings>();
     visitor.visit::<services::ai_workspace::ToolState>();

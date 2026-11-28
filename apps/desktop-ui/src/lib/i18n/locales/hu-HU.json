@@ -1078,17 +1078,12 @@
     "profileMemoryEmpty": "Még nincsenek memóriafájlok",
     "profileMemoryFileSaved": "Memóriafájl mentve",
     "profileMemoryFiles": "Memóriafájlok",
-    "profileMemoryHardCore": "Szigorú limit túllépve (~1 500 token) — kontextusban levágva",
-    "profileMemoryHardTopic": "Szigorú limit túllépve (~4 000 token) — írás letiltva",
     "profileMemoryHint": "Tények, stabil preferenciák és feljegyzések a beszélgetések között megőrizve.",
     "profileMemoryMode": "Memória mód",
     "profileMemoryModeAuto": "Automatikus (mentés jóváhagyás nélkül)",
     "profileMemoryModeOff": "Kikapcsolva",
     "profileMemoryModeReadOnly": "Csak olvasható",
     "profileMemoryTitle": "Hosszú távú memória",
-    "profileMemoryTokens": "~{tokens} token",
-    "profileMemoryWarnCore": "Figyelmeztetési küszöb túllépve (~1 000 token)",
-    "profileMemoryWarnTopic": "Figyelmeztetési küszöb túllépve (~2 500 token)",
     "profileName": "Profil neve",
     "profileNameRequired": "Adjon meg egy nevet; addig az előző marad meg.",
     "profilePageTitle": "Profil: {name}",
@@ -1428,7 +1423,10 @@
     "profileMemoryCompactConfirmTitle": "Tömöríted a memóriát?",
     "profileMemoryCompactConfirm": "A modell rövidebben újraírja a(z) {file} fájlt, eltávolítva az ismétléseket és az elavult elemeket. A kérés tokeneket használ. Mentés előtt látod a változásokat, és elvetheted őket.",
     "actionWebhookHeadersInfo": "Az értékek tartalmazhatnak változókat. Tokenekhez, pl. Authorization: Bearer …, szúrjon be titkos változót: az értéke a rendszer kulcstartójában marad, és csak az azt használó webhookokhoz kerül.",
-    "actionWebhookHeaderUseSecretVariable": "Ez a fejléc hitelesítő adatnak tűnik. Tárolja az értékét titkos változóban, hogy ne maradjon a beállításokban."
+    "actionWebhookHeaderUseSecretVariable": "Ez a fejléc hitelesítő adatnak tűnik. Tárolja az értékét titkos változóban, hogy ne maradjon a beállításokban.",
+    "profileMemoryCharacters": "{characters} / {limit} karakter",
+    "profileMemoryOverLimit": "Túllépte a korlátot",
+    "profileMemoryNearLimit": "Közel a korláthoz"
   },
   "shortcuts": { "insertIntoEditor": "Beillesztés a szerkesztőbe" },
   "theme": {
@@ -1905,5 +1903,25 @@
     "freshDescription": "Új adatmappa létrehozása alapértelmezett beállításokkal a szokásos helyen ezen a számítógépen:",
     "selectFolder": "Mappa kiválasztása",
     "startFresh": "Újrakezdés elölről"
+  },
+  "memoryJournal": {
+    "title": "Változásnapló",
+    "hint": "A memória minden változása az idejével, egy évig megőrizve: eszközönként és hónaponként egy fájl. A fájl a szövegszerkesztődben nyílik meg.",
+    "empty": "Még nincs változás",
+    "open": "Megnyitás szövegszerkesztőben",
+    "delete": "Napló törlése",
+    "deleteConfirm": "Törlöd a profil változásnaplóját? Maga a memória változatlan marad.",
+    "recent": "A memória legutóbbi változásai",
+    "recentEmpty": "A memóriába még semmi sem került",
+    "openLatest": "Napló megnyitása",
+    "kind": {
+      "add": "Hozzáadva",
+      "replace": "Frissítve",
+      "rewrite": "Újraírva",
+      "compact": "Tömörítve",
+      "edit": "Szerkesztve",
+      "undo": "Visszavonva",
+      "delete": "Törölve"
+    }
   }
 }

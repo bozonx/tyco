@@ -1078,17 +1078,12 @@
     "profileMemoryEmpty": "Još nema datoteka memorije",
     "profileMemoryFileSaved": "Datoteka memorije spremljena",
     "profileMemoryFiles": "Datoteke memorije",
-    "profileMemoryHardCore": "Premašeno strogo ograničenje (~1.500 tokena) — skraćeno u kontekstu",
-    "profileMemoryHardTopic": "Premašeno strogo ograničenje (~4.000 tokena) — pisanje blokirano",
     "profileMemoryHint": "Činjenice, stabilne preferencije i bilješke sačuvane kroz razgovore.",
     "profileMemoryMode": "Način memorije",
     "profileMemoryModeAuto": "Automatski (sprema bez pitanja)",
     "profileMemoryModeOff": "Isključeno",
     "profileMemoryModeReadOnly": "Samo za čitanje",
     "profileMemoryTitle": "Dugotrajna memorija",
-    "profileMemoryTokens": "~{tokens} tokena",
-    "profileMemoryWarnCore": "Premašen prag upozorenja (~1.000 tokena)",
-    "profileMemoryWarnTopic": "Premašen prag upozorenja (~2.500 tokena)",
     "profileName": "Naziv profila",
     "profileNameRequired": "Unesite naziv; do tada ostaje prethodni.",
     "profilePageTitle": "Profil: {name}",
@@ -1428,7 +1423,10 @@
     "profileMemoryCompactConfirmTitle": "Sažeti memoriju?",
     "profileMemoryCompactConfirm": "Model će prepisati {file} kraće, uklanjajući ponavljanja i zastarjelo. Zahtjev troši tokene. Prije spremanja vidjet ćete promjene i moći ih odbiti.",
     "actionWebhookHeadersInfo": "Vrijednosti mogu sadržavati varijable. Za tokene, npr. Authorization: Bearer …, umetnite tajnu varijablu: njezina vrijednost ostaje u sustavskom privjesku ključeva i šalje se samo webhookovima koji je koriste.",
-    "actionWebhookHeaderUseSecretVariable": "Ovo zaglavlje izgleda kao vjerodajnice. Držite vrijednost u tajnoj varijabli da ne ostane u postavkama."
+    "actionWebhookHeaderUseSecretVariable": "Ovo zaglavlje izgleda kao vjerodajnice. Držite vrijednost u tajnoj varijabli da ne ostane u postavkama.",
+    "profileMemoryCharacters": "{characters} od {limit} znakova",
+    "profileMemoryOverLimit": "Prekoračeno ograničenje",
+    "profileMemoryNearLimit": "Blizu ograničenja"
   },
   "shortcuts": { "insertIntoEditor": "Umetni u uređivač" },
   "theme": {
@@ -1905,5 +1903,25 @@
     "freshDescription": "Stvorite novu mapu podataka sa zadanim postavkama na standardnoj lokaciji na ovom računalu:",
     "selectFolder": "Odaberi mapu",
     "startFresh": "Počni ispočetka"
+  },
+  "memoryJournal": {
+    "title": "Dnevnik promjena",
+    "hint": "Svaka promjena memorije s vremenom, čuva se godinu dana: jedna datoteka po uređaju i mjesecu. Datoteka se otvara u uređivaču teksta.",
+    "empty": "Još nema promjena",
+    "open": "Otvori u uređivaču teksta",
+    "delete": "Izbriši dnevnik",
+    "deleteConfirm": "Izbrisati dnevnik promjena ovog profila? Sama memorija ostaje kakva jest.",
+    "recent": "Nedavne promjene memorije",
+    "recentEmpty": "U memoriju još ništa nije spremljeno",
+    "openLatest": "Otvori dnevnik",
+    "kind": {
+      "add": "Dodano",
+      "replace": "Ažurirano",
+      "rewrite": "Prepisano",
+      "compact": "Sažeto",
+      "edit": "Uređeno",
+      "undo": "Poništeno",
+      "delete": "Izbrisano"
+    }
   }
 }

@@ -80,6 +80,8 @@ function createChatStoreSetup(profileId: string | null) {
       history,
       getFallbackProfileChatId: () => profileHistory?.chatHistory.value[0]?.id,
       llmActions: llmStore.actions,
+      runModel: (prompt, modelId) =>
+        llmStore.client.run('chat', prompt, { modelId }),
       editor: editorInputStore,
       input: chatInputStore,
       getProfile: (id) => aiProfilesStore.getProfile(id),

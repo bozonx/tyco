@@ -1078,17 +1078,12 @@
     "profileMemoryEmpty": "Zatím žádné soubory paměti",
     "profileMemoryFileSaved": "Soubor paměti uložen",
     "profileMemoryFiles": "Soubory paměti",
-    "profileMemoryHardCore": "Překročen tvrdý limit (~1 500 tokenů) — v kontextu oříznuto",
-    "profileMemoryHardTopic": "Překročen tvrdý limit (~4 000 tokenů) — zápis blokován",
     "profileMemoryHint": "Fakta, trvalé preference a poznámky uchovávané mezi konverzacemi.",
     "profileMemoryMode": "Režim paměti",
     "profileMemoryModeAuto": "Automaticky (zápis bez ptaní)",
     "profileMemoryModeOff": "Vypnuto",
     "profileMemoryModeReadOnly": "Pouze pro čtení",
     "profileMemoryTitle": "Dlouhodobá paměť",
-    "profileMemoryTokens": "~{tokens} tokenů",
-    "profileMemoryWarnCore": "Překročen varovný limit (~1 000 tokenů)",
-    "profileMemoryWarnTopic": "Překročen varovný limit (~2 500 tokenů)",
     "profileName": "Název profilu",
     "profileNameRequired": "Zadejte název; do té doby zůstává předchozí.",
     "profilePageTitle": "Profil: {name}",
@@ -1428,7 +1423,10 @@
     "profileMemoryCompactConfirmTitle": "Zhustit paměť?",
     "profileMemoryCompactConfirm": "Model přepíše {file} kratší: odstraní opakování a zastaralé položky. Požadavek spotřebuje tokeny. Před uložením uvidíte změny a můžete je odmítnout.",
     "actionWebhookHeadersInfo": "Hodnoty mohou obsahovat proměnné. Pro tokeny, např. Authorization: Bearer …, vložte tajnou proměnnou: její hodnota zůstává v systémové klíčence a odesílá se jen webhookům, které ji používají.",
-    "actionWebhookHeaderUseSecretVariable": "Tato hlavička vypadá jako přihlašovací údaje. Uložte hodnotu do tajné proměnné, aby nezůstala v nastavení."
+    "actionWebhookHeaderUseSecretVariable": "Tato hlavička vypadá jako přihlašovací údaje. Uložte hodnotu do tajné proměnné, aby nezůstala v nastavení.",
+    "profileMemoryCharacters": "{characters} z {limit} znaků",
+    "profileMemoryOverLimit": "Překročen limit",
+    "profileMemoryNearLimit": "Blízko limitu"
   },
   "shortcuts": { "insertIntoEditor": "Vložit do editoru" },
   "theme": {
@@ -1905,5 +1903,25 @@
     "freshDescription": "Vytvořit novou složku dat s výchozím nastavením na standardním místě v tomto počítači:",
     "selectFolder": "Vybrat složku",
     "startFresh": "Začít od začátku"
+  },
+  "memoryJournal": {
+    "title": "Deník změn",
+    "hint": "Každá změna paměti s časem, uchovává se rok: jeden soubor na zařízení a měsíc. Soubor se otevře v textovém editoru.",
+    "empty": "Zatím žádné změny",
+    "open": "Otevřít v textovém editoru",
+    "delete": "Smazat deník",
+    "deleteConfirm": "Smazat deník změn tohoto profilu? Samotná paměť zůstane, jak je.",
+    "recent": "Poslední změny paměti",
+    "recentEmpty": "Do paměti zatím nic nebylo uloženo",
+    "openLatest": "Otevřít deník",
+    "kind": {
+      "add": "Přidáno",
+      "replace": "Aktualizováno",
+      "rewrite": "Přepsáno",
+      "compact": "Zhuštěno",
+      "edit": "Upraveno",
+      "undo": "Vráceno",
+      "delete": "Smazáno"
+    }
   }
 }

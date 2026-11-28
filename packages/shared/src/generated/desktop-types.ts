@@ -1,6 +1,6 @@
 // Generated from src-tauri by scripts/generate-desktop-commands.mjs.
 // Do not edit: run pnpm generate:desktop.
-// Source hash: b3de67f71244566d51aee99b251bd3b51be6dddac7cf4294d478ba648cd171fb
+// Source hash: db87a7fc35f5e864057539113b4d567fe0b04f39ffa228767aeb0f5488971a11
 import type { PluginManifest } from '@tyco/plugin-sdk'
 import type { ChatMessagePart } from '../desktop/chat'
 import type { UserConfig } from '../user-config'
@@ -903,6 +903,30 @@ export type ProfileMemoryChange = {
   after: string
 }
 
+/** What a change of a memory file was, as the journal names it. */
+export type ProfileMemoryChangeKind =
+  'add' | 'replace' | 'rewrite' | 'compact' | 'edit' | 'undo' | 'delete'
+
+/** One change of the memory journal. */
+export type ProfileMemoryJournalEntry = {
+  /** The journal file the entry is in. */
+  journalFile: string
+  timestampMs: number
+  kind: ProfileMemoryChangeKind
+  /** The memory file that changed. */
+  file: string
+  chatId?: string
+  added: Array<string>
+  removed: Array<string>
+}
+
+/** A file of the memory journal: one device, one month. */
+export type ProfileMemoryJournalFile = {
+  file: string
+  bytes: number
+  updatedAt: number
+}
+
 /** The memory mode of a profile. */
 export type ProfileMemoryMode = 'auto' | 'read-only' | 'off'
 
@@ -919,6 +943,8 @@ export type ProfileMemoryTopic = {
   title: string
   description?: string
   bytes: number
+  /** The length of the file in characters, what the size limits count. */
+  characters: number
   updatedAt: number
 }
 

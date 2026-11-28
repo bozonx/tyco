@@ -7,6 +7,7 @@ const topic: ProfileMemoryTopic = {
   file: 'core.md',
   title: 'Core',
   bytes: 10,
+  characters: 10,
   updatedAt: 1,
 }
 function setup() {

@@ -108,6 +108,82 @@ pub struct ProfileMemoryTopic {
     #[ts(optional)]
     pub description: Option<String>,
     pub bytes: u64,
+    /// The length of the file in characters, what the size limits count.
+    pub characters: u64,
+    pub updated_at: u64,
+}
+
+/// What a change of a memory file was, as the journal names it.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+pub enum ProfileMemoryChangeKind {
+    /// The model of a chat added a fact.
+    Add,
+    /// The model of a chat replaced or removed a fact.
+    Replace,
+    /// The model of a chat rewrote the file.
+    Rewrite,
+    /// The file was compacted, in the background or from the settings.
+    Compact,
+    /// The user saved the file in the settings.
+    Edit,
+    /// The user undid the changes of a chat.
+    Undo,
+    /// The user deleted the file, or reset `core.md`.
+    Delete,
+}
+
+impl ProfileMemoryChangeKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Add => "add",
+            Self::Replace => "replace",
+            Self::Rewrite => "rewrite",
+            Self::Compact => "compact",
+            Self::Edit => "edit",
+            Self::Undo => "undo",
+            Self::Delete => "delete",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        Some(match value {
+            "add" => Self::Add,
+            "replace" => Self::Replace,
+            "rewrite" => Self::Rewrite,
+            "compact" => Self::Compact,
+            "edit" => Self::Edit,
+            "undo" => Self::Undo,
+            "delete" => Self::Delete,
+            _ => return None,
+        })
+    }
+}
+
+/// One change of the memory journal.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ProfileMemoryJournalEntry {
+    /// The journal file the entry is in.
+    pub journal_file: String,
+    #[ts(type = "number")]
+    pub timestamp_ms: i64,
+    pub kind: ProfileMemoryChangeKind,
+    /// The memory file that changed.
+    pub file: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub chat_id: Option<String>,
+    pub added: Vec<String>,
+    pub removed: Vec<String>,
+}
+
+/// A file of the memory journal: one device, one month.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ProfileMemoryJournalFile {
+    pub file: String,
+    pub bytes: u64,
     pub updated_at: u64,
 }
 

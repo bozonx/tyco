@@ -5,9 +5,9 @@ use super::run_blocking;
 use crate::{
     errors::AppError,
     services::ai_workspace::{
-        self, AiProfile, AiProject, ProfileMemoryChange, ProfileMemorySearchResult,
-        ProfileMemoryTopic, ProfileSoul, ProjectConversion, ProjectTransferPreview,
-        WorkspaceFolder, WorkspaceInfo,
+        self, AiProfile, AiProject, ProfileMemoryChange, ProfileMemoryJournalEntry,
+        ProfileMemoryJournalFile, ProfileMemorySearchResult, ProfileMemoryTopic, ProfileSoul,
+        ProjectConversion, ProjectTransferPreview, WorkspaceFolder, WorkspaceInfo,
     },
     services::storage,
 };
@@ -552,6 +552,96 @@ pub async fn undo_ai_profile_memory(
                 chat_id.as_deref(),
                 &file,
             )
+        })
+    })
+    .await?
+}
+
+/// Stores the compacted text of a memory file, only over `expected_content`,
+/// the text it was made from.
+#[tauri::command]
+pub async fn save_compacted_ai_profile_memory(
+    app: AppHandle,
+    profile_id: String,
+    file: String,
+    content: String,
+    expected_content: String,
+) -> Result<(), AppError> {
+    run_blocking(move || {
+        let (workspace_id, profile_id) = ai_workspace::split_ref(&profile_id);
+        ai_workspace::with_workspace(&app, workspace_id, |dir| {
+            ai_workspace::store_compacted_profile_memory(
+                dir,
+                &app.state::<ai_workspace::MemoryReadVersions>(),
+                profile_id,
+                &file,
+                &content,
+                &expected_content,
+            )
+        })
+    })
+    .await?
+}
+
+/// Lists the files of a profile's memory journal, the newest month first.
+#[tauri::command]
+pub async fn list_ai_profile_memory_journal(
+    app: AppHandle,
+    profile_id: String,
+) -> Result<Vec<ProfileMemoryJournalFile>, AppError> {
+    run_blocking(move || {
+        let (workspace_id, profile_id) = ai_workspace::split_ref(&profile_id);
+        ai_workspace::with_workspace(&app, workspace_id, |dir| {
+            ai_workspace::list_profile_memory_journal(dir, profile_id)
+        })
+    })
+    .await?
+}
+
+/// Lists the latest changes of a profile's memory, the newest first.
+#[tauri::command]
+pub async fn list_ai_profile_memory_changes(
+    app: AppHandle,
+    profile_id: String,
+    limit: u32,
+) -> Result<Vec<ProfileMemoryJournalEntry>, AppError> {
+    run_blocking(move || {
+        let (workspace_id, profile_id) = ai_workspace::split_ref(&profile_id);
+        ai_workspace::with_workspace(&app, workspace_id, |dir| {
+            ai_workspace::recent_profile_memory_changes(dir, profile_id, limit as usize)
+        })
+    })
+    .await?
+}
+
+/// Opens a file of a profile's memory journal in the system text editor.
+/// The webview names only the file; the path is built here.
+#[tauri::command]
+pub async fn open_ai_profile_memory_journal(
+    app: AppHandle,
+    profile_id: String,
+    file: String,
+) -> Result<(), AppError> {
+    run_blocking(move || {
+        let (workspace_id, profile_id) = ai_workspace::split_ref(&profile_id);
+        ai_workspace::with_workspace(&app, workspace_id, |dir| {
+            let path = ai_workspace::profile_memory_journal_path(dir, profile_id, &file)?;
+            crate::services::platform::open_file(&path)
+        })
+    })
+    .await?
+}
+
+/// Deletes a profile's memory journal; the memory stays as it is.
+#[tauri::command]
+pub async fn delete_ai_profile_memory_journal(
+    app: AppHandle,
+    profile_id: String,
+) -> Result<(), AppError> {
+    run_blocking(move || {
+        let (workspace_id, profile_id) = ai_workspace::split_ref(&profile_id);
+        ai_workspace::with_workspace(&app, workspace_id, |dir| {
+            ai_workspace::clear_profile_memory_journal(dir, profile_id)
         })
     })
     .await?

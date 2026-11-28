@@ -1078,17 +1078,12 @@
     "profileMemoryEmpty": "尚無記憶檔案",
     "profileMemoryFileSaved": "記憶檔案已儲存",
     "profileMemoryFiles": "記憶檔案",
-    "profileMemoryHardCore": "超出硬限制（約 1,500 權標）— 在上下文中截斷",
-    "profileMemoryHardTopic": "超出硬限制（約 4,000 權標）— 寫入遭阻止",
     "profileMemoryHint": "跨對話保留的事實、偏好和筆記。",
     "profileMemoryMode": "記憶模式",
     "profileMemoryModeAuto": "自動（無需確認即可儲存）",
     "profileMemoryModeOff": "關閉",
     "profileMemoryModeReadOnly": "唯讀",
     "profileMemoryTitle": "長期記憶",
-    "profileMemoryTokens": "約 {tokens} 權標",
-    "profileMemoryWarnCore": "超出警告閾值（約 1,000 權標）",
-    "profileMemoryWarnTopic": "超出警告閾值（約 2,500 權標）",
     "profileName": "設定檔名稱",
     "profileNameRequired": "請輸入名稱；在此之前將保留原名稱。",
     "profilePageTitle": "設定檔：{name}",
@@ -1428,7 +1423,10 @@
     "profileMemoryCompactConfirmTitle": "壓縮記憶？",
     "profileMemoryCompactConfirm": "模型會把 {file} 改寫得更短，去除重複和過時的內容。此請求會消耗 token。儲存前你會看到變更，並可以拒絕。",
     "actionWebhookHeadersInfo": "值可以包含變數。對於權杖，例如 Authorization: Bearer …，請插入機密變數：其值保存在系統鑰匙圈中，只會傳送給使用它的 Webhook。",
-    "actionWebhookHeaderUseSecretVariable": "此標頭看起來是憑證。請將其值保存在機密變數中，以免留在設定裡。"
+    "actionWebhookHeaderUseSecretVariable": "此標頭看起來是憑證。請將其值保存在機密變數中，以免留在設定裡。",
+    "profileMemoryCharacters": "{characters} / {limit} 個字元",
+    "profileMemoryOverLimit": "超出上限",
+    "profileMemoryNearLimit": "接近上限"
   },
   "shortcuts": { "insertIntoEditor": "插入至編輯器" },
   "theme": {
@@ -1901,5 +1899,25 @@
     "freshDescription": "在此電腦的標準位置建立一個具有預設設定的新資料夾：",
     "selectFolder": "選擇資料夾",
     "startFresh": "重新開始"
+  },
+  "memoryJournal": {
+    "title": "變更記錄",
+    "hint": "記憶的每次變更及其時間，保留一年：每台裝置每月一個檔案。檔案會在文字編輯器中開啟。",
+    "empty": "尚無變更",
+    "open": "在文字編輯器中開啟",
+    "delete": "刪除記錄",
+    "deleteConfirm": "刪除此設定檔的變更記錄？記憶本身保持不變。",
+    "recent": "最近的記憶變更",
+    "recentEmpty": "記憶中尚未儲存任何內容",
+    "openLatest": "開啟記錄",
+    "kind": {
+      "add": "已新增",
+      "replace": "已更新",
+      "rewrite": "已重寫",
+      "compact": "已壓縮",
+      "edit": "已編輯",
+      "undo": "已復原",
+      "delete": "已刪除"
+    }
   }
 }

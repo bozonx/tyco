@@ -1078,17 +1078,12 @@
     "profileMemoryEmpty": "Brak plików pamięci",
     "profileMemoryFileSaved": "Plik pamięci zapisany",
     "profileMemoryFiles": "Pliki pamięci",
-    "profileMemoryHardCore": "Przekroczono twardy limit (~1 500 tokenów) — przycięto w kontekście",
-    "profileMemoryHardTopic": "Przekroczono twardy limit (~4 000 tokenów) — zapis zablokowany",
     "profileMemoryHint": "Fakty, trwałe preferencje i notatki zachowywane między rozmowami.",
     "profileMemoryMode": "Tryb pamięci",
     "profileMemoryModeAuto": "Automatyczny (zapis bez pytania)",
     "profileMemoryModeOff": "Wyłączona",
     "profileMemoryModeReadOnly": "Tylko do odczytu",
     "profileMemoryTitle": "Pamięć długoterminowa",
-    "profileMemoryTokens": "~{tokens} tokenów",
-    "profileMemoryWarnCore": "Przekroczono próg ostrzeżenia (~1 000 tokenów)",
-    "profileMemoryWarnTopic": "Przekroczono próg ostrzeżenia (~2 500 tokenów)",
     "profileName": "Nazwa profilu",
     "profileNameRequired": "Wpisz nazwę; do tego czasu zostaje poprzednia.",
     "profilePageTitle": "Profil: {name}",
@@ -1428,7 +1423,10 @@
     "profileMemoryCompactConfirmTitle": "Skompaktować pamięć?",
     "profileMemoryCompactConfirm": "Model przepisze {file} krócej, usuwając powtórzenia i nieaktualne wpisy. Zapytanie zużywa tokeny. Przed zapisaniem zobaczysz zmiany i możesz je odrzucić.",
     "actionWebhookHeadersInfo": "Wartości mogą zawierać zmienne. Dla tokenów, np. Authorization: Bearer …, wstaw zmienną tajną: jej wartość zostaje w systemowym pęku kluczy i trafia tylko do webhooków, które jej używają.",
-    "actionWebhookHeaderUseSecretVariable": "Ten nagłówek wygląda na dane uwierzytelniające. Trzymaj jego wartość w zmiennej tajnej, aby nie zostawała w ustawieniach."
+    "actionWebhookHeaderUseSecretVariable": "Ten nagłówek wygląda na dane uwierzytelniające. Trzymaj jego wartość w zmiennej tajnej, aby nie zostawała w ustawieniach.",
+    "profileMemoryCharacters": "{characters} z {limit} znaków",
+    "profileMemoryOverLimit": "Przekroczono limit",
+    "profileMemoryNearLimit": "Blisko limitu"
   },
   "shortcuts": { "insertIntoEditor": "Wstaw do edytora" },
   "theme": {
@@ -1905,5 +1903,25 @@
     "freshDescription": "Utwórz nowy folder danych z domyślnymi ustawieniami w standardowej lokalizacji na tym komputerze:",
     "selectFolder": "Wybierz folder",
     "startFresh": "Zacznij od nowa"
+  },
+  "memoryJournal": {
+    "title": "Dziennik zmian",
+    "hint": "Każda zmiana pamięci wraz z czasem, przechowywana przez rok: jeden plik na urządzenie i miesiąc. Plik otwiera się w edytorze tekstu.",
+    "empty": "Brak zmian",
+    "open": "Otwórz w edytorze tekstu",
+    "delete": "Usuń dziennik",
+    "deleteConfirm": "Usunąć dziennik zmian tego profilu? Sama pamięć pozostanie bez zmian.",
+    "recent": "Ostatnie zmiany pamięci",
+    "recentEmpty": "W pamięci nic jeszcze nie zapisano",
+    "openLatest": "Otwórz dziennik",
+    "kind": {
+      "add": "Dodano",
+      "replace": "Zaktualizowano",
+      "rewrite": "Przepisano",
+      "compact": "Skompaktowano",
+      "edit": "Edytowano",
+      "undo": "Cofnięto",
+      "delete": "Usunięto"
+    }
   }
 }

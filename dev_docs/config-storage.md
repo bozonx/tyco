@@ -563,6 +563,28 @@ undo, and the hash its last change left: an undo is refused once another chat
 or the user changed the file since. Snapshots of chats untouched for 30 days
 are dropped.
 
+The memory files hold what is true now; when each change came is in the change
+journal (`ai_workspace::memory_journal`), which the model never reads. Every
+write of a memory file (`add`, `replace`, `rewrite`, `compact`, the user's
+`edit`, `undo`, `delete`) appends an entry with its time, the file, the chat
+and the lines it removed and added, as in a diff. A device writes only
+`memory/journal/<YYYY-MM>_<host>.log`, so synced devices never share a file;
+readers merge the files of every device by time. Files of months more than
+twelve back are removed when a change is written; the retention is not a
+setting. Deleting the journal is its own action of the settings
+(`delete_ai_profile_memory_journal`) and leaves the memory untouched. The
+webview names a journal file only by its name; Rust checks the name and opens
+the file (`open_ai_profile_memory_journal`).
+
+Memory files have limits in characters, not bytes (`MAX_MEMORY_CORE_CHARS`
+5,000, the size of a core memory block in Letta; `MAX_MEMORY_TOPIC_CHARS`
+16,000, what the memory tool of the Claude API shows of a file at once). A
+write over the limit is refused unless it does not make the file longer, so a
+file that arrived oversized can still be shortened. A file is never split: a
+chat that grew one past 80% of its limit compacts it after the answer
+(`lib/ai-profiles/memory-auto-compaction.ts`) on its own model, stored with
+`save_compacted_ai_profile_memory` only over the text it was made from.
+
 A new profile is laid out in a hidden `profiles/.creating-<id>-<uuid>` folder
 and renamed into place, so a failure never leaves a folder that takes the id.
 Deleting a project removes the profiles' permissions first, then its folder.

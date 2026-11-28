@@ -1078,17 +1078,12 @@
     "profileMemoryEmpty": "No memory files yet",
     "profileMemoryFileSaved": "Memory file saved",
     "profileMemoryFiles": "Memory files",
-    "profileMemoryHardCore": "Hard limit exceeded (~1,500 tokens) — clipped in context",
-    "profileMemoryHardTopic": "Hard limit exceeded (~4,000 tokens) — writes blocked",
     "profileMemoryHint": "Facts, stable preferences, and notes preserved across conversations.",
     "profileMemoryMode": "Memory mode",
     "profileMemoryModeAuto": "Automatic (saves without asking)",
     "profileMemoryModeOff": "Off",
     "profileMemoryModeReadOnly": "Read-only",
     "profileMemoryTitle": "Long-term memory",
-    "profileMemoryTokens": "~{tokens} tokens",
-    "profileMemoryWarnCore": "Warning threshold exceeded (~1,000 tokens)",
-    "profileMemoryWarnTopic": "Warning threshold exceeded (~2,500 tokens)",
     "profileName": "Profile Name",
     "profileNameRequired": "Enter a name; the previous one is kept until then.",
     "profilePageTitle": "Profile: {name}",
@@ -1428,7 +1423,10 @@
     "profileMemoryCompactConfirmTitle": "Compact the memory?",
     "profileMemoryCompactConfirm": "The model rewrites {file} shorter, removing repetitions and outdated items. The request uses tokens. You see the changes before they are saved and can reject them.",
     "actionWebhookHeadersInfo": "Values may contain variables. For tokens, e.g. Authorization: Bearer …, insert a secret variable: its value stays in the system keychain and goes only to the webhooks that use it.",
-    "actionWebhookHeaderUseSecretVariable": "This header looks like a credential. Keep its value in a secret variable so that it does not stay in the settings."
+    "actionWebhookHeaderUseSecretVariable": "This header looks like a credential. Keep its value in a secret variable so that it does not stay in the settings.",
+    "profileMemoryCharacters": "{characters} of {limit} characters",
+    "profileMemoryOverLimit": "Over the limit",
+    "profileMemoryNearLimit": "Near the limit"
   },
   "shortcuts": { "insertIntoEditor": "Insert into editor" },
   "theme": {
@@ -1905,5 +1903,25 @@
     "freshDescription": "Create a new data folder with default settings in the standard location on this computer:",
     "selectFolder": "Select folder",
     "startFresh": "Start fresh"
+  },
+  "memoryJournal": {
+    "title": "Change journal",
+    "hint": "Every change of the memory with its time, kept for a year: one file per device and month. A file opens in your text editor.",
+    "empty": "No changes yet",
+    "open": "Open in text editor",
+    "delete": "Delete journal",
+    "deleteConfirm": "Delete the change journal of this profile? The memory itself stays as it is.",
+    "recent": "Recent memory changes",
+    "recentEmpty": "Nothing has been saved to memory yet",
+    "openLatest": "Open journal",
+    "kind": {
+      "add": "Added",
+      "replace": "Updated",
+      "rewrite": "Rewritten",
+      "compact": "Compacted",
+      "edit": "Edited",
+      "undo": "Undone",
+      "delete": "Deleted"
+    }
   }
 }

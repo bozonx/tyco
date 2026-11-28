@@ -67,7 +67,13 @@ describe('createChatProfileRuntime', () => {
     const readSoul = vi.fn(async () => 'You are a doctor.')
     const readCoreMemory = vi.fn(async () => '# Core\n- Patient info')
     const listMemoryTopics = vi.fn(async () => [
-      { file: 'health.md', title: 'Health', bytes: 120, updatedAt: 1 },
+      {
+        file: 'health.md',
+        title: 'Health',
+        bytes: 120,
+        characters: 120,
+        updatedAt: 1,
+      },
     ])
     const warn = vi.fn()
 

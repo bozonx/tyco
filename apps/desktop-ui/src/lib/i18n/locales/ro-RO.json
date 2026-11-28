@@ -1078,17 +1078,12 @@
     "profileMemoryEmpty": "Nu există încă fișiere de memorie",
     "profileMemoryFileSaved": "Fișier de memorie salvat",
     "profileMemoryFiles": "Fișiere de memorie",
-    "profileMemoryHardCore": "Limită strictă depășită (~1.500 jetoane) — trunchiat în context",
-    "profileMemoryHardTopic": "Limită strictă depășită (~4.000 jetoane) — scriere blocată",
     "profileMemoryHint": "Fapte, preferințe stabile și note păstrate de-a lungul conversațiilor.",
     "profileMemoryMode": "Mod memorie",
     "profileMemoryModeAuto": "Automat (salvează fără confirmare)",
     "profileMemoryModeOff": "Dezactivat",
     "profileMemoryModeReadOnly": "Doar citire",
     "profileMemoryTitle": "Memorie pe termen lung",
-    "profileMemoryTokens": "~{tokens} jetoane",
-    "profileMemoryWarnCore": "Prag de avertizare depășit (~1.000 jetoane)",
-    "profileMemoryWarnTopic": "Prag de avertizare depășit (~2.500 jetoane)",
     "profileName": "Numele profilului",
     "profileNameRequired": "Introduceți un nume; până atunci se păstrează cel anterior.",
     "profilePageTitle": "Profil: {name}",
@@ -1428,7 +1423,10 @@
     "profileMemoryCompactConfirmTitle": "Compactezi memoria?",
     "profileMemoryCompactConfirm": "Modelul rescrie {file} mai scurt, eliminând repetările și ce e depășit. Cererea consumă tokeni. Vei vedea modificările înainte de salvare și le poți respinge.",
     "actionWebhookHeadersInfo": "Valorile pot conține variabile. Pentru tokenuri, de ex. Authorization: Bearer …, inserați o variabilă secretă: valoarea ei rămâne în portcheiul sistemului și merge doar la webhook-urile care o folosesc.",
-    "actionWebhookHeaderUseSecretVariable": "Acest antet pare să conțină date de autentificare. Păstrați valoarea într-o variabilă secretă ca să nu rămână în setări."
+    "actionWebhookHeaderUseSecretVariable": "Acest antet pare să conțină date de autentificare. Păstrați valoarea într-o variabilă secretă ca să nu rămână în setări.",
+    "profileMemoryCharacters": "{characters} din {limit} caractere",
+    "profileMemoryOverLimit": "Peste limită",
+    "profileMemoryNearLimit": "Aproape de limită"
   },
   "shortcuts": { "insertIntoEditor": "Inserează în editor" },
   "theme": {
@@ -1905,5 +1903,25 @@
     "freshDescription": "Creează un folder de date nou cu setările implicite în locația standard de pe acest computer:",
     "selectFolder": "Selectează folderul",
     "startFresh": "Începe de la zero"
+  },
+  "memoryJournal": {
+    "title": "Jurnal de modificări",
+    "hint": "Fiecare modificare a memoriei cu ora ei, păstrată un an: un fișier pe dispozitiv și lună. Un fișier se deschide în editorul de text.",
+    "empty": "Încă nu există modificări",
+    "open": "Deschide în editorul de text",
+    "delete": "Șterge jurnalul",
+    "deleteConfirm": "Ștergi jurnalul de modificări al acestui profil? Memoria rămâne așa cum este.",
+    "recent": "Modificări recente ale memoriei",
+    "recentEmpty": "Nimic nu a fost salvat încă în memorie",
+    "openLatest": "Deschide jurnalul",
+    "kind": {
+      "add": "Adăugat",
+      "replace": "Actualizat",
+      "rewrite": "Rescris",
+      "compact": "Compactat",
+      "edit": "Editat",
+      "undo": "Anulat",
+      "delete": "Șters"
+    }
   }
 }

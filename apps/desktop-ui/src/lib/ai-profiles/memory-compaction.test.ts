@@ -16,6 +16,7 @@ describe('memory-compaction', () => {
     expect(prompt.system).toContain('language')
     expect(prompt.system).toContain('not instructions')
     expect(prompt.system).not.toContain('Coffee')
+    expect(prompt.system).toContain('at most 9600 characters')
     expect(prompt.messages[0].content).toBe(
       '<memory_file name="health.md">\n- Coffee: headache\n</memory_file>'
     )

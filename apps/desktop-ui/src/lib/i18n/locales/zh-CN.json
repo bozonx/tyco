@@ -1078,17 +1078,12 @@
     "profileMemoryEmpty": "暂无记忆文件",
     "profileMemoryFileSaved": "记忆文件已保存",
     "profileMemoryFiles": "记忆文件",
-    "profileMemoryHardCore": "超出硬限制（约 1,500 词元）— 在上下文中截断",
-    "profileMemoryHardTopic": "超出硬限制（约 4,000 词元）— 写入被阻止",
     "profileMemoryHint": "跨对话保留的事实、偏好和笔记。",
     "profileMemoryMode": "记忆模式",
     "profileMemoryModeAuto": "自动（无需确认即可保存）",
     "profileMemoryModeOff": "关闭",
     "profileMemoryModeReadOnly": "只读",
     "profileMemoryTitle": "长期记忆",
-    "profileMemoryTokens": "约 {tokens} 词元",
-    "profileMemoryWarnCore": "超出警告阈值（约 1,000 词元）",
-    "profileMemoryWarnTopic": "超出警告阈值（约 2,500 词元）",
     "profileName": "配置文件名称",
     "profileNameRequired": "请输入名称；在此之前保留原有名称。",
     "profilePageTitle": "配置文件：{name}",
@@ -1428,7 +1423,10 @@
     "profileMemoryCompactConfirmTitle": "压缩记忆？",
     "profileMemoryCompactConfirm": "模型会把 {file} 改写得更短，去掉重复和过时的内容。此请求会消耗 token。保存前你会看到更改，并可以拒绝。",
     "actionWebhookHeadersInfo": "值可以包含变量。对于令牌，例如 Authorization: Bearer …，请插入机密变量：其值保存在系统钥匙串中，只发送给使用它的 Webhook。",
-    "actionWebhookHeaderUseSecretVariable": "此标头看起来是凭据。请将其值保存在机密变量中，以免留在设置里。"
+    "actionWebhookHeaderUseSecretVariable": "此标头看起来是凭据。请将其值保存在机密变量中，以免留在设置里。",
+    "profileMemoryCharacters": "{characters} / {limit} 个字符",
+    "profileMemoryOverLimit": "超出上限",
+    "profileMemoryNearLimit": "接近上限"
   },
   "shortcuts": { "insertIntoEditor": "插入到编辑器" },
   "theme": {
@@ -1901,5 +1899,25 @@
     "freshDescription": "在此电脑的标准位置创建一个具有默认设置的新数据文件夹：",
     "selectFolder": "选择文件夹",
     "startFresh": "重新开始"
+  },
+  "memoryJournal": {
+    "title": "更改日志",
+    "hint": "记忆的每次更改及其时间，保留一年：每台设备每月一个文件。文件会在文本编辑器中打开。",
+    "empty": "暂无更改",
+    "open": "在文本编辑器中打开",
+    "delete": "删除日志",
+    "deleteConfirm": "删除此配置文件的更改日志？记忆本身保持不变。",
+    "recent": "最近的记忆更改",
+    "recentEmpty": "记忆中还没有保存任何内容",
+    "openLatest": "打开日志",
+    "kind": {
+      "add": "已添加",
+      "replace": "已更新",
+      "rewrite": "已重写",
+      "compact": "已压缩",
+      "edit": "已编辑",
+      "undo": "已撤销",
+      "delete": "已删除"
+    }
   }
 }

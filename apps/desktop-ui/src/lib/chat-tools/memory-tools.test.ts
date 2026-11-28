@@ -185,7 +185,8 @@ describe('memory-tools', () => {
     })
 
     it('executes memory_add passing chatId and returns confirmation', async () => {
-      const deps = createFakeMemoryDeps()
+      const onChange = vi.fn()
+      const deps = createFakeMemoryDeps({ onChange })
       const provider = createMemoryToolProvider(deps)
       const tools = await provider.tools({
         ...toolContext('prof-1'),
@@ -210,6 +211,17 @@ describe('memory-tools', () => {
         { section: undefined, description: undefined }
       )
       expect(result).toBe('Added fact to health.md')
+      // the change is told on, so that a grown file can be compacted
+      expect(onChange).toHaveBeenCalledWith('prof-1', {
+        file: 'health.md',
+        after: 'updated',
+      })
+    })
+
+    it('tells the model the size limits of memory files', () => {
+      expect(MEMORY_INSTRUCTIONS_FULL).toContain('5,000 characters')
+      expect(MEMORY_INSTRUCTIONS_FULL).toContain('16,000 for a topic')
+      expect(MEMORY_INSTRUCTIONS_FULL).not.toContain('size warning')
     })
 
     it('executes memory_replace and returns replacement or removal confirmation', async () => {

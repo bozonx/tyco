@@ -46,6 +46,8 @@ import type {
   OperationCatalogEntry,
   PluginPackagePreview,
   ProfileMemoryChange,
+  ProfileMemoryJournalEntry,
+  ProfileMemoryJournalFile,
   ProfileMemorySearchResult,
   ProfileMemoryTopic,
   ProfileSoul,
@@ -190,6 +192,10 @@ export interface DesktopCommands {
     args: { profileId: string; file: string }
     result: void
   }
+  delete_ai_profile_memory_journal: {
+    args: { profileId: string }
+    result: void
+  }
   delete_ai_project: { args: { id: string }; result: void }
   delete_chat: {
     args: { id: string; profileId?: string | null }
@@ -259,6 +265,14 @@ export interface DesktopCommands {
     args: { context: ToolCallContext; attachments: Array<AiAttachedFile> }
     result: Array<AiFileRoot>
   }
+  list_ai_profile_memory_changes: {
+    args: { profileId: string; limit: number }
+    result: Array<ProfileMemoryJournalEntry>
+  }
+  list_ai_profile_memory_journal: {
+    args: { profileId: string }
+    result: Array<ProfileMemoryJournalFile>
+  }
   list_ai_profile_memory_topics: {
     args: { profileId: string }
     result: Array<ProfileMemoryTopic>
@@ -296,6 +310,10 @@ export interface DesktopCommands {
     result: MovedEntity
   }
   open_action_log: { args: undefined; result: boolean }
+  open_ai_profile_memory_journal: {
+    args: { profileId: string; file: string }
+    result: void
+  }
   open_ai_project_location: { args: { id: string }; result: void }
   open_ai_workspace_location: {
     args: { workspaceId?: string | null; profileId?: string | null }
@@ -483,6 +501,15 @@ export interface DesktopCommands {
   save_chat_file_to_workspace: {
     args: { profileId: string; fileId: string; name: string }
     result: string
+  }
+  save_compacted_ai_profile_memory: {
+    args: {
+      profileId: string
+      file: string
+      content: string
+      expectedContent: string
+    }
+    result: void
   }
   save_dialog: { args: { dialog: Dialog }; result: void }
   save_user_config: {

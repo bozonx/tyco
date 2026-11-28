@@ -1078,17 +1078,12 @@
     "profileMemoryEmpty": "Noch keine Speicherdateien vorhanden",
     "profileMemoryFileSaved": "Speicherdatei gespeichert",
     "profileMemoryFiles": "Speicherdateien",
-    "profileMemoryHardCore": "Hartes Limit überschritten (~1.500 Tokens) — im Kontext gekürzt",
-    "profileMemoryHardTopic": "Hartes Limit überschritten (~4.000 Tokens) — Schreiben blockiert",
     "profileMemoryHint": "Fakten, beständige Vorlieben und Notizen, die über Unterhaltungen hinweg erhalten bleiben.",
     "profileMemoryMode": "Speichermodus",
     "profileMemoryModeAuto": "Automatisch (ohne Nachfrage)",
     "profileMemoryModeOff": "Aus",
     "profileMemoryModeReadOnly": "Schreibgeschützt",
     "profileMemoryTitle": "Langzeitgedächtnis",
-    "profileMemoryTokens": "~{tokens} Tokens",
-    "profileMemoryWarnCore": "Warnschwelle überschritten (~1.000 Tokens)",
-    "profileMemoryWarnTopic": "Warnschwelle überschritten (~2.500 Tokens)",
     "profileName": "Profilname",
     "profileNameRequired": "Geben Sie einen Namen ein; bis dahin bleibt der bisherige erhalten.",
     "profilePageTitle": "Profil: {name}",
@@ -1428,7 +1423,10 @@
     "profileMemoryCompactConfirmTitle": "Gedächtnis verdichten?",
     "profileMemoryCompactConfirm": "Das Modell schreibt {file} kürzer neu und entfernt Wiederholungen und Veraltetes. Die Anfrage verbraucht Tokens. Vor dem Speichern sehen Sie die Änderungen und können sie verwerfen.",
     "actionWebhookHeadersInfo": "Werte können Variablen enthalten. Für Tokens, z. B. Authorization: Bearer …, fügen Sie eine geheime Variable ein: Ihr Wert bleibt im Schlüsselbund des Systems und geht nur an die Webhooks, die sie verwenden.",
-    "actionWebhookHeaderUseSecretVariable": "Dieser Header sieht nach Zugangsdaten aus. Legen Sie den Wert in einer geheimen Variable ab, damit er nicht in den Einstellungen bleibt."
+    "actionWebhookHeaderUseSecretVariable": "Dieser Header sieht nach Zugangsdaten aus. Legen Sie den Wert in einer geheimen Variable ab, damit er nicht in den Einstellungen bleibt.",
+    "profileMemoryCharacters": "{characters} von {limit} Zeichen",
+    "profileMemoryOverLimit": "Über dem Limit",
+    "profileMemoryNearLimit": "Nahe am Limit"
   },
   "shortcuts": { "insertIntoEditor": "In den Editor einfügen" },
   "theme": {
@@ -1905,5 +1903,25 @@
     "freshDescription": "Einen neuen Datenordner mit Standardeinstellungen am Standardspeicherort auf diesem Computer erstellen:",
     "selectFolder": "Ordner auswählen",
     "startFresh": "Neu beginnen"
+  },
+  "memoryJournal": {
+    "title": "Änderungsprotokoll",
+    "hint": "Jede Änderung des Gedächtnisses mit ihrer Zeit, ein Jahr lang aufbewahrt: eine Datei pro Gerät und Monat. Eine Datei öffnet sich in deinem Texteditor.",
+    "empty": "Noch keine Änderungen",
+    "open": "Im Texteditor öffnen",
+    "delete": "Protokoll löschen",
+    "deleteConfirm": "Das Änderungsprotokoll dieses Profils löschen? Das Gedächtnis selbst bleibt, wie es ist.",
+    "recent": "Letzte Änderungen des Gedächtnisses",
+    "recentEmpty": "Im Gedächtnis wurde noch nichts gespeichert",
+    "openLatest": "Protokoll öffnen",
+    "kind": {
+      "add": "Hinzugefügt",
+      "replace": "Aktualisiert",
+      "rewrite": "Neu geschrieben",
+      "compact": "Verdichtet",
+      "edit": "Bearbeitet",
+      "undo": "Rückgängig gemacht",
+      "delete": "Gelöscht"
+    }
   }
 }

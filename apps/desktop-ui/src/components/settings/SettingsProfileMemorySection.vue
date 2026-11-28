@@ -90,6 +90,49 @@
             </template>
           </SettingsEntityItem>
         </div>
+
+        <div class="memory-topics-header">
+          <span class="memory-topics-title">
+            {{ t('memoryJournal.title') }}
+            <InfoPopover
+              size="sm"
+              :text="t('memoryJournal.hint')"
+              :aria-label="t('memoryJournal.title')"
+            />
+          </span>
+          <Button
+            v-if="journalFiles.length > 0"
+            size="xs"
+            variant="ghost"
+            icon="mdi:trash-can-outline"
+            :loading="isClearingJournal"
+            @click="isJournalDeleteOpen = true"
+          >
+            {{ t('memoryJournal.delete') }}
+          </Button>
+        </div>
+
+        <div v-if="journalFiles.length === 0" class="memory-empty">
+          {{ t('memoryJournal.empty') }}
+        </div>
+        <div v-else class="memory-topics-list">
+          <SettingsEntityItem
+            v-for="journalFile in journalFiles"
+            :key="journalFile.file"
+            :title="journalFile.file"
+            :description="journalFileDescription(journalFile)"
+          >
+            <template #actions>
+              <IconButton
+                size="sm"
+                icon="mdi:open-in-new"
+                :label="t('memoryJournal.open')"
+                :title="t('memoryJournal.open')"
+                @click="journal.open(profile.id, journalFile.file)"
+              />
+            </template>
+          </SettingsEntityItem>
+        </div>
       </div>
     </div>
 
@@ -199,6 +242,15 @@
       @confirm="handleDeleteFile"
       @cancel="fileToDelete = ''"
     />
+
+    <ConfirmModal
+      :open="isJournalDeleteOpen"
+      :title="t('memoryJournal.delete')"
+      :message="t('memoryJournal.deleteConfirm')"
+      :confirm-text="t('memoryJournal.delete')"
+      @confirm="handleDeleteJournal"
+      @cancel="isJournalDeleteOpen = false"
+    />
   </SettingsSection>
 </template>
 
@@ -210,18 +262,16 @@ import useToast from '../../composables/use-toast'
 import { compactMemoryContent } from '../../lib/ai-profiles/memory-compaction'
 import { createMemoryCompactionModel } from '../../lib/ai-profiles/memory-compaction-model'
 import { createMemoryEditorModel } from '../../lib/ai-profiles/memory-editor-model'
+import { createMemoryJournalModel } from '../../lib/ai-profiles/memory-journal-model'
 import { createMemoryTopicsModel } from '../../lib/ai-profiles/memory-topics-model'
 import {
   chatModelOptions,
   pickScopedChatModel,
 } from '../../lib/chat/chat-llm-selection'
 import {
-  CORE_MEMORY_HARD_LIMIT_TOKENS,
-  CORE_MEMORY_WARN_TOKENS,
-  TOPIC_MEMORY_HARD_LIMIT_TOKENS,
-  TOPIC_MEMORY_WARN_TOKENS,
-  estimateMemoryTokens,
   formatMemoryTopicSize,
+  memoryLimitCharacters,
+  needsMemoryCompaction,
 } from '../../lib/chat/chat-profile-memory'
 import { normalizeLlmConfig } from '../../lib/llm/llm-config'
 import { useAiProfilesStore } from '../../stores/ai-profiles'
@@ -239,12 +289,14 @@ import FieldRow from '../common/FieldRow.vue'
 import FieldSelect from '../common/FieldSelect.vue'
 import FullTextEditorDialog from '../common/FullTextEditorDialog.vue'
 import IconButton from '../common/IconButton.vue'
+import InfoPopover from '../common/InfoPopover.vue'
 import InlineNotice from '../common/InlineNotice.vue'
 import StateMessage from '../common/StateMessage.vue'
 import SettingsEntityItem from './SettingsEntityItem.vue'
 import SettingsSection from './SettingsSection.vue'
 import {
   type AiProfile,
+  type ProfileMemoryJournalFile,
   type ProfileMemoryMode,
   type ProfileMemoryTopic,
   llmSecretId,
@@ -281,15 +333,44 @@ const topicsModel = createMemoryTopicsModel({
   reportError: toastError,
   onDeleted: (file) => {
     if (editingFile.value === file) editor.closeEditor()
+    void journal.loadFiles(props.profile.id)
   },
 })
 const { topics, isLoading, isDeleting } = topicsModel
+const journal = createMemoryJournalModel({
+  listFiles: (id) => aiProfilesStore.listMemoryJournal(id),
+  listChanges: (id, limit) => aiProfilesStore.listMemoryChanges(id, limit),
+  open: (id, file) => aiProfilesStore.openMemoryJournal(id, file),
+  clear: (id) => aiProfilesStore.deleteMemoryJournal(id),
+  reportError: toastError,
+})
+const { files: journalFiles, isClearing: isClearingJournal } = journal
+const isJournalDeleteOpen = ref(false)
+
+/** Lists the memory files and the journal, which every change of them grows */
 function loadTopics() {
   if (props.profile.memoryMode === 'off') {
     topicsModel.reset()
+    journal.reset()
     return Promise.resolve()
   }
+  void journal.loadFiles(props.profile.id)
   return topicsModel.loadTopics(props.profile.id)
+}
+
+function journalFileDescription(file: ProfileMemoryJournalFile) {
+  const size = formatMemoryTopicSize(file.bytes, locale.value)
+  if (!file.updatedAt) return size
+  const updated = new Intl.DateTimeFormat(locale.value, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(new Date(file.updatedAt * 1000))
+  return `${size} · ${updated}`
+}
+
+async function handleDeleteJournal() {
+  isJournalDeleteOpen.value = false
+  await journal.clear(props.profile.id)
 }
 
 function topicTitle(topic: ProfileMemoryTopic) {
@@ -301,32 +382,25 @@ function topicTitle(topic: ProfileMemoryTopic) {
 
 function topicDescription(topic: ProfileMemoryTopic) {
   const size = formatMemoryTopicSize(topic.bytes, locale.value)
-  const tokens = estimateMemoryTokens(topic.bytes)
-  const tokensText = t('settings.profileMemoryTokens', {
-    tokens: String(tokens),
+  const format = new Intl.NumberFormat(locale.value)
+  const characters = t('settings.profileMemoryCharacters', {
+    characters: format.format(topic.characters),
+    limit: format.format(memoryLimitCharacters(topic.file)),
   })
-  return `${size} · ${tokensText}`
+  return `${size} · ${characters}`
 }
 
+/**
+ * A file over its limit takes no more facts; one near it is compacted after the
+ * next change
+ */
 function topicWarning(
   topic: ProfileMemoryTopic
 ): { label: string; kind: 'warning' | 'error' } | null {
-  const tokens = estimateMemoryTokens(topic.bytes)
-  if (topic.file === 'core.md') {
-    if (tokens > CORE_MEMORY_HARD_LIMIT_TOKENS) {
-      return { label: t('settings.profileMemoryHardCore'), kind: 'error' }
-    }
-    if (tokens > CORE_MEMORY_WARN_TOKENS) {
-      return { label: t('settings.profileMemoryWarnCore'), kind: 'warning' }
-    }
-  } else {
-    if (tokens > TOPIC_MEMORY_HARD_LIMIT_TOKENS) {
-      return { label: t('settings.profileMemoryHardTopic'), kind: 'error' }
-    }
-    if (tokens > TOPIC_MEMORY_WARN_TOKENS) {
-      return { label: t('settings.profileMemoryWarnTopic'), kind: 'warning' }
-    }
-  }
+  if (topic.characters > memoryLimitCharacters(topic.file))
+    return { label: t('settings.profileMemoryOverLimit'), kind: 'error' }
+  if (needsMemoryCompaction(topic.file, topic.characters))
+    return { label: t('settings.profileMemoryNearLimit'), kind: 'warning' }
   return null
 }
 
@@ -353,8 +427,11 @@ function openEditor(file: string) {
 }
 const compaction = createMemoryCompactionModel({
   read: (id, file) => aiProfilesStore.readMemory(id, file),
+  // the text of the open editor is the user's edit, a file on disk is compacted
   write: (id, file, content, expected) =>
-    aiProfilesStore.writeMemory(id, file, content, expected),
+    expected === undefined
+      ? aiProfilesStore.writeMemory(id, file, content)
+      : aiProfilesStore.writeCompactedMemory(id, file, content, expected),
   compact: (file, content) => {
     const modelId = resolveCompactionModelId()
     return compactMemoryContent({
@@ -400,6 +477,7 @@ watch(
     topicsModel.reset()
     fileToDelete.value = ''
     fileToCompact.value = ''
+    isJournalDeleteOpen.value = false
     void loadTopics()
   }
 )
@@ -407,6 +485,7 @@ onScopeDispose(() => {
   editor.dispose()
   compaction.dispose()
   topicsModel.dispose()
+  journal.dispose()
 })
 
 function resolveCompactionModelId(): string | undefined {

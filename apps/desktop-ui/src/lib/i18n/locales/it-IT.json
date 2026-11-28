@@ -1078,17 +1078,12 @@
     "profileMemoryEmpty": "Nessun file di memoria presente",
     "profileMemoryFileSaved": "File di memoria salvato",
     "profileMemoryFiles": "File di memoria",
-    "profileMemoryHardCore": "Limite rigido superato (~1.500 token) — tagliato nel contesto",
-    "profileMemoryHardTopic": "Limite rigido superato (~4.000 token) — scrittura bloccata",
     "profileMemoryHint": "Fatti, preferenze stabili e note conservate tra le conversazioni.",
     "profileMemoryMode": "Modalità memoria",
     "profileMemoryModeAuto": "Automatico (salva senza chiedere)",
     "profileMemoryModeOff": "Disattivata",
     "profileMemoryModeReadOnly": "Sola lettura",
     "profileMemoryTitle": "Memoria a lungo termine",
-    "profileMemoryTokens": "~{tokens} token",
-    "profileMemoryWarnCore": "Soglia di avviso superata (~1.000 token)",
-    "profileMemoryWarnTopic": "Soglia di avviso superata (~2.500 token)",
     "profileName": "Nome del profilo",
     "profileNameRequired": "Inserisci un nome; fino ad allora resta quello precedente.",
     "profilePageTitle": "Profilo: {name}",
@@ -1428,7 +1423,10 @@
     "profileMemoryCompactConfirmTitle": "Compattare la memoria?",
     "profileMemoryCompactConfirm": "Il modello riscrive {file} in forma più breve, togliendo ripetizioni e voci superate. La richiesta consuma token. Vedrai le modifiche prima del salvataggio e potrai rifiutarle.",
     "actionWebhookHeadersInfo": "I valori possono contenere variabili. Per i token, ad es. Authorization: Bearer …, inserisci una variabile segreta: il suo valore resta nel portachiavi di sistema e va solo ai webhook che la usano.",
-    "actionWebhookHeaderUseSecretVariable": "Questa intestazione sembra contenere credenziali. Tieni il valore in una variabile segreta così non resta nelle impostazioni."
+    "actionWebhookHeaderUseSecretVariable": "Questa intestazione sembra contenere credenziali. Tieni il valore in una variabile segreta così non resta nelle impostazioni.",
+    "profileMemoryCharacters": "{characters} di {limit} caratteri",
+    "profileMemoryOverLimit": "Oltre il limite",
+    "profileMemoryNearLimit": "Vicino al limite"
   },
   "shortcuts": { "insertIntoEditor": "Inserisci nell’editor" },
   "theme": {
@@ -1905,5 +1903,25 @@
     "freshDescription": "Crea una nuova cartella dati con le impostazioni predefinite nella posizione standard su questo computer:",
     "selectFolder": "Seleziona cartella",
     "startFresh": "Inizia da zero"
+  },
+  "memoryJournal": {
+    "title": "Registro delle modifiche",
+    "hint": "Ogni modifica della memoria con il suo orario, conservata per un anno: un file per dispositivo e mese. Un file si apre nel tuo editor di testo.",
+    "empty": "Ancora nessuna modifica",
+    "open": "Apri nell'editor di testo",
+    "delete": "Elimina registro",
+    "deleteConfirm": "Eliminare il registro delle modifiche di questo profilo? La memoria resta com'è.",
+    "recent": "Modifiche recenti della memoria",
+    "recentEmpty": "Nella memoria non è ancora stato salvato nulla",
+    "openLatest": "Apri registro",
+    "kind": {
+      "add": "Aggiunto",
+      "replace": "Aggiornato",
+      "rewrite": "Riscritto",
+      "compact": "Compattato",
+      "edit": "Modificato",
+      "undo": "Annullato",
+      "delete": "Eliminato"
+    }
   }
 }

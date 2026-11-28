@@ -1078,17 +1078,12 @@
     "profileMemoryEmpty": "メモリファイルはまだありません",
     "profileMemoryFileSaved": "メモリファイルを保存しました",
     "profileMemoryFiles": "メモリファイル",
-    "profileMemoryHardCore": "ハードリミット超過（約1,500トークン）— コンテキスト内で省略されます",
-    "profileMemoryHardTopic": "ハードリミット超過（約4,000トークン）— 書き込みがブロックされました",
     "profileMemoryHint": "会話をまたいで保持される事実、安定した設定、およびメモ。",
     "profileMemoryMode": "メモリモード",
     "profileMemoryModeAuto": "自動（確認なしで保存）",
     "profileMemoryModeOff": "オフ",
     "profileMemoryModeReadOnly": "読み取り専用",
     "profileMemoryTitle": "長期記憶",
-    "profileMemoryTokens": "約{tokens}トークン",
-    "profileMemoryWarnCore": "警告しきい値超過（約1,000トークン）",
-    "profileMemoryWarnTopic": "警告しきい値超過（約2,500トークン）",
     "profileName": "プロファイル名",
     "profileNameRequired": "名前を入力してください。入力するまで以前の名前が維持されます。",
     "profilePageTitle": "プロファイル：{name}",
@@ -1428,7 +1423,10 @@
     "profileMemoryCompactConfirmTitle": "記憶を圧縮しますか？",
     "profileMemoryCompactConfirm": "モデルが {file} を短く書き直し、重複や古い内容を取り除きます。リクエストはトークンを消費します。保存前に変更を確認し、取り消すこともできます。",
     "actionWebhookHeadersInfo": "値には変数を含められます。Authorization: Bearer … などのトークンにはシークレット変数を挿入してください。値はシステムのキーチェーンに保存され、その変数を使う Webhook にだけ送信されます。",
-    "actionWebhookHeaderUseSecretVariable": "このヘッダーは認証情報のようです。設定に残らないよう、値はシークレット変数に保存してください。"
+    "actionWebhookHeaderUseSecretVariable": "このヘッダーは認証情報のようです。設定に残らないよう、値はシークレット変数に保存してください。",
+    "profileMemoryCharacters": "{characters} / {limit} 文字",
+    "profileMemoryOverLimit": "上限超過",
+    "profileMemoryNearLimit": "上限に近い"
   },
   "shortcuts": { "insertIntoEditor": "エディターに挿入" },
   "theme": {
@@ -1901,5 +1899,25 @@
     "freshDescription": "このコンピューターの標準の場所に、初期設定の新しいデータフォルダーを作成します:",
     "selectFolder": "フォルダーを選択",
     "startFresh": "最初から始める"
+  },
+  "memoryJournal": {
+    "title": "変更履歴",
+    "hint": "メモリーの各変更を日時とともに1年間保存します。デバイスと月ごとに1つのファイルです。ファイルはテキストエディターで開きます。",
+    "empty": "まだ変更はありません",
+    "open": "テキストエディターで開く",
+    "delete": "履歴を削除",
+    "deleteConfirm": "このプロファイルの変更履歴を削除しますか？メモリー自体はそのまま残ります。",
+    "recent": "最近のメモリーの変更",
+    "recentEmpty": "メモリーにはまだ何も保存されていません",
+    "openLatest": "履歴を開く",
+    "kind": {
+      "add": "追加",
+      "replace": "更新",
+      "rewrite": "書き直し",
+      "compact": "圧縮",
+      "edit": "編集",
+      "undo": "取り消し",
+      "delete": "削除"
+    }
   }
 }

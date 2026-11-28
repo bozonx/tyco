@@ -19,14 +19,12 @@
         :label="t('chat.searchChats')"
         icon="mdi:magnify"
       />
-      <IconButton
+      <ChatProfileMemoryButton
         v-if="profile"
-        size="sm"
-        variant="ghost"
-        class="profile-memory"
+        :profile-id="profile.id"
         :icon="MEMORY_MODE_ICONS[profile.memoryMode ?? 'auto']"
         :label="memoryLabel"
-        @click="openProfileMemory"
+        @open-settings="openProfileMemory"
       />
       <IconButton
         size="sm"
@@ -277,6 +275,7 @@ import IconButton from '../common/IconButton.vue'
 import InlineNotice from '../common/InlineNotice.vue'
 import SearchInput from '../common/SearchInput.vue'
 import StateMessage from '../common/StateMessage.vue'
+import ChatProfileMemoryButton from './ChatProfileMemoryButton.vue'
 import type { Chat, ChatSummary } from '@tyco/shared'
 
 /** The storage refuses longer titles, see `rename_chat` */

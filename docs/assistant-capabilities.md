@@ -17,6 +17,12 @@ something new.
   read a web page or the output of a command or plugin, a change to the memory
   asks first: the memory shapes every chat to come, and the text it read could
   try to plant instructions there.
+  Every change of the memory also goes to its change journal, kept for a
+  year: the memory button above the chat list shows the last five changes,
+  and the memory settings of the profile list the journal files, which open
+  in your text editor. A memory file has a size limit (5,000 characters for
+  `core.md`, 16,000 for a topic); a file that grows close to it is compacted
+  after the answer.
 - The projects of its workspace, each with its own permission. A new
   project starts at **Ask before changes**: the assistant reads it without
   asking and asks before changing anything. Reading a connected project never

@@ -46,11 +46,7 @@ async function readProfileMemoryContext(
       ? deps.listMemoryTopics(profileId)
       : Promise.resolve([]),
   ])
-  return buildProfileMemoryBlock({
-    coreText,
-    topics,
-    canWrite: mode !== 'read-only',
-  })
+  return buildProfileMemoryBlock({ coreText, topics })
 }
 
 /**

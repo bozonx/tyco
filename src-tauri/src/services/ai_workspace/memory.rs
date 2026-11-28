@@ -3,8 +3,12 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::RwLock;
 
+use super::memory_journal::{self, MemoryJournalChange};
 use super::operations::{existing_profile_dir, validate_id};
-use super::types::{ProfileMemoryChange, ProfileMemorySearchResult, ProfileMemoryTopic};
+use super::types::{
+    ProfileMemoryChange, ProfileMemoryChangeKind, ProfileMemoryJournalEntry,
+    ProfileMemoryJournalFile, ProfileMemorySearchResult, ProfileMemoryTopic,
+};
 use crate::errors::AppError;
 use crate::locks::RwLockExt;
 use crate::services::atomic_file::{create_private_dir, write_private};
@@ -23,7 +27,15 @@ const MEMORY_SNAPSHOT_MAX_AGE: std::time::Duration =
 pub const MAX_MEMORY_FACT_LEN: usize = 4_000;
 pub const MAX_MEMORY_HEADING_LEN: usize = 120;
 pub const MAX_MEMORY_DESCRIPTION_LEN: usize = 300;
-pub const MAX_MEMORY_FILE_BYTES: usize = 64 * 1024;
+/// `core.md` goes into every chat whole, so it stays small: about the 5,000
+/// characters of a core memory block in Letta (MemGPT). The webview compacts
+/// it from 80% of the limit, see `chat-profile-memory.ts`.
+pub const MAX_MEMORY_CORE_CHARS: usize = 5_000;
+/// A topic is read whole when it is needed: up to the 16,000 characters the
+/// memory tool of the Claude API shows of a file at once.
+pub const MAX_MEMORY_TOPIC_CHARS: usize = 16_000;
+/// The most journal entries one call returns.
+pub const MAX_MEMORY_JOURNAL_ENTRIES: usize = 50;
 pub const MAX_MEMORY_TOPIC_FILES: usize = 50;
 pub const MAX_MEMORY_SEARCH_RESULTS: usize = 100;
 
@@ -199,6 +211,66 @@ fn safe_chat_key(chat_id: Option<&str>) -> String {
         }
         Some(id) => hash_content(id),
         None => "_default".to_string(),
+    }
+}
+
+/// The size limit of a memory file, in characters.
+pub fn memory_file_char_limit(normalized_file: &str) -> usize {
+    if normalized_file == MEMORY_CORE_FILE {
+        MAX_MEMORY_CORE_CHARS
+    } else {
+        MAX_MEMORY_TOPIC_CHARS
+    }
+}
+
+/// Refuses a content over the limit of its file, unless it is no longer than
+/// the file was: a file that came over the limit (from a sync or an older
+/// version) can still be shortened step by step.
+fn ensure_within_limit(
+    normalized_file: &str,
+    before: Option<&str>,
+    after: &str,
+) -> Result<(), AppError> {
+    let limit = memory_file_char_limit(normalized_file);
+    let length = after.chars().count();
+    if length <= limit || before.is_some_and(|before| length <= before.chars().count()) {
+        return Ok(());
+    }
+    let advice = if normalized_file == MEMORY_CORE_FILE {
+        "Replace or remove outdated facts, or move details to a topic file."
+    } else {
+        "Replace or remove outdated facts, or rewrite the file shorter."
+    };
+    Err(AppError::ResourceLimit(format!(
+        "{normalized_file} would be {length} characters, over its limit of {limit}. {advice}"
+    )))
+}
+
+/// Writes a change to the memory journal; a failure is only logged, the
+/// change itself is made.
+fn journal_change(
+    memory_dir: &Path,
+    kind: ProfileMemoryChangeKind,
+    normalized_file: &str,
+    chat_id: Option<&str>,
+    before: Option<&str>,
+    after: Option<&str>,
+) {
+    let chat_key = chat_id
+        .map(str::trim)
+        .filter(|id| !id.is_empty())
+        .map(|id| safe_chat_key(Some(id)));
+    if let Err(error) = memory_journal::record_memory_change(
+        memory_dir,
+        MemoryJournalChange {
+            kind,
+            file: normalized_file,
+            chat_key: chat_key.as_deref(),
+            before,
+            after,
+        },
+    ) {
+        log::warn!("Could not write the memory journal: {error}");
     }
 }
 
@@ -424,13 +496,54 @@ pub fn save_profile_memory(
     content: &str,
     expected_content: Option<&str>,
 ) -> Result<(), AppError> {
+    store_profile_memory(
+        workspace_root,
+        versions,
+        profile_id,
+        file,
+        content,
+        expected_content,
+        ProfileMemoryChangeKind::Edit,
+    )
+}
+
+/// Stores the compacted text of a memory file, made from `expected_content`:
+/// refused when the file changed since. The journal tells it from an edit.
+pub fn store_compacted_profile_memory(
+    workspace_root: &Path,
+    versions: &MemoryReadVersions,
+    profile_id: &str,
+    file: &str,
+    content: &str,
+    expected_content: &str,
+) -> Result<(), AppError> {
+    if content.trim().is_empty() {
+        return Err(AppError::InvalidInput(
+            "A compacted memory file cannot be empty".into(),
+        ));
+    }
+    store_profile_memory(
+        workspace_root,
+        versions,
+        profile_id,
+        file,
+        content,
+        Some(expected_content),
+        ProfileMemoryChangeKind::Compact,
+    )
+}
+
+fn store_profile_memory(
+    workspace_root: &Path,
+    versions: &MemoryReadVersions,
+    profile_id: &str,
+    file: &str,
+    content: &str,
+    expected_content: Option<&str>,
+    kind: ProfileMemoryChangeKind,
+) -> Result<(), AppError> {
     validate_id(profile_id)?;
     let normalized = normalize_and_validate_memory_file(file)?;
-    if content.len() > MAX_MEMORY_FILE_BYTES {
-        return Err(AppError::ResourceLimit(format!(
-            "Memory file exceeds maximum allowed size of {MAX_MEMORY_FILE_BYTES} bytes"
-        )));
-    }
     let memory_dir = profile_memory_dir(workspace_root, profile_id)?;
     let target_path = memory_file_path(&memory_dir, &normalized);
     let current = match fs::read_to_string(&target_path) {
@@ -445,6 +558,7 @@ pub fn save_profile_memory(
             )));
         }
     }
+    ensure_within_limit(&normalized, current.as_deref(), content)?;
     if current.is_none() && normalized != MEMORY_CORE_FILE {
         if count_topic_files(&memory_dir)? >= MAX_MEMORY_TOPIC_FILES {
             return Err(AppError::ResourceLimit(format!(
@@ -455,6 +569,14 @@ pub fn save_profile_memory(
     }
     write_private(&target_path, content)?;
     versions.forget(workspace_root, profile_id, &normalized);
+    journal_change(
+        &memory_dir,
+        kind,
+        &normalized,
+        None,
+        current.as_deref(),
+        Some(content),
+    );
     Ok(())
 }
 
@@ -541,11 +663,7 @@ pub fn add_profile_memory_fact<'a>(
         (None, append_memory_bullet(&header, &bullet, section))
     };
 
-    if after.len() > MAX_MEMORY_FILE_BYTES {
-        return Err(AppError::ResourceLimit(format!(
-            "Memory file exceeds maximum allowed size of {MAX_MEMORY_FILE_BYTES} bytes"
-        )));
-    }
+    ensure_within_limit(&normalized, before.as_deref(), &after)?;
 
     if target_path.parent().is_some_and(|parent| !parent.is_dir()) {
         // a sync may not bring an empty `topics/`
@@ -554,6 +672,14 @@ pub fn add_profile_memory_fact<'a>(
     write_private(&target_path, &after)?;
     versions.record(workspace_root, profile_id, chat_id, &normalized, &after);
     note_chat_change(&memory_dir, chat_id, &normalized, &after)?;
+    journal_change(
+        &memory_dir,
+        ProfileMemoryChangeKind::Add,
+        &normalized,
+        chat_id,
+        before.as_deref(),
+        Some(&after),
+    );
 
     Ok(ProfileMemoryChange {
         file: normalized,
@@ -740,16 +866,20 @@ pub fn replace_profile_memory(
     )?;
 
     let after = apply_memory_replace(&before, old_text, new_text)?;
-    if after.len() > MAX_MEMORY_FILE_BYTES {
-        return Err(AppError::ResourceLimit(format!(
-            "Memory file exceeds maximum allowed size of {MAX_MEMORY_FILE_BYTES} bytes"
-        )));
-    }
+    ensure_within_limit(&normalized, Some(&before), &after)?;
 
     save_snapshot_if_needed(&memory_dir, chat_id, &normalized, &target_path)?;
     write_private(&target_path, &after)?;
     versions.record(workspace_root, profile_id, chat_id, &normalized, &after);
     note_chat_change(&memory_dir, chat_id, &normalized, &after)?;
+    journal_change(
+        &memory_dir,
+        ProfileMemoryChangeKind::Replace,
+        &normalized,
+        chat_id,
+        Some(&before),
+        Some(&after),
+    );
 
     Ok(ProfileMemoryChange {
         file: normalized,
@@ -771,11 +901,6 @@ pub fn rewrite_profile_memory(
     validate_id(profile_id)?;
     let normalized = normalize_and_validate_memory_file(file)?;
     ensure_model_may_write(workspace_root, profile_id)?;
-    if content.len() > MAX_MEMORY_FILE_BYTES {
-        return Err(AppError::ResourceLimit(format!(
-            "Memory file exceeds maximum allowed size of {MAX_MEMORY_FILE_BYTES} bytes"
-        )));
-    }
 
     let memory_dir = profile_memory_dir(workspace_root, profile_id)?;
     let target_path = memory_file_path(&memory_dir, &normalized);
@@ -790,9 +915,11 @@ pub fn rewrite_profile_memory(
             &existing,
             true,
         )?;
+        ensure_within_limit(&normalized, Some(&existing), content)?;
         save_snapshot_if_needed(&memory_dir, chat_id, &normalized, &target_path)?;
         Some(existing)
     } else {
+        ensure_within_limit(&normalized, None, content)?;
         if normalized != MEMORY_CORE_FILE {
             let topic_count = count_topic_files(&memory_dir)?;
             if topic_count >= MAX_MEMORY_TOPIC_FILES {
@@ -809,6 +936,14 @@ pub fn rewrite_profile_memory(
     write_private(&target_path, content)?;
     versions.record(workspace_root, profile_id, chat_id, &normalized, content);
     note_chat_change(&memory_dir, chat_id, &normalized, content)?;
+    journal_change(
+        &memory_dir,
+        ProfileMemoryChangeKind::Rewrite,
+        &normalized,
+        chat_id,
+        before.as_deref(),
+        Some(content),
+    );
 
     Ok(ProfileMemoryChange {
         file: normalized,
@@ -871,6 +1006,14 @@ pub fn undo_profile_memory(
         }
         forget_last();
         versions.forget(workspace_root, profile_id, &normalized);
+        journal_change(
+            &memory_dir,
+            ProfileMemoryChangeKind::Undo,
+            &normalized,
+            chat_id,
+            before.as_deref(),
+            None,
+        );
         return Ok(ProfileMemoryChange {
             file: normalized,
             before,
@@ -891,6 +1034,14 @@ pub fn undo_profile_memory(
             crate::services::storage::watcher::deleted(&snapshot_file);
         }
         forget_last();
+        journal_change(
+            &memory_dir,
+            ProfileMemoryChangeKind::Undo,
+            &normalized,
+            chat_id,
+            before.as_deref(),
+            Some(&restored),
+        );
         return Ok(ProfileMemoryChange {
             file: normalized,
             before,
@@ -974,6 +1125,7 @@ pub fn list_profile_memory_topics(
     if core_path.is_file() {
         let meta = fs::metadata(&core_path)?;
         let content = fs::read_to_string(&core_path).unwrap_or_default();
+        let characters = content.chars().count() as u64;
         let (title, description) = parse_topic_metadata(&content, MEMORY_CORE_TITLE);
         let updated_at = meta
             .modified()
@@ -986,6 +1138,7 @@ pub fn list_profile_memory_topics(
             title,
             description,
             bytes: meta.len(),
+            characters,
             updated_at,
         });
     }
@@ -1006,6 +1159,7 @@ pub fn list_profile_memory_topics(
         for (file_name, path) in topic_files {
             let meta = fs::metadata(&path)?;
             let content = fs::read_to_string(&path).unwrap_or_default();
+            let characters = content.chars().count() as u64;
             let stem = &file_name[..file_name.len() - 3];
             let fallback_title = format_stem_to_title(stem);
             let (title, description) = parse_topic_metadata(&content, &fallback_title);
@@ -1020,6 +1174,7 @@ pub fn list_profile_memory_topics(
                 title,
                 description,
                 bytes: meta.len(),
+                characters,
                 updated_at,
             });
         }
@@ -1041,16 +1196,72 @@ pub fn delete_profile_memory_file(
     let normalized = normalize_and_validate_memory_file(file)?;
     let memory_dir = profile_memory_dir(workspace_root, profile_id)?;
     let path = memory_file_path(&memory_dir, &normalized);
-    if normalized == MEMORY_CORE_FILE {
+    let before = match fs::read_to_string(&path) {
+        Ok(content) => Some(content),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+        Err(error) => return Err(error.into()),
+    };
+    let after = if normalized == MEMORY_CORE_FILE {
         create_private_dir(&memory_dir)?;
         write_private(&path, DEFAULT_MEMORY_CORE)?;
+        Some(DEFAULT_MEMORY_CORE)
     } else {
         match fs::remove_file(&path) {
-            Ok(()) => {}
+            Ok(()) => crate::services::storage::watcher::deleted(&path),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
             Err(error) => return Err(error.into()),
         }
-    }
+        None
+    };
     versions.forget(workspace_root, profile_id, &normalized);
+    journal_change(
+        &memory_dir,
+        ProfileMemoryChangeKind::Delete,
+        &normalized,
+        None,
+        before.as_deref(),
+        after,
+    );
     Ok(())
+}
+
+/// The files of the memory journal of a profile, the newest month first.
+pub fn list_profile_memory_journal(
+    workspace_root: &Path,
+    profile_id: &str,
+) -> Result<Vec<ProfileMemoryJournalFile>, AppError> {
+    validate_id(profile_id)?;
+    memory_journal::list_memory_journal_files(&profile_memory_dir(workspace_root, profile_id)?)
+}
+
+/// The latest changes of a profile's memory, at most `limit`, the newest first.
+pub fn recent_profile_memory_changes(
+    workspace_root: &Path,
+    profile_id: &str,
+    limit: usize,
+) -> Result<Vec<ProfileMemoryJournalEntry>, AppError> {
+    validate_id(profile_id)?;
+    memory_journal::recent_memory_changes(
+        &profile_memory_dir(workspace_root, profile_id)?,
+        limit.clamp(1, MAX_MEMORY_JOURNAL_ENTRIES),
+    )
+}
+
+/// The path of a journal file of a profile; the webview names only the file.
+pub fn profile_memory_journal_path(
+    workspace_root: &Path,
+    profile_id: &str,
+    file: &str,
+) -> Result<PathBuf, AppError> {
+    validate_id(profile_id)?;
+    memory_journal::memory_journal_file_path(&profile_memory_dir(workspace_root, profile_id)?, file)
+}
+
+/// Deletes the memory journal of a profile, the files of every device.
+pub fn clear_profile_memory_journal(
+    workspace_root: &Path,
+    profile_id: &str,
+) -> Result<(), AppError> {
+    validate_id(profile_id)?;
+    memory_journal::clear_memory_journal(&profile_memory_dir(workspace_root, profile_id)?)
 }

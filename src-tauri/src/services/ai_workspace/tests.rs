@@ -898,8 +898,8 @@ fn memory_limits_are_enforced() {
     )
     .is_err());
 
-    // 2. File size exceeds MAX_MEMORY_FILE_BYTES
-    let huge_content = "a".repeat(MAX_MEMORY_FILE_BYTES + 1);
+    // 2. File size exceeds the character limit of a topic
+    let huge_content = "a".repeat(MAX_MEMORY_TOPIC_CHARS + 1);
     assert!(rewrite_profile_memory(
         &workspace_root,
         &versions,
@@ -1798,4 +1798,126 @@ fn deleting_is_never_freer_than_writing() {
     assert_eq!(permission(Deny, Allow).effective_delete(), Deny);
     assert_eq!(permission(Allow, Ask).effective_delete(), Ask);
     assert_eq!(permission(Allow, Allow).effective_delete(), Allow);
+}
+
+#[test]
+fn memory_files_keep_to_their_character_limits() {
+    let versions = MemoryReadVersions::default();
+    let test_dir = TestDir::new("ai_workspace_memory_char_limits");
+    let workspace_root = test_dir.join("workspace");
+    create_profile(&workspace_root, profile("limited", 1000), "").unwrap();
+    let fact = "я".repeat(MAX_MEMORY_FACT_LEN);
+    add_profile_memory_fact(
+        &workspace_root,
+        &versions,
+        "limited",
+        None,
+        "core.md",
+        &*fact,
+    )
+    .unwrap();
+    let error = add_profile_memory_fact(
+        &workspace_root,
+        &versions,
+        "limited",
+        None,
+        "core.md",
+        &*fact,
+    )
+    .unwrap_err();
+    assert!(matches!(error, AppError::ResourceLimit(_)), "{error:?}");
+    assert!(error.to_string().contains("move details to a topic"));
+
+    // a file over the limit, from a sync, may still be shortened
+    let memory_dir = profile_memory_dir(&workspace_root, "limited").unwrap();
+    let oversized = format!(
+        "# Core memory\n\n- {}\n- old\n",
+        "x".repeat(MAX_MEMORY_CORE_CHARS)
+    );
+    fs::write(memory_dir.join("core.md"), &oversized).unwrap();
+    read_profile_memory(&workspace_root, &versions, "limited", None, "core.md").unwrap();
+    replace_profile_memory(
+        &workspace_root,
+        &versions,
+        "limited",
+        None,
+        "core.md",
+        "- old\n",
+        "",
+    )
+    .unwrap();
+    assert!(save_profile_memory(
+        &workspace_root,
+        &versions,
+        "limited",
+        "core.md",
+        &format!("{oversized}- more\n"),
+        None,
+    )
+    .is_err());
+}
+
+#[test]
+fn memory_changes_go_to_the_journal() {
+    let versions = MemoryReadVersions::default();
+    let test_dir = TestDir::new("ai_workspace_memory_journal");
+    let workspace_root = test_dir.join("workspace");
+    create_profile(&workspace_root, profile("journaled", 1000), "").unwrap();
+    add_profile_memory_fact(
+        &workspace_root,
+        &versions,
+        "journaled",
+        Some("chat-1"),
+        "health.md",
+        "Allergic to nuts",
+    )
+    .unwrap();
+    let topic = peek_profile_memory(&workspace_root, "journaled", "health.md").unwrap();
+    // compaction is refused over a text that changed since
+    assert!(store_compacted_profile_memory(
+        &workspace_root,
+        &versions,
+        "journaled",
+        "health.md",
+        "# Health\n",
+        "other text",
+    )
+    .is_err());
+    store_compacted_profile_memory(
+        &workspace_root,
+        &versions,
+        "journaled",
+        "health.md",
+        "# Health\n\n- Nut allergy\n",
+        &topic,
+    )
+    .unwrap();
+    delete_profile_memory_file(&workspace_root, &versions, "journaled", "health.md").unwrap();
+
+    let changes = recent_profile_memory_changes(&workspace_root, "journaled", 10).unwrap();
+    let kinds: Vec<_> = changes.iter().map(|change| change.kind).collect();
+    assert_eq!(
+        kinds,
+        [
+            ProfileMemoryChangeKind::Delete,
+            ProfileMemoryChangeKind::Compact,
+            ProfileMemoryChangeKind::Add,
+        ]
+    );
+    assert_eq!(changes[2].chat_id.as_deref(), Some("chat-1"));
+    assert!(changes[2].added.contains(&"- Allergic to nuts".to_owned()));
+    assert_eq!(changes[1].removed, ["- Allergic to nuts"]);
+    assert_eq!(changes[1].added, ["- Nut allergy"]);
+    assert!(changes[0].removed.contains(&"- Nut allergy".to_owned()));
+
+    let journal = list_profile_memory_journal(&workspace_root, "journaled").unwrap();
+    assert_eq!(journal.len(), 1);
+    assert!(profile_memory_journal_path(&workspace_root, "journaled", &journal[0].file).is_ok());
+    assert!(profile_memory_journal_path(&workspace_root, "journaled", "../core.md").is_err());
+    clear_profile_memory_journal(&workspace_root, "journaled").unwrap();
+    assert!(
+        recent_profile_memory_changes(&workspace_root, "journaled", 10)
+            .unwrap()
+            .is_empty()
+    );
 }

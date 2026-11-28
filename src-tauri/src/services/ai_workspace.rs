@@ -5,6 +5,7 @@ pub mod config_refs;
 pub(crate) mod entity_files;
 pub mod marker;
 pub mod memory;
+pub mod memory_journal;
 pub mod operations;
 pub mod settings;
 pub mod transfer;

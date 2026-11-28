@@ -1078,17 +1078,12 @@
     "profileMemoryEmpty": "Әзірге жады файлдары жоқ",
     "profileMemoryFileSaved": "Жады файлы сақталды",
     "profileMemoryFiles": "Жады файлдары",
-    "profileMemoryHardCore": "Қатаң шектен асты (~1 500 токен) — мәнмәтінде қиылады",
-    "profileMemoryHardTopic": "Қатаң шектен асты (~4 000 токен) — жазу бұғатталды",
     "profileMemoryHint": "Әңгімелер арасында сақталатын деректер, тұрақты қалаулар мен жазбалар.",
     "profileMemoryMode": "Жұмыс режимі",
     "profileMemoryModeAuto": "Автоматты түрде (растаусыз жазу)",
     "profileMemoryModeOff": "Өшірулі",
     "profileMemoryModeReadOnly": "Тек оқу",
     "profileMemoryTitle": "Ұзақ мерзімді жады",
-    "profileMemoryTokens": "~{tokens} токен",
-    "profileMemoryWarnCore": "Ескерту шегінен асты (~1 000 токен)",
-    "profileMemoryWarnTopic": "Ескерту шегінен асты (~2 500 токен)",
     "profileName": "Профиль атауы",
     "profileNameRequired": "Атауын енгізіңіз; оған дейін бұрынғысы сақталады.",
     "profilePageTitle": "Профиль: {name}",
@@ -1428,7 +1423,10 @@
     "profileMemoryCompactConfirmTitle": "Жадты ықшамдау керек пе?",
     "profileMemoryCompactConfirm": "Модель {file} файлын қысқартып қайта жазады: қайталаулар мен ескіргенін алып тастайды. Сұрау токендерді жұмсайды. Сақтамас бұрын өзгерістерді көріп, бас тарта аласыз.",
     "actionWebhookHeadersInfo": "Мәндерде айнымалылар болуы мүмкін. Токендер үшін, мысалы Authorization: Bearer …, құпия айнымалыны қойыңыз: оның мәні жүйенің кілттер қоймасында қалады және тек оны қолданатын вебхуктарға жіберіледі.",
-    "actionWebhookHeaderUseSecretVariable": "Бұл тақырып тіркелгі деректеріне ұқсайды. Мәні баптауларда қалмауы үшін оны құпия айнымалыда сақтаңыз."
+    "actionWebhookHeaderUseSecretVariable": "Бұл тақырып тіркелгі деректеріне ұқсайды. Мәні баптауларда қалмауы үшін оны құпия айнымалыда сақтаңыз.",
+    "profileMemoryCharacters": "{characters} / {limit} таңба",
+    "profileMemoryOverLimit": "Шектен асты",
+    "profileMemoryNearLimit": "Шекке жақын"
   },
   "shortcuts": { "insertIntoEditor": "Редакторға кірістіру" },
   "theme": {
@@ -1905,5 +1903,25 @@
     "freshDescription": "Осы компьютердегі стандартты орналасуда әдепкі баптаулары бар жаңа деректер қалтасын жасау:",
     "selectFolder": "Қалтаны таңдау",
     "startFresh": "Басынан бастау"
+  },
+  "memoryJournal": {
+    "title": "Өзгерістер журналы",
+    "hint": "Жадтың әр өзгерісі уақытымен, бір жыл сақталады: әр құрылғы мен айға бір файл. Файл мәтін редакторында ашылады.",
+    "empty": "Әзірге өзгерістер жоқ",
+    "open": "Мәтін редакторында ашу",
+    "delete": "Журналды жою",
+    "deleteConfirm": "Осы профильдің өзгерістер журналын жою керек пе? Жадтың өзі сол күйінде қалады.",
+    "recent": "Жадтың соңғы өзгерістері",
+    "recentEmpty": "Жадқа әзірге ештеңе жазылмаған",
+    "openLatest": "Журналды ашу",
+    "kind": {
+      "add": "Қосылды",
+      "replace": "Жаңартылды",
+      "rewrite": "Қайта жазылды",
+      "compact": "Ықшамдалды",
+      "edit": "Өңделді",
+      "undo": "Болдырылмады",
+      "delete": "Жойылды"
+    }
   }
 }

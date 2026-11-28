@@ -47,6 +47,9 @@ import { createChatProfileRuntime } from './chat-profile-runtime'
 import { profileTurnOptions } from './chat-profile-turn'
 import { alwaysAllowedProfilePatchOf } from '../ai-profiles/profile-always-allow'
 import { createChatRemoval } from './chat-removal'
+import { createMemoryAutoCompaction } from '../ai-profiles/memory-auto-compaction'
+import { compactMemoryContent } from '../ai-profiles/memory-compaction'
+import type { LlmPrompt } from '../llm/llm-prompt'
 
 type SendChatOptions = NonNullable<
   Parameters<ChatStoreRuntimeDependencies['llmActions']['sendChatMessage']>[3]
@@ -104,6 +107,11 @@ export interface ChatStoreRuntimeDependencies {
   toastText: (message: string, kind: 'error' | 'warn') => void
   toastKey: (key: string, kind: 'error' | 'warn') => void
   warn: (message: string) => void
+  /**
+   * Runs a prompt of the app itself, such as a memory compaction, on the model
+   * `modelId`; without it the memory of a profile is not compacted
+   */
+  runModel?: (prompt: LlmPrompt, modelId?: string) => Promise<string>
   /** The chat tools of the plugins */
   pluginTools?: PluginChatToolsDependencies
   /** Tool registry to look up tools for custom commands in chat */
@@ -183,12 +191,38 @@ export function createChatStoreRuntime(deps: ChatStoreRuntimeDependencies) {
     })
   )
 
+  // memory a chat grew near its limit is compacted once the answer is done,
+  // on the model of the chat
+  const runModel = deps.runModel
+  const memoryCompaction =
+    profileId && runModel
+      ? createMemoryAutoCompaction({
+          read: (id, file) =>
+            deps.invoke('peek_ai_profile_memory', { profileId: id, file }),
+          compact: (file, content) =>
+            compactMemoryContent({
+              file,
+              content,
+              runModel: (prompt) => runModel(prompt, selectedModel.value?.id),
+            }),
+          store: (id, file, content, expectedContent) =>
+            deps.invoke('save_compacted_ai_profile_memory', {
+              profileId: id,
+              file,
+              content,
+              expectedContent,
+            }),
+          warn,
+        })
+      : undefined
+
   const chatTools = createDesktopChatTools({
     profileId,
     invoke: deps.invoke,
     canUseTools: () => selectedModel.value?.canUseTools ?? false,
     getMemoryMode: () => profile.value?.memoryMode,
     getChatId: () => model.currentChatParams.value.id,
+    onMemoryChange: memoryCompaction?.noteChange,
     // the same names the prompt gives the model, see `buildLlmPrompt`
     getAttachedFiles: () =>
       conversationAttachedFiles(
@@ -470,6 +504,13 @@ export function createChatStoreRuntime(deps: ChatStoreRuntimeDependencies) {
     },
   })
 
+  watch(
+    () => model.isGenerating.value,
+    (isGenerating) => {
+      if (!isGenerating) void memoryCompaction?.flush()
+    }
+  )
+
   // permissions given "in this chat" stay with it: a new chat starts without
   // any, one opened from the history gets its own back
   watch(
@@ -589,6 +630,7 @@ export function createChatStoreRuntime(deps: ChatStoreRuntimeDependencies) {
     void chatRemoval.dispose()
     controller.dispose()
     chatTools.dispose()
+    memoryCompaction?.dispose()
     model.dispose()
     files.dispose()
   }

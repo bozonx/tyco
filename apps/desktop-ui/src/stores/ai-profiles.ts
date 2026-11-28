@@ -332,6 +332,45 @@ export const useAiProfilesStore = defineStore('ai-profiles', () => {
     )
   }
 
+  /** Stores the compacted text of a memory file made from `expectedContent` */
+  const writeCompactedMemory = async (
+    profileId: string,
+    file: string,
+    content: string,
+    expectedContent: string
+  ) => {
+    resultOrThrow(
+      await call('save_compacted_ai_profile_memory', {
+        profileId,
+        file,
+        content,
+        expectedContent,
+      })
+    )
+  }
+
+  /** The files of the memory journal, the newest month first */
+  const listMemoryJournal = async (profileId: string) =>
+    resultOrThrow(await call('list_ai_profile_memory_journal', { profileId }))
+
+  /** The latest changes of the memory, the newest first */
+  const listMemoryChanges = async (profileId: string, limit: number) =>
+    resultOrThrow(
+      await call('list_ai_profile_memory_changes', { profileId, limit })
+    )
+
+  /** Opens a journal file in the system text editor */
+  const openMemoryJournal = async (profileId: string, file: string) => {
+    resultOrThrow(
+      await call('open_ai_profile_memory_journal', { profileId, file })
+    )
+  }
+
+  /** Deletes the memory journal; the memory stays */
+  const deleteMemoryJournal = async (profileId: string) => {
+    resultOrThrow(await call('delete_ai_profile_memory_journal', { profileId }))
+  }
+
   /** Deletes one memory file; `core.md` is reset instead */
   const deleteMemoryFile = async (profileId: string, file: string) => {
     resultOrThrow(
@@ -470,6 +509,11 @@ export const useAiProfilesStore = defineStore('ai-profiles', () => {
     readMemory,
     writeMemory,
     deleteMemoryFile,
+    writeCompactedMemory,
+    listMemoryJournal,
+    listMemoryChanges,
+    openMemoryJournal,
+    deleteMemoryJournal,
     undoMemory,
     // Projects
     getProject: projectsModel.getProject,

@@ -4,21 +4,33 @@ import type { ProfileMemoryTopic } from '@tyco/shared'
 import {
   buildProfileMemoryBlock,
   clipCoreMemory,
-  CORE_MEMORY_HARD_LIMIT_TOKENS,
-  CORE_MEMORY_WARN_TOKENS,
+  CORE_MEMORY_LIMIT_CHARACTERS,
+  countMemoryCharacters,
   detectMemoryWarnings,
   estimateMemoryTokens,
   formatMemoryTopicSize,
   formatTopicsList,
-  tokensToCharacters,
-  TOPIC_MEMORY_WARN_TOKENS,
+  memoryLimitCharacters,
+  needsMemoryCompaction,
+  TOPIC_MEMORY_LIMIT_CHARACTERS,
 } from './chat-profile-memory'
 
 describe('chat-profile-memory', () => {
-  it('estimates tokens and converts tokens to characters', () => {
+  it('estimates tokens from characters, counted as Rust counts them', () => {
     expect(estimateMemoryTokens('abc')).toBe(1)
     expect(estimateMemoryTokens('abcdef')).toBe(2)
-    expect(tokensToCharacters(10)).toBe(30)
+    expect(countMemoryCharacters('я😀')).toBe(2)
+  })
+
+  it('compacts a file past 80% of its limit', () => {
+    expect(memoryLimitCharacters('core.md')).toBe(CORE_MEMORY_LIMIT_CHARACTERS)
+    expect(memoryLimitCharacters('health.md')).toBe(
+      TOPIC_MEMORY_LIMIT_CHARACTERS
+    )
+    expect(needsMemoryCompaction('core.md', 4000)).toBe(false)
+    expect(needsMemoryCompaction('core.md', 4001)).toBe(true)
+    expect(needsMemoryCompaction('health.md', 4001)).toBe(false)
+    expect(needsMemoryCompaction('health.md', 12_801)).toBe(true)
   })
 
   it('formats topic sizes in KB and MB', () => {
@@ -34,6 +46,7 @@ describe('chat-profile-memory', () => {
         title: 'Health',
         description: 'История болезней и анализы',
         bytes: 2150,
+        characters: 2150,
         updatedAt: 1,
       },
       {
@@ -41,9 +54,16 @@ describe('chat-profile-memory', () => {
         title: 'Preferences',
         description: 'Стиль ответов',
         bytes: 410,
+        characters: 410,
         updatedAt: 1,
       },
-      { file: 'notes.md', title: 'Notes', bytes: 1024, updatedAt: 1 },
+      {
+        file: 'notes.md',
+        title: 'Notes',
+        bytes: 1024,
+        characters: 1024,
+        updatedAt: 1,
+      },
     ]
 
     expect(formatTopicsList(topics)).toBe(
@@ -59,36 +79,18 @@ describe('chat-profile-memory', () => {
     expect(result.text).toBe(content)
   })
 
-  it('clips core.md exceeding hard limit', () => {
-    const longContent = 'word '.repeat(CORE_MEMORY_HARD_LIMIT_TOKENS + 500)
+  it('clips core.md over its limit', () => {
+    const longContent = 'word\n'.repeat(CORE_MEMORY_LIMIT_CHARACTERS)
     const result = clipCoreMemory(longContent)
     expect(result.isClipped).toBe(true)
-    expect(result.tokens).toBeLessThanOrEqual(CORE_MEMORY_HARD_LIMIT_TOKENS)
+    expect(result.text.length).toBeLessThanOrEqual(CORE_MEMORY_LIMIT_CHARACTERS)
   })
 
-  it('detects warnings for large core.md and topics', () => {
-    const topics: ProfileMemoryTopic[] = [
-      {
-        file: 'health.md',
-        title: 'Health',
-        bytes: tokensToCharacters(TOPIC_MEMORY_WARN_TOKENS + 300),
-        updatedAt: 1,
-      },
-    ]
-
-    const warnings = detectMemoryWarnings({
-      coreTokens: CORE_MEMORY_WARN_TOKENS + 100,
-      isCoreClipped: false,
-      topics,
-    })
-
-    expect(warnings.length).toBe(2)
-    expect(warnings[0]).toContain(
-      'core.md is 1100 tokens, over the 1000 token budget'
-    )
-    expect(warnings[1]).toContain(
-      'health.md is 2800 tokens, over the 2500 token budget'
-    )
+  it('tells the model only of a clipped core.md', () => {
+    expect(detectMemoryWarnings({ isCoreClipped: false })).toEqual([])
+    const [warning] = detectMemoryWarnings({ isCoreClipped: true })
+    expect(warning).toContain('memory_read')
+    expect(warning).not.toContain('memory_rewrite')
   })
 
   it('builds full profile memory block according to spec', () => {
@@ -98,6 +100,7 @@ describe('chat-profile-memory', () => {
         title: 'Health',
         description: 'История болезней и анализы',
         bytes: 2150,
+        characters: 2150,
         updatedAt: 1,
       },
       {
@@ -105,6 +108,7 @@ describe('chat-profile-memory', () => {
         title: 'Preferences',
         description: 'Стиль ответов',
         bytes: 410,
+        characters: 410,
         updatedAt: 1,
       },
     ]
@@ -121,18 +125,5 @@ describe('chat-profile-memory', () => {
       '- health.md — История болезней и анализы (~717 tokens)'
     )
     expect(memoryContext.block).toContain('</profile_memory>')
-  })
-})
-
-describe('memory warnings of a read-only profile', () => {
-  it('ask for no compaction the model cannot do', () => {
-    const warnings = detectMemoryWarnings({
-      coreTokens: CORE_MEMORY_WARN_TOKENS + 1,
-      isCoreClipped: false,
-      topics: [],
-      canWrite: false,
-    })
-    expect(warnings).toHaveLength(1)
-    expect(warnings[0]).not.toContain('memory_rewrite')
   })
 })

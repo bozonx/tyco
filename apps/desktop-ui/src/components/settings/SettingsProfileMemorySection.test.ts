@@ -18,6 +18,9 @@ const mocks = vi.hoisted(() => ({
   readMemory: vi.fn(),
   writeMemory: vi.fn(),
   deleteMemoryFile: vi.fn(),
+  listMemoryJournal: vi.fn().mockResolvedValue([]),
+  openMemoryJournal: vi.fn(),
+  deleteMemoryJournal: vi.fn(),
   runLlm: vi.fn(),
   toastKey: vi.fn(),
   toastError: vi.fn(),
@@ -29,6 +32,9 @@ vi.mock('../../stores/ai-profiles', () => ({
     readMemory: mocks.readMemory,
     writeMemory: mocks.writeMemory,
     deleteMemoryFile: mocks.deleteMemoryFile,
+    listMemoryJournal: mocks.listMemoryJournal,
+    openMemoryJournal: mocks.openMemoryJournal,
+    deleteMemoryJournal: mocks.deleteMemoryJournal,
   }),
 }))
 
@@ -109,11 +115,18 @@ describe('SettingsProfileMemorySection', () => {
 
   it('loads and lists memory topics', async () => {
     const topics: ProfileMemoryTopic[] = [
-      { file: 'core.md', title: 'Core facts', bytes: 120, updatedAt: 1000 },
+      {
+        file: 'core.md',
+        title: 'Core facts',
+        bytes: 120,
+        characters: 120,
+        updatedAt: 1000,
+      },
       {
         file: 'preferences.md',
         title: 'User style',
         bytes: 400,
+        characters: 400,
         updatedAt: 1000,
       },
     ]
@@ -154,10 +167,60 @@ describe('SettingsProfileMemorySection', () => {
     expect(wrapper.text()).toContain('preferences.md — User style')
   })
 
+  it('lists the journal files and opens one in the text editor', async () => {
+    mocks.listMemoryTopics.mockResolvedValueOnce([])
+    mocks.listMemoryJournal.mockResolvedValueOnce([
+      { file: '2026-11_desk.log', bytes: 2048, updatedAt: 1_700_000_000 },
+    ])
+    const wrapper = mount(SettingsProfileMemorySection, {
+      props: { profile: baseProfile },
+      global: {
+        stubs: {
+          SettingsSection: { template: '<div><slot /></div>' },
+          FieldRow: { template: '<div><slot /></div>' },
+          FieldSelect: true,
+          InfoPopover: true,
+          SettingsEntityItem: {
+            props: ['title', 'description'],
+            template: `
+              <div class="entity-item">
+                <span class="title">{{ title }}</span>
+                <slot name="actions" />
+              </div>
+            `,
+          },
+          IconButton: {
+            props: ['icon'],
+            template:
+              '<button class="icon-btn" :data-icon="icon" @click="$emit(\'click\')" />',
+          },
+          Button: true,
+          BaseDialog: true,
+          ConfirmModal: true,
+        },
+      },
+    })
+
+    await vi.waitFor(() => {
+      expect(wrapper.text()).toContain('2026-11_desk.log')
+    })
+    await wrapper.find('[data-icon="mdi:open-in-new"]').trigger('click')
+    expect(mocks.openMemoryJournal).toHaveBeenCalledWith(
+      'test-profile',
+      '2026-11_desk.log'
+    )
+  })
+
   it('opens FullTextEditorDialog when edit button is clicked', async () => {
     mocks.readMemory.mockResolvedValue('Current core facts content')
     const topics: ProfileMemoryTopic[] = [
-      { file: 'core.md', title: 'Core facts', bytes: 100, updatedAt: 1000 },
+      {
+        file: 'core.md',
+        title: 'Core facts',
+        bytes: 100,
+        characters: 100,
+        updatedAt: 1000,
+      },
     ]
     mocks.listMemoryTopics.mockResolvedValueOnce(topics)
 
@@ -237,8 +300,20 @@ describe('SettingsProfileMemorySection', () => {
 
   it('deletes one memory file after a confirmation', async () => {
     mocks.listMemoryTopics.mockResolvedValue([
-      { file: 'core.md', title: 'Core', bytes: 10, updatedAt: 1000 },
-      { file: 'health.md', title: 'Health', bytes: 10, updatedAt: 1000 },
+      {
+        file: 'core.md',
+        title: 'Core',
+        bytes: 10,
+        characters: 10,
+        updatedAt: 1000,
+      },
+      {
+        file: 'health.md',
+        title: 'Health',
+        bytes: 10,
+        characters: 10,
+        updatedAt: 1000,
+      },
     ])
 
     const wrapper = mount(SettingsProfileMemorySection, {
@@ -289,7 +364,13 @@ describe('SettingsProfileMemorySection', () => {
 
   it('compacts memory using fallback model when profile.modelId is undefined', async () => {
     mocks.listMemoryTopics.mockResolvedValue([
-      { file: 'core.md', title: 'Core', bytes: 100, updatedAt: 1000 },
+      {
+        file: 'core.md',
+        title: 'Core',
+        bytes: 100,
+        characters: 100,
+        updatedAt: 1000,
+      },
     ])
     mocks.readMemory.mockResolvedValue('# Core\n- Fact 1\n- Fact 1\n')
     mocks.runLlm.mockResolvedValue('# Core\n- Fact 1\n')

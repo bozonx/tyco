@@ -166,6 +166,8 @@ export interface DesktopChatToolsDependencies {
   canUseTools: () => boolean
   getMemoryMode?: () => ProfileMemoryMode | undefined
   getChatId?: () => string | null | undefined
+  /** Hears each change the model made to the profile's memory */
+  onMemoryChange?: (profileId: string, change: ProfileMemoryChange) => void
   /** The originals attached to the conversation, for the file tools */
   getAttachedFiles?: () => readonly AiAttachedFile[]
   /** Model steps one answer may take, see `llm.maxToolSteps` */
@@ -267,6 +269,7 @@ export function createDesktopChatTools(deps: DesktopChatToolsDependencies) {
       }),
     getMemoryMode: () => deps.getMemoryMode?.(),
     getChatId: deps.getChatId,
+    onChange: deps.onMemoryChange,
     warn: deps.warn,
   })
   const webToolProvider = createDesktopWebToolProvider(deps)

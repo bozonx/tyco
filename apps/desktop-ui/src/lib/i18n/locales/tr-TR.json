@@ -1078,17 +1078,12 @@
     "profileMemoryEmpty": "Henüz bellek dosyası yok",
     "profileMemoryFileSaved": "Bellek dosyası kaydedildi",
     "profileMemoryFiles": "Bellek dosyaları",
-    "profileMemoryHardCore": "Katı sınır aşıldı (~1.500 belirteç) — bağlamda kırpıldı",
-    "profileMemoryHardTopic": "Katı sınır aşıldı (~4.000 belirteç) — yazma engellendi",
     "profileMemoryHint": "Sohbetler arasında korunan olgular, kararlı tercihler ve notlar.",
     "profileMemoryMode": "Bellek modu",
     "profileMemoryModeAuto": "Otomatik (sormadan kaydeder)",
     "profileMemoryModeOff": "Kapalı",
     "profileMemoryModeReadOnly": "Salt okunur",
     "profileMemoryTitle": "Uzun süreli bellek",
-    "profileMemoryTokens": "~{tokens} belirteç",
-    "profileMemoryWarnCore": "Uyarı eşiği aşıldı (~1.000 belirteç)",
-    "profileMemoryWarnTopic": "Uyarı eşiği aşıldı (~2.500 belirteç)",
     "profileName": "Profil Adı",
     "profileNameRequired": "Bir ad girin; o zamana kadar önceki ad korunur.",
     "profilePageTitle": "Profil: {name}",
@@ -1428,7 +1423,10 @@
     "profileMemoryCompactConfirmTitle": "Bellek sıkıştırılsın mı?",
     "profileMemoryCompactConfirm": "Model {file} dosyasını tekrarları ve eskimiş öğeleri çıkararak daha kısa yeniden yazar. İstek token harcar. Kaydetmeden önce değişiklikleri görür ve reddedebilirsiniz.",
     "actionWebhookHeadersInfo": "Değerler değişken içerebilir. Belirteçler için, ör. Authorization: Bearer …, gizli bir değişken ekleyin: değeri sistem anahtarlığında kalır ve yalnızca onu kullanan webhook'lara gönderilir.",
-    "actionWebhookHeaderUseSecretVariable": "Bu başlık kimlik bilgisi gibi görünüyor. Ayarlarda kalmaması için değerini gizli bir değişkende tutun."
+    "actionWebhookHeaderUseSecretVariable": "Bu başlık kimlik bilgisi gibi görünüyor. Ayarlarda kalmaması için değerini gizli bir değişkende tutun.",
+    "profileMemoryCharacters": "{characters} / {limit} karakter",
+    "profileMemoryOverLimit": "Sınır aşıldı",
+    "profileMemoryNearLimit": "Sınıra yakın"
   },
   "shortcuts": { "insertIntoEditor": "Editöre ekle" },
   "theme": {
@@ -1901,5 +1899,25 @@
     "freshDescription": "Bu bilgisayardaki standart konumda varsayılan ayarlarla yeni bir veri klasörü oluşturun:",
     "selectFolder": "Klasör seç",
     "startFresh": "Sıfırdan başla"
+  },
+  "memoryJournal": {
+    "title": "Değişiklik günlüğü",
+    "hint": "Belleğin her değişikliği zamanıyla birlikte, bir yıl saklanır: cihaz ve ay başına bir dosya. Dosya metin düzenleyicinizde açılır.",
+    "empty": "Henüz değişiklik yok",
+    "open": "Metin düzenleyicide aç",
+    "delete": "Günlüğü sil",
+    "deleteConfirm": "Bu profilin değişiklik günlüğü silinsin mi? Belleğin kendisi olduğu gibi kalır.",
+    "recent": "Son bellek değişiklikleri",
+    "recentEmpty": "Belleğe henüz hiçbir şey kaydedilmedi",
+    "openLatest": "Günlüğü aç",
+    "kind": {
+      "add": "Eklendi",
+      "replace": "Güncellendi",
+      "rewrite": "Yeniden yazıldı",
+      "compact": "Sıkıştırıldı",
+      "edit": "Düzenlendi",
+      "undo": "Geri alındı",
+      "delete": "Silindi"
+    }
   }
 }

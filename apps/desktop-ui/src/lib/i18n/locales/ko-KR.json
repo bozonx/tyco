@@ -1078,17 +1078,12 @@
     "profileMemoryEmpty": "메모리 파일이 아직 없습니다",
     "profileMemoryFileSaved": "메모리 파일이 저장되었습니다",
     "profileMemoryFiles": "메모리 파일",
-    "profileMemoryHardCore": "최대 한도 초과 (~1,500 토큰) — 컨텍스트에서 잘림",
-    "profileMemoryHardTopic": "최대 한도 초과 (~4,000 토큰) — 쓰기 차단됨",
     "profileMemoryHint": "대화 전반에 걸쳐 보존되는 사실, 선호 사항 및 메모.",
     "profileMemoryMode": "메모리 모드",
     "profileMemoryModeAuto": "자동 (확인 없이 저장)",
     "profileMemoryModeOff": "꺼짐",
     "profileMemoryModeReadOnly": "읽기 전용",
     "profileMemoryTitle": "장기 기억",
-    "profileMemoryTokens": "~{tokens} 토큰",
-    "profileMemoryWarnCore": "경고 임계값 초과 (~1,000 토큰)",
-    "profileMemoryWarnTopic": "경고 임계값 초과 (~2,500 토큰)",
     "profileName": "프로필 이름",
     "profileNameRequired": "이름을 입력하세요. 입력하기 전까지는 이전 이름이 유지됩니다.",
     "profilePageTitle": "프로필: {name}",
@@ -1428,7 +1423,10 @@
     "profileMemoryCompactConfirmTitle": "기억을 압축할까요?",
     "profileMemoryCompactConfirm": "모델이 {file}을(를) 반복과 오래된 내용을 빼고 더 짧게 다시 씁니다. 요청에는 토큰이 사용됩니다. 저장하기 전에 변경 사항을 보고 거부할 수 있습니다.",
     "actionWebhookHeadersInfo": "값에는 변수를 넣을 수 있습니다. Authorization: Bearer … 같은 토큰에는 비밀 변수를 넣으세요. 값은 시스템 키체인에 보관되며 그 변수를 사용하는 웹훅으로만 전송됩니다.",
-    "actionWebhookHeaderUseSecretVariable": "이 헤더는 자격 증명으로 보입니다. 설정에 남지 않도록 값을 비밀 변수에 보관하세요."
+    "actionWebhookHeaderUseSecretVariable": "이 헤더는 자격 증명으로 보입니다. 설정에 남지 않도록 값을 비밀 변수에 보관하세요.",
+    "profileMemoryCharacters": "{characters} / {limit}자",
+    "profileMemoryOverLimit": "한도 초과",
+    "profileMemoryNearLimit": "한도에 가까움"
   },
   "shortcuts": { "insertIntoEditor": "편집기에 삽입" },
   "theme": {
@@ -1905,5 +1903,25 @@
     "freshDescription": "이 컴퓨터의 기본 위치에 기본 설정으로 새 데이터 폴더를 만듭니다:",
     "selectFolder": "폴더 선택",
     "startFresh": "처음부터 시작"
+  },
+  "memoryJournal": {
+    "title": "변경 기록",
+    "hint": "메모리의 모든 변경을 시간과 함께 1년간 보관합니다. 기기와 월마다 파일 하나입니다. 파일은 텍스트 편집기에서 열립니다.",
+    "empty": "아직 변경 사항이 없습니다",
+    "open": "텍스트 편집기에서 열기",
+    "delete": "기록 삭제",
+    "deleteConfirm": "이 프로필의 변경 기록을 삭제할까요? 메모리 자체는 그대로 유지됩니다.",
+    "recent": "최근 메모리 변경",
+    "recentEmpty": "아직 메모리에 저장된 내용이 없습니다",
+    "openLatest": "기록 열기",
+    "kind": {
+      "add": "추가됨",
+      "replace": "업데이트됨",
+      "rewrite": "다시 작성됨",
+      "compact": "압축됨",
+      "edit": "편집됨",
+      "undo": "취소됨",
+      "delete": "삭제됨"
+    }
   }
 }
