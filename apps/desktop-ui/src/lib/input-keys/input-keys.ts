@@ -47,6 +47,29 @@ export function isCtrlEnter(event: InputKeyEvent): boolean {
   return isEnter(event) && !event.isComposing && onlyCtrl(event)
 }
 
+/** Ctrl+Shift+Enter, or Cmd+Shift+Enter on macOS. */
+export function isCtrlShiftEnter(event: InputKeyEvent): boolean {
+  return (
+    isEnter(event) &&
+    !event.isComposing &&
+    Boolean(event.ctrlKey || event.metaKey) &&
+    Boolean(event.shiftKey) &&
+    !event.altKey
+  )
+}
+
+/** Shift+Space with no other modifier. */
+export function isShiftSpace(event: InputKeyEvent): boolean {
+  return (
+    event.code === 'Space' &&
+    !event.isComposing &&
+    Boolean(event.shiftKey) &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.altKey
+  )
+}
+
 /**
  * Checks whether an event represents a shortcut to close the window (Ctrl+W or
  * Cmd+W on macOS), regardless of active keyboard layout (e.g. Cyrillic KeyW).

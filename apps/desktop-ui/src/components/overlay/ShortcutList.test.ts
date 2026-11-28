@@ -128,6 +128,74 @@ describe('ShortcutList', () => {
     wrapper.unmount()
   })
 
+  it('sends the text to the editor on Shift+Space and keeps Space for the primary action', () => {
+    const spaceAction = vi.fn()
+    const wrapper = mount(ShortcutList, {
+      props: {
+        text: 'result',
+        spaceKey: { name: 'Insert', action: spaceAction },
+        isEditorButtonVisible: true,
+        editorShortcut: true,
+      },
+    })
+    const down = new KeyboardEvent('keydown', {
+      code: 'Space',
+      shiftKey: true,
+      cancelable: true,
+    })
+    window.dispatchEvent(down)
+    expect(down.defaultPrevented).toBe(true)
+    window.dispatchEvent(
+      new KeyboardEvent('keyup', { code: 'Space', shiftKey: true })
+    )
+    expect(mocks.toEditor).toHaveBeenCalledWith('result')
+    expect(spaceAction).not.toHaveBeenCalled()
+
+    press('Space')
+    expect(spaceAction).toHaveBeenCalledTimes(1)
+    expect(mocks.toEditor).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
+
+  it('shows Shift+Space on the editor button and Ctrl+Shift+Enter while typing', async () => {
+    const wrapper = mount(ShortcutList, {
+      attachTo: document.body,
+      props: {
+        text: 'result',
+        isEditorButtonVisible: true,
+        editorShortcut: true,
+        textFocused: false,
+      },
+    })
+    const editorButton = () =>
+      wrapper.findAllComponents({ name: 'ShortcutButton' })[0]!
+    expect(editorButton().props('keys')).toEqual(['Shift', 'Space'])
+
+    await wrapper.setProps({ textFocused: true })
+    expect(editorButton().props('keys')).toEqual(['Ctrl', 'Shift', 'Enter'])
+
+    const input = document.createElement('textarea')
+    document.body.appendChild(input)
+    press('Space', { shiftKey: true, bubbles: true }, input)
+    expect(mocks.toEditor).not.toHaveBeenCalled()
+    press('Enter', { ctrlKey: true, shiftKey: true, bubbles: true }, input)
+    expect(mocks.toEditor).toHaveBeenCalledWith('result')
+    input.remove()
+    wrapper.unmount()
+  })
+
+  it('ignores Shift+Space without the editor shortcut', () => {
+    const wrapper = mount(ShortcutList, {
+      props: { text: 'result', isEditorButtonVisible: true },
+    })
+    expect(
+      wrapper.findAllComponents({ name: 'ShortcutButton' })[0]!.props('keys')
+    ).toEqual([])
+    press('Space', { shiftKey: true })
+    expect(mocks.toEditor).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
   it('leaves Tab to focus even when the editor action is available', () => {
     const wrapper = mount(ShortcutList, {
       props: {

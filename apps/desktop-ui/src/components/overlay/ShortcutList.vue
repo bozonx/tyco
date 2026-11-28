@@ -39,7 +39,7 @@
     >
       <ShortcutButton
         v-if="props.isEditorButtonVisible"
-        :keys="[]"
+        :keys="editorKeys"
         :title="props.editorButtonLabel ?? t('shortcuts.insertIntoEditor')"
         @click="goToEditor"
       >
@@ -70,7 +70,11 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useEditorNavigation } from '../../composables/use-editor-navigation'
 import { useI18n } from '../../composables/use-i18n'
 import { useOverlayNav } from '../../composables/use-overlay-nav'
-import { isCtrlEnter } from '../../lib/input-keys/input-keys'
+import {
+  isCtrlEnter,
+  isCtrlShiftEnter,
+  isShiftSpace,
+} from '../../lib/input-keys/input-keys'
 import { isTextEntryTarget } from '../../lib/ui/text-entry-target'
 import { type ActionItem } from '../../stores/action-menu'
 import { SHORTCUT_SLOT_KEYS } from '../../types'
@@ -140,6 +144,17 @@ const primaryKeys = computed(() => {
     return ['Ctrl', 'Enter']
   }
   return ['Space', 'Enter']
+})
+
+/** Whether the editor button is the secondary action with its own keys */
+const hasEditorShortcut = computed(
+  () => props.editorShortcut && props.isEditorButtonVisible
+)
+
+const editorKeys = computed(() => {
+  if (!hasEditorShortcut.value) return []
+  if (effectiveTextFocused.value) return ['Ctrl', 'Shift', 'Enter']
+  return ['Shift', 'Space']
 })
 
 /**
@@ -219,6 +234,11 @@ function handleKeyDown(event: KeyboardEvent) {
     void props.spaceKey.action(props.text || '')
     return
   }
+  if (isCtrlShiftEnter(event) && hasEditorShortcut.value) {
+    event.preventDefault()
+    goToEditor()
+    return
+  }
   if (isTypingKey(event)) {
     pressedKeys.delete(event.code)
     return
@@ -237,6 +257,11 @@ function handleKeyDown(event: KeyboardEvent) {
     return
   }
   if (!event.repeat) pressedKeys.set(event.code, props.text)
+
+  if (isShiftSpace(event) && hasEditorShortcut.value) {
+    event.preventDefault()
+    return
+  }
 
   // Prevent browser default tab focus movement and space scroll
   if (
@@ -259,6 +284,11 @@ function handleShortcutKeyUp(event: KeyboardEvent) {
   )
     return
   if (textAtKeyDown !== props.text) return
+  if (isShiftSpace(event) && hasEditorShortcut.value) {
+    event.preventDefault()
+    goToEditor()
+    return
+  }
   if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return
 
   if (

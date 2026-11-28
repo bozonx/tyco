@@ -287,7 +287,9 @@ reply-by-voice primary button.
 Request composers share the configured Enter/Ctrl+Enter submit key. Shift+Enter
 always inserts a newline; bare Enter also inserts one in Ctrl+Enter mode.
 Outside text entry, Enter/Space runs the primary action and Shift+Space runs
-the secondary action. Tab and Shift+Tab move focus. Shift+Space opens actions in quick input and external recording flows. The editor button has no shortcut. Result views
+the secondary action. Tab and Shift+Tab move focus. Shift+Space opens actions in quick input and external recording flows. In the action menu, preview and diff views the secondary
+action is always the editor button: Shift+Space, or Ctrl+Shift+Enter while
+typing; the primary action depends on the situation. Result views
 keep an explicit editor button; intermediate input and picker views do not. Escape returns or cancels; Shift+Escape closes the whole flow.
 Ctrl+Enter is reserved for configured request submission, not editor actions
 or immediate voice completion.
