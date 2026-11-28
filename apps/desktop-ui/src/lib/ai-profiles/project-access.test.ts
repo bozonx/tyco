@@ -4,14 +4,12 @@ import {
   NO_PROJECT_ACCESS,
   effectiveProjectAccessLevel,
   effectiveProjectPermission,
-  isDeleteAllowed,
   normalizedProjectPermission,
   PROJECT_ACCESS_LEVELS,
   projectAccessLevelOf,
   projectPermissionFor,
   withAlwaysAllowedOperations,
   withProjectAccess,
-  withProjectDeleteAllowed,
 } from './project-access'
 
 describe('project access levels', () => {
@@ -32,31 +30,16 @@ describe('project access levels', () => {
       write: 'ask',
       delete: 'ask',
     })
-    expect(projectPermissionFor('full')).toEqual({
+    expect(projectPermissionFor('write')).toEqual({
       read: 'allow',
       write: 'allow',
       delete: 'ask',
     })
-  })
-
-  it('deletes without asking only where writing does not ask', () => {
-    expect(projectPermissionFor('full', true).delete).toBe('allow')
-    expect(projectPermissionFor('readWrite', true).delete).toBe('ask')
-    expect(projectAccessLevelOf(projectPermissionFor('full', true))).toBe(
-      'full'
-    )
-    expect(isDeleteAllowed(projectPermissionFor('full', true))).toBe(true)
-    const permissions = { docs: projectPermissionFor('readWrite') }
-    expect(withProjectDeleteAllowed(permissions, 'docs', true)).toEqual(
-      permissions
-    )
-    const full = { docs: projectPermissionFor('full') }
-    expect(withProjectDeleteAllowed(full, 'docs', true).docs?.delete).toBe(
-      'allow'
-    )
-    expect(withProjectDeleteAllowed(full, 'docs', false).docs?.delete).toBe(
-      'ask'
-    )
+    expect(projectPermissionFor('full')).toEqual({
+      read: 'allow',
+      write: 'allow',
+      delete: 'allow',
+    })
   })
 
   it('keeps deleting no freer than writing', () => {

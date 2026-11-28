@@ -338,7 +338,7 @@ describe('ai-profiles-model', () => {
     const model = createAiProfilesModel(deps)
     model.profiles.value = [mockProfile]
 
-    await model.setProjectAccess('tech-writer', 'new-proj', 'full')
+    await model.setProjectAccess('tech-writer', 'new-proj', 'write')
     expect(deps.saveProfile).toHaveBeenLastCalledWith(
       expect.objectContaining({
         projectPermissions: {

@@ -101,7 +101,6 @@
             :projects="projects"
             :permissions="profile.projectPermissions"
             @change="setProjectAccess"
-            @delete-allowed="setProjectDeleteAllowed"
             @open="(projectId) => navigate(projectTab(projectId))"
           />
         </div>
@@ -169,7 +168,6 @@ import { splitRef, workspaceOfRef } from '../../lib/ai-profiles/profile-ref'
 import {
   type ProjectAccessLevel,
   withProjectAccess,
-  withProjectDeleteAllowed,
 } from '../../lib/ai-profiles/project-access'
 import {
   FILES_SOURCE,
@@ -218,17 +216,6 @@ const toolSources = computed(() => [
 const areFilesAvailable = computed(() =>
   isSourceAvailable(desktopStore.userConfig?.tools, FILES_SOURCE)
 )
-
-function setProjectDeleteAllowed(projectId: string, isAllowed: boolean) {
-  if (!profile.value) return
-  void changeSettings({
-    projectPermissions: withProjectDeleteAllowed(
-      profile.value.projectPermissions,
-      projectId,
-      isAllowed
-    ),
-  })
-}
 
 const isNew = computed(() => props.profileId === NEW_ENTITY_ID)
 const profile = computed(() => aiProfilesStore.getProfile(props.profileId))

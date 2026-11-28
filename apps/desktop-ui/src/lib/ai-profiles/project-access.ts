@@ -3,7 +3,11 @@ import type { ProjectAccessMode, ProjectPermission } from '@tyco/shared'
 import { stricterAccess } from '../chat-tools/chat-tool-policy'
 
 /** A level the settings offer for a project a profile is connected to */
-export type SelectableProjectAccessLevel = 'read' | 'readWrite' | 'full'
+export type SelectableProjectAccessLevel =
+  | 'read'
+  | 'readWrite'
+  | 'write'
+  | 'full'
 
 /**
  * How far a profile may go in a project it is connected to; `custom` for
@@ -14,12 +18,14 @@ export type ProjectAccessLevel = SelectableProjectAccessLevel | 'custom'
 export const PROJECT_ACCESS_LEVELS: readonly SelectableProjectAccessLevel[] = [
   'read',
   'readWrite',
+  'write',
   'full',
 ]
 
 export const PROJECT_ACCESS_LABEL_KEYS: Record<ProjectAccessLevel, string> = {
   read: 'settings.accessLevelRead',
   readWrite: 'settings.accessLevelReadWrite',
+  write: 'settings.accessLevelWrite',
   full: 'settings.accessLevelFull',
   custom: 'settings.accessLevelCustom',
 }
@@ -34,22 +40,14 @@ export const DEFAULT_PROJECT_ACCESS_LEVEL: SelectableProjectAccessLevel =
 const PERMISSIONS: Record<SelectableProjectAccessLevel, ProjectPermission> = {
   read: { read: 'allow', write: 'deny', delete: 'deny' },
   readWrite: { read: 'allow', write: 'ask', delete: 'ask' },
-  full: { read: 'allow', write: 'allow', delete: 'ask' },
+  write: { read: 'allow', write: 'allow', delete: 'ask' },
+  full: { read: 'allow', write: 'allow', delete: 'allow' },
 }
 
-/**
- * The permissions of a level; deleting without asking is offered only where
- * writing does not ask
- */
-export function projectPermissionFor(
-  level: SelectableProjectAccessLevel,
-  isDeleteAllowed = false
-): ProjectPermission {
-  const permission = { ...PERMISSIONS[level] }
-  return isDeleteAllowed && permission.write === 'allow'
-    ? { ...permission, delete: 'allow' }
-    : permission
-}
+/** The permissions of a level */
+export const projectPermissionFor = (
+  level: SelectableProjectAccessLevel
+): ProjectPermission => ({ ...PERMISSIONS[level] })
 
 /** What a profile stores for a project it has no access to */
 export const NO_PROJECT_ACCESS: ProjectPermission = {
@@ -89,10 +87,6 @@ export function normalizedProjectPermission(
   }
 }
 
-/** Whether the profile deletes in the project without asking */
-export const isDeleteAllowed = (permission: ProjectPermission | undefined) =>
-  permission?.write === 'allow' && permission.delete === 'allow'
-
 /**
  * The level of a stored permission; `undefined` when the profile is not
  * connected to the project, `custom` when it matches no level: shown as such,
@@ -109,8 +103,7 @@ export function projectAccessLevelOf(
     return (
       preset.read === permission.read &&
       preset.write === permission.write &&
-      (preset.delete === permission.delete ||
-        (candidate === 'full' && permission.delete === 'allow'))
+      preset.delete === permission.delete
     )
   })
   return level ?? 'custom'
@@ -127,26 +120,12 @@ export function withProjectAccess(
 ): Record<string, ProjectPermission> {
   // a custom permission stays as it is
   if (level === 'custom') return { ...permissions }
-  const { [projectId]: removed, ...rest } = permissions
+  const { [projectId]: _removed, ...rest } = permissions
   if (!level) return { ...rest, [projectId]: { ...NO_PROJECT_ACCESS } }
-  const permission = projectPermissionFor(level, isDeleteAllowed(removed))
+  const permission = projectPermissionFor(level)
   return level === DEFAULT_PROJECT_ACCESS_LEVEL
     ? rest
     : { ...rest, [projectId]: permission }
-}
-
-/** The permissions with deleting in a project allowed without asking, or not */
-export function withProjectDeleteAllowed(
-  permissions: Readonly<Record<string, ProjectPermission>>,
-  projectId: string,
-  isAllowed: boolean
-): Record<string, ProjectPermission> {
-  const current = effectiveProjectPermission(permissions, projectId)
-  if (current.write !== 'allow') return { ...permissions }
-  return {
-    ...permissions,
-    [projectId]: { ...current, delete: isAllowed ? 'allow' : 'ask' },
-  }
 }
 
 const raise = (mode: ProjectAccessMode, isRaised: boolean) =>

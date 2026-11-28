@@ -18,18 +18,19 @@ something new.
   asks first: the memory shapes every chat to come, and the text it read could
   try to plant instructions there.
 - The projects of its workspace, each with its own permission. A new
-  project starts at **Read and write**: the assistant reads it without
-  asking and asks before changing anything. In the profile settings you can
-  change the level of a project or take the access away:
+  project starts at **Ask before changes**: the assistant reads it without
+  asking and asks before changing anything. Reading a connected project never
+  asks. In the profile settings you can change the level of a project or take
+  the access away:
 
-  | Level          | Read | Write | Delete |
-  | -------------- | ---- | ----- | ------ |
-  | Read only      | yes  | no    | no     |
-  | Read and write | yes  | asks  | asks   |
-  | Full           | yes  | yes   | asks   |
+  | Level                       | Read | Write | Delete |
+  | --------------------------- | ---- | ----- | ------ |
+  | Read only                   | yes  | no    | no     |
+  | Ask before changes          | yes  | asks  | asks   |
+  | Change, ask before deleting | yes  | yes   | asks   |
+  | Full access                 | yes  | yes   | yes    |
 
-  At the full level you can also tick **Delete without asking**. Moving a file
-  out of a folder counts as deleting it there.
+  Moving a file out of a folder counts as deleting it there.
 
 - The files and screenshots you attach to the conversation.
 - The web (search and reading pages), unless you turn it off in the profile.

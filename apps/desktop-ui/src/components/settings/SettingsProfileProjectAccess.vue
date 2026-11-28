@@ -11,9 +11,6 @@
     openable
     @change="(projectId, level) => emit('change', projectId, level)"
     @open="(projectId) => emit('open', projectId)"
-    @delete-allowed="
-      (projectId, isAllowed) => emit('deleteAllowed', projectId, isAllowed)
-    "
   />
 </template>
 
@@ -24,8 +21,6 @@ import { useI18n } from '../../composables/use-i18n'
 import {
   type ProjectAccessLevel,
   effectiveProjectAccessLevel,
-  effectiveProjectPermission,
-  isDeleteAllowed,
 } from '../../lib/ai-profiles/project-access'
 import SettingsAccessList, {
   type AccessListCandidate,
@@ -40,7 +35,6 @@ const props = defineProps<{
 const emit = defineEmits<{
   change: [projectId: string, level: ProjectAccessLevel | undefined]
   open: [projectId: string]
-  deleteAllowed: [projectId: string, isAllowed: boolean]
 }>()
 const { t } = useI18n()
 
@@ -54,9 +48,6 @@ const entries = computed<AccessListEntry[]>(() =>
         title: project.name,
         description: project.description || undefined,
         level,
-        isDeleteAllowed: isDeleteAllowed(
-          effectiveProjectPermission(props.permissions, project.id)
-        ),
         // the profile keeps its access; the folder is set on each device
         warning:
           project.isExternal && !project.targetPath?.trim()

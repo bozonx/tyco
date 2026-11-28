@@ -237,8 +237,6 @@ import {
   PROJECT_ACCESS_LABEL_KEYS,
   type ProjectAccessLevel,
   effectiveProjectAccessLevel,
-  effectiveProjectPermission,
-  isDeleteAllowed,
 } from '../../lib/ai-profiles/project-access'
 import { createProjectEditor } from '../../lib/ai-profiles/project-editor'
 import {
@@ -357,7 +355,13 @@ function changeType(external: boolean) {
 const ACCESS_LEVEL_TONES: Record<
   ProjectAccessLevel,
   'neutral' | 'accent' | 'success'
-> = { read: 'neutral', readWrite: 'accent', full: 'success', custom: 'neutral' }
+> = {
+  read: 'neutral',
+  readWrite: 'accent',
+  write: 'success',
+  full: 'success',
+  custom: 'neutral',
+}
 
 /**
  * The profiles a new project gives no access on creation; the others have the
@@ -388,18 +392,11 @@ const accessEntries = computed(() =>
   profiles.value.flatMap((profile) => {
     const level = accessLevelOf(profile)
     if (!level) return []
-    const permission = effectiveProjectPermission(
-      profile.projectPermissions,
-      props.projectId
-    )
     return [
       {
         id: profile.id,
         title: profile.name,
-        label:
-          level === 'full' && isDeleteAllowed(permission)
-            ? `${t(PROJECT_ACCESS_LABEL_KEYS[level])} · ${t('settings.accessDeleteWithoutAsking')}`
-            : t(PROJECT_ACCESS_LABEL_KEYS[level]),
+        label: t(PROJECT_ACCESS_LABEL_KEYS[level]),
         tone: ACCESS_LEVEL_TONES[level],
       },
     ]
