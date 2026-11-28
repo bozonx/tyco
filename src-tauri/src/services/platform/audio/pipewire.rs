@@ -263,8 +263,8 @@ fn connect_capture(stream: &pw::stream::Stream, rate_hz: u32) -> Result<(), AppE
         .map_err(pipewire_error)
 }
 
-/// A capture stream of `target`, a node serial; one that never falls back to
-/// another node, such as the microphone, once its target is gone.
+/// A capture stream of `target`, a node serial or name; one that never falls
+/// back to another node, such as the microphone, once its target is gone.
 fn stream_of_target(
     core: &pw::core::CoreRc,
     name: &str,
@@ -420,7 +420,9 @@ fn capture_system_mix(
 
 /// Starts recording the microphone `node_name`, or the default source when
 /// `None`. PipeWire converts the format and follows the default source as it
-/// changes; a chosen source that is missing or removed falls back to it.
+/// changes. A chosen source is that one alone: missing, it does not start,
+/// and removed, it ends the capture instead of moving to another source, such
+/// as a Bluetooth headset the user chose against.
 pub(super) fn open_microphone(
     node_name: Option<&str>,
     stop_flag: &Arc<AtomicBool>,
@@ -430,6 +432,13 @@ pub(super) fn open_microphone(
         &context,
         FrameConverter::microphone(TARGET_SAMPLE_RATE_HZ, TARGET_SAMPLE_RATE_HZ, 1),
     );
+    if let Some(name) = node_name {
+        if !list_microphones()?.iter().any(|device| device.id == name) {
+            return Err(AppError::ServiceUnavailable(format!(
+                "The selected microphone is not connected: {name}"
+            )));
+        }
+    }
     let target = node_name.map(str::to_owned);
     let stream = spawn_loop("tyco-pw-microphone", move |main_loop, core, ready| {
         let state = capture_microphone(core, target.as_deref(), output)?;
@@ -450,24 +459,35 @@ fn capture_microphone(
     target: Option<&str>,
     output: Output,
 ) -> Result<Box<dyn std::any::Any>, AppError> {
-    let mut props = properties! {
-        *pw::keys::MEDIA_TYPE => "Audio",
-        *pw::keys::MEDIA_CATEGORY => "Capture",
+    let stream = match target {
+        Some(target) => stream_of_target(core, "tyco-microphone", target, &[])?,
+        None => pw::stream::StreamRc::new(
+            core.clone(),
+            "tyco-microphone",
+            properties! {
+                *pw::keys::MEDIA_TYPE => "Audio",
+                *pw::keys::MEDIA_CATEGORY => "Capture",
+            },
+        )
+        .map_err(pipewire_error)?,
     };
-    if let Some(target) = target {
-        props.insert("target.object", target);
-    }
-    let stream = pw::stream::StreamRc::new(core.clone(), "tyco-microphone", props)
-        .map_err(pipewire_error)?;
     let process_output = output.clone();
     let error_output = output.clone();
+    let is_chosen = target.is_some();
     let mut samples = Vec::new();
     let listener = stream
         .add_local_listener::<()>()
-        .state_changed(move |_, _, _, state| {
-            if let pw::stream::StreamState::Error(message) = state {
+        .state_changed(move |_, _, old, state| match state {
+            pw::stream::StreamState::Error(message) => {
                 error_output.fail(format!("PipeWire microphone failed: {message}"));
             }
+            // the chosen source is gone, and the stream may not move on
+            pw::stream::StreamState::Unconnected
+                if is_chosen && !matches!(old, pw::stream::StreamState::Unconnected) =>
+            {
+                error_output.fail("The selected microphone was disconnected".into());
+            }
+            _ => {}
         })
         .process(move |stream, _| {
             take_samples(stream, &mut samples);

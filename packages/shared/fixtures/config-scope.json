@@ -26,6 +26,7 @@
       },
       "stt": {
         "microphoneId": "USB Mic",
+        "microphoneLabel": "USB Mic",
         "listenAppId": "firefox",
         "listenAppLabel": "Firefox",
         "providers": { "sherpaOnnx": { "baseUrl": "ws://pc:6006" } }
@@ -41,6 +42,7 @@
       "stt": {
         "provider": "sherpaOnnx",
         "microphoneId": "USB Mic",
+        "microphoneLabel": "USB Mic",
         "listenAppId": "firefox",
         "listenAppLabel": "Firefox",
         "providers": {

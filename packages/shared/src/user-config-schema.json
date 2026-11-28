@@ -1304,6 +1304,7 @@
         "isVoiceInputHoldEnabled": { "type": "boolean", "default": false },
         "isVoiceCommandsHoldEnabled": { "type": "boolean", "default": false },
         "microphoneId": { "type": "string", "x-scope": "device" },
+        "microphoneLabel": { "type": "string", "x-scope": "device" },
         "listenAppId": { "type": "string", "x-scope": "device" },
         "listenAppLabel": { "type": "string", "x-scope": "device" },
         "listenLanguage": { "type": "string", "maxLength": 35 },

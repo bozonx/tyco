@@ -45,6 +45,7 @@ const DEVICE_FIELD_NOTES: Record<
     'SettingsVoiceTab.vue',
     ':error="micTestError"\n        device-scoped',
   ],
+  'stt.microphoneLabel': null,
   'stt.listenAppId': null,
   'stt.listenAppLabel': null,
   'stt.isListenMicrophoneMixed': null,

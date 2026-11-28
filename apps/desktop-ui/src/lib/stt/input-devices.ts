@@ -11,6 +11,8 @@ export function listInputDevices(ipc: NetIpc): Promise<AudioInputDevice[]> {
 export interface MicrophoneSelectOptions {
   devices: readonly AudioInputDevice[]
   selectedId: string | undefined
+  /** What the user saw for `selectedId` when choosing it */
+  selectedLabel?: string
   systemDefaultLabel: string
   defaultTagLabel: string
   unavailableTagLabel: string
@@ -18,8 +20,8 @@ export interface MicrophoneSelectOptions {
 
 /**
  * Builds select options for the microphone dropdown: "System default" first,
- * then connected microphones, keeping a disconnected saved choice visible so
- * the setting is not silently lost.
+ * then connected microphones, keeping a disconnected saved choice visible, by
+ * the name it had, so the setting is not silently lost.
  */
 export function buildMicrophoneOptions(
   input: MicrophoneSelectOptions
@@ -39,7 +41,7 @@ export function buildMicrophoneOptions(
   if (selected && !input.devices.some((device) => device.id === selected)) {
     options.push({
       id: selected,
-      name: `${selected} (${input.unavailableTagLabel})`,
+      name: `${input.selectedLabel?.trim() || selected} (${input.unavailableTagLabel})`,
     })
   }
   return options

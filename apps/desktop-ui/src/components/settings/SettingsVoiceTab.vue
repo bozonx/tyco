@@ -240,6 +240,7 @@ const microphoneOptions = computed(() =>
   buildMicrophoneOptions({
     devices: inputDevices.value,
     selectedId: selectedMicrophoneId.value,
+    selectedLabel: userConfig.value.stt.microphoneLabel,
     systemDefaultLabel: t('settings.microphoneSystemDefault'),
     defaultTagLabel: t('settings.microphoneDefaultTag'),
     unavailableTagLabel: t('settings.microphoneUnavailableTag'),
@@ -304,11 +305,15 @@ async function toggleMicTest() {
 
 function setMicrophoneId(value: string | number | undefined) {
   const next = String(value ?? '').trim()
+  const label = inputDevices.value.find((device) => device.id === next)?.label
   if (next) {
     userConfig.value.stt.microphoneId = next
   } else {
     delete userConfig.value.stt.microphoneId
   }
+  // a disconnected choice that is kept keeps the name it was chosen with
+  if (label) userConfig.value.stt.microphoneLabel = label
+  else if (!next) delete userConfig.value.stt.microphoneLabel
   if (isTestingMic.value) {
     void startMicTest(next)
   }

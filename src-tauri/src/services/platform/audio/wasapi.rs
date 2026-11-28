@@ -399,8 +399,7 @@ pub(super) fn open_playback(
 }
 
 /// Starts recording the microphone with the endpoint id `microphone_id`, or
-/// the default one when it is `None`. The default is followed as it changes;
-/// a chosen microphone that is missing or removed falls back to it.
+/// the default one, followed as it changes, when it is `None`.
 pub(super) fn open_microphone(
     microphone_id: Option<&str>,
     stop_flag: &Arc<AtomicBool>,
@@ -463,14 +462,6 @@ impl Endpoint {
         !matches!(self, Self::DefaultOutput)
     }
 
-    /// What is recorded once this endpoint is gone.
-    fn fallback(&self) -> Self {
-        match self {
-            Self::DefaultOutput => Self::DefaultOutput,
-            Self::DefaultInput | Self::Input(_) => Self::DefaultInput,
-        }
-    }
-
     fn default_flow(&self) -> Option<EDataFlow> {
         match self {
             Self::DefaultOutput => Some(eRender),
@@ -521,7 +512,7 @@ fn input_device(id: &str) -> Result<IMMDevice, AppError> {
             .map_err(com_error)?;
         if device.GetState().map_err(com_error)? != DEVICE_STATE_ACTIVE {
             return Err(AppError::ServiceUnavailable(format!(
-                "The microphone {id} is not connected"
+                "The selected microphone is not connected: {id}"
             )));
         }
         Ok(device)
@@ -607,23 +598,17 @@ fn device_stream(device: &IMMDevice, is_input: bool) -> Result<WasapiStream, App
     }
 }
 
-/// Records `endpoint`. A default one is reopened when the default changes;
-/// one that disappears gives way to its fallback, the default.
+/// Records `endpoint`. A default one is reopened when the default changes
+/// or its device disappears. A chosen microphone is that one alone: missing,
+/// it does not start, and removed, it ends the capture instead of moving to
+/// another microphone, such as a Bluetooth headset the user chose against.
 fn run_device_capture(
-    mut endpoint: Endpoint,
+    endpoint: Endpoint,
     context: &StreamContext,
     quit: &AtomicBool,
     setup_tx: &mpsc::SyncSender<Result<(), AppError>>,
 ) {
-    let opened = open_endpoint(&endpoint).or_else(|error| {
-        let fallback = endpoint.fallback();
-        if fallback == endpoint {
-            return Err(error);
-        }
-        log::warn!("Configured microphone not available, using the default: {error}");
-        endpoint = fallback;
-        open_endpoint(&endpoint)
-    });
+    let opened = open_endpoint(&endpoint);
     let (mut id, mut stream) = match opened {
         Ok(opened) => opened,
         Err(error) => {
@@ -664,8 +649,8 @@ fn run_device_capture(
             converter.deliver(context, frames)
         }) {
             // An endpoint can disappear before the next default-device poll.
-            // Try the current default immediately before reporting a failure.
-            endpoint = endpoint.fallback();
+            // Try the current default, or the chosen microphone once more,
+            // immediately before reporting a failure.
             match open_endpoint(&endpoint) {
                 Ok((next_id, next)) => {
                     id = next_id;

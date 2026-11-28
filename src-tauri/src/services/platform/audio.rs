@@ -77,7 +77,9 @@ pub(crate) fn list_input_devices() -> Result<Vec<AudioInputDevice>, AppError> {
 }
 
 /// Opens the microphone `microphone_id`, or the system default one when it
-/// is `None` or gone.
+/// is `None`. A chosen microphone that is missing fails rather than being
+/// swapped for another; only Linux without PipeWire, which lists none, opens
+/// the default for a stale choice.
 fn open_microphone(
     microphone_id: Option<&str>,
     stop_flag: &Arc<AtomicBool>,
@@ -94,7 +96,10 @@ fn open_microphone(
     {
         wasapi::open_microphone(microphone_id, stop_flag).or_else(|error| {
             // CPAL opens the device in its own mix format, which an odd
-            // driver may need
+            // driver may need; a chosen microphone is never swapped for it
+            if microphone_id.is_some() {
+                return Err(error);
+            }
             log::warn!("WASAPI microphone failed, using the default through CPAL: {error}");
             microphone::open_microphone(None, stop_flag).map(boxed)
         })

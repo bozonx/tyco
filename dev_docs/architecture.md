@@ -288,10 +288,14 @@ endpoint, default-output or process loopback). The microphone list is what
 the system sound settings show: PipeWire source nodes (`Audio/Source`,
 `Audio/Source/Virtual`, `Audio/Duplex`) by `node.name` and description, or
 active WASAPI capture endpoints by endpoint id and friendly name; the saved
-`stt.microphoneId` is that id. The system default is followed as it changes,
-and a chosen microphone that is missing or removed falls back to it. CPAL
-records only the default microphone where the native path is missing (Linux
-without PipeWire, then no list is offered; a failed WASAPI microphone; macOS).
+`stt.microphoneId` is that id, `stt.microphoneLabel` its name for when it is
+disconnected. The system default is followed as it changes. A chosen
+microphone is that one alone: missing, the capture does not start, and
+removed, it ends with an error instead of moving to the default, which may be
+the Bluetooth headset the user chose against. CPAL records only the default
+microphone where the native path is missing (Linux without PipeWire, then no
+list is offered and a stale choice records the default; a failed WASAPI
+default microphone; macOS).
 `microphoneAndSystemMix` opens the microphone and the system sound together;
 `voice/microphone_mix.rs` brings each to a common loudness (a slow gated gain,
 `LoudnessProfile`: the microphone holds below -40 dBFS and gains at most

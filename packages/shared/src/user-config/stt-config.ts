@@ -49,10 +49,13 @@ export interface SttConfig {
    */
   isVoiceCommandsHoldEnabled: boolean
   /**
-   * The preferred microphone on this device (by CPAL device name); absent or
-   * empty uses the system default input device
+   * The preferred microphone on this device, by its system id (a PipeWire node
+   * name, a WASAPI endpoint id); absent or empty uses the system default input
+   * device
    */
   microphoneId?: string
+  /** What the user saw for `microphoneId` when choosing it */
+  microphoneLabel?: string
   /**
    * The application the listening hotkey records, by its `AudioAppId`; absent
    * or empty records the whole computer sound

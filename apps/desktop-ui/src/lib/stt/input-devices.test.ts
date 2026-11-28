@@ -38,6 +38,21 @@ describe('input-devices', () => {
     ])
   })
 
+  it('names a disconnected saved mic by the label it was chosen with', () => {
+    const options = buildMicrophoneOptions({
+      devices: [],
+      selectedId: '{0.0.1.00000000}.{4e3c6b1a}',
+      selectedLabel: 'Microphone (USB Audio)',
+      systemDefaultLabel: 'System default',
+      defaultTagLabel: 'default',
+      unavailableTagLabel: 'not connected',
+    })
+    expect(options.at(-1)).toEqual({
+      id: '{0.0.1.00000000}.{4e3c6b1a}',
+      name: 'Microphone (USB Audio) (not connected)',
+    })
+  })
+
   it('starts and stops microphone test capture and reacts to supersede/error', async () => {
     const fake = createFakeNetIpc({
       start_voice_capture: () => ({

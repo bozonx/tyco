@@ -28,9 +28,17 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const desktop = useDesktopStore()
 const devices = ref<AudioInputDevice[]>([])
+/** The saved microphone's name while the list is not loaded or lacks it */
+const savedLabel = computed(() =>
+  props.microphoneId &&
+  props.microphoneId === desktop.userConfig.stt.microphoneId
+    ? desktop.userConfig.stt.microphoneLabel
+    : undefined
+)
 const label = computed(
   () =>
     devices.value.find((device) => device.id === props.microphoneId)?.label ||
+    savedLabel.value ||
     props.microphoneId ||
     t('settings.microphoneSystemDefault')
 )
