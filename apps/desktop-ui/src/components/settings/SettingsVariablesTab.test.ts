@@ -77,7 +77,7 @@ describe('SettingsVariablesTab.vue', () => {
               props: ['open', 'message'],
               emits: ['confirm', 'cancel'],
               template:
-                '<div v-if="open" class="confirm-stub">{{ message }}<button class="confirm-yes" @click="$emit(\'confirm\')" /></div>',
+                '<div v-if="open" class="confirm-stub">{{ message }}<slot /><button class="confirm-yes" @click="$emit(\'confirm\')" /></div>',
             },
           },
         },
@@ -210,7 +210,7 @@ describe('SettingsVariablesTab.vue', () => {
     await nextTick()
     expect(wrapper.text()).toContain('variables.hintCycle')
     await wrapper
-      .find('[data-testid="variable-root"] .variable-card-header button')
+      .find('[data-testid="variable-root"] .variable-card-actions button')
       .trigger('click')
     expect(wrapper.find('.confirm-stub').text()).toContain('"count":1')
     expect(context.draft.value.variables).toHaveLength(2)
@@ -219,7 +219,7 @@ describe('SettingsVariablesTab.vue', () => {
   it('removes an empty variable immediately without confirmation', async () => {
     const { wrapper, context } = mountTab([{ id: 'v1', name: 'VAR' }])
     const removeBtn = wrapper.find(
-      '[data-testid="variable-v1"] .variable-card-header button'
+      '[data-testid="variable-v1"] .variable-card-actions button'
     )
     await removeBtn.trigger('click')
 
@@ -230,7 +230,7 @@ describe('SettingsVariablesTab.vue', () => {
   it('asks for confirmation before removing a variable when a field is set', async () => {
     const { wrapper, context } = mountTab([{ id: 'v1', name: 'CUSTOM_VAR' }])
     const removeBtn = wrapper.find(
-      '[data-testid="variable-v1"] .variable-card-header button'
+      '[data-testid="variable-v1"] .variable-card-actions button'
     )
     await removeBtn.trigger('click')
 
@@ -247,7 +247,7 @@ describe('SettingsVariablesTab.vue', () => {
       v1: 'https://example.com',
     })
     const removeBtn = wrapper.find(
-      '[data-testid="variable-v1"] .variable-card-header button'
+      '[data-testid="variable-v1"] .variable-card-actions button'
     )
     await removeBtn.trigger('click')
 
@@ -279,16 +279,95 @@ describe('SettingsVariablesTab.vue', () => {
     )
     expect(badge.text()).toBe('1')
     expect(badge.classes()).toContain('ui-badge--neutral')
-    expect(badge.attributes('title')).toBe('variables.usedBy {"count":1}')
-    expect(badge.attributes('aria-label')).toBe('variables.usedBy {"count":1}')
+    const usersLabel =
+      'variables.usedBy {"count":1}\nvariables.usersCommands {"names":"Ask"}'
+    expect(badge.attributes('title')).toBe(usersLabel)
+    expect(badge.attributes('aria-label')).toBe(usersLabel)
 
     await wrapper
-      .find('[data-testid="variable-v1"] .variable-card-header button')
+      .find('[data-testid="variable-v1"] .variable-card-actions button')
       .trigger('click')
     expect(context.draft.value.variables).toHaveLength(1)
     expect(wrapper.find('.confirm-stub').text()).toContain('"count":1')
+    expect(wrapper.get('[data-testid="variable-remove-users"]').text()).toBe(
+      'variables.usersCommands {"names":"Ask"}'
+    )
 
     await wrapper.find('.confirm-yes').trigger('click')
     expect(context.draft.value.variables).toHaveLength(0)
+  })
+
+  it('warns about a missing value only when something refers to the variable', async () => {
+    const { wrapper, context } = mountTab([{ id: 'v1', name: 'NOTES' }])
+    expect(wrapper.text()).not.toContain('variables.valueNotSet')
+    expect(wrapper.text()).not.toContain('variables.unsetUsedOnDevice')
+
+    context.draft.value.commands = normalizeUserConfig({
+      ...DEFAULT_USER_CONFIG,
+      commands: [
+        {
+          id: 'c1',
+          name: 'Ask',
+          operationId: 'core.aiTask',
+          operationConfig: { prompt: '{{var:NOTES}}' },
+        },
+      ],
+    }).commands
+    await nextTick()
+    expect(wrapper.text()).toContain('variables.valueNotSet')
+    expect(wrapper.text()).toContain('variables.unsetUsedOnDevice {"count":1}')
+  })
+
+  it('edits a name only after the pencil, and renames what refers to it', async () => {
+    const { wrapper, context } = mountTab(
+      [{ id: 'v1', name: 'NOTES' }],
+      normalizeUserConfig({
+        ...DEFAULT_USER_CONFIG,
+        commands: [
+          {
+            id: 'c1',
+            name: 'Ask',
+            operationId: 'core.aiTask',
+            operationConfig: { prompt: '{{var:NOTES}}' },
+          },
+        ],
+      }).commands
+    )
+    expect(
+      wrapper.find('[data-testid="variable-name-input-v1"]').exists()
+    ).toBe(false)
+    expect(wrapper.get('[data-testid="variable-name-v1"]').text()).toBe('NOTES')
+
+    await wrapper.get('[data-testid="variable-rename-v1"]').trigger('click')
+    const input = wrapper.get('[data-testid="variable-name-input-v1"]')
+    expect(wrapper.text()).toContain('variables.renameUpdates {"count":1}')
+
+    await input.setValue('DROPPED')
+    await input.trigger('keydown', { key: 'Escape' })
+    expect(context.draft.value.variables[0]!.name).toBe('NOTES')
+    expect(
+      wrapper.find('[data-testid="variable-name-input-v1"]').exists()
+    ).toBe(false)
+
+    await wrapper.get('[data-testid="variable-rename-v1"]').trigger('click')
+    const again = wrapper.get('[data-testid="variable-name-input-v1"]')
+    await again.setValue('NOTES_DIR')
+    await again.trigger('keydown', { key: 'Enter' })
+    expect(context.draft.value.variables[0]!.name).toBe('NOTES_DIR')
+    expect(context.draft.value.commands[0]!.operationConfig.prompt).toBe(
+      '{{var:NOTES_DIR}}'
+    )
+    expect(wrapper.get('[data-testid="variable-name-v1"]').text()).toBe(
+      'NOTES_DIR'
+    )
+  })
+
+  it('opens the name of a new variable for editing', async () => {
+    const { wrapper, context } = mountTab()
+    await createVariable(wrapper, 'variables.createPlain')
+    const id = context.draft.value.variables[0]!.id
+    expect(
+      wrapper.find(`[data-testid="variable-name-input-${id}"]`).exists()
+    ).toBe(true)
   })
 })

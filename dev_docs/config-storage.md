@@ -274,6 +274,12 @@ template, not the value: a reference to an undeclared variable is accepted and
 shown. Renaming a variable renames `{{var:…}}` in the fields that are filled and
 in provider base URLs.
 
+In the settings a name is edited only after its pencil (or on creation), with
+the count of references the rename rewrites; the usage badge and the removal
+confirmation name what refers to the variable. A missing value is flagged only
+for a variable something refers to (`unsetUsedVariables`): an unused variable
+without a value is no problem.
+
 Voice invocation is opt-in per command: `isVoiceEnabled` defaults to `false`.
 Whether a recognized command runs at once is a choice of the voice overlay, not
 of the command. `phrases` are literal strings, one synonym per entry.

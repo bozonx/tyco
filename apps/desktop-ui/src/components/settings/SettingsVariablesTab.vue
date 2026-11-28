@@ -92,7 +92,17 @@
           :confirm-text="t('variables.remove')"
           @confirm="confirmRemove"
           @cancel="pendingRemoval = undefined"
-        />
+        >
+          <ul
+            v-if="pendingRemoval?.usageCount"
+            class="variable-users-list"
+            data-testid="variable-remove-users"
+          >
+            <li v-for="line in pendingRemoval.userLines" :key="line">
+              {{ line }}
+            </li>
+          </ul>
+        </ConfirmModal>
 
         <InlineNotice
           v-if="unsetCount"
@@ -100,7 +110,7 @@
           kind="warning"
           appearance="surface"
           icon="mdi:alert-outline"
-          :message="t('variables.unsetOnDevice', { count: unsetCount })"
+          :message="t('variables.unsetUsedOnDevice', { count: unsetCount })"
         />
 
         <p v-if="!variables.length" class="variables-empty">
@@ -130,26 +140,56 @@
             <div class="variable-card-content">
               <div class="variable-card-header">
                 <div class="variable-card-header-main">
-                  <FieldInput
-                    :ref="(el) => setNameInputRef(variable.id, el)"
-                    :model-value="nameDrafts[variable.id] ?? variable.name"
-                    class="font-mono variable-name-input"
-                    :placeholder="t('variables.name')"
-                    :aria-label="t('variables.name')"
-                    :title="t('variables.nameHint')"
-                    size="sm"
-                    @update:model-value="
-                      setNameDraft(variable.id, String($event))
-                    "
-                    @blur="commitName(variable.id)"
-                    @keydown.enter="commitName(variable.id)"
-                  />
-                  <span
-                    v-if="nameErrors[variable.id]"
-                    class="variable-name-error"
-                  >
-                    {{ nameErrors[variable.id] }}
-                  </span>
+                  <template v-if="nameDrafts[variable.id] !== undefined">
+                    <FieldInput
+                      :ref="(el) => setNameInputRef(variable.id, el)"
+                      :model-value="nameDrafts[variable.id]"
+                      class="font-mono variable-name-input"
+                      :placeholder="t('variables.name')"
+                      :aria-label="t('variables.name')"
+                      :title="t('variables.nameHint')"
+                      size="sm"
+                      :data-testid="`variable-name-input-${variable.id}`"
+                      @update:model-value="
+                        setNameDraft(variable.id, String($event))
+                      "
+                      @blur="commitName(variable.id)"
+                      @keydown.enter.prevent="commitName(variable.id)"
+                      @keydown.esc.stop.prevent="cancelRename(variable.id)"
+                    />
+                    <span
+                      v-if="nameErrors[variable.id]"
+                      class="variable-name-error"
+                    >
+                      {{ nameErrors[variable.id] }}
+                    </span>
+                    <span
+                      v-else-if="usageByVariableId[variable.id]?.count"
+                      class="variable-name-note"
+                    >
+                      {{
+                        t('variables.renameUpdates', {
+                          count: usageByVariableId[variable.id]!.count,
+                        })
+                      }}
+                    </span>
+                  </template>
+                  <div v-else class="variable-name-row">
+                    <span
+                      class="font-mono variable-name"
+                      :data-testid="`variable-name-${variable.id}`"
+                      >{{ variable.name }}</span
+                    >
+                    <IconButton
+                      icon="mdi:pencil-outline"
+                      variant="ghost"
+                      size="xs"
+                      :label="t('variables.rename')"
+                      :title="t('variables.rename')"
+                      :data-testid="`variable-rename-${variable.id}`"
+                      @click="startRename(variable.id)"
+                    />
+                  </div>
                 </div>
                 <div class="variable-card-actions">
                   <Badge
@@ -182,7 +222,10 @@
                       t('variables.value')
                     }}</span>
                     <span
-                      v-if="!hasValue(variable)"
+                      v-if="
+                        !hasValue(variable) &&
+                        usageByVariableId[variable.id]?.count
+                      "
                       class="variable-value-warning"
                     >
                       {{ t('variables.valueNotSet') }}
@@ -289,15 +332,17 @@ import { useI18n } from '../../composables/use-i18n'
 import { useSettingsContext } from '../../composables/use-settings-context'
 import { useSortableList } from '../../composables/use-sortable-list'
 import useToast from '../../composables/use-toast'
+import { commandLabel } from '../../lib/commands/command-runtime'
 import { moveItem } from '../../lib/sortable/sortable-list'
-import { variableUsage } from '../../lib/variables/command-variables'
 import {
   addVariable,
   hasVariableValue,
   removeVariable,
   renameVariableIn,
   setVariableValue,
-  unsetVariables,
+  unsetUsedVariables,
+  variableUsageCount,
+  variableUsers,
 } from '../../lib/variables/variables-settings'
 import { useDesktopStore } from '../../stores/desktop'
 import { useIpcStore } from '../../stores/ipc'
@@ -341,7 +386,7 @@ const hasSecretValue = (id: string): boolean =>
 const hasValue = (variable: VariableConfig): boolean =>
   hasVariableValue(variable, draft.value, hasSecretValue)
 const unsetCount = computed(
-  () => unsetVariables(draft.value, hasSecretValue).length
+  () => unsetUsedVariables(draft.value, hasSecretValue).length
 )
 
 /** The secret values typed in, not saved yet */
@@ -419,15 +464,32 @@ async function handleCreateVariable(isSecret: boolean) {
   const result = addVariable(draft.value, name, '', isSecret)
   if (!result.ok) return
   newlyCreatedId.value = result.variable.id
+  await startRename(result.variable.id)
+}
+
+/**
+ * Names being typed, by variable id: a name is edited only after the pencil is
+ * pressed (or on creation), as a rename rewrites what refers to it. It is
+ * applied when the field is left or Enter is pressed; Escape drops it
+ */
+const nameDrafts = reactive<Record<string, string>>({})
+const nameErrors = reactive<Record<string, string>>({})
+
+async function startRename(id: string) {
+  const variable = draft.value.variables.find((item) => item.id === id)
+  if (!variable) return
+  nameDrafts[id] = variable.name
+  delete nameErrors[id]
   await nextTick()
-  const nameInput = nameInputRefs.get(result.variable.id)
+  const nameInput = nameInputRefs.get(id)
   nameInput?.focus?.()
   nameInput?.select?.()
 }
 
-/** Names being typed: a rename is applied when the field is left */
-const nameDrafts = reactive<Record<string, string>>({})
-const nameErrors = reactive<Record<string, string>>({})
+function cancelRename(id: string) {
+  delete nameDrafts[id]
+  delete nameErrors[id]
+}
 
 function setNameDraft(id: string, name: string) {
   nameDrafts[id] = name
@@ -453,16 +515,27 @@ function remove(id: string) {
   delete nameErrors[id]
 }
 
-/** The variable about to be removed while commands still use it */
-const pendingRemoval = ref<{ id: string; name: string; usageCount: number }>()
+/** The variable about to be removed, and what still refers to it */
+const pendingRemoval = ref<{
+  id: string
+  name: string
+  usageCount: number
+  userLines: string[]
+}>()
 
-function usageCountOf(name: string): number {
-  const usage = variableUsage(draft.value, name)
-  return (
-    usage.commandIds.length +
-    usage.providerIds.length +
-    usage.variableIds.length
-  )
+const usageCountOf = (name: string): number =>
+  variableUsageCount(draft.value, name)
+
+/** What refers to the variable `name`, a line per kind */
+function userLinesOf(name: string): string[] {
+  const users = variableUsers(draft.value, name, commandLabel)
+  const line = (key: string, names: readonly string[]) =>
+    names.length ? [t(key, { names: names.join(', ') })] : []
+  return [
+    ...line('variables.usersCommands', users.commandLabels),
+    ...line('variables.usersProviders', users.providerLabels),
+    ...line('variables.usersVariables', users.variableNames),
+  ]
 }
 
 function isVariableEmpty(id: string): boolean {
@@ -483,7 +556,12 @@ function requestRemove(id: string) {
   if (!variable) return
   const usageCount = usageCountOf(variable.name)
   if (!usageCount && isVariableEmpty(id)) return remove(id)
-  pendingRemoval.value = { id, name: variable.name, usageCount }
+  pendingRemoval.value = {
+    id,
+    name: variable.name,
+    usageCount,
+    userLines: usageCount ? userLinesOf(variable.name) : [],
+  }
 }
 
 function confirmRemove() {
@@ -550,7 +628,10 @@ const usageByVariableId = computed(() =>
     variables.value.map((variable) => {
       const count = usageCountOf(variable.name)
       const label = count
-        ? t('variables.usedBy', { count })
+        ? [
+            t('variables.usedBy', { count }),
+            ...userLinesOf(variable.name),
+          ].join('\n')
         : t('variables.unused')
       return [variable.id, { count, label }]
     })
@@ -765,6 +846,39 @@ const builtins = computed(() => [
 
 .variable-name-input {
   font-weight: 600;
+}
+
+.variable-name-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  min-width: 0;
+  min-height: var(--control-size-sm);
+}
+
+.variable-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  font-size: var(--text-small);
+  color: var(--color-base-content);
+}
+
+.variable-name-note {
+  color: var(--app-text-muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-normal);
+}
+
+.variable-users-list {
+  margin: 0;
+  padding-left: var(--space-md);
+  list-style: disc;
+  color: var(--app-text-muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-normal);
 }
 
 .variable-name-error {

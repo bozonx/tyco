@@ -22,6 +22,9 @@
         <h3 :id="titleId" class="confirm-modal-title">{{ title }}</h3>
       </div>
       <p :id="messageId" class="confirm-modal-message">{{ message }}</p>
+      <div v-if="$slots.default" class="confirm-modal-details">
+        <slot />
+      </div>
       <div class="confirm-modal-actions">
         <Button size="sm" variant="ghost" autofocus @click="onCancel">
           {{ cancelText || t('common.cancel') }}
@@ -95,6 +98,14 @@ function onCancel() {
   color: var(--app-text-muted);
   font-size: var(--text-body);
   line-height: 1.5;
+}
+
+.confirm-modal-message:has(+ .confirm-modal-details) {
+  margin-bottom: var(--space-sm);
+}
+
+.confirm-modal-details {
+  margin-bottom: var(--space-lg);
 }
 
 .confirm-modal-actions {

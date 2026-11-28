@@ -7,7 +7,8 @@ import {
   removeVariable,
   renameVariableIn,
   setVariableValue,
-  unsetVariables,
+  unsetUsedVariables,
+  variableUsers,
   variableReferenceIssues,
 } from './variables-settings'
 import {
@@ -174,11 +175,11 @@ describe('variables settings', () => {
     const draft = config()
     setVariableValue(draft, 'notes', '  ')
     expect(draft.variableValues).toEqual({})
-    expect(unsetVariables(draft).map((variable) => variable.name)).toEqual([
+    expect(unsetUsedVariables(draft).map((variable) => variable.name)).toEqual([
       'NOTES_DIR',
     ])
     setVariableValue(draft, 'notes', '/m')
-    expect(unsetVariables(draft)).toEqual([])
+    expect(unsetUsedVariables(draft)).toEqual([])
     removeVariable(draft, 'notes')
     expect(draft.variables).toEqual([])
     expect(draft.variableValues).toEqual({})
@@ -209,6 +210,23 @@ describe('variables settings', () => {
     ).toEqual(['OTHER'])
   })
 
+  it('names what refers to a variable', () => {
+    const draft = config()
+    addVariable(draft, 'CHILD', '{{var:NOTES_DIR}}/child')
+    expect(
+      variableUsers(draft, 'NOTES_DIR', (command) => command.id.toUpperCase())
+    ).toEqual({
+      commandLabels: ['SAVE', 'HOOK', 'ASK'],
+      providerLabels: ['openaiCompatible'],
+      variableNames: ['CHILD'],
+    })
+    expect(variableUsers(draft, 'CHILD', (command) => command.id)).toEqual({
+      commandLabels: [],
+      providerLabels: [],
+      variableNames: [],
+    })
+  })
+
   it('gives a provider the base URL of this device, or none', () => {
     const draft = config()
     const local = (variables: Record<string, string>) =>
@@ -228,10 +246,13 @@ describe('variables settings', () => {
       isSecret: true,
     })
     expect(draft.variableValues).toEqual({ notes: '/n' })
-    expect(unsetVariables(draft).map((variable) => variable.name)).toEqual([
+    // nothing refers to it yet, so lacking a value is no problem
+    expect(unsetUsedVariables(draft)).toEqual([])
+    addVariable(draft, 'CHILD', '{{var:TOKEN}}')
+    expect(unsetUsedVariables(draft).map((variable) => variable.name)).toEqual([
       'TOKEN',
     ])
-    expect(unsetVariables(draft, () => true)).toEqual([])
+    expect(unsetUsedVariables(draft, () => true)).toEqual([])
   })
 
   it('tells a secret variable where a field does not take it, or without a value', () => {

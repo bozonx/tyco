@@ -5,12 +5,14 @@ import {
   resolveVariables,
   renameVariableReferences,
   variableSecretRef,
+  type CommandConfig,
+  type LlmProvider,
   type UserConfig,
   type VariableConfig,
   type VariableNameIssue,
 } from '@tyco/shared'
 
-import { renameVariable } from './command-variables'
+import { renameVariable, variableUsage } from './command-variables'
 
 type VariablesConfig = Pick<
   UserConfig,
@@ -138,13 +140,64 @@ export const hasVariableValue = (
     ? hasSecretValue(variable.id)
     : Boolean(config.variableValues[variable.id]?.trim())
 
-/** The declared variables without a value on this device */
-export const unsetVariables = (
-  config: Pick<UserConfig, 'variables' | 'variableValues'>,
+/** The names of the commands, providers and variables that refer to `name` */
+export interface VariableUsers {
+  commandLabels: string[]
+  providerLabels: string[]
+  variableNames: string[]
+}
+
+/**
+ * Who refers to the variable `name`, as the user knows them; `commandLabel`
+ * names a command
+ */
+export function variableUsers(
+  config: VariablesConfig,
+  name: string,
+  commandLabel: (command: CommandConfig) => string
+): VariableUsers {
+  const usage = variableUsage(config, name)
+  const pick = <T extends { id: string }>(
+    items: readonly T[],
+    ids: readonly string[]
+  ): T[] => items.filter((item) => ids.includes(item.id))
+  return {
+    commandLabels: pick(config.commands, usage.commandIds).map(commandLabel),
+    providerLabels: pick(config.llm.providers, usage.providerIds).map(
+      (provider: LlmProvider) => provider.name?.trim() || provider.type
+    ),
+    variableNames: pick(config.variables, usage.variableIds).map(
+      (variable) => variable.name
+    ),
+  }
+}
+
+/** How many commands, providers and variables refer to the variable `name` */
+export function variableUsageCount(
+  config: VariablesConfig,
+  name: string
+): number {
+  const usage = variableUsage(config, name)
+  return (
+    usage.commandIds.length +
+    usage.providerIds.length +
+    usage.variableIds.length
+  )
+}
+
+/**
+ * The declared variables that something refers to and that have no value on
+ * this device: what refers to them does not run here. An unused variable
+ * without a value is no problem
+ */
+export const unsetUsedVariables = (
+  config: VariablesConfig,
   hasSecretValue: (variableId: string) => boolean = () => false
 ): VariableConfig[] =>
   config.variables.filter(
-    (variable) => !hasVariableValue(variable, config, hasSecretValue)
+    (variable) =>
+      !hasVariableValue(variable, config, hasSecretValue) &&
+      variableUsageCount(config, variable.name) > 0
   )
 
 /**
