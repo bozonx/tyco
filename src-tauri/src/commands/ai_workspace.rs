@@ -453,8 +453,10 @@ pub async fn search_ai_profile_memory(
 
 /// Appends a fact or thesis to a memory file.
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub async fn add_ai_profile_memory_fact(
     app: AppHandle,
+    window: tauri::WebviewWindow,
     context: crate::services::ai_tools::permissions::ToolCallContext,
     chat_id: Option<String>,
     file: String,
@@ -463,6 +465,7 @@ pub async fn add_ai_profile_memory_fact(
     description: Option<String>,
 ) -> Result<ProfileMemoryChange, AppError> {
     run_blocking(move || {
+        super::ai_web::ensure_run_context(&app, &window, &context)?;
         let profile_ref =
             crate::services::ai_tools::permissions::ensure_memory_write_context(&context)?;
         let (workspace_id, profile_id) = ai_workspace::split_ref(profile_ref);
@@ -487,8 +490,10 @@ pub async fn add_ai_profile_memory_fact(
 /// Replaces an outdated fact or thesis with a new one; with `forget` removes
 /// a fact the user asked to forget, leaving no trace of it.
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub async fn replace_ai_profile_memory(
     app: AppHandle,
+    window: tauri::WebviewWindow,
     context: crate::services::ai_tools::permissions::ToolCallContext,
     chat_id: Option<String>,
     file: String,
@@ -497,6 +502,7 @@ pub async fn replace_ai_profile_memory(
     forget: Option<bool>,
 ) -> Result<ProfileMemoryChange, AppError> {
     run_blocking(move || {
+        super::ai_web::ensure_run_context(&app, &window, &context)?;
         let profile_ref =
             crate::services::ai_tools::permissions::ensure_memory_write_context(&context)?;
         let (workspace_id, profile_id) = ai_workspace::split_ref(profile_ref);
@@ -520,12 +526,14 @@ pub async fn replace_ai_profile_memory(
 #[tauri::command]
 pub async fn rewrite_ai_profile_memory(
     app: AppHandle,
+    window: tauri::WebviewWindow,
     context: crate::services::ai_tools::permissions::ToolCallContext,
     chat_id: Option<String>,
     file: String,
     content: String,
 ) -> Result<ProfileMemoryChange, AppError> {
     run_blocking(move || {
+        super::ai_web::ensure_run_context(&app, &window, &context)?;
         let profile_ref =
             crate::services::ai_tools::permissions::ensure_memory_write_context(&context)?;
         let (workspace_id, profile_id) = ai_workspace::split_ref(profile_ref);

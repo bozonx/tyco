@@ -165,7 +165,7 @@
     "toolAllowAlwaysDelete": "常に削除を許可",
     "searchInChat": "チャット内を検索",
     "toolAllowSessionHttp": "このチャットで {origin} の読み取りを許可",
-    "toolAllowAlwaysHttp": "{origin} で {methods} を常に許可"
+    "toolSecretDestination": "{variables} の値は {origin} に送信されます"
   },
   "chatTools": {
     "files": {
@@ -226,52 +226,44 @@
     },
     "replyBlocks": { "toolLabel": "返答ブロック" },
     "http": {
-      "accessAllowed": "許可",
-      "accessAskEach": "毎回確認",
       "accessInternetHttp": "暗号化されていない HTTP のインターネット",
       "accessInternetHttps": "HTTPS のインターネット",
       "accessLocalNetwork": "ローカルネットワーク",
       "accessLoopback": "このコンピューター",
-      "accessOff": "オフ",
-      "accessRegular": "通常の承認",
-      "addRule": "ルールを追加",
       "body": "本文（{bytes} バイト）",
       "classBlocked": "ブロックされたアドレス",
       "classLoopback": "このコンピューター",
       "classPrivate": "ローカルネットワーク",
       "classPublic": "インターネット",
-      "commandSettingsHint": "コマンドは確認なしで実行されます。HTTPS でインターネットを読み取れます。書き込みメソッド、暗号化されていない HTTP、ローカルネットワーク、このコンピューターにはルールが必要です。",
+      "commandSettingsHint": "コマンドは確認なしで実行され、下で許可した宛先にだけ届きます。既定では HTTPS のインターネットです。",
       "group": "HTTP リクエスト",
       "groupHint": "HTTP API を呼び出します。サービスのデータを読み取り、リモートで作成や変更を行います。",
       "groupNotes": "各呼び出しは送信前に再度チェックされます。シークレット変数は TyCo が入れ、アシスタントには表示されません。",
       "headers": "ヘッダー",
       "httpLocalDeviceHint": "ローカルネットワークとこのコンピューターはこのデバイスでのみ設定します。他の場所では同じアドレスが別のマシンを指します。",
-      "methods": "メソッド",
       "missingVariable": "削除された変数",
-      "noRules": "ルールはありません。",
       "noSecretVariables": "付与するには「変数」でシークレット変数を追加してください。",
       "noticeLocalNetwork": "リクエストはローカルネットワーク上のデバイスに送られます。",
       "noticeLoopback": "リクエストはこのコンピューター上のサービスに送られます。",
       "noticePlainHttp": "リクエストは暗号化されません。",
       "noValueHere": "このデバイスに値がありません",
-      "origin": "オリジン",
       "profileSettingsHint": "このプロファイルのチャットでアシスタントの HTTP リクエストが到達できる範囲です。",
       "remove": "削除",
       "requestLabel": "HTTP リクエスト",
-      "rules": "確認なしで許可",
-      "rulesCommandHint": "正確なオリジン（スキーム、ホスト、ポート）で許可されたメソッド。例: https://api.example.com への POST。",
-      "rulesProfileHint": "チャットの「常に許可」で保存されます。再び確認するにはルールを削除してください。",
       "unencrypted": "暗号化なし",
-      "warnNoRule": "{destination} はオンですが、そこへの呼び出しを許可するルールがまだありません。",
-      "warnAccessOff": "{origin} へのアクセスはオフです。そのルールやシークレット変数は効きません。",
+      "warnAccessOff": "{origin} へのアクセスはオフです。その秘密変数は送信されません。",
       "secretVariables": "シークレット変数",
-      "secretVariablesHint": "アシスタントはチェックした変数を {example} としてリクエストヘッダーに入れられます。TyCo は値を「変数」で変数に設定したサイトにだけ送ります。アシスタントに見えるのは名前だけです。",
-      "noSite": "サイト未設定",
       "editVariable": "変数を編集",
       "unencryptedSecret": "シークレットを暗号化せずに送信",
-      "noticeUnencryptedSecret": "シークレット変数は暗号化されずに送信されます。",
       "secretVariableSent": "値は TyCo が入れます。アシスタントには見えません",
-      "warnPlainSecret": "{name} は {origin}（インターネットへの暗号化なしの HTTP）用です。そこへは送信されません。"
+      "warnPlainSecret": "{name} は {origin}（インターネットへの暗号化なしの HTTP）用です。そこへは送信されません。",
+      "secretVariablesProfileHint": "アシスタントはチェックした変数を {example} としてリクエストヘッダーに入れられ、名前だけが見えます。変数を含むリクエストは毎回確認し、値の送信先を表示し、HTTPS でのみ送信されます。",
+      "secretVariablesCommandHint": "アシスタントはチェックした変数を {example} としてリクエストヘッダーに入れられ、名前だけが見えます。コマンドでは誰にも確認できないため、TyCo は値を指定したアドレスにだけ送信します。",
+      "secretOrigin": "値の送信先アドレス",
+      "secretOriginMissing": "値の送信先アドレスを入力してください（例: https://api.example.com）。",
+      "secretOriginInvalid": "https://api.example.com のような、パスのないアドレスを入力してください。",
+      "accessAskHint": "オン。リクエストごとに先に確認します",
+      "accessAllowHint": "オン。リクエストは確認なしで実行されます"
     }
   },
   "commandRun": {
@@ -1771,9 +1763,6 @@
     "hintSecretNotAllowed": "{name} はシークレット変数のため、ここでは使用できません",
     "createPlain": "通常の変数",
     "createSecret": "シークレット変数",
-    "aiHttpOrigin": "AI リクエスト用のサイト",
-    "aiHttpOriginHint": "アシスタントの HTTP リクエストがこの値を送れる唯一のアドレス（スキーム、ホスト、ポート）。ヘッダーでのみ、変数を許可したプロファイルと AI コマンドからのみ送られます。空にすると AI リクエストは送信しません。",
-    "aiHttpOriginInvalid": "https://api.example.com のような、パスのないアドレスを入力してください。",
     "secretWhereAi": "アシスタントの HTTP リクエスト：ヘッダーで、下で設定したサイトにのみ"
   },
   "favorites": {
@@ -1989,9 +1978,7 @@
     "sensitiveFilesAllow": "他のファイルと同様に許可",
     "sensitiveFilesDeny": "開かない",
     "sensitiveFilesPatterns": "名前",
-    "sensitiveFilesPatternsInfo": "1 行に 1 つの名前。* は任意の文字列、? は 1 文字を表し、大文字と小文字は区別しません。フォルダー名はその中身すべてに適用されます。名前の前の ! は例外を表します（例: !.env.example）。",
-    "byRules": "ルールに従う",
-    "byRulesHint": "オン。各呼び出しはツールのネットワークアクセスとルールに従います"
+    "sensitiveFilesPatternsInfo": "1 行に 1 つの名前。* は任意の文字列、? は 1 文字を表し、大文字と小文字は区別しません。フォルダー名はその中身すべてに適用されます。名前の前の ! は例外を表します（例: !.env.example）。"
   },
   "userDataSetup": {
     "title": "データフォルダーの設定",

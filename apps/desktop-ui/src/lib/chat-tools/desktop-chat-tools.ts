@@ -9,6 +9,7 @@ import {
   type AiWebToolRequest,
   type CommandConfig,
   type HttpPreparedInfo,
+  type HttpCommandSettings,
   type HttpSettings,
   type HttpToolOutput,
   type HttpToolRequest,
@@ -39,7 +40,7 @@ import {
 } from './debug-chat-tools'
 import { readDocumentText } from './file-document-text'
 import { createFileToolProvider, type FileToolScope } from './file-tools'
-import { deviceHttpSettings, mergedHttpSettings } from './http-access'
+import { deviceHttpAccess, mergedHttpAccess } from './http-access'
 import { createHttpToolProvider } from './http-tools'
 import { createMemoryToolProvider } from './memory-tools'
 import {
@@ -227,33 +228,45 @@ export function createDesktopHttpToolProvider(
     settingsOf: (context) => {
       const config = deps.getUserConfig()
       const scope = context.scope
-      if (scope.kind === 'profile' || scope.kind === 'profileCommand')
-        return mergedHttpSettings(
-          deps.getProfileHttp?.(scope.profileId),
-          deviceHttpSettings(config?.tools, 'profiles', scope.profileId)
+      const secretName = (variableId: string) => {
+        const variable = config?.variables.find(
+          (item) => item.id === variableId
         )
+        return variable?.isSecret ? variable.name : undefined
+      }
+      if (scope.kind === 'profile' || scope.kind === 'profileCommand') {
+        const shared = deps.getProfileHttp?.(scope.profileId)
+        return {
+          access: mergedHttpAccess(
+            shared?.access,
+            deviceHttpAccess(config?.tools, 'profiles', scope.profileId)
+          ),
+          variables: (shared?.secretVariableIds ?? []).flatMap((id) => {
+            const name = secretName(id)
+            return name ? [{ name }] : []
+          }),
+        }
+      }
       if (scope.kind === 'aiCommand') {
         const command = config?.commands.find(
           (item) => item.id === scope.commandId
         )
         const shared =
           command?.operationId === 'core.aiTask'
-            ? (command.operationConfig as { http?: HttpSettings }).http
+            ? (command.operationConfig as { http?: HttpCommandSettings }).http
             : undefined
-        return mergedHttpSettings(
-          shared,
-          deviceHttpSettings(config?.tools, 'commands', scope.commandId)
-        )
+        return {
+          access: mergedHttpAccess(
+            shared?.access,
+            deviceHttpAccess(config?.tools, 'commands', scope.commandId)
+          ),
+          variables: (shared?.secretVariables ?? []).flatMap((grant) => {
+            const name = secretName(grant.variableId)
+            return name ? [{ name, origin: grant.origin }] : []
+          }),
+        }
       }
       return undefined
-    },
-    secretVariableOf: (variableId) => {
-      const variable = deps
-        .getUserConfig()
-        ?.variables.find((item) => item.id === variableId)
-      return variable?.isSecret
-        ? { name: variable.name, aiHttpOrigin: variable.aiHttpOrigin }
-        : undefined
     },
   })
 }

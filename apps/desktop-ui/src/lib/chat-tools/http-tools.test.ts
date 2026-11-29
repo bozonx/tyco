@@ -1,4 +1,4 @@
-import type { HttpSettings, HttpToolOutput } from '@tyco/shared'
+import type { HttpToolOutput, ToolCallContext } from '@tyco/shared'
 import { describe, expect, it, vi } from 'vitest'
 
 import { createChatToolPolicy } from './chat-tool-policy'
@@ -6,9 +6,9 @@ import {
   createChatToolRegistry,
   type ChatToolContext,
 } from './chat-tool-registry'
-import { emptyHttpSettings } from './http-access'
 import {
   changedClassOf,
+  type HttpToolSettings,
   createHttpToolProvider,
   formatHttpOutput,
   httpApprovalScope,
@@ -35,9 +35,16 @@ const profileScope: ToolScope = {
   catalog: undefined,
 }
 
+const callContextOf = (scope: ToolScope): ToolCallContext =>
+  scope.kind === 'profile'
+    ? { kind: 'profile', profileId: 'p1' }
+    : scope.kind === 'profileCommand'
+      ? { kind: 'profileCommand', profileId: 'p1', commandId: 'c' }
+      : { kind: 'aiCommand', commandId: 'c' }
+
 function setup(
-  settings: HttpSettings = emptyHttpSettings(),
-  scope = profileScope
+  settings: HttpToolSettings = { access: {}, variables: [] },
+  scope: ToolScope = profileScope
 ) {
   const deps = {
     prepare: vi.fn(async () => ({
@@ -53,22 +60,13 @@ function setup(
     })),
     run: vi.fn(async () => OUTPUT),
     settingsOf: () => settings,
-    secretVariableOf: (id: string) =>
-      id === 'tok'
-        ? { name: 'TOKEN', aiHttpOrigin: 'https://api.example.com' }
-        : id === 'nosite'
-          ? { name: 'NO_SITE' }
-          : undefined,
   }
   const policy = createChatToolPolicy({ canAsk: true })
   const context: ChatToolContext = {
     profileId: 'p1',
     modelId: 'm',
     scope,
-    callContext:
-      scope.kind === 'profile'
-        ? { kind: 'profile', profileId: 'p1' }
-        : { kind: 'aiCommand', commandId: 'c' },
+    callContext: callContextOf(scope),
   }
   const registry = createChatToolRegistry({
     providers: () => [createHttpToolProvider(deps)],
@@ -112,76 +110,69 @@ describe('http-tools', () => {
     )
   })
 
-  it('offers only "allow once" for a call that asks every time', async () => {
-    const { tools } = setup()
-    const set = (await tools)!
-    const input = { method: 'GET', url: 'http://localhost:3000/' }
+  it('offers only "allow once" for a call with a secret variable, whatever the row', async () => {
+    const set = (await setup({
+      access: { internetHttps: 'allow' },
+      variables: [{ name: 'TOKEN' }],
+    }).tools)!
+    const input = {
+      method: 'GET',
+      url: 'https://api.example.com/me',
+      headers: { Authorization: 'Bearer {{var:TOKEN}}' },
+    }
     expect(approve(set)(call(input) as never)).toBe('user-approval')
     const info = set.approvalInfo('http_request', input)
     expect(info.canAllowSession).toBe(false)
     expect(info.canAllowBatch).toBe(false)
     expect(info.alwaysAllow).toBeUndefined()
+    // never unencrypted
+    const plain = { ...input, url: 'http://api.example.com/me' }
+    expect(approve(set)(call(plain, 'c2') as never)).toBe('denied')
+    // the model is told the name only
+    const description = set.definitions.get('http_request')!.description
+    expect(description).toContain('TOKEN')
+    expect(description).toContain('allows every call that sends one')
   })
 
-  it('offers no chat-wide or batch answer for a write method', async () => {
+  it('asks where the row asks, never offering "always allow"', async () => {
     const set = (await setup().tools)!
     const input = { method: 'POST', url: 'https://api.example.com/items' }
     expect(approve(set)(call(input) as never)).toBe('user-approval')
     const info = set.approvalInfo('http_request', input)
     expect(info.canAllowSession).toBe(false)
     expect(info.canAllowBatch).toBe(false)
-    expect(info.alwaysAllow).toEqual([
-      {
-        kind: 'httpRule',
-        origin: 'https://api.example.com',
-        methods: ['POST'],
-        addressClass: 'public',
-      },
-    ])
+    expect(info.alwaysAllow).toBeUndefined()
     const read = set.approvalInfo('http_request', {
       method: 'GET',
       url: 'https://api.example.com/items',
     })
     expect(read.canAllowSession).toBeUndefined()
-    expect(read.alwaysAllow?.[0]).toMatchObject({ methods: ['GET', 'HEAD'] })
+    expect(read.alwaysAllow).toBeUndefined()
   })
 
-  it('runs a call a saved rule allows, and gives leak consent for its origin', async () => {
-    const settings: HttpSettings = {
-      ...emptyHttpSettings(),
-      rules: [
-        {
-          origin: 'https://api.example.com',
-          methods: ['POST'],
-          addressClass: 'public',
-        },
-      ],
-    }
-    const { tools, policy } = setup(settings)
+  it('runs what its row allows, refuses what it turns off and asks about a leak', async () => {
+    const { tools, policy } = setup({
+      access: { internetHttps: 'allow', internetHttp: 'off' },
+      variables: [],
+    })
     const set = (await tools)!
-    policy.notePersonalData()
     const post = { method: 'POST', url: 'https://api.example.com/items' }
     expect(approve(set)(call(post) as never)).toBe('approved')
-    // another origin asks about the leak
-    const other = { method: 'GET', url: 'https://other.example.com/' }
-    expect(approve(set)(call(other, 'c2') as never)).toBe('user-approval')
-    expect(set.approvalInfo('http_request', other).coveredLeakTarget).toBe(
-      'origin:https://other.example.com'
+    const plain = { method: 'GET', url: 'http://api.example.com/' }
+    expect(approve(set)(call(plain, 'c2') as never)).toBe('denied')
+    // once the chat holds personal data, any new origin asks
+    policy.notePersonalData()
+    expect(approve(set)(call(post, 'c3') as never)).toBe('user-approval')
+    expect(set.approvalInfo('http_request', post).leakTarget).toBe(
+      'origin:https://api.example.com'
     )
   })
 
   it('asks after untrusted content of another origin only', async () => {
-    const settings: HttpSettings = {
-      ...emptyHttpSettings(),
-      rules: [
-        {
-          origin: 'https://api.example.com',
-          methods: ['GET', 'POST'],
-          addressClass: 'public',
-        },
-      ],
-    }
-    const { tools, policy } = setup(settings)
+    const { tools, policy } = setup({
+      access: { internetHttps: 'allow' },
+      variables: [],
+    })
     const set = (await tools)!
     const post = { method: 'POST', url: 'https://api.example.com/items' }
     policy.noteUntrustedContent('origin:https://api.example.com')
@@ -193,25 +184,48 @@ describe('http-tools', () => {
     expect(approve(set)(call(get, 'c3') as never)).toBe('approved')
   })
 
-  it('never asks in an AI command and tells only the granted variables with a site', async () => {
-    const settings: HttpSettings = {
-      ...emptyHttpSettings(),
-      secretVariableIds: ['tok', 'nosite', 'gone'],
-    }
-    const set = (await setup(settings, {
-      kind: 'aiCommand',
-      commandId: 'c',
-      tools: [{ sourceKind: 'core', sourceId: 'http' }],
-      catalog: undefined,
-    }).tools)!
+  it('never asks in an AI command and tells the variables with their origins', async () => {
+    const set = (await setup(
+      {
+        access: {},
+        variables: [{ name: 'TOKEN', origin: 'https://api.example.com' }],
+      },
+      {
+        kind: 'aiCommand',
+        commandId: 'c',
+        tools: [{ sourceKind: 'core', sourceId: 'http' }],
+        catalog: undefined,
+      }
+    ).tools)!
     const definition = set.definitions.get('http_request')!
     expect(definition.description).toContain(
       'TOKEN for https://api.example.com'
     )
-    expect(definition.description).not.toContain('NO_SITE')
+    // Rust refuses what the command does not allow, with its reason
     expect(
       approve(set)(
         call({ method: 'DELETE', url: 'http://localhost/' }) as never
+      )
+    ).toBe('approved')
+  })
+
+  it('gives a profile command none of the profile secrets', async () => {
+    const set = (await setup(
+      { access: { internetHttps: 'allow' }, variables: [{ name: 'TOKEN' }] },
+      {
+        kind: 'profileCommand',
+        profileId: 'p1',
+        commandId: 'c',
+        settings: undefined,
+        catalog: undefined,
+        extraTools: [],
+      }
+    ).tools)!
+    const definition = set.definitions.get('http_request')!
+    expect(definition.description).toContain('No secret variables')
+    expect(
+      approve(set)(
+        call({ method: 'GET', url: 'https://api.example.com/' }) as never
       )
     ).toBe('approved')
   })
@@ -314,13 +328,13 @@ describe('http-tools before an answer', () => {
     expect(deps.run).not.toHaveBeenCalled()
   })
 
-  it('switches only on and off in the profile; the rules decide', async () => {
+  it('is only switched on and off by its policy; the rows decide', async () => {
     const set = (await setup().tools)!
+    expect(set.definitions.get('http_request')!.defaultPolicy).toBe('allow')
     const info = set.approvalInfo('http_request', {
       method: 'GET',
       url: 'https://api.example.com/',
     })
-    // "always" writes a rule, never the tool's own policy
-    expect(info.alwaysAllow?.map((target) => target.kind)).toEqual(['httpRule'])
+    expect(info.alwaysAllow).toBeUndefined()
   })
 })

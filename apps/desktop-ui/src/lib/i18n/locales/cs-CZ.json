@@ -165,7 +165,7 @@
     "toolAllowAlwaysDelete": "Vždy povolit mazání",
     "searchInChat": "Hledat v chatu",
     "toolAllowSessionHttp": "Povolit čtení {origin} v tomto chatu",
-    "toolAllowAlwaysHttp": "Vždy povolit {methods} na {origin}"
+    "toolSecretDestination": "Hodnota {variables} bude odeslána na {origin}"
   },
   "chatTools": {
     "files": {
@@ -226,52 +226,44 @@
     },
     "replyBlocks": { "toolLabel": "Varianty odpovědí" },
     "http": {
-      "accessAllowed": "Povoleno",
-      "accessAskEach": "Ptát se pokaždé",
       "accessInternetHttp": "Internet přes nešifrované HTTP",
       "accessInternetHttps": "Internet přes HTTPS",
       "accessLocalNetwork": "Místní síť",
       "accessLoopback": "Tento počítač",
-      "accessOff": "Vypnuto",
-      "accessRegular": "Běžná schválení",
-      "addRule": "Přidat pravidlo",
       "body": "Tělo ({bytes} B)",
       "classBlocked": "Blokovaná adresa",
       "classLoopback": "Tento počítač",
       "classPrivate": "Místní síť",
       "classPublic": "Internet",
-      "commandSettingsHint": "Příkaz běží bez dotazů: čte internet přes HTTPS; zapisovací metody, nešifrované HTTP, místní síť a tento počítač potřebují pravidlo.",
+      "commandSettingsHint": "Příkaz běží bez dotazů: dosáhne jen na to, co je povoleno níže. Výchozí je internet přes HTTPS.",
       "group": "Požadavky HTTP",
       "groupHint": "Volání HTTP API: čtení dat ze služby, vytváření nebo změna něčeho na dálku.",
       "groupNotes": "Každé volání se před odesláním znovu kontroluje. Tajné proměnné vkládá TyCo a asistentovi je nikdy neukáže.",
       "headers": "Hlavičky",
       "httpLocalDeviceHint": "Místní síť a tento počítač se nastavují jen v tomto zařízení: jinde jejich adresy znamenají jiné stroje.",
-      "methods": "Metody",
       "missingVariable": "Smazaná proměnná",
-      "noRules": "Žádná pravidla.",
       "noSecretVariables": "Pro udělení přidejte tajnou proměnnou v Proměnných.",
       "noticeLocalNetwork": "Požadavek jde na zařízení v místní síti.",
       "noticeLoopback": "Požadavek jde na službu v tomto počítači.",
       "noticePlainHttp": "Požadavek není šifrovaný.",
       "noValueHere": "V tomto zařízení není hodnota",
-      "origin": "Původ",
       "profileSettingsHint": "Kam smějí HTTP požadavky asistenta dosáhnout v chatech tohoto profilu.",
       "remove": "Odebrat",
       "requestLabel": "Požadavek HTTP",
-      "rules": "Povoleno bez ptaní",
-      "rulesCommandHint": "Metody povolené pro přesný původ (schéma, hostitel a port), např. POST na https://api.example.com.",
-      "rulesProfileHint": "Ukládají se volbou „Vždy povolit“ v chatu. Odeberte pravidlo, aby se znovu ptalo.",
       "unencrypted": "Nešifrováno",
-      "warnNoRule": "{destination}: přístup je zapnutý, ale žádné pravidlo tam zatím volání nepovoluje.",
-      "warnAccessOff": "Přístup k {origin} je vypnutý: jeho pravidlo ani tajná proměnná neplatí.",
+      "warnAccessOff": "Přístup k {origin} je vypnutý: jeho tajná proměnná se neodesílá.",
       "secretVariables": "Tajné proměnné",
-      "secretVariablesHint": "Asistent může zaškrtnutou proměnnou vložit do hlavičky požadavku jako {example}. TyCo odešle hodnotu jen na web nastavený u proměnné v Proměnných; asistent vidí jen název.",
-      "noSite": "Web není nastaven",
       "editVariable": "Upravit proměnnou",
       "unencryptedSecret": "Tajemství bez šifrování",
-      "noticeUnencryptedSecret": "Tajná proměnná se odesílá bez šifrování.",
       "secretVariableSent": "Hodnotu vloží TyCo; asistent ji nevidí",
-      "warnPlainSecret": "{name} je pro {origin}, nešifrované HTTP do internetu: tam se nikdy neodešle."
+      "warnPlainSecret": "{name} je pro {origin}, nešifrované HTTP do internetu: tam se nikdy neodešle.",
+      "secretVariablesProfileHint": "Asistent může vložit zaškrtnutou proměnnou do hlavičky požadavku jako {example} a vidí jen její název. Každý požadavek s proměnnou se vás zeptá, ukáže, kam hodnota půjde, a odešle se jen přes HTTPS.",
+      "secretVariablesCommandHint": "Asistent může vložit zaškrtnutou proměnnou do hlavičky požadavku jako {example} a vidí jen její název. V příkazu se nikdo neptá, proto TyCo odešle hodnotu jen na adresu pro ni zadanou.",
+      "secretOrigin": "Adresa, kam se hodnota odesílá",
+      "secretOriginMissing": "Zadejte adresu, kam se hodnota odesílá, např. https://api.example.com.",
+      "secretOriginInvalid": "Zadejte adresu jako https://api.example.com, bez cesty.",
+      "accessAskHint": "Zapnuto; každý požadavek se nejdřív zeptá",
+      "accessAllowHint": "Zapnuto; požadavky běží bez dotazů"
     }
   },
   "commandRun": {
@@ -1775,9 +1767,6 @@
     "hintSecretNotAllowed": "{name} je tajná proměnná a zde ji nelze použít",
     "createPlain": "Běžná proměnná",
     "createSecret": "Tajná proměnná",
-    "aiHttpOrigin": "Web pro požadavky AI",
-    "aiHttpOriginHint": "Jediná adresa (schéma, hostitel a port), kam mohou HTTP požadavky asistenta tuto hodnotu odeslat — v hlavičce a jen z profilů a AI příkazů, které proměnnou udělují. Nechte prázdné, aby ji žádný požadavek AI neodesílal.",
-    "aiHttpOriginInvalid": "Zadejte adresu jako https://api.example.com, bez cesty.",
     "secretWhereAi": "HTTP požadavky asistenta: v hlavičce, jen na web nastavený níže"
   },
   "favorites": {
@@ -1993,9 +1982,7 @@
     "sensitiveFilesAllow": "Povolit jako ostatní soubory",
     "sensitiveFilesDeny": "Nikdy neotevírat",
     "sensitiveFilesPatterns": "Názvy",
-    "sensitiveFilesPatternsInfo": "Jeden název na řádek. * znamená libovolné znaky, ? jeden znak; na velikosti písmen nezáleží. Název složky zahrnuje vše v ní. ! před názvem tvoří výjimku, např. !.env.example.",
-    "byRules": "Podle pravidel",
-    "byRulesHint": "Zapnuto; každé volání se řídí přístupem k síti a pravidly nástroje"
+    "sensitiveFilesPatternsInfo": "Jeden název na řádek. * znamená libovolné znaky, ? jeden znak; na velikosti písmen nezáleží. Název složky zahrnuje vše v ní. ! před názvem tvoří výjimku, např. !.env.example."
   },
   "userDataSetup": {
     "title": "Nastavení složky dat",

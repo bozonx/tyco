@@ -16,6 +16,9 @@
           }}
         </span>
       </span>
+      <span v-if="secretDestination" class="tool-approval-secret" role="note">
+        {{ secretDestination }}
+      </span>
       <span v-if="request?.noticeKey" class="tool-approval-hint">
         {{ t(request.noticeKey) }}
       </span>
@@ -144,6 +147,19 @@ const httpOrigin = computed(() => {
   return preview?.kind === 'http-request' ? preview.request.origin : undefined
 })
 
+/** Where the values of the secret variables of a request go, said plainly */
+const secretDestination = computed(() => {
+  const preview = props.request?.preview
+  if (preview?.kind !== 'http-request') return undefined
+  const { secretVariables, origin } = preview.request
+  return secretVariables.length
+    ? t('chat.toolSecretDestination', {
+        variables: secretVariables.join(', '),
+        origin,
+      })
+    : undefined
+})
+
 const sessionText = computed(() =>
   httpOrigin.value
     ? t('chat.toolAllowSessionHttp', { origin: httpOrigin.value })
@@ -152,14 +168,6 @@ const sessionText = computed(() =>
 
 /** Raising deleting in a project, with writing where it asks, is said so */
 const alwaysText = computed(() => {
-  const rule = props.request?.alwaysAllow?.find(
-    (target) => target.kind === 'httpRule'
-  )
-  if (rule?.kind === 'httpRule')
-    return t('chat.toolAllowAlwaysHttp', {
-      methods: rule.methods.join(', '),
-      origin: rule.origin,
-    })
   const project = props.request?.alwaysAllow?.find(
     (target) => target.kind === 'project'
   )
@@ -198,6 +206,12 @@ const alwaysText = computed(() => {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-xs);
+}
+.tool-approval-secret {
+  font-size: var(--text-caption);
+  font-weight: 600;
+  color: var(--color-warning, var(--app-text));
+  overflow-wrap: anywhere;
 }
 .tool-approval-hint {
   font-size: var(--text-caption);

@@ -1,12 +1,11 @@
-import type { AiProfile, ToolCatalogSettings } from '@tyco/shared'
+import type { AiProfile } from '@tyco/shared'
 
 import type { ChatToolAlwaysAllowTarget } from '../chat-tools/chat-tool-registry'
-import { isDeviceLocalRule, withHttpRule } from '../chat-tools/http-access'
 import { withToolState } from '../chat-tools/tool-catalog'
 
 /** What "always allow" may change in a profile */
 export type AlwaysAllowProfilePatch = Partial<
-  Pick<AiProfile, 'tools' | 'projectPermissions' | 'http'>
+  Pick<AiProfile, 'tools' | 'projectPermissions'>
 >
 import {
   effectiveProjectPermission,
@@ -21,21 +20,9 @@ import {
  * e.g. a project the profile is no longer connected to
  */
 export function alwaysAllowedProfilePatch(
-  profile: Pick<AiProfile, 'tools' | 'projectPermissions' | 'http'>,
+  profile: Pick<AiProfile, 'tools' | 'projectPermissions'>,
   target: ChatToolAlwaysAllowTarget
 ): AlwaysAllowProfilePatch | undefined {
-  if (target.kind === 'httpRule') {
-    // a rule of this computer or the local network stays on the device
-    if (isDeviceLocalRule({ ...target, methods: [...target.methods] }))
-      return undefined
-    return {
-      http: withHttpRule(profile.http, {
-        origin: target.origin,
-        methods: [...target.methods],
-        addressClass: target.addressClass,
-      }),
-    }
-  }
   if (target.kind === 'tool')
     return {
       tools: withToolState(
@@ -67,7 +54,7 @@ export function alwaysAllowedProfilePatch(
  * once; undefined when none of them changes anything
  */
 export function alwaysAllowedProfilePatchOf(
-  profile: Pick<AiProfile, 'tools' | 'projectPermissions' | 'http'>,
+  profile: Pick<AiProfile, 'tools' | 'projectPermissions'>,
   targets: readonly ChatToolAlwaysAllowTarget[]
 ): AlwaysAllowProfilePatch | undefined {
   let current = profile
@@ -79,41 +66,4 @@ export function alwaysAllowedProfilePatchOf(
     current = { ...current, ...next }
   }
   return Object.keys(patch).length ? patch : undefined
-}
-
-/**
- * What "always allow" changes on this device for a profile: the rules of
- * `http_request` for this computer and the local network. Undefined when there
- * is nothing to change
- */
-export function alwaysAllowedDeviceToolsOf(
-  catalog: ToolCatalogSettings | undefined,
-  profileId: string,
-  targets: readonly ChatToolAlwaysAllowTarget[]
-): ToolCatalogSettings | undefined {
-  const rules = targets.flatMap((target) =>
-    target.kind === 'httpRule' &&
-    isDeviceLocalRule({ ...target, methods: [...target.methods] })
-      ? [target]
-      : []
-  )
-  if (!rules.length) return undefined
-  const profiles = catalog?.httpLocal?.profiles ?? {}
-  const settings = rules.reduce(
-    (current, rule) =>
-      withHttpRule(current, {
-        origin: rule.origin,
-        methods: [...rule.methods],
-        addressClass: rule.addressClass,
-      }),
-    profiles[profileId]
-  )
-  return {
-    sources: {},
-    ...catalog,
-    httpLocal: {
-      ...catalog?.httpLocal,
-      profiles: { ...profiles, [profileId]: settings },
-    },
-  }
 }

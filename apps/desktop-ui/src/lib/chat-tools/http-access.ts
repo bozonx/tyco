@@ -1,15 +1,16 @@
 import type {
   AddressClass,
   HttpAccess,
-  HttpRule,
+  HttpAccessSettings,
+  HttpCommandSettings,
   HttpSettings,
   ToolCatalogSettings,
 } from '@tyco/shared'
 
 /**
- * The network access, rules and granted secret variables of `http_request`, as
- * the webview decides approvals by them. Rust mirrors the defaults and checks
- * every call again in `services/ai_tools/http_policy.rs`. See
+ * The network access and granted secret variables of `http_request`, as the
+ * webview decides approvals by them. Rust mirrors the defaults and checks every
+ * call again in `services/ai_tools/http_policy.rs`. See
  * `dev_docs/architecture.md`, "The http_request tool"
  */
 
@@ -46,15 +47,16 @@ export const DEVICE_ACCESS_KEYS: ReadonlySet<HttpAccessKey> = new Set([
 
 export type HttpContextKind = 'profile' | 'aiCommand'
 
+/** Keep in sync with `own_access` in `http_policy.rs` */
 const DEFAULTS: Record<HttpContextKind, Record<HttpAccessKey, HttpAccess>> = {
   profile: {
-    internetHttps: 'regular',
-    internetHttp: 'askEach',
-    localNetwork: 'askEach',
-    loopback: 'askEach',
+    internetHttps: 'ask',
+    internetHttp: 'ask',
+    localNetwork: 'ask',
+    loopback: 'ask',
   },
   aiCommand: {
-    internetHttps: 'regular',
+    internetHttps: 'allow',
     internetHttp: 'off',
     localNetwork: 'off',
     loopback: 'off',
@@ -63,8 +65,12 @@ const DEFAULTS: Record<HttpContextKind, Record<HttpAccessKey, HttpAccess>> = {
 
 export const emptyHttpSettings = (): HttpSettings => ({
   access: {},
-  rules: [],
   secretVariableIds: [],
+})
+
+export const emptyHttpCommandSettings = (): HttpCommandSettings => ({
+  access: {},
+  secretVariables: [],
 })
 
 /** The access key of a destination; undefined for a blocked one */
@@ -84,54 +90,44 @@ export function accessKeyOf(
   }
 }
 
-/** The access a context set, or its default */
+/**
+ * The access a context set, or its default. Nobody answers in an AI command:
+ * asking means no there
+ */
 export function httpAccessSetting(
   kind: HttpContextKind,
-  settings: HttpSettings | undefined,
+  access: HttpAccessSettings | undefined,
   key: HttpAccessKey
 ): HttpAccess {
-  const own = settings?.access[key] ?? DEFAULTS[kind][key]
-  // nobody answers in a command: asking means no
-  return kind === 'aiCommand' && own === 'askEach' ? 'off' : own
+  const own = access?.[key] ?? DEFAULTS[kind][key]
+  return kind === 'aiCommand' && own === 'ask' ? 'off' : own
 }
 
 /** The access of a context to a destination */
 export function httpAccessOf(
   kind: HttpContextKind,
-  settings: HttpSettings | undefined,
+  access: HttpAccessSettings | undefined,
   isHttps: boolean,
   addressClass: AddressClass
 ): HttpAccess {
   const key = accessKeyOf(isHttps, addressClass)
-  return key ? httpAccessSetting(kind, settings, key) : 'off'
+  return key ? httpAccessSetting(kind, access, key) : 'off'
 }
 
-/** Whether a rule allows `method` at `origin` of `addressClass` */
-export const ruleMatches = (
-  rule: HttpRule,
-  method: string,
-  origin: string,
-  addressClass: AddressClass
-) =>
-  rule.origin === origin &&
-  rule.methods.includes(method) &&
-  (rule.addressClass === undefined || rule.addressClass === addressClass)
-
-export const hasRuleFor = (
-  settings: HttpSettings | undefined,
-  method: string,
-  origin: string,
-  addressClass: AddressClass
-) =>
-  (settings?.rules ?? []).some((rule) =>
-    ruleMatches(rule, method, origin, addressClass)
+/** The access every destination shares, or `mixed` */
+export function sharedHttpAccess(
+  kind: HttpContextKind,
+  access: HttpAccessSettings | undefined
+): HttpAccess | 'mixed' {
+  const values = new Set(
+    HTTP_ACCESS_KEYS.map((key) => httpAccessSetting(kind, access, key))
   )
+  return values.size === 1 ? [...values][0] : 'mixed'
+}
 
-/** Whether any rule names the origin: it has leak consent */
-export const hasAnyRuleAt = (
-  settings: HttpSettings | undefined,
-  origin: string
-) => (settings?.rules ?? []).some((rule) => rule.origin === origin)
+/** The access with every destination at `value` */
+export const withEveryHttpAccess = (value: HttpAccess): HttpAccessSettings =>
+  Object.fromEntries(HTTP_ACCESS_KEYS.map((key) => [key, value]))
 
 const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/
 
@@ -218,35 +214,10 @@ export function assumedClassOfHost(hostname: string): AddressClass {
   return 'public'
 }
 
-/** Whether a host only means something on this device */
-export function isDeviceLocalHost(hostname: string): boolean {
-  const host = hostname.toLowerCase().replace(/\.$/, '')
-  if (IPV4.test(host) || host.startsWith('['))
-    return ['loopback', 'private'].includes(assumedClassOfHost(host))
-  return !host.includes('.') || assumedClassOfHost(host) === 'loopback'
-}
-
 /** `scheme://host[:port]` of a URL, as Rust's `origin_of` writes it */
 export function originOfUrl(url: URL): string {
   return `${url.protocol}//${url.host}`
 }
-
-export const isDeviceLocalOrigin = (origin: string) => {
-  try {
-    return isDeviceLocalHost(new URL(origin).hostname)
-  } catch {
-    return false
-  }
-}
-
-/**
- * Whether a rule belongs to the device: its origin is local, or it was given
- * for this computer or the local network. Rust has `is_device_local_rule`
- */
-export const isDeviceLocalRule = (rule: HttpRule) =>
-  isDeviceLocalOrigin(rule.origin) ||
-  rule.addressClass === 'loopback' ||
-  rule.addressClass === 'private'
 
 /** The normalized origin of a value, or undefined when it is not one */
 export function normalizedOrigin(value: string): string | undefined {
@@ -264,104 +235,83 @@ export function normalizedOrigin(value: string): string | undefined {
 }
 
 /**
- * The effective settings of a context: the shared part with the device's on
- * top, which decides the local destinations
+ * The origin typed for a secret variable of an AI command, `https://` assumed
+ * when no scheme is given; an empty text gives `null`, one that is not an
+ * origin undefined
  */
-export function mergedHttpSettings(
-  shared: HttpSettings | undefined,
-  device: HttpSettings | undefined
-): HttpSettings {
+export function typedHttpOrigin(text: string): string | null | undefined {
+  const trimmed = text.trim()
+  if (!trimmed) return null
+  return normalizedOrigin(
+    trimmed.includes('://') ? trimmed : `https://${trimmed}`
+  )
+}
+
+/**
+ * The effective access of a context: the shared part with the device's on top,
+ * which decides the local destinations
+ */
+export function mergedHttpAccess(
+  shared: HttpAccessSettings | undefined,
+  device: HttpAccessSettings | undefined
+): HttpAccessSettings {
   const {
     localNetwork: _localNetwork,
     loopback: _loopback,
     ...access
-  } = shared?.access ?? {}
+  } = shared ?? {}
   return {
-    access: {
-      ...access,
-      ...(device?.access.localNetwork
-        ? { localNetwork: device.access.localNetwork }
-        : {}),
-      ...(device?.access.loopback ? { loopback: device.access.loopback } : {}),
-    },
-    rules: [...(shared?.rules ?? []), ...(device?.rules ?? [])],
-    // the variables are granted in the shared part only
-    secretVariableIds: [...(shared?.secretVariableIds ?? [])],
+    ...access,
+    ...(device?.localNetwork ? { localNetwork: device.localNetwork } : {}),
+    ...(device?.loopback ? { loopback: device.loopback } : {}),
   }
 }
 
 /** The device part of a context in the catalog settings */
-export function deviceHttpSettings(
+export function deviceHttpAccess(
   catalog: ToolCatalogSettings | undefined,
   group: 'profiles' | 'commands',
   id: string
-): HttpSettings | undefined {
-  return catalog?.httpLocal?.[group]?.[id]
+): HttpAccessSettings | undefined {
+  return catalog?.httpLocal?.[group]?.[id]?.access
 }
 
-/** The settings split into the shared part and the device's */
-export function splitHttpSettings(settings: HttpSettings): {
-  shared: HttpSettings
-  device: HttpSettings
+/**
+ * The access split into the shared part and the device's, the device part as
+ * `tools.httpLocal` keeps it; undefined when it holds nothing
+ */
+export function splitHttpAccess(access: HttpAccessSettings): {
+  shared: HttpAccessSettings
+  device: HttpSettings | undefined
 } {
-  const { localNetwork, loopback, ...access } = settings.access
+  const { localNetwork, loopback, ...shared } = access
+  const device = {
+    ...(localNetwork ? { localNetwork } : {}),
+    ...(loopback ? { loopback } : {}),
+  }
   return {
-    shared: {
-      access,
-      rules: settings.rules.filter((rule) => !isDeviceLocalRule(rule)),
-      secretVariableIds: settings.secretVariableIds,
-    },
-    device: {
-      access: {
-        ...(localNetwork ? { localNetwork } : {}),
-        ...(loopback ? { loopback } : {}),
-      },
-      rules: settings.rules.filter((rule) => isDeviceLocalRule(rule)),
-      secretVariableIds: [],
-    },
+    shared,
+    device: Object.keys(device).length
+      ? { access: device, secretVariableIds: [] }
+      : undefined,
   }
 }
 
-/** Whether settings hold nothing but the defaults */
+/** Whether profile settings hold nothing but the defaults */
 export const isEmptyHttpSettings = (settings: HttpSettings | undefined) =>
   !settings ||
   (Object.keys(settings.access).length === 0 &&
-    settings.rules.length === 0 &&
     settings.secretVariableIds.length === 0)
 
-/** The settings with a rule allowing `methods` at `origin` of its class */
-export function withHttpRule(
-  settings: HttpSettings | undefined,
-  rule: HttpRule
-): HttpSettings {
-  const current = settings ?? emptyHttpSettings()
-  const sameIndex = current.rules.findIndex(
-    (item) =>
-      item.origin === rule.origin && item.addressClass === rule.addressClass
-  )
-  if (sameIndex === -1) return { ...current, rules: [...current.rules, rule] }
-  const same = current.rules[sameIndex]
-  const methods = HTTP_METHODS.filter(
-    (method) => same.methods.includes(method) || rule.methods.includes(method)
-  )
-  return {
-    ...current,
-    rules: current.rules.map((item, index) =>
-      index === sameIndex ? { ...item, methods } : item
-    ),
-  }
-}
+/** Whether command settings hold nothing but the defaults */
+export const isEmptyHttpCommandSettings = (
+  settings: HttpCommandSettings | undefined
+) =>
+  !settings ||
+  (Object.keys(settings.access).length === 0 &&
+    settings.secretVariables.length === 0)
 
-/** The settings without the rule at `index` */
-export const withoutHttpRule = (
-  settings: HttpSettings,
-  index: number
-): HttpSettings => ({
-  ...settings,
-  rules: settings.rules.filter((_, at) => at !== index),
-})
-
-/** The settings with the secret variable `variableId` granted or not */
+/** The profile settings with the secret variable `variableId` given out or not */
 export function withSecretVariable(
   settings: HttpSettings | undefined,
   variableId: string,
@@ -372,5 +322,32 @@ export function withSecretVariable(
   return {
     ...current,
     secretVariableIds: isGranted ? [...others, variableId] : others,
+  }
+}
+
+/**
+ * The command settings with the secret variable `variableId` given out for
+ * `origin`, or taken back when `origin` is undefined
+ */
+export function withCommandSecretVariable(
+  settings: HttpCommandSettings | undefined,
+  variableId: string,
+  origin: string | undefined
+): HttpCommandSettings {
+  const current = settings ?? emptyHttpCommandSettings()
+  const index = current.secretVariables.findIndex(
+    (grant) => grant.variableId === variableId
+  )
+  const others = current.secretVariables.filter((_, at) => at !== index)
+  if (origin === undefined) return { ...current, secretVariables: others }
+  const grant = { variableId, origin }
+  return {
+    ...current,
+    secretVariables:
+      index === -1
+        ? [...others, grant]
+        : current.secretVariables.map((item, at) =>
+            at === index ? grant : item
+          ),
   }
 }

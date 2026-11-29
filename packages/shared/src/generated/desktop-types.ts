@@ -1,6 +1,6 @@
 // Generated from src-tauri by scripts/generate-desktop-commands.mjs.
 // Do not edit: run pnpm generate:desktop.
-// Source hash: 7b8ebec76623d3acd9e1c0fa8f1dcdc2d80e44f658bc17af712f6c74201ee0e4
+// Source hash: 22e804d5536dd1f4e3c43f54a51f318e6f7391f75938e808d3b041fecb6ff195
 import type { PluginManifest } from '@tyco/plugin-sdk'
 import type { ChatMessagePart } from '../desktop/chat'
 import type { UserConfig } from '../user-config'
@@ -903,10 +903,10 @@ export type HotkeyProviderKind = 'portal' | 'global-shortcut' | 'external'
 
 /**
  * How freely the `http_request` tool reaches one kind of destination: not at
- * all, after "allow once" for every call, or by the regular approvals (in an AI
- * command: by its rules).
+ * all, after a question, or without one. Nobody answers in a command, so there
+ * `Ask` counts as `Off`.
  */
-export type HttpAccess = 'off' | 'askEach' | 'regular'
+export type HttpAccess = 'off' | 'ask' | 'allow'
 
 /**
  * The network access of `http_request`, by kind of destination; the defaults of
@@ -919,6 +919,16 @@ export type HttpAccessSettings = {
   localNetwork?: HttpAccess
   /** Device-local: kept in `tools.httpLocal` of this device. */
   loopback?: HttpAccess
+}
+
+/**
+ * What `http_request` may reach in an AI command (`operationConfig.http`). The
+ * device part, `tools.httpLocal.commands`, holds the local destinations only,
+ * as an `HttpSettings` without variables.
+ */
+export type HttpCommandSettings = {
+  access: HttpAccessSettings
+  secretVariables: Array<HttpSecretGrant>
 }
 
 /** What the approval card shows of a prepared request. */
@@ -942,28 +952,25 @@ export type HttpPreparedInfo = {
 }
 
 /**
- * The methods `http_request` may use at an exact origin without asking: written
- * by "always" in a profile chat, entered by hand for an AI command.
+ * A secret variable an AI command gives out, with the only origin its value
+ * goes to: nobody is asked in a command, so the grant names the site.
  */
-export type HttpRule = {
+export type HttpSecretGrant = {
+  variableId: string
   /** `scheme://host[:port]`. */
   origin: string
-  /** Upper case, `GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`. */
-  methods: Array<string>
-  /**
-   * The address class the rule was given for; a rule covers only its class.
-   * Unset in an AI command: its network access decides.
-   */
-  addressClass?: AddressClass
 }
 
-/** What `http_request` may reach in a profile or an AI command. */
+/**
+ * What `http_request` may reach in a profile: the network access and the secret
+ * variables the profile gives out. The device part, `tools.httpLocal`, holds
+ * the local destinations only.
+ */
 export type HttpSettings = {
   access: HttpAccessSettings
-  rules: Array<HttpRule>
   /**
-   * The secret variables the model may put into a header as `{{var:NAME}}`,
-   * each only at the `aiHttpOrigin` of the variable. Kept in the shared part
+   * The secret variables the model may put into a header as `{{var:NAME}}`;
+   * every such call asks, showing where the value goes. Kept in the shared part
    * only.
    */
   secretVariableIds: Array<string>

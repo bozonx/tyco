@@ -165,7 +165,7 @@
     "toolAllowAlwaysDelete": "Törlés mindig engedélyezve",
     "searchInChat": "Keresés a csevegésben",
     "toolAllowSessionHttp": "{origin} olvasásának engedélyezése ebben a csevegésben",
-    "toolAllowAlwaysHttp": "{methods} mindig engedélyezése itt: {origin}"
+    "toolSecretDestination": "A(z) {variables} értéke ide kerül: {origin}"
   },
   "chatTools": {
     "files": {
@@ -226,52 +226,44 @@
     },
     "replyBlocks": { "toolLabel": "Válaszblokkok" },
     "http": {
-      "accessAllowed": "Engedélyezve",
-      "accessAskEach": "Minden hívásnál kérdezzen",
       "accessInternetHttp": "Internet titkosítatlan HTTP-n",
       "accessInternetHttps": "Internet HTTPS-en",
       "accessLocalNetwork": "Helyi hálózat",
       "accessLoopback": "Ez a számítógép",
-      "accessOff": "Ki",
-      "accessRegular": "Szokásos jóváhagyások",
-      "addRule": "Szabály hozzáadása",
       "body": "Törzs ({bytes} bájt)",
       "classBlocked": "Tiltott cím",
       "classLoopback": "Ez a számítógép",
       "classPrivate": "Helyi hálózat",
       "classPublic": "Internet",
-      "commandSettingsHint": "A parancs kérdések nélkül fut: HTTPS-en olvassa az internetet; az írási metódusokhoz, a titkosítatlan HTTP-hez, a helyi hálózathoz és ehhez a számítógéphez szabály kell.",
+      "commandSettingsHint": "A parancs kérdések nélkül fut: csak azt éri el, amit lent engedélyezett. Alapértelmezés szerint az internetet HTTPS-en.",
       "group": "HTTP-kérések",
       "groupHint": "HTTP API-k hívása: adatok olvasása egy szolgáltatásból, valami létrehozása vagy módosítása távolról.",
       "groupNotes": "Minden hívást küldés előtt újra ellenőrzünk. A titkos változókat a TyCo illeszti be, és sosem mutatja meg az asszisztensnek.",
       "headers": "Fejlécek",
       "httpLocalDeviceHint": "A helyi hálózat és ez a számítógép csak ezen az eszközön állítható: máshol a címeik más gépeket jelentenek.",
-      "methods": "Metódusok",
       "missingVariable": "Törölt változó",
-      "noRules": "Nincsenek szabályok.",
       "noSecretVariables": "Adjon hozzá titkos változót a Változók között a megadáshoz.",
       "noticeLocalNetwork": "A kérés egy helyi hálózati eszközre megy.",
       "noticeLoopback": "A kérés egy szolgáltatásra megy ezen a számítógépen.",
       "noticePlainHttp": "A kérés nincs titkosítva.",
       "noValueHere": "Nincs érték ezen az eszközön",
-      "origin": "Origin",
       "profileSettingsHint": "Mit érhetnek el az asszisztens HTTP-kérései ennek a profilnak a csevegéseiben.",
       "remove": "Eltávolítás",
       "requestLabel": "HTTP-kérés",
-      "rules": "Kérdés nélkül engedélyezve",
-      "rulesCommandHint": "Egy pontos originen (séma, gazdagép és port) engedélyezett metódusok, pl. POST a https://api.example.com címen.",
-      "rulesProfileHint": "A csevegés „Mindig engedélyez” gombja menti őket. Távolítsa el a szabályt, hogy újra kérdezzen.",
       "unencrypted": "Titkosítatlan",
-      "warnNoRule": "{destination} be van kapcsolva, de még egy szabály sem enged oda hívást.",
-      "warnAccessOff": "A(z) {origin} elérése ki van kapcsolva: a szabálya vagy titkos változója nem hat.",
+      "warnAccessOff": "A(z) {origin} elérése ki van kapcsolva: a titkos változója nem kerül elküldésre.",
       "secretVariables": "Titkos változók",
-      "secretVariablesHint": "Az asszisztens a bejelölt változót {example} formában teheti egy kérés fejlécébe. A TyCo az értéket csak a Változók között a változónál megadott webhelyre küldi; az asszisztens csak a nevét látja.",
-      "noSite": "Nincs webhely megadva",
       "editVariable": "Változó szerkesztése",
       "unencryptedSecret": "Titok titkosítás nélkül",
-      "noticeUnencryptedSecret": "A titkos változó titkosítás nélkül megy el.",
       "secretVariableSent": "Az értéket a TyCo illeszti be; az asszisztens nem látja",
-      "warnPlainSecret": "{name} a(z) {origin} címhez tartozik, titkosítatlan HTTP az internetre: oda sosem küldjük."
+      "warnPlainSecret": "{name} a(z) {origin} címhez tartozik, titkosítatlan HTTP az internetre: oda sosem küldjük.",
+      "secretVariablesProfileHint": "Az asszisztens egy bejelölt változót {example} formában tehet a kérés fejlécébe, és csak a nevét látja. Minden változót tartalmazó kérés rákérdez, megmutatja, hová megy az érték, és csak HTTPS-en megy el.",
+      "secretVariablesCommandHint": "Az asszisztens egy bejelölt változót {example} formában tehet a kérés fejlécébe, és csak a nevét látja. Parancsban senkit nem lehet megkérdezni, ezért a TyCo csak a hozzá megadott címre küldi az értéket.",
+      "secretOrigin": "A cím, ahová az érték megy",
+      "secretOriginMissing": "Adja meg a címet, ahová az érték megy, pl. https://api.example.com.",
+      "secretOriginInvalid": "Adjon meg egy címet, például https://api.example.com, útvonal nélkül.",
+      "accessAskHint": "Be; minden kérés előbb rákérdez",
+      "accessAllowHint": "Be; a kérések kérdés nélkül futnak"
     }
   },
   "commandRun": {
@@ -1775,9 +1767,6 @@
     "hintSecretNotAllowed": "{name} titkos változó, itt nem használható",
     "createPlain": "Szokásos változó",
     "createSecret": "Titkos változó",
-    "aiHttpOrigin": "Webhely MI-kérésekhez",
-    "aiHttpOriginHint": "Az egyetlen cím (séma, gazdagép és port), ahová az asszisztens HTTP-kérései elküldhetik ezt az értéket — fejlécben, és csak olyan profilokból és MI-parancsokból, amelyek megadják a változót. Hagyja üresen, hogy egyetlen MI-kérés se küldje.",
-    "aiHttpOriginInvalid": "Adjon meg egy címet, például https://api.example.com, elérési út nélkül.",
     "secretWhereAi": "Az asszisztens HTTP-kérései: fejlécben, csak a lent megadott webhelyre"
   },
   "favorites": {
@@ -1993,9 +1982,7 @@
     "sensitiveFilesAllow": "Engedélyezés, mint más fájloknál",
     "sensitiveFilesDeny": "Soha ne nyissa meg",
     "sensitiveFilesPatterns": "Nevek",
-    "sensitiveFilesPatternsInfo": "Soronként egy név. A * tetszőleges karaktereket, a ? egyet jelent; a kis- és nagybetű nem számít. Egy mappa neve a teljes tartalmára vonatkozik. A név előtti ! kivételt jelöl, pl. !.env.example.",
-    "byRules": "Szabályok szerint",
-    "byRulesHint": "Be; minden hívás az eszköz hálózati hozzáférését és szabályait követi"
+    "sensitiveFilesPatternsInfo": "Soronként egy név. A * tetszőleges karaktereket, a ? egyet jelent; a kis- és nagybetű nem számít. Egy mappa neve a teljes tartalmára vonatkozik. A név előtti ! kivételt jelöl, pl. !.env.example."
   },
   "userDataSetup": {
     "title": "Adatmappa beállítása",

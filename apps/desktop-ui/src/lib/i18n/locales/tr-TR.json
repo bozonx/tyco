@@ -165,7 +165,7 @@
     "toolAllowAlwaysDelete": "Silmeye her zaman izin ver",
     "searchInChat": "Sohbette ara",
     "toolAllowSessionHttp": "Bu sohbette {origin} okumaya izin ver",
-    "toolAllowAlwaysHttp": "{origin} için {methods} her zaman izinli"
+    "toolSecretDestination": "{variables} değeri {origin} adresine gönderilecek"
   },
   "chatTools": {
     "files": {
@@ -226,52 +226,44 @@
     },
     "replyBlocks": { "toolLabel": "Yanıt blokları" },
     "http": {
-      "accessAllowed": "İzinli",
-      "accessAskEach": "Her çağrıda sor",
       "accessInternetHttp": "Şifresiz HTTP ile internet",
       "accessInternetHttps": "HTTPS ile internet",
       "accessLocalNetwork": "Yerel ağ",
       "accessLoopback": "Bu bilgisayar",
-      "accessOff": "Kapalı",
-      "accessRegular": "Normal onaylar",
-      "addRule": "Kural ekle",
       "body": "Gövde ({bytes} bayt)",
       "classBlocked": "Engelli adres",
       "classLoopback": "Bu bilgisayar",
       "classPrivate": "Yerel ağ",
       "classPublic": "İnternet",
-      "commandSettingsHint": "Bir komut soru sormadan çalışır: interneti HTTPS ile okur; yazma yöntemleri, şifresiz HTTP, yerel ağ ve bu bilgisayar için kural gerekir.",
+      "commandSettingsHint": "Bir komut soru sormadan çalışır: yalnızca aşağıda izin verilenlere ulaşır. Varsayılan olarak HTTPS üzerinden internet.",
       "group": "HTTP istekleri",
       "groupHint": "HTTP API'lerini çağırma: bir hizmetten veri okuma, uzaktan bir şey oluşturma veya değiştirme.",
       "groupNotes": "Her çağrı gönderilmeden önce yeniden denetlenir. Gizli değişkenleri TyCo yerleştirir ve asistana asla göstermez.",
       "headers": "Başlıklar",
       "httpLocalDeviceHint": "Yerel ağ ve bu bilgisayar yalnızca bu cihazda ayarlanır: başka yerde adresleri başka makineleri ifade eder.",
-      "methods": "Yöntemler",
       "missingVariable": "Silinmiş değişken",
-      "noRules": "Kural yok.",
       "noSecretVariables": "Vermek için Değişkenler bölümünde gizli bir değişken ekleyin.",
       "noticeLocalNetwork": "İstek yerel ağdaki bir cihaza gider.",
       "noticeLoopback": "İstek bu bilgisayardaki bir hizmete gider.",
       "noticePlainHttp": "İstek şifrelenmez.",
       "noValueHere": "Bu cihazda değer yok",
-      "origin": "Kaynak",
       "profileSettingsHint": "Asistanın HTTP isteklerinin bu profilin sohbetlerinde nereye ulaşabileceği.",
       "remove": "Kaldır",
       "requestLabel": "HTTP isteği",
-      "rules": "Sormadan izinli",
-      "rulesCommandHint": "Tam bir kaynakta (şema, ana makine ve bağlantı noktası) izin verilen yöntemler, ör. https://api.example.com için POST.",
-      "rulesProfileHint": "Sohbette \"Her zaman izin ver\" ile kaydedilir. Yeniden sorulması için kuralı kaldırın.",
       "unencrypted": "Şifresiz",
-      "warnNoRule": "{destination} açık, ancak henüz oraya çağrıya izin veren bir kural yok.",
-      "warnAccessOff": "{origin} erişimi kapalı: kuralı veya gizli değişkeni etkisizdir.",
+      "warnAccessOff": "{origin} erişimi kapalı: gizli değişkeni gönderilmez.",
       "secretVariables": "Gizli değişkenler",
-      "secretVariablesHint": "Asistan işaretli bir değişkeni istek başlığına {example} olarak koyabilir. TyCo değeri yalnızca Değişkenler bölümünde değişken için belirlenen siteye gönderir; asistan yalnızca adı görür.",
-      "noSite": "Site belirlenmedi",
       "editVariable": "Değişkeni düzenle",
       "unencryptedSecret": "Gizli bilgi şifresiz",
-      "noticeUnencryptedSecret": "Gizli değişken şifrelenmeden gönderilir.",
       "secretVariableSent": "Değeri TyCo yerleştirir; asistan görmez",
-      "warnPlainSecret": "{name}, {origin} içindir; internete şifresiz HTTP: oraya asla gönderilmez."
+      "warnPlainSecret": "{name}, {origin} içindir; internete şifresiz HTTP: oraya asla gönderilmez.",
+      "secretVariablesProfileHint": "Asistan işaretli bir değişkeni istek başlığına {example} olarak koyabilir ve yalnızca adını görür. Değişken içeren her istek size sorar, değerin nereye gittiğini gösterir ve yalnızca HTTPS üzerinden gönderilir.",
+      "secretVariablesCommandHint": "Asistan işaretli bir değişkeni istek başlığına {example} olarak koyabilir ve yalnızca adını görür. Bir komutta kimseye sorulmaz, bu yüzden TyCo değeri yalnızca onun için verilen adrese gönderir.",
+      "secretOrigin": "Değerin gönderildiği adres",
+      "secretOriginMissing": "Değerin gönderildiği adresi girin, örneğin https://api.example.com.",
+      "secretOriginInvalid": "https://api.example.com gibi, yol içermeyen bir adres girin.",
+      "accessAskHint": "Açık; her istek önce sorar",
+      "accessAllowHint": "Açık; istekler sormadan çalışır"
     }
   },
   "commandRun": {
@@ -1771,9 +1763,6 @@
     "hintSecretNotAllowed": "{name} gizli bir değişkendir ve burada kullanılamaz",
     "createPlain": "Normal değişken",
     "createSecret": "Gizli değişken",
-    "aiHttpOrigin": "Yapay zekâ istekleri için site",
-    "aiHttpOriginHint": "Asistanın HTTP isteklerinin bu değeri gönderebileceği tek adres (şema, ana makine ve bağlantı noktası) — başlıkta ve yalnızca değişkeni veren profillerden ve yapay zekâ komutlarından. Hiçbir yapay zekâ isteğinin göndermemesi için boş bırakın.",
-    "aiHttpOriginInvalid": "https://api.example.com gibi, yol içermeyen bir adres girin.",
     "secretWhereAi": "Asistanın HTTP istekleri: başlıkta, yalnızca aşağıda belirlenen siteye"
   },
   "favorites": {
@@ -1989,9 +1978,7 @@
     "sensitiveFilesAllow": "Diğer dosyalar gibi izin ver",
     "sensitiveFilesDeny": "Asla açma",
     "sensitiveFilesPatterns": "Adlar",
-    "sensitiveFilesPatternsInfo": "Her satıra bir ad. * herhangi karakterleri, ? tek karakteri temsil eder; büyük/küçük harf fark etmez. Bir klasörün adı içindeki her şeyi kapsar. Adın önündeki ! bir istisna tanımlar, ör. !.env.example.",
-    "byRules": "Kurallara göre",
-    "byRulesHint": "Açık; her çağrı aracın ağ erişimine ve kurallarına uyar"
+    "sensitiveFilesPatternsInfo": "Her satıra bir ad. * herhangi karakterleri, ? tek karakteri temsil eder; büyük/küçük harf fark etmez. Bir klasörün adı içindeki her şeyi kapsar. Adın önündeki ! bir istisna tanımlar, ör. !.env.example."
   },
   "userDataSetup": {
     "title": "Veri klasörünü ayarla",

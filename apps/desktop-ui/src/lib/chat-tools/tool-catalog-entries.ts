@@ -20,8 +20,6 @@ import {
 export interface CatalogToolEntry extends CatalogTool {
   labelKey?: string
   label?: string
-  /** The profile only switches the tool; its rules decide the calls */
-  isPolicyByCall?: boolean
 }
 
 /** A source as the settings list it */
@@ -85,8 +83,8 @@ export const CORE_CATALOG: readonly CatalogSourceEntry[] = [
         name: 'http_request',
         labelKey: 'chatTools.http.requestLabel',
         annotations: HTTP_REQUEST_TOOL,
-        // asks by default; the network access and the rules decide each call
-        isPolicyByCall: true,
+        // the profile only switches it: the network access decides each call
+        defaultPolicy: 'allow',
       },
     ],
   },

@@ -167,7 +167,8 @@ Rust resolves `ToolCallContext::ProfileCommand { profileId, commandId }` back
 to the saved command and profile for native tool permission checks. The
 TypeScript and Rust checks share
 `packages/shared/fixtures/profile-command-access.json`. Memory writes reject
-this context. A moved or deleted profile leaves the saved command reference
+this context; a run Rust started is bound to its job (see "Binding to the
+run" below). A moved or deleted profile leaves the saved command reference
 in place so it cannot silently switch profiles.
 
 **The http_request tool** (`core:http`, `lib/chat-tools/http-tools.ts`,
@@ -180,40 +181,52 @@ as the model gives it, the response as it comes; never offered in "Ask AI".
   ambient proxy, pins the checked addresses (`resolve_to_addrs`), follows
   same-origin redirects that keep the method and body (at most five) and
   returns the rest; it reads at most 5 MB.
-- Network access (`HttpSettings.access`: `internetHttps`, `internetHttp`,
-  `localNetwork`, `loopback`, each `off`, `askEach` or `regular`). Defaults: a
-  profile `regular` for internet HTTPS and `askEach` for the rest; an AI
-  command `regular` for internet HTTPS only, and `askEach` counts as `off`
-  there. Local network and loopback, and the rules whose origin is
-  device-local (a private or loopback IP, `localhost`, a single-label name),
-  live in `tools.httpLocal.{profiles,commands}.<id>` of the device; the rest
-  in `AiProfile.http` or `operationConfig.http` of the command
-  (`validate_settings` enforces the split).
-- Secret variables: a secret variable names the only origin it may be sent
-  to, `aiHttpOrigin` (Settings → Variables); a context grants it by id
-  (`HttpSettings.secretVariableIds`, shared part only). The model writes
+- Network access (`access`: `internetHttps`, `internetHttp`, `localNetwork`,
+  `loopback`, each `off`, `ask` or `allow`). Defaults: a profile `ask`
+  everywhere; an AI command `allow` for internet HTTPS and `off` for the rest,
+  and `ask` counts as `off` there (its editor offers "Off / Allow" only).
+  Local network and loopback live in `tools.httpLocal.{profiles,commands}.<id>`
+  of the device, the internet rows in `AiProfile.http` or
+  `operationConfig.http` of the command (`validate_settings` splits them by
+  access key only).
+- Secret variables: a profile gives a secret variable out by id
+  (`HttpSettings.secretVariableIds`); an AI command, where nobody is asked,
+  gives it out for one origin (`HttpCommandSettings.secretVariables:
+[{ variableId, origin }]`) and Rust sends it there only. The model writes
   `{{var:NAME}}` in a header value, e.g. `Authorization: Bearer
-{{var:NAME}}`, and is told the granted names with their origins; a
-  variable without an origin is not offered. A variable in the URL, the
-  body or a header name is refused (`misplaced_variable`); one not granted,
-  not secret or for another origin is refused by `secret_for`. A secret is
-  never sent over plain HTTP to the internet.
-- Profile approvals: the tool's policy only switches it (`isPolicyByCall`;
-  the profile shows it as a section of its own, `SettingsProfileHttpSection`,
-  switched "Off" or "By rules" in its header, not in the list of tools;
-  default `ask`) and `accessFor` decides
-  (`off` → `deny`, `askEach` → asks every call with "allow once" only via
-  `asksEveryCall`, `regular` → `allow` under a matching rule, else `ask`). The
-  key is `http_request:read|write:<method>:<origin>:<variables|none>[:class]`
-  (the sorted names of the secret variables, comma-separated);
-  a host name is assumed `public`. Rust refuses a call whose resolution
-  differs (`Stale` `addressClassChanged`); the chat drops the chat approval of
-  the key and keys the host by the reported class from then on. Writes offer
-  no chat-wide answer and no "allow all" (`approvalChoices`); "always" writes
-  an origin/method rule with its class (`httpRule` target). Writes and calls
-  with a secret variable `asksAfterUntrustedContent`, except when the only
-  untrusted content came from that origin (`untrustedSource`).
-- Leak target `origin:<origin>`; a rule at the origin gives leak consent.
+{{var:NAME}}`, and is told the names (with the origins in a command). A
+  variable in the URL, the body or a header name is refused
+  (`misplaced_variable`); one not granted or not secret is refused by
+  `secret_for`. A secret is never sent over plain HTTP to the internet, and a
+  profile's only over HTTPS. In a profile chat every call with a secret asks,
+  "allow once" only, whatever its row, and the card says which value goes to
+  which origin; Rust checks the grant, HTTPS and the header but not the
+  origin, which the user decides on the card. A profile command gets none of
+  its profile's secrets (`SecretGrants::None`). Once allowed chat calls are
+  remembered in the profile, Rust will check the origin of a profile's secret
+  again.
+- Profile approvals: the profile shows the tool in a section of its own,
+  `SettingsProfileHttpSection`, with an "Off / Ask / Allow" header like a
+  tool source: a choice sets all four rows, rows that differ leave it unset
+  (`sharedHttpAccess`), and "Off" switches the tool off and keeps the rows.
+  The tool's own policy only switches it (`defaultPolicy: 'allow'`), and
+  `accessFor` decides each call (`off` → `deny`, `ask` → `ask`, `allow` →
+  `allow`, a secret variable → `ask` via `asksEveryCall`). The key is
+  `http_request:read|write:<method>:<origin>:<variables|none>[:class]` (the
+  sorted names of the secret variables, comma-separated); a host name is
+  assumed `public`. Rust refuses a call whose resolution differs (`Stale`
+  `addressClassChanged`); the chat drops the chat approval of the key and
+  keys the host by the reported class from then on. Writes offer no
+  chat-wide answer and no "allow all" (`approvalChoices`), and no call offers
+  "always allow" until the list of what was allowed from the chat exists.
+  Writes and calls with a secret variable `asksAfterUntrustedContent`, except
+  when the only untrusted content came from that origin (`untrustedSource`).
+- Commands: an AI command runs a call whose row is `allow`. A profile command
+  has the tool while the profile has it on (not `off`) or its `extraTools`
+  grant it, and runs a call only where the profile's row is `allow`; `ask`
+  and `off` are refused without a question (`Inherited::WhenEnabled`, shared
+  cases in `profile-command-access.json`).
+- Leak target `origin:<origin>`, as for any open-world tool.
   Only a sensitive result (a secret variable, loopback or private) marks the chat
   as holding personal data (`notePersonalData` of the call); a stored result
   without `"isSensitive": false` counts as personal on restore
@@ -221,11 +234,9 @@ as the model gives it, the response as it comes; never offered in "Ask AI".
 - Enforcement: `prepare_ai_http_request` validates, resolves, classifies and
   checks the policy of the `ToolCallContext` without reading a secret or
   connecting, and keeps the immutable request behind a single-use handle
-  bound to the context (15 minutes); the approval card shows it. A rule given
-  for loopback or private stays on the device even for a dotted host name
-  (`is_device_local_rule`).
-  `run_ai_http_request` takes the handle, checks the policy, the grants and
-  the origins again, then reads the secrets (`var.<id>`, which may unlock the
+  bound to the context (15 minutes); the approval card shows it.
+  `run_ai_http_request` takes the handle, checks the policy and the grants
+  again, then reads the secrets (`var.<id>`, which may unlock the
   vault; preparing only reads the stored ids) and puts them into the header
   values. The card shows the `{{var:NAME}}` and the names. Every value is
   redacted from headers, body and errors before truncation, at the size
@@ -280,6 +291,22 @@ This is deliberate: the approval card is the webview's, so an approval token
 from Rust would only take the webview's word again. What keeps `ask` honest is
 that nothing untrusted runs in the webview: the CSP forbids inline and remote
 scripts, and plugins run in their sandbox without IPC.
+
+**Binding to the run** (`services/ai_tools/run_binding.rs`, wired by
+`ensure_run_context` in `commands/ai_web.rs`). The context of a call is the
+webview's word, except where Rust started the run: a hotkey, the action
+menu, a visible external call and a quiet run are jobs of `ExternalJobs`,
+claimed by the quick window or the background executor. While that window
+runs a job (`running_command`), every file, web, HTTP and memory-write call
+from it must carry an `aiCommand` or `profileCommand` context of the job's
+command or of a command its chain may call (`reachable_commands`: the
+whitelist of an AI command, the `extraTools` and the commands of the profile
+of a profile command; the whole commands source reaches all); `askAi` and
+`profile` are refused, so such a run never gets a chat's permissions, nor
+one command another's. The background executor calls nothing without a
+claimed job. A command run from a chat or by voice has no job: there, as in
+the chat itself, the webview names the context, and the trust boundary is
+the webview.
 
 **Approvals** (`ChatToolApproval.vue`): allow once, allow in this chat (kept
 with the chat as `Chat.toolPermissions`, given back when it is reopened),

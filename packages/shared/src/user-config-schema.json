@@ -764,12 +764,7 @@
             "maxLength": 64,
             "pattern": "^[A-Z][A-Z0-9_]*$"
           },
-          "isSecret": { "type": "boolean", "default": false },
-          "aiHttpOrigin": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 2048
-          }
+          "isSecret": { "type": "boolean", "default": false }
         },
         "required": ["id", "name"]
       },

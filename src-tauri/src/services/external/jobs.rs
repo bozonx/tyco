@@ -173,6 +173,15 @@ impl ExternalJobs {
             .map(|(id, _)| id.clone())
     }
 
+    /// The command of the job its window claimed and runs now, in the quiet
+    /// slot or the visible one; the tool calls of that window belong to it.
+    pub fn running_command(&self, quiet: bool) -> Option<String> {
+        self.lock_entries()
+            .values()
+            .find(|entry| entry.request.quiet == quiet && entry.job.state == JobState::Running)
+            .map(|entry| entry.job.command_id.clone())
+    }
+
     pub fn active_quiet_status(&self) -> Option<crate::events::QuietRunEvent> {
         self.lock_entries()
             .values()
@@ -549,6 +558,19 @@ mod tests {
         ));
         succeed(&jobs, &visible.id);
         assert_eq!(jobs.active_id_for(true).as_deref(), Some(quiet.id.as_str()));
+    }
+
+    #[test]
+    fn a_slot_runs_the_command_of_its_claimed_job_only() {
+        let jobs = ExternalJobs::default();
+        let visible = jobs.create(new_job("visible")).unwrap();
+        // accepted is not running yet: no tool call belongs to it
+        assert_eq!(jobs.running_command(false), None);
+        jobs.claim(&visible.id, None).unwrap();
+        assert_eq!(jobs.running_command(false).as_deref(), Some("visible"));
+        assert_eq!(jobs.running_command(true), None);
+        succeed(&jobs, &visible.id);
+        assert_eq!(jobs.running_command(false), None);
     }
 
     #[test]

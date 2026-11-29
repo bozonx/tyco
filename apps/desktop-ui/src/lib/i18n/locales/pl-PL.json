@@ -165,7 +165,7 @@
     "toolAllowAlwaysDelete": "Zawsze zezwalaj na usuwanie",
     "searchInChat": "Szukaj w czacie",
     "toolAllowSessionHttp": "Zezwól na odczyt {origin} w tym czacie",
-    "toolAllowAlwaysHttp": "Zawsze zezwalaj na {methods} na {origin}"
+    "toolSecretDestination": "Wartość {variables} zostanie wysłana na {origin}"
   },
   "chatTools": {
     "files": {
@@ -226,52 +226,44 @@
     },
     "replyBlocks": { "toolLabel": "Warianty odpowiedzi" },
     "http": {
-      "accessAllowed": "Dozwolone",
-      "accessAskEach": "Pytaj przy każdym wywołaniu",
       "accessInternetHttp": "Internet przez nieszyfrowany HTTP",
       "accessInternetHttps": "Internet przez HTTPS",
       "accessLocalNetwork": "Sieć lokalna",
       "accessLoopback": "Ten komputer",
-      "accessOff": "Wyłączone",
-      "accessRegular": "Zwykłe zatwierdzenia",
-      "addRule": "Dodaj regułę",
       "body": "Treść ({bytes} B)",
       "classBlocked": "Zablokowany adres",
       "classLoopback": "Ten komputer",
       "classPrivate": "Sieć lokalna",
       "classPublic": "Internet",
-      "commandSettingsHint": "Polecenie działa bez pytań: czyta internet przez HTTPS; metody zapisu, nieszyfrowany HTTP, sieć lokalna i ten komputer wymagają reguły.",
+      "commandSettingsHint": "Polecenie działa bez pytań: sięga tylko tam, gdzie pozwolono poniżej. Domyślnie to internet przez HTTPS.",
       "group": "Żądania HTTP",
       "groupHint": "Wywoływanie API HTTP: odczyt danych z usługi, tworzenie lub zmiana czegoś zdalnie.",
       "groupNotes": "Każde wywołanie jest ponownie sprawdzane przed wysłaniem. Zmienne tajne wstawia TyCo i nigdy nie pokazuje ich asystentowi.",
       "headers": "Nagłówki",
       "httpLocalDeviceHint": "Sieć lokalną i ten komputer ustawia się tylko na tym urządzeniu: gdzie indziej ich adresy oznaczają inne maszyny.",
-      "methods": "Metody",
       "missingVariable": "Usunięta zmienna",
-      "noRules": "Brak reguł.",
       "noSecretVariables": "Dodaj zmienną tajną w Zmiennych, aby ją przyznać.",
       "noticeLocalNetwork": "Żądanie trafia do urządzenia w sieci lokalnej.",
       "noticeLoopback": "Żądanie trafia do usługi na tym komputerze.",
       "noticePlainHttp": "Żądanie nie jest szyfrowane.",
       "noValueHere": "Brak wartości na tym urządzeniu",
-      "origin": "Źródło",
       "profileSettingsHint": "Do czego mogą docierać żądania HTTP asystenta w czatach tego profilu.",
       "remove": "Usuń",
       "requestLabel": "Żądanie HTTP",
-      "rules": "Dozwolone bez pytania",
-      "rulesCommandHint": "Metody dozwolone dla dokładnego źródła (schemat, host i port), np. POST na https://api.example.com.",
-      "rulesProfileHint": "Zapisywane przez „Zawsze zezwalaj” w czacie. Usuń regułę, aby znów pytać.",
       "unencrypted": "Bez szyfrowania",
-      "warnNoRule": "{destination}: dostęp włączony, ale żadna reguła nie zezwala jeszcze na wywołanie.",
-      "warnAccessOff": "Dostęp do {origin} jest wyłączony: jego reguła lub zmienna tajna nie działa.",
+      "warnAccessOff": "Dostęp do {origin} jest wyłączony: jego tajna zmienna nie jest wysyłana.",
       "secretVariables": "Zmienne tajne",
-      "secretVariablesHint": "Asystent może wstawić zaznaczoną zmienną do nagłówka żądania jako {example}. TyCo wysyła wartość tylko do witryny ustawionej dla zmiennej w sekcji Zmienne; asystent widzi tylko nazwę.",
-      "noSite": "Nie ustawiono witryny",
       "editVariable": "Edytuj zmienną",
       "unencryptedSecret": "Sekret bez szyfrowania",
-      "noticeUnencryptedSecret": "Zmienna tajna jest wysyłana bez szyfrowania.",
       "secretVariableSent": "TyCo wstawia wartość; asystent jej nie widzi",
-      "warnPlainSecret": "{name} jest dla {origin}, nieszyfrowanego HTTP do internetu: nigdy nie jest tam wysyłana."
+      "warnPlainSecret": "{name} jest dla {origin}, nieszyfrowanego HTTP do internetu: nigdy nie jest tam wysyłana.",
+      "secretVariablesProfileHint": "Asystent może wstawić zaznaczoną zmienną do nagłówka żądania jako {example} i widzi tylko jej nazwę. Każde żądanie ze zmienną pyta Cię, pokazuje, dokąd trafi wartość, i jest wysyłane tylko przez HTTPS.",
+      "secretVariablesCommandHint": "Asystent może wstawić zaznaczoną zmienną do nagłówka żądania jako {example} i widzi tylko jej nazwę. W poleceniu nikt nie jest pytany, więc TyCo wysyła wartość tylko na podany dla niej adres.",
+      "secretOrigin": "Adres, na który wysyłana jest wartość",
+      "secretOriginMissing": "Podaj adres, na który wysyłana jest wartość, np. https://api.example.com.",
+      "secretOriginInvalid": "Podaj adres w rodzaju https://api.example.com, bez ścieżki.",
+      "accessAskHint": "Włączone; każde żądanie najpierw pyta",
+      "accessAllowHint": "Włączone; żądania idą bez pytania"
     }
   },
   "commandRun": {
@@ -1775,9 +1767,6 @@
     "hintSecretNotAllowed": "{name} to zmienna tajna i nie można jej tu użyć",
     "createPlain": "Zwykła zmienna",
     "createSecret": "Zmienna tajna",
-    "aiHttpOrigin": "Witryna dla żądań AI",
-    "aiHttpOriginHint": "Jedyny adres (schemat, host i port), na który żądania HTTP asystenta mogą wysłać tę wartość — w nagłówku i tylko z profili i poleceń AI, które przyznają zmienną. Zostaw puste, aby żadne żądanie AI jej nie wysyłało.",
-    "aiHttpOriginInvalid": "Wpisz adres w rodzaju https://api.example.com, bez ścieżki.",
     "secretWhereAi": "Żądania HTTP asystenta: w nagłówku, tylko do witryny ustawionej poniżej"
   },
   "favorites": {
@@ -1993,9 +1982,7 @@
     "sensitiveFilesAllow": "Zezwalaj jak na inne pliki",
     "sensitiveFilesDeny": "Nigdy nie otwieraj",
     "sensitiveFilesPatterns": "Nazwy",
-    "sensitiveFilesPatternsInfo": "Jedna nazwa w wierszu. * oznacza dowolne znaki, ? jeden znak; wielkość liter nie ma znaczenia. Nazwa folderu obejmuje całą jego zawartość. ! przed nazwą tworzy wyjątek, np. !.env.example.",
-    "byRules": "Według reguł",
-    "byRulesHint": "Włączone; każde wywołanie podlega dostępowi do sieci i regułom narzędzia"
+    "sensitiveFilesPatternsInfo": "Jedna nazwa w wierszu. * oznacza dowolne znaki, ? jeden znak; wielkość liter nie ma znaczenia. Nazwa folderu obejmuje całą jego zawartość. ! przed nazwą tworzy wyjątek, np. !.env.example."
   },
   "userDataSetup": {
     "title": "Konfiguracja folderu danych",

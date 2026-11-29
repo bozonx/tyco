@@ -6,6 +6,7 @@ pub mod files;
 pub mod http;
 pub mod http_policy;
 pub mod permissions;
+pub mod run_binding;
 pub mod sensitive_files;
 pub mod web;
 

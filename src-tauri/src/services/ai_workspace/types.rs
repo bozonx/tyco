@@ -89,14 +89,14 @@ pub struct ProfileToolSettings {
 }
 
 /// How freely the `http_request` tool reaches one kind of destination: not
-/// at all, after "allow once" for every call, or by the regular approvals
-/// (in an AI command: by its rules).
+/// at all, after a question, or without one. Nobody answers in a command, so
+/// there `Ask` counts as `Off`.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub enum HttpAccess {
     Off,
-    AskEach,
-    Regular,
+    Ask,
+    Allow,
 }
 
 /// The network access of `http_request`, by kind of destination; the
@@ -120,51 +120,51 @@ pub struct HttpAccessSettings {
     pub loopback: Option<HttpAccess>,
 }
 
-/// The methods `http_request` may use at an exact origin without asking:
-/// written by "always" in a profile chat, entered by hand for an AI command.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
-pub struct HttpRule {
-    /// `scheme://host[:port]`.
-    pub origin: String,
-    /// Upper case, `GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`.
-    pub methods: Vec<String>,
-    /// The address class the rule was given for; a rule covers only its
-    /// class. Unset in an AI command: its network access decides.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub address_class: Option<crate::services::net::address::AddressClass>,
+impl HttpAccessSettings {
+    /// The shared access with the device's local destinations on top.
+    pub fn merged(shared: Option<&Self>, device: Option<&Self>) -> Self {
+        let mut merged = shared.cloned().unwrap_or_default();
+        merged.local_network = device.and_then(|device| device.local_network);
+        merged.loopback = device.and_then(|device| device.loopback);
+        merged
+    }
 }
 
-/// What `http_request` may reach in a profile or an AI command.
+/// What `http_request` may reach in a profile: the network access and the
+/// secret variables the profile gives out. The device part, `tools.httpLocal`,
+/// holds the local destinations only.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct HttpSettings {
     #[serde(default)]
     pub access: HttpAccessSettings,
-    #[serde(default)]
-    pub rules: Vec<HttpRule>,
     /// The secret variables the model may put into a header as
-    /// `{{var:NAME}}`, each only at the `aiHttpOrigin` of the variable. Kept
-    /// in the shared part only.
+    /// `{{var:NAME}}`; every such call asks, showing where the value goes.
+    /// Kept in the shared part only.
     #[serde(default)]
     pub secret_variable_ids: Vec<String>,
 }
 
-impl HttpSettings {
-    /// The shared settings with the device's on top: the device decides the
-    /// local destinations, both add rules; the variables are shared.
-    pub fn merged(shared: Option<&Self>, device: Option<&Self>) -> Self {
-        let mut merged = shared.cloned().unwrap_or_default();
-        merged.access.local_network = None;
-        merged.access.loopback = None;
-        if let Some(device) = device {
-            merged.access.local_network = device.access.local_network;
-            merged.access.loopback = device.access.loopback;
-            merged.rules.extend(device.rules.iter().cloned());
-        }
-        merged
-    }
+/// A secret variable an AI command gives out, with the only origin its value
+/// goes to: nobody is asked in a command, so the grant names the site.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+pub struct HttpSecretGrant {
+    pub variable_id: String,
+    /// `scheme://host[:port]`.
+    pub origin: String,
+}
+
+/// What `http_request` may reach in an AI command (`operationConfig.http`).
+/// The device part, `tools.httpLocal.commands`, holds the local destinations
+/// only, as an `HttpSettings` without variables.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+pub struct HttpCommandSettings {
+    #[serde(default)]
+    pub access: HttpAccessSettings,
+    #[serde(default)]
+    pub secret_variables: Vec<HttpSecretGrant>,
 }
 
 /// The memory mode of a profile.

@@ -80,27 +80,26 @@ something new.
 - The files and screenshots you attach to the conversation.
 - The web (search and reading pages), unless you turn it off in the profile.
 - **HTTP requests** to APIs (`http_request`): read data from a service, or
-  create, change and delete something there. Not in Ask AI. In a profile, a
-  read (GET, HEAD) over HTTPS to the internet asks, and you can allow it for
-  the chat or always at that address; a write (POST, PUT, PATCH, DELETE)
-  asks every time unless you choose **Always allow** for that method at that
-  address. The **HTTP requests** section of the profile settings switches
-  the tool and lists these rules for removal. Plain HTTP, the
-  local network and this computer ask for every call, with "allow once"
-  only; in the profile you can switch each of them to the regular approvals
-  or off. The local network and this computer are set per device. Link-local
-  and cloud metadata addresses are never reached.
-- Keys and tokens for those requests: give a **secret variable** a
-  **site for AI requests** in Settings → Variables (one exact address:
-  scheme, host, port), then tick it under **Secret variables** in the HTTP
-  settings of a profile or an AI command. The assistant writes it into a
-  header (e.g. `Authorization: Bearer {{var:API_KEY}}`) and TyCo puts the
-  value in. The assistant sees the variable's name, never its value, and the
-  value is sent only to that site, only in a header, over HTTPS (plain HTTP
-  only on this computer or the local network). A value shorter than 4
-  characters is never sent. The value is hidden in what comes back, but a
-  service could echo it in another form, so grant secret variables only to
-  services you trust.
+  create, change and delete something there. Not in Ask AI. The **HTTP
+  requests** section of the profile settings has the usual **Off / Ask /
+  Allow** switch in its header and one row for each kind of destination: the
+  internet over HTTPS, the internet over plain HTTP, the local network and
+  this computer. By default every row asks. **Off** turns the tool off and
+  keeps the rows; a row set to **Allow** runs requests there without asking.
+  When a request asks, a read (GET, HEAD) can be allowed for the chat; a
+  write (POST, PUT, PATCH, DELETE) is allowed one call at a time. The local
+  network and this computer are set per device. Link-local and cloud
+  metadata addresses are never reached.
+- Keys and tokens for those requests: create a **secret variable** in
+  Settings → Variables and tick it under **Secret variables** in the HTTP
+  settings of a profile. The assistant writes it into a header (e.g.
+  `Authorization: Bearer {{var:API_KEY}}`) and TyCo puts the value in. The
+  assistant sees the variable's name, never its value. Every request with a
+  secret variable asks, whatever its row, shows which address the value goes
+  to and is allowed for that one call only; the value is sent only in a
+  header and only over HTTPS. A value shorter than 4 characters is never
+  sent. The value is hidden in what comes back, but a service could echo it
+  in another form, so allow such requests only to services you trust.
 - Today's date with the day of the week, your time zone and the name of your
   system (for example `Linux (Fedora Linux 44)` or `Windows 11`). Every
   assistant gets these — Ask AI, profiles and AI commands — with no setting.
@@ -158,10 +157,11 @@ asks for confirmation, whether the command runs with a window or as a
 [quiet external run](external-control.md#quiet-runs-and-scheduling). The text
 the command works on — a selection from a web page or an email — can steer the
 model, so add only tools you trust with that text. An AI command has no files
-or memory. With HTTP on its list it reads the internet over HTTPS (GET and
-HEAD); write methods, plain HTTP, the local network and this computer need a
-rule in the command's settings naming the exact address and methods, and a
-secret variable must be ticked there and have that address as its site. A call outside them is refused without connecting.
+or memory. With HTTP on its list it reaches the internet over HTTPS; plain
+HTTP, the local network and this computer are off until you allow them in
+the command's HTTP settings. A secret variable ticked there needs the one
+address its value may be sent to, and TyCo sends it nowhere else. A call
+outside these settings is refused without connecting.
 
 A **profile AI command** runs a saved prompt with the selected profile’s
 instructions and current permissions. Its model follows the AI commands
@@ -172,7 +172,9 @@ same places as other commands, including hotkeys, voice and the CLI.
 The command can read and create profile files. It can read or change project
 files where the profile allows that action without confirmation. Memory, when
 enabled, is read-only. Calls that would ask for approval are refused,
-including calls involving sensitive files that require confirmation.
+including calls involving sensitive files that require confirmation. HTTP
+requests run only where the profile's row is **Allow**, and the profile's
+secret variables are not available to its commands.
 
 Use **Extra permissions** to grant web, HTTP, plugin tools or other commands
 explicitly. Profile files and project access are configured on the profile.

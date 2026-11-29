@@ -15,22 +15,24 @@ fn request(method: &str, url: &str) -> HttpToolRequest {
     }
 }
 
-/// A command allowed to reach this computer, with a rule there and the
-/// secret variables `TOKEN` and `KEY` granted for it.
+/// A command allowed to reach this computer, with the secret variables
+/// `TOKEN` and `KEY` granted for it.
 fn config(port: u16) -> Value {
     let origin = format!("http://127.0.0.1:{port}");
     json!({
         "variables": [
-            { "id": "tok", "name": "TOKEN", "isSecret": true, "aiHttpOrigin": origin },
-            { "id": "key", "name": "KEY", "isSecret": true, "aiHttpOrigin": origin }
+            { "id": "tok", "name": "TOKEN", "isSecret": true },
+            { "id": "key", "name": "KEY", "isSecret": true }
         ],
         "tools": { "httpLocal": { "commands": { "cmd": {
-            "access": { "loopback": "regular" },
-            "rules": [{ "origin": origin, "methods": ["GET", "POST"] }]
+            "access": { "loopback": "allow" }
         } } } },
         "commands": [{ "id": "cmd", "operationId": "core.aiTask", "operationConfig": {
             "tools": [{ "sourceKind": "core", "sourceId": "http", "toolName": "http_request" }],
-            "http": { "secretVariableIds": ["tok", "key"] }
+            "http": { "secretVariables": [
+                { "variableId": "tok", "origin": origin },
+                { "variableId": "key", "origin": origin }
+            ] }
         } }]
     })
 }
@@ -206,7 +208,8 @@ fn a_secret_variable_needs_its_grant_its_site_and_its_value() {
     assert!(check(&granted, &config, &other, AddressClass::Loopback, &has_all).is_err());
     // not granted to this command
     let mut ungranted = config.clone();
-    ungranted["commands"][0]["operationConfig"]["http"]["secretVariableIds"] = json!(["key"]);
+    ungranted["commands"][0]["operationConfig"]["http"]["secretVariables"] =
+        json!([{ "variableId": "key", "origin": "http://127.0.0.1:8080" }]);
     assert!(check(
         &policy(&ungranted),
         &ungranted,
@@ -357,10 +360,11 @@ fn a_revoked_grant_or_a_changed_site_is_refused_at_execution() {
     };
     assert!(recheck(&prepared, &policy(&config), &config, &has_all).is_ok());
     let mut revoked = config.clone();
-    revoked["commands"][0]["operationConfig"]["http"]["secretVariableIds"] = json!([]);
+    revoked["commands"][0]["operationConfig"]["http"]["secretVariables"] = json!([]);
     assert!(recheck(&prepared, &policy(&revoked), &revoked, &has_all).is_err());
     let mut moved = config.clone();
-    moved["variables"][0]["aiHttpOrigin"] = json!("https://elsewhere.example.com");
+    moved["commands"][0]["operationConfig"]["http"]["secretVariables"][0]["origin"] =
+        json!("https://elsewhere.example.com");
     assert!(recheck(&prepared, &policy(&moved), &moved, &has_all).is_err());
 }
 
@@ -706,9 +710,10 @@ async fn integration_http_times_out_and_cancels() {
 }
 
 #[tokio::test]
-async fn integration_http_refuses_a_call_outside_the_rules_without_connecting() {
+async fn integration_http_refuses_a_call_whose_access_is_off_without_connecting() {
     let (port, count, _) = serve(|_| response("200 OK", &[], b"")).await;
-    let config = config(port);
+    let mut config = config(port);
+    config["tools"]["httpLocal"]["commands"]["cmd"]["access"]["loopback"] = json!("off");
     let mut call = request("DELETE", &format!("http://127.0.0.1:{port}/x"));
     call.body = None;
     let result = HttpRuns::default()

@@ -34,6 +34,7 @@ fn with_conversation_files<T>(
             "The background executor may only access files through a profile command",
         ));
     }
+    super::ai_web::ensure_run_context(app, window, &context)?;
     let profile_id = context.profile_id().map(str::to_owned);
     let config = app.state::<AppState>().user_config();
     // an AI command has no conversation, and so no attachments nor folders

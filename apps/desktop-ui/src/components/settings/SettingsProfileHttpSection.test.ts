@@ -31,7 +31,7 @@ const mountWith = (props: Record<string, unknown> = {}) =>
   })
 
 describe('SettingsProfileHttpSection', () => {
-  it('switches the tool in its header between off and by rules', async () => {
+  it('switches the tool in its header and sets every row at once', async () => {
     const desktop = installFakeDesktop()
     const wrapper = mountWith()
     const control = wrapper.findComponent(SegmentedControl)
@@ -40,16 +40,49 @@ describe('SettingsProfileHttpSection', () => {
       options: { id: string }[]
     }
     expect(props.modelValue).toBe('ask')
-    expect(props.options.map((item) => item.id)).toEqual(['off', 'ask'])
+    expect(props.options.map((item) => item.id)).toEqual([
+      'off',
+      'ask',
+      'allow',
+    ])
 
     control.vm.$emit('update:modelValue', 'off')
     const [tools] = wrapper.emitted('updateTools')![0] as [ProfileToolSettings]
     expect(sourceState(undefined, tools, HTTP_TOOLS)).toBe('off')
+    // the rows are kept
+    expect(wrapper.emitted('updateHttp')).toBeUndefined()
 
     await wrapper.setProps({ tools })
     expect(
       wrapper.find('.settings-section-content').attributes('inert')
     ).toBeDefined()
+
+    control.vm.$emit('update:modelValue', 'allow')
+    const [shared, device, enabled] = wrapper.emitted('updateHttp')![0] as [
+      unknown,
+      unknown,
+      ProfileToolSettings,
+    ]
+    expect(shared).toEqual({
+      access: { internetHttps: 'allow', internetHttp: 'allow' },
+      secretVariableIds: [],
+    })
+    expect(device).toEqual({
+      access: { localNetwork: 'allow', loopback: 'allow' },
+      secretVariableIds: [],
+    })
+    expect(sourceState(undefined, enabled, HTTP_TOOLS)).toBe('allow')
+    wrapper.unmount()
+    desktop.dispose()
+  })
+
+  it('selects nothing in the header while the rows differ', () => {
+    const desktop = installFakeDesktop()
+    const wrapper = mountWith({
+      http: { access: { internetHttps: 'allow' }, secretVariableIds: [] },
+    })
+    const control = wrapper.findComponent(SegmentedControl)
+    expect((control.props() as { modelValue: string }).modelValue).toBe('mixed')
     wrapper.unmount()
     desktop.dispose()
   })
@@ -72,13 +105,9 @@ describe('SettingsProfileHttpSection', () => {
     const wrapper = mountWith()
     wrapper
       .findComponent(HttpToolSettings)
-      .vm.$emit(
-        'update',
-        { access: {}, rules: [], secretVariableIds: ['v'] },
-        undefined
-      )
+      .vm.$emit('update', { access: {}, secretVariableIds: ['v'] }, undefined)
     expect(wrapper.emitted('updateHttp')![0]).toEqual([
-      { access: {}, rules: [], secretVariableIds: ['v'] },
+      { access: {}, secretVariableIds: ['v'] },
       undefined,
     ])
     wrapper.unmount()

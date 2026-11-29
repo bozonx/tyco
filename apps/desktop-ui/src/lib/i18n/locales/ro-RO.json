@@ -165,7 +165,7 @@
     "toolAllowAlwaysDelete": "Permite mereu ștergerea",
     "searchInChat": "Căutare în chat",
     "toolAllowSessionHttp": "Permite citirea {origin} în această conversație",
-    "toolAllowAlwaysHttp": "Permite mereu {methods} la {origin}"
+    "toolSecretDestination": "Valoarea {variables} va fi trimisă la {origin}"
   },
   "chatTools": {
     "files": {
@@ -226,52 +226,44 @@
     },
     "replyBlocks": { "toolLabel": "Blocuri de răspuns" },
     "http": {
-      "accessAllowed": "Permis",
-      "accessAskEach": "Întreabă la fiecare apel",
       "accessInternetHttp": "Internet prin HTTP necriptat",
       "accessInternetHttps": "Internet prin HTTPS",
       "accessLocalNetwork": "Rețea locală",
       "accessLoopback": "Acest computer",
-      "accessOff": "Oprit",
-      "accessRegular": "Aprobări obișnuite",
-      "addRule": "Adaugă regulă",
       "body": "Corp ({bytes} octeți)",
       "classBlocked": "Adresă blocată",
       "classLoopback": "Acest computer",
       "classPrivate": "Rețea locală",
       "classPublic": "Internet",
-      "commandSettingsHint": "O comandă rulează fără întrebări: citește internetul prin HTTPS; metodele de scriere, HTTP necriptat, rețeaua locală și acest computer necesită o regulă.",
+      "commandSettingsHint": "O comandă rulează fără întrebări: ajunge doar la ce este permis mai jos. Implicit, internetul prin HTTPS.",
       "group": "Cereri HTTP",
       "groupHint": "Apelarea API-urilor HTTP: citirea datelor unui serviciu, crearea sau modificarea a ceva de la distanță.",
       "groupNotes": "Fiecare apel este verificat din nou înainte de trimitere. Variabilele secrete sunt puse de TyCo și nu sunt arătate niciodată asistentului.",
       "headers": "Antete",
       "httpLocalDeviceHint": "Rețeaua locală și acest computer se setează doar pe acest dispozitiv: în altă parte adresele lor înseamnă alte mașini.",
-      "methods": "Metode",
       "missingVariable": "Variabilă ștearsă",
-      "noRules": "Nicio regulă.",
       "noSecretVariables": "Adaugă o variabilă secretă în Variabile pentru a o acorda.",
       "noticeLocalNetwork": "Cererea merge la un dispozitiv din rețeaua locală.",
       "noticeLoopback": "Cererea merge la un serviciu de pe acest computer.",
       "noticePlainHttp": "Cererea nu este criptată.",
       "noValueHere": "Nicio valoare pe acest dispozitiv",
-      "origin": "Origine",
       "profileSettingsHint": "Ce pot atinge cererile HTTP ale asistentului în conversațiile acestui profil.",
       "remove": "Elimină",
       "requestLabel": "Cerere HTTP",
-      "rules": "Permis fără întrebare",
-      "rulesCommandHint": "Metode permise la o origine exactă (schemă, gazdă și port), de ex. POST la https://api.example.com.",
-      "rulesProfileHint": "Salvate prin „Permite mereu” într-o conversație. Elimină o regulă pentru a fi întrebat din nou.",
       "unencrypted": "Necriptat",
-      "warnNoRule": "{destination} este pornit, dar nicio regulă nu permite încă un apel acolo.",
-      "warnAccessOff": "Accesul la {origin} este oprit: regula sau variabila sa secretă nu are efect.",
+      "warnAccessOff": "Accesul la {origin} este oprit: variabila sa secretă nu este trimisă.",
       "secretVariables": "Variabile secrete",
-      "secretVariablesHint": "Asistentul poate pune o variabilă bifată într-un antet al cererii ca {example}. TyCo trimite valoarea doar la site-ul setat pentru variabilă în Variabile; asistentul vede doar numele.",
-      "noSite": "Niciun site setat",
       "editVariable": "Editează variabila",
       "unencryptedSecret": "Secret necriptat",
-      "noticeUnencryptedSecret": "Variabila secretă este trimisă necriptat.",
       "secretVariableSent": "TyCo pune valoarea; asistentul nu o vede",
-      "warnPlainSecret": "{name} este pentru {origin}, HTTP necriptat spre internet: nu este trimisă niciodată acolo."
+      "warnPlainSecret": "{name} este pentru {origin}, HTTP necriptat spre internet: nu este trimisă niciodată acolo.",
+      "secretVariablesProfileHint": "Asistentul poate pune o variabilă bifată într-un antet al cererii ca {example} și îi vede doar numele. Fiecare cerere cu o variabilă te întreabă, arată unde ajunge valoarea și se trimite doar prin HTTPS.",
+      "secretVariablesCommandHint": "Asistentul poate pune o variabilă bifată într-un antet al cererii ca {example} și îi vede doar numele. Într-o comandă nu este întrebat nimeni, așa că TyCo trimite valoarea doar la adresa indicată pentru ea.",
+      "secretOrigin": "Adresa la care se trimite valoarea",
+      "secretOriginMissing": "Introdu adresa la care se trimite valoarea, de exemplu https://api.example.com.",
+      "secretOriginInvalid": "Introdu o adresă precum https://api.example.com, fără cale.",
+      "accessAskHint": "Activat; fiecare cerere întreabă întâi",
+      "accessAllowHint": "Activat; cererile rulează fără întrebări"
     }
   },
   "commandRun": {
@@ -1775,9 +1767,6 @@
     "hintSecretNotAllowed": "{name} este o variabilă secretă și nu poate fi folosită aici",
     "createPlain": "Variabilă obișnuită",
     "createSecret": "Variabilă secretă",
-    "aiHttpOrigin": "Site pentru cererile AI",
-    "aiHttpOriginHint": "Singura adresă (schemă, gazdă și port) la care cererile HTTP ale asistentului pot trimite această valoare, într-un antet și doar din profilurile și comenzile AI care acordă variabila. Lăsați gol ca nicio cerere AI să nu o trimită.",
-    "aiHttpOriginInvalid": "Introduceți o adresă precum https://api.example.com, fără cale.",
     "secretWhereAi": "Cererile HTTP ale asistentului: într-un antet, doar la site-ul setat mai jos"
   },
   "favorites": {
@@ -1993,9 +1982,7 @@
     "sensitiveFilesAllow": "Permite ca pe celelalte fișiere",
     "sensitiveFilesDeny": "Nu deschide niciodată",
     "sensitiveFilesPatterns": "Nume",
-    "sensitiveFilesPatternsInfo": "Un nume pe rând. * înseamnă orice caractere, ? un singur caracter; majusculele nu contează. Numele unui dosar acoperă tot ce conține. ! înaintea unui nume face o excepție, de ex. !.env.example.",
-    "byRules": "După reguli",
-    "byRulesHint": "Pornit; fiecare apel urmează accesul la rețea și regulile instrumentului"
+    "sensitiveFilesPatternsInfo": "Un nume pe rând. * înseamnă orice caractere, ? un singur caracter; majusculele nu contează. Numele unui dosar acoperă tot ce conține. ! înaintea unui nume face o excepție, de ex. !.env.example."
   },
   "userDataSetup": {
     "title": "Configurarea folderului de date",

@@ -112,41 +112,6 @@ pub fn shared_class(addresses: &[SocketAddr]) -> Option<AddressClass> {
         .then_some(first)
 }
 
-/// The class a URL host has without resolving it: an IP literal's own,
-/// `localhost` (and its subdomains) this computer, any other name the
-/// internet. The approvals of the webview key by it; Rust checks it against
-/// the resolution.
-pub fn assumed_class_of_host(host: &url::Host<&str>) -> AddressClass {
-    match host {
-        url::Host::Ipv4(address) => classify_v4(*address),
-        url::Host::Ipv6(address) => classify_v6(*address),
-        url::Host::Domain(name) => {
-            let name = name.trim_end_matches('.').to_ascii_lowercase();
-            if name == "localhost" || name.ends_with(".localhost") {
-                AddressClass::Loopback
-            } else {
-                AddressClass::Public
-            }
-        }
-    }
-}
-
-/// Whether a host name is one a single device knows the meaning of: an IP
-/// literal of this computer or the local network, `localhost`, or a name
-/// without a dot that only a local resolver answers.
-pub fn is_device_local_host(host: &url::Host<&str>) -> bool {
-    match host {
-        url::Host::Domain(name) => {
-            let name = name.trim_end_matches('.');
-            !name.contains('.') || assumed_class_of_host(host) == AddressClass::Loopback
-        }
-        _ => matches!(
-            assumed_class_of_host(host),
-            AddressClass::Loopback | AddressClass::Private
-        ),
-    }
-}
-
 /// Resolves `host` within `timeout`; the addresses, never empty.
 pub async fn resolve(
     host: &str,
@@ -233,22 +198,5 @@ mod tests {
         assert_eq!(shared_class(&[public, public]), Some(AddressClass::Public));
         assert_eq!(shared_class(&[public, private]), None);
         assert_eq!(shared_class(&[]), None);
-    }
-
-    #[test]
-    fn assumes_the_class_of_a_host() {
-        let host = |value: &str| url::Url::parse(value).unwrap();
-        let assumed = |value: &str| assumed_class_of_host(&host(value).host().unwrap());
-        assert_eq!(assumed("http://localhost:8080/"), AddressClass::Loopback);
-        assert_eq!(assumed("http://api.localhost/"), AddressClass::Loopback);
-        assert_eq!(assumed("http://192.168.1.10/"), AddressClass::Private);
-        assert_eq!(assumed("http://[::1]/"), AddressClass::Loopback);
-        assert_eq!(assumed("https://example.com/"), AddressClass::Public);
-        let local = |value: &str| is_device_local_host(&host(value).host().unwrap());
-        assert!(local("http://nas/"));
-        assert!(local("http://10.0.0.2/"));
-        assert!(local("http://localhost/"));
-        assert!(!local("https://example.com/"));
-        assert!(!local("https://8.8.8.8/"));
     }
 }

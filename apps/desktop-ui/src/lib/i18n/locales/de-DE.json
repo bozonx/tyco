@@ -165,7 +165,7 @@
     "toolAllowAlwaysDelete": "Löschen immer erlauben",
     "searchInChat": "Im Chat suchen",
     "toolAllowSessionHttp": "Lesen von {origin} in diesem Chat erlauben",
-    "toolAllowAlwaysHttp": "{methods} auf {origin} immer erlauben"
+    "toolSecretDestination": "Der Wert von {variables} wird an {origin} gesendet"
   },
   "chatTools": {
     "files": {
@@ -226,52 +226,44 @@
     },
     "replyBlocks": { "toolLabel": "Antwortblöcke" },
     "http": {
-      "accessAllowed": "Erlaubt",
-      "accessAskEach": "Jedes Mal fragen",
       "accessInternetHttp": "Internet über HTTP (unverschlüsselt)",
       "accessInternetHttps": "Internet über HTTPS",
       "accessLocalNetwork": "Lokales Netzwerk",
       "accessLoopback": "Dieser Computer",
-      "accessOff": "Aus",
-      "accessRegular": "Normale Freigaben",
-      "addRule": "Regel hinzufügen",
       "body": "Body ({bytes} Bytes)",
       "classBlocked": "Gesperrte Adresse",
       "classLoopback": "Dieser Computer",
       "classPrivate": "Lokales Netzwerk",
       "classPublic": "Internet",
-      "commandSettingsHint": "Ein Befehl läuft ohne Rückfragen: Er liest das Internet über HTTPS; Schreibmethoden, unverschlüsseltes HTTP, das lokale Netzwerk und dieser Computer brauchen eine Regel.",
+      "commandSettingsHint": "Ein Befehl läuft ohne Rückfragen: Er erreicht nur, was unten erlaubt ist. Standardmäßig ist das das Internet über HTTPS.",
       "group": "HTTP-Anfragen",
       "groupHint": "HTTP-APIs aufrufen: Daten eines Dienstes lesen, etwas entfernt anlegen oder ändern.",
       "groupNotes": "Jeder Aufruf wird vor dem Senden erneut geprüft. Geheime Variablen setzt TyCo ein, der Assistent sieht sie nie.",
       "headers": "Header",
       "httpLocalDeviceHint": "Lokales Netzwerk und dieser Computer werden nur auf diesem Gerät eingestellt: Anderswo meinen ihre Adressen andere Rechner.",
-      "methods": "Methoden",
       "missingVariable": "Gelöschte Variable",
-      "noRules": "Keine Regeln.",
       "noSecretVariables": "Lege unter Variablen eine geheime Variable an, um sie freizugeben.",
       "noticeLocalNetwork": "Die Anfrage geht an ein Gerät im lokalen Netzwerk.",
       "noticeLoopback": "Die Anfrage geht an einen Dienst auf diesem Computer.",
       "noticePlainHttp": "Die Anfrage ist unverschlüsselt.",
       "noValueHere": "Kein Wert auf diesem Gerät",
-      "origin": "Ursprung",
       "profileSettingsHint": "Was die HTTP-Anfragen des Assistenten in den Chats dieses Profils erreichen dürfen.",
       "remove": "Entfernen",
       "requestLabel": "HTTP-Anfrage",
-      "rules": "Ohne Rückfrage erlaubt",
-      "rulesCommandHint": "Methoden, die für einen genauen Ursprung (Schema, Host und Port) erlaubt sind, z. B. POST auf https://api.example.com.",
-      "rulesProfileHint": "Gespeichert mit „Immer erlauben“ im Chat. Entferne eine Regel, um wieder gefragt zu werden.",
       "unencrypted": "Unverschlüsselt",
-      "warnNoRule": "{destination} ist an, aber noch keine Regel erlaubt dort einen Aufruf.",
-      "warnAccessOff": "Der Zugriff auf {origin} ist aus: Seine Regel oder geheime Variable wirkt nicht.",
+      "warnAccessOff": "Der Zugriff auf {origin} ist aus: Seine geheime Variable wird nicht gesendet.",
       "secretVariables": "Geheime Variablen",
-      "secretVariablesHint": "Der Assistent darf eine angehakte Variable als {example} in einen Anfrage-Header setzen. TyCo sendet den Wert nur an die Website, die bei der Variablen unter „Variablen“ eingetragen ist; der Assistent sieht nur den Namen.",
-      "noSite": "Keine Website festgelegt",
       "editVariable": "Variable bearbeiten",
       "unencryptedSecret": "Geheimnis unverschlüsselt",
-      "noticeUnencryptedSecret": "Die geheime Variable wird unverschlüsselt gesendet.",
       "secretVariableSent": "TyCo setzt den Wert ein; der Assistent sieht ihn nicht",
-      "warnPlainSecret": "{name} gilt für {origin}, unverschlüsseltes HTTP ins Internet: Sie wird dorthin nie gesendet."
+      "warnPlainSecret": "{name} gilt für {origin}, unverschlüsseltes HTTP ins Internet: Sie wird dorthin nie gesendet.",
+      "secretVariablesProfileHint": "Der Assistent darf eine angehakte Variable als {example} in einen Anfrage-Header setzen und sieht nur ihren Namen. Jede Anfrage mit einer Variablen fragt Sie, zeigt, wohin der Wert geht, und wird nur über HTTPS gesendet.",
+      "secretVariablesCommandHint": "Der Assistent darf eine angehakte Variable als {example} in einen Anfrage-Header setzen und sieht nur ihren Namen. In einem Befehl wird niemand gefragt, daher sendet TyCo den Wert nur an die dafür angegebene Adresse.",
+      "secretOrigin": "Adresse, an die der Wert gesendet wird",
+      "secretOriginMissing": "Geben Sie die Adresse ein, an die der Wert gesendet wird, z. B. https://api.example.com.",
+      "secretOriginInvalid": "Geben Sie eine Adresse wie https://api.example.com ohne Pfad ein.",
+      "accessAskHint": "Ein; jede Anfrage fragt zuerst",
+      "accessAllowHint": "Ein; Anfragen laufen ohne Rückfrage"
     }
   },
   "commandRun": {
@@ -1775,9 +1767,6 @@
     "hintSecretNotAllowed": "{name} ist eine geheime Variable und kann hier nicht verwendet werden",
     "createPlain": "Normale Variable",
     "createSecret": "Geheime Variable",
-    "aiHttpOrigin": "Website für KI-Anfragen",
-    "aiHttpOriginHint": "Die einzige Adresse (Schema, Host und Port), an die HTTP-Anfragen des Assistenten diesen Wert senden dürfen – im Header und nur aus Profilen und KI-Befehlen, die die Variable freigeben. Leer lassen, damit keine KI-Anfrage ihn sendet.",
-    "aiHttpOriginInvalid": "Geben Sie eine Adresse wie https://api.example.com ohne Pfad ein.",
     "secretWhereAi": "HTTP-Anfragen des Assistenten: im Header und nur an die unten festgelegte Website"
   },
   "favorites": {
@@ -1993,9 +1982,7 @@
     "sensitiveFilesAllow": "Wie andere Dateien erlauben",
     "sensitiveFilesDeny": "Nie öffnen",
     "sensitiveFilesPatterns": "Namen",
-    "sensitiveFilesPatternsInfo": "Ein Name pro Zeile. * steht für beliebige Zeichen, ? für eines; Groß- und Kleinschreibung spielt keine Rolle. Der Name eines Ordners umfasst alles darin. ! vor einem Namen macht eine Ausnahme, z. B. !.env.example.",
-    "byRules": "Nach Regeln",
-    "byRulesHint": "An; jeder Aufruf folgt dem Netzwerkzugriff und den Regeln des Werkzeugs"
+    "sensitiveFilesPatternsInfo": "Ein Name pro Zeile. * steht für beliebige Zeichen, ? für eines; Groß- und Kleinschreibung spielt keine Rolle. Der Name eines Ordners umfasst alles darin. ! vor einem Namen macht eine Ausnahme, z. B. !.env.example."
   },
   "userDataSetup": {
     "title": "Datenordner einrichten",

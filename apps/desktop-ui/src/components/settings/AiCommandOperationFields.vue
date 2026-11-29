@@ -271,7 +271,6 @@ import {
   isDebugChatToolsEnabled,
 } from '../../lib/chat-tools/debug-chat-tools'
 import { profileCommandFileCapabilities } from '../../lib/chat-tools/file-tools'
-import { deviceHttpSettings } from '../../lib/chat-tools/http-access'
 import {
   COMMANDS_SOURCE,
   COMMAND_TOOL,
@@ -329,6 +328,7 @@ import VariableReferenceHints from './VariableReferenceHints.vue'
 import {
   type AiFileRoot,
   type CommandConfig,
+  type HttpCommandSettings,
   type HttpSettings,
   type ToolRef,
   type UserConfig,
@@ -476,12 +476,9 @@ const hasHttpTool = computed(
     settingsContext !== null &&
     whitelistHas(config.value.tools, HTTP_SOURCE, 'http_request')
 )
-const deviceHttp = computed(() =>
-  deviceHttpSettings(
-    settingsContext?.draft.value.tools,
-    'commands',
-    props.command.id
-  )
+const deviceHttp = computed(
+  () =>
+    settingsContext?.draft.value.tools?.httpLocal?.commands?.[props.command.id]
 )
 const secretVariables = computed(() =>
   (props.userConfig?.variables ?? []).filter((variable) => variable.isSecret)
@@ -490,7 +487,7 @@ const hasSecretValue = (variableId: string) =>
   Object.hasOwn(secretsStore.secrets, `var.${variableId}`)
 /** The shared part goes with the command, the local one stays on the device */
 const updateHttp = (
-  shared: HttpSettings | undefined,
+  shared: HttpSettings | HttpCommandSettings | undefined,
   device: HttpSettings | undefined
 ) => {
   emit('update', 'http', shared)

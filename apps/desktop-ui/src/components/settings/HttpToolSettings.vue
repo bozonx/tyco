@@ -17,7 +17,7 @@
       <SegmentedControl
         size="sm"
         :label="t(ACCESS_LABEL_KEYS[key])"
-        :model-value="httpAccessSetting(kind, merged, key)"
+        :model-value="httpAccessSetting(kind, access, key)"
         :options="accessOptions"
         @update:model-value="setAccess(key, $event as HttpAccess)"
       />
@@ -26,67 +26,14 @@
     <FieldRow
       vertical
       density="compact"
-      :label="t('chatTools.http.rules')"
-      :info="
-        kind === 'profile'
-          ? t('chatTools.http.rulesProfileHint')
-          : t('chatTools.http.rulesCommandHint')
-      "
-    >
-      <p v-if="!merged.rules.length" class="http-settings-empty">
-        {{ t('chatTools.http.noRules') }}
-      </p>
-      <ul v-else class="http-settings-list">
-        <li v-for="(rule, index) in merged.rules" :key="ruleKey(rule, index)">
-          <span class="http-settings-mono">{{ rule.methods.join(', ') }}</span>
-          <span class="http-settings-mono http-settings-grow">
-            {{ rule.origin }}
-          </span>
-          <Button
-            size="xs"
-            variant="ghost"
-            icon="mdi:close"
-            type="button"
-            @click="emitSplit(withoutHttpRule(merged, index))"
-          >
-            {{ t('chatTools.http.remove') }}
-          </Button>
-        </li>
-      </ul>
-      <div v-if="kind === 'aiCommand'" class="http-settings-add">
-        <FieldInput
-          v-model="ruleOrigin"
-          size="sm"
-          :aria-label="t('chatTools.http.origin')"
-          placeholder="https://api.example.com"
-        />
-        <FieldInput
-          v-model="ruleMethods"
-          size="sm"
-          :aria-label="t('chatTools.http.methods')"
-          placeholder="GET, POST"
-        />
-        <Button
-          size="sm"
-          variant="neutral"
-          icon="mdi:plus"
-          type="button"
-          :disabled="!newRule"
-          @click="addRule"
-        >
-          {{ t('chatTools.http.addRule') }}
-        </Button>
-      </div>
-    </FieldRow>
-
-    <FieldRow
-      vertical
-      density="compact"
       :label="t('chatTools.http.secretVariables')"
       :info="
-        t('chatTools.http.secretVariablesHint', {
-          example: variablePlaceholder('NAME'),
-        })
+        t(
+          kind === 'profile'
+            ? 'chatTools.http.secretVariablesProfileHint'
+            : 'chatTools.http.secretVariablesCommandHint',
+          { example: variablePlaceholder('NAME') }
+        )
       "
     >
       <p v-if="!secretVariables.length" class="http-settings-empty">
@@ -94,50 +41,65 @@
       </p>
       <ul v-else class="http-settings-list">
         <li v-for="variable in secretVariables" :key="variable.id">
-          <FieldCheckbox
-            :model-value="isGranted(variable.id)"
-            :label="variable.name"
-            @update:model-value="setGranted(variable.id, $event)"
-          />
-          <span
-            v-if="variable.aiHttpOrigin"
-            class="http-settings-mono http-settings-grow http-settings-muted"
-            :title="variable.aiHttpOrigin"
+          <div class="http-settings-variable">
+            <FieldCheckbox
+              :model-value="isChecked(variable.id)"
+              :label="variable.name"
+              @update:model-value="setChecked(variable.id, $event)"
+            />
+            <span class="http-settings-grow" />
+            <Badge v-if="!hasValue(variable.id)" tone="warning">
+              {{ t('chatTools.http.noValueHere') }}
+            </Badge>
+            <IconButton
+              v-if="settingsContext"
+              size="xs"
+              variant="ghost"
+              icon="mdi:pencil-outline"
+              type="button"
+              :label="t('chatTools.http.editVariable')"
+              :title="t('chatTools.http.editVariable')"
+              @click="settingsContext.editVariable(variable.id)"
+            />
+          </div>
+          <div
+            v-if="kind === 'aiCommand' && isChecked(variable.id)"
+            class="http-settings-origin"
           >
-            {{ variable.aiHttpOrigin }}
-          </span>
-          <span v-else class="http-settings-grow">
-            <Badge tone="warning">{{ t('chatTools.http.noSite') }}</Badge>
-          </span>
-          <Badge v-if="!hasValue(variable.id)" tone="warning">
-            {{ t('chatTools.http.noValueHere') }}
-          </Badge>
-          <IconButton
-            v-if="settingsContext"
-            size="xs"
-            variant="ghost"
-            icon="mdi:pencil-outline"
-            type="button"
-            :label="t('chatTools.http.editVariable')"
-            :title="t('chatTools.http.editVariable')"
-            @click="settingsContext.editVariable(variable.id)"
-          />
+            <FieldInput
+              :model-value="originDraftOf(variable.id)"
+              size="sm"
+              :aria-label="t('chatTools.http.secretOrigin')"
+              :aria-invalid="Boolean(originIssueOf(variable.id))"
+              placeholder="https://api.example.com"
+              @update:model-value="setOrigin(variable.id, String($event))"
+            />
+            <span
+              v-if="originIssueOf(variable.id)"
+              class="http-settings-issue"
+              role="alert"
+            >
+              {{ originIssueOf(variable.id) }}
+            </span>
+          </div>
         </li>
       </ul>
       <ul v-if="missingVariableIds.length" class="http-settings-list">
         <li v-for="variableId in missingVariableIds" :key="variableId">
-          <span class="http-settings-grow http-settings-muted">
-            {{ t('chatTools.http.missingVariable') }}
-          </span>
-          <Button
-            size="xs"
-            variant="ghost"
-            icon="mdi:close"
-            type="button"
-            @click="setGranted(variableId, false)"
-          >
-            {{ t('chatTools.http.remove') }}
-          </Button>
+          <div class="http-settings-variable">
+            <span class="http-settings-grow http-settings-muted">
+              {{ t('chatTools.http.missingVariable') }}
+            </span>
+            <Button
+              size="xs"
+              variant="ghost"
+              icon="mdi:close"
+              type="button"
+              @click="setChecked(variableId, false)"
+            >
+              {{ t('chatTools.http.remove') }}
+            </Button>
+          </div>
         </li>
       </ul>
     </FieldRow>
@@ -155,15 +117,16 @@ import {
   type HttpContextKind,
   accessKeyOf,
   assumedClassOfHost,
+  emptyHttpCommandSettings,
+  emptyHttpSettings,
   httpAccessSetting,
+  isEmptyHttpCommandSettings,
   isEmptyHttpSettings,
-  isHttpMethod,
-  mergedHttpSettings,
-  normalizedOrigin,
-  splitHttpSettings,
-  withHttpRule,
+  mergedHttpAccess,
+  splitHttpAccess,
+  typedHttpOrigin,
+  withCommandSecretVariable,
   withSecretVariable,
-  withoutHttpRule,
 } from '../../lib/chat-tools/http-access'
 import { SETTINGS_CONTEXT_KEY } from '../../lib/settings/settings-context'
 import Badge from '../common/Badge.vue'
@@ -175,29 +138,36 @@ import IconButton from '../common/IconButton.vue'
 import SegmentedControl from '../common/SegmentedControl.vue'
 import { variablePlaceholder } from '@tyco/shared'
 import type {
-  AddressClass,
   HttpAccess,
-  HttpRule,
+  HttpCommandSettings,
   HttpSettings,
 } from '@tyco/shared'
 
+/**
+ * The network access of `http_request` by kind of destination and the secret
+ * variables it is given: a profile gives a variable out by a checkbox and is
+ * asked about every call that sends it; an AI command, where nobody is asked,
+ * names the only origin each one goes to
+ */
 const props = defineProps<{
   kind: HttpContextKind
-  /** Synced with the profile or the command */
-  shared: HttpSettings | undefined
-  /** Kept on this device: the local destinations */
+  /**
+   * Synced with the profile (`HttpSettings`) or the command
+   * (`HttpCommandSettings`)
+   */
+  shared: HttpSettings | HttpCommandSettings | undefined
+  /** Kept on this device: the access to the local destinations */
   device: HttpSettings | undefined
-  /** The secret variables that may be granted, with their sites */
-  secretVariables: readonly {
-    id: string
-    name: string
-    aiHttpOrigin?: string
-  }[]
+  /** The secret variables that may be given out */
+  secretVariables: readonly { id: string; name: string }[]
   /** Whether this device has a value for a variable */
   hasValue: (variableId: string) => boolean
 }>()
 const emit = defineEmits<{
-  update: [shared: HttpSettings | undefined, device: HttpSettings | undefined]
+  update: [
+    shared: HttpSettings | HttpCommandSettings | undefined,
+    device: HttpSettings | undefined,
+  ]
 }>()
 const { t } = useI18n()
 // opens a variable to edit; absent outside the settings
@@ -210,118 +180,154 @@ const ACCESS_LABEL_KEYS: Record<HttpAccessKey, string> = {
   loopback: 'chatTools.http.accessLoopback',
 }
 
-const merged = computed(() => mergedHttpSettings(props.shared, props.device))
+const profileShared = computed(() =>
+  props.kind === 'profile'
+    ? ((props.shared as HttpSettings | undefined) ?? emptyHttpSettings())
+    : undefined
+)
+const commandShared = computed(() =>
+  props.kind === 'aiCommand'
+    ? ((props.shared as HttpCommandSettings | undefined) ??
+      emptyHttpCommandSettings())
+    : undefined
+)
 
-/** The access key a rule or grant origin falls under, as assumed */
-const accessKeyOfOrigin = (origin: string, addressClass?: AddressClass) => {
-  const url = new URL(origin)
-  return accessKeyOf(
-    url.protocol === 'https:',
-    addressClass ?? assumedClassOfHost(url.hostname)
-  )
+const access = computed(() =>
+  mergedHttpAccess(props.shared?.access, props.device?.access)
+)
+
+/** Saves the shared part, the device's on its own */
+function save(
+  shared: HttpSettings | HttpCommandSettings,
+  device: HttpSettings | undefined
+) {
+  const isEmpty =
+    'secretVariables' in shared
+      ? isEmptyHttpCommandSettings(shared)
+      : isEmptyHttpSettings(shared)
+  emit('update', isEmpty ? undefined : shared, device)
 }
 
-/**
- * What is set up but cannot work, shown before anything runs: an access a
- * command turned on without a rule for it, a rule or granted variable whose
- * access is off, a variable that could only go unencrypted to the internet
- */
-const warnings = computed(() => {
-  const settings = merged.value
-  const found: string[] = []
-  const accessOf = (key: HttpAccessKey | undefined) =>
-    key ? httpAccessSetting(props.kind, settings, key) : 'off'
-  if (props.kind === 'aiCommand')
-    for (const key of HTTP_ACCESS_KEYS) {
-      if (key === 'internetHttps' || accessOf(key) === 'off') continue
-      const hasRule = settings.rules.some(
-        (rule) => accessKeyOfOrigin(rule.origin, rule.addressClass) === key
-      )
-      if (!hasRule)
-        found.push(
-          t('chatTools.http.warnNoRule', {
-            destination: t(ACCESS_LABEL_KEYS[key]),
-          })
-        )
-    }
-  for (const rule of settings.rules)
-    if (accessOf(accessKeyOfOrigin(rule.origin, rule.addressClass)) === 'off')
-      found.push(t('chatTools.http.warnAccessOff', { origin: rule.origin }))
-  for (const variable of props.secretVariables) {
-    const origin = variable.aiHttpOrigin
-    if (!origin || !settings.secretVariableIds.includes(variable.id)) continue
-    const key = accessKeyOfOrigin(origin)
-    if (key === 'internetHttp')
-      found.push(
-        t('chatTools.http.warnPlainSecret', { name: variable.name, origin })
-      )
-    else if (accessOf(key) === 'off')
-      found.push(t('chatTools.http.warnAccessOff', { origin }))
-  }
-  return [...new Set(found)]
-})
+const setAccess = (key: HttpAccessKey, value: HttpAccess) => {
+  const split = splitHttpAccess({ ...access.value, [key]: value })
+  const shared = profileShared.value ?? commandShared.value!
+  save({ ...shared, access: split.shared }, split.device)
+}
+
+const saveShared = (shared: HttpSettings | HttpCommandSettings) =>
+  save(shared, props.device)
 
 const accessOptions = computed(() => [
-  { id: 'off', name: t('chatTools.http.accessOff') },
+  { id: 'off', name: t('settings.accessOff') },
   ...(props.kind === 'profile'
-    ? [{ id: 'askEach', name: t('chatTools.http.accessAskEach') }]
+    ? [{ id: 'ask', name: t('settings.accessAsk') }]
     : []),
-  {
-    id: 'regular',
-    name:
-      props.kind === 'profile'
-        ? t('chatTools.http.accessRegular')
-        : t('chatTools.http.accessAllowed'),
-  },
+  { id: 'allow', name: t('settings.accessAllow') },
 ])
 
-/** Saves the settings, each part where it belongs */
-const emitSplit = (settings: HttpSettings) => {
-  const { shared, device } = splitHttpSettings(settings)
-  emit(
-    'update',
-    isEmptyHttpSettings(shared) ? undefined : shared,
-    isEmptyHttpSettings(device) ? undefined : device
+/** The origins typed for the variables of a command, kept while invalid */
+const originDrafts = ref<Record<string, string>>({})
+/** The variables of a command checked before their origin is valid */
+const pendingIds = ref<ReadonlySet<string>>(new Set())
+
+const grantOf = (variableId: string) =>
+  commandShared.value?.secretVariables.find(
+    (grant) => grant.variableId === variableId
+  )
+
+const isChecked = (variableId: string) =>
+  props.kind === 'profile'
+    ? profileShared.value!.secretVariableIds.includes(variableId)
+    : Boolean(grantOf(variableId)) || pendingIds.value.has(variableId)
+
+const originDraftOf = (variableId: string) =>
+  originDrafts.value[variableId] ?? grantOf(variableId)?.origin ?? ''
+
+const originIssueOf = (variableId: string) => {
+  const draft = originDraftOf(variableId)
+  if (!draft.trim()) return t('chatTools.http.secretOriginMissing')
+  return typedHttpOrigin(draft)
+    ? undefined
+    : t('chatTools.http.secretOriginInvalid')
+}
+
+const withPending = (variableId: string, isPending: boolean) => {
+  const next = new Set(pendingIds.value)
+  if (isPending) next.add(variableId)
+  else next.delete(variableId)
+  pendingIds.value = next
+}
+
+function setChecked(variableId: string, isOn: boolean) {
+  if (props.kind === 'profile') {
+    saveShared(withSecretVariable(profileShared.value, variableId, isOn))
+    return
+  }
+  if (isOn) {
+    const origin = typedHttpOrigin(originDraftOf(variableId))
+    if (origin)
+      saveShared(
+        withCommandSecretVariable(commandShared.value, variableId, origin)
+      )
+    else withPending(variableId, true)
+    return
+  }
+  withPending(variableId, false)
+  const { [variableId]: _dropped, ...drafts } = originDrafts.value
+  originDrafts.value = drafts
+  saveShared(
+    withCommandSecretVariable(commandShared.value, variableId, undefined)
   )
 }
 
-const setAccess = (key: HttpAccessKey, access: HttpAccess) =>
-  emitSplit({
-    ...merged.value,
-    access: { ...merged.value.access, [key]: access },
-  })
-
-const ruleKey = (rule: HttpRule, index: number) =>
-  `${rule.origin}:${rule.addressClass ?? ''}:${index}`
-
-const ruleOrigin = ref('')
-const ruleMethods = ref('GET')
-const newRule = computed((): HttpRule | undefined => {
-  const origin = normalizedOrigin(ruleOrigin.value)
-  const methods = ruleMethods.value
-    .split(/[\s,]+/)
-    .map((method) => method.trim().toUpperCase())
-    .filter(Boolean)
-  if (!origin || !methods.length || !methods.every(isHttpMethod))
-    return undefined
-  return { origin, methods: [...new Set(methods)] }
-})
-const addRule = () => {
-  if (!newRule.value) return
-  emitSplit(withHttpRule(merged.value, newRule.value))
-  ruleOrigin.value = ''
+/** A valid origin is saved as typed; an invalid one waits in its field */
+function setOrigin(variableId: string, value: string) {
+  originDrafts.value = { ...originDrafts.value, [variableId]: value }
+  const origin = typedHttpOrigin(value)
+  if (!origin) return
+  withPending(variableId, false)
+  saveShared(withCommandSecretVariable(commandShared.value, variableId, origin))
 }
 
-const isGranted = (variableId: string) =>
-  merged.value.secretVariableIds.includes(variableId)
-const setGranted = (variableId: string, isOn: boolean) =>
-  emitSplit(withSecretVariable(merged.value, variableId, isOn))
+/** The ids given out: by the profile, or by the command with their origins */
+const grantedIds = computed(() =>
+  props.kind === 'profile'
+    ? profileShared.value!.secretVariableIds
+    : commandShared.value!.secretVariables.map((grant) => grant.variableId)
+)
+
 /** Granted variables deleted since: shown so that they can be taken off */
 const missingVariableIds = computed(() =>
-  merged.value.secretVariableIds.filter(
+  grantedIds.value.filter(
     (id) => !props.secretVariables.some((variable) => variable.id === id)
   )
 )
+
+/**
+ * What is set up but cannot work, shown before anything runs: a variable of a
+ * command whose site is unencrypted on the internet or whose access is off
+ */
+const warnings = computed(() => {
+  const found: string[] = []
+  for (const grant of commandShared.value?.secretVariables ?? []) {
+    const name = props.secretVariables.find(
+      (variable) => variable.id === grant.variableId
+    )?.name
+    if (!name) continue
+    const url = new URL(grant.origin)
+    const key = accessKeyOf(
+      url.protocol === 'https:',
+      assumedClassOfHost(url.hostname)
+    )
+    if (key === 'internetHttp')
+      found.push(
+        t('chatTools.http.warnPlainSecret', { name, origin: grant.origin })
+      )
+    else if (!key || httpAccessSetting(props.kind, access.value, key) === 'off')
+      found.push(t('chatTools.http.warnAccessOff', { origin: grant.origin }))
+  }
+  return [...new Set(found)]
+})
 </script>
 
 <style scoped>
@@ -343,35 +349,35 @@ const missingVariableIds = computed(() =>
   padding: 0;
   list-style: none;
 }
-.http-settings-list li {
+.http-settings-variable {
   display: flex;
   align-items: center;
   gap: var(--space-sm);
   min-width: 0;
 }
+.http-settings-origin {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs, 2px);
+  margin: var(--space-xs) 0 0 var(--space-lg);
+}
+.http-settings-issue {
+  font-size: var(--text-caption);
+  color: var(--color-warning, var(--app-text-muted));
+}
 .http-settings-grow {
-  overflow: hidden;
   flex: 1;
   min-width: 0;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.http-settings-mono {
-  font-family: var(--font-mono, monospace);
-  font-size: var(--text-caption);
 }
 .http-settings-muted {
+  overflow: hidden;
   color: var(--app-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .http-settings-empty {
   margin: 0;
   font-size: var(--text-caption);
   color: var(--app-text-muted);
-}
-.http-settings-add {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-xs);
-  margin-top: var(--space-xs);
 }
 </style>

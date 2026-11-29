@@ -214,7 +214,6 @@ import {
   type ProjectAccessLevel,
   withProjectAccess,
 } from '../../lib/ai-profiles/project-access'
-import { deviceHttpSettings } from '../../lib/chat-tools/http-access'
 import {
   FILES_SOURCE,
   HTTP_SOURCE,
@@ -252,7 +251,7 @@ import SettingsProfileMemorySection from './SettingsProfileMemorySection.vue'
 import SettingsProfileProjectAccess from './SettingsProfileProjectAccess.vue'
 import SettingsProfileToolsSection from './SettingsProfileToolsSection.vue'
 import SettingsSection from './SettingsSection.vue'
-import type { HttpSettings } from '@tyco/shared'
+import type { HttpSettings, ProfileToolSettings } from '@tyco/shared'
 
 const props = defineProps<{
   profileId: string
@@ -261,8 +260,8 @@ const props = defineProps<{
 }>()
 const { navigate, draft, editCommand } = useSettingsContext()
 const secretsStore = useSecretsStore()
-const deviceHttp = computed(() =>
-  deviceHttpSettings(draft.value.tools, 'profiles', props.profileId)
+const deviceHttp = computed(
+  () => draft.value.tools?.httpLocal?.profiles?.[props.profileId]
 )
 const secretVariables = computed(() =>
   (desktopStore.userConfig?.variables ?? []).filter(
@@ -274,9 +273,12 @@ const hasSecretValue = (variableId: string) =>
 /** The shared part goes with the profile, the local one stays on the device */
 const updateHttp = (
   shared: HttpSettings | undefined,
-  device: HttpSettings | undefined
+  device: HttpSettings | undefined,
+  profileTools?: ProfileToolSettings
 ) => {
-  void changeSettings({ http: shared })
+  void changeSettings(
+    profileTools ? { http: shared, tools: profileTools } : { http: shared }
+  )
   const tools = draft.value.tools ?? { sources: {} }
   const profiles = { ...tools.httpLocal?.profiles }
   if (device) profiles[props.profileId] = device

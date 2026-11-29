@@ -284,13 +284,6 @@
                     @update:model-value="secretDrafts[variable.id] = $event"
                   />
                   <SecretStorageNotice />
-                  <SecretVariableAiOrigin
-                    :model-value="variable.aiHttpOrigin"
-                    :data-testid="`variable-ai-origin-${variable.id}`"
-                    @update:model-value="
-                      setVariableAiHttpOrigin(draft, variable.id, $event)
-                    "
-                  />
                 </template>
                 <FieldPromptTextArea
                   v-else
@@ -337,7 +330,6 @@ import {
   nameIssueKey,
   removeVariable,
   renameVariableIn,
-  setVariableAiHttpOrigin,
   setVariableValue,
   unsetUsedVariables,
   variableUsageCount,
@@ -359,7 +351,6 @@ import InlineEditField from '../common/InlineEditField.vue'
 import InlineNotice from '../common/InlineNotice.vue'
 import SecretKeyField from './SecretKeyField.vue'
 import SecretStorageNotice from './SecretStorageNotice.vue'
-import SecretVariableAiOrigin from './SecretVariableAiOrigin.vue'
 import SettingsSection from './SettingsSection.vue'
 import VariableReferenceHints from './VariableReferenceHints.vue'
 import {

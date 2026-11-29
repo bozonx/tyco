@@ -360,13 +360,7 @@ fn check(
             )));
         }
     }
-    policy.ensure_allowed(
-        &request.method,
-        &request.origin,
-        request.is_https,
-        class,
-        !secrets.is_empty(),
-    )?;
+    policy.ensure_allowed(request.is_https, class, !secrets.is_empty())?;
     Ok(secrets)
 }
 

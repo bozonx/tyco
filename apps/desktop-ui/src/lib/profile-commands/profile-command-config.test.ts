@@ -1,5 +1,6 @@
 import type {
   AiFileRoot,
+  HttpAccessSettings,
   ProjectAccessMode,
   SensitiveFileAccess,
   ToolState,
@@ -11,6 +12,12 @@ import fixture from '../../../../../packages/shared/fixtures/profile-command-acc
 import { createCommand } from '../commands/command-config'
 import { createFileToolProvider } from '../chat-tools/file-tools'
 import {
+  httpAccessSetting,
+  type HttpAccessKey,
+} from '../chat-tools/http-access'
+import {
+  HTTP_REQUEST_TOOL,
+  HTTP_SOURCE,
   WEB_SOURCE,
   toolCallContextOf,
   toolStateIn,
@@ -103,6 +110,49 @@ describe('profile command access', () => {
           }
         )
       ).toBe(entry.expected ? 'allow' : 'off')
+    }
+  )
+
+  it.each(fixture.http)(
+    'checks an HTTP call to $destination with the access $access',
+    (entry) => {
+      const key = 'core:http:http_request'
+      const offered =
+        toolStateIn(
+          {
+            ...scope,
+            settings: {
+              sources: entry.sourceOff
+                ? { 'core:http': { isEnabled: false } }
+                : {},
+              tools: entry.state ? { [key]: entry.state as ToolState } : {},
+            },
+            catalog: {
+              sources: {},
+              tools: entry.globalOff ? { [key]: { isEnabled: false } } : {},
+            },
+            extraTools: entry.extra
+              ? [{ sourceKind: 'core', sourceId: 'http' }]
+              : [],
+          },
+          {
+            source: HTTP_SOURCE,
+            name: 'http_request',
+            annotations: HTTP_REQUEST_TOOL,
+            defaultPolicy: 'allow',
+          }
+        ) === 'allow'
+      expect(offered).toBe(entry.offered)
+      // a call runs only where the profile's row allows it, never with a
+      // secret of the profile; Rust refuses the rest
+      const access = httpAccessSetting(
+        'profile',
+        entry.access as HttpAccessSettings,
+        entry.destination as HttpAccessKey
+      )
+      expect(offered && access === 'allow' && !entry.secret).toBe(
+        entry.expected
+      )
     }
   )
 

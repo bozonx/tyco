@@ -30,6 +30,7 @@ describe('AiCommandOperationFields', () => {
       name: 'Writer',
       memoryMode: 'off' as const,
       projectPermissions: {},
+      tools: { sources: {}, tools: { 'core:web:web_fetch': 'ask' as const } },
       createdAt: 1,
       updatedAt: 1,
     }
@@ -59,7 +60,7 @@ describe('AiCommandOperationFields', () => {
     expect(wrapper.emitted('update')).toEqual([
       [
         'extraTools',
-        [{ sourceKind: 'core', sourceId: 'http', toolName: 'http_request' }],
+        [{ sourceKind: 'core', sourceId: 'web', toolName: 'web_fetch' }],
       ],
     ])
 

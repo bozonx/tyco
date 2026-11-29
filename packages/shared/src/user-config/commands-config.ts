@@ -1,4 +1,4 @@
-import type { HttpSettings } from '../generated/desktop-types'
+import type { HttpCommandSettings } from '../generated/desktop-types'
 import type { ToolRef } from './tools-config'
 import configDefaults from '../user-config-defaults.json' with { type: 'json' }
 import { type LlmConfig, MAX_TOOL_STEPS, maxToolStepsOf } from './llm-config'
@@ -145,10 +145,11 @@ export interface AiCommandOperationConfig {
    */
   tools: ToolRef[]
   /**
-   * What `http_request` may reach: network access, origin rules, credential
-   * grants. The local destinations are in `tools.httpLocal` of the device
+   * What `http_request` may reach: the network access and the secret variables
+   * given out, each for one origin. The local destinations are in
+   * `tools.httpLocal` of the device
    */
-  http?: HttpSettings
+  http?: HttpCommandSettings
 }
 
 /** A command run with the non-interactive permissions of its profile. */

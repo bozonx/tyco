@@ -165,7 +165,7 @@
     "toolAllowAlwaysDelete": "Uvijek dopusti brisanje",
     "searchInChat": "Pretraži u razgovoru",
     "toolAllowSessionHttp": "Dopusti čitanje {origin} u ovom razgovoru",
-    "toolAllowAlwaysHttp": "Uvijek dopusti {methods} na {origin}"
+    "toolSecretDestination": "Vrijednost {variables} bit će poslana na {origin}"
   },
   "chatTools": {
     "files": {
@@ -226,52 +226,44 @@
     },
     "replyBlocks": { "toolLabel": "Blokovi odgovora" },
     "http": {
-      "accessAllowed": "Dopušteno",
-      "accessAskEach": "Pitaj svaki put",
       "accessInternetHttp": "Internet preko nešifriranog HTTP-a",
       "accessInternetHttps": "Internet preko HTTPS-a",
       "accessLocalNetwork": "Lokalna mreža",
       "accessLoopback": "Ovo računalo",
-      "accessOff": "Isključeno",
-      "accessRegular": "Uobičajena odobrenja",
-      "addRule": "Dodaj pravilo",
       "body": "Tijelo ({bytes} B)",
       "classBlocked": "Blokirana adresa",
       "classLoopback": "Ovo računalo",
       "classPrivate": "Lokalna mreža",
       "classPublic": "Internet",
-      "commandSettingsHint": "Naredba radi bez pitanja: čita internet preko HTTPS-a; metode pisanja, nešifrirani HTTP, lokalna mreža i ovo računalo trebaju pravilo.",
+      "commandSettingsHint": "Naredba se izvodi bez pitanja: doseže samo ono što je dopušteno ispod. Zadano je internet preko HTTPS-a.",
       "group": "HTTP zahtjevi",
       "groupHint": "Pozivanje HTTP API-ja: čitanje podataka usluge, stvaranje ili mijenjanje nečega na daljinu.",
       "groupNotes": "Svaki se poziv ponovno provjerava prije slanja. Tajne varijable umeće TyCo i nikad ih ne pokazuje asistentu.",
       "headers": "Zaglavlja",
       "httpLocalDeviceHint": "Lokalna mreža i ovo računalo postavljaju se samo na ovom uređaju: drugdje njihove adrese znače druga računala.",
-      "methods": "Metode",
       "missingVariable": "Izbrisana varijabla",
-      "noRules": "Nema pravila.",
       "noSecretVariables": "Dodajte tajnu varijablu u Varijablama da biste je dodijelili.",
       "noticeLocalNetwork": "Zahtjev ide na uređaj u lokalnoj mreži.",
       "noticeLoopback": "Zahtjev ide na uslugu na ovom računalu.",
       "noticePlainHttp": "Zahtjev nije šifriran.",
       "noValueHere": "Nema vrijednosti na ovom uređaju",
-      "origin": "Ishodište",
       "profileSettingsHint": "Do čega HTTP zahtjevi asistenta smiju doći u razgovorima ovog profila.",
       "remove": "Ukloni",
       "requestLabel": "HTTP zahtjev",
-      "rules": "Dopušteno bez pitanja",
-      "rulesCommandHint": "Metode dopuštene za točno ishodište (shema, host i port), npr. POST na https://api.example.com.",
-      "rulesProfileHint": "Spremaju se opcijom „Uvijek dopusti” u razgovoru. Uklonite pravilo da biste ponovno bili pitani.",
       "unencrypted": "Nešifrirano",
-      "warnNoRule": "{destination}: pristup je uključen, ali nijedno pravilo još ne dopušta poziv tamo.",
-      "warnAccessOff": "Pristup za {origin} je isključen: njegovo pravilo ili tajna varijabla ne djeluje.",
+      "warnAccessOff": "Pristup {origin} je isključen: njegova tajna varijabla se ne šalje.",
       "secretVariables": "Tajne varijable",
-      "secretVariablesHint": "Asistent može označenu varijablu staviti u zaglavlje zahtjeva kao {example}. TyCo šalje vrijednost samo na web-mjesto postavljeno za varijablu u Varijablama; asistent vidi samo naziv.",
-      "noSite": "Web-mjesto nije postavljeno",
       "editVariable": "Uredi varijablu",
       "unencryptedSecret": "Tajna bez šifriranja",
-      "noticeUnencryptedSecret": "Tajna varijabla šalje se bez šifriranja.",
       "secretVariableSent": "TyCo umeće vrijednost; asistent je ne vidi",
-      "warnPlainSecret": "{name} je za {origin}, nešifrirani HTTP prema internetu: onamo se nikad ne šalje."
+      "warnPlainSecret": "{name} je za {origin}, nešifrirani HTTP prema internetu: onamo se nikad ne šalje.",
+      "secretVariablesProfileHint": "Asistent može staviti označenu varijablu u zaglavlje zahtjeva kao {example} i vidi samo njezin naziv. Svaki zahtjev s varijablom pita vas, pokazuje kamo ide vrijednost i šalje se samo preko HTTPS-a.",
+      "secretVariablesCommandHint": "Asistent može staviti označenu varijablu u zaglavlje zahtjeva kao {example} i vidi samo njezin naziv. U naredbi se nikoga ne pita, pa TyCo šalje vrijednost samo na adresu navedenu za nju.",
+      "secretOrigin": "Adresa na koju se šalje vrijednost",
+      "secretOriginMissing": "Unesite adresu na koju se šalje vrijednost, npr. https://api.example.com.",
+      "secretOriginInvalid": "Unesite adresu poput https://api.example.com, bez putanje.",
+      "accessAskHint": "Uključeno; svaki zahtjev najprije pita",
+      "accessAllowHint": "Uključeno; zahtjevi idu bez pitanja"
     }
   },
   "commandRun": {
@@ -1775,9 +1767,6 @@
     "hintSecretNotAllowed": "{name} je tajna varijabla i ne može se koristiti ovdje",
     "createPlain": "Obična varijabla",
     "createSecret": "Tajna varijabla",
-    "aiHttpOrigin": "Web-mjesto za AI zahtjeve",
-    "aiHttpOriginHint": "Jedina adresa (shema, host i port) na koju HTTP zahtjevi asistenta smiju poslati ovu vrijednost, u zaglavlju i samo iz profila i AI naredbi koje dodjeljuju varijablu. Ostavite prazno da je nijedan AI zahtjev ne šalje.",
-    "aiHttpOriginInvalid": "Unesite adresu poput https://api.example.com, bez putanje.",
     "secretWhereAi": "HTTP zahtjevi asistenta: u zaglavlju, samo na web-mjesto postavljeno ispod"
   },
   "favorites": {
@@ -1993,9 +1982,7 @@
     "sensitiveFilesAllow": "Dopusti kao ostale datoteke",
     "sensitiveFilesDeny": "Nikad ne otvaraj",
     "sensitiveFilesPatterns": "Nazivi",
-    "sensitiveFilesPatternsInfo": "Jedan naziv po retku. * zamjenjuje bilo koje znakove, ? jedan znak; velika i mala slova nisu bitna. Naziv mape obuhvaća sve u njoj. ! ispred naziva stvara iznimku, npr. !.env.example.",
-    "byRules": "Prema pravilima",
-    "byRulesHint": "Uključeno; svaki poziv slijedi mrežni pristup i pravila alata"
+    "sensitiveFilesPatternsInfo": "Jedan naziv po retku. * zamjenjuje bilo koje znakove, ? jedan znak; velika i mala slova nisu bitna. Naziv mape obuhvaća sve u njoj. ! ispred naziva stvara iznimku, npr. !.env.example."
   },
   "userDataSetup": {
     "title": "Postavljanje mape podataka",

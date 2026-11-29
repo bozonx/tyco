@@ -5,7 +5,6 @@ import {
   type ToolSet,
 } from '@bozonx/ai-kit'
 import type {
-  AddressClass,
   AiAttachedFile,
   HttpPreparedInfo,
   ProfileMemoryMode,
@@ -111,12 +110,6 @@ export interface ChatToolDefinition {
   annotations: ToolAnnotations
   /** The policy when the user set none, over the one of its annotations */
   defaultPolicy?: ToolPolicy
-  /**
-   * The tool's policy only switches it on or off: `accessFor` alone decides
-   * each call, e.g. by the network access and rules of `http_request`, and
-   * "always allow" never raises the tool itself
-   */
-  isPolicyByCall?: boolean
   /** A tool of a plugin that does not come with Tyco: it asks by default */
   isThirdParty?: boolean
   /** The plugin's permissions, shown when a call asks */
@@ -229,13 +222,6 @@ export type ChatToolAlwaysAllowTarget =
       kind: 'project'
       projectId: string
       operations: readonly ('read' | 'write' | 'delete')[]
-    }
-  /** An origin/method rule of `http_request` in the profile */
-  | {
-      kind: 'httpRule'
-      origin: string
-      methods: readonly string[]
-      addressClass: AddressClass
     }
 
 /** What a request offers tools for */
@@ -464,10 +450,7 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
 
     /** The call's access by the tool's policy and by its input */
     const accessOf = (tool: ChatToolDefinition, input: unknown) => {
-      const policy = policyOf(tool)
-      if (tool.isPolicyByCall)
-        return policy === 'deny' ? 'deny' : (tool.accessFor?.(input) ?? 'ask')
-      return stricterAccess(policy, tool.accessFor?.(input) ?? 'allow')
+      return stricterAccess(policyOf(tool), tool.accessFor?.(input) ?? 'allow')
     }
 
     /**
@@ -555,7 +538,7 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
       input: unknown
     ): ChatToolAlwaysAllowTarget[] | undefined => {
       const targets: ChatToolAlwaysAllowTarget[] = []
-      if (!tool.isPolicyByCall && policyOf(tool) !== 'allow')
+      if (policyOf(tool) !== 'allow')
         targets.push({
           kind: 'tool',
           source: tool.source,

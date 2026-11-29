@@ -6,7 +6,6 @@ import {
   type ChatsChangedEvent,
   type SessionState,
   type StorageChangedEvent,
-  type ToolCatalogSettings,
   type UserConfig,
   type WorkspaceChatHistory,
   maxToolStepsOf,
@@ -47,7 +46,6 @@ import { createChatModel } from './chat-model'
 import { createChatProfileRuntime } from './chat-profile-runtime'
 import { profileTurnOptions } from './chat-profile-turn'
 import {
-  alwaysAllowedDeviceToolsOf,
   alwaysAllowedProfilePatchOf,
   type AlwaysAllowProfilePatch,
 } from '../ai-profiles/profile-always-allow'
@@ -84,8 +82,6 @@ export interface ChatStoreRuntimeDependencies {
     id: string,
     patch: AlwaysAllowProfilePatch
   ) => Promise<void>
-  /** Saves the tool settings of this device, e.g. a local HTTP rule */
-  updateToolCatalog?: (tools: ToolCatalogSettings) => Promise<void>
   getUserConfig: () => UserConfig | undefined
   /** The chat history settings of the workspace of a profile */
   getWorkspaceChatHistory?: (
@@ -259,12 +255,6 @@ export function createChatStoreRuntime(deps: ChatStoreRuntimeDependencies) {
       const current = (await deps.refreshProfile(profileId)) ?? profile.value
       const patch = current && alwaysAllowedProfilePatchOf(current, targets)
       if (patch) await deps.updateProfilePermissions(profileId, patch)
-      const tools = alwaysAllowedDeviceToolsOf(
-        deps.getUserConfig()?.tools,
-        profileId,
-        targets
-      )
-      if (tools) await deps.updateToolCatalog?.(tools)
     },
     // kept with the chat, so that it has them when opened from the history
     onPermissionsChange: (toolPermissions) => {

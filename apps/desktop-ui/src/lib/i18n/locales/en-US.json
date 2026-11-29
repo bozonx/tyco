@@ -165,7 +165,7 @@
     "toolAllowAlwaysWriteDelete": "Always allow writing and deleting",
     "toolAllowAlwaysDelete": "Always allow deleting",
     "toolAllowSessionHttp": "Allow reading {origin} in this chat",
-    "toolAllowAlwaysHttp": "Always allow {methods} at {origin}"
+    "toolSecretDestination": "The value of {variables} is sent to {origin}"
   },
   "chatTools": {
     "files": {
@@ -226,52 +226,44 @@
     },
     "replyBlocks": { "toolLabel": "Reply Blocks" },
     "http": {
-      "accessAllowed": "Allowed",
-      "accessAskEach": "Ask every call",
       "accessInternetHttp": "Internet over plain HTTP",
       "accessInternetHttps": "Internet over HTTPS",
       "accessLocalNetwork": "Local network",
       "accessLoopback": "This computer",
-      "accessOff": "Off",
-      "accessRegular": "Regular approvals",
-      "addRule": "Add rule",
       "body": "Body ({bytes} bytes)",
       "classBlocked": "Blocked address",
       "classLoopback": "This computer",
       "classPrivate": "Local network",
       "classPublic": "Internet",
-      "commandSettingsHint": "A command runs without questions: it reads the internet over HTTPS; write methods, plain HTTP, the local network and this computer need a rule.",
+      "commandSettingsHint": "A command runs without questions: it reaches only what is allowed below. By default that is the internet over HTTPS.",
       "group": "HTTP requests",
       "groupHint": "Call HTTP APIs: read data from a service, create or change something remotely.",
       "groupNotes": "Each call is checked again before it is sent. Secret variables are put in by TyCo and never shown to the assistant.",
       "headers": "Headers",
       "httpLocalDeviceHint": "The local network and this computer are set on this device only: their addresses mean other machines elsewhere.",
-      "methods": "Methods",
       "missingVariable": "Deleted variable",
-      "noRules": "No rules.",
       "noSecretVariables": "Add a secret variable in Variables to grant it.",
       "noticeLocalNetwork": "The request goes to a device on the local network.",
       "noticeLoopback": "The request goes to a service on this computer.",
       "noticePlainHttp": "The request is not encrypted.",
       "noValueHere": "No value on this device",
-      "origin": "Origin",
       "profileSettingsHint": "What the assistant's HTTP requests may reach in this profile's chats.",
       "remove": "Remove",
       "requestLabel": "HTTP request",
-      "rules": "Allowed without asking",
-      "rulesCommandHint": "Methods allowed at an exact origin (scheme, host and port), e.g. POST at https://api.example.com.",
-      "rulesProfileHint": "Saved by \"Always allow\" in a chat. Remove a rule to be asked again.",
       "unencrypted": "Unencrypted",
-      "warnNoRule": "{destination} is on, but no rule allows a call there yet.",
-      "warnAccessOff": "The access to {origin} is off: its rule or secret variable has no effect.",
+      "warnAccessOff": "The access to {origin} is off: its secret variable is not sent.",
       "secretVariables": "Secret variables",
-      "secretVariablesHint": "The assistant may put a checked variable into a request header as {example}. TyCo sends the value only to the site set for the variable in Variables; the assistant sees only the name.",
-      "noSite": "No site set",
       "editVariable": "Edit variable",
       "unencryptedSecret": "Secret sent unencrypted",
-      "noticeUnencryptedSecret": "The secret variable is sent unencrypted.",
       "secretVariableSent": "TyCo puts the value in; the assistant does not see it",
-      "warnPlainSecret": "{name} is for {origin}, plain HTTP to the internet: it is never sent there."
+      "warnPlainSecret": "{name} is for {origin}, plain HTTP to the internet: it is never sent there.",
+      "secretVariablesProfileHint": "The assistant may put a checked variable into a request header as {example} and sees only its name. Every request with a variable asks you, shows where the value goes and is sent over HTTPS only.",
+      "secretVariablesCommandHint": "The assistant may put a checked variable into a request header as {example} and sees only its name. Nobody is asked in a command, so TyCo sends the value only to the address given for it.",
+      "secretOrigin": "Address the value is sent to",
+      "secretOriginMissing": "Enter the address the value is sent to, e.g. https://api.example.com.",
+      "secretOriginInvalid": "Enter an address like https://api.example.com, without a path.",
+      "accessAskHint": "On; every request asks first",
+      "accessAllowHint": "On; requests run without asking"
     }
   },
   "commandRun": {
@@ -1775,9 +1767,6 @@
     "hintSecretNotAllowed": "{name} is a secret variable and cannot be used here",
     "createPlain": "Ordinary variable",
     "createSecret": "Secret variable",
-    "aiHttpOrigin": "Site for AI requests",
-    "aiHttpOriginHint": "The only address (scheme, host and port) where the assistant's HTTP requests may send this value, in a header, and only from profiles and AI commands that grant the variable. Leave empty so that no AI request sends it.",
-    "aiHttpOriginInvalid": "Enter an address like https://api.example.com, without a path.",
     "secretWhereAi": "HTTP requests of the assistant: in a header, only to the site set below"
   },
   "favorites": {
@@ -1993,9 +1982,7 @@
     "sensitiveFilesAllow": "Allow like other files",
     "sensitiveFilesDeny": "Never open",
     "sensitiveFilesPatterns": "Names",
-    "sensitiveFilesPatternsInfo": "One name per line. * stands for any characters, ? for one; case does not matter. A folder's name covers everything inside it. ! before a name makes an exception, e.g. !.env.example.",
-    "byRules": "By rules",
-    "byRulesHint": "On; each call follows the network access and rules of the tool"
+    "sensitiveFilesPatternsInfo": "One name per line. * stands for any characters, ? for one; case does not matter. A folder's name covers everything inside it. ! before a name makes an exception, e.g. !.env.example."
   },
   "userDataSetup": {
     "title": "Set up your data folder",

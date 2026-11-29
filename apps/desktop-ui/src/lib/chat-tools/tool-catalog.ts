@@ -524,6 +524,15 @@ export function toolStateIn(scope: ToolScope, tool: CatalogTool): ToolState {
         whitelistHas(scope.extraTools, tool.source, tool.name)
       )
         return 'allow'
+      // `http_request` is only switched in the profile: the network access of
+      // each call decides, and a command runs only what is allowed there
+      if (
+        tool.source.kind === 'core' &&
+        tool.source.id === CORE_SOURCE_IDS.http
+      )
+        return toolStateIn({ ...scope, kind: 'profile' }, tool) === 'off'
+          ? 'off'
+          : 'allow'
       return toolStateIn({ ...scope, kind: 'profile' }, tool) === 'allow'
         ? 'allow'
         : 'off'

@@ -13,7 +13,7 @@
         :label="t('chatTools.http.group')"
         :model-value="state"
         :options="stateOptions"
-        @update:model-value="setState($event as ToolState)"
+        @update:model-value="setState($event as HttpAccess)"
       />
     </template>
     <div
@@ -27,7 +27,10 @@
         :device="device"
         :secret-variables="secretVariables"
         :has-value="hasValue"
-        @update="(shared, local) => emit('updateHttp', shared, local)"
+        @update="
+          (shared, local) =>
+            emit('updateHttp', shared as HttpSettings | undefined, local)
+        "
       />
     </div>
   </SettingsSection>
@@ -37,6 +40,14 @@
 import { computed } from 'vue'
 
 import { useI18n } from '../../composables/use-i18n'
+import {
+  emptyHttpSettings,
+  isEmptyHttpSettings,
+  mergedHttpAccess,
+  sharedHttpAccess,
+  splitHttpAccess,
+  withEveryHttpAccess,
+} from '../../lib/chat-tools/http-access'
 import {
   HTTP_SOURCE,
   isToolAvailable,
@@ -49,16 +60,17 @@ import SegmentedControl from '../common/SegmentedControl.vue'
 import HttpToolSettings from './HttpToolSettings.vue'
 import SettingsSection from './SettingsSection.vue'
 import type {
+  HttpAccess,
   HttpSettings,
   ProfileToolSettings,
   ToolCatalogSettings,
-  ToolState,
 } from '@tyco/shared'
 
 /**
- * The HTTP tool of a profile in a section of its own: switched in the header,
- * its network access, rules and granted secret variables below. It is not in
- * the list of tools, since its rules, not a policy, decide each call
+ * The HTTP tool of a profile in a section of its own, switched in the header
+ * like a tool source: "Off" turns the tool off and keeps its rows, "Ask" and
+ * "Allow" set every row and turn it on; rows that differ leave the header
+ * unset. Below, the access by kind of destination and the secret variables
  */
 const props = defineProps<{
   tools: ProfileToolSettings | undefined
@@ -67,18 +79,16 @@ const props = defineProps<{
   http: HttpSettings | undefined
   /** Kept on this device: the local destinations */
   device: HttpSettings | undefined
-  secretVariables: readonly {
-    id: string
-    name: string
-    aiHttpOrigin?: string
-  }[]
+  secretVariables: readonly { id: string; name: string }[]
   hasValue: (variableId: string) => boolean
 }>()
 const emit = defineEmits<{
   updateTools: [tools: ProfileToolSettings]
+  /** With `tools` when the header switched the tool on in the same change */
   updateHttp: [
     shared: HttpSettings | undefined,
     device: HttpSettings | undefined,
+    tools?: ProfileToolSettings,
   ]
 }>()
 const { t } = useI18n()
@@ -88,13 +98,20 @@ const entry = CORE_CATALOG.find((item) => item.source === HTTP_SOURCE)!
 const isAvailable = computed(() =>
   entry.tools.every((tool) => isToolAvailable(props.catalog, tool))
 )
+const isToolOff = computed(
+  () => sourceState(props.catalog, props.tools, entry.tools) === 'off'
+)
 
-/** Off or "by rules": the rules decide each call, "allow" means the same */
-const state = computed(() => {
-  const own = sourceState(props.catalog, props.tools, entry.tools)
-  return own === 'off' ? 'off' : 'ask'
-})
-const isOff = computed(() => !isAvailable.value || state.value === 'off')
+/** Off, the access every row shares, or nothing when they differ */
+const state = computed(() =>
+  isToolOff.value
+    ? 'off'
+    : sharedHttpAccess(
+        'profile',
+        mergedHttpAccess(props.http?.access, props.device?.access)
+      )
+)
+const isOff = computed(() => !isAvailable.value || isToolOff.value)
 
 const stateOptions = computed(() => [
   {
@@ -104,13 +121,36 @@ const stateOptions = computed(() => [
   },
   {
     id: 'ask',
-    name: t('toolPermissions.byRules'),
-    title: t('toolPermissions.byRulesHint'),
+    name: t('settings.accessAsk'),
+    title: t('chatTools.http.accessAskHint'),
+  },
+  {
+    id: 'allow',
+    name: t('settings.accessAllow'),
+    title: t('chatTools.http.accessAllowHint'),
   },
 ])
 
-function setState(next: ToolState) {
-  const updated = withSourceState(props.tools, entry.tools, next)
-  if (updated) emit('updateTools', updated)
+function setState(next: HttpAccess) {
+  const updated = withSourceState(
+    props.tools,
+    entry.tools,
+    next === 'off' ? 'off' : 'allow'
+  )
+  if (next === 'off') {
+    if (updated) emit('updateTools', updated)
+    return
+  }
+  const split = splitHttpAccess(withEveryHttpAccess(next))
+  const shared = {
+    ...(props.http ?? emptyHttpSettings()),
+    access: split.shared,
+  }
+  emit(
+    'updateHttp',
+    isEmptyHttpSettings(shared) ? undefined : shared,
+    split.device,
+    updated
+  )
 }
 </script>

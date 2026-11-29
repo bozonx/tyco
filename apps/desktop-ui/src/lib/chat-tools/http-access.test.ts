@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest'
 
 import {
   assumedClassOfHost,
-  emptyHttpSettings,
-  hasRuleFor,
   httpAccessOf,
-  isDeviceLocalOrigin,
-  mergedHttpSettings,
+  mergedHttpAccess,
   normalizedOrigin,
-  splitHttpSettings,
-  withHttpRule,
+  sharedHttpAccess,
+  splitHttpAccess,
+  typedHttpOrigin,
+  withCommandSecretVariable,
+  withEveryHttpAccess,
   withSecretVariable,
 } from './http-access'
 
@@ -28,55 +28,54 @@ describe('http-access', () => {
   })
 
   it('has the defaults of each context', () => {
-    expect(httpAccessOf('profile', undefined, true, 'public')).toBe('regular')
-    expect(httpAccessOf('profile', undefined, false, 'public')).toBe('askEach')
-    expect(httpAccessOf('profile', undefined, true, 'private')).toBe('askEach')
+    for (const [isHttps, addressClass] of [
+      [true, 'public'],
+      [false, 'public'],
+      [true, 'private'],
+      [false, 'loopback'],
+    ] as const)
+      expect(httpAccessOf('profile', undefined, isHttps, addressClass)).toBe(
+        'ask'
+      )
     expect(httpAccessOf('profile', undefined, true, 'blocked')).toBe('off')
-    expect(httpAccessOf('aiCommand', undefined, true, 'public')).toBe('regular')
+    expect(httpAccessOf('aiCommand', undefined, true, 'public')).toBe('allow')
+    expect(httpAccessOf('aiCommand', undefined, false, 'public')).toBe('off')
     expect(httpAccessOf('aiCommand', undefined, false, 'loopback')).toBe('off')
-    const asking = {
-      ...emptyHttpSettings(),
-      access: { loopback: 'askEach' as const },
-    }
-    expect(httpAccessOf('aiCommand', asking, false, 'loopback')).toBe('off')
+    // nobody answers in a command: asking means no
+    expect(
+      httpAccessOf('aiCommand', { loopback: 'ask' }, false, 'loopback')
+    ).toBe('off')
+  })
+
+  it('tells the access every destination shares', () => {
+    expect(sharedHttpAccess('profile', undefined)).toBe('ask')
+    expect(sharedHttpAccess('profile', withEveryHttpAccess('allow'))).toBe(
+      'allow'
+    )
+    expect(sharedHttpAccess('profile', { loopback: 'off' })).toBe('mixed')
+    expect(sharedHttpAccess('aiCommand', undefined)).toBe('mixed')
   })
 
   it('keeps local destinations on the device', () => {
-    const settings = withHttpRule(
-      withHttpRule(emptyHttpSettings(), {
-        origin: 'https://api.example.com',
-        methods: ['GET'],
-        addressClass: 'public',
-      }),
-      {
-        origin: 'http://localhost:3000',
-        methods: ['POST'],
-        addressClass: 'loopback',
-      }
-    )
-    settings.access = { loopback: 'regular', internetHttp: 'off' }
-    const { shared, device } = splitHttpSettings(settings)
-    expect(shared.rules.map((rule) => rule.origin)).toEqual([
-      'https://api.example.com',
-    ])
-    expect(shared.access).toEqual({ internetHttp: 'off' })
-    expect(device.rules.map((rule) => rule.origin)).toEqual([
-      'http://localhost:3000',
-    ])
-    expect(device.access).toEqual({ loopback: 'regular' })
-    expect(mergedHttpSettings(shared, device).rules).toHaveLength(2)
+    const { shared, device } = splitHttpAccess({
+      loopback: 'allow',
+      internetHttp: 'off',
+    })
+    expect(shared).toEqual({ internetHttp: 'off' })
+    expect(device).toEqual({
+      access: { loopback: 'allow' },
+      secretVariableIds: [],
+    })
+    expect(splitHttpAccess({ internetHttps: 'allow' }).device).toBeUndefined()
+    expect(mergedHttpAccess(shared, device?.access)).toEqual({
+      internetHttp: 'off',
+      loopback: 'allow',
+    })
     // the shared part never decides a local destination
-    expect(
-      mergedHttpSettings(
-        { ...shared, access: { loopback: 'regular' } },
-        undefined
-      ).access.loopback
-    ).toBeUndefined()
-    expect(isDeviceLocalOrigin('http://nas:5000')).toBe(true)
-    expect(isDeviceLocalOrigin('https://api.example.com')).toBe(false)
+    expect(mergedHttpAccess({ loopback: 'allow' }, undefined)).toEqual({})
   })
 
-  it('grants secret variables in the shared part only', () => {
+  it('gives secret variables out: a profile by id, a command for one origin', () => {
     const granted = withSecretVariable(
       withSecretVariable(undefined, 'a', true),
       'b',
@@ -86,31 +85,26 @@ describe('http-access', () => {
     expect(withSecretVariable(granted, 'a', false).secretVariableIds).toEqual([
       'b',
     ])
-    const { shared, device } = splitHttpSettings(granted)
-    expect(shared.secretVariableIds).toEqual(['a', 'b'])
-    expect(device.secretVariableIds).toEqual([])
+    const command = withCommandSecretVariable(
+      withCommandSecretVariable(undefined, 'a', 'https://a.example'),
+      'a',
+      'https://b.example'
+    )
+    expect(command.secretVariables).toEqual([
+      { variableId: 'a', origin: 'https://b.example' },
+    ])
     expect(
-      mergedHttpSettings(shared, { ...device, secretVariableIds: ['c'] })
-        .secretVariableIds
-    ).toEqual(['a', 'b'])
+      withCommandSecretVariable(command, 'a', undefined).secretVariables
+    ).toEqual([])
   })
 
-  it('merges methods into the rule of the same origin and class', () => {
-    const rule = {
-      origin: 'https://a.example',
-      addressClass: 'public' as const,
-    }
-    const settings = withHttpRule(
-      withHttpRule(undefined, { ...rule, methods: ['POST'] }),
-      { ...rule, methods: ['GET', 'HEAD'] }
+  it('reads a typed origin, https assumed', () => {
+    expect(typedHttpOrigin(' api.example.com ')).toBe('https://api.example.com')
+    expect(typedHttpOrigin('http://localhost:3000')).toBe(
+      'http://localhost:3000'
     )
-    expect(settings.rules).toEqual([
-      { ...rule, methods: ['GET', 'HEAD', 'POST'] },
-    ])
-    expect(hasRuleFor(settings, 'POST', rule.origin, 'public')).toBe(true)
-    // a rule covers only its class
-    expect(hasRuleFor(settings, 'POST', rule.origin, 'private')).toBe(false)
-    expect(hasRuleFor(settings, 'DELETE', rule.origin, 'public')).toBe(false)
+    expect(typedHttpOrigin('')).toBeNull()
+    expect(typedHttpOrigin('https://api.example.com/v1')).toBeUndefined()
   })
 
   it('normalizes origins', () => {

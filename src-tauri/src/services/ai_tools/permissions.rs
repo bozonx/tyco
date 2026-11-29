@@ -168,6 +168,19 @@ pub fn profile_command_config<'a>(
         .ok_or_else(|| refused("The profile command is unavailable for this profile"))
 }
 
+/// What a profile command inherits of a core tool from its profile.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Inherited {
+    /// The tool, when the profile runs it without asking; `default_allow`
+    /// when the profile sets nothing for it.
+    WhenAllowed { default_allow: bool },
+    /// The tool, when the profile has it on: each call decides, e.g.
+    /// `http_request` by its network access.
+    WhenEnabled,
+}
+
+/// Whether a profile command may call a core tool: it is available, and the
+/// command grants it in `extraTools` or inherits it from the profile.
 pub fn is_profile_command_tool_allowed(
     config: &Value,
     command_id: &str,
@@ -175,7 +188,7 @@ pub fn is_profile_command_tool_allowed(
     profile: &AiProfile,
     source: &str,
     tool: &str,
-    default_allow: bool,
+    inherited: Inherited,
 ) -> Result<bool, AppError> {
     let saved = profile_command_config(config, command_id, profile_ref)?;
     if !is_tool_available(config, CORE_SOURCE_KIND, source, tool) {
@@ -192,14 +205,21 @@ pub fn is_profile_command_tool_allowed(
                 || !matches!(item.source_id.as_str(), "files" | "memory" | "attachments")
         })
         .collect();
-    let state = profile.tools.as_ref().and_then(|settings| {
-        settings
-            .tools
-            .get(&tool_key(CORE_SOURCE_KIND, source, tool))
-    });
-    Ok(whitelist_has(&extra_tools, CORE_SOURCE_KIND, source, tool)
-        || (is_core_source_enabled(profile, source)
-            && state.map_or(default_allow, |state| *state == ToolState::Allow)))
+    if whitelist_has(&extra_tools, CORE_SOURCE_KIND, source, tool) {
+        return Ok(true);
+    }
+    Ok(match inherited {
+        Inherited::WhenEnabled => is_core_tool_enabled(profile, source, tool),
+        Inherited::WhenAllowed { default_allow } => {
+            let state = profile.tools.as_ref().and_then(|settings| {
+                settings
+                    .tools
+                    .get(&tool_key(CORE_SOURCE_KIND, source, tool))
+            });
+            is_core_source_enabled(profile, source)
+                && state.map_or(default_allow, |state| *state == ToolState::Allow)
+        }
+    })
 }
 
 pub fn ensure_memory_write_context(context: &ToolCallContext) -> Result<&str, AppError> {
@@ -242,7 +262,9 @@ pub fn ensure_web_tool_allowed(
                         profile,
                         WEB_SOURCE_ID,
                         tool_name,
-                        matches!(tool_name, "web_search" | "web_fetch"),
+                        Inherited::WhenAllowed {
+                            default_allow: matches!(tool_name, "web_search" | "web_fetch"),
+                        },
                     )?
                 } else {
                     false

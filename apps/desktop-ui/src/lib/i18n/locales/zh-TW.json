@@ -165,7 +165,7 @@
     "toolAllowAlwaysDelete": "一律允許刪除",
     "searchInChat": "在聊天中搜尋",
     "toolAllowSessionHttp": "在此聊天中允許讀取 {origin}",
-    "toolAllowAlwaysHttp": "一律允許在 {origin} 上使用 {methods}"
+    "toolSecretDestination": "{variables} 的值將傳送到 {origin}"
   },
   "chatTools": {
     "files": {
@@ -226,52 +226,44 @@
     },
     "replyBlocks": { "toolLabel": "回覆區塊" },
     "http": {
-      "accessAllowed": "已允許",
-      "accessAskEach": "每次詢問",
       "accessInternetHttp": "未加密 HTTP 的網際網路",
       "accessInternetHttps": "HTTPS 的網際網路",
       "accessLocalNetwork": "區域網路",
       "accessLoopback": "這台電腦",
-      "accessOff": "關閉",
-      "accessRegular": "一般核准",
-      "addRule": "新增規則",
       "body": "內文（{bytes} 位元組）",
       "classBlocked": "已封鎖的位址",
       "classLoopback": "這台電腦",
       "classPrivate": "區域網路",
       "classPublic": "網際網路",
-      "commandSettingsHint": "指令執行時不會詢問：它可透過 HTTPS 讀取網際網路；寫入方法、未加密 HTTP、區域網路和這台電腦需要規則。",
+      "commandSettingsHint": "命令執行時不會詢問：只能存取下方允許的位址。預設是透過 HTTPS 存取網際網路。",
       "group": "HTTP 請求",
       "groupHint": "呼叫 HTTP API：讀取服務的資料，遠端建立或變更內容。",
       "groupNotes": "每次呼叫在傳送前都會再次檢查。機密變數由 TyCo 填入，絕不會顯示給助理。",
       "headers": "標頭",
       "httpLocalDeviceHint": "區域網路和這台電腦只在這台裝置上設定：在別處，相同位址代表其他機器。",
-      "methods": "方法",
       "missingVariable": "已刪除的變數",
-      "noRules": "沒有規則。",
       "noSecretVariables": "在「變數」中新增機密變數後即可授予。",
       "noticeLocalNetwork": "請求將傳送到區域網路中的裝置。",
       "noticeLoopback": "請求將傳送到這台電腦上的服務。",
       "noticePlainHttp": "請求未加密。",
       "noValueHere": "這台裝置上沒有值",
-      "origin": "來源",
       "profileSettingsHint": "此設定檔的聊天中，助理的 HTTP 請求可以到達的範圍。",
       "remove": "移除",
       "requestLabel": "HTTP 請求",
-      "rules": "無需詢問即允許",
-      "rulesCommandHint": "在確切來源（協定、主機和連接埠）上允許的方法，例如對 https://api.example.com 的 POST。",
-      "rulesProfileHint": "透過聊天中的「一律允許」儲存。移除規則即可重新詢問。",
       "unencrypted": "未加密",
-      "warnNoRule": "{destination}已開啟，但還沒有允許呼叫那裡的規則。",
-      "warnAccessOff": "對 {origin} 的存取已關閉：其規則或機密變數不起作用。",
+      "warnAccessOff": "對 {origin} 的存取已關閉：其機密變數不會被傳送。",
       "secretVariables": "機密變數",
-      "secretVariablesHint": "助理可以將勾選的變數以 {example} 形式放入請求標頭。TyCo 只會把值傳送到在「變數」中為該變數設定的網站；助理只看得到名稱。",
-      "noSite": "未設定網站",
       "editVariable": "編輯變數",
       "unencryptedSecret": "機密未加密傳送",
-      "noticeUnencryptedSecret": "機密變數將以未加密方式傳送。",
       "secretVariableSent": "值由 TyCo 填入，助理看不到",
-      "warnPlainSecret": "{name} 用於 {origin}，這是傳往網際網路的未加密 HTTP：永遠不會傳送到那裡。"
+      "warnPlainSecret": "{name} 用於 {origin}，這是傳往網際網路的未加密 HTTP：永遠不會傳送到那裡。",
+      "secretVariablesProfileHint": "助理可以把勾選的變數以 {example} 的形式放進請求標頭，只能看到變數名稱。每個包含變數的請求都會詢問你，顯示值的去向，且只透過 HTTPS 傳送。",
+      "secretVariablesCommandHint": "助理可以把勾選的變數以 {example} 的形式放進請求標頭，只能看到變數名稱。命令中無人可問，因此 TyCo 只把值傳送到為它指定的位址。",
+      "secretOrigin": "值的傳送位址",
+      "secretOriginMissing": "請輸入值的傳送位址，例如 https://api.example.com。",
+      "secretOriginInvalid": "請輸入類似 https://api.example.com 的位址，不含路徑。",
+      "accessAskHint": "開啟；每個請求都會先詢問",
+      "accessAllowHint": "開啟；請求不經詢問即可執行"
     }
   },
   "commandRun": {
@@ -1771,9 +1763,6 @@
     "hintSecretNotAllowed": "{name} 是機密變數，不能在此使用",
     "createPlain": "一般變數",
     "createSecret": "機密變數",
-    "aiHttpOrigin": "AI 請求的網站",
-    "aiHttpOriginHint": "助理的 HTTP 請求可以傳送此值的唯一位址（協定、主機和連接埠），只能放在請求標頭中，且只能來自授予此變數的設定檔和 AI 命令。留空則 AI 請求不會傳送它。",
-    "aiHttpOriginInvalid": "請輸入類似 https://api.example.com 的位址，不含路徑。",
     "secretWhereAi": "助理的 HTTP 請求：在請求標頭中，只傳往下方設定的網站"
   },
   "favorites": {
@@ -1989,9 +1978,7 @@
     "sensitiveFilesAllow": "像其他檔案一樣允許",
     "sensitiveFilesDeny": "永不開啟",
     "sensitiveFilesPatterns": "名稱",
-    "sensitiveFilesPatternsInfo": "每行一個名稱。* 代表任意字元，? 代表一個字元；不分大小寫。資料夾名稱涵蓋其中所有內容。名稱前加 ! 表示例外，例如 !.env.example。",
-    "byRules": "依規則",
-    "byRulesHint": "開啟；每次呼叫遵循該工具的網路存取和規則"
+    "sensitiveFilesPatternsInfo": "每行一個名稱。* 代表任意字元，? 代表一個字元；不分大小寫。資料夾名稱涵蓋其中所有內容。名稱前加 ! 表示例外，例如 !.env.example。"
   },
   "userDataSetup": {
     "title": "設定資料夾",

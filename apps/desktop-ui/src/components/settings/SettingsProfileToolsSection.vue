@@ -41,7 +41,7 @@
               size="sm"
               :label="toolLabel(tool)"
               :model-value="stateOf(tool)"
-              :options="tool.isPolicyByCall ? byCallOptions : stateOptions"
+              :options="stateOptions"
               @update:model-value="
                 emit('update', withToolState(tools, tool, $event as ToolState))
               "
@@ -113,16 +113,6 @@ const stateOptions = computed(() => [
   },
 ])
 
-/** A tool whose rules decide each call is only switched on or off */
-const byCallOptions = computed(() => [
-  stateOptions.value[0],
-  {
-    id: 'ask',
-    name: t('toolPermissions.byRules'),
-    title: t('toolPermissions.byRulesHint'),
-  },
-])
-
 const isAvailable = (entry: CatalogSourceEntry) =>
   isSourceAvailable(props.catalog, entry.source)
 const stateOfSource = (entry: CatalogSourceEntry) =>
@@ -133,11 +123,8 @@ function setSourceState(entry: CatalogSourceEntry, state: ToolState) {
   const updated = withSourceState(props.tools, entry.tools, state)
   if (updated) emit('update', updated)
 }
-const stateOf = (tool: CatalogToolEntry) => {
-  const state = effectiveToolState(props.catalog, props.tools, tool)
-  // "allow" of a whole source means the same as its rules for such a tool
-  return tool.isPolicyByCall && state === 'allow' ? 'ask' : state
-}
+const stateOf = (tool: CatalogToolEntry) =>
+  effectiveToolState(props.catalog, props.tools, tool)
 
 const sourceLabel = (entry: CatalogSourceEntry) =>
   entry.label ?? t(entry.labelKey ?? '')

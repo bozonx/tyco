@@ -73,5 +73,88 @@
     { "access": "allow", "expected": true },
     { "access": "ask", "expected": false },
     { "access": "deny", "expected": false }
+  ],
+  "http": [
+    {
+      "destination": "internetHttps",
+      "access": {},
+      "offered": true,
+      "expected": false
+    },
+    {
+      "destination": "internetHttps",
+      "access": { "internetHttps": "allow" },
+      "offered": true,
+      "expected": true
+    },
+    {
+      "destination": "internetHttp",
+      "access": { "internetHttps": "allow" },
+      "offered": true,
+      "expected": false
+    },
+    {
+      "destination": "internetHttp",
+      "access": { "internetHttp": "ask" },
+      "offered": true,
+      "expected": false
+    },
+    {
+      "destination": "loopback",
+      "access": { "loopback": "allow" },
+      "offered": true,
+      "expected": true
+    },
+    {
+      "destination": "localNetwork",
+      "access": { "localNetwork": "off" },
+      "offered": true,
+      "expected": false
+    },
+    {
+      "destination": "internetHttps",
+      "access": { "internetHttps": "allow" },
+      "state": "ask",
+      "offered": true,
+      "expected": true
+    },
+    {
+      "destination": "internetHttps",
+      "access": { "internetHttps": "allow" },
+      "secret": true,
+      "offered": true,
+      "expected": false
+    },
+    {
+      "destination": "internetHttps",
+      "access": { "internetHttps": "allow" },
+      "sourceOff": true,
+      "offered": false,
+      "expected": false
+    },
+    {
+      "destination": "internetHttps",
+      "access": { "internetHttps": "allow" },
+      "state": "off",
+      "extra": true,
+      "offered": true,
+      "expected": true
+    },
+    {
+      "destination": "internetHttps",
+      "access": {},
+      "sourceOff": true,
+      "extra": true,
+      "offered": true,
+      "expected": false
+    },
+    {
+      "destination": "internetHttps",
+      "access": { "internetHttps": "allow" },
+      "extra": true,
+      "globalOff": true,
+      "offered": false,
+      "expected": false
+    }
   ]
 }

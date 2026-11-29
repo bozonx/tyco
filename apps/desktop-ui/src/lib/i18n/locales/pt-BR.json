@@ -165,7 +165,7 @@
     "toolAllowAlwaysDelete": "Sempre permitir excluir",
     "searchInChat": "Pesquisar no chat",
     "toolAllowSessionHttp": "Permitir ler {origin} neste chat",
-    "toolAllowAlwaysHttp": "Sempre permitir {methods} em {origin}"
+    "toolSecretDestination": "O valor de {variables} será enviado para {origin}"
   },
   "chatTools": {
     "files": {
@@ -226,52 +226,44 @@
     },
     "replyBlocks": { "toolLabel": "Blocos de resposta" },
     "http": {
-      "accessAllowed": "Permitido",
-      "accessAskEach": "Perguntar a cada chamada",
       "accessInternetHttp": "Internet por HTTP sem criptografia",
       "accessInternetHttps": "Internet por HTTPS",
       "accessLocalNetwork": "Rede local",
       "accessLoopback": "Este computador",
-      "accessOff": "Desativado",
-      "accessRegular": "Aprovações normais",
-      "addRule": "Adicionar regra",
       "body": "Corpo ({bytes} bytes)",
       "classBlocked": "Endereço bloqueado",
       "classLoopback": "Este computador",
       "classPrivate": "Rede local",
       "classPublic": "Internet",
-      "commandSettingsHint": "Um comando roda sem perguntas: ele lê a internet por HTTPS; métodos de escrita, HTTP sem criptografia, a rede local e este computador precisam de uma regra.",
+      "commandSettingsHint": "Um comando roda sem perguntas: alcança apenas o que está permitido abaixo. Por padrão, a internet por HTTPS.",
       "group": "Requisições HTTP",
       "groupHint": "Chamar APIs HTTP: ler dados de um serviço, criar ou alterar algo remotamente.",
       "groupNotes": "Cada chamada é verificada de novo antes do envio. As variáveis secretas são inseridas pelo TyCo e nunca mostradas ao assistente.",
       "headers": "Cabeçalhos",
       "httpLocalDeviceHint": "A rede local e este computador são definidos só neste dispositivo: em outro, seus endereços são outras máquinas.",
-      "methods": "Métodos",
       "missingVariable": "Variável excluída",
-      "noRules": "Nenhuma regra.",
       "noSecretVariables": "Adicione uma variável secreta em Variáveis para concedê-la.",
       "noticeLocalNetwork": "A requisição vai para um dispositivo da rede local.",
       "noticeLoopback": "A requisição vai para um serviço neste computador.",
       "noticePlainHttp": "A requisição não é criptografada.",
       "noValueHere": "Sem valor neste dispositivo",
-      "origin": "Origem",
       "profileSettingsHint": "O que as requisições HTTP do assistente podem alcançar nos chats deste perfil.",
       "remove": "Remover",
       "requestLabel": "Requisição HTTP",
-      "rules": "Permitido sem perguntar",
-      "rulesCommandHint": "Métodos permitidos em uma origem exata (esquema, host e porta), ex.: POST em https://api.example.com.",
-      "rulesProfileHint": "Salvas por \"Sempre permitir\" em um chat. Remova uma regra para ser perguntado de novo.",
       "unencrypted": "Sem criptografia",
-      "warnNoRule": "{destination} está ativado, mas nenhuma regra permite ainda uma chamada lá.",
-      "warnAccessOff": "O acesso a {origin} está desligado: sua regra ou variável secreta não tem efeito.",
+      "warnAccessOff": "O acesso a {origin} está desativado: sua variável secreta não é enviada.",
       "secretVariables": "Variáveis secretas",
-      "secretVariablesHint": "O assistente pode colocar uma variável marcada em um cabeçalho da requisição como {example}. O TyCo envia o valor somente ao site definido para a variável em Variáveis; o assistente vê só o nome.",
-      "noSite": "Nenhum site definido",
       "editVariable": "Editar variável",
       "unencryptedSecret": "Segredo sem criptografia",
-      "noticeUnencryptedSecret": "A variável secreta é enviada sem criptografia.",
       "secretVariableSent": "O TyCo insere o valor; o assistente não o vê",
-      "warnPlainSecret": "{name} é para {origin}, HTTP sem criptografia para a internet: nunca é enviada para lá."
+      "warnPlainSecret": "{name} é para {origin}, HTTP sem criptografia para a internet: nunca é enviada para lá.",
+      "secretVariablesProfileHint": "O assistente pode colocar uma variável marcada em um cabeçalho da requisição como {example} e vê apenas o nome. Cada requisição com uma variável pergunta a você, mostra para onde vai o valor e só é enviada por HTTPS.",
+      "secretVariablesCommandHint": "O assistente pode colocar uma variável marcada em um cabeçalho da requisição como {example} e vê apenas o nome. Em um comando ninguém é consultado, então o TyCo envia o valor apenas para o endereço indicado para ela.",
+      "secretOrigin": "Endereço para onde o valor é enviado",
+      "secretOriginMissing": "Informe o endereço para onde o valor é enviado, por exemplo https://api.example.com.",
+      "secretOriginInvalid": "Informe um endereço como https://api.example.com, sem caminho.",
+      "accessAskHint": "Ativado; cada requisição pergunta antes",
+      "accessAllowHint": "Ativado; as requisições rodam sem perguntar"
     }
   },
   "commandRun": {
@@ -1775,9 +1767,6 @@
     "hintSecretNotAllowed": "{name} é uma variável secreta e não pode ser usada aqui",
     "createPlain": "Variável comum",
     "createSecret": "Variável secreta",
-    "aiHttpOrigin": "Site para requisições de IA",
-    "aiHttpOriginHint": "O único endereço (esquema, host e porta) para onde as requisições HTTP do assistente podem enviar este valor, em um cabeçalho e só a partir de perfis e comandos de IA que concedem a variável. Deixe vazio para que nenhuma requisição de IA o envie.",
-    "aiHttpOriginInvalid": "Digite um endereço como https://api.example.com, sem caminho.",
     "secretWhereAi": "Requisições HTTP do assistente: em um cabeçalho, só para o site definido abaixo"
   },
   "favorites": {
@@ -1993,9 +1982,7 @@
     "sensitiveFilesAllow": "Permitir como os outros arquivos",
     "sensitiveFilesDeny": "Nunca abrir",
     "sensitiveFilesPatterns": "Nomes",
-    "sensitiveFilesPatternsInfo": "Um nome por linha. * representa quaisquer caracteres, ? um só; maiúsculas e minúsculas não importam. O nome de uma pasta abrange tudo dentro dela. ! antes de um nome cria uma exceção, por exemplo !.env.example.",
-    "byRules": "Por regras",
-    "byRulesHint": "Ativado; cada chamada segue o acesso à rede e as regras da ferramenta"
+    "sensitiveFilesPatternsInfo": "Um nome por linha. * representa quaisquer caracteres, ? um só; maiúsculas e minúsculas não importam. O nome de uma pasta abrange tudo dentro dela. ! antes de um nome cria uma exceção, por exemplo !.env.example."
   },
   "userDataSetup": {
     "title": "Configurar pasta de dados",

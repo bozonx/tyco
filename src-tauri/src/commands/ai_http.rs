@@ -13,7 +13,7 @@ use crate::{
     state::AppState,
 };
 
-use super::ai_web::{ensure_background_context, profile_of_context};
+use super::ai_web::{ensure_run_context, profile_of_context};
 
 /// The policy of `context`, read anew: the config and the profile as they
 /// are now.
@@ -41,7 +41,7 @@ pub async fn prepare_ai_http_request(
     request: HttpToolRequest,
     assumed_class: AddressClass,
 ) -> Result<HttpPreparedInfo, AppError> {
-    ensure_background_context(&window, &context)?;
+    ensure_run_context(&app, &window, &context)?;
     let (config, policy) = policy_of(&app, &context)?;
     let ids = secret_ids(&app).await?;
     let has_secret = |id: &str| ids.iter().any(|known| known == id);
@@ -66,7 +66,7 @@ pub async fn run_ai_http_request(
     output_limit_characters: usize,
     run_id: Option<String>,
 ) -> Result<HttpToolOutput, AppError> {
-    ensure_background_context(&window, &context)?;
+    ensure_run_context(&app, &window, &context)?;
     let call = runs.take(&handle, &context)?;
     let (config, policy) = policy_of(&app, &context)?;
     let ids = secret_ids(&app).await?;
