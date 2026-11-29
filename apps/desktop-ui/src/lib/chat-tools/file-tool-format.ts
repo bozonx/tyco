@@ -251,8 +251,18 @@ export function formatFileRoots(
       ? [
           'Where things go:',
           '- Your answer in the chat is text, not a file: show code, notes or a draft in the answer unless a file is asked for.',
-          '- When the user asks to save, keep, download or create a file without naming a place, it goes to workspace/. Any text format works: Markdown, code, JSON, CSV and so on. Also keep there what you will need in later chats. The user sees workspace/ as the Files of the profile: call it that when you talk about it.',
-          "- A project holds only the user's own work: change it only for a task about that project, never put notes or scratch files there.",
+          ...(hasProjects
+            ? [
+                '- A file that belongs to the user\'s work on a project goes in that project: when the task is about the project, or the user points to it, even without naming it (its files, folders, code or docs, "next to the README", "add a test").',
+              ]
+            : []),
+          '- Anything else the user asks to save, keep, download or create without naming a place goes to workspace/, and so does what you decide to keep for later chats: notes, drafts, summaries, research. Any text format works: Markdown, code, JSON, CSV and so on. The user sees workspace/ as the Files of the profile: call it that when you talk about it.',
+          ...(hasProjects
+            ? [
+                "- A project holds only the user's own work: change it only for a task about that project, and never put notes, scratch or helper files there, even during such a task.",
+                '- If a file could belong to either and the choice matters, ask in one short line; otherwise pick workspace/.',
+              ]
+            : []),
           '- Name the path of every file you create or change in your answer.',
         ]
       : []),

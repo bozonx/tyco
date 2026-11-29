@@ -240,7 +240,9 @@ describe('file-tool-format', () => {
     expect(text).toContain(
       `- projects/site/ — the user's project "Site"; reading asks the user first, changing not allowed.`
     )
-    expect(text).toContain('it goes to workspace/')
+    expect(text).toContain('without naming a place goes to workspace/')
+    expect(text).toContain('goes in that project')
+    expect(text).toContain('otherwise pick workspace/')
   })
 
   it('gives no saving rules without a workspace', () => {

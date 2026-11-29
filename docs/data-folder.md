@@ -179,13 +179,16 @@ A profile keeps files in three places:
   AI's answers are text in the chat, not files.
 - **Files**: the profile's own folder,
   `profiles/<profile-id>/workspace/` in its workspace. When you ask the AI to
-  save, keep, download or create a file without naming a place, it goes here:
+  save, keep, download or create a file without naming a place, and it is not
+  part of your work on a project, it goes here:
   Markdown notes, code, tables and any other text. The files outlive the chat
   and are available in every chat of the profile. The AI manages this folder;
   open it in your file manager when you need a file. A chat attachment can be
   copied here with its **Copy to the profile files** button.
 - **Project**: your own work. The AI changes it only for a task about that
-  project and within the profile's permissions.
+  project and within the profile's permissions. Files of such a task go here
+  even when you don't name the project ("add a test"); the AI's own notes never
+  do. When unsure where a file belongs, the AI asks.
 
 In a chat, every file action of the AI is marked with where it happened: the
 chat file, the profile files or the project's name.

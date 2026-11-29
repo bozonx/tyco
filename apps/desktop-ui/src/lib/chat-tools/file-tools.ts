@@ -309,7 +309,7 @@ const FILE_TOOLS: readonly FileToolSpec[] = [
     labelKey: 'chatTools.files.writeFile',
     icon: 'mdi:file-edit-outline',
     description:
-      'Creates a text file of any format (Markdown, code, JSON, CSV…), or replaces the whole content of one; read an existing file with read_file before replacing it. Folders on the way are created. Files the user asks to save go to workspace/ unless they name a project. Set createOnly when creating a new file to prevent overwrites. To change part of a file, use edit_file.',
+      "Creates a text file of any format (Markdown, code, JSON, CSV…), or replaces the whole content of one; read an existing file with read_file before replacing it. Folders on the way are created. Files the user asks to save go to workspace/ unless they belong to the user's work on a project. Set createOnly when creating a new file to prevent overwrites. To change part of a file, use edit_file.",
     inputSchema: {
       type: 'object',
       properties: {

@@ -29,11 +29,16 @@ in `src-tauri/src/commands/chat_images.rs`.
 | Profile files | What the user asks to save, keep, download or create; agent notes | Permanent, every chat sees it | The agent; "Copy to the profile files" |
 | Project       | The user's own work                                               | Permanent                     | The user; the agent for its tasks      |
 
-- A request to save or create a file without a place means the profile files
-  (`workspace/`). Any text format may be written there, code included.
+- A file that belongs to the user's work on a project goes in that project,
+  also when the task only implies it ("add a test", "next to the README").
+- Any other request to save or create a file without a place, and what the
+  agent keeps for later chats, means the profile files (`workspace/`). Any text
+  format may be written there, code included. When a file could go either way
+  and it matters, the agent asks; otherwise it picks the profile files.
 - The agent cannot write into a chat: `attachments/` is read-only, and a copy
   goes to the profile files.
-- A project never gets notes or scratch files of the agent.
+- A project never gets notes, scratch or helper files of the agent, even
+  during a task about it.
 - There is no UI for the profile files: the user opens the folder in a file
   manager.
 
