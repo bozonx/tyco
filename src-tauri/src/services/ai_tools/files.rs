@@ -26,7 +26,7 @@ use super::file_search;
 use super::permissions;
 use super::sensitive_files::SensitiveFiles;
 use crate::errors::AppError;
-use crate::services::ai_workspace::{self, AiProfile, ProjectAccessMode};
+use crate::services::ai_workspace::{self, ProjectAccessMode};
 
 pub use self::attachments::{AiAttachedFile, Attachments, ATTACHMENTS_ROOT};
 
@@ -413,8 +413,6 @@ pub struct ConversationFiles<'a> {
     attachments: Attachments<'a>,
     /// Why the profile's folders are out of reach, when they are.
     folders_off: Option<&'static str>,
-    /// The profile of a profile chat, whose tool settings each call follows.
-    profile: Option<AiProfile>,
     /// The user config, read for the call: the tools switched off everywhere.
     config: Arc<Value>,
     /// The files that may hold secrets, by the user config.
@@ -435,7 +433,6 @@ impl<'a> ConversationFiles<'a> {
             roots,
             attachments,
             folders_off,
-            profile: None,
             config: Arc::new(Value::Null),
             sensitive: SensitiveFiles::default(),
             is_profile_command: false,
@@ -472,11 +469,6 @@ impl<'a> ConversationFiles<'a> {
             }
             true
         });
-        self
-    }
-
-    pub(super) fn with_profile(mut self, profile: AiProfile) -> Self {
-        self.profile = Some(profile);
         self
     }
 
@@ -611,8 +603,12 @@ impl ConversationFiles<'_> {
                 if target.is_root() {
                     return Err(AppError::invalid_input("A root folder cannot be deleted"));
                 }
-                fs::symlink_metadata(&target.path)
+                let meta = fs::symlink_metadata(&target.path)
                     .map_err(|_| AppError::invalid_input(format!("{path} does not exist")))?;
+                if meta.is_dir() {
+                    let (parent, name) = target.parent(false)?;
+                    scoped_io::ensure_no_repository(&parent.open_dir(name)?, &path)?;
+                }
                 let path = target.virtual_path();
                 target.ensure_ambient_path()?;
                 remove(&target.path)?;

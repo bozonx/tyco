@@ -60,6 +60,11 @@ export interface ChatToolExecuteOptions {
   /** The result of this call holds personal data, e.g. a sensitive response */
   notePersonalData?: () => void
   /**
+   * The result of this call holds untrusted content though the tool does not
+   * always give it, e.g. project instructions before a file listing
+   */
+  noteUntrustedContent?: () => void
+  /**
    * Drops the "allow in this chat" of this call's approval key, e.g. when it
    * was given for another destination than the call reached
    */
@@ -393,6 +398,11 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
           )
             throw new Error('The tool permissions changed during this turn')
           if (
+            context.scope.kind === 'profileCommand' &&
+            leakTargetOf(tool, input)
+          )
+            throw new Error(LEAK_DENIED_REASON)
+          if (
             automaticMemoryCalls.has(toolCallId) &&
             asksForUntrustedContent(tool, input)
           )
@@ -418,6 +428,7 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
                 outputLimitCharacters: limitCharacters,
                 noteKnownUrl: deps.policy.noteKnownUrl,
                 notePersonalData: deps.policy.notePersonalData,
+                noteUntrustedContent: () => deps.policy.noteUntrustedContent(),
                 forgetApproval: () => deps.policy.forgetApproval(approvedKey),
               }),
               limitCharacters
@@ -442,11 +453,9 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
       )
 
     /** The policy of the tool where it is offered */
+    const currentScope = () => context.getCurrentScope?.() ?? context.scope
     const currentStateOf = (tool: ChatToolDefinition) =>
-      toolStateIn(
-        context.getCurrentScope?.() ?? context.scope,
-        catalogToolOf(tool)
-      )
+      toolStateIn(currentScope(), catalogToolOf(tool))
 
     const policyOf = (tool: ChatToolDefinition): ProjectAccessMode => {
       const state = currentStateOf(tool)
@@ -467,10 +476,10 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
      * call is refused, unless the run was given the tool by name
      */
     const leakTargetOf = (tool: ChatToolDefinition, input: unknown) => {
+      const scope = currentScope()
       if (
         !deps.policy.hasPersonalData() ||
-        (!canAskIn(context.scope) &&
-          isGrantedByCommand(context.scope, catalogToolOf(tool)))
+        (!canAskIn(scope) && isGrantedByCommand(scope, catalogToolOf(tool)))
       )
         return undefined
       const target = tool.leakTarget

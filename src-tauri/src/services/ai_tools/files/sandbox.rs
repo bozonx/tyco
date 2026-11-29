@@ -124,6 +124,19 @@ pub(in crate::services::ai_tools) fn is_forbidden(root: &AiFileRoot, relative: &
     false
 }
 
+/// Whether Windows would open another file than the name says: Win32 drops
+/// dots and spaces at the end of a name, so `.git.` opens `.git`, and reads a
+/// colon as a stream of a file.
+#[cfg(windows)]
+fn is_ambiguous_name(name: &str) -> bool {
+    name.ends_with(['.', ' ']) || name.contains(':')
+}
+
+#[cfg(not(windows))]
+fn is_ambiguous_name(_name: &str) -> bool {
+    false
+}
+
 /// The canonical form of a path whose end may not exist yet: the deepest
 /// existing ancestor is resolved, the rest is plain names.
 fn canonical_prefix(path: &Path) -> Result<PathBuf, AppError> {
@@ -183,7 +196,6 @@ impl<'a> ConversationFiles<'a> {
         attachments: Attachments<'a>,
     ) -> Result<Self, AppError> {
         let profile = ai_workspace::get_profile(workspace_root, profile_id)?;
-        let settings = profile.clone();
         let mut roots = vec![profile_files_root(workspace_root, profile_id)?];
         for project in ai_workspace::list_projects(workspace_root, paths)? {
             let permission = profile
@@ -223,7 +235,7 @@ impl<'a> ConversationFiles<'a> {
                 unavailable,
             });
         }
-        Ok(Self::new(roots, attachments, None).with_profile(settings))
+        Ok(Self::new(roots, attachments, None))
     }
 }
 
@@ -236,6 +248,11 @@ impl ConversationFiles<'_> {
             match part {
                 "" | "." => continue,
                 ".." => return Err(AppError::invalid_input("A path may not go up with ..")),
+                _ if is_ambiguous_name(part) => {
+                    return Err(AppError::invalid_input(format!(
+                        "Invalid name {part}: a name may not end with a dot or a space, nor hold a colon"
+                    )))
+                }
                 _ => parts.push(part),
             }
         }
@@ -342,9 +359,21 @@ impl ConversationFiles<'_> {
             (Some(parent), Some(name)) => canonical_prefix(&root_dir.join(parent))?.join(name),
             _ => root_dir.clone(),
         };
-        if follow && fs::symlink_metadata(&real).is_ok_and(|meta| meta.file_type().is_symlink()) {
-            real = fs::canonicalize(&real)
-                .map_err(|_| AppError::invalid_input(format!("{path} is a broken link")))?;
+        match fs::symlink_metadata(&real) {
+            Ok(meta) if meta.file_type().is_symlink() => {
+                if follow {
+                    real = fs::canonicalize(&real)
+                        .map_err(|_| AppError::invalid_input(format!("{path} is a broken link")))?;
+                }
+            }
+            // the name as the disk keeps it: another case or a Windows short
+            // name such as GIT~1 cannot hide what the checks below look for
+            Ok(_) => {
+                if let Ok(canonical) = fs::canonicalize(&real) {
+                    real = canonical;
+                }
+            }
+            Err(_) => {}
         }
         let inside = real.strip_prefix(&root_dir).map_err(|_| {
             AppError::invalid_input(format!("{path} leads outside of {}", root.path))
@@ -355,6 +384,17 @@ impl ConversationFiles<'_> {
             )));
         }
         self.ensure_not_denied_sensitive(path, inside)?;
+        // the webview asks about a file that may hold secrets by the path the
+        // model names, so a link to one is refused: the model names the file
+        if self.sensitive().access == SensitiveFileAccess::Ask
+            && self.sensitive().is_sensitive(inside)
+            && !self.sensitive().is_sensitive(&relative)
+        {
+            return Err(AppError::invalid_input(format!(
+                "{path} is a link to {}, which may hold passwords or keys: name that path to read or change it",
+                virtual_path(root, &root_dir, &real)
+            )));
+        }
         Ok(Resolved {
             root,
             root_dir,
@@ -391,7 +431,6 @@ fn profile_files_root(workspace_root: &Path, profile_id: &str) -> Result<AiFileR
     })
 }
 
-/// Whether the profile has its file source on; it is by default.
 #[cfg(all(test, unix))]
 mod tests {
     use super::super::scoped_io;
@@ -483,5 +522,42 @@ mod tests {
             fs::read_to_string(outside.join("file.txt")).unwrap(),
             "outside"
         );
+    }
+}
+
+#[cfg(all(test, windows))]
+mod windows_tests {
+    use super::*;
+    use crate::services::test_support::TestDir;
+
+    #[test]
+    fn names_windows_would_open_as_another_file_are_refused() {
+        let directory = TestDir::new("sandbox-windows-names");
+        let project = directory.join("project");
+        fs::create_dir_all(project.join(".git")).unwrap();
+        fs::write(project.join("project.json"), "{}").unwrap();
+        let files = ConversationFiles::from_roots(vec![AiFileRoot::for_test(
+            "projects/p",
+            &project,
+            ProjectAccessMode::Allow,
+            ProjectAccessMode::Allow,
+            true,
+        )]);
+        for path in [
+            "projects/p/.git.",
+            "projects/p/.git ",
+            "projects/p/project.json.",
+            "projects/p/project.json:stream",
+            "projects/p/.git./config",
+        ] {
+            assert!(
+                files.resolve(path, Access::Delete, false).is_err(),
+                "{path}"
+            );
+        }
+        // another case of an existing name is the name itself
+        assert!(files
+            .resolve("projects/p/.GIT", Access::Delete, false)
+            .is_err());
     }
 }

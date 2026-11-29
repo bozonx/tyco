@@ -157,6 +157,18 @@ fn inner_link_target(target: &Resolved<'_>, link: &Path) -> Option<std::fs::Meta
     std::fs::metadata(&real).ok()
 }
 
+/// Whether an entry may hold secrets: by its own name, or, for a link, by
+/// what it leads to, so that `notes.txt` linked to `.env` counts as `.env`.
+fn is_sensitive_entry(target: &Resolved<'_>, sensitive: &SensitiveFiles, path: &Path) -> bool {
+    let is_sensitive_at = |path: &Path| {
+        path.strip_prefix(&target.root_dir)
+            .is_ok_and(|relative| sensitive.is_sensitive(relative))
+    };
+    is_sensitive_at(path)
+        || std::fs::symlink_metadata(path).is_ok_and(|meta| meta.file_type().is_symlink())
+            && std::fs::canonicalize(path).is_ok_and(|real| is_sensitive_at(&real))
+}
+
 /// The metadata of an entry, or of what a link leads to; `None` for a link
 /// the tools do not follow.
 fn path_metadata(target: &Resolved<'_>, path: &Path, is_link: bool) -> Option<std::fs::Metadata> {
@@ -230,10 +242,7 @@ pub(super) fn list(target: &Resolved<'_>, options: &ListOptions<'_>) -> Result<L
     let depth = options.depth.unwrap_or(1).clamp(1, MAX_LIST_DEPTH);
     let matcher = options.pattern.map(glob).transpose()?;
     let sensitive = options.sensitive;
-    let is_sensitive = |path: &Path| {
-        path.strip_prefix(&target.root_dir)
-            .is_ok_and(|relative| sensitive.is_sensitive(relative))
-    };
+    let is_sensitive = |path: &Path| is_sensitive_entry(target, sensitive, path);
     let matches_pattern = |path: &Path| match (&matcher, options.pattern) {
         (Some(matcher), Some(pattern)) => matches_name(matcher, pattern, path, &target.path),
         _ => true,
@@ -512,12 +521,7 @@ pub(super) fn search(
             }
             // what a file that may hold secrets contains is not searched: a
             // match would show it, or tell it, without asking the user
-            if sensitive.hides_content()
-                && entry
-                    .path()
-                    .strip_prefix(&target.root_dir)
-                    .is_ok_and(|relative| sensitive.is_sensitive(relative))
-            {
+            if sensitive.hides_content() && is_sensitive_entry(target, sensitive, entry.path()) {
                 if sensitive.access == SensitiveFileAccess::Ask
                     && skipped_sensitive.len() < MAX_SKIPPED_SENSITIVE
                 {

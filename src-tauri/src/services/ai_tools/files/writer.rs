@@ -71,6 +71,9 @@ impl ConversationFiles<'_> {
                 "A folder cannot be moved into itself",
             ));
         }
+        if meta.is_dir() {
+            scoped_io::ensure_no_repository(&source_parent.open_dir(source_name)?, from)?;
+        }
         let (destination_parent, destination_name) = destination.parent(true)?;
         match destination_parent.symlink_metadata(destination_name) {
             Ok(_) => return Err(AppError::invalid_input(format!("{to} already exists"))),

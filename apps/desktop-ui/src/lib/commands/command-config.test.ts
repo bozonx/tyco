@@ -450,6 +450,9 @@ describe('commands of the core tools', () => {
       isCommandOperation({ id: 'core.aiTask', owner: { kind: 'core' } })
     ).toBe(true)
     expect(
+      isCommandOperation({ id: 'core.profileTask', owner: { kind: 'core' } })
+    ).toBe(true)
+    expect(
       isCommandOperation({ id: 'core.translate', owner: { kind: 'core' } })
     ).toBe(false)
     expect(

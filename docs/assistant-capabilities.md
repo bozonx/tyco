@@ -17,8 +17,8 @@ something new.
   files there are automatic. Overwriting, editing, moving and deleting
   existing files ask first. What
   it changes in memory is shown in the steps of the answer. Once the chat has
-  read a web page or the output of a command or plugin, a change to the memory
-  asks first: the memory shapes every chat to come, and the text it read could
+  read a web page, a file or the output of a command or plugin, a change to
+  the memory asks first: the memory shapes every chat to come, and the text it read could
   try to plant instructions there.
   Every change of the memory also goes to its change journal, kept for a
   year. Rest the pointer on a profile tab to see its last five changes; each
@@ -59,7 +59,8 @@ something new.
   not opened. The assistant changes only a file it has read in the chat, and
   only while it has not changed since. Deleted files and folders go to the
   system trash, where you restore them; on a drive without a trash nothing is
-  deleted. Hidden files are listed; `.git` folders stay out of reach.
+  deleted. Hidden files are listed; `.git` folders stay out of reach, and a
+  folder that holds one (a nested repository) is neither deleted nor moved.
   Folders `.gitignore` leaves out, and folders of dependencies and caches such
   as `node_modules`, are named in a listing without their content; the
   assistant opens one when it lists that folder itself.
@@ -69,8 +70,9 @@ something new.
   opens or changes one, every time — "Allow in this chat" covers that one
   file only. In **Settings → Tools → Files with secrets** you can let the
   assistant treat them like other files, or keep it out of them altogether,
-  and change the list of names. Files you attach to a chat are not covered:
-  you share those yourself.
+  and change the list of names. A link to such a file counts as the file
+  itself. Files you attach to a chat are not covered: you share those
+  yourself.
 - Project instructions: a project, or a folder in it, may have an `AGENTS.md`
   file (or `CLAUDE.md`) of instructions for AI agents, as other agents use.
   The assistant is given it with its first file call in that folder and

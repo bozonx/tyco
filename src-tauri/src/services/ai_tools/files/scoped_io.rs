@@ -37,6 +37,35 @@ impl Drop for TemporaryFile<'_> {
     }
 }
 
+/// Refuses to delete or move a folder that holds a git repository anywhere
+/// below it, e.g. a submodule: `.git` stays out of every tool. Links are not
+/// followed.
+pub(super) fn ensure_no_repository(dir: &Dir, shown: &str) -> Result<(), AppError> {
+    if holds_repository(dir)? {
+        return Err(AppError::invalid_input(format!(
+            "{shown} holds a git repository (.git), which the file tools do not delete or move"
+        )));
+    }
+    Ok(())
+}
+
+fn holds_repository(dir: &Dir) -> io::Result<bool> {
+    for entry in dir.entries()? {
+        let entry = entry?;
+        if entry
+            .file_name()
+            .to_string_lossy()
+            .eq_ignore_ascii_case(".git")
+        {
+            return Ok(true);
+        }
+        if entry.file_type()?.is_dir() && holds_repository(&entry.open_dir()?)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 /// A replacement is published only once all bytes have been written and synced.
 /// With `replace = false`, publication fails if the name is already occupied.
 pub(super) fn write_file(dir: &Dir, name: &OsStr, bytes: &[u8], replace: bool) -> io::Result<()> {

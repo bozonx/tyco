@@ -67,10 +67,11 @@ const run = (
     Awaited<ReturnType<ReturnType<typeof createChatToolRegistry>['resolve']>>
   >,
   name: string,
-  input: unknown
+  input: unknown,
+  toolCallId = 'c1'
 ) =>
   set.tools[name].execute!(input, {
-    toolCallId: 'c1',
+    toolCallId,
     messages: [],
     abortSignal: new AbortController().signal,
   } as never)
@@ -453,6 +454,35 @@ describe('chat-tool-registry', () => {
           true
         )
       ).toBe('approved')
+    })
+
+    it('refuses an inherited tool when its extra grant is removed after approval', async () => {
+      const context = profileCommandContext([
+        { sourceKind: 'core', sourceId: 'web' },
+      ])
+      let currentScope = context.scope
+      const execute = vi.fn(webFetch.execute)
+      const policy = createChatToolPolicy({ canAsk: false })
+      policy.notePersonalData()
+      const set = (await createChatToolRegistry({
+        providers: () => [provider([{ ...webFetch, execute }])],
+        policy,
+      }).resolve({ ...context, getCurrentScope: () => currentScope }))!
+      const input = { url: 'https://x.test' }
+      const toolCallId = 'fetch'
+      const decide = () =>
+        (set.toolApproval as (options: unknown) => unknown)({
+          toolCall: { toolName: 'web_fetch', input, toolCallId },
+        })
+
+      expect(decide()).toBe('approved')
+      currentScope = { ...context.scope, extraTools: [] }
+
+      await expect(run(set, 'web_fetch', input, toolCallId)).rejects.toThrow(
+        LEAK_DENIED_REASON
+      )
+      expect(execute).not.toHaveBeenCalled()
+      expect(decide()).toEqual({ type: 'denied', reason: LEAK_DENIED_REASON })
     })
 
     it("counts an AI command's whitelist as the grant", async () => {

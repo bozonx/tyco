@@ -60,13 +60,19 @@ impl ConversationFiles<'_> {
         })
     }
 
-    /// Reads an existing file of a root, for the webview to extract a
-    /// document's text from.
+    /// Reads a PDF or a DOCX of a root or of the attachments, for the webview
+    /// to extract its text from: the bytes of `read_file`, with its checks.
     pub fn read_bytes(&self, path: &str) -> Result<Vec<u8>, AppError> {
-        if self.is_profile_command {
+        let is_attachment = super::attachments::attachment_part(path).is_some();
+        if !is_attachment {
             super::permissions::ensure_file_tool_allowed(&self.config, "read_file")?;
         }
-        if super::attachments::attachment_part(path).is_some() {
+        if !matches!(file_format(Path::new(path)), FileFormat::Document(_)) {
+            return Err(AppError::invalid_input(format!(
+                "{path} is not a PDF or DOCX: read it with read_file"
+            )));
+        }
+        if is_attachment {
             return self.attachment_bytes(path);
         }
         let target = self.resolve(path, Access::Read, true)?;

@@ -437,6 +437,27 @@ fn binary_and_large_files_are_not_read() {
         }
     );
     assert_eq!(files.read_bytes("workspace/report.PDF").unwrap(), b"%PDF");
+    // the bytes are for documents only: text goes through read_file
+    fs::write(dir.join("workspace/notes.md"), "notes").unwrap();
+    let error = files
+        .read_bytes("workspace/notes.md")
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("not a PDF or DOCX"), "{error}");
+}
+
+#[test]
+fn document_bytes_follow_the_switch_of_read_file() {
+    let (dir, files) = fixture("ai_files_bytes_switch");
+    fs::write(dir.join("workspace/report.pdf"), b"%PDF").unwrap();
+    let files = files.with_config(std::sync::Arc::new(serde_json::json!({
+        "tools": { "tools": { "core:files:read_file": { "isEnabled": false } } }
+    })));
+    let error = files
+        .read_bytes("workspace/report.pdf")
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("turned off"), "{error}");
 }
 
 #[test]
@@ -1382,32 +1403,6 @@ fn editing_utf8_preserves_the_bom() {
 }
 
 #[test]
-fn a_file_tool_off_in_the_profile_is_ignored() {
-    let (dir, _) = fixture("ai_files_attachments_tool_off");
-    fs::write(dir.join("workspace/b.txt"), "b").unwrap();
-    let settings = ProfileToolSettings {
-        sources: HashMap::new(),
-        tools: HashMap::from([("core:files:read_file".into(), ai_workspace::ToolState::Off)]),
-        picked_command_ids: None,
-    };
-    let files = ConversationFiles::with_attachments(
-        vec![root("workspace", &dir.join("workspace"), Allow, Allow)],
-        attachments(vec![attached("a.txt", b"attached")]),
-    )
-    .with_profile(profile(Some(settings)));
-    assert!(run(
-        &files,
-        serde_json::json!({"operation": "readFile", "path": "attachments/a.txt"}),
-    )
-    .is_ok());
-    assert!(run(
-        &files,
-        serde_json::json!({"operation": "readFile", "path": "workspace/b.txt"}),
-    )
-    .is_ok());
-}
-
-#[test]
 fn a_change_needs_the_version_the_conversation_read() {
     let (dir, files) = fixture("ai_files_read_first");
     let path = dir.join("workspace/note.md");
@@ -1742,6 +1737,77 @@ fn a_link_to_a_file_that_may_hold_secrets_is_refused_when_denied() {
         serde_json::json!({"operation": "readFile", "path": "projects/site/settings.txt"}),
     ));
     assert!(error.contains("passwords or keys"), "{error}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_link_to_a_file_that_may_hold_secrets_names_that_file_when_asked() {
+    let (dir, files) = fixture("ai_files_sensitive_link_ask");
+    fs::write(dir.join("site/.env"), "TOKEN=secret\n").unwrap();
+    std::os::unix::fs::symlink(dir.join("site/.env"), dir.join("site/settings.txt")).unwrap();
+    // the webview asks by the path the model names, so the link is refused
+    let files = files.with_config(sensitive_config("ask"));
+    let error = message(run(
+        &files,
+        serde_json::json!({"operation": "readFile", "path": "projects/site/settings.txt"}),
+    ));
+    assert!(error.contains("link to projects/site/.env"), "{error}");
+    let files = files.with_config(sensitive_config("allow"));
+    assert!(run(
+        &files,
+        serde_json::json!({"operation": "readFile", "path": "projects/site/settings.txt"}),
+    )
+    .is_ok());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_search_and_a_listing_take_a_link_to_a_secret_for_the_secret() {
+    for access in ["ask", "deny"] {
+        let (dir, files) = fixture(&format!("ai_files_sensitive_link_search_{access}"));
+        fs::write(dir.join("site/.env"), "TOKEN=secret\n").unwrap();
+        std::os::unix::fs::symlink(dir.join("site/.env"), dir.join("site/settings.txt")).unwrap();
+        let files = files.with_config(sensitive_config(access));
+        let AiFileToolOutput::SearchFiles { matches, .. } = run(
+            &files,
+            serde_json::json!({"operation": "searchFiles", "path": "projects/site", "query": "TOKEN"}),
+        )
+        .unwrap() else {
+            panic!("not a search")
+        };
+        assert!(matches.is_empty(), "{access}: {matches:?}");
+        let AiFileToolOutput::ListDir { entries, .. } = run(
+            &files,
+            serde_json::json!({"operation": "listDir", "path": "projects/site"}),
+        )
+        .unwrap() else {
+            panic!("not a listing")
+        };
+        assert!(entries
+            .iter()
+            .any(|entry| entry.path == "projects/site/settings.txt" && entry.is_sensitive));
+    }
+}
+
+#[test]
+fn a_folder_holding_a_repository_is_neither_deleted_nor_moved() {
+    let (dir, files) = fixture("ai_files_nested_repository");
+    fs::create_dir_all(dir.join("workspace/vendor/lib/.git")).unwrap();
+    fs::write(dir.join("workspace/vendor/lib/.git/HEAD"), "ref").unwrap();
+    for request in [
+        serde_json::json!({"operation": "deletePath", "path": "workspace/vendor"}),
+        serde_json::json!({"operation": "movePath", "from": "workspace/vendor", "to": "workspace/moved"}),
+    ] {
+        let error = message(run(&files, request));
+        assert!(error.contains("git repository"), "{error}");
+    }
+    assert!(dir.join("workspace/vendor/lib/.git/HEAD").is_file());
+    fs::create_dir_all(dir.join("workspace/plain/sub")).unwrap();
+    assert!(run(
+        &files,
+        serde_json::json!({"operation": "deletePath", "path": "workspace/plain"}),
+    )
+    .is_ok());
 }
 
 #[test]

@@ -176,6 +176,11 @@ interface FileToolSpec {
   hasPreview?: boolean
   /** Its paths name folders, not files */
   takesFolders?: boolean
+  /**
+   * Its output holds what files contain: a downloaded document or a cloned
+   * repository may try to steer the model, so the memory asks afterwards
+   */
+  givesContent?: boolean
 }
 
 const ANNOTATIONS_OF: Record<FileToolSpec['access'], ToolAnnotations> = {
@@ -274,6 +279,7 @@ const FILE_TOOLS: readonly FileToolSpec[] = [
         : {}),
       maxCharacters: pageCharacterLimit(outputLimitCharacters),
     }),
+    givesContent: true,
   },
   {
     name: 'search_files',
@@ -308,6 +314,7 @@ const FILE_TOOLS: readonly FileToolSpec[] = [
       ...(input.isRegex === true ? { isRegex: true } : {}),
     }),
     takesFolders: true,
+    givesContent: true,
   },
   {
     name: 'write_file',
@@ -680,6 +687,8 @@ export function createFileToolProvider(
         : await deps.run(scope, request)
       noteVersions(request, output)
       projectInstructions.note(conversationId(), instructions.folders)
+      // the instructions are a project's text, as untrusted as its files
+      if (instructions.text) options.noteUntrustedContent?.()
       const withInstructions = (text: string) =>
         instructions.text ? `${instructions.text}\n\n${text}` : text
       if (output.operation !== 'readDocument')
@@ -714,6 +723,7 @@ export function createFileToolProvider(
       // the project permissions decide; the profile files are the profile's own
       defaultPolicy: 'allow',
       readsPersonalData: true,
+      ...(spec.givesContent ? { givesUntrustedContent: true } : {}),
       labelKey: spec.labelKey,
       icon: spec.icon,
       description: spec.description,

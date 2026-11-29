@@ -23,7 +23,8 @@ export function isCommandOperation(
   if (
     tool.id === 'script' ||
     tool.id === 'webhook' ||
-    tool.id === 'core.aiTask'
+    tool.id === 'core.aiTask' ||
+    tool.id === 'core.profileTask'
   ) {
     return true
   }

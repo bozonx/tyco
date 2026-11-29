@@ -143,7 +143,8 @@ tool; it stays only in project permissions.
   permissions; changes to existing profile files (`workspace/`) ask. New files can use the create-only option, which refuses to overwrite an existing file. `move_path`
   needs deleting where the file comes from and writing where it goes.
   Changing the memory asks once the chat took in untrusted content (a web
-  page, a command's or a plugin's output; `givesUntrustedContent`,
+  page, what `read_file` or `search_files` gave of a file, a command's or a
+  plugin's output; `givesUntrustedContent`,
   `asksAfterUntrustedContent`): the memory steers every chat to come.
 
 **Profile AI commands.** `core.profileTask` uses the shared AI command
@@ -275,6 +276,10 @@ Rust checks every call of the tools it runs (`ensure_web_tool_allowed`,
 profile or the config anew each time. It does not know whether the user was
 asked; it checks that the source and the tool are not switched off everywhere
 nor `off` in the profile, and that the project permission is not `deny`. Plugin tools run in the webview, which checks them.
+This is deliberate: the approval card is the webview's, so an approval token
+from Rust would only take the webview's word again. What keeps `ask` honest is
+that nothing untrusted runs in the webview: the CSP forbids inline and remote
+scripts, and plugins run in their sandbox without IPC.
 
 **Approvals** (`ChatToolApproval.vue`): allow once, allow in this chat (kept
 with the chat as `Chat.toolPermissions`, given back when it is reopened),

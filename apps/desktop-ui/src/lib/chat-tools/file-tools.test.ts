@@ -256,6 +256,14 @@ describe('file-tools', () => {
     ).toBe('workspace>projects/book')
   })
 
+  it('counts what files contain as untrusted content', async () => {
+    const tools = await toolsOf(setup().provider)
+    const untrusted = [...tools.values()]
+      .filter((tool) => tool.givesUntrustedContent)
+      .map((tool) => tool.name)
+    expect(untrusted).toEqual(['read_file', 'search_files'])
+  })
+
   it('runs a call in Rust and tells the model what it did', async () => {
     const { provider, deps } = setup()
     deps.run.mockResolvedValue({
@@ -661,6 +669,40 @@ describe('file-tools', () => {
       expect(await execute(read, { path: 'projects/site/src/app.js' })).toBe(
         'code\n'
       )
+    })
+
+    it('count as untrusted content, whatever the call', async () => {
+      const { provider, deps } = setupProject({
+        'projects/site/AGENTS.md': 'Use tabs.\n',
+      })
+      const readFile = deps.run.getMockImplementation()!
+      deps.run.mockImplementation(async (scope, request) =>
+        request.operation === 'listDir'
+          ? {
+              operation: 'listDir',
+              path: request.path ?? '',
+              entries: [],
+              isTruncated: false,
+            }
+          : readFile(scope, request)
+      )
+      const list = (await toolsOf(provider)).get('list_files')!
+      const noteUntrustedContent = vi.fn()
+      const run = (path: string) =>
+        list.execute(
+          { path },
+          {
+            signal: new AbortController().signal,
+            toolCallId: 'c1',
+            outputLimitCharacters: 20_000,
+            noteUntrustedContent,
+          }
+        )
+      await run('projects/site')
+      expect(noteUntrustedContent).toHaveBeenCalledOnce()
+      // given once, so a later listing brings nothing untrusted
+      await run('projects/site')
+      expect(noteUntrustedContent).toHaveBeenCalledOnce()
     })
 
     it('are not given with a call that failed, nor in a project without them', async () => {

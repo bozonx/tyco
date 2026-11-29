@@ -28,7 +28,7 @@ and permissions»), `config-storage.md` («Variables», `tools.httpLocal`),
   - `off` — отказ;
   - `ask` — вопрос («один раз», для чтения ещё «на этот чат»);
   - `allow` — без вопроса.
-  Защита от утечки и `asksAfterUntrustedContent` работают как прежде.
+    Защита от утечки и `asksAfterUntrustedContent` работают как прежде.
 - Значения по умолчанию: профиль — все четыре `ask`; ИИ-команда — HTTPS
   `allow`, остальные `off`.
 

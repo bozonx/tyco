@@ -96,8 +96,9 @@ The file tools get their roots from the conversation, resolved in Rust
 
 - general: `attachments/` of the conversation, read-only;
 - profile: `attachments/`, plus the profile files (`workspace/`: reading and
-  creating new files without asking, overwriting, editing, moving and
-  deleting existing files with confirmation) and every project of the AI
+  creating new files with `createOnly` without asking, any other write, an
+  edit, a move and a delete with confirmation, since the webview cannot tell a
+  new file from an existing one before the call) and every project of the AI
   workspace that holds the profile by its `read`, `write` and `delete`
   permissions, the default access where the profile stores none. A profile
   has no switch for the file tools: only the catalog switches one off
@@ -120,12 +121,21 @@ but does not enter a linked folder, which it walks where it lies. A link that
 leads out of the root or nowhere is refused by every tool and left out of
 lists and searches. Deleting or moving a link acts on the link itself; a move
 across filesystems copies a file or a whole folder (links as they are) and
-removes the source only once the copy is in place.
+removes the source only once the copy is in place. A folder that holds a
+`.git` anywhere below it (a nested repository, a submodule) is neither
+deleted nor moved (`scoped_io::ensure_no_repository`).
+
+An existing name is checked as the disk keeps it (`resolve` canonicalizes
+it), so another case or a Windows short name such as `GIT~1` cannot hide
+`.git`, `project.json` or a file with secrets. On Windows a name ending with a
+dot or a space, or holding a colon, is refused (`is_ambiguous_name`): Win32
+would open `.git` for `.git.` and a stream for `a:b`.
 
 What the tools do with a file:
 
 - **Formats.** `read_file` reads text, and PDF and DOCX, whose text the
-  webview extracts. A known binary format (images, media, archives, programs,
+  webview extracts from the bytes of `read_ai_file_bytes` (PDF and DOCX
+  only, behind the switch of `read_file`). A known binary format (images, media, archives, programs,
   other office files, fonts, databases: `UNSUPPORTED_EXTENSIONS` in
   `files/reader.rs`) is refused by its extension before its bytes are read;
   any other file whose first 8 KiB hold a NUL byte is refused as binary. A
@@ -138,7 +148,9 @@ What the tools do with a file:
   file the conversation has not read, or that changed since. The webview keeps
   the versions per chat in memory (`lib/chat-tools/file-read-versions.ts`),
   forgets those of what a call moved or deleted, and names them itself: the
-  model never sees them. After a restart the model reads a file again.
+  model never sees them. After a restart the model reads a file again. A page
+  of a file gives the version of the whole file, so a write may replace what
+  the model did not read; a write that asks shows it in the diff.
 - **Edits.** `edit_file` takes a list of `{ oldText, newText, replaceAll }`,
   applied in turn to the result of the one before, all or none; the model may
   give a single change as `oldText` and `newText`.
@@ -164,7 +176,10 @@ What the tools do with a file:
   `allow`, and with `ask` names them as not searched. `ask` is the webview's:
   a call naming such a path asks whatever the project allows, with a notice,
   is allowed in a session for that path only and offers no "always allow".
-  `deny` is Rust's: `resolve` refuses the path, a link to it too.
+  `deny` is Rust's: `resolve` refuses the path, a link to it too. A link
+  counts as what it leads to: lists mark it, a search does not read it, and
+  with `ask` Rust refuses a link whose own name is not sensitive, naming the
+  file it leads to, so that the model calls that path and the webview asks.
 - **Project instructions.** A root names the `AGENTS.md` (else `CLAUDE.md`)
   at the top of its project (`AiFileRoot.instructionFile`). The first
   successful call of a conversation in a folder of a project gets the
@@ -172,6 +187,13 @@ What the tools do with a file:
   within half the call's output limit and 12,000 characters
   (`lib/chat-tools/project-instructions.ts`); a folder is looked at once per
   conversation, kept in memory, so after a restart they come again.
+- **Untrusted content.** What files hold may be written by somebody else (a
+  downloaded document, a cloned repository), so `read_file` and
+  `search_files` are `givesUntrustedContent`, and a call that brings project
+  instructions notes them through `noteUntrustedContent`: from then on a
+  change of the memory asks (`architecture.md`, "Tool sources and
+  permissions"). A restored chat counts the earlier results of the first two;
+  instructions come again with the first call after a restart.
 - **Deleting** moves to the system trash (`trash` crate: the freedesktop
   trash on Linux, the Shell on Windows), which only takes a path. Right before
   it, the path's parent is checked to be still the folder validated through
