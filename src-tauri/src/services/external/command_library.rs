@@ -455,10 +455,6 @@ pub fn list(user_config: &Value, catalog: Option<&OperationCatalog>) -> Value {
     serde_json::to_value(listed).unwrap_or_else(|_| Value::Array(Vec::new()))
 }
 
-pub fn is_quiet_run_allowed(command: &Value) -> bool {
-    command.get("isQuietRunAllowed").and_then(Value::as_bool) == Some(true)
-}
-
 /// Why the command cannot run quietly: an operation or a whitelisted tool
 /// anywhere in its reachable command chain needs the interactive desktop. The
 /// whitelist grants its tools, so nothing in an AI command asks.
@@ -542,10 +538,7 @@ pub fn describe(
             .or_else(|| tool.input_schema.clone()),
         _ => None,
     };
-    let quiet_code = quiet_run_error(user_config, &command.id, catalog).or_else(|| {
-        (!raw.is_some_and(is_quiet_run_allowed))
-            .then_some(tyco_activation_protocol::ErrorCode::AccessDenied)
-    });
+    let quiet_code = quiet_run_error(user_config, &command.id, catalog);
     Ok(serde_json::json!({
         "id": command.id,
         "name": raw.map_or(command.id.as_str(), display_name),

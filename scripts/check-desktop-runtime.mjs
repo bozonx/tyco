@@ -247,7 +247,6 @@ try {
         : 'sleep 4; echo quiet-smoke-output',
     },
     isAvailableExternally: true,
-    isQuietRunAllowed: true,
   }
   const config = second.settings.userConfig
   await invoke('save_user_config', {

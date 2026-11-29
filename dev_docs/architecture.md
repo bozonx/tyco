@@ -393,8 +393,9 @@ replacement. A conflicting visible run emits `CommandRunRejected`. The
 `CommandRun` activation carries the request and the overlay claims the job,
 collects missing input when needed, and handles normal result actions.
 
-Quiet external runs require a separate command grant and reserve the quiet
-slot. A dedicated hidden webview subscribes to job events and registers
+Quiet external runs use the command’s external grant and reserve the quiet
+slot if its operation and tools support running without a window.
+A dedicated hidden webview subscribes to job events and registers
 readiness through `get_quiet_run_status`. It claims the job, applies its
 execution config in its own store, and loads plugins for that snapshot. The
 quick overlay and main window keep their own stores. The executor does not

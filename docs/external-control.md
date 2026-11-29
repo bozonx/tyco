@@ -102,8 +102,8 @@ settings. On-disk history may sync through the data folder.
 
 Each library command is allowed on its own: the terminal icon in its row in
 Settings → Commands, or **Available from outside** in its settings. The command
-must also be enabled. Quiet runs additionally require **Allow quiet runs**
-in that command’s settings. Both grants start off for new commands.
+must also be enabled. External access is off by default for new commands.
+Compatible commands can also run without opening a window using `--quiet`.
 
 In Settings → General → External control, **Allow external programs to read and
 replace selected text** permits explicit `--selection`, `--replace`, and
@@ -253,8 +253,8 @@ For example, a text command description can look like:
   used. It is true for a text command and also for a script or webhook that
   takes no text but uses `{{SELECTION}}`. It describes command compatibility,
   not the current selection permission or platform support.
-- `canRunQuietly` checks known operation capabilities and explicit tool
-  confirmation policies in the command and its callable commands. It does
+- `canRunQuietly` checks whether the operations and configured tools in the
+  command and its callable commands support running without a window. It does
   not validate input or predict approvals that depend on a runtime tool call.
 - `output: "return"` means external runs return tool output instead of applying
   the library command's configured `afterRun` action.
@@ -322,10 +322,9 @@ by `--selection` (`TYCO_SELECTION` in scripts); without one it is empty.
 
 ### Quiet runs and scheduling
 
-In the command’s settings, enable **Available from outside** and **Allow quiet
-runs**. Existing external commands also need the quiet grant. Any local
-process in the same desktop session can use that grant, including for AI
-requests that use provider tokens or web tools.
+Enable **Available from outside** in the command’s settings. Any local
+process in the same desktop session can then run the enabled command,
+including AI requests that use provider tokens or web tools.
 
 `tyco-ctl run <id> --quiet --wait` runs without opening a Tyco window or
 changing focus. It has an independent slot, so it can run alongside dictation,

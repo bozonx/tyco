@@ -131,7 +131,10 @@ describe('CommandEditor.vue', () => {
 
   it('keeps placement settings inside advanced and uses one external toggle', () => {
     const wrapper = mountEditor(
-      script({ command: 'ls' }, { name: 'ls', platforms: ['linux'] })
+      script(
+        { command: 'ls' },
+        { name: 'ls', platforms: ['linux'], isAvailableExternally: true }
+      )
     )
     const advanced = wrapper.get('.command-group-advanced')
     expect(advanced.get('[aria-expanded]').attributes('aria-expanded')).toBe(

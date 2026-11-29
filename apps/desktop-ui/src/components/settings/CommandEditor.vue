@@ -133,20 +133,12 @@
               <CopyButton :value="cliCommand" :label="t('commands.copyCli')" />
             </span>
           </div>
-          <div v-if="command.isAvailableExternally" class="command-field-row">
-            <FieldSwitch
-              :model-value="command.isQuietRunAllowed === true"
-              :disabled="
-                Boolean(quietRunIssue) && command.isQuietRunAllowed !== true
-              "
-              :label="t('commands.allowQuietRun')"
-              @update:model-value="update({ isQuietRunAllowed: $event })"
-            />
-            <InfoTooltip :text="t(quietRunIssue ?? 'commands.quietRunInfo')" />
-            <span v-if="quietRunIssue" class="command-hint">{{
-              t(quietRunIssue)
-            }}</span>
-          </div>
+          <p
+            v-if="command.isAvailableExternally && quietRunIssue"
+            class="command-hint"
+          >
+            {{ t(quietRunIssue) }}
+          </p>
           <p
             v-if="command.isAvailableExternally && nameConflicts.length"
             class="command-warning"

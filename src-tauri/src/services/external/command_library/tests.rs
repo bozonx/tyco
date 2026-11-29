@@ -178,6 +178,17 @@ fn configured_input_changes_schema_and_call_capabilities() {
     let description = describe(&config, Some(&catalog), "configured", false).unwrap();
     assert_eq!(description["inputSchema"]["required"], json!(["at"]));
     assert_eq!(description["textAccepted"], false);
+    assert_eq!(description["canRunQuietly"], true);
+    assert_eq!(description["quietRunCode"], Value::Null);
+
+    let mut visible_only_catalog = catalog.clone();
+    visible_only_catalog
+        .get_mut("Plugin.dynamic")
+        .unwrap()
+        .can_run_quietly = false;
+    let description = describe(&config, Some(&visible_only_catalog), "configured", false).unwrap();
+    assert_eq!(description["canRunQuietly"], false);
+    assert_eq!(description["quietRunCode"], "QuietRunUnsupported");
     let listed = list(&config, Some(&catalog));
     assert_eq!(listed[0]["input"], "structured");
     assert_eq!(listed[0]["canReplaceSelection"], false);

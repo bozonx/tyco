@@ -491,14 +491,7 @@ pub fn claim(app: &AppHandle, id: &str) -> Option<CommandRunPayload> {
 
 fn ensure_quiet_run(app: &AppHandle, config: &Value, id: &str) -> ApiResult<()> {
     let catalog = app.state::<command_library::OperationCatalogState>().get();
-    validate_quiet_run(config, id, catalog.as_ref())?;
-    if !raw_command(config, id).is_some_and(command_library::is_quiet_run_allowed) {
-        return Err(Box::new(Response::coded_error(
-            ErrorCode::AccessDenied,
-            "Quiet external runs are not enabled for this command",
-        )));
-    }
-    Ok(())
+    validate_quiet_run(config, id, catalog.as_ref())
 }
 
 fn validate_quiet_run(
