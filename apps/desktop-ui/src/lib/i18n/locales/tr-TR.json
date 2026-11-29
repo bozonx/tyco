@@ -298,6 +298,15 @@
     "unavailable": "Komut artık çalıştırılamaz: değiştirildi, kaldırıldı veya izin verilmiyor"
   },
   "commands": {
+    "profileCommands": "Profilin yapay zekâ komutları",
+    "profileCapabilities": "Komutun yapabildikleri",
+    "profileNoCapabilities": "Kullanılabilir araç yok",
+    "profileAsks": "Profil önce onay istediği için kullanılamıyor",
+    "profileGrantTool": "Bu komuta izin ver",
+    "profileExtraTools": "Ek izinler",
+    "profileExtraToolsInfo": "Komutu çalıştırabilen herkes bu izinleri komut aracılığıyla kullanabilir. Dosyalar veya bellek okunduktan sonra yalnızca burada izin verilen araçlar TyCo dışına veri gönderebilir.",
+    "profileDefaultModel": "Yapay zekâ komutlarıyla aynı ({model})",
+    "profileCommandsUnavailable": "Kullanılamaz hâle gelecek profil komutu sayısı: {count}. Bu komutlar kitaplıkta kalır.",
     "advanced": "Gelişmiş",
     "afterRunCopy": "Panoya",
     "afterRunInsert": "Pencereye ekle",

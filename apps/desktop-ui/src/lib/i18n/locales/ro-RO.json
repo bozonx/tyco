@@ -298,6 +298,15 @@
     "unavailable": "Comanda nu mai poate rula: a fost modificată, eliminată sau nu este permisă"
   },
   "commands": {
+    "profileCommands": "Comenzi AI ale profilului",
+    "profileCapabilities": "Ce poate face comanda",
+    "profileNoCapabilities": "Niciun instrument disponibil",
+    "profileAsks": "Indisponibil deoarece profilul cere confirmare",
+    "profileGrantTool": "Permite pentru această comandă",
+    "profileExtraTools": "Permisiuni suplimentare",
+    "profileExtraToolsInfo": "Cine poate executa această comandă poate folosi aceste permisiuni prin intermediul ei. După citirea fișierelor sau a memoriei, doar instrumentele permise aici pot trimite date în afara TyCo.",
+    "profileDefaultModel": "Ca la comenzile AI ({model})",
+    "profileCommandsUnavailable": "Comenzi ale profilului care vor deveni indisponibile: {count}. Vor rămâne în biblioteca de comenzi.",
     "advanced": "Avansat",
     "afterRunCopy": "În clipboard",
     "afterRunInsert": "Inserează în fereastră",

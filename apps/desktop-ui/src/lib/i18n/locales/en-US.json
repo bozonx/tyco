@@ -298,6 +298,15 @@
     "unavailable": "The command can no longer run: it was changed, removed or not allowed"
   },
   "commands": {
+    "profileCommands": "Profile AI commands",
+    "profileCapabilities": "What the command can do",
+    "profileNoCapabilities": "No tools available",
+    "profileAsks": "Unavailable because the profile asks first",
+    "profileGrantTool": "Allow for this command",
+    "profileExtraTools": "Extra permissions",
+    "profileExtraToolsInfo": "Anyone who can run this command can use these permissions through it. After reading files or memory, only tools granted here can send data outside TyCo.",
+    "profileDefaultModel": "Same as AI commands ({model})",
+    "profileCommandsUnavailable": "Profile commands that will become unavailable: {count}. They will stay in the command library.",
     "advanced": "Advanced",
     "afterRunCopy": "To clipboard",
     "afterRunInsert": "Insert into window",

@@ -298,6 +298,15 @@
     "unavailable": "Naredba se više ne može pokrenuti: promijenjena je, uklonjena ili nije dopuštena"
   },
   "commands": {
+    "profileCommands": "AI naredbe profila",
+    "profileCapabilities": "Što naredba može učiniti",
+    "profileNoCapabilities": "Nema dostupnih alata",
+    "profileAsks": "Nedostupno jer profil traži potvrdu",
+    "profileGrantTool": "Dopusti za ovu naredbu",
+    "profileExtraTools": "Dodatna dopuštenja",
+    "profileExtraToolsInfo": "Svatko tko može pokrenuti naredbu može putem nje koristiti ova dopuštenja. Nakon čitanja datoteka ili memorije samo ovdje dopušteni alati mogu slati podatke izvan TyCoa.",
+    "profileDefaultModel": "Kao za AI naredbe ({model})",
+    "profileCommandsUnavailable": "Broj naredbi profila koje više neće biti dostupne: {count}. Ostat će u zbirci naredbi.",
     "advanced": "Napredno",
     "afterRunCopy": "U međuspremnik",
     "afterRunInsert": "Umetni u prozor",

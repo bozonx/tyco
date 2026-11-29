@@ -298,6 +298,15 @@
     "unavailable": "Der Befehl kann nicht mehr ausgeführt werden: Er wurde geändert, entfernt oder nicht erlaubt"
   },
   "commands": {
+    "profileCommands": "KI-Befehle des Profils",
+    "profileCapabilities": "Was der Befehl kann",
+    "profileNoCapabilities": "Keine verfügbaren Werkzeuge",
+    "profileAsks": "Nicht verfügbar, da das Profil zuerst nachfragt",
+    "profileGrantTool": "Für diesen Befehl erlauben",
+    "profileExtraTools": "Zusätzliche Berechtigungen",
+    "profileExtraToolsInfo": "Wer diesen Befehl ausführen kann, kann darüber diese Berechtigungen nutzen. Nach dem Lesen von Dateien oder Speicher dürfen nur hier erlaubte Werkzeuge Daten aus TyCo übertragen.",
+    "profileDefaultModel": "Wie bei KI-Befehlen ({model})",
+    "profileCommandsUnavailable": "Anzahl der Profilbefehle, die nicht mehr verfügbar sein werden: {count}. Sie bleiben in der Befehlsbibliothek.",
     "advanced": "Erweitert",
     "afterRunCopy": "In die Zwischenablage",
     "afterRunInsert": "In Fenster einfügen",

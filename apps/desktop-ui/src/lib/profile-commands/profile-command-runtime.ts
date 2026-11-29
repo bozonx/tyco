@@ -16,6 +16,7 @@ import {
   PROFILE_COMMAND_OPERATION_ID,
   profileCommandOperationConfigOf,
   profileCommandProfileKey,
+  profileCommandScope,
 } from './profile-command-config'
 
 interface ProfileCommandRuntimeDependencies extends ProfileInstructionsContext {
@@ -23,6 +24,7 @@ interface ProfileCommandRuntimeDependencies extends ProfileInstructionsContext {
   commands: () => readonly CommandConfig[]
   catalog: () => ToolCatalogSettings | undefined
   isWorkspaceAttached: (workspaceId: string) => boolean
+  isProfileMissing?: (profileId: string) => boolean
   modelId: (config: ProfileCommandOperationConfig) => string | undefined
   providers: (
     scope: Extract<ToolScope, { kind: 'profileCommand' }>,
@@ -41,14 +43,12 @@ export function createProfileCommandRuntime(
     if (!profileId || !commandId) return undefined
     const profile = await deps.loadProfile(profileId).catch(() => undefined)
     if (!profile) return undefined
-    const scope: Extract<ToolScope, { kind: 'profileCommand' }> = {
-      kind: 'profileCommand',
-      profileId,
+    const scope = profileCommandScope(
+      config,
       commandId,
-      settings: profile.tools,
-      catalog: deps.catalog(),
-      extraTools: config.extraTools,
-    }
+      profile,
+      deps.catalog()
+    )
     return {
       scope,
       profile,
@@ -67,6 +67,8 @@ export function createProfileCommandRuntime(
         return 'operations.profileTaskUnavailable'
       if (config.vaultId && !deps.isWorkspaceAttached(config.vaultId))
         return 'desktopErrors.workspaceUnavailable'
+      if (deps.isProfileMissing?.(profileCommandProfileKey(config)))
+        return 'operations.profileTaskUnavailable'
       return deps.modelId(config) ? undefined : 'operations.noLlm'
     },
     async prepare(config, call) {

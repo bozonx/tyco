@@ -25,6 +25,7 @@
 
       <ul class="move-modal-notes">
         <li>{{ movesText }}</li>
+        <li v-if="commandWarning">{{ commandWarning }}</li>
         <li v-if="lostNames.length > 0">{{ losesText }}</li>
         <li v-if="kind === 'project' && isExternal">
           {{ t('settings.moveToWorkspace.externalFolder') }}
@@ -78,6 +79,7 @@ const props = defineProps<{
   /** The entity to move; the dialog is open while it is set */
   entity: { id: string; name: string } | null
   isSubmitting?: boolean
+  commandWarning?: string
 }>()
 
 const emit = defineEmits<{ close: []; confirm: [workspaceId: string] }>()

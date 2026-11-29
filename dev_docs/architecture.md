@@ -146,6 +146,29 @@ tool; it stays only in project permissions.
   page, a command's or a plugin's output; `givesUntrustedContent`,
   `asksAfterUntrustedContent`): the memory steers every chat to come.
 
+**Profile AI commands.** `core.profileTask` uses the shared AI command
+loop with the selected profile’s live instructions, files, project rights,
+tools and HTTP secret grants. The model follows `llm.tasks.aiTask` unless
+`modelId` is set on the command. Memory is capped at read-only, with no
+automatic compaction. Runs have no conversation, use empty attachments
+and pass no chat id.
+
+`toolStateIn` resolves the `profileCommand` scope. A tool must be enabled in
+the global catalog and either resolve to `allow` in the profile or be covered
+by the command’s `extraTools`. File access is decided by the individual
+operation (see [Conversation files](chat-files.md#tools)). Files, memory and
+attachments cannot be granted through `extraTools`. `isGrantedByCommand`
+distinguishes an explicit grant from an inherited tool when the leak policy
+would ask for confirmation and nobody can answer. From chat, a profile
+command is a `COMMAND_TOOL`, with the usual approval and leak policy.
+
+Rust resolves `ToolCallContext::ProfileCommand { profileId, commandId }` back
+to the saved command and profile for native tool permission checks. The
+TypeScript and Rust checks share
+`packages/shared/fixtures/profile-command-access.json`. Memory writes reject
+this context. A moved or deleted profile leaves the saved command reference
+in place so it cannot silently switch profiles.
+
 **The http_request tool** (`core:http`, `lib/chat-tools/http-tools.ts`,
 `services/ai_tools/http.rs`, `http_policy.rs`, `net/address.rs`). An API call
 as the model gives it, the response as it comes; never offered in "Ask AI".

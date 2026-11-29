@@ -1,5 +1,8 @@
 import type {
   AiFileRoot,
+  AiProfile,
+  CommandConfig,
+  ToolCatalogSettings,
   CoreOperationId,
   SensitiveFileAccess,
   ProfileCommandOperationConfig,
@@ -12,6 +15,7 @@ import { toolRefOf } from '../ai-commands/ai-command-config'
 import {
   canGrantProfileCommandTool,
   isSameToolRef,
+  type ToolScope,
 } from '../chat-tools/tool-catalog'
 
 export const PROFILE_COMMAND_OPERATION_ID =
@@ -82,3 +86,33 @@ export function profileCommandFileRoots(
 export const profileCommandSensitiveAccess = (
   access: SensitiveFileAccess
 ): SensitiveFileAccess => (access === 'ask' ? 'deny' : access)
+
+/** Commands keep the original reference when a profile moves or is deleted. */
+export function commandsForProfile(
+  commands: readonly CommandConfig[],
+  profileId: string
+): CommandConfig[] {
+  return commands.filter(
+    (command) =>
+      command.operationId === PROFILE_COMMAND_OPERATION_ID &&
+      profileCommandProfileKey(
+        profileCommandOperationConfigOf(command.operationConfig)
+      ) === profileId
+  )
+}
+
+export function profileCommandScope(
+  config: ProfileCommandOperationConfig,
+  commandId: string,
+  profile: AiProfile,
+  catalog: ToolCatalogSettings | undefined
+): Extract<ToolScope, { kind: 'profileCommand' }> {
+  return {
+    kind: 'profileCommand',
+    profileId: profileCommandProfileKey(config),
+    commandId,
+    settings: profile.tools,
+    catalog,
+    extraTools: config.extraTools,
+  }
+}

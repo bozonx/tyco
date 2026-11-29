@@ -1,6 +1,8 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 
+import { useAiProfilesStore } from '../../stores/ai-profiles'
+import FieldSelect from '../common/FieldSelect.vue'
 import { createCommand } from '../../lib/commands/command-config'
 import { installFakeDesktop } from '../../test/install-fake-desktop'
 import ConfirmModal from '../common/ConfirmModal.vue'
@@ -21,6 +23,56 @@ vi.mock('../../composables/use-plugin-tool-sources', () => ({
 }))
 
 describe('AiCommandOperationFields', () => {
+  it('switches a profile reference atomically and grants a profile tool separately', async () => {
+    const desktop = installFakeDesktop()
+    const profile = {
+      id: 'work:writer',
+      name: 'Writer',
+      memoryMode: 'off' as const,
+      projectPermissions: {},
+      createdAt: 1,
+      updatedAt: 1,
+    }
+    desktop.backend.handle('list_ai_profiles', () => [profile])
+    desktop.backend.handle('list_ai_file_roots', () => [])
+    const profiles = useAiProfilesStore(desktop.pinia)
+    await profiles.loadAll()
+    const command = createCommand('core.profileTask', 'agent')
+    command.operationConfig = {
+      profileId: 'writer',
+      vaultId: 'work',
+      prompt: 'Review',
+      extraTools: [],
+    }
+    const wrapper = mount(AiCommandOperationFields, {
+      props: { command, warnings: [] },
+      global: {
+        plugins: [desktop.pinia],
+        stubs: { AiCommandAddToolModal: true, ConfirmModal: true },
+      },
+    })
+    await flushPromises()
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'commands.profileGrantTool')!
+      .trigger('click')
+    expect(wrapper.emitted('update')).toEqual([
+      [
+        'extraTools',
+        [{ sourceKind: 'core', sourceId: 'http', toolName: 'http_request' }],
+      ],
+    ])
+
+    wrapper
+      .getComponent(FieldSelect)
+      .vm.$emit('update:modelValue', 'main-writer')
+    expect(wrapper.emitted('update-config')).toEqual([
+      [{ profileId: 'main-writer', prompt: 'Review', extraTools: [] }],
+    ])
+    wrapper.unmount()
+    desktop.dispose()
+  })
+
   it('shows empty state when no tools are added', () => {
     const desktop = installFakeDesktop()
     const command = createCommand('core.aiTask', 'agent')

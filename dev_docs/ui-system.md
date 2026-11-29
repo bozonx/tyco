@@ -254,7 +254,8 @@ controls use `group` and each control supplies its own accessible name.
 adapts plugin settings. `PluginOperationFields` adapts command overrides, preserving
 inheritance and explicit `false`. These value semantics must stay separate.
 `AiCommandOperationFields` owns the built-in AI command form.
-`OperationConfigFields` selects it for `core.aiTask` and uses
+`OperationConfigFields` selects it for `core.aiTask` and `core.profileTask`,
+with profile selection and effective permissions for the latter, and uses
 `PluginOperationFields` for other operations, including translations,
 transformations and styles.
 

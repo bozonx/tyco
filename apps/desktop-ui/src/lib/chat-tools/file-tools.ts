@@ -32,6 +32,8 @@ import {
   FILES_SOURCE,
   isSourceAvailable,
   isSourceEnabledInProfile,
+  toolStateIn,
+  type ToolScope,
   READ_ONLY_TOOL,
   WRITE_TOOL,
   type ToolSourceRef,
@@ -405,6 +407,54 @@ const FILE_TOOLS: readonly FileToolSpec[] = [
   },
 ]
 
+function profileCommandFileToolFits(
+  spec: FileToolSpec,
+  roots: readonly AiFileRoot[]
+): boolean {
+  return (spec.pathAccess ?? [spec.access]).every((access) =>
+    roots.some(
+      (root) =>
+        root[access] === 'allow' &&
+        (root.path !== PROFILE_FILES_ROOT ||
+          access === 'read' ||
+          spec.name === 'write_file')
+    )
+  )
+}
+
+export function profileCommandFileCapabilities(
+  scope: Extract<ToolScope, { kind: 'profileCommand' }>,
+  roots: readonly AiFileRoot[]
+) {
+  const visible = profileCommandFileRoots(roots)
+  const tools = FILE_TOOLS.filter(
+    (spec) =>
+      profileCommandFileToolFits(spec, visible) &&
+      toolStateIn(scope, {
+        source: FILES_SOURCE,
+        name: spec.name,
+        annotations: ANNOTATIONS_OF[spec.access],
+        defaultPolicy: 'allow',
+      }) === 'allow'
+  )
+  const profile = visible.find((root) => root.path === PROFILE_FILES_ROOT)
+  const projects = visible.filter((root) => root.path !== PROFILE_FILES_ROOT)
+  const canRead = tools.some((spec) => spec.access === 'read')
+  return {
+    canReadProfile: Boolean(profile && canRead),
+    canCreateProfileFile:
+      profile?.write === 'allow' &&
+      tools.some((spec) => spec.name === 'write_file'),
+    readableProjectCount: canRead ? projects.length : 0,
+    writableProjectCount: projects.filter((root) =>
+      tools.some(
+        (spec) =>
+          spec.access !== 'read' && profileCommandFileToolFits(spec, [root])
+      )
+    ).length,
+  }
+}
+
 /**
  * The file tools of a conversation: the files attached to it, read-only, and in
  * a profile chat with the files group on, the profile files and the projects it
@@ -737,15 +787,7 @@ export function createFileToolProvider(
         const specs =
           toolScope.kind === 'profileCommand'
             ? FILE_TOOLS.filter((spec) =>
-                (spec.pathAccess ?? [spec.access]).every((access) =>
-                  roots.some(
-                    (root) =>
-                      root[access] === 'allow' &&
-                      (root.path !== PROFILE_FILES_ROOT ||
-                        access === 'read' ||
-                        spec.name === 'write_file')
-                  )
-                )
+                profileCommandFileToolFits(spec, roots)
               )
             : FILE_TOOLS
         return specs.map((spec) => definition(spec, scope, turn, FILES_SOURCE))

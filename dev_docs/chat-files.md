@@ -103,6 +103,13 @@ The file tools get their roots from the conversation, resolved in Rust
   has no switch for the file tools: only the catalog switches one off
   everywhere;
 - AI command: no files at all;
+- profile AI command (`profileCommand`): the profile files and readable
+  projects, with empty attachments and no chat id. `profileCommandFileRoots`
+  exposes available roots with `read: allow` and marks projects with
+  confirmation-based write access as read-only. Profile files allow reading
+  and create-only writes. The Rust boundary rejects operations that would
+  prompt, including access to sensitive paths set to `ask`. Extra tool grants
+  never change file permissions;
 - memory stays a separate capability of a profile.
 
 A root is resolved to its canonical folder, so the folder of an external

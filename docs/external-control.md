@@ -344,8 +344,11 @@ Plugin operations must opt in, and plugins with editor or browser access are
 excluded. Quiet AI commands can use compatible library commands, the built-in
 web and system tools, and the date/time tool when that development tool is
 available.
-Profile memory and project file tools require a profile context. Command
-settings explain when a configured operation or tool prevents quiet runs.
+A **profile AI command** can also run quietly with its profile’s files,
+projects and read-only memory. It uses the same permissions as a visible run
+and refuses calls that need confirmation. The command’s profile must be
+available on this device. See [profile AI command permissions](assistant-capabilities.md#where-tools-are-available).
+Command settings explain when a configured operation or tool prevents quiet runs.
 `tyco-ctl commands describe` reports eligibility in `canRunQuietly` and
 the reason code in `quietRunCode`. Scripts and webhooks still perform their configured actions, so use scripts
 that leave the desktop alone when scheduling unattended runs.

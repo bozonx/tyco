@@ -298,6 +298,15 @@
     "unavailable": "O comando não pode mais ser executado: foi alterado, removido ou não é permitido"
   },
   "commands": {
+    "profileCommands": "Comandos de IA do perfil",
+    "profileCapabilities": "O que o comando pode fazer",
+    "profileNoCapabilities": "Nenhuma ferramenta disponível",
+    "profileAsks": "Indisponível porque o perfil pede confirmação",
+    "profileGrantTool": "Permitir para este comando",
+    "profileExtraTools": "Permissões adicionais",
+    "profileExtraToolsInfo": "Quem pode executar este comando pode usar estas permissões por meio dele. Após ler arquivos ou a memória, só as ferramentas autorizadas aqui podem enviar dados para fora do TyCo.",
+    "profileDefaultModel": "Igual aos comandos de IA ({model})",
+    "profileCommandsUnavailable": "Comandos do perfil que ficarão indisponíveis: {count}. Eles permanecerão na biblioteca de comandos.",
     "advanced": "Avançado",
     "afterRunCopy": "Para a área de transferência",
     "afterRunInsert": "Inserir na janela",

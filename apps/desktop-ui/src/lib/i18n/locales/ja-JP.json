@@ -298,6 +298,15 @@
     "unavailable": "コマンドはもう実行できません：変更、削除されたか、許可されていません"
   },
   "commands": {
+    "profileCommands": "プロフィールのAIコマンド",
+    "profileCapabilities": "コマンドでできること",
+    "profileNoCapabilities": "利用できるツールはありません",
+    "profileAsks": "プロフィールで確認が必要なため利用できません",
+    "profileGrantTool": "このコマンドに許可",
+    "profileExtraTools": "追加の権限",
+    "profileExtraToolsInfo": "このコマンドを実行できる人は、コマンドを通じてこれらの権限を使えます。ファイルやメモリを読み取った後は、ここで許可されたツールだけがTyCoの外部にデータを送信できます。",
+    "profileDefaultModel": "AIコマンドと同じ（{model}）",
+    "profileCommandsUnavailable": "利用できなくなるプロフィールコマンドの数：{count}。コマンドライブラリには残ります。",
     "advanced": "高度な設定",
     "afterRunCopy": "クリップボードへ",
     "afterRunInsert": "ウィンドウに挿入",

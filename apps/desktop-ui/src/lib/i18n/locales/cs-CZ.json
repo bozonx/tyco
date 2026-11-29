@@ -298,6 +298,15 @@
     "unavailable": "Příkaz již nelze spustit: byl změněn, odstraněn nebo není povolen"
   },
   "commands": {
+    "profileCommands": "Příkazy AI profilu",
+    "profileCapabilities": "Co příkaz umí",
+    "profileNoCapabilities": "Žádné dostupné nástroje",
+    "profileAsks": "Nedostupné, protože profil vyžaduje potvrzení",
+    "profileGrantTool": "Povolit pro tento příkaz",
+    "profileExtraTools": "Dodatečná oprávnění",
+    "profileExtraToolsInfo": "Kdokoli může příkaz spustit, může jeho prostřednictvím využít tato oprávnění. Po čtení souborů nebo paměti mohou data mimo TyCo odesílat jen zde povolené nástroje.",
+    "profileDefaultModel": "Stejně jako příkazy AI ({model})",
+    "profileCommandsUnavailable": "Příkazy profilu, které přestanou být dostupné: {count}. Zůstanou v knihovně příkazů.",
     "advanced": "Pokročilé",
     "afterRunCopy": "Do schránky",
     "afterRunInsert": "Vložit do okna",

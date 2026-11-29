@@ -35,6 +35,7 @@
         :tool="tool"
         :user-config="userConfig"
         @update="updateOperationConfig"
+        @update-config="update({ operationConfig: $event })"
       />
       <p v-else class="command-warning">
         {{ t('commands.unknownType', { type: command.operationId }) }}
@@ -361,7 +362,7 @@ const customActionOperation = computed(
 const canTest = computed(() => canTestCommand(props.command))
 /** AI commands do not use pre-transformation */
 const canPreTransform = computed(
-  () => props.command.operationId !== 'core.aiTask'
+  () => !['core.aiTask', 'core.profileTask'].includes(props.command.operationId)
 )
 /**
  * A tool with a structured input and no parser of its own takes a text only

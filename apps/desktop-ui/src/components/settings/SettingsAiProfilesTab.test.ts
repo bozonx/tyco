@@ -3,6 +3,7 @@ import { type AiProfile } from '@tyco/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
 
+import { createCommand } from '../../lib/commands/command-config'
 import { createTestSettingsContext } from '../../test/settings-context'
 import SettingsAiProfilesTab from './SettingsAiProfilesTab.vue'
 import {
@@ -126,7 +127,7 @@ describe('SettingsAiProfilesTab.vue', () => {
             name: 'ConfirmModal',
             props: ['open', 'message', 'title'],
             template:
-              '<div class="confirm-modal" :data-title="title" :data-open="open"><button class="confirm-yes" @click="$emit(\'confirm\')" /></div>',
+              '<div class="confirm-modal" :data-title="title" :data-open="open" :data-message="message"><button class="confirm-yes" @click="$emit(\'confirm\')" /></div>',
           },
         },
       },
@@ -496,6 +497,32 @@ describe('SettingsAiProfilesTab.vue', () => {
     const confirm = wrapper.get('[data-title="settings.deleteProject"]')
     expect(confirm.attributes('data-open')).toBe('false')
     expect(store.deleteProject).toHaveBeenCalledWith('proj-empty')
+  })
+
+  it('confirms deletion of an empty profile when its command would become unavailable', async () => {
+    store.profiles.push(profile({}))
+    store.countChats.mockResolvedValue(0)
+    const command = createCommand('core.profileTask', 'review')
+    command.operationConfig.profileId = 'writer'
+    context.draft.value.commands = [command]
+
+    const wrapper = mountTab()
+    const menu = wrapper
+      .getComponent({ name: 'SettingsEntityItem' })
+      .getComponent({ name: 'DropdownMenu' })
+    const items = menu.props('items') as { label: string; action: () => void }[]
+    await items.find((item) => item.label === 'common.delete')!.action()
+    await flushPromises()
+
+    const confirm = wrapper.get('[data-title="settings.deleteProfile"]')
+    expect(confirm.attributes('data-open')).toBe('true')
+    expect(confirm.attributes('data-message')).toContain(
+      'commands.profileCommandsUnavailable'
+    )
+    expect(store.deleteProfile).not.toHaveBeenCalled()
+    await confirm.get('.confirm-yes').trigger('click')
+    expect(store.deleteProfile).toHaveBeenCalledWith('writer')
+    expect(context.draft.value.commands).toEqual([command])
   })
 
   it('deletes an empty profile immediately without confirmation', async () => {

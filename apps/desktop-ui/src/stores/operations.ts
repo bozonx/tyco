@@ -50,6 +50,7 @@ import { useSecretsStore } from './secrets'
 import { useTextCorrectionStore } from './text-correction'
 import { useTranslationStore } from './translation'
 import { createScriptActionClient } from '../lib/custom-actions/script-action-client'
+import { useAiProfilesStore } from './ai-profiles'
 import { useDesktopStore } from './desktop'
 import {
   deviceVariableValues,
@@ -280,6 +281,14 @@ export const useOperationsStore = defineStore('tools', () => {
     toolCatalog: () => desktopStore.userConfig?.tools,
   }
   const profileCommand = createProfileCommandRuntime({
+    isProfileMissing: (id) => {
+      const profiles = useAiProfilesStore()
+      return (
+        profiles.isLoaded &&
+        !profiles.workspaceError &&
+        !profiles.getProfile(id)
+      )
+    },
     loadProfile: (id) => invokeDesktop('get_ai_profile', { id }),
     readSoul: async (id) =>
       (await invokeDesktop('read_ai_profile_soul', { id })).content,

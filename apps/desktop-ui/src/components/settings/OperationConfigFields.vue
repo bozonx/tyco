@@ -1,11 +1,12 @@
 <template>
   <div class="tool-config-fields">
     <AiCommandOperationFields
-      v-if="command.operationId === 'core.aiTask'"
+      v-if="['core.aiTask', 'core.profileTask'].includes(command.operationId)"
       :command="command"
       :user-config="userConfig"
       :warnings="warningsOf('prompt')"
       @update="update"
+      @update-config="emit('update-config', $event)"
     />
     <PluginOperationFields
       v-else
@@ -35,7 +36,10 @@ const props = defineProps<{
   tool: RegisteredOperation
   userConfig?: UserConfig
 }>()
-const emit = defineEmits<{ update: [field: string, value: unknown] }>()
+const emit = defineEmits<{
+  update: [field: string, value: unknown]
+  'update-config': [config: Record<string, unknown>]
+}>()
 const { t } = useI18n()
 const operationsStore = useOperationsStore()
 const issues = computed(() => validateCommand(props.command, operationsStore))

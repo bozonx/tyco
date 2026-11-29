@@ -298,6 +298,15 @@
     "unavailable": "La commande ne peut plus s’exécuter : elle a été modifiée, supprimée ou n’est pas autorisée"
   },
   "commands": {
+    "profileCommands": "Commandes IA du profil",
+    "profileCapabilities": "Ce que la commande peut faire",
+    "profileNoCapabilities": "Aucun outil disponible",
+    "profileAsks": "Indisponible car le profil demande une confirmation",
+    "profileGrantTool": "Autoriser pour cette commande",
+    "profileExtraTools": "Autorisations supplémentaires",
+    "profileExtraToolsInfo": "Toute personne pouvant exécuter cette commande peut utiliser ces autorisations par son intermédiaire. Après lecture de fichiers ou de la mémoire, seuls les outils autorisés ici peuvent envoyer des données hors de TyCo.",
+    "profileDefaultModel": "Comme pour les commandes IA ({model})",
+    "profileCommandsUnavailable": "Nombre de commandes du profil qui deviendront indisponibles : {count}. Elles resteront dans la bibliothèque de commandes.",
     "advanced": "Avancé",
     "afterRunCopy": "Dans le presse-papiers",
     "afterRunInsert": "Insérer dans la fenêtre",

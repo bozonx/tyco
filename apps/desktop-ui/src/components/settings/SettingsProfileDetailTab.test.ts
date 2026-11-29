@@ -122,6 +122,25 @@ describe('SettingsProfileDetailTab.vue', () => {
     )
   })
 
+  it('creates a command in the library with the attached profile already selected', async () => {
+    store.profiles[0]!.id = 'workspace:writer'
+    const wrapper = mountTab('workspace:writer')
+
+    await button(wrapper, 'commands.create').trigger('click')
+
+    const command = context.draft.value.commands?.[0]
+    expect(command).toMatchObject({
+      operationId: 'core.profileTask',
+      outputAction: 'insertIntoWindow',
+      operationConfig: {
+        profileId: 'writer',
+        vaultId: 'workspace',
+        extraTools: [],
+      },
+    })
+    expect(context.editCommand).toHaveBeenCalledWith(command?.id)
+  })
+
   it('creates a profile and opens it', async () => {
     const wrapper = mountTab('new')
     await wrapper.get('input').setValue('Editor')

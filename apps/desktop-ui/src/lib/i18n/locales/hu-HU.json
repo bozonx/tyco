@@ -298,6 +298,15 @@
     "unavailable": "A parancs már nem futtatható: módosították, eltávolították vagy nem engedélyezett"
   },
   "commands": {
+    "profileCommands": "A profil MI-parancsai",
+    "profileCapabilities": "Mire képes a parancs",
+    "profileNoCapabilities": "Nincsenek elérhető eszközök",
+    "profileAsks": "Nem érhető el, mert a profil megerősítést kér",
+    "profileGrantTool": "Engedélyezés ehhez a parancshoz",
+    "profileExtraTools": "További engedélyek",
+    "profileExtraToolsInfo": "Aki futtathatja ezt a parancsot, azon keresztül használhatja ezeket az engedélyeket. Fájlok vagy memória olvasása után csak az itt engedélyezett eszközök küldhetnek adatokat a TyCo-n kívülre.",
+    "profileDefaultModel": "Mint az MI-parancsoknál ({model})",
+    "profileCommandsUnavailable": "Ennyi profilparancs válik elérhetetlenné: {count}. A parancskönyvtárban megmaradnak.",
     "advanced": "Speciális",
     "afterRunCopy": "A vágólapra",
     "afterRunInsert": "Beillesztés az ablakba",

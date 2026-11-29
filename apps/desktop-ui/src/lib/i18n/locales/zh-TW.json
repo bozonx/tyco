@@ -298,6 +298,15 @@
     "unavailable": "命令已無法執行：它已被變更、刪除或不被允許"
   },
   "commands": {
+    "profileCommands": "個人檔案 AI 命令",
+    "profileCapabilities": "命令可執行的操作",
+    "profileNoCapabilities": "沒有可用工具",
+    "profileAsks": "個人檔案要求先確認，因此無法使用",
+    "profileGrantTool": "允許此命令使用",
+    "profileExtraTools": "額外權限",
+    "profileExtraToolsInfo": "任何可執行此命令的人都能透過該命令使用這些權限。讀取檔案或記憶後，只有在此授權的工具才能將資料傳送到 TyCo 之外。",
+    "profileDefaultModel": "與 AI 命令相同（{model}）",
+    "profileCommandsUnavailable": "將無法使用的個人檔案命令數：{count}。這些命令仍會保留在命令庫中。",
     "advanced": "進階",
     "afterRunCopy": "複製到剪貼簿",
     "afterRunInsert": "插入至視窗",

@@ -135,16 +135,17 @@ commands you select.
 - No tool changes settings, permissions, the list of tools, profiles, projects
   or commands. Nothing an assistant reads — a web page, a file, a tool's output
   — can raise its permissions.
-- No "never ask" mode for a profile. An AI command is the one place where
-  nothing asks: its list is that choice, made by you (see below).
+- Profile chats follow the profile’s confirmation settings. Both types of AI
+  command run without asking.
 
 ## Where tools are available
 
-| Where          | Tools                                                                    | Asks?                                                 |
-| -------------- | ------------------------------------------------------------------------ | ----------------------------------------------------- |
-| Ask AI         | the web (switch in Settings → Ask AI), your attachments                  | asks about new destinations after reading attachments |
-| AI command     | only what you put on its list: commands, web, HTTP, system, plugin tools | never: everything on its list runs with full access   |
-| A profile chat | as set in the profile                                                    | by each tool's setting                                |
+| Where              | Tools                                                                    | Asks?                                                 |
+| ------------------ | ------------------------------------------------------------------------ | ----------------------------------------------------- |
+| Ask AI             | the web (switch in Settings → Ask AI), your attachments                  | asks about new destinations after reading attachments |
+| AI command         | only what you put on its list: commands, web, HTTP, system, plugin tools | never: everything on its list runs with full access   |
+| Profile AI command | profile files, projects, read-only memory and permitted tools            | never: calls that require approval are refused        |
+| A profile chat     | as set in the profile                                                    | by each tool's setting                                |
 
 "Ask AI" is meant for quick answers and checking facts: pick a fast model for
 it. It never sees your files, memory or commands.
@@ -159,6 +160,27 @@ or memory. With HTTP on its list it reads the internet over HTTPS (GET and
 HEAD); write methods, plain HTTP, the local network and this computer need a
 rule in the command's settings naming the exact address and methods, and a
 secret variable must be ticked there and have that address as its site. A call outside them is refused without connecting.
+
+A **profile AI command** runs a saved prompt with the selected profile’s
+instructions and current permissions. Its model follows the AI commands
+setting unless you choose another in the command editor. You can create one
+from the profile’s settings page or the command library. It runs from the
+same places as other commands, including hotkeys, voice and the CLI.
+
+The command can read and create profile files. It can read or change project
+files where the profile allows that action without confirmation. Memory, when
+enabled, is read-only. Calls that would ask for approval are refused,
+including calls involving sensitive files that require confirmation.
+
+Use **Extra permissions** to grant web, HTTP, plugin tools or other commands
+explicitly. Profile files and project access are configured on the profile.
+After the command reads files or memory, tools that would trigger a
+data-sharing confirmation can run only if granted in **Extra permissions**.
+Anyone allowed to run the command can use those permissions through it.
+A chat treats the command itself as a tool that can send data outside TyCo.
+
+Deleting or moving the profile leaves its commands in the library. To run an
+affected command again, select an available profile in its editor.
 
 ## When an assistant asks
 

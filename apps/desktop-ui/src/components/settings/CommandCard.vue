@@ -119,6 +119,7 @@ import {
   validateCommand,
 } from '../../lib/commands/command-runtime'
 import { operationLabel } from '../../lib/operations/operation-label'
+import { profileCommandOperationConfigOf } from '../../lib/profile-commands/profile-command-config'
 import { useOperationsStore } from '../../stores/operations'
 import { SHORTCUT_SLOT_KEYS } from '../../types'
 import AppIcon from '../common/AppIcon.vue'
@@ -156,6 +157,11 @@ const unavailableReasonKey = computed(() =>
   commandUnavailableReason(props.command, operationsStore)
 )
 const hasTools = computed(() => {
+  if (props.command.operationId === 'core.profileTask')
+    return (
+      profileCommandOperationConfigOf(props.command.operationConfig).extraTools
+        .length > 0
+    )
   if (props.command.operationId !== 'core.aiTask') return false
   return (
     aiCommandOperationConfigOf(props.command.operationConfig).tools.length > 0

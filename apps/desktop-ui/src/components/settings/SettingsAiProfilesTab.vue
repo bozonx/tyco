@@ -204,6 +204,9 @@
       :kind="entityToMove?.kind ?? 'profile'"
       :entity="entityToMove"
       :is-submitting="isMoving"
+      :command-warning="
+        entityToMove?.kind === 'profile' ? commandWarning(entityToMove.id) : ''
+      "
       @confirm="handleMove"
       @close="entityToMove = null"
     />
@@ -226,7 +229,6 @@
       :title="t('settings.deleteProfile')"
       :message="deleteProfileMessage"
       :confirm-text="t('settings.deleteProfile')"
-      danger
       @confirm="handleDeleteProfile"
       @cancel="showDeleteProfileConfirm = false"
     />
@@ -282,6 +284,7 @@ import { moveTargets } from '../../lib/ai-profiles/entity-move'
 import { splitRef, workspaceOfRef } from '../../lib/ai-profiles/profile-ref'
 import { isProjectEmpty } from '../../lib/ai-profiles/project-files'
 import { workspaceLabel } from '../../lib/ai-profiles/workspace-groups'
+import { commandsForProfile } from '../../lib/profile-commands/profile-command-config'
 import { profileTab, projectTab } from '../../lib/settings/settings-navigation'
 import { useAiProfilesStore } from '../../stores/ai-profiles'
 import Badge from '../common/Badge.vue'
@@ -303,7 +306,7 @@ import SettingsWorkspaceSection from './SettingsWorkspaceSection.vue'
 import type { AiProject, WorkspaceInfo } from '@tyco/shared'
 
 const { t } = useI18n()
-const { navigate } = useSettingsContext()
+const { navigate, draft } = useSettingsContext()
 const { toastError, toastKey } = useToast()
 const aiProfilesStore = useAiProfilesStore()
 
@@ -456,14 +459,24 @@ const showDeleteProfileConfirm = ref(false)
 const profileToDelete = ref<{ id: string; name: string } | null>(null)
 const chatCount = ref<number | null>(null)
 
+function commandWarning(profileId: string) {
+  const count = commandsForProfile(draft.value.commands ?? [], profileId).length
+  return count ? t('commands.profileCommandsUnavailable', { count }) : ''
+}
+
 const deleteProfileMessage = computed(() => {
   const profileName = profileToDelete.value?.name ?? ''
-  return chatCount.value === null
-    ? t('settings.deleteProfileConfirmUncounted', { name: profileName })
-    : t('settings.deleteProfileConfirm', {
-        name: profileName,
-        count: chatCount.value,
-      })
+  const message =
+    chatCount.value === null
+      ? t('settings.deleteProfileConfirmUncounted', { name: profileName })
+      : t('settings.deleteProfileConfirm', {
+          name: profileName,
+          count: chatCount.value,
+        })
+  const warning = profileToDelete.value
+    ? commandWarning(profileToDelete.value.id)
+    : ''
+  return [message, warning].filter(Boolean).join(' ')
 })
 
 async function askDeleteProfile(profile: { id: string; name: string }) {
@@ -484,7 +497,7 @@ async function askDeleteProfile(profile: { id: string; name: string }) {
     }
   }
 
-  if (isProfileEmpty) {
+  if (isProfileEmpty && !commandWarning(profile.id)) {
     await handleDeleteProfile()
     return
   }

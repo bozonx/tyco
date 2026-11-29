@@ -298,6 +298,15 @@
     "unavailable": "Polecenia nie można już uruchomić: zostało zmienione, usunięte lub nie jest dozwolone"
   },
   "commands": {
+    "profileCommands": "Polecenia AI profilu",
+    "profileCapabilities": "Co może zrobić polecenie",
+    "profileNoCapabilities": "Brak dostępnych narzędzi",
+    "profileAsks": "Niedostępne, ponieważ profil wymaga potwierdzenia",
+    "profileGrantTool": "Zezwól dla tego polecenia",
+    "profileExtraTools": "Dodatkowe uprawnienia",
+    "profileExtraToolsInfo": "Każdy, kto może uruchomić polecenie, może za jego pośrednictwem użyć tych uprawnień. Po odczycie plików lub pamięci tylko narzędzia dozwolone tutaj mogą wysyłać dane poza TyCo.",
+    "profileDefaultModel": "Jak w poleceniach AI ({model})",
+    "profileCommandsUnavailable": "Liczba poleceń profilu, które staną się niedostępne: {count}. Pozostaną w bibliotece poleceń.",
     "advanced": "Zaawansowane",
     "afterRunCopy": "Do schowka",
     "afterRunInsert": "Wstaw do okna",
