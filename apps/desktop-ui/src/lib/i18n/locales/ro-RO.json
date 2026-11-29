@@ -1723,7 +1723,6 @@
     "listTitle": "Variabile",
     "manage": "Gestionează variabilele…",
     "name": "Nume",
-    "nameHint": "De exemplu NOTES_DIR. Comenzile se referă la ea prin nume; redenumirea le actualizează.",
     "secretsNote": "Valorile variabilelor obișnuite sunt stocate ca text simplu și pot ajunge într-un prompt sau un URL. Pentru chei și tokenuri, marcați variabila ca secretă.",
     "remove": "Elimină variabila",
     "removeConfirmMessage": "{name} este folosită de comenzi, furnizori sau alte variabile: {count}. Acestea nu vor mai funcționa până când variabila nu va fi declarată din nou.",

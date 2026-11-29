@@ -1723,7 +1723,6 @@
     "listTitle": "Variabili",
     "manage": "Gestisci variabili…",
     "name": "Nome",
-    "nameHint": "Ad esempio NOTES_DIR. I comandi vi fanno riferimento per nome; rinominarla li aggiorna.",
     "secretsNote": "I valori delle variabili normali sono salvati in chiaro e possono finire in un prompt o in un URL. Per chiavi e token, contrassegna la variabile come segreta.",
     "remove": "Rimuovi variabile",
     "removeConfirmMessage": "{name} è usata da comandi, provider o altre variabili: {count}. Smetteranno di funzionare finché la variabile non verrà dichiarata di nuovo.",

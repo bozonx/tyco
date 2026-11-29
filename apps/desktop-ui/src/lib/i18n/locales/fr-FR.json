@@ -1723,7 +1723,6 @@
     "listTitle": "Variables",
     "manage": "Gérer les variables…",
     "name": "Nom",
-    "nameHint": "Par exemple NOTES_DIR. Les commandes y font référence par son nom ; un renommage les met à jour.",
     "secretsNote": "Les valeurs des variables ordinaires sont stockées en clair et peuvent se retrouver dans un prompt ou une URL. Pour les clés et les jetons, marquez la variable comme secrète.",
     "remove": "Supprimer la variable",
     "removeConfirmMessage": "{name} est utilisée par des commandes, des fournisseurs ou d’autres variables : {count}. Ils cesseront de fonctionner jusqu’à ce que la variable soit déclarée à nouveau.",

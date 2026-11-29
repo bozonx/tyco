@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_USER_CONFIG, normalizeUserConfig } from '@tyco/shared'
+import {
+  DEFAULT_USER_CONFIG,
+  normalizeUserConfig,
+  normalizeVariableNameInput,
+} from '@tyco/shared'
 
 import {
   addVariable,
@@ -280,5 +284,13 @@ describe('variables settings', () => {
         canUseSecrets: true,
       })
     ).toEqual([{ kind: 'secretNotAllowed', name: 'TOKEN' }])
+  })
+})
+
+describe('normalizeVariableNameInput', () => {
+  it('makes Latin letters capitals and separators underscores, one for one', () => {
+    expect(normalizeVariableNameInput('notes dir-v2.x')).toBe('NOTES_DIR_V2_X')
+    expect(normalizeVariableNameInput('заметки')).toBe('заметки')
+    expect(normalizeVariableNameInput('1a')).toBe('1A')
   })
 })

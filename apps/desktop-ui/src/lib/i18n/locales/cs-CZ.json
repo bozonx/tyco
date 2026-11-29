@@ -1723,7 +1723,6 @@
     "listTitle": "Proměnné",
     "manage": "Spravovat proměnné…",
     "name": "Název",
-    "nameHint": "Například NOTES_DIR. Příkazy na ni odkazují názvem; přejmenování je aktualizuje.",
     "secretsNote": "Hodnoty běžných proměnných se ukládají jako prostý text a mohou se dostat do promptu nebo URL. Pro klíče a tokeny označte proměnnou jako tajnou.",
     "remove": "Odebrat proměnnou",
     "removeConfirmMessage": "{name} používají příkazy, poskytovatelé nebo jiné proměnné: {count}. Přestanou fungovat, dokud nebude proměnná znovu deklarována.",

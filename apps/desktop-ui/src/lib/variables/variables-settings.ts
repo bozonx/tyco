@@ -28,7 +28,7 @@ const NAME_ISSUE_KEYS: Readonly<Record<VariableNameIssue, string>> = {
 }
 
 /** Why `name` cannot be taken, as an i18n key */
-const nameIssueKey = (
+export const nameIssueKey = (
   name: string,
   variables: readonly VariableConfig[],
   ownId?: string

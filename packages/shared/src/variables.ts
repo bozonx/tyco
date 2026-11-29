@@ -27,6 +27,16 @@ export interface VariableConfig {
 export const VARIABLE_NAME_PATTERN = /^[A-Z][A-Z0-9_]*$/
 /** The longest variable name */
 export const MAX_VARIABLE_NAME_LENGTH = 64
+/**
+ * A variable name as it is typed: Latin letters become capitals, a space, `-`
+ * or `.` becomes `_`. Every character maps to one, so the caret keeps its
+ * place; anything else stays for `variableNameIssue` to report
+ */
+export const normalizeVariableNameInput = (input: string): string =>
+  input
+    .replace(/[a-z]/g, (letter) => letter.toUpperCase())
+    .replace(/[\s.-]/g, '_')
+
 /** The prefix of the built-in variables; a variable of the user never has it */
 export const BUILTIN_VARIABLE_PREFIX = 'TYCO_'
 /** The built-in variables: the user data folder and the id of this device */

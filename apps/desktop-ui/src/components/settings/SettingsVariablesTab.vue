@@ -141,38 +141,26 @@
               <div class="variable-card-header">
                 <div class="variable-card-header-main">
                   <template v-if="nameDrafts[variable.id] !== undefined">
-                    <FieldInput
+                    <InlineEditField
                       :ref="(el) => setNameInputRef(variable.id, el)"
-                      :model-value="nameDrafts[variable.id]"
-                      class="font-mono variable-name-input"
+                      :model-value="nameDrafts[variable.id]!"
+                      input-class="font-mono variable-name-input"
+                      :label="t('variables.name')"
                       :placeholder="t('variables.name')"
-                      :aria-label="t('variables.name')"
-                      :title="t('variables.nameHint')"
-                      size="sm"
-                      :data-testid="`variable-name-input-${variable.id}`"
-                      @update:model-value="
-                        setNameDraft(variable.id, String($event))
+                      :normalize="normalizeVariableNameInput"
+                      :error="nameErrors[variable.id]"
+                      :note="
+                        usageByVariableId[variable.id]?.count
+                          ? t('variables.renameUpdates', {
+                              count: usageByVariableId[variable.id]!.count,
+                            })
+                          : undefined
                       "
-                      @blur="commitName(variable.id)"
-                      @keydown.enter.prevent="commitName(variable.id)"
-                      @keydown.esc.stop.prevent="cancelRename(variable.id)"
+                      :test-id="`variable-name-input-${variable.id}`"
+                      @update:model-value="setNameDraft(variable.id, $event)"
+                      @commit="commitName(variable.id)"
+                      @cancel="cancelRename(variable.id)"
                     />
-                    <span
-                      v-if="nameErrors[variable.id]"
-                      class="variable-name-error"
-                    >
-                      {{ nameErrors[variable.id] }}
-                    </span>
-                    <span
-                      v-else-if="usageByVariableId[variable.id]?.count"
-                      class="variable-name-note"
-                    >
-                      {{
-                        t('variables.renameUpdates', {
-                          count: usageByVariableId[variable.id]!.count,
-                        })
-                      }}
-                    </span>
                   </template>
                   <div v-else class="variable-name-row">
                     <span
@@ -337,6 +325,7 @@ import { moveItem } from '../../lib/sortable/sortable-list'
 import {
   addVariable,
   hasVariableValue,
+  nameIssueKey,
   removeVariable,
   renameVariableIn,
   setVariableValue,
@@ -353,10 +342,10 @@ import ConfirmModal from '../common/ConfirmModal.vue'
 import CopyButton from '../common/CopyButton.vue'
 import DragHandle from '../common/DragHandle.vue'
 import DropdownMenu, { type DropdownMenuItem } from '../common/DropdownMenu.vue'
-import FieldInput from '../common/FieldInput.vue'
 import FieldPromptTextArea from '../common/FieldPromptTextArea.vue'
 import IconButton from '../common/IconButton.vue'
 import InfoPopover from '../common/InfoPopover.vue'
+import InlineEditField from '../common/InlineEditField.vue'
 import InlineNotice from '../common/InlineNotice.vue'
 import SecretKeyField from './SecretKeyField.vue'
 import SecretStorageNotice from './SecretStorageNotice.vue'
@@ -364,6 +353,7 @@ import SettingsSection from './SettingsSection.vue'
 import VariableReferenceHints from './VariableReferenceHints.vue'
 import {
   type VariableConfig,
+  normalizeVariableNameInput,
   variablePlaceholder,
   variableSecretId,
 } from '@tyco/shared'
@@ -491,9 +481,18 @@ function cancelRename(id: string) {
   delete nameErrors[id]
 }
 
+/**
+ * A typed name is checked at once, so a character that cannot be there shows
+ * while typing; an empty one only when applied, as it is still being typed
+ */
 function setNameDraft(id: string, name: string) {
   nameDrafts[id] = name
-  delete nameErrors[id]
+  const trimmed = name.trim()
+  const issueKey = trimmed
+    ? nameIssueKey(trimmed, draft.value.variables, id)
+    : undefined
+  if (issueKey) nameErrors[id] = t(issueKey)
+  else delete nameErrors[id]
 }
 
 function commitName(id: string) {
@@ -866,24 +865,12 @@ const builtins = computed(() => [
   color: var(--color-base-content);
 }
 
-.variable-name-note {
-  color: var(--app-text-muted);
-  font-size: var(--text-caption);
-  line-height: var(--leading-normal);
-}
-
 .variable-users-list {
   margin: 0;
   padding-left: var(--space-md);
   list-style: disc;
   color: var(--app-text-muted);
   font-size: var(--text-small);
-  line-height: var(--leading-normal);
-}
-
-.variable-name-error {
-  color: var(--color-error);
-  font-size: var(--text-caption);
   line-height: var(--leading-normal);
 }
 

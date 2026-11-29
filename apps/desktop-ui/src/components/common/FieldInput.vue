@@ -31,6 +31,11 @@ const props = withDefaults(
     placeholder?: string
     type?: string
     autofocus?: boolean
+    /**
+     * Rewrites the text as it is typed, e.g. to capitals; it must map each
+     * character to one, as the caret is kept where it was
+     */
+    normalize?: (value: string) => string
   }>(),
   { type: 'text' }
 )
@@ -49,7 +54,18 @@ onMounted(() => {
 const emit = defineEmits<{ (e: 'update:modelValue', value: string): void }>()
 
 function handleInput(event: Event) {
-  const next = (event.target as HTMLInputElement).value
+  const input = event.target as HTMLInputElement
+  let next = input.value
+  if (props.normalize && !(event as InputEvent).isComposing) {
+    const normalized = props.normalize(next)
+    if (normalized !== next) {
+      const { selectionStart, selectionEnd } = input
+      input.value = normalized
+      if (selectionStart !== null)
+        input.setSelectionRange(selectionStart, selectionEnd ?? selectionStart)
+      next = normalized
+    }
+  }
 
   emit('update:modelValue', next)
 }

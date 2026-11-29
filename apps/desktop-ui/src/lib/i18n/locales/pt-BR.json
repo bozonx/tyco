@@ -1723,7 +1723,6 @@
     "listTitle": "Variáveis",
     "manage": "Gerenciar variáveis…",
     "name": "Nome",
-    "nameHint": "Por exemplo NOTES_DIR. Os comandos se referem a ela pelo nome; renomear atualiza os comandos.",
     "secretsNote": "Os valores de variáveis comuns são armazenados como texto simples e podem ir para um prompt ou uma URL. Para chaves e tokens, marque a variável como secreta.",
     "remove": "Remover variável",
     "removeConfirmMessage": "{name} é usada por comandos, provedores ou outras variáveis: {count}. Eles deixarão de funcionar até que a variável seja declarada novamente.",

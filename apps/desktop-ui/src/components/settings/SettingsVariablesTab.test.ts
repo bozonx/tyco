@@ -362,6 +362,24 @@ describe('SettingsVariablesTab.vue', () => {
     )
   })
 
+  it('normalizes a typed name and shows an issue only while it is there', async () => {
+    const { wrapper, context } = mountTab([{ id: 'v1', name: 'NOTES' }])
+    await wrapper.get('[data-testid="variable-rename-v1"]').trigger('click')
+    const input = wrapper.get('[data-testid="variable-name-input-v1"]')
+    await input.setValue('notes dir')
+    expect((input.element as HTMLInputElement).value).toBe('NOTES_DIR')
+    expect(wrapper.text()).not.toContain('variables.errorInvalidName')
+    await input.setValue('заметки')
+    expect(wrapper.text()).toContain('variables.errorInvalidName')
+    await input.setValue('')
+    expect(wrapper.text()).not.toContain('variables.errorNoName')
+    await input.setValue('docs')
+    await wrapper
+      .get('[data-testid="variable-name-input-v1-commit"]')
+      .trigger('click')
+    expect(context.draft.value.variables[0]!.name).toBe('DOCS')
+  })
+
   it('opens the name of a new variable for editing', async () => {
     const { wrapper, context } = mountTab()
     await createVariable(wrapper, 'variables.createPlain')

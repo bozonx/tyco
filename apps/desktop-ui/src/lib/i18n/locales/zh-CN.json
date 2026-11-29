@@ -1719,7 +1719,6 @@
     "listTitle": "变量",
     "manage": "管理变量…",
     "name": "名称",
-    "nameHint": "例如 NOTES_DIR。命令按名称引用变量；重命名会同步更新命令。",
     "secretsNote": "普通变量的值以明文保存，可能进入提示词或 URL。对于密钥和令牌，请将变量标记为机密。",
     "remove": "删除变量",
     "removeConfirmMessage": "{name} 被命令、提供商或其他变量使用：{count}。在重新声明此变量之前，它们将无法正常工作。",

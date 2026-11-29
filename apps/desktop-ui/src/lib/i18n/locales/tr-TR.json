@@ -1719,7 +1719,6 @@
     "listTitle": "Değişkenler",
     "manage": "Değişkenleri yönet…",
     "name": "Ad",
-    "nameHint": "Örneğin NOTES_DIR. Komutlar ona adıyla başvurur; yeniden adlandırma onları günceller.",
     "secretsNote": "Normal değişkenlerin değerleri düz metin olarak saklanır ve bir prompt'a veya URL'ye girebilir. Anahtarlar ve belirteçler için değişkeni gizli olarak işaretleyin.",
     "remove": "Değişkeni kaldır",
     "removeConfirmMessage": "{name}, komutlar, sağlayıcılar veya diğer değişkenler tarafından kullanılıyor: {count}. Değişken yeniden tanımlanana kadar çalışmayı durdururlar.",

@@ -1723,7 +1723,6 @@
     "listTitle": "Varijable",
     "manage": "Upravljanje varijablama…",
     "name": "Naziv",
-    "nameHint": "Primjerice NOTES_DIR. Naredbe se na nju pozivaju nazivom; preimenovanje ih ažurira.",
     "secretsNote": "Vrijednosti običnih varijabli spremaju se kao običan tekst i mogu dospjeti u prompt ili URL. Za ključeve i tokene označite varijablu kao tajnu.",
     "remove": "Ukloni varijablu",
     "removeConfirmMessage": "{name} koriste naredbe, pružatelji usluga ili druge varijable: {count}. Prestat će raditi dok se varijabla ponovno ne deklarira.",

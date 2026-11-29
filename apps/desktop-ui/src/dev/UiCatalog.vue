@@ -50,6 +50,16 @@
           model-value="Extra small"
         />
         <FieldInput size="sm" aria-label="Small input" model-value="Small" />
+        <InlineEditField
+          model-value="NOTES_DIR"
+          label="Inline edit"
+          note="References to update: 2"
+        />
+        <InlineEditField
+          model-value="заметки"
+          label="Inline edit with an error"
+          error="Use capital Latin letters, digits and _"
+        />
         <SearchInput size="sm" placeholder="Small search" />
         <FieldSelect
           size="sm"
@@ -450,6 +460,7 @@ import IconButton from '../components/common/IconButton.vue'
 import InfoPopover from '../components/common/InfoPopover.vue'
 import InfoTooltip from '../components/common/InfoTooltip.vue'
 import InlineAction from '../components/common/InlineAction.vue'
+import InlineEditField from '../components/common/InlineEditField.vue'
 import InlineNotice from '../components/common/InlineNotice.vue'
 import KeyboardKey from '../components/common/KeyboardKey.vue'
 import NavigationList from '../components/common/NavigationList.vue'

@@ -1723,7 +1723,6 @@
     "listTitle": "Variablen",
     "manage": "Variablen verwalten…",
     "name": "Name",
-    "nameHint": "Zum Beispiel NOTES_DIR. Befehle verweisen über den Namen darauf; eine Umbenennung aktualisiert sie.",
     "secretsNote": "Werte normaler Variablen werden als Klartext gespeichert und können in einen Prompt oder eine URL gelangen. Markieren Sie die Variable für Schlüssel und Tokens als geheim.",
     "remove": "Variable entfernen",
     "removeConfirmMessage": "{name} wird von Befehlen, Anbietern oder anderen Variablen verwendet: {count}. Sie funktionieren erst wieder, wenn die Variable erneut deklariert wird.",

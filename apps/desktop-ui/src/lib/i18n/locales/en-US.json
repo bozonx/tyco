@@ -1723,7 +1723,6 @@
     "listTitle": "Variables",
     "manage": "Manage variables…",
     "name": "Name",
-    "nameHint": "For example NOTES_DIR. Commands refer to it by name; renaming updates them.",
     "secretsNote": "Values of ordinary variables are stored as plain text and may go into a prompt or a URL. For keys and tokens, mark the variable as secret.",
     "remove": "Remove variable",
     "removeConfirmMessage": "{name} is used by commands, providers or other variables: {count}. They will stop working until the variable is declared again.",

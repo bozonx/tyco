@@ -1723,7 +1723,6 @@
     "listTitle": "Változók",
     "manage": "Változók kezelése…",
     "name": "Név",
-    "nameHint": "Például NOTES_DIR. A parancsok név szerint hivatkoznak rá; az átnevezés frissíti őket.",
     "secretsNote": "A szokásos változók értékei egyszerű szövegként tárolódnak, és promptba vagy URL-be kerülhetnek. Kulcsokhoz és tokenekhez jelölje a változót titkosnak.",
     "remove": "Változó eltávolítása",
     "removeConfirmMessage": "A(z) {name} változót parancsok, szolgáltatók vagy más változók használják: {count}. Nem működnek, amíg a változót újra nem deklarálja.",

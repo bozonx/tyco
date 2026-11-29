@@ -1723,7 +1723,6 @@
     "listTitle": "Zmienne",
     "manage": "Zarządzaj zmiennymi…",
     "name": "Nazwa",
-    "nameHint": "Na przykład NOTES_DIR. Polecenia odwołują się do niej po nazwie; zmiana nazwy je aktualizuje.",
     "secretsNote": "Wartości zwykłych zmiennych są zapisywane jako zwykły tekst i mogą trafić do promptu lub adresu URL. Dla kluczy i tokenów oznacz zmienną jako tajną.",
     "remove": "Usuń zmienną",
     "removeConfirmMessage": "{name} jest używana przez polecenia, dostawców lub inne zmienne: {count}. Przestaną działać, dopóki zmienna nie zostanie ponownie zadeklarowana.",
