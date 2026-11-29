@@ -1,4 +1,4 @@
-import type { BodySecret } from '@tyco/shared'
+import type { SecretMarker } from '@tyco/shared'
 import type { FetchFunction } from '@bozonx/ai-kit'
 
 import { DEFAULT_MAX_QUEUED_BYTES } from './async-queue'
@@ -15,15 +15,22 @@ import {
  * Where the value of a secret variable goes into the body of a webhook, see
  * `request::fill_body_secrets` of the Rust proxy
  */
-export type { BodySecret }
+export type { SecretMarker }
 
-/** A request that may carry body secrets, honored for webhooks only */
+/**
+ * A request that may carry secrets in its URL and body, honored for webhooks
+ * only
+ */
 export interface TauriRequestInit extends RequestInit {
-  bodySecrets?: BodySecret[]
+  urlSecrets?: SecretMarker[]
+  bodySecrets?: SecretMarker[]
 }
 
 /** Statuses a `Response` must be built without a body for */
 const NULL_BODY_STATUSES = new Set([101, 103, 204, 205, 304])
+
+/** What a URL with secret markers stands for until the proxy fills it */
+const URL_WITH_SECRETS = 'https://secret.invalid/'
 
 const BODYLESS_METHODS = new Set(['GET', 'HEAD'])
 
@@ -41,7 +48,18 @@ export function createTauriFetch(
   return async (input, init) => {
     // Normalizes every accepted input shape, and encodes `FormData` with the
     // boundary in `content-type`.
-    const request = new Request(input, init)
+    // A URL with secret markers is filled by the proxy, and may not be a valid
+    // URL before: it is sent as it is
+    const rawUrl =
+      typeof input === 'string' &&
+      (init as TauriRequestInit | undefined)?.urlSecrets?.length
+        ? input
+        : undefined
+    const request = new Request(
+      rawUrl === undefined ? input : URL_WITH_SECRETS,
+      init
+    )
+    const url = rawUrl ?? request.url
     const signal = init?.signal ?? request.signal
 
     if (signal?.aborted) {
@@ -202,10 +220,13 @@ export function createTauriFetch(
         .invoke('start_fetch', {
           request: {
             method: request.method,
-            url: request.url,
+            url,
             headers: [...request.headers],
             body: body && bytesToBase64(body),
             ...(purpose ? { purpose } : {}),
+            ...((init as TauriRequestInit | undefined)?.urlSecrets?.length
+              ? { urlSecrets: (init as TauriRequestInit).urlSecrets }
+              : {}),
             ...((init as TauriRequestInit | undefined)?.bodySecrets?.length
               ? { bodySecrets: (init as TauriRequestInit).bodySecrets }
               : {}),

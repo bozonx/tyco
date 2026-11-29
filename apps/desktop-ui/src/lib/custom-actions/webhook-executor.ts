@@ -11,7 +11,7 @@ import {
   type WebhookOperationConfig,
 } from '@tyco/shared'
 
-import type { BodySecret, TauriRequestInit } from '../net/tauri-fetch'
+import type { SecretMarker, TauriRequestInit } from '../net/tauri-fetch'
 
 const MAX_LOG_RESPONSE_CHARS = 4096
 /** How much of an error response the failure message quotes */
@@ -91,11 +91,11 @@ function isJson(value: string): boolean {
 
 /**
  * Puts a marker made up for this request in place of each secret variable of
- * the body; the proxy fills in the value. The text of the request cannot guess
- * a marker, so a reference in it is never filled
+ * the URL or the body; the proxy fills in the value. The text of the request
+ * cannot guess a marker, so a reference in it is never filled
  */
-function createBodySecrets(createMarker: () => string) {
-  const secrets: BodySecret[] = []
+function createSecretMarkers(createMarker: () => string) {
+  const secrets: SecretMarker[] = []
   const markerOf = (ref: string, isJson: boolean): string => {
     const secretId = ref.slice(SECRET_REF_PREFIX.length)
     const known = secrets.find(
@@ -109,28 +109,40 @@ function createBodySecrets(createMarker: () => string) {
   return { secrets, markerOf }
 }
 
-/** A marker of a body secret: random, of the characters JSON keeps as they are */
-const randomBodySecretMarker = (): string =>
-  `tyco-body-secret-${crypto.randomUUID().replaceAll('-', '')}`
+/**
+ * A marker of a secret: random, of the characters JSON and a URL keep as they
+ * are
+ */
+const randomSecretMarker = (): string =>
+  `tyco-secret-marker-${crypto.randomUUID().replaceAll('-', '')}`
 
 /**
  * The request for `text`; the text goes only where `{{TEXT}}` stands, and
  * `null` is a call without text. A secret variable goes into a header as its
- * reference and into the body as a marker of `init.bodySecrets`
+ * reference, into the URL as a marker of `init.urlSecrets` and into the body as
+ * one of `init.bodySecrets`: the proxy puts the values in
  */
 export function buildWebhookRequest(
   target: WebhookTarget,
   text: string | null,
   variables: VariableValues = {},
   selectionText?: string | null,
-  createMarker: () => string = randomBodySecretMarker
+  createMarker: () => string = randomSecretMarker
 ): {
   url: string
   init: TauriRequestInit & { headers: Record<string, string> }
 } {
   const method = target.method || 'POST'
-  const url = filled(target.url.trim(), variables, 'url', text, selectionText)
-  const bodySecrets = createBodySecrets(createMarker)
+  const urlSecrets = createSecretMarkers(createMarker)
+  const url = filled(
+    target.url.trim(),
+    variables,
+    'webhookUrl',
+    text,
+    selectionText,
+    { secretMarker: urlSecrets.markerOf }
+  )
+  const bodySecrets = createSecretMarkers(createMarker)
 
   const headers: Record<string, string> = { 'user-agent': 'Tyco-Desktop' }
   let body: string | undefined
@@ -144,7 +156,7 @@ export function buildWebhookRequest(
           source: 'tyco',
         })
       : filled(rawTemplate, variables, 'json', text, selectionText, {
-          bodySecret: bodySecrets.markerOf,
+          secretMarker: bodySecrets.markerOf,
         })
     headers['content-type'] =
       template !== ACTION_TEXT_PLACEHOLDER &&
@@ -170,6 +182,7 @@ export function buildWebhookRequest(
       method,
       headers,
       body,
+      ...(urlSecrets.secrets.length ? { urlSecrets: urlSecrets.secrets } : {}),
       ...(bodySecrets.secrets.length
         ? { bodySecrets: bodySecrets.secrets }
         : {}),
@@ -244,7 +257,10 @@ export async function executeWebhook(
   try {
     origin = new URL(url).origin
   } catch {
-    // Invalid URLs are rejected by the transport.
+    // A secret variable may hold the whole address; the proxy fills it in.
+    // Other invalid URLs are rejected by the transport.
+    if (init.urlSecrets?.some((secret) => url.startsWith(secret.marker)))
+      origin = '[secret URL]'
   }
   const logPrefix = `Origin: ${origin}\nMethod: ${init.method}`
   // failures are logged always, like those of commands

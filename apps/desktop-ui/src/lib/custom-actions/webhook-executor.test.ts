@@ -115,18 +115,36 @@ describe('variables of a webhook', () => {
     ).not.toHaveProperty('bodySecrets')
   })
 
-  it('refuse a secret one in the URL, naming it', () => {
-    expect(() =>
-      buildWebhookRequest(
-        webhook({ url: 'https://hooks.example/{{var:KEY}}' }),
-        null,
-        { KEY: 'tyco-secret:var.key' }
-      )
-    ).toThrow(
-      expect.objectContaining({
-        messageKey: 'toast.secretVariableNotAllowed',
-        message: 'KEY',
-      })
+  it('put a secret one into the URL as a marker, the text still encoded', () => {
+    let count = 0
+    const marker = () => `tyco-secret-marker-${++count}-0123456789abcdef`
+    const { url, init } = buildWebhookRequest(
+      webhook({
+        method: 'GET',
+        url: '{{var:HOOK}}/bot{{var:KEY}}/send?text={{TEXT}}',
+      }),
+      'a b&tyco-secret:var.key',
+      { HOOK: 'tyco-secret:var.hook', KEY: 'tyco-secret:var.key' },
+      undefined,
+      marker
+    )
+    expect(url).toBe(
+      'tyco-secret-marker-1-0123456789abcdef/bottyco-secret-marker-2-0123456789abcdef/send?text=a%20b%26tyco-secret%3Avar.key'
+    )
+    expect(init.urlSecrets).toEqual([
+      {
+        marker: 'tyco-secret-marker-1-0123456789abcdef',
+        secretId: 'var.hook',
+        isJson: false,
+      },
+      {
+        marker: 'tyco-secret-marker-2-0123456789abcdef',
+        secretId: 'var.key',
+        isJson: false,
+      },
+    ])
+    expect(buildWebhookRequest(webhook(), null).init).not.toHaveProperty(
+      'urlSecrets'
     )
   })
 

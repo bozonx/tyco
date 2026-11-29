@@ -10,8 +10,18 @@ use std::collections::{BTreeMap, HashSet};
 pub struct NetworkPolicy {
     allowed_origins: HashSet<String>,
     /// Where the value of each secret variable may go, by secret id: the
-    /// webhooks whose headers or body refer to the variable.
+    /// webhooks whose URL, headers or body refer to the variable.
     variable_secret_origins: BTreeMap<String, Vec<String>>,
+    /// The webhooks whose URL refers to a secret variable: their origin is
+    /// known only with the values of the secrets, see `bind_variable_secrets`.
+    secret_url_webhooks: Vec<SecretUrlWebhook>,
+    variables: VariableValues,
+}
+
+/// A webhook whose URL holds a secret variable, and the secrets it sends.
+struct SecretUrlWebhook {
+    url: String,
+    secret_ids: Vec<String>,
 }
 
 impl NetworkPolicy {
@@ -19,15 +29,10 @@ impl NetworkPolicy {
     /// the values of this device; one that refers to a variable without a
     /// value allows nothing.
     pub fn from_config(config: &Value, variables: &VariableValues) -> Self {
-        let origin_here = |url: &str| {
-            variables::substitute(url, variables, Place::Url)
-                .ok()
-                .and_then(|value| url::Url::parse(&value).ok())
-                .and_then(|value| origin_of(&value))
-        };
         let mut variable_secret_origins: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        let mut secret_url_webhooks = Vec::new();
         for webhook in webhooks(config) {
-            let Some(origin) = webhook["url"].as_str().and_then(origin_here) else {
+            let Some(url) = webhook["url"].as_str() else {
                 continue;
             };
             let headers = webhook["headers"]
@@ -35,37 +40,61 @@ impl NetworkPolicy {
                 .into_iter()
                 .flat_map(|headers| headers.values());
             let templates = headers
-                .chain(std::iter::once(&webhook["payloadTemplate"]))
+                .chain([&webhook["url"], &webhook["payloadTemplate"]])
                 .filter_map(Value::as_str);
+            let mut secret_ids: Vec<String> = Vec::new();
             for template in templates {
                 for name in variables::references(template) {
                     if let Some(id) = variables.secret_id_of(name) {
-                        let origins = variable_secret_origins.entry(id.to_owned()).or_default();
-                        if !origins.contains(&origin) {
-                            origins.push(origin.clone());
+                        if !secret_ids.iter().any(|known| known == id) {
+                            secret_ids.push(id.to_owned());
                         }
                     }
                 }
             }
+            if variables.refers_to_secret(url) {
+                secret_url_webhooks.push(SecretUrlWebhook {
+                    url: url.to_owned(),
+                    secret_ids,
+                });
+                continue;
+            }
+            let Some(origin) = origin_here(url, variables, Place::Url) else {
+                continue;
+            };
+            for id in secret_ids {
+                bind(&mut variable_secret_origins, id, &origin);
+            }
         }
         Self {
             allowed_origins: configured_base_urls(config)
-                .filter_map(origin_here)
+                .filter_map(|url| origin_here(url, variables, Place::Url))
                 .collect(),
             variable_secret_origins,
+            secret_url_webhooks,
+            variables: variables.clone(),
         }
     }
 
     /// `secrets` with each secret variable bound to the webhooks that refer
-    /// to it; one that no webhook refers to goes nowhere.
+    /// to it; one that no webhook refers to goes nowhere. A webhook whose URL
+    /// holds a secret goes to the origin the values of this device give it.
     pub fn bind_variable_secrets(&self, mut secrets: Secrets) -> Secrets {
+        let mut origins = self.variable_secret_origins.clone();
+        for webhook in &self.secret_url_webhooks {
+            let mut values = self.variables.clone();
+            values.load_secrets(&webhook.url, || secrets.clone());
+            // a secret goes in as it is, as into the command of a script
+            let Some(origin) = origin_here(&webhook.url, &values, Place::Script) else {
+                continue;
+            };
+            for id in &webhook.secret_ids {
+                bind(&mut origins, id.clone(), &origin);
+            }
+        }
         for (id, entry) in secrets.iter_mut() {
             if id.starts_with(VARIABLE_SECRET_PREFIX) {
-                entry.origins = self
-                    .variable_secret_origins
-                    .get(id)
-                    .cloned()
-                    .unwrap_or_default();
+                entry.origins = origins.get(id).cloned().unwrap_or_default();
             }
         }
         secrets
@@ -100,6 +129,22 @@ impl NetworkPolicy {
     ) -> Result<PreparedRequest, AppError> {
         self.ensure_allowed(protocol, url, secrets)?;
         prepare(protocol, url, headers, secrets)
+    }
+}
+
+/// The origin of the URL template `url` with the values of this device.
+fn origin_here(url: &str, variables: &VariableValues, place: Place) -> Option<String> {
+    variables::substitute(url, variables, place)
+        .ok()
+        .and_then(|value| url::Url::parse(&value).ok())
+        .and_then(|value| origin_of(&value))
+}
+
+/// Lets the secret `id` go to `origin`.
+fn bind(origins: &mut BTreeMap<String, Vec<String>>, id: String, origin: &str) {
+    let origins = origins.entry(id).or_default();
+    if !origins.iter().any(|known| known == origin) {
+        origins.push(origin.to_owned());
     }
 }
 
@@ -173,6 +218,58 @@ mod tests {
         let policy = NetworkPolicy::from_config(&config, &VariableValues::default());
         assert!(policy
             .ensure_allowed(Protocol::Http, "http://localhost:11434/v1/models", &secrets)
+            .is_err());
+    }
+
+    #[test]
+    fn a_secret_in_a_webhook_url_goes_to_the_origin_its_value_gives() {
+        let config = serde_json::json!({
+            "variables": [
+                {"id": "hook", "name": "HOOK", "isSecret": true},
+                {"id": "token", "name": "TOKEN", "isSecret": true}
+            ],
+            "commands": [
+                {"operationId": "webhook", "operationConfig": {"url": "{{var:HOOK}}?text={{TEXT}}"}},
+                {"operationId": "webhook", "operationConfig": {
+                    "url": "https://api.example/bot{{var:TOKEN}}/send"
+                }}
+            ]
+        });
+        let values = VariableValues::of(
+            &config,
+            &variables::Builtins {
+                user_dir: "",
+                device_id: "",
+            },
+        );
+        let policy = NetworkPolicy::from_config(&config, &values);
+        let mut secrets = Secrets::new();
+        for (id, value) in [
+            ("var.hook", "https://hooks.example/services/T0"),
+            ("var.token", "123:abc"),
+        ] {
+            secrets.insert(
+                id.into(),
+                SecretEntry {
+                    value: value.into(),
+                    origins: Vec::new(),
+                },
+            );
+        }
+        let bound = policy.bind_variable_secrets(secrets);
+        assert_eq!(bound["var.hook"].origins, ["https://hooks.example"]);
+        assert_eq!(bound["var.token"].origins, ["https://api.example"]);
+        assert!(policy
+            .ensure_allowed(Protocol::Http, "https://hooks.example/services/T0", &bound)
+            .is_ok());
+        // without the secret there is no origin to send to
+        let unbound = policy.bind_variable_secrets(Secrets::new());
+        assert!(policy
+            .ensure_allowed(
+                Protocol::Http,
+                "https://hooks.example/services/T0",
+                &unbound
+            )
             .is_err());
     }
 

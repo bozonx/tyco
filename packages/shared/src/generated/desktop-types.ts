@@ -1,6 +1,6 @@
 // Generated from src-tauri by scripts/generate-desktop-commands.mjs.
 // Do not edit: run pnpm generate:desktop.
-// Source hash: 2c670ec1a0a655fee8ff2f3c2b9a9f3aaa4e57e1edd0bcc99d9aa89c52867dcf
+// Source hash: 84c9dfac3a7a8ae7d0545340c4a14b79b1712197cb38d1c6ecf65b5efba711bc
 import type { PluginManifest } from '@tyco/plugin-sdk'
 import type { ChatMessagePart } from '../desktop/chat'
 import type { UserConfig } from '../user-config'
@@ -355,18 +355,6 @@ export type AudioAppsEvent = { type: 'apps'; apps: Array<AudioApp> }
 
 /** An input device (microphone) available on this machine. */
 export type AudioInputDevice = { id: string; label: string; isDefault: boolean }
-
-/**
- * Where the value of a secret goes into the body: the webview writes a marker
- * it made up for this request, which the text of the request cannot guess, in
- * place of the value.
- */
-export type BodySecret = {
-  marker: string
-  secretId: string
-  /** The marker stands inside a JSON string: the value is escaped for it. */
-  isJson: boolean
-}
 
 /** Where the audio of a capture comes from. */
 export type CaptureSource =
@@ -851,10 +839,15 @@ export type FetchRequest = {
   /** A request of the app itself rather than of an AI provider. */
   purpose?: FetchPurpose | null
   /**
+   * The values of secret variables to put into the URL of a webhook, see
+   * `request::fill_url_secrets`.
+   */
+  urlSecrets?: Array<SecretMarker>
+  /**
    * The values of secret variables to put into the body of a webhook, see
    * `request::fill_body_secrets`.
    */
-  bodySecrets?: Array<BodySecret>
+  bodySecrets?: Array<SecretMarker>
 }
 
 export type HotkeyApplyRequest = {
@@ -1250,6 +1243,18 @@ export type ScriptExecutionResult = {
    * `ScriptRequest::is_detached`.
    */
   detached: boolean
+}
+
+/**
+ * Where the value of a secret goes into the URL or the body: the webview writes
+ * a marker it made up for this request, which the text of the request cannot
+ * guess, in place of the value.
+ */
+export type SecretMarker = {
+  marker: string
+  secretId: string
+  /** The marker stands inside a JSON string: the value is escaped for it. */
+  isJson: boolean
 }
 
 /**

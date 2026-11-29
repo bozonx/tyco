@@ -10,8 +10,8 @@
 //!
 //! A secret variable keeps its value in the secret store under
 //! [`secret_id`]. Only the command of a script takes one here ([`Place::Script`]);
-//! the webview puts a webhook's in its headers and body as a reference the
-//! network proxy fills. Its value is literal, and no other variable may refer
+//! the webview puts a webhook's in its URL, headers and body as a reference
+//! or a marker the network proxy fills. Its value is literal, and no other variable may refer
 //! to it.
 use std::collections::{BTreeMap, HashSet};
 use std::sync::LazyLock;
@@ -403,7 +403,7 @@ pub fn substitute(
 /// its value.
 fn secret_misplaced_error(name: &str) -> AppError {
     AppError::InvalidInput(format!(
-        "The secret variable {name} can be used only in the headers and the body of a webhook and in the command of a script"
+        "The secret variable {name} can be used only in the URL, the headers and the body of a webhook and in the command of a script"
     ))
 }
 

@@ -42,6 +42,30 @@ describe('tauri-fetch', () => {
     expect(atob(request.body as string)).toBe('{"a":1}')
   })
 
+  it('sends a URL with secret markers as it is, for the proxy to fill', async () => {
+    const fake = createFakeNetIpc({
+      ['start_fetch']: (_call, emit) => {
+        setTimeout(() => emit(head(204)))
+        return 1
+      },
+    })
+    const urlSecrets = [
+      {
+        marker: 'tyco-secret-marker-0123456789abcdef',
+        secretId: 'var.hook',
+        isJson: false,
+      },
+    ]
+    await createTauriFetch(fake.ipc, 'webhook')(
+      'tyco-secret-marker-0123456789abcdef?text=hi',
+      { method: 'GET', urlSecrets } as RequestInit
+    )
+    const [call] = fake.callsOf('start_fetch')
+    const request = (call.args as { request: Record<string, unknown> }).request
+    expect(request.url).toBe('tyco-secret-marker-0123456789abcdef?text=hi')
+    expect(request.urlSecrets).toEqual(urlSecrets)
+  })
+
   it('omits the body of a GET request', async () => {
     const fake = createFakeNetIpc({
       ['start_fetch']: (_call, emit) => {

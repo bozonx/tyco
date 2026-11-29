@@ -243,6 +243,7 @@
                             {{ t('variables.secretWhereTitle') }}
                           </div>
                           <ul class="variables-popover-list">
+                            <li>{{ t('variables.secretWhereUrl') }}</li>
                             <li>{{ t('variables.secretWhereHeaders') }}</li>
                             <li>{{ t('variables.secretWhereBody') }}</li>
                             <li>

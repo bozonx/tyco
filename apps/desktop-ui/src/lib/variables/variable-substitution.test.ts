@@ -114,7 +114,7 @@ describe('secret variables', () => {
     ).toEqual({ ok: true, value: 'Bearer tyco-secret:var.token' })
     expect(
       substituteVariables('{"t":{{var:TOKEN}}}', values, 'json', null, null, {
-        bodySecret: (ref, isJson) => `<${ref}:${isJson}>`,
+        secretMarker: (ref, isJson) => `<${ref}:${isJson}>`,
       })
     ).toEqual({ ok: true, value: '{"t":"<tyco-secret:var.token:true>"}' })
   })

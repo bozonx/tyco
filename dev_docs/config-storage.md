@@ -220,23 +220,27 @@ prompt or a URL; keys stay in the secret store.
 
 A secret variable (`isSecret: true`) keeps its value in the secret store of
 the device under `var.<variable id>`, never in `variableValues`; the webview
-never sees it. It goes only into the headers and the body of a webhook and the
-command of a script, its value is literal, and no other variable may refer to
-it; anywhere else the run stops and names the variable
+never sees it. It goes only into the URL, the headers and the body of a
+webhook and the command of a script, its value is literal, and no other
+variable may refer to it; anywhere else the run stops and names the variable
 (`canTakeSecretVariables`, `Place::Script`). In the webview it stands for its
 reference `tyco-secret:var.<id>`:
 
 - in a header the reference stays as it is, and the proxy fills it in;
-- in a body the webview writes a random marker of the request in its place and
-  sends `bodySecrets` (marker, secret id, whether it stands in a JSON string),
-  honored only for a request of the `webhook` purpose
-  (`request::fill_body_secrets`). The text of a run cannot guess a marker, so a
-  reference it holds is never filled;
+- in the URL and the body the webview writes a random marker of the request
+  in its place and sends `urlSecrets` and `bodySecrets` (marker, secret id,
+  whether it stands in a JSON string), honored only for a request of the
+  `webhook` purpose (`request::fill_url_secrets`, `fill_body_secrets`). The
+  text of a run cannot guess a marker, so a reference it holds is never
+  filled. A value goes into the URL as it is, so it may hold the whole address
+  (a Slack or Discord webhook) or a part of the path (a Telegram bot token);
+  the origin is checked on the filled URL;
 - the value has no origins of its own: for a webhook request the proxy binds it
-  to the origins of the webhooks whose headers or body refer to the variable,
-  with their URLs as they are on this device (`NetworkPolicy::
-bind_variable_secrets`), so changing a URL needs no new key; no other request
-  can send it;
+  to the origins of the webhooks whose URL, headers or body refer to the
+  variable, with their URLs as they are on this device (`NetworkPolicy::
+bind_variable_secrets`), so changing a URL needs no new key; a URL that holds
+  a secret gets its origin from the values of the secrets. No other request
+  can send it. Messages and the action log show the origin of a URL only;
 - a script gets it in `TYCO_VAR_<NAME>` only when its command refers to it,
   read from the store only then; the action log cuts its value out of the
   command output and errors.

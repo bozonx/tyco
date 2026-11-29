@@ -17,8 +17,8 @@ export interface VariableConfig {
   name: string
   /**
    * The value is kept in the secret store of the device, not in the config. It
-   * goes only into the headers and the body of a webhook and the command of a
-   * script; no other variable may refer to it
+   * goes only into the URL, the headers and the body of a webhook and the
+   * command of a script; no other variable may refer to it
    */
   isSecret?: boolean
 }
@@ -45,10 +45,11 @@ export const BUILTIN_VARIABLES = ['TYCO_USER_DIR', 'TYCO_DEVICE_ID'] as const
 /**
  * Where a template is filled, which decides how a value is escaped: as it is in
  * a prompt (`text`), a URL and a header value (no line break there), and by the
- * rules of `{{TEXT}}` in the body of a webhook (`json`). Scripts are filled by
- * the backend, see `services/platform/shell.rs`
+ * rules of `{{TEXT}}` in the body of a webhook (`json`). The URL of a webhook
+ * (`webhookUrl`) is a URL that takes secret variables too. Scripts are filled
+ * by the backend, see `services/platform/shell.rs`
  */
-export type VariablePlace = 'text' | 'url' | 'header' | 'json'
+export type VariablePlace = 'text' | 'url' | 'webhookUrl' | 'header' | 'json'
 
 /**
  * The values variables have on this device, by name; one unset is absent. A
@@ -171,7 +172,10 @@ export interface BuiltinVariableValues {
 
 /** Whether `place` takes a secret variable */
 export const canTakeSecretVariables = (place: VariablePlace): boolean =>
-  place === 'header' || place === 'json'
+  place === 'webhookUrl' || place === 'header' || place === 'json'
+
+const isUrlPlace = (place: VariablePlace): boolean =>
+  place === 'url' || place === 'webhookUrl'
 
 /**
  * The values of the variables on this device: each declared one with the value
@@ -212,11 +216,11 @@ export type VariableSubstitution =
 /** Options of `substituteVariables` */
 export interface SubstitutionOptions {
   /**
-   * What stands for a secret variable in the body of a webhook instead of its
-   * reference, e.g. a marker the proxy fills; `isJson` when it is inside a JSON
-   * string
+   * What stands for a secret variable in the URL or the body of a webhook
+   * instead of its reference, e.g. a marker the proxy fills; `isJson` when it
+   * is inside a JSON string
    */
-  bodySecret?: (ref: string, isJson: boolean) => string
+  secretMarker?: (ref: string, isJson: boolean) => string
 }
 
 const TOKEN_SOURCE = String.raw`\{\{TEXT\}\}|\{\{SELECTION\}\}|${REFERENCE_SOURCE}`
@@ -265,20 +269,20 @@ export function substituteVariables(
   const textValue =
     text === undefined
       ? undefined
-      : place === 'url'
+      : isUrlPlace(place)
         ? encodeURIComponent(text ?? '')
         : (text ?? '')
   const selectionValue =
     selection === undefined
       ? undefined
-      : place === 'url'
+      : isUrlPlace(place)
         ? encodeURIComponent(selection ?? '')
         : (selection ?? '')
   const valueOf = (token: string, name: string | undefined, isJson = false) => {
     if (name !== undefined) {
       const value = values[name]!
-      return options.bodySecret && isVariableSecretRef(value)
-        ? options.bodySecret(value, isJson)
+      return options.secretMarker && isVariableSecretRef(value)
+        ? options.secretMarker(value, isJson)
         : value
     }
     if (token === ACTION_SELECTION_PLACEHOLDER) return selectionValue ?? token

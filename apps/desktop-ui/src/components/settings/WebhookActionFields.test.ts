@@ -102,10 +102,10 @@ describe('WebhookActionFields.vue', () => {
     expect(updates(wrapper)).toEqual([['headers', { 'X-Device': 'v2' }]])
   })
 
-  it('offers secret variables in the headers and the body, not in the URL', () => {
+  it('offers secret variables in the URL, the headers and the body', () => {
     const wrapper = mountFields(webhook({ headers: { Accept: 'text/plain' } }))
     const [url, body, header] = templateFields(wrapper)
-    expect(url!.props('canUseSecretVariables')).toBeFalsy()
+    expect(url!.props('canUseSecretVariables')).toBe(true)
     expect(body!.props('canUseSecretVariables')).toBe(true)
     expect(header!.props('canUseSecretVariables')).toBe(true)
   })

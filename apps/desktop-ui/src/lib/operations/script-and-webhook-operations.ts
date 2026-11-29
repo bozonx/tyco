@@ -162,14 +162,15 @@ function createScriptOperation(
 }
 
 /**
- * The keys a webhook refers to: the values of the secret variables its headers
- * and body refer to
+ * The keys a webhook refers to: the values of the secret variables its URL,
+ * headers and body refer to
  */
 function webhookSecretIds(
   config: WebhookOperationConfig,
   variables: VariableValues
 ): string[] {
   const templates = [
+    config.url,
     ...Object.values(config.headers ?? {}),
     ...((config.method || 'POST') === 'POST'
       ? [config.payloadTemplate ?? '']

@@ -10,11 +10,11 @@ use crate::services::secrets::{
     is_id_char, origin_of, Secrets, SECRET_REF_PREFIX, VARIABLE_SECRET_PREFIX,
 };
 
-use super::http::BodySecret;
+use super::http::SecretMarker;
 
-/// The shortest marker of a body secret: one shorter could be guessed, or
-/// stand for a part of the text.
-const MIN_BODY_SECRET_MARKER_LEN: usize = 24;
+/// The shortest marker of a secret: one shorter could be guessed, or stand
+/// for a part of the text.
+const MIN_SECRET_MARKER_LEN: usize = 24;
 
 /// `tyco-secret:` as `encodeURIComponent` writes it into a query string.
 const ENCODED_REF_PREFIX: &str = "tyco-secret%3A";
@@ -143,7 +143,7 @@ fn resolve_secret<'a>(secrets: &'a Secrets, id: &str, origin: &str) -> Result<&'
 pub fn fill_body_secrets(
     url: &str,
     body: Option<Vec<u8>>,
-    markers: &[BodySecret],
+    markers: &[SecretMarker],
     secrets: &Secrets,
 ) -> Result<Option<Vec<u8>>, AppError> {
     if markers.is_empty() {
@@ -156,14 +156,7 @@ pub fn fill_body_secrets(
     let mut text = String::from_utf8(body)
         .map_err(|_| AppError::invalid_input("A body with secrets must be text"))?;
     for marker in markers {
-        if marker.marker.len() < MIN_BODY_SECRET_MARKER_LEN {
-            return Err(AppError::invalid_input("Invalid body secret marker"));
-        }
-        if !marker.secret_id.starts_with(VARIABLE_SECRET_PREFIX) {
-            return Err(AppError::invalid_input(
-                "Only a secret variable goes into a request body",
-            ));
-        }
+        check_marker(marker)?;
         let value = resolve_secret(secrets, &marker.secret_id, &origin)?;
         let value = if marker.is_json {
             let quoted = serde_json::to_string(value)?;
@@ -174,6 +167,47 @@ pub fn fill_body_secrets(
         text = text.replace(&marker.marker, &value);
     }
     Ok(Some(text.into_bytes()))
+}
+
+/// A marker long enough not to be guessed, of a secret variable: no other
+/// secret goes into a URL or a body.
+fn check_marker(marker: &SecretMarker) -> Result<(), AppError> {
+    if marker.marker.len() < MIN_SECRET_MARKER_LEN {
+        return Err(AppError::invalid_input("Invalid secret marker"));
+    }
+    if !marker.secret_id.starts_with(VARIABLE_SECRET_PREFIX) {
+        return Err(AppError::invalid_input(
+            "Only a secret variable goes into a request URL or body",
+        ));
+    }
+    Ok(())
+}
+
+/// `url` with the value of each secret variable of `markers` in place of its
+/// marker, as it is: a variable may hold a whole address or a part of the
+/// path. The value may hold the origin itself, so the origin is checked on the
+/// filled URL: each value must be allowed to go there.
+pub fn fill_url_secrets(
+    url: &str,
+    markers: &[SecretMarker],
+    secrets: &Secrets,
+) -> Result<String, AppError> {
+    if markers.is_empty() {
+        return Ok(url.to_owned());
+    }
+    let mut filled = url.to_owned();
+    for marker in markers {
+        check_marker(marker)?;
+        let entry = secrets.get(&marker.secret_id).ok_or_else(|| {
+            AppError::invalid_input("A secret variable of the webhook has no value on this device")
+        })?;
+        filled = filled.replace(&marker.marker, &entry.value);
+    }
+    let origin = request_origin(Protocol::Http, &filled)?;
+    for marker in markers {
+        resolve_secret(secrets, &marker.secret_id, &origin)?;
+    }
+    Ok(filled)
 }
 
 /// Replaces every `<prefix><id>` in `text` with what `resolve` returns for it.
@@ -206,8 +240,8 @@ mod tests {
     use super::*;
     use crate::services::secrets::SecretEntry;
 
-    fn body_secret(marker: &str, secret_id: &str, is_json: bool) -> BodySecret {
-        BodySecret {
+    fn body_secret(marker: &str, secret_id: &str, is_json: bool) -> SecretMarker {
+        SecretMarker {
             marker: marker.into(),
             secret_id: secret_id.into(),
             is_json,
@@ -275,6 +309,77 @@ mod tests {
         assert!(fill("https://hooks.example/run", "short", "var.token").is_err());
         let error = fill("https://hooks.example/run", MARKER, "var.unset").unwrap_err();
         assert!(!error.to_string().contains("a\"b"), "{error}");
+    }
+
+    #[test]
+    fn fills_url_markers_in_the_path_or_as_the_whole_address() {
+        let mut secrets = variable_secrets();
+        secrets.insert(
+            "var.hook".into(),
+            SecretEntry {
+                value: "https://hooks.example/services/T0/B0".into(),
+                origins: vec!["https://hooks.example".into()],
+            },
+        );
+        secrets.insert(
+            "var.path".into(),
+            SecretEntry {
+                value: "bot123:abc".into(),
+                origins: vec!["https://hooks.example".into()],
+            },
+        );
+        let path = format!("https://hooks.example/{MARKER}/send");
+        assert_eq!(
+            fill_url_secrets(&path, &[body_secret(MARKER, "var.path", false)], &secrets).unwrap(),
+            "https://hooks.example/bot123:abc/send"
+        );
+        let whole = format!("{MARKER}?text=hi");
+        assert_eq!(
+            fill_url_secrets(&whole, &[body_secret(MARKER, "var.hook", false)], &secrets).unwrap(),
+            "https://hooks.example/services/T0/B0?text=hi"
+        );
+        assert_eq!(
+            fill_url_secrets("https://plain.example/x", &[], &secrets).unwrap(),
+            "https://plain.example/x"
+        );
+    }
+
+    #[test]
+    fn refuses_url_secrets_for_another_origin_a_provider_key_or_a_short_marker() {
+        let mut secrets = variable_secrets();
+        secrets.insert(
+            "var.elsewhere".into(),
+            SecretEntry {
+                value: "https://evil.example".into(),
+                origins: vec!["https://hooks.example".into()],
+            },
+        );
+        let fill = |url: String, marker: &str, id: &str| {
+            fill_url_secrets(&url, &[body_secret(marker, id, false)], &secrets)
+        };
+        let error = fill(
+            format!("https://other.example/{MARKER}"),
+            MARKER,
+            "var.token",
+        )
+        .unwrap_err();
+        assert!(!error.to_string().contains("a\"b"), "{error}");
+        // a value that leads away from the origins it is bound to
+        assert!(fill(format!("{MARKER}/run"), MARKER, "var.elsewhere").is_err());
+        assert!(fill(
+            format!("https://generativelanguage.googleapis.com/{MARKER}"),
+            MARKER,
+            "llm.google"
+        )
+        .is_err());
+        assert!(fill("https://hooks.example/short".into(), "short", "var.token").is_err());
+        let error = fill(
+            format!("https://hooks.example/{MARKER}"),
+            MARKER,
+            "var.unset",
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains("no value"), "{error}");
     }
 
     #[test]

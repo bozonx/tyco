@@ -2,7 +2,7 @@
 use super::{
     authorization::NetworkPolicy,
     http::{self, FetchRequest},
-    request::{fill_body_secrets, Protocol},
+    request::{fill_body_secrets, fill_url_secrets, Protocol},
     socket::{self, SocketRequest},
     EventSink, NetState,
 };
@@ -20,9 +20,10 @@ pub async fn fetch<S: EventSink>(
     request: FetchRequest,
     sink: S,
 ) -> Result<u64, AppError> {
-    if !request.body_secrets.is_empty() && request.purpose != Some(http::FetchPurpose::Webhook) {
+    let has_secret_markers = !request.url_secrets.is_empty() || !request.body_secrets.is_empty();
+    if has_secret_markers && request.purpose != Some(http::FetchPurpose::Webhook) {
         return Err(AppError::invalid_input(
-            "Only a webhook takes secrets in its body",
+            "Only a webhook takes secrets in its URL and body",
         ));
     }
     let (task, registration) = net.register_task(owner)?;
@@ -37,8 +38,9 @@ pub async fn fetch<S: EventSink>(
         } else {
             secrets
         };
-        let prepared = policy.prepare(Protocol::Http, &request.url, &request.headers, &secrets)?;
-        body = fill_body_secrets(&request.url, body, &request.body_secrets, &secrets)?;
+        let url = fill_url_secrets(&request.url, &request.url_secrets, &secrets)?;
+        let prepared = policy.prepare(Protocol::Http, &url, &request.headers, &secrets)?;
+        body = fill_body_secrets(&url, body, &request.body_secrets, &secrets)?;
         (prepared, net.client().clone())
     };
     let method = http::parse_method(&request.method)?;
@@ -130,6 +132,7 @@ mod tests {
             headers: Vec::new(),
             body: None,
             purpose: None,
+            url_secrets: Vec::new(),
             body_secrets: Vec::new(),
         }
     }

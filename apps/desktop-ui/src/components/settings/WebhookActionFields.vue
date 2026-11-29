@@ -22,6 +22,7 @@
         />
         <ActionTemplateField
           can-use-variables
+          can-use-secret-variables
           :model-value="webhook.url"
           placeholder="https://"
           @update:model-value="update('url', $event)"
