@@ -125,9 +125,11 @@ tool; it stays only in project permissions.
   and a profile command what its profile allows, see `toolStateIn`; the
   annotations play no part there beyond the profile's defaults.
 - As in MCP, the annotations of an untrusted party decide nothing: a
-  third-party plugin's tools ask whatever they declare (the SDK still checks
-  them against the plugin's capabilities), and MCP hints will count only for
-  a trusted server.
+  third-party plugin's tools take the cautious defaults wherever they are
+  shown or decided on (`trustedAnnotations`, applied by
+  `plugin-chat-tools.ts`), so they ask and count as open-world whatever they
+  declare. The SDK still checks a built-in plugin's annotations against its
+  capabilities. MCP hints will count only for a trusted server.
 - The system source (`core:system`, `lib/chat-tools/system-tools.ts`) has one
   read-only tool, `get_system_info`: profiles get it by default, AI commands by
   their whitelist, "Ask AI" never. The date, time zone and system name it
@@ -264,8 +266,18 @@ require approval even when the tool is enabled. A one-time approval covers the
 current invocation. Chat-level approval can remember a destination. Search
 results register structured result URLs while the chat is open. History
 restores data and content sensitivity from earlier tool results, conservatively
-treating results from unavailable tools as personal and untrusted. AI commands
-use their own whitelist without interactive confirmation.
+treating results from unavailable tools as personal and untrusted.
+
+Where nobody can answer (`aiCommand`, `profileCommand`), a call that would ask
+about its leak target is refused, with a reason for the model
+(`LEAK_DENIED_REASON`), unless the run was given the tool by name
+(`isGrantedByCommand`): on an AI command's whitelist, which is the user's
+grant, or among a profile command's `extraTools`. A tool a profile command only
+inherits from its profile does not cover it, so files or memory read in such a
+run cannot reach `web_fetch` on their own. The profile's memory is in a profile
+command's instructions, so, as in a profile chat, the run holds personal data
+from the start unless the memory is off. An AI command has no files or memory;
+its whitelist covers its calls.
 
 ## Backend and trust boundaries
 

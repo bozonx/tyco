@@ -1941,7 +1941,7 @@
   "toolPermissions": {
     "hintReadOnly": "Читання",
     "hintWrite": "Змінює дані",
-    "hintDestructive": "Видаляє",
+    "hintDestructive": "Може видалити",
     "hintOpenWorld": "Зовнішній запит",
     "sourceCore": "Вбудований",
     "sourcePlugin": "Плагін",

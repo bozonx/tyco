@@ -1941,7 +1941,7 @@
   "toolPermissions": {
     "hintReadOnly": "Čitanje",
     "hintWrite": "Mijenja podatke",
-    "hintDestructive": "Briše",
+    "hintDestructive": "Može brisati",
     "hintOpenWorld": "Vanjski zahtjev",
     "sourceCore": "Ugrađeno",
     "sourcePlugin": "Dodatak",

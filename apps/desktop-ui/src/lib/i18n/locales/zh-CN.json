@@ -1937,7 +1937,7 @@
   "toolPermissions": {
     "hintReadOnly": "读取",
     "hintWrite": "更改数据",
-    "hintDestructive": "删除",
+    "hintDestructive": "可能删除",
     "hintOpenWorld": "外部请求",
     "sourceCore": "内置",
     "sourcePlugin": "插件",

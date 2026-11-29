@@ -27,6 +27,8 @@ import {
   type ChatToolPolicy,
 } from './chat-tool-policy'
 import {
+  canAskIn,
+  isGrantedByCommand,
   isOpenWorldTool,
   toolKey,
   toolStateIn,
@@ -34,6 +36,13 @@ import {
   type ToolSourceRef,
 } from './tool-catalog'
 import { MAX_TOOL_NAME_LENGTH } from './tool-name'
+
+/**
+ * Why a run nobody answers refuses a call that may carry personal data out, for
+ * the model
+ */
+export const LEAK_DENIED_REASON =
+  "This run already holds the user's personal data, and nobody can approve sending it out. This tool may be used after reading personal data only when it is granted to the command explicitly."
 
 /** Names the AI providers accept for a tool */
 const TOOL_NAME = new RegExp(`^[a-zA-Z0-9_-]{1,${MAX_TOOL_NAME_LENGTH}}$`)
@@ -454,13 +463,14 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
 
     /**
      * The target a call asks about because the conversation holds personal
-     * data; only where somebody can answer, and not once allowed in the chat
+     * data, and not once allowed in the chat. Where nobody can answer, such a
+     * call is refused, unless the run was given the tool by name
      */
     const leakTargetOf = (tool: ChatToolDefinition, input: unknown) => {
       if (
-        context.scope.kind === 'aiCommand' ||
-        context.scope.kind === 'profileCommand' ||
-        !deps.policy.hasPersonalData()
+        !deps.policy.hasPersonalData() ||
+        (!canAskIn(context.scope) &&
+          isGrantedByCommand(context.scope, catalogToolOf(tool)))
       )
         return undefined
       const target = tool.leakTarget
@@ -510,10 +520,11 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
         deps.policy.noteUntrustedContent(tool.untrustedSource?.(input))
       if (decision === 'approved' && asksEveryCallOf(tool, input))
         return 'user-approval'
-      if (
-        decision === 'approved' &&
-        (leakTargetOf(tool, input) || asksForUntrustedContent(tool, input))
-      )
+      if (decision === 'approved' && leakTargetOf(tool, input))
+        return canAskIn(context.scope)
+          ? 'user-approval'
+          : { type: 'denied', reason: LEAK_DENIED_REASON }
+      if (decision === 'approved' && asksForUntrustedContent(tool, input))
         return 'user-approval'
       if (
         decision === 'approved' &&

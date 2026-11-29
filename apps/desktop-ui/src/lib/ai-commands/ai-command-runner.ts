@@ -216,6 +216,10 @@ export function createAiCommandRunner(deps: AiCommandRunnerDependencies) {
     // the whitelist grants every tool on it: an AI command never asks, in a
     // visible run as in a quiet one
     const policy = createChatToolPolicy({ canAsk: false })
+    // the profile's memory is in the instructions: as in its chat, the run
+    // holds personal data from the start
+    if (options.profile && options.profile.memoryMode !== 'off')
+      policy.notePersonalData()
     const scope: ToolScope = options.profile?.scope ?? {
       kind: 'aiCommand',
       isQuiet: options.isQuiet,

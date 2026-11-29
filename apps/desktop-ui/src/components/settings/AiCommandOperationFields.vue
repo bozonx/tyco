@@ -343,8 +343,7 @@ const candidateGroups = computed<ToolCandidateGroup[]>(() => {
             toolName: tool.name,
           },
           label: t(tool.labelKey ?? tool.name),
-          // as MCP has it, a third party's annotations are not trusted
-          annotations: tool.isThirdParty ? {} : tool.annotations,
+          annotations: tool.annotations,
         })),
       })),
   ]

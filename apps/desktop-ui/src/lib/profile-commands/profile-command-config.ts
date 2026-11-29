@@ -12,9 +12,6 @@ import { toolRefOf } from '../ai-commands/ai-command-config'
 import {
   canGrantProfileCommandTool,
   isSameToolRef,
-  toolStateIn,
-  type CatalogTool,
-  type ToolScope,
 } from '../chat-tools/tool-catalog'
 
 export const PROFILE_COMMAND_OPERATION_ID =
@@ -58,13 +55,6 @@ export function profileCommandOperationConfigOf(
 export const profileCommandProfileKey = (
   config: ProfileCommandOperationConfig
 ): string => (config.profileId ? configProfileKey(config) : '')
-
-export function profileCommandCapabilities<T extends CatalogTool>(
-  scope: Extract<ToolScope, { kind: 'profileCommand' }>,
-  tools: readonly T[]
-) {
-  return tools.filter((tool) => toolStateIn(scope, tool) === 'allow')
-}
 
 /** The roots visible to the model and their non-interactive permissions. */
 export function profileCommandFileRoots(

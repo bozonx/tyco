@@ -1941,7 +1941,7 @@
   "toolPermissions": {
     "hintReadOnly": "Olvasás",
     "hintWrite": "Adatot módosít",
-    "hintDestructive": "Töröl",
+    "hintDestructive": "Törölhet",
     "hintOpenWorld": "Külső kérés",
     "sourceCore": "Beépített",
     "sourcePlugin": "Bővítmény",

@@ -1937,7 +1937,7 @@
   "toolPermissions": {
     "hintReadOnly": "読み取り",
     "hintWrite": "データを変更",
-    "hintDestructive": "削除",
+    "hintDestructive": "削除の可能性",
     "hintOpenWorld": "外部リクエスト",
     "sourceCore": "組み込み",
     "sourcePlugin": "プラグイン",

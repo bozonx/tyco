@@ -1941,7 +1941,7 @@
   "toolPermissions": {
     "hintReadOnly": "Чтение",
     "hintWrite": "Меняет данные",
-    "hintDestructive": "Удаляет",
+    "hintDestructive": "Может удалить",
     "hintOpenWorld": "Внешний запрос",
     "sourceCore": "Встроенный",
     "sourcePlugin": "Плагин",

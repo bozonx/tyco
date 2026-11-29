@@ -1941,7 +1941,7 @@
   "toolPermissions": {
     "hintReadOnly": "Citire",
     "hintWrite": "Modifică date",
-    "hintDestructive": "Șterge",
+    "hintDestructive": "Poate șterge",
     "hintOpenWorld": "Cerere externă",
     "sourceCore": "Integrat",
     "sourcePlugin": "Plugin",

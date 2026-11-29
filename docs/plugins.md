@@ -161,7 +161,11 @@ ctx.registerChatTools([
   leave out takes the cautious default: the tool changes data, may delete and
   reaches out. A plugin with the `notes` or `browser` capability cannot declare
   `openWorldHint: false`; one with `editor` cannot declare `readOnlyHint: true`,
-  since it reads and changes the text in your editor.
+  since it reads and changes the text in your editor. `title` and
+  `idempotentHint` are accepted as in MCP and not used yet.
+- TyCo goes by the annotations only for the plugins that come with it. As MCP
+  advises, those of any other plugin are not trusted: its tools are shown and
+  treated with the cautious defaults, whatever they declare.
 - `run` gets the input the model gave and an `AbortSignal`. It has no access to
   the profile's files: if the tool needs a file, the model passes its text in
   the input. It runs with the plugin's capabilities.

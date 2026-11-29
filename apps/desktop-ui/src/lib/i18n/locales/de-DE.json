@@ -1941,7 +1941,7 @@
   "toolPermissions": {
     "hintReadOnly": "Liest",
     "hintWrite": "Ändert Daten",
-    "hintDestructive": "Löscht",
+    "hintDestructive": "Kann löschen",
     "hintOpenWorld": "Externe Anfrage",
     "sourceCore": "Integriert",
     "sourcePlugin": "Plugin",

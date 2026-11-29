@@ -1941,7 +1941,7 @@
   "toolPermissions": {
     "hintReadOnly": "Čtení",
     "hintWrite": "Mění data",
-    "hintDestructive": "Maže",
+    "hintDestructive": "Může mazat",
     "hintOpenWorld": "Externí požadavek",
     "sourceCore": "Vestavěné",
     "sourcePlugin": "Plugin",

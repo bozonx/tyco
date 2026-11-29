@@ -1941,7 +1941,7 @@
   "toolPermissions": {
     "hintReadOnly": "Ανάγνωση",
     "hintWrite": "Αλλάζει δεδομένα",
-    "hintDestructive": "Διαγράφει",
+    "hintDestructive": "Μπορεί να διαγράψει",
     "hintOpenWorld": "Εξωτερικό αίτημα",
     "sourceCore": "Ενσωματωμένο",
     "sourcePlugin": "Πρόσθετο",

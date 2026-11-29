@@ -103,9 +103,10 @@ export function validateChatToolContribution(
   const annotations = tool.annotations ?? {}
   if (
     !isRecord(annotations) ||
-    Object.entries(annotations).some(
-      ([key, hint]) =>
-        !CHAT_TOOL_HINTS.includes(key) || typeof hint !== 'boolean'
+    Object.entries(annotations).some(([key, hint]) =>
+      key === 'title'
+        ? typeof hint !== 'string'
+        : !CHAT_TOOL_HINTS.includes(key) || typeof hint !== 'boolean'
     )
   )
     throw new Error('Invalid chat tool annotations')
@@ -127,10 +128,11 @@ export function validateChatToolContribution(
   if (typeof tool.run !== 'function') throw new Error('Missing chat tool run')
 }
 
-/** The MCP tool annotations a chat tool may give */
+/** The MCP tool hints a chat tool may give, besides its `title` */
 const CHAT_TOOL_HINTS: readonly string[] = [
   'readOnlyHint',
   'destructiveHint',
+  'idempotentHint',
   'openWorldHint',
 ]
 

@@ -4,6 +4,7 @@ import type { HostPluginChatTool } from '../plugins/plugin-context'
 import type { ChatToolProvider } from './chat-tool-registry'
 import { toolResultForModel } from './registered-operation-adapter'
 import type { CatalogSourceEntry } from './tool-catalog-entries'
+import { trustedAnnotations } from './tool-catalog'
 import { chatToolName } from './tool-name'
 
 export interface PluginChatToolsDependencies {
@@ -37,7 +38,10 @@ export function createPluginChatToolProvider(
             name: await pluginChatToolName(tool.pluginId, tool.toolId),
             source: { kind: 'plugin' as const, id: tool.pluginId },
             catalogName: tool.toolId,
-            annotations: tool.annotations,
+            annotations: trustedAnnotations(
+              tool.annotations,
+              !deps.isBuiltin(tool.pluginId)
+            ),
             ...(deps.isBuiltin(tool.pluginId) ? {} : { isThirdParty: true }),
             capabilities: tool.capabilities,
             givesUntrustedContent: true,
@@ -72,7 +76,10 @@ export function pluginCatalogEntries(
       source: { kind: 'plugin', id: pluginId },
       name: tool.toolId,
       labelKey: tool.labelKey,
-      annotations: tool.annotations,
+      annotations: trustedAnnotations(
+        tool.annotations,
+        !deps.isBuiltin(pluginId)
+      ),
       ...(deps.isBuiltin(pluginId) ? {} : { isThirdParty: true }),
     })),
   }))

@@ -1941,7 +1941,7 @@
   "toolPermissions": {
     "hintReadOnly": "კითხვა",
     "hintWrite": "ცვლის მონაცემებს",
-    "hintDestructive": "შლის",
+    "hintDestructive": "შეუძლია წაშლა",
     "hintOpenWorld": "გარე მოთხოვნა",
     "sourceCore": "ჩაშენებული",
     "sourcePlugin": "პლაგინი",

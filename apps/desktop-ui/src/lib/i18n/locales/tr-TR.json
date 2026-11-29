@@ -1937,7 +1937,7 @@
   "toolPermissions": {
     "hintReadOnly": "Okuma",
     "hintWrite": "Veri değiştirir",
-    "hintDestructive": "Siler",
+    "hintDestructive": "Silebilir",
     "hintOpenWorld": "Dış istek",
     "sourceCore": "Yerleşik",
     "sourcePlugin": "Eklenti",

@@ -124,8 +124,12 @@ export interface EditorInputSnapshot {
  * third-party plugin whatever they say
  */
 export interface ChatToolAnnotations {
+  /** A name for people; accepted as in MCP, the host shows `labelKey` */
+  title?: string
   readOnlyHint?: boolean
   destructiveHint?: boolean
+  /** Calling it again with the same input changes nothing more; not used yet */
+  idempotentHint?: boolean
   openWorldHint?: boolean
 }
 

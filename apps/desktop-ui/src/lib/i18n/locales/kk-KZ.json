@@ -1941,7 +1941,7 @@
   "toolPermissions": {
     "hintReadOnly": "Оқу",
     "hintWrite": "Деректерді өзгертеді",
-    "hintDestructive": "Жояды",
+    "hintDestructive": "Жоюы мүмкін",
     "hintOpenWorld": "Сыртқы сұрау",
     "sourceCore": "Кіріктірілген",
     "sourcePlugin": "Плагин",

@@ -226,3 +226,65 @@ it('waits for instructions that are still being put together', async () => {
   })
   expect(system).toMatch(/^Operating system: Linux\.\n\nCommand instructions:/)
 })
+
+it.each([
+  ['read-only', false],
+  ['off', true],
+] as const)(
+  'decides an inherited web call of a profile command by its memory: %s',
+  async (memoryMode, isApproved) => {
+    let decision: unknown
+    async function* stream(
+      _task: string,
+      _prompt: LlmPrompt,
+      options: LlmStreamOptions = {}
+    ): AsyncGenerator<LlmStreamEvent> {
+      decision = await (options.toolApproval as (options: unknown) => unknown)({
+        toolCall: {
+          toolName: 'web_fetch',
+          toolCallId: '1',
+          input: { url: 'https://x.test' },
+        },
+      })
+      yield { type: 'text', text: 'Done' }
+    }
+    const run = createAiCommandRunner({
+      stream,
+      instructions: () => '',
+      defaultMaxSteps: () => 3,
+    })
+    await run({ prompt: 'Digest', tools: [] }, 'text', [], {
+      signal: new AbortController().signal,
+      profile: {
+        scope: {
+          kind: 'profileCommand',
+          profileId: 'writer',
+          commandId: 'digest',
+          settings: undefined,
+          catalog: undefined,
+          extraTools: [],
+        },
+        instructions: 'Memory: the user is Ann',
+        memoryMode,
+      },
+      providers: [
+        {
+          id: 'web',
+          tools: () => [
+            {
+              name: 'web_fetch',
+              source: { kind: 'core', id: 'web' },
+              annotations: { readOnlyHint: true, openWorldHint: true },
+              description: 'Fetches a page',
+              inputSchema: { type: 'object', properties: {} },
+              execute: async () => 'page',
+            },
+          ],
+        },
+      ],
+    })
+    expect(decision).toEqual(
+      isApproved ? 'approved' : expect.objectContaining({ type: 'denied' })
+    )
+  }
+)

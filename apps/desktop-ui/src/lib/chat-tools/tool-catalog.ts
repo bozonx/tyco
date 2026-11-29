@@ -165,6 +165,16 @@ export const HTTP_REQUEST_TOOL: ToolAnnotations = {
   openWorldHint: true,
 }
 
+/**
+ * The annotations the host goes by: as MCP has it, those of a party it does not
+ * trust are left out, so a third-party plugin's tool takes the cautious
+ * defaults whatever it declares
+ */
+export const trustedAnnotations = (
+  annotations: ToolAnnotations,
+  isThirdParty: boolean
+): ToolAnnotations => (isThirdParty ? {} : annotations)
+
 /** What the catalog knows of a tool to decide on it */
 export interface CatalogTool {
   source: ToolSourceRef
@@ -523,6 +533,33 @@ export function toolStateIn(scope: ToolScope, tool: CatalogTool): ToolState {
       return whitelistHas(scope.tools, tool.source, tool.name) ? 'allow' : 'off'
   }
 }
+
+/**
+ * Whether a run nobody answers was given the tool by name: on an AI command's
+ * whitelist or among a profile command's extra permissions. A tool such a run
+ * only inherits from its profile is not, so it cannot carry personal data out:
+ * there is nobody to ask
+ */
+export function isGrantedByCommand(
+  scope: ToolScope,
+  tool: Pick<CatalogTool, 'source' | 'name'>
+): boolean {
+  switch (scope.kind) {
+    case 'aiCommand':
+      return whitelistHas(scope.tools, tool.source, tool.name)
+    case 'profileCommand':
+      return (
+        canGrantProfileCommandTool(tool.source) &&
+        whitelistHas(scope.extraTools, tool.source, tool.name)
+      )
+    default:
+      return false
+  }
+}
+
+/** Whether somebody can answer a call that asks where tools are offered */
+export const canAskIn = (scope: ToolScope) =>
+  scope.kind === 'askAi' || scope.kind === 'profile'
 
 /** Where Rust is told a call comes from, to check it again */
 export function toolCallContextOf(scope: ToolScope): ToolCallContext {

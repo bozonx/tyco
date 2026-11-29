@@ -144,8 +144,10 @@ computer use (отложен).
   Cursor).
 - Сервер — источник `mcp` в модели `architecture.md`, «Tool sources and permissions»: включается
   глобально, в профиле выбирается явно, политика — на инструмент;
-  `readOnlyHint` / `destructiveHint` / `openWorldHint` задают риск и политику
-  по умолчанию (без подсказок — `external`, `ask`).
+  `readOnlyHint` / `destructiveHint` / `openWorldHint` задают политику по
+  умолчанию и защиту от утечки, но только у доверенного сервера (как
+  `trustedAnnotations` у плагинов). У остальных и без подсказок — осторожные
+  умолчания MCP: меняет данные, удаляет, выходит наружу, `ask`.
 
 ### 5.3. Frontend
 

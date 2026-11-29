@@ -1,9 +1,10 @@
-import type { ProfileToolSettings } from '@tyco/shared'
+import type { ProfileToolSettings, ToolRef } from '@tyco/shared'
 import { describe, expect, it, vi } from 'vitest'
 
 import { createChatToolPolicy } from './chat-tool-policy'
 import {
   createChatToolRegistry,
+  LEAK_DENIED_REASON,
   type ChatToolDefinition,
   type ChatToolProvider,
 } from './chat-tool-registry'
@@ -389,6 +390,92 @@ describe('chat-tool-registry', () => {
     expect(decide('read_note', {})).toBe('user-approval')
     expect(decide('write_note', { id: 'locked' })).toBe('denied')
     expect(decide('unknown', {})).toBe('denied')
+  })
+
+  describe('leak protection where nobody can answer', () => {
+    const webFetch = tool({
+      name: 'web_fetch',
+      source: { kind: 'core', id: 'web' },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    })
+    const profileCommandContext = (extraTools: ToolRef[]) => {
+      const scope = {
+        kind: 'profileCommand' as const,
+        profileId: 'writer',
+        commandId: 'digest',
+        settings: undefined,
+        catalog: undefined,
+        extraTools,
+      }
+      return {
+        profileId: 'writer',
+        modelId: 'model',
+        scope,
+        callContext: {
+          kind: 'profileCommand' as const,
+          profileId: 'writer',
+          commandId: 'digest',
+        },
+      }
+    }
+    const decideIn = async (
+      resolveContext: Parameters<
+        ReturnType<typeof createChatToolRegistry>['resolve']
+      >[0],
+      hasPersonalData: boolean
+    ) => {
+      const policy = createChatToolPolicy({ canAsk: false })
+      if (hasPersonalData) policy.notePersonalData()
+      const set = (await createChatToolRegistry({
+        providers: () => [provider([webFetch])],
+        policy,
+      }).resolve(resolveContext))!
+      return (set.toolApproval as (options: unknown) => unknown)({
+        toolCall: { toolName: 'web_fetch', input: { url: 'https://x.test' } },
+      })
+    }
+
+    it('lets a profile command use what its profile allows before personal data', async () => {
+      expect(await decideIn(profileCommandContext([]), false)).toBe('approved')
+    })
+
+    it('refuses an inherited open-world call once the run holds personal data', async () => {
+      expect(await decideIn(profileCommandContext([]), true)).toEqual({
+        type: 'denied',
+        reason: LEAK_DENIED_REASON,
+      })
+    })
+
+    it('lets a tool granted to the command by name carry data out', async () => {
+      expect(
+        await decideIn(
+          profileCommandContext([{ sourceKind: 'core', sourceId: 'web' }]),
+          true
+        )
+      ).toBe('approved')
+    })
+
+    it("counts an AI command's whitelist as the grant", async () => {
+      const scope = {
+        kind: 'aiCommand' as const,
+        commandId: 'digest',
+        tools: [
+          { sourceKind: 'core', sourceId: 'web', toolName: 'web_fetch' },
+        ] satisfies ToolRef[],
+        catalog: undefined,
+      }
+      expect(
+        await decideIn(
+          {
+            profileId: null,
+            modelId: 'model',
+            scope,
+            callContext: { kind: 'aiCommand', commandId: 'digest' },
+          },
+          true
+        )
+      ).toBe('approved')
+    })
   })
 
   it('skips tools with invalid or duplicate names', async () => {

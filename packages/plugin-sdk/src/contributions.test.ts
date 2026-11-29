@@ -131,6 +131,19 @@ describe('validateChatToolContribution', () => {
     expect(() =>
       validateChatToolContribution({ ...tool, annotations: undefined }, [])
     ).not.toThrow()
+    expect(() =>
+      validateChatToolContribution(
+        {
+          ...tool,
+          annotations: {
+            ...tool.annotations,
+            title: 'Count words',
+            idempotentHint: true,
+          },
+        },
+        []
+      )
+    ).not.toThrow()
   })
 
   it('refuses a tool without a description or callback, or with bad annotations', () => {
@@ -149,6 +162,12 @@ describe('validateChatToolContribution', () => {
     expect(() =>
       validateChatToolContribution(
         { ...tool, annotations: { idempotent: true } },
+        []
+      )
+    ).toThrow()
+    expect(() =>
+      validateChatToolContribution(
+        { ...tool, annotations: { title: true } },
         []
       )
     ).toThrow()
