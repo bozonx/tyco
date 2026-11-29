@@ -75,10 +75,8 @@
             'is-dragged': draggedIndex === index,
           }"
           :style="tabShiftStyle(index)"
-          :aria-description="profileSummary.tooltip(profile)"
-          @pointerenter="enterProfileTab(profile.id, $event)"
-          @pointerleave="profileCard.leave()"
-          @pointerdown="onProfileTabPointerdown(index, $event)"
+          :title="profileSummary.tooltip(profile)"
+          @pointerdown="startDrag(index, $event)"
           @click="openProfileChat(profile.id)"
           @contextmenu.prevent="openTabMenu($event, `ai-profile:${profile.id}`)"
         >
@@ -131,16 +129,6 @@
       @select="selectTabMenuItem"
       @close="tabMenu = null"
     />
-    <ProfileTabCard
-      v-if="cardProfile && profileCard.target.value"
-      :key="cardProfile.id"
-      :profile="cardProfile"
-      :anchor="profileCard.target.value.anchor"
-      @enter="profileCard.keep()"
-      @leave="profileCard.leave()"
-      @close="profileCard.close()"
-      @open-memory="openProfileMemory(cardProfile.id, $event)"
-    />
   </header>
 </template>
 
@@ -156,7 +144,6 @@ import {
 } from 'vue'
 
 import { useEditorNavigation } from '../../composables/use-editor-navigation'
-import { useHoverCard } from '../../composables/use-hover-card'
 import { useI18n } from '../../composables/use-i18n'
 import { useProfileSummary } from '../../composables/use-profile-summary'
 import { useSortableList } from '../../composables/use-sortable-list'
@@ -174,7 +161,6 @@ import { useQuietRunStore } from '../../stores/quiet-run'
 import AppIcon from '../common/AppIcon.vue'
 import Button from '../common/Button.vue'
 import IconButton from '../common/IconButton.vue'
-import ProfileTabCard from './ProfileTabCard.vue'
 import QuietRunChip from './QuietRunChip.vue'
 import TabContextMenu, { type TabMenuItem } from './TabContextMenu.vue'
 
@@ -204,7 +190,7 @@ const tabsRef = ref<HTMLElement | null>(null)
 const { toastKey } = useToast()
 
 // profile tabs are dragged straight away; a click without moving opens one
-const { draggedIndex, isSorting, startDrag, itemOffset } = useSortableList(
+const { draggedIndex, startDrag, itemOffset } = useSortableList(
   tabsRef,
   (from, to) =>
     void aiProfilesStore.moveProfileTab(from, to).then((isSaved) => {
@@ -212,30 +198,6 @@ const { draggedIndex, isSorting, startDrag, itemOffset } = useSortableList(
     }),
   { axis: 'x', getItemKeys: () => profiles.value.map(({ id }) => id) }
 )
-// the card of the profile tab the pointer rests on
-const profileCard = useHoverCard<string>()
-const cardProfile = computed(() => {
-  const key = profileCard.target.value?.key
-  return key ? profiles.value.find((profile) => profile.id === key) : undefined
-})
-function enterProfileTab(profileId: string, event: PointerEvent) {
-  if (event.pointerType !== 'mouse' || isSorting.value || tabMenu.value) return
-  profileCard.enter(profileId, event.currentTarget as HTMLElement)
-}
-function onProfileTabPointerdown(index: number, event: PointerEvent) {
-  profileCard.close()
-  startDrag(index, event)
-}
-watch(isSorting, (sorting) => {
-  if (sorting) profileCard.close()
-})
-
-function openProfileMemory(profileId: string, file?: string) {
-  profileCard.close()
-  menuModalsStore.closeAll()
-  void appNavigation.goToProfileMemory(profileId, file)
-}
-
 function tabShiftStyle(index: number) {
   const offset = itemOffset(index)
   return offset ? { transform: `translateX(${offset}px)` } : undefined
@@ -255,7 +217,6 @@ const tabMenu = ref<{
   settingsTab: string
 } | null>(null)
 function openTabMenu(event: MouseEvent, settingsTab: string) {
-  profileCard.close()
   const items: TabMenuItem[] = [
     {
       id: 'settings',
@@ -274,11 +235,13 @@ function openTabMenu(event: MouseEvent, settingsTab: string) {
 function selectTabMenuItem(id: string) {
   if (!tabMenu.value) return
   const { settingsTab } = tabMenu.value
+  menuModalsStore.closeAll()
   if (id === 'memory') {
-    openProfileMemory(settingsTab.slice(PROFILE_TAB_PREFIX.length))
+    void appNavigation.goToProfileMemory(
+      settingsTab.slice(PROFILE_TAB_PREFIX.length)
+    )
     return
   }
-  menuModalsStore.closeAll()
   void appNavigation.goToConfig(settingsTab)
 }
 /** Which edges of the navigation tabs hide tabs behind them */
@@ -334,8 +297,6 @@ function isProfileActive(profileId: string) {
 }
 
 function onTabsScroll() {
-  // the card would point at a tab that moved away
-  profileCard.close()
   updateHiddenTabs()
 }
 
@@ -360,7 +321,6 @@ function openChat() {
 
 /** A profile chat comes back as it was left, or on its last chat */
 function openProfileChat(profileId: string) {
-  profileCard.close()
   menuModalsStore.closeAll()
   void useProfileChatStore(profileId).openLastOrNewChat()
 }

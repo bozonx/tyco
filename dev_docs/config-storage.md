@@ -609,9 +609,9 @@ and the lines it removed and added, as in a diff. A device writes only
 readers merge the files of every device by time. Files of months more than
 twelve back are removed when a change is written or the journal is listed;
 the retention is not a setting. The webview reads the latest entries with
-`list_ai_profile_memory_changes`: the card of a profile tab shows five, the
-memory settings read fifty and show twenty, filtered by memory file on the
-webview side (`lib/ai-profiles/memory-journal-model.ts`). A file of an entry
+`list_ai_profile_memory_changes`: the Info tab of a profile chat sidebar shows five,
+and memory settings read fifty and show twenty, filtered by memory file on
+the webview side (`lib/ai-profiles/memory-journal-model.ts`). A file of an entry
 opens the settings on it through `appNavigation.goToProfileMemory`, which puts
 `section=memory&file=<name>` in the address; the settings read it once and drop
 it, so the same link opens the file again.

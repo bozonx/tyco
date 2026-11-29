@@ -27,6 +27,7 @@
     <ChatSidebar
       v-if="isSidebarOpen"
       :key="scopeKey"
+      :profile="profile"
       class="chat-sidebar-panel"
       @collapse="isSidebarOpen = false"
       @navigate="closeMobileSidebar"

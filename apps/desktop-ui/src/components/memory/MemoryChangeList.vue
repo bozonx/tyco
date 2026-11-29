@@ -73,7 +73,8 @@ import type { ProfileMemoryJournalEntry } from '@tyco/shared'
 
 /**
  * The latest changes of a profile's memory, each naming its memory file. The
- * file is a button: the profile tab opens the file, the settings filter by it.
+ * file button opens memory settings from the chat sidebar and filters by file
+ * within memory settings.
  */
 const props = defineProps<{
   changes: readonly ProfileMemoryJournalEntry[]

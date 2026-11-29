@@ -120,6 +120,8 @@
     "retry": "Reintentar",
     "scrollToBottom": "Ir al final",
     "searchChats": "Buscar chats",
+    "sidebarChats": "Chats",
+    "sidebarInfo": "Info",
     "selectModel": "Seleccionar modelo",
     "selectedText": "Selección en otra ventana",
     "sendMessage": "Enviar mensaje",

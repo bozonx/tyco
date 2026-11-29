@@ -6,11 +6,15 @@ import {
   installFakeDesktop,
   type TestDesktop,
 } from '../../test/install-fake-desktop'
-import ProfileTabCard from './ProfileTabCard.vue'
+import ChatProfileInfo from './ChatProfileInfo.vue'
 
 vi.mock('../../composables/use-i18n', () => ({
   useI18n: () => ({ locale: { value: 'en-US' }, t: (key: string) => key }),
 }))
+
+const { goToProfileMemory } = vi.hoisted(() => ({ goToProfileMemory: vi.fn() }))
+
+vi.mock('../../navigation', () => ({ appNavigation: { goToProfileMemory } }))
 
 const change = (
   patch: Partial<ProfileMemoryJournalEntry>
@@ -34,73 +38,58 @@ const profile = (patch: Partial<AiProfile> = {}): AiProfile => ({
   ...patch,
 })
 
-describe('ProfileTabCard', () => {
+describe('ChatProfileInfo', () => {
   let desktop: TestDesktop
-  const anchor = document.createElement('button')
 
   beforeEach(() => {
+    goToProfileMemory.mockClear()
     desktop = installFakeDesktop()
-    document.body.append(anchor)
   })
 
   afterEach(() => {
     desktop.dispose()
-    anchor.remove()
     document.body.innerHTML = ''
   })
 
-  function mountCard(patch: Partial<AiProfile> = {}) {
-    return mount(ProfileTabCard, {
-      props: { profile: profile(patch), anchor },
+  function mountInfo(patch: Partial<AiProfile> = {}) {
+    return mount(ChatProfileInfo, {
+      props: { profile: profile(patch) },
       attachTo: document.body,
       global: { plugins: [desktop.pinia], stubs: { AppIcon: true } },
     })
   }
 
-  const card = () => document.querySelector<HTMLElement>('.profile-card')!
+  const info = () => document.querySelector<HTMLElement>('.profile-info')!
 
   it('shows the latest memory changes, each opening its file', async () => {
     desktop.backend.handle('list_ai_profile_memory_changes', () => [
       change({ file: 'tools.md', added: ['- Uses pnpm'] }),
     ])
-    const wrapper = mountCard()
+    const wrapper = mountInfo()
     await flushPromises()
 
     expect(desktop.backend.callsOf('list_ai_profile_memory_changes')).toEqual([
       { profileId: 'doc', limit: 5 },
     ])
-    expect(card().textContent).toContain('Uses pnpm')
-    card().querySelector<HTMLElement>('.memory-change-file')!.click()
-    expect(wrapper.emitted('openMemory')).toEqual([['tools.md']])
+    expect(info().textContent).toContain('Uses pnpm')
+    info().querySelector<HTMLElement>('.memory-change-file')!.click()
+    expect(goToProfileMemory).toHaveBeenNthCalledWith(1, 'doc', 'tools.md')
 
-    const open = [...card().querySelectorAll('button')].find(
+    const open = [...info().querySelectorAll('button')].find(
       (button) => button.textContent?.trim() === 'nav.openProfileMemory'
     )!
     open.click()
-    expect(wrapper.emitted('openMemory')?.[1]).toEqual([])
+    expect(goToProfileMemory).toHaveBeenNthCalledWith(2, 'doc', undefined)
     wrapper.unmount()
   })
 
   it('reads no changes of a memory that is off', async () => {
-    const wrapper = mountCard({ memoryMode: 'off' })
+    const wrapper = mountInfo({ memoryMode: 'off' })
     await flushPromises()
     expect(desktop.backend.callsOf('list_ai_profile_memory_changes')).toEqual(
       []
     )
-    expect(card().querySelector('.profile-card-changes')).toBeNull()
-    wrapper.unmount()
-  })
-
-  it('closes on Escape and tells when the pointer comes and goes', async () => {
-    const wrapper = mountCard()
-    await flushPromises()
-    card().dispatchEvent(new PointerEvent('pointerenter'))
-    card().dispatchEvent(new PointerEvent('pointerleave'))
-    expect(wrapper.emitted('enter')).toHaveLength(1)
-    expect(wrapper.emitted('leave')).toHaveLength(1)
-
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
-    expect(wrapper.emitted('close')).toHaveLength(1)
+    expect(info().querySelector('.profile-info-changes')).toBeNull()
     wrapper.unmount()
   })
 })

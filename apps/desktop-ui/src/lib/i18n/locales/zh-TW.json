@@ -120,6 +120,8 @@
     "retry": "重試",
     "scrollToBottom": "捲動到底部",
     "searchChats": "搜尋對話",
+    "sidebarChats": "聊天",
+    "sidebarInfo": "資訊",
     "selectModel": "選取模型",
     "selectedText": "其他視窗中的選取內容",
     "sendMessage": "發送訊息",

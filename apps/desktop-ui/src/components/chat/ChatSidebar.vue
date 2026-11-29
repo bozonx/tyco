@@ -14,7 +14,7 @@
       <IconButton
         size="sm"
         variant="ghost"
-        :active="isSearchOpen"
+        :active="activeSection === 'chats' && isSearchOpen"
         @click="toggleSearch"
         :label="t('chat.searchChats')"
         icon="mdi:magnify"
@@ -28,135 +28,56 @@
       />
     </div>
 
-    <InlineNotice
-      v-if="removedChat"
-      class="sidebar-notice"
-      announcement="polite"
-      icon="mdi:trash-can-outline"
-      :message="t('history.itemRemoved')"
-      appearance="surface"
-      density="compact"
-    >
-      <Button size="xs" variant="ghost" icon="mdi:undo" @click="undoRemoveChat">
-        {{ t('history.undo') }}
-      </Button>
-    </InlineNotice>
-
-    <SearchInput
-      v-if="isSearchOpen"
-      ref="searchInputRef"
-      v-model="query"
-      class="sidebar-search"
+    <SegmentedControl
+      v-if="profile"
+      v-model="activeSection"
+      :label="profile.name"
+      :options="sectionOptions"
       size="sm"
-      quiet
-      :placeholder="t('chat.searchChats')"
-      @keydown.esc="closeSearch"
     />
+    <ChatProfileInfo
+      v-if="profile && activeSection === 'info'"
+      :profile="profile"
+    />
+    <template v-else>
+      <InlineNotice
+        v-if="removedChat"
+        class="sidebar-notice"
+        announcement="polite"
+        icon="mdi:trash-can-outline"
+        :message="t('history.itemRemoved')"
+        appearance="surface"
+        density="compact"
+      >
+        <Button
+          size="xs"
+          variant="ghost"
+          icon="mdi:undo"
+          @click="undoRemoveChat"
+        >
+          {{ t('history.undo') }}
+        </Button>
+      </InlineNotice>
 
-    <div class="chat-list-scroll regular-chats-scroll">
-      <StateMessage
-        v-if="regularGroups.length === 0"
-        class="chat-list-empty"
-        :message="query ? t('history.nothingFound') : t('history.empty')"
+      <SearchInput
+        v-if="isSearchOpen"
+        ref="searchInputRef"
+        v-model="query"
+        class="sidebar-search"
+        size="sm"
+        quiet
+        :placeholder="t('chat.searchChats')"
+        @keydown.esc="closeSearch"
       />
-      <section
-        v-for="group in regularGroups"
-        :key="group.key"
-        class="chat-group"
-      >
-        <h2>{{ t(`chat.group.${group.key}`) }}</h2>
-        <ul class="chat-list">
-          <li v-for="item in group.items" :key="item.id" class="chat-list-row">
-            <form
-              v-if="renamingId === item.id"
-              class="rename-form"
-              @submit.prevent="finishRename(item)"
-            >
-              <input
-                ref="renameInputs"
-                v-model="renameValue"
-                :maxlength="MAX_CHAT_TITLE_LENGTH"
-                :aria-label="t('chat.renameChat')"
-                @keydown.esc="cancelRename"
-                @blur="finishRename(item)"
-              />
-            </form>
-            <template v-else>
-              <button
-                type="button"
-                class="chat-list-item"
-                :disabled="chatStore.isGenerating"
-                :class="{
-                  'is-active': chatStore.currentChatParams?.id === item.id,
-                }"
-                :title="item.title"
-                @pointerdown="preventMouseFocus"
-                @click="openChat(item.id)"
-              >
-                <AppIcon
-                  icon="mdi:message-outline"
-                  size="sm"
-                  class="shrink-0"
-                />
-                <span class="truncate">{{
-                  item.title || t('common.empty')
-                }}</span>
-              </button>
-              <DropdownMenu
-                size="xs"
-                square
-                hide-chevron
-                icon="mdi:dots-horizontal"
-                class="row-menu"
-                :title="t('common.more')"
-                align="right"
-                :items="getRowMenuItems(item)"
-              />
-            </template>
-          </li>
-        </ul>
-      </section>
-    </div>
 
-    <!-- a search without matches among them hides the group -->
-    <div
-      v-if="quickRequestGroups.length > 0"
-      class="quick-requests-container"
-      :class="{ 'is-expanded': isQuickRequestsExpanded }"
-    >
-      <button
-        type="button"
-        class="quick-requests-header"
-        :aria-expanded="isQuickRequestsExpanded"
-        @pointerdown="preventMouseFocus"
-        @click="isQuickRequestsExpanded = !isQuickRequestsExpanded"
-      >
-        <div class="header-title">
-          <AppIcon
-            icon="mdi:lightning-bolt-outline"
-            size="sm"
-            class="shrink-0"
-          />
-          <span class="truncate">{{ t('chat.quickAiRequests') }}</span>
-          <span class="quick-requests-badge">
-            {{ quickRequests.length }}
-          </span>
-        </div>
-        <AppIcon
-          :icon="
-            isQuickRequestsExpanded ? 'mdi:chevron-down' : 'mdi:chevron-right'
-          "
-          size="sm"
-          class="shrink-0"
+      <div class="chat-list-scroll regular-chats-scroll">
+        <StateMessage
+          v-if="regularGroups.length === 0"
+          class="chat-list-empty"
+          :message="query ? t('history.nothingFound') : t('history.empty')"
         />
-      </button>
-
-      <div
-        v-if="isQuickRequestsExpanded"
-        class="chat-list-scroll quick-requests-scroll"
-      >
         <section
-          v-for="group in quickRequestGroups"
+          v-for="group in regularGroups"
           :key="group.key"
           class="chat-group"
         >
@@ -194,9 +115,9 @@
                   @click="openChat(item.id)"
                 >
                   <AppIcon
-                    icon="mdi:lightning-bolt-outline"
+                    icon="mdi:message-outline"
                     size="sm"
-                    class="shrink-0 text-primary"
+                    class="shrink-0"
                   />
                   <span class="truncate">{{
                     item.title || t('common.empty')
@@ -217,13 +138,114 @@
           </ul>
         </section>
       </div>
-    </div>
 
-    <div v-if="isChatHistoryInSession" class="sidebar-footer">
-      <p class="history-disabled-hint">
-        {{ t('history.sessionOnly') }}
-      </p>
-    </div>
+      <!-- a search without matches among them hides the group -->
+      <div
+        v-if="quickRequestGroups.length > 0"
+        class="quick-requests-container"
+        :class="{ 'is-expanded': isQuickRequestsExpanded }"
+      >
+        <button
+          type="button"
+          class="quick-requests-header"
+          :aria-expanded="isQuickRequestsExpanded"
+          @pointerdown="preventMouseFocus"
+          @click="isQuickRequestsExpanded = !isQuickRequestsExpanded"
+        >
+          <div class="header-title">
+            <AppIcon
+              icon="mdi:lightning-bolt-outline"
+              size="sm"
+              class="shrink-0"
+            />
+            <span class="truncate">{{ t('chat.quickAiRequests') }}</span>
+            <span class="quick-requests-badge">
+              {{ quickRequests.length }}
+            </span>
+          </div>
+          <AppIcon
+            :icon="
+              isQuickRequestsExpanded ? 'mdi:chevron-down' : 'mdi:chevron-right'
+            "
+            size="sm"
+            class="shrink-0"
+          />
+        </button>
+
+        <div
+          v-if="isQuickRequestsExpanded"
+          class="chat-list-scroll quick-requests-scroll"
+        >
+          <section
+            v-for="group in quickRequestGroups"
+            :key="group.key"
+            class="chat-group"
+          >
+            <h2>{{ t(`chat.group.${group.key}`) }}</h2>
+            <ul class="chat-list">
+              <li
+                v-for="item in group.items"
+                :key="item.id"
+                class="chat-list-row"
+              >
+                <form
+                  v-if="renamingId === item.id"
+                  class="rename-form"
+                  @submit.prevent="finishRename(item)"
+                >
+                  <input
+                    ref="renameInputs"
+                    v-model="renameValue"
+                    :maxlength="MAX_CHAT_TITLE_LENGTH"
+                    :aria-label="t('chat.renameChat')"
+                    @keydown.esc="cancelRename"
+                    @blur="finishRename(item)"
+                  />
+                </form>
+                <template v-else>
+                  <button
+                    type="button"
+                    class="chat-list-item"
+                    :disabled="chatStore.isGenerating"
+                    :class="{
+                      'is-active': chatStore.currentChatParams?.id === item.id,
+                    }"
+                    :title="item.title"
+                    @pointerdown="preventMouseFocus"
+                    @click="openChat(item.id)"
+                  >
+                    <AppIcon
+                      icon="mdi:lightning-bolt-outline"
+                      size="sm"
+                      class="shrink-0 text-primary"
+                    />
+                    <span class="truncate">{{
+                      item.title || t('common.empty')
+                    }}</span>
+                  </button>
+                  <DropdownMenu
+                    size="xs"
+                    square
+                    hide-chevron
+                    icon="mdi:dots-horizontal"
+                    class="row-menu"
+                    :title="t('common.more')"
+                    align="right"
+                    :items="getRowMenuItems(item)"
+                  />
+                </template>
+              </li>
+            </ul>
+          </section>
+        </div>
+      </div>
+
+      <div v-if="isChatHistoryInSession" class="sidebar-footer">
+        <p class="history-disabled-hint">
+          {{ t('history.sessionOnly') }}
+        </p>
+      </div>
+    </template>
 
     <ConfirmModal
       :open="Boolean(chatToDelete)"
@@ -238,7 +260,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
+import {
+  type DeepReadonly,
+  computed,
+  nextTick,
+  onUnmounted,
+  ref,
+  watch,
+} from 'vue'
 
 import { useChatScope } from '../../composables/use-chat-scope'
 import { useCopyValue } from '../../composables/use-copy-value'
@@ -262,12 +291,16 @@ import DropdownMenu, { type DropdownMenuItem } from '../common/DropdownMenu.vue'
 import IconButton from '../common/IconButton.vue'
 import InlineNotice from '../common/InlineNotice.vue'
 import SearchInput from '../common/SearchInput.vue'
+import SegmentedControl from '../common/SegmentedControl.vue'
 import StateMessage from '../common/StateMessage.vue'
-import type { Chat, ChatSummary } from '@tyco/shared'
+import ChatProfileInfo from './ChatProfileInfo.vue'
+import type { AiProfile, Chat, ChatSummary } from '@tyco/shared'
 
 /** The storage refuses longer titles, see `rename_chat` */
 const MAX_CHAT_TITLE_LENGTH = 120
 const CHAT_SEARCH_DEBOUNCE_MS = 200
+
+defineProps<{ profile?: DeepReadonly<AiProfile> }>()
 
 const emit = defineEmits<{ (e: 'collapse'): void; (e: 'navigate'): void }>()
 const { t } = useI18n()
@@ -284,12 +317,20 @@ void history.loadChatHistory().catch((error) => {
   toastKey('history.operationFailed', 'error')
 })
 
+const activeSection = ref<'chats' | 'info'>('chats')
+const sectionOptions = computed(() => [
+  { id: 'chats' as const, name: t('chat.sidebarChats') },
+  { id: 'info' as const, name: t('chat.sidebarInfo') },
+])
+
 const isSearchOpen = ref(false)
 const searchInputRef = ref<{ focus(): void } | null>(null)
 const query = ref('')
 
 async function toggleSearch() {
-  isSearchOpen.value = !isSearchOpen.value
+  const wasOnInfo = activeSection.value === 'info'
+  activeSection.value = 'chats'
+  isSearchOpen.value = wasOnInfo || !isSearchOpen.value
   if (isSearchOpen.value) {
     await nextTick()
     searchInputRef.value?.focus?.()
@@ -449,6 +490,7 @@ async function copyChatMarkdown(id: string) {
 }
 
 async function startChat() {
+  activeSection.value = 'chats'
   await chatStore.startNewChat()
   emit('navigate')
 }

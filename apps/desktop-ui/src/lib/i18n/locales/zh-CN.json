@@ -120,6 +120,8 @@
     "retry": "重试",
     "scrollToBottom": "滚动到底部",
     "searchChats": "搜索对话",
+    "sidebarChats": "聊天",
+    "sidebarInfo": "信息",
     "selectModel": "选择模型",
     "selectedText": "其他窗口中的选中文本",
     "sendMessage": "发送消息",

@@ -113,6 +113,34 @@ describe('ChatSidebar.vue', () => {
     mocks.chat = createChatMock()
   })
 
+  it('switches between the chat list and profile information', async () => {
+    const profile = {
+      id: 'writer',
+      name: 'Writer',
+      memoryMode: 'auto' as const,
+      projectPermissions: {},
+      createdAt: 1,
+      updatedAt: 1,
+    }
+    const wrapper = mount(ChatSidebar, {
+      props: { profile },
+      global: { plugins: [desktop.pinia], stubs: { ChatProfileInfo: true } },
+    })
+
+    expect(wrapper.find('.regular-chats-scroll').exists()).toBe(true)
+    await wrapper.get('input[value="info"]').setValue(true)
+    expect(wrapper.find('.regular-chats-scroll').exists()).toBe(false)
+    expect(
+      wrapper.getComponent({ name: 'ChatProfileInfo' }).props('profile')
+    ).toEqual(profile)
+
+    await wrapper.get('input[value="chats"]').setValue(true)
+    expect(wrapper.find('.regular-chats-scroll').exists()).toBe(true)
+    expect(wrapper.findComponent({ name: 'ChatProfileInfo' }).exists()).toBe(
+      false
+    )
+  })
+
   it('does not display warning banner or disabled hint when history is enabled', () => {
     const wrapper = mount(ChatSidebar, {
       global: {

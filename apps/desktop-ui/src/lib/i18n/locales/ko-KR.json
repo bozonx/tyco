@@ -120,6 +120,8 @@
     "retry": "다시 시도",
     "scrollToBottom": "맨 아래로 스크롤",
     "searchChats": "채팅 검색",
+    "sidebarChats": "채팅",
+    "sidebarInfo": "정보",
     "selectModel": "모델 선택",
     "selectedText": "다른 창의 선택 영역",
     "sendMessage": "메시지 보내기",

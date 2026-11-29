@@ -120,6 +120,8 @@
     "retry": "再試行",
     "scrollToBottom": "最下部へスクロール",
     "searchChats": "チャットを検索",
+    "sidebarChats": "チャット",
+    "sidebarInfo": "情報",
     "selectModel": "モデルを選択",
     "selectedText": "別ウィンドウでの選択テキスト",
     "sendMessage": "メッセージを送信",

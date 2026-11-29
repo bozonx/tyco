@@ -8,7 +8,6 @@ import {
   type TestDesktop,
 } from '../../test/install-fake-desktop'
 import { useDialogStatusStore } from '../../stores/dialog-status'
-import { HOVER_CARD_OPEN_DELAY_MS } from '../../composables/use-hover-card'
 import NavPanel from './NavPanel.vue'
 
 const mocks = vi.hoisted(() => ({
@@ -254,10 +253,7 @@ describe('NavPanel.vue', () => {
       'memory',
     ])
     menu.vm.$emit('select', 'memory')
-    expect(mocks.appNavigation.goToProfileMemory).toHaveBeenCalledWith(
-      'writer',
-      undefined
-    )
+    expect(mocks.appNavigation.goToProfileMemory).toHaveBeenCalledWith('writer')
   })
 
   it('has no memory in the menu of another tab', async () => {
@@ -267,61 +263,16 @@ describe('NavPanel.vue', () => {
     expect(menu.props('items')).toHaveLength(1)
   })
 
-  describe('the card of a profile tab', () => {
-    beforeEach(() => vi.useFakeTimers())
-    afterEach(() => vi.useRealTimers())
+  it('uses a native multiline tooltip with the full profile name', () => {
+    const name = 'Writer with a long profile name'
+    mocks.aiProfilesStore.profiles = [{ id: 'writer', name }]
+    const wrapper = shallowMount(NavPanel)
+    const title = wrapper.get('.profile-tab').attributes('title')
 
-    async function hover(wrapper: ReturnType<typeof shallowMount>) {
-      const tab = wrapper.find('.profile-tab')
-      tab.element.dispatchEvent(
-        new PointerEvent('pointerenter', { pointerType: 'mouse' })
-      )
-      await vi.advanceTimersByTimeAsync(HOVER_CARD_OPEN_DELAY_MS)
-      return wrapper.findComponent({ name: 'ProfileTabCard' })
-    }
-
-    it('shows after the pointer rests on the tab and opens the memory', async () => {
-      mocks.aiProfilesStore.profiles = [{ id: 'writer', name: 'Writer' }]
-      const wrapper = shallowMount(NavPanel)
-
-      const card = await hover(wrapper)
-      expect(card.exists()).toBe(true)
-      expect(card.props('profile')).toEqual({ id: 'writer', name: 'Writer' })
-
-      card.vm.$emit('openMemory', 'core.md')
-      await nextTick()
-      expect(mocks.appNavigation.goToProfileMemory).toHaveBeenCalledWith(
-        'writer',
-        'core.md'
-      )
-      expect(wrapper.findComponent({ name: 'ProfileTabCard' }).exists()).toBe(
-        false
-      )
-    })
-
-    it('closes when the tab is pressed', async () => {
-      mocks.aiProfilesStore.profiles = [{ id: 'writer', name: 'Writer' }]
-      const wrapper = shallowMount(NavPanel)
-      expect((await hover(wrapper)).exists()).toBe(true)
-
-      await wrapper.find('.profile-tab').trigger('pointerdown')
-      expect(wrapper.findComponent({ name: 'ProfileTabCard' }).exists()).toBe(
-        false
-      )
-    })
-
-    it('stays closed for a touch', async () => {
-      mocks.aiProfilesStore.profiles = [{ id: 'writer', name: 'Writer' }]
-      const wrapper = shallowMount(NavPanel)
-      wrapper
-        .find('.profile-tab')
-        .element.dispatchEvent(
-          new PointerEvent('pointerenter', { pointerType: 'touch' })
-        )
-      await vi.advanceTimersByTimeAsync(HOVER_CARD_OPEN_DELAY_MS)
-      expect(wrapper.findComponent({ name: 'ProfileTabCard' }).exists()).toBe(
-        false
-      )
-    })
+    expect(title?.split('\n')).toEqual([
+      name,
+      'nav.profileAbilities',
+      'nav.profileMemory',
+    ])
   })
 })
