@@ -3,6 +3,8 @@
 
 pub mod file_search;
 pub mod files;
+pub mod http;
+pub mod http_policy;
 pub mod permissions;
 pub mod sensitive_files;
 pub mod web;

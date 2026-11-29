@@ -33,6 +33,7 @@ fn profile(id: &str, created_at: u64) -> AiProfile {
         project_permissions: HashMap::new(),
         tools: None,
         memory_mode: ProfileMemoryMode::Auto,
+        http: None,
         created_at,
         updated_at: created_at,
         revision: None,

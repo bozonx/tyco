@@ -1,0 +1,810 @@
+//! The `http_request` tool: an HTTP API call as the model gives it, the
+//! response as it comes. A call goes in two steps. `prepare` validates the
+//! request, resolves and classifies its destination and checks the policy
+//! of its context, without reading a secret or connecting; the webview shows
+//! the prepared request on the approval card. `execute` takes the same
+//! immutable request by its single-use handle, checks the policy again, reads
+//! the granted secret and sends it through a client pinned to the checked
+//! addresses. See `dev_docs/architecture.md`, "The http_request tool".
+
+use std::collections::{BTreeMap, HashMap};
+use std::net::SocketAddr;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+use futures_util::StreamExt;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use url::Url;
+
+use super::http_policy::{
+    check_header_name, is_read_method, HttpContextPolicy, FORBIDDEN_HEADERS, METHODS,
+};
+use super::permissions::ToolCallContext;
+use super::web::WebRuns;
+use crate::errors::AppError;
+use crate::locks::MutexExt;
+use crate::services::ai_workspace::HttpCredentialGrant;
+use crate::services::net::address::{self, AddressClass};
+use crate::services::secrets::{origin_of, SECRET_REF_PREFIX};
+use crate::services::variables;
+
+const MAX_REQUEST_BODY_BYTES: usize = 1024 * 1024;
+const MAX_RESPONSE_BYTES: usize = 5 * 1024 * 1024;
+const MAX_OUTPUT_CHARACTERS: usize = 50_000;
+const DEFAULT_TIMEOUT_SECONDS: u64 = 30;
+const MAX_TIMEOUT_SECONDS: u64 = 120;
+const MAX_HEADERS: usize = 50;
+const MAX_HEADER_VALUE_LEN: usize = 8 * 1024;
+const MAX_REDIRECTS: usize = 5;
+const DNS_TIMEOUT: Duration = Duration::from_secs(10);
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+/// How long a prepared request waits for its approval.
+const PREPARED_TTL: Duration = Duration::from_secs(15 * 60);
+const MAX_PREPARED: usize = 64;
+const BODY_PREVIEW_CHARACTERS: usize = 2000;
+/// A secret shorter than this is not searched for: replacing it would
+/// garble the text rather than hide anything.
+const MIN_REDACTED_LEN: usize = 4;
+const REDACTED: &str = "[REDACTED]";
+const ENCODED_REF_PREFIX: &str = "tyco-secret%3a";
+const USER_AGENT: &str = concat!("TyCo/", env!("CARGO_PKG_VERSION"));
+
+/// The response headers the model is given; `x-ratelimit-*` too.
+const RETURNED_HEADERS: &[&str] = &[
+    "content-type",
+    "content-length",
+    "location",
+    "retry-after",
+    "etag",
+    "last-modified",
+    "link",
+    "www-authenticate",
+];
+
+/// A call as the model makes it.
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+pub struct HttpToolRequest {
+    pub method: String,
+    pub url: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub headers: Option<BTreeMap<String, String>>,
+    /// The name of a secret variable granted to the request's origin.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub credential: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "unknown")]
+    pub json: Option<Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub body: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub timeout_seconds: Option<u64>,
+}
+
+/// What the approval card shows of a prepared request.
+#[derive(Debug, Clone, Serialize, PartialEq, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+pub struct HttpPreparedInfo {
+    /// The single-use handle `execute` takes.
+    pub handle: String,
+    pub method: String,
+    pub url: String,
+    pub origin: String,
+    pub address_class: AddressClass,
+    pub is_encrypted: bool,
+    /// As sent, sensitive values obscured; the credential header shows the
+    /// variable name instead of its value.
+    pub headers: Vec<(String, String)>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub body_preview: Option<String>,
+    pub body_bytes: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub credential: Option<String>,
+}
+
+/// The response as the model reads it.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+pub struct HttpToolOutput {
+    pub status: u16,
+    pub status_text: String,
+    pub headers: BTreeMap<String, String>,
+    /// The text, cut to the output limit; absent for a binary body.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub body: Option<String>,
+    pub is_truncated: bool,
+    /// The bytes read, at most the response cap.
+    pub body_bytes: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub content_type: Option<String>,
+    pub is_binary: bool,
+    /// The response came with a credential or from this computer or the
+    /// local network: it may hold personal data.
+    pub is_sensitive: bool,
+}
+
+/// A request checked on its own, before its destination is known.
+#[derive(Debug, Clone, PartialEq)]
+struct ValidatedRequest {
+    method: String,
+    url: Url,
+    origin: String,
+    is_https: bool,
+    host: String,
+    port: u16,
+    headers: Vec<(String, String)>,
+    body: Option<Vec<u8>>,
+    credential: Option<String>,
+    timeout: Duration,
+}
+
+fn invalid(message: impl Into<String>) -> AppError {
+    AppError::InvalidInput(message.into())
+}
+
+fn has_secret_ref(text: &str) -> bool {
+    let lower = text.to_ascii_lowercase();
+    lower.contains(SECRET_REF_PREFIX) || lower.contains(ENCODED_REF_PREFIX)
+}
+
+fn json_has_secret_ref(value: &Value) -> bool {
+    match value {
+        Value::String(text) => has_secret_ref(text),
+        Value::Array(items) => items.iter().any(json_has_secret_ref),
+        Value::Object(items) => items
+            .iter()
+            .any(|(key, value)| has_secret_ref(key) || json_has_secret_ref(value)),
+        _ => false,
+    }
+}
+
+fn validate(request: &HttpToolRequest) -> Result<ValidatedRequest, AppError> {
+    let method = request.method.trim().to_ascii_uppercase();
+    if !METHODS.contains(&method.as_str()) {
+        return Err(invalid(format!(
+            "Unsupported method \"{}\"; use one of {}",
+            request.method,
+            METHODS.join(", ")
+        )));
+    }
+    let raw_url = request.url.trim();
+    if has_secret_ref(raw_url) {
+        return Err(invalid("Secret references are not allowed in a request"));
+    }
+    let mut url = Url::parse(raw_url).map_err(|error| invalid(format!("Invalid URL: {error}")))?;
+    if !matches!(url.scheme(), "http" | "https") {
+        return Err(invalid("Only http and https URLs are supported"));
+    }
+    if !url.username().is_empty() || url.password().is_some() {
+        return Err(invalid("The URL may not hold a user name or password"));
+    }
+    url.set_fragment(None);
+    let origin = origin_of(&url).ok_or_else(|| invalid("The URL has no host"))?;
+    let host = url
+        .host_str()
+        .ok_or_else(|| invalid("The URL has no host"))?
+        .to_string();
+    let port = url
+        .port_or_known_default()
+        .ok_or_else(|| invalid("The URL has no port"))?;
+    let is_https = url.scheme() == "https";
+
+    if request.json.is_some() && request.body.is_some() {
+        return Err(invalid("Give either json or body, not both"));
+    }
+    let body = match (&request.json, &request.body) {
+        (Some(json), _) => {
+            if json_has_secret_ref(json) {
+                return Err(invalid("Secret references are not allowed in a request"));
+            }
+            Some(serde_json::to_vec(json)?)
+        }
+        (None, Some(body)) => {
+            if has_secret_ref(body) {
+                return Err(invalid("Secret references are not allowed in a request"));
+            }
+            Some(body.as_bytes().to_vec())
+        }
+        (None, None) => None,
+    };
+    if body
+        .as_ref()
+        .is_some_and(|body| body.len() > MAX_REQUEST_BODY_BYTES)
+    {
+        return Err(invalid("The request body exceeds 1 MB"));
+    }
+    if body.is_some() && is_read_method(&method) {
+        return Err(invalid(format!("A {method} request has no body")));
+    }
+
+    let given = request.headers.clone().unwrap_or_default();
+    if given.len() > MAX_HEADERS {
+        return Err(invalid(format!("At most {MAX_HEADERS} headers")));
+    }
+    let mut headers = Vec::new();
+    for (name, value) in given {
+        let name = name.trim().to_string();
+        if FORBIDDEN_HEADERS.contains(&name.to_ascii_lowercase().as_str()) {
+            continue;
+        }
+        check_header_name(&name)?;
+        if value.len() > MAX_HEADER_VALUE_LEN
+            || value.chars().any(|c| c.is_control() && c != '\t')
+            || reqwest::header::HeaderValue::from_str(&value).is_err()
+        {
+            return Err(invalid(format!("Invalid value of the header \"{name}\"")));
+        }
+        if has_secret_ref(&value) {
+            return Err(invalid("Secret references are not allowed in a request"));
+        }
+        headers.push((name, value));
+    }
+    let has_content_type = headers
+        .iter()
+        .any(|(name, _)| name.eq_ignore_ascii_case("content-type"));
+    if request.json.is_some() && !has_content_type {
+        headers.push(("Content-Type".into(), "application/json".into()));
+    }
+
+    let timeout_seconds = request.timeout_seconds.unwrap_or(DEFAULT_TIMEOUT_SECONDS);
+    if !(1..=MAX_TIMEOUT_SECONDS).contains(&timeout_seconds) {
+        return Err(invalid("timeoutSeconds must be between 1 and 120"));
+    }
+    let credential = request
+        .credential
+        .as_deref()
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .map(str::to_string);
+
+    Ok(ValidatedRequest {
+        method,
+        url,
+        origin,
+        is_https,
+        host,
+        port,
+        headers,
+        body,
+        credential,
+        timeout: Duration::from_secs(timeout_seconds),
+    })
+}
+
+/// A request ready to send: checked, its destination resolved and pinned.
+#[derive(Debug, Clone)]
+pub struct PreparedHttpCall {
+    context: ToolCallContext,
+    request: ValidatedRequest,
+    class: AddressClass,
+    addresses: Vec<SocketAddr>,
+    grant: Option<HttpCredentialGrant>,
+    created: Instant,
+}
+
+impl PreparedHttpCall {
+    /// The secret the call sends, `var.<id>`.
+    pub fn secret_id(&self) -> Option<String> {
+        self.grant
+            .as_ref()
+            .map(|grant| variables::secret_id(&grant.variable_id))
+    }
+}
+
+/// Checks the request in `policy` for its destination; pure, so that every
+/// rule is unit-tested. `has_secret` tells whether this device has a value
+/// for a secret id, without reading it.
+fn check(
+    policy: &HttpContextPolicy,
+    config: &Value,
+    request: &ValidatedRequest,
+    class: AddressClass,
+    has_secret: &dyn Fn(&str) -> bool,
+) -> Result<Option<HttpCredentialGrant>, AppError> {
+    let grant = request
+        .credential
+        .as_deref()
+        .map(|name| policy.grant_for(config, name, &request.origin))
+        .transpose()?;
+    if let Some(grant) = &grant {
+        if request
+            .headers
+            .iter()
+            .any(|(name, _)| name.eq_ignore_ascii_case(&grant.header))
+        {
+            return Err(invalid(format!(
+                "The header \"{}\" is set by the credential",
+                grant.header
+            )));
+        }
+        if !has_secret(&variables::secret_id(&grant.variable_id)) {
+            return Err(AppError::VariableNotSet(format!(
+                "\"{}\" has no value on this device",
+                request.credential.as_deref().unwrap_or_default()
+            )));
+        }
+    }
+    policy.ensure_allowed(
+        &request.method,
+        &request.origin,
+        request.is_https,
+        class,
+        grant.is_some(),
+    )?;
+    Ok(grant)
+}
+
+/// The error of an approval given for another address class: the webview
+/// drops that approval and asks again.
+fn class_changed(assumed: AddressClass, actual: AddressClass) -> AppError {
+    AppError::Stale(format!(
+        "addressClassChanged: the host resolves to {}, not {} as the approval assumed",
+        class_name(actual),
+        class_name(assumed)
+    ))
+}
+
+fn class_name(class: AddressClass) -> &'static str {
+    match class {
+        AddressClass::Public => "public",
+        AddressClass::Loopback => "loopback",
+        AddressClass::Private => "private",
+        AddressClass::Blocked => "blocked",
+    }
+}
+
+/// The value a header shows on the card: obscured when it looks secret.
+fn shown_header_value(name: &str, value: &str) -> String {
+    let lower = name.to_ascii_lowercase();
+    let is_sensitive = [
+        "authorization",
+        "auth",
+        "token",
+        "secret",
+        "key",
+        "signature",
+        "session",
+    ]
+    .iter()
+    .any(|word| lower.contains(word));
+    if is_sensitive && !value.is_empty() {
+        "••••••".into()
+    } else {
+        value.to_string()
+    }
+}
+
+fn prepared_info(handle: &str, call: &PreparedHttpCall) -> HttpPreparedInfo {
+    let request = &call.request;
+    let mut headers: Vec<(String, String)> = request
+        .headers
+        .iter()
+        .map(|(name, value)| (name.clone(), shown_header_value(name, value)))
+        .collect();
+    if let Some(grant) = &call.grant {
+        headers.push((
+            grant.header.clone(),
+            format!(
+                "{}{{{{{}}}}}",
+                grant.prefix.as_deref().unwrap_or_default(),
+                request.credential.as_deref().unwrap_or_default()
+            ),
+        ));
+    }
+    let body_preview = request.body.as_ref().map(|body| {
+        let text = String::from_utf8_lossy(body);
+        let mut preview: String = text.chars().take(BODY_PREVIEW_CHARACTERS).collect();
+        if text.chars().count() > BODY_PREVIEW_CHARACTERS {
+            preview.push('…');
+        }
+        preview
+    });
+    HttpPreparedInfo {
+        handle: handle.to_string(),
+        method: request.method.clone(),
+        url: request.url.to_string(),
+        origin: request.origin.clone(),
+        address_class: call.class,
+        is_encrypted: request.is_https,
+        headers,
+        body_preview,
+        body_bytes: request.body.as_ref().map_or(0, Vec::len),
+        credential: request.credential.clone(),
+    }
+}
+
+/// The addresses of the request's host, all of one class.
+async fn resolve_destination(
+    request: &ValidatedRequest,
+) -> Result<(Vec<SocketAddr>, AddressClass), AppError> {
+    let addresses = match request.url.host() {
+        Some(url::Host::Ipv4(ip)) => vec![SocketAddr::new(ip.into(), request.port)],
+        Some(url::Host::Ipv6(ip)) => vec![SocketAddr::new(ip.into(), request.port)],
+        _ => address::resolve(&request.host, request.port, DNS_TIMEOUT).await?,
+    };
+    let class = address::shared_class(&addresses).ok_or_else(|| {
+        AppError::PermissionDenied(
+            "The host resolves to addresses of different kinds and is refused".into(),
+        )
+    })?;
+    Ok((addresses, class))
+}
+
+/// The prepared requests waiting for their approval, and the calls in
+/// flight, so that the chat can stop them.
+#[derive(Default)]
+pub struct HttpRuns {
+    runs: WebRuns,
+    prepared: Mutex<HashMap<String, PreparedHttpCall>>,
+}
+
+impl HttpRuns {
+    /// Prepares a call in `context`: what the approval card shows, and the
+    /// handle that sends exactly that. `assumed` is the address class the
+    /// webview's approval key assumed.
+    pub async fn prepare(
+        &self,
+        context: ToolCallContext,
+        policy: &HttpContextPolicy,
+        config: &Value,
+        request: &HttpToolRequest,
+        assumed: AddressClass,
+        has_secret: &(dyn Fn(&str) -> bool + Sync),
+    ) -> Result<HttpPreparedInfo, AppError> {
+        let request = validate(request)?;
+        let (addresses, class) = resolve_destination(&request).await?;
+        if class != assumed {
+            return Err(class_changed(assumed, class));
+        }
+        let grant = check(policy, config, &request, class, has_secret)?;
+        let call = PreparedHttpCall {
+            context,
+            request,
+            class,
+            addresses,
+            grant,
+            created: Instant::now(),
+        };
+        let handle = crate::services::random_id::new_uuid();
+        let info = prepared_info(&handle, &call);
+        let mut prepared = self.prepared.locked();
+        prepared.retain(|_, call| call.created.elapsed() < PREPARED_TTL);
+        if prepared.len() >= MAX_PREPARED {
+            if let Some(oldest) = prepared
+                .iter()
+                .min_by_key(|(_, call)| call.created)
+                .map(|(handle, _)| handle.clone())
+            {
+                prepared.remove(&oldest);
+            }
+        }
+        prepared.insert(handle, call);
+        Ok(info)
+    }
+
+    /// Takes a prepared call by its handle, once, in the context it was
+    /// prepared in.
+    pub fn take(
+        &self,
+        handle: &str,
+        context: &ToolCallContext,
+    ) -> Result<PreparedHttpCall, AppError> {
+        let call = self.prepared.locked().remove(handle).ok_or_else(|| {
+            AppError::Stale("The prepared request is gone; prepare it again".into())
+        })?;
+        if &call.context != context {
+            return Err(AppError::PermissionDenied(
+                "The request was prepared for another context".into(),
+            ));
+        }
+        if call.created.elapsed() >= PREPARED_TTL {
+            return Err(AppError::Stale(
+                "The prepared request expired; prepare it again".into(),
+            ));
+        }
+        Ok(call)
+    }
+
+    /// Runs `future` until it ends or `cancel(run_id)` is called.
+    pub async fn run<T>(
+        &self,
+        run_id: Option<&str>,
+        future: impl std::future::Future<Output = Result<T, AppError>>,
+    ) -> Result<T, AppError> {
+        self.runs.run(run_id, future).await
+    }
+
+    pub fn cancel(&self, run_id: &str) -> bool {
+        self.runs.cancel(run_id)
+    }
+}
+
+/// Checks a prepared call again right before it is sent: a rule or grant
+/// revoked since takes effect.
+pub fn recheck(
+    call: &PreparedHttpCall,
+    policy: &HttpContextPolicy,
+    config: &Value,
+    has_secret: &dyn Fn(&str) -> bool,
+) -> Result<(), AppError> {
+    let grant = check(policy, config, &call.request, call.class, has_secret)?;
+    if grant != call.grant {
+        return Err(AppError::Stale(
+            "The credential grant changed; prepare the request again".into(),
+        ));
+    }
+    Ok(())
+}
+
+/// Hides every exact occurrence of the secret, also as a URL would encode it.
+fn redact(text: &str, secret: Option<&str>) -> String {
+    let Some(secret) = secret.filter(|secret| secret.len() >= MIN_REDACTED_LEN) else {
+        return text.to_string();
+    };
+    let encoded: String = url::form_urlencoded::byte_serialize(secret.as_bytes()).collect();
+    let mut text = text.replace(secret, REDACTED);
+    if encoded != secret {
+        text = text.replace(&encoded, REDACTED);
+    }
+    text
+}
+
+/// Drops a start of the secret the text ends with: a body cut at the size
+/// cap may end in the middle of it.
+fn trim_secret_start(text: &mut String, secret: Option<&str>) {
+    let Some(secret) = secret.filter(|secret| secret.len() >= MIN_REDACTED_LEN) else {
+        return;
+    };
+    for length in (1..secret.len()).rev() {
+        if !secret.is_char_boundary(length) {
+            continue;
+        }
+        if text.ends_with(&secret[..length]) {
+            text.truncate(text.len() - length);
+            text.push_str(REDACTED);
+            return;
+        }
+    }
+}
+
+fn is_text_type(content_type: &str) -> bool {
+    let essence = content_type
+        .split(';')
+        .next()
+        .unwrap_or_default()
+        .trim()
+        .to_ascii_lowercase();
+    essence.starts_with("text/")
+        || essence == "application/json"
+        || essence.ends_with("+json")
+        || essence == "application/xml"
+        || essence.ends_with("+xml")
+        || essence == "application/x-www-form-urlencoded"
+        || essence == "application/javascript"
+        || essence == "application/ecmascript"
+        || essence == "application/x-ndjson"
+}
+
+fn cut_to_chars(text: &str, limit: usize) -> (String, bool) {
+    match text.char_indices().nth(limit) {
+        Some((index, _)) => (text[..index].to_string(), true),
+        None => (text.to_string(), false),
+    }
+}
+
+/// An error that may cross IPC: no URL (its query may hold data), no
+/// secret.
+fn sanitized_error(error: &reqwest::Error, origin: &str, secret: Option<&str>) -> AppError {
+    let message = if error.is_timeout() {
+        "The request timed out".to_string()
+    } else if error.is_connect() {
+        format!("Could not connect to {origin}")
+    } else {
+        let mut source: Option<&dyn std::error::Error> = std::error::Error::source(error);
+        let mut detail = String::new();
+        while let Some(inner) = source {
+            detail = inner.to_string();
+            source = inner.source();
+        }
+        if detail.is_empty() {
+            "The request failed".to_string()
+        } else {
+            format!("The request failed: {detail}")
+        }
+    };
+    AppError::Failed(redact(&message, secret))
+}
+
+/// The `Location` of a redirect as the model may see it.
+fn sanitized_location(base: &Url, value: &str, secret: Option<&str>) -> String {
+    match base.join(value) {
+        Ok(mut url) => {
+            let _ = url.set_username("");
+            let _ = url.set_password(None);
+            redact(url.as_str(), secret)
+        }
+        Err(_) => redact(value, secret),
+    }
+}
+
+/// Whether a redirect keeps the method and the body.
+fn keeps_method(status: u16, method: &str) -> bool {
+    match status {
+        307 | 308 => true,
+        301..=303 => is_read_method(method),
+        _ => false,
+    }
+}
+
+/// Sends a prepared call with the value of its granted secret.
+pub async fn send(
+    call: PreparedHttpCall,
+    secret: Option<String>,
+    output_limit_characters: usize,
+) -> Result<HttpToolOutput, AppError> {
+    let timeout = call.request.timeout;
+    tokio::time::timeout(timeout, send_within(call, secret, output_limit_characters))
+        .await
+        .map_err(|_| AppError::Failed("The request timed out".into()))?
+}
+
+async fn send_within(
+    call: PreparedHttpCall,
+    secret: Option<String>,
+    output_limit_characters: usize,
+) -> Result<HttpToolOutput, AppError> {
+    let request = &call.request;
+    let secret = secret.as_deref();
+    if call.grant.is_some() && secret.is_none_or(str::is_empty) {
+        return Err(AppError::VariableNotSet(
+            "The granted variable has no value on this device".into(),
+        ));
+    }
+    let host = request.host.trim_start_matches('[').trim_end_matches(']');
+    // pinned to the checked addresses against DNS rebinding; no ambient
+    // proxy; the hostname stays for routing and TLS verification
+    let client = crate::services::net::client_builder()
+        .no_proxy()
+        .resolve_to_addrs(host, &call.addresses)
+        .redirect(reqwest::redirect::Policy::none())
+        .connect_timeout(CONNECT_TIMEOUT)
+        .user_agent(USER_AGENT)
+        .build()
+        .map_err(|error| AppError::Failed(format!("HTTP client: {error}")))?;
+    let method = reqwest::Method::from_bytes(request.method.as_bytes())
+        .map_err(|_| invalid("Invalid method"))?;
+
+    let mut url = request.url.clone();
+    let mut hops = 0;
+    let response = loop {
+        let mut builder = client.request(method.clone(), url.clone());
+        for (name, value) in &request.headers {
+            builder = builder.header(name, value);
+        }
+        if let (Some(grant), Some(secret)) = (&call.grant, secret) {
+            let value = format!("{}{secret}", grant.prefix.as_deref().unwrap_or_default());
+            let mut value = reqwest::header::HeaderValue::from_str(&value)
+                .map_err(|_| invalid("The credential cannot be sent in a header"))?;
+            value.set_sensitive(true);
+            builder = builder.header(grant.header.as_str(), value);
+        }
+        if let Some(body) = &request.body {
+            builder = builder.body(body.clone());
+        }
+        let response = builder
+            .send()
+            .await
+            .map_err(|error| sanitized_error(&error, &request.origin, secret))?;
+        let status = response.status().as_u16();
+        let location = response
+            .headers()
+            .get(reqwest::header::LOCATION)
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| url.join(value).ok());
+        let Some(next) = location.filter(|_| response.status().is_redirection()) else {
+            break response;
+        };
+        let is_same_origin = origin_of(&next).as_deref() == Some(request.origin.as_str());
+        if !is_same_origin || !keeps_method(status, &request.method) || hops >= MAX_REDIRECTS {
+            break response;
+        }
+        hops += 1;
+        url = next;
+    };
+    read_response(response, &url, &call, secret, output_limit_characters).await
+}
+
+async fn read_response(
+    response: reqwest::Response,
+    url: &Url,
+    call: &PreparedHttpCall,
+    secret: Option<&str>,
+    output_limit_characters: usize,
+) -> Result<HttpToolOutput, AppError> {
+    let status = response.status();
+    let mut headers = BTreeMap::new();
+    for (name, value) in response.headers() {
+        let name = name.as_str().to_ascii_lowercase();
+        if !(RETURNED_HEADERS.contains(&name.as_str()) || name.starts_with("x-ratelimit-")) {
+            continue;
+        }
+        let value = String::from_utf8_lossy(value.as_bytes()).to_string();
+        let value = if name == "location" {
+            sanitized_location(url, &value, secret)
+        } else {
+            redact(&value, secret)
+        };
+        headers
+            .entry(name)
+            .and_modify(|joined: &mut String| {
+                joined.push_str(", ");
+                joined.push_str(&value);
+            })
+            .or_insert(value);
+    }
+    let content_type = headers.get("content-type").cloned();
+
+    let mut bytes = Vec::new();
+    let mut is_cut = false;
+    let mut stream = response.bytes_stream();
+    while let Some(chunk) = stream.next().await {
+        let chunk = chunk.map_err(|error| sanitized_error(&error, &call.request.origin, secret))?;
+        let room = MAX_RESPONSE_BYTES - bytes.len();
+        if chunk.len() > room {
+            bytes.extend_from_slice(&chunk[..room]);
+            is_cut = true;
+            break;
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    drop(stream);
+
+    let text = match &content_type {
+        Some(kind) if is_text_type(kind) => Some(String::from_utf8_lossy(&bytes).to_string()),
+        Some(_) => None,
+        None => match std::str::from_utf8(&bytes) {
+            Ok(text) => Some(text.to_string()),
+            // a cut may split the last character
+            Err(error) if is_cut && error.error_len().is_none() => {
+                Some(String::from_utf8_lossy(&bytes[..error.valid_up_to()]).to_string())
+            }
+            Err(_) => None,
+        },
+    };
+    let limit = output_limit_characters.clamp(1, MAX_OUTPUT_CHARACTERS);
+    let (body, is_truncated) = match text {
+        Some(text) => {
+            let mut text = redact(&text, secret);
+            if is_cut {
+                trim_secret_start(&mut text, secret);
+            }
+            let (body, is_longer) = cut_to_chars(&text, limit);
+            (Some(body), is_cut || is_longer)
+        }
+        None => (None, is_cut),
+    };
+    Ok(HttpToolOutput {
+        status: status.as_u16(),
+        status_text: status.canonical_reason().unwrap_or_default().to_string(),
+        headers,
+        is_binary: body.is_none(),
+        body,
+        is_truncated,
+        body_bytes: bytes.len() as u64,
+        content_type,
+        is_sensitive: call.grant.is_some()
+            || matches!(call.class, AddressClass::Loopback | AddressClass::Private),
+    })
+}
+
+#[cfg(test)]
+mod tests;

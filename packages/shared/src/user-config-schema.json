@@ -1251,6 +1251,38 @@
           },
           "default": {}
         },
+        "httpLocal": {
+          "type": "object",
+          "properties": {
+            "profiles": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": true
+              },
+              "default": {}
+            },
+            "commands": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": true
+              },
+              "default": {}
+            }
+          },
+          "required": [],
+          "default": {},
+          "x-scope": "device"
+        },
         "sensitiveFiles": {
           "type": "object",
           "properties": {

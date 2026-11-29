@@ -133,6 +133,52 @@ tool; it stays only in project permissions.
   page, a command's or a plugin's output; `givesUntrustedContent`,
   `asksAfterUntrustedContent`): the memory steers every chat to come.
 
+**The http_request tool** (`core:http`, `lib/chat-tools/http-tools.ts`,
+`services/ai_tools/http.rs`, `http_policy.rs`, `net/address.rs`). An API call
+as the model gives it, the response as it comes; never offered in "Ask AI".
+
+- Destinations are classified in Rust (`AddressClass`: `public`, `loopback`,
+  `private`, `blocked`; IPv4-mapped, NAT64, 6to4 and Teredo addresses as
+  their IPv4). A resolution mixing classes is refused. The client has no
+  ambient proxy, pins the checked addresses (`resolve_to_addrs`), follows
+  same-origin redirects that keep the method and body (at most five) and
+  returns the rest; it reads at most 5 MB.
+- Network access (`HttpSettings.access`: `internetHttps`, `internetHttp`,
+  `localNetwork`, `loopback`, each `off`, `askEach` or `regular`). Defaults: a
+  profile `regular` for internet HTTPS and `askEach` for the rest; an AI
+  command `regular` for internet HTTPS only, and `askEach` counts as `off`
+  there. Local network and loopback, and the rules and grants whose origin is
+  device-local (a private or loopback IP, `localhost`, a single-label name),
+  live in `tools.httpLocal.{profiles,commands}.<id>` of the device; the rest
+  in `AiProfile.http` or `operationConfig.http` of the command
+  (`validate_settings` enforces the split).
+- Profile approvals: the tool's policy is `allow` and `accessFor` decides
+  (`off` → `deny`, `askEach` → asks every call with "allow once" only via
+  `asksEveryCall`, `regular` → `allow` under a matching rule, else `ask`). The
+  key is `http_request:read|write:<method>:<origin>:<credential|none>[:class]`;
+  a host name is assumed `public`. Rust refuses a call whose resolution
+  differs (`Stale` `addressClassChanged`); the chat drops the chat approval of
+  the key and keys the host by the reported class from then on. Writes offer
+  no chat-wide answer and no "allow all" (`approvalChoices`); "always" writes
+  an origin/method rule with its class (`httpRule` target). Writes and calls
+  with a credential `asksAfterUntrustedContent`, except when the only
+  untrusted content came from that origin (`untrustedSource`).
+- Leak target `origin:<origin>`; a rule at the origin gives leak consent.
+  Only a sensitive result (a credential, loopback or private) marks the chat
+  as holding personal data (`notePersonalData` of the call); a stored result
+  without `"isSensitive": false` counts as personal on restore
+  (`isPersonalResult`).
+- Enforcement: `prepare_ai_http_request` validates, resolves, classifies and
+  checks the policy of the `ToolCallContext` without reading a secret or
+  connecting, and keeps the immutable request behind a single-use handle
+  bound to the context (15 minutes); the approval card shows it.
+  `run_ai_http_request` takes the handle, checks the policy and grant again,
+  then reads the secret (`var.<id>`, which may unlock the vault; preparing
+  only reads the stored ids) and sends it in the granted header. The value is
+  redacted from headers, body and errors before truncation, at the size
+  boundary too. A grant never binds the variable for the proxy
+  (`NetworkPolicy::bind_variable_secrets`).
+
 **Two levels.** Globally (`tools.sources` and `tools.tools` in the user
 config, Settings → Tools) any source or single tool of the catalog, core ones
 included, can be switched off for every profile and AI command

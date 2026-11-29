@@ -35,6 +35,7 @@ export interface ToolSourceRef {
 export const CORE_SOURCE_IDS = {
   files: 'files',
   web: 'web',
+  http: 'http',
   memory: 'memory',
   replyBlocks: 'replyBlocks',
   attachments: 'attachments',
@@ -48,6 +49,7 @@ export const coreSource = (
 
 export const FILES_SOURCE = coreSource(CORE_SOURCE_IDS.files)
 export const WEB_SOURCE = coreSource(CORE_SOURCE_IDS.web)
+export const HTTP_SOURCE = coreSource(CORE_SOURCE_IDS.http)
 export const MEMORY_SOURCE = coreSource(CORE_SOURCE_IDS.memory)
 export const REPLY_BLOCKS_SOURCE = coreSource(CORE_SOURCE_IDS.replyBlocks)
 export const ATTACHMENTS_SOURCE = coreSource(CORE_SOURCE_IDS.attachments)
@@ -387,6 +389,7 @@ export const commandToolRef = (commandId: string): ToolRef => ({
  */
 const CORE_TOOL_RISKS: Readonly<Record<string, ToolRisk>> = {
   [CORE_SOURCE_IDS.web]: 'external',
+  [CORE_SOURCE_IDS.http]: 'external',
   [CORE_SOURCE_IDS.system]: 'read',
 }
 
@@ -453,6 +456,7 @@ export function isQuietTool(source: ToolSourceRef, name?: string): boolean {
     source.kind === 'commands' ||
     (source.kind === 'core' &&
       (source.id === CORE_SOURCE_IDS.web ||
+        source.id === CORE_SOURCE_IDS.http ||
         source.id === CORE_SOURCE_IDS.system ||
         (source.id === CORE_SOURCE_IDS.debug && name === 'get_current_time')))
   )

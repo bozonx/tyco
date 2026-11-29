@@ -3,6 +3,7 @@
 pub mod action_logs;
 pub mod activation;
 pub mod ai_files;
+pub mod ai_http;
 pub mod ai_web;
 pub mod ai_workspace;
 pub mod chat_images;

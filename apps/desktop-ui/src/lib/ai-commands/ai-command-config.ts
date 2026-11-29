@@ -60,7 +60,13 @@ export function aiCommandOperationConfigOf(
     const ref = toolRefOf(value)
     if (ref && !tools.some((item) => isSameToolRef(item, ref))) tools.push(ref)
   }
-  return { prompt: stringOr(config.prompt), tools }
+  const http =
+    config.http &&
+    typeof config.http === 'object' &&
+    !Array.isArray(config.http)
+      ? (config.http as AiCommandOperationConfig['http'])
+      : undefined
+  return { prompt: stringOr(config.prompt), tools, ...(http ? { http } : {}) }
 }
 
 /** The ids of the commands on an AI command's whitelist */

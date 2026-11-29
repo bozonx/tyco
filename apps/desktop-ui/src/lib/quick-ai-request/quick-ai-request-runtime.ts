@@ -10,7 +10,10 @@ import {
 import { computed } from 'vue'
 
 import { createDesktopMemoryAutoCompaction } from '../ai-profiles/memory-auto-compaction'
-import { alwaysAllowedProfilePatchOf } from '../ai-profiles/profile-always-allow'
+import {
+  alwaysAllowedDeviceToolsOf,
+  alwaysAllowedProfilePatchOf,
+} from '../ai-profiles/profile-always-allow'
 import { createDesktopChatTools } from '../chat-tools/desktop-chat-tools'
 import type { PluginChatToolsDependencies } from '../chat-tools/plugin-chat-tools'
 import type { ChatToolApprovalRequest } from '../chat-tools/chat-tool-loop'
@@ -139,6 +142,8 @@ export function createQuickAiRequestRuntime(
         isAskAiWebEnabled: () =>
           deps.getUserConfig()?.llm?.tasks.chat.isWebSearchEnabled,
         getProfileTools: () => profileOf(profileId)?.tools,
+        getProfileHttp: () => profileOf(profileId)?.http,
+        getUserConfig: deps.getUserConfig,
         getToolCatalog: () => deps.getUserConfig()?.tools,
         pluginTools: deps.pluginTools,
         getHasPersonalData: () =>
@@ -159,6 +164,15 @@ export function createQuickAiRequestRuntime(
                 const patch =
                   current && alwaysAllowedProfilePatchOf(current, targets)
                 if (patch) await deps.updateProfile(profileId, patch)
+                const tools = alwaysAllowedDeviceToolsOf(
+                  deps.getUserConfig()?.tools,
+                  profileId,
+                  targets
+                )
+                if (tools) {
+                  const response = await deps.updateUserConfig({ tools })
+                  if (!response.success) throw new Error(String(response.error))
+                }
               },
             }
           : {}),

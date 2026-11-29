@@ -88,6 +88,100 @@ pub struct ProfileToolSettings {
     pub picked_command_ids: Option<Vec<String>>,
 }
 
+/// How freely the `http_request` tool reaches one kind of destination: not
+/// at all, after "allow once" for every call, or by the regular approvals
+/// (in an AI command: by its rules).
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+pub enum HttpAccess {
+    Off,
+    AskEach,
+    Regular,
+}
+
+/// The network access of `http_request`, by kind of destination; the
+/// defaults of the context when unset, see `ai_tools::http_policy`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+pub struct HttpAccessSettings {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub internet_https: Option<HttpAccess>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub internet_http: Option<HttpAccess>,
+    /// Device-local: kept in `tools.httpLocal` of this device.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub local_network: Option<HttpAccess>,
+    /// Device-local: kept in `tools.httpLocal` of this device.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub loopback: Option<HttpAccess>,
+}
+
+/// The methods `http_request` may use at an exact origin without asking:
+/// written by "always" in a profile chat, entered by hand for an AI command.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+pub struct HttpRule {
+    /// `scheme://host[:port]`.
+    pub origin: String,
+    /// Upper case, `GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`.
+    pub methods: Vec<String>,
+    /// The address class the rule was given for; a rule covers only its
+    /// class. Unset in an AI command: its network access decides.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub address_class: Option<crate::services::net::address::AddressClass>,
+}
+
+/// A secret variable granted to an exact origin, sent in one header.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+pub struct HttpCredentialGrant {
+    /// The stable id of the variable; its value is the secret `var.<id>`.
+    pub variable_id: String,
+    /// `scheme://host[:port]`.
+    pub origin: String,
+    pub header: String,
+    /// Put before the value, e.g. `Bearer `.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub prefix: Option<String>,
+}
+
+/// What `http_request` may reach in a profile or an AI command.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+pub struct HttpSettings {
+    #[serde(default)]
+    pub access: HttpAccessSettings,
+    #[serde(default)]
+    pub rules: Vec<HttpRule>,
+    #[serde(default)]
+    pub credentials: Vec<HttpCredentialGrant>,
+}
+
+impl HttpSettings {
+    /// The shared settings with the device's on top: the device decides the
+    /// local destinations, both add rules and grants.
+    pub fn merged(shared: Option<&Self>, device: Option<&Self>) -> Self {
+        let mut merged = shared.cloned().unwrap_or_default();
+        merged.access.local_network = None;
+        merged.access.loopback = None;
+        if let Some(device) = device {
+            merged.access.local_network = device.access.local_network;
+            merged.access.loopback = device.access.loopback;
+            merged.rules.extend(device.rules.iter().cloned());
+            merged
+                .credentials
+                .extend(device.credentials.iter().cloned());
+        }
+        merged
+    }
+}
+
 /// The memory mode of a profile.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default, ts_rs::TS)]
 #[serde(rename_all = "kebab-case")]
@@ -246,6 +340,11 @@ pub struct AiProfile {
     /// Long-term memory mode; defaults to `auto`.
     #[serde(default)]
     pub memory_mode: ProfileMemoryMode,
+    /// What the `http_request` tool may reach; the local destinations are
+    /// in `tools.httpLocal` of the device.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub http: Option<HttpSettings>,
     pub created_at: u64,
     pub updated_at: u64,
     /// The SHA-256 of the file as it was read, for a save to check that no

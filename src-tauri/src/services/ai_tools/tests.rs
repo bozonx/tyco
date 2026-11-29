@@ -858,6 +858,7 @@ fn profile(tools: Option<ProfileToolSettings>) -> AiProfile {
         ]),
         tools,
         memory_mode: ai_workspace::ProfileMemoryMode::Auto,
+        http: None,
         created_at: 1,
         updated_at: 1,
         revision: None,

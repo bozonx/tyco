@@ -6,6 +6,7 @@ import {
   type ChatsChangedEvent,
   type SessionState,
   type StorageChangedEvent,
+  type ToolCatalogSettings,
   type UserConfig,
   type WorkspaceChatHistory,
   maxToolStepsOf,
@@ -45,7 +46,11 @@ import { findCurrentChat } from './chat-history-list'
 import { createChatModel } from './chat-model'
 import { createChatProfileRuntime } from './chat-profile-runtime'
 import { profileTurnOptions } from './chat-profile-turn'
-import { alwaysAllowedProfilePatchOf } from '../ai-profiles/profile-always-allow'
+import {
+  alwaysAllowedDeviceToolsOf,
+  alwaysAllowedProfilePatchOf,
+  type AlwaysAllowProfilePatch,
+} from '../ai-profiles/profile-always-allow'
 import { createChatRemoval } from './chat-removal'
 import { createDesktopMemoryAutoCompaction } from '../ai-profiles/memory-auto-compaction'
 import type { LlmPrompt } from '../llm/llm-prompt'
@@ -77,8 +82,10 @@ export interface ChatStoreRuntimeDependencies {
   /** Saves a change of the profile's tool permissions; rejects on failure */
   updateProfilePermissions?: (
     id: string,
-    patch: Partial<Pick<AiProfile, 'tools' | 'projectPermissions'>>
+    patch: AlwaysAllowProfilePatch
   ) => Promise<void>
+  /** Saves the tool settings of this device, e.g. a local HTTP rule */
+  updateToolCatalog?: (tools: ToolCatalogSettings) => Promise<void>
   getUserConfig: () => UserConfig | undefined
   /** The chat history settings of the workspace of a profile */
   getWorkspaceChatHistory?: (
@@ -224,6 +231,8 @@ export function createChatStoreRuntime(deps: ChatStoreRuntimeDependencies) {
     isAskAiWebEnabled: () =>
       deps.getUserConfig()?.llm?.tasks.chat.isWebSearchEnabled,
     getProfileTools: () => profile.value?.tools,
+    getProfileHttp: () => profile.value?.http,
+    getUserConfig: deps.getUserConfig,
     getToolCatalog: () => deps.getUserConfig()?.tools,
     pluginTools: deps.pluginTools,
     systemContext: deps.systemContext,
@@ -250,6 +259,12 @@ export function createChatStoreRuntime(deps: ChatStoreRuntimeDependencies) {
       const current = (await deps.refreshProfile(profileId)) ?? profile.value
       const patch = current && alwaysAllowedProfilePatchOf(current, targets)
       if (patch) await deps.updateProfilePermissions(profileId, patch)
+      const tools = alwaysAllowedDeviceToolsOf(
+        deps.getUserConfig()?.tools,
+        profileId,
+        targets
+      )
+      if (tools) await deps.updateToolCatalog?.(tools)
     },
     // kept with the chat, so that it has them when opened from the history
     onPermissionsChange: (toolPermissions) => {

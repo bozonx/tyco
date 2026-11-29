@@ -576,6 +576,7 @@ mod tests {
                 .collect(),
             tools: None,
             memory_mode: ProfileMemoryMode::Auto,
+            http: None,
             created_at: 1,
             updated_at: 1,
             revision: None,

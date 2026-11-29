@@ -23,7 +23,10 @@ import {
   createDebugChatToolProvider,
   isDebugChatToolsEnabled,
 } from '../lib/chat-tools/debug-chat-tools'
-import { createDesktopWebToolProvider } from '../lib/chat-tools/desktop-chat-tools'
+import {
+  createDesktopHttpToolProvider,
+  createDesktopWebToolProvider,
+} from '../lib/chat-tools/desktop-chat-tools'
 import { invokeDesktop } from '../lib/desktop/invoke'
 import { clientLogger } from '../lib/logger'
 import { createSystemToolProvider } from '../lib/chat-tools/system-tools'
@@ -201,6 +204,11 @@ export const useOperationsStore = defineStore('tools', () => {
     invoke: invokeDesktop,
     warn: (message) => clientLogger.warn(message, 'tools'),
   })
+  const httpTools = createDesktopHttpToolProvider({
+    invoke: invokeDesktop,
+    warn: (message) => clientLogger.warn(message, 'tools'),
+    getUserConfig: () => desktopStore.userConfig,
+  })
   const systemContext = useSystemContextStore().context
   const systemTools = createSystemToolProvider(systemContext)
   const pluginTools = createPluginChatToolProvider(
@@ -242,7 +250,13 @@ export const useOperationsStore = defineStore('tools', () => {
     getUnavailableReasonKey: () => getLlmUnavailableReasonKey('aiTask'),
     describeError: (error) => describeError(error, translate),
     variables: () => environment().variables,
-    toolProviders: () => [webTools, systemTools, pluginTools, ...debugTools],
+    toolProviders: () => [
+      webTools,
+      httpTools,
+      systemTools,
+      pluginTools,
+      ...debugTools,
+    ],
     toolCatalog: () => desktopStore.userConfig?.tools,
   })
 

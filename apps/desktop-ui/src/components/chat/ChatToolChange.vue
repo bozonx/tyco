@@ -36,7 +36,9 @@ import { useI18n } from '../../composables/use-i18n'
 import { summarizeFileChange } from '../../lib/chat-tools/chat-tool-diff'
 import type { ChatToolPreview } from '../../lib/chat-tools/chat-tool-registry'
 
-const props = defineProps<{ change: ChatToolPreview }>()
+const props = defineProps<{
+  change: Extract<ChatToolPreview, { kind: 'file-change' }>
+}>()
 const { t } = useI18n()
 
 const LINE_MARKS = { added: '+', removed: '−', context: ' ' } as const

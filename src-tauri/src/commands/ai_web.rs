@@ -11,6 +11,26 @@ use crate::{
     state::AppState,
 };
 
+/// The profile of a profile chat, read for this call.
+pub(super) fn profile_of_context(
+    app: &AppHandle,
+    context: &ToolCallContext,
+) -> Result<Option<ai_workspace::AiProfile>, AppError> {
+    let Some(profile_id) = context.profile_id() else {
+        return Ok(None);
+    };
+    let trimmed_id = profile_id.trim();
+    if trimmed_id.is_empty() {
+        return Err(AppError::InvalidInput("Profile ID cannot be empty".into()));
+    }
+    let (workspace_id, profile_id) = ai_workspace::split_ref(trimmed_id);
+    Ok(Some(ai_workspace::with_workspace(
+        app,
+        workspace_id,
+        |dir| ai_workspace::get_profile(dir, profile_id),
+    )?))
+}
+
 #[tauri::command]
 pub async fn run_ai_web_tool(
     app: AppHandle,
@@ -20,19 +40,7 @@ pub async fn run_ai_web_tool(
     run_id: Option<String>,
 ) -> Result<AiWebToolOutput, AppError> {
     let config = app.state::<AppState>().user_config();
-    let profile = match context.profile_id() {
-        Some(profile_id) => {
-            let trimmed_id = profile_id.trim();
-            if trimmed_id.is_empty() {
-                return Err(AppError::InvalidInput("Profile ID cannot be empty".into()));
-            }
-            let (workspace_id, profile_id) = ai_workspace::split_ref(trimmed_id);
-            Some(ai_workspace::with_workspace(&app, workspace_id, |dir| {
-                ai_workspace::get_profile(dir, profile_id)
-            })?)
-        }
-        None => None,
-    };
+    let profile = profile_of_context(&app, &context)?;
     permissions::ensure_web_tool_allowed(&context, request.tool_name(), &config, profile.as_ref())?;
 
     let secret = with_store(&app, |store: &SecretStore| {

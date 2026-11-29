@@ -75,6 +75,23 @@
         @update="changeSettings({ tools: $event })"
       />
 
+      <SettingsSection
+        v-if="isHttpAvailable"
+        :title="t('chatTools.http.group')"
+        :info="t('chatTools.http.profileSettingsHint')"
+      >
+        <div class="settings-section-content">
+          <HttpToolSettings
+            kind="profile"
+            :shared="profile.http"
+            :device="deviceHttp"
+            :secret-variables="secretVariables"
+            :has-value="hasSecretValue"
+            @update="updateHttp"
+          />
+        </div>
+      </SettingsSection>
+
       <SettingsProfileCommandTools
         :commands="commands"
         :tools="profile.tools"
@@ -170,8 +187,10 @@ import {
   type ProjectAccessLevel,
   withProjectAccess,
 } from '../../lib/ai-profiles/project-access'
+import { deviceHttpSettings } from '../../lib/chat-tools/http-access'
 import {
   FILES_SOURCE,
+  HTTP_SOURCE,
   isSourceAvailable,
 } from '../../lib/chat-tools/tool-catalog'
 import { CORE_CATALOG } from '../../lib/chat-tools/tool-catalog-entries'
@@ -183,6 +202,7 @@ import {
 } from '../../lib/settings/settings-navigation'
 import { useAiProfilesStore } from '../../stores/ai-profiles'
 import { useDesktopStore } from '../../stores/desktop'
+import { useSecretsStore } from '../../stores/secrets'
 import Badge from '../common/Badge.vue'
 import Button from '../common/Button.vue'
 import FieldInput from '../common/FieldInput.vue'
@@ -191,19 +211,47 @@ import FieldRow from '../common/FieldRow.vue'
 import InlineNotice from '../common/InlineNotice.vue'
 import PathDisplay from '../common/PathDisplay.vue'
 import StateMessage from '../common/StateMessage.vue'
+import HttpToolSettings from './HttpToolSettings.vue'
 import SettingsDetailHeader from './SettingsDetailHeader.vue'
 import SettingsProfileCommandTools from './SettingsProfileCommandTools.vue'
 import SettingsProfileMemorySection from './SettingsProfileMemorySection.vue'
 import SettingsProfileProjectAccess from './SettingsProfileProjectAccess.vue'
 import SettingsProfileToolsSection from './SettingsProfileToolsSection.vue'
 import SettingsSection from './SettingsSection.vue'
+import type { HttpSettings } from '@tyco/shared'
 
 const props = defineProps<{
   profileId: string
   /** Opens the memory section, a file of it too, when given */
   memoryFocus?: ConfigFocus
 }>()
-const { navigate } = useSettingsContext()
+const { navigate, draft } = useSettingsContext()
+const secretsStore = useSecretsStore()
+const isHttpAvailable = computed(() =>
+  isSourceAvailable(desktopStore.userConfig?.tools, HTTP_SOURCE)
+)
+const deviceHttp = computed(() =>
+  deviceHttpSettings(draft.value.tools, 'profiles', props.profileId)
+)
+const secretVariables = computed(() =>
+  (desktopStore.userConfig?.variables ?? []).filter(
+    (variable) => variable.isSecret
+  )
+)
+const hasSecretValue = (variableId: string) =>
+  Object.hasOwn(secretsStore.secrets, `var.${variableId}`)
+/** The shared part goes with the profile, the local one stays on the device */
+const updateHttp = (
+  shared: HttpSettings | undefined,
+  device: HttpSettings | undefined
+) => {
+  void changeSettings({ http: shared })
+  const tools = draft.value.tools ?? { sources: {} }
+  const profiles = { ...tools.httpLocal?.profiles }
+  if (device) profiles[props.profileId] = device
+  else delete profiles[props.profileId]
+  draft.value.tools = { ...tools, httpLocal: { ...tools.httpLocal, profiles } }
+}
 
 const { t } = useI18n()
 const { toastError } = useToast()

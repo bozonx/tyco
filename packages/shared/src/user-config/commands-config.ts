@@ -1,3 +1,4 @@
+import type { HttpSettings } from '../generated/desktop-types'
 import type { ToolRef } from './tools-config'
 import configDefaults from '../user-config-defaults.json' with { type: 'json' }
 import { type LlmConfig, MAX_TOOL_STEPS, maxToolStepsOf } from './llm-config'
@@ -142,6 +143,11 @@ export interface AiCommandOperationConfig {
    * gives the agent no tools.
    */
   tools: ToolRef[]
+  /**
+   * What `http_request` may reach: network access, origin rules, credential
+   * grants. The local destinations are in `tools.httpLocal` of the device
+   */
+  http?: HttpSettings
 }
 
 /** `operationConfig` of a `webhook` command */

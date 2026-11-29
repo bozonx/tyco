@@ -4,6 +4,7 @@ import { FILE_TOOL_CATALOG } from './file-tools'
 import { SYSTEM_TOOL_CATALOG } from './system-tools'
 import {
   FILES_SOURCE,
+  HTTP_SOURCE,
   SYSTEM_SOURCE,
   WEB_SOURCE,
   type CatalogTool,
@@ -63,6 +64,23 @@ export const CORE_CATALOG: readonly CatalogSourceEntry[] = [
         name: 'web_fetch',
         labelKey: 'chatTools.web.fetchLabel',
         risk: 'external',
+        defaultPolicy: 'allow',
+      },
+    ],
+  },
+  {
+    source: HTTP_SOURCE,
+    labelKey: 'chatTools.http.group',
+    descriptionKey: 'chatTools.http.groupHint',
+    notesKey: 'chatTools.http.groupNotes',
+    icon: 'mdi:api',
+    tools: [
+      {
+        source: HTTP_SOURCE,
+        name: 'http_request',
+        labelKey: 'chatTools.http.requestLabel',
+        risk: 'external',
+        // the network access and the rules of each call decide
         defaultPolicy: 'allow',
       },
     ],

@@ -154,7 +154,12 @@ only, fails with `userDataUnavailable`. A script run that refers to a variable
 without a value on this device fails with `variableNotSet`, a workspace operation
 while the workspace set on this device is not there with `workspaceUnavailable`, and a
 file tool on an external project without its folder here with
-`projectUnavailable`. `UserDataState` carries `deviceId` and `platform` of this
+`projectUnavailable`. The `http_request` tool goes in two calls:
+`prepare_ai_http_request` (checks and resolves, sends nothing, returns a
+single-use handle; an approval made for another address class fails with
+`stale` and the message `addressClassChanged: …`), then
+`run_ai_http_request` with that handle; `cancel_ai_http_request` stops a run.
+`UserDataState` carries `deviceId` and `platform` of this
 device: the built-in variable `TYCO_DEVICE_ID` and the platform a command's
 `platforms` are checked against. `pick_file` lets the user choose a file and
 returns its path, e.g. for the value of a variable.

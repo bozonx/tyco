@@ -335,7 +335,10 @@ section (`appearance.uiScalePercent`), never in a user entity.
 The device fields are `hotkeys`, `windowInsertion`, `externalAccess`,
 `appearance.uiScalePercent`, `aiVaults.attached`, `aiVaults.profileTabOrder`, `stt.microphoneId`,
 `stt.microphoneLabel`, `stt.listenAppId`, `stt.listenAppLabel`, `stt.providers.sherpaOnnx`,
-`isInDevelopment` and `variableValues`. An unknown field goes back
+`tools.httpLocal` (the local network and loopback access, rules and
+credential grants of `http_request`, by profile reference and command id;
+see `architecture.md`, "The http_request tool"), `isInDevelopment` and
+`variableValues`. An unknown field goes back
 to the file it was read from, so a device field of a newer build never reaches
 `config.json` through an older one. Both parts carry `configVersion`; when
 either is newer than the build knows, the whole config is shown and never
@@ -534,7 +537,10 @@ the device removes them), rebuilt from the files when their names, sizes or
 modification times change; an earlier `chats/index.json` is not read.
 
 A profile of an AI workspace keeps `profile.json`, `SOUL.md`, its chats in `chats/`
-(laid out as the app's own `chats/`) and its files in `workspace/`. Profile and
+(laid out as the app's own `chats/`) and its files in `workspace/`. `profile.json`
+may hold `http`, the shared part of the `http_request` settings (internet
+access, rules and grants of non-local origins); the local part stays in
+`tools.httpLocal` of each device. Profile and
 project folders are named by ids made once, `profile-<8 hex>` and
 `project-<8 hex>`, never from the name and never changed: two devices that
 create a profile of one name before a sync never share a folder. A creation

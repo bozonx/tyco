@@ -92,8 +92,9 @@ export function createChatToolPolicy(options: ChatToolPolicyOptions) {
   const sessionAllowed = new Set<string>()
   const leakAllowed = new Set<string>()
   const knownUrls = new Set<string>()
+  /** Who wrote the untrusted content the chat took in; `*` for unknown */
+  const untrustedSources = new Set<string>()
   let hasPersonalData = false
-  let hasUntrustedContent = false
 
   /**
    * @param approvalKey The tool and the scope of the call, from
@@ -161,10 +162,20 @@ export function createChatToolPolicy(options: ChatToolPolicyOptions) {
      * The conversation now holds what somebody else wrote: a web page, a
      * command's or a plugin's output. It may try to steer the model
      */
-    noteUntrustedContent: () => {
-      hasUntrustedContent = true
+    noteUntrustedContent: (source?: string) => {
+      untrustedSources.add(source ?? '*')
     },
-    hasUntrustedContent: () => hasUntrustedContent,
+    /**
+     * Whether the chat took in untrusted content, besides what `except` wrote
+     * itself: a call back to the only source of it does not ask for it
+     */
+    hasUntrustedContent: (except?: string) =>
+      [...untrustedSources].some((source) => source !== except),
+    /** Drops what "allow in this chat" gave a key */
+    forgetApproval: (approvalKey: string) => {
+      if (!sessionAllowed.delete(approvalKey)) return
+      options.onPermissionsChange?.(exportPermissions())
+    },
     /** Remembers the URLs a text names: the user's messages, search results */
     noteKnownText,
     noteKnownUrl,
@@ -190,7 +201,7 @@ export function createChatToolPolicy(options: ChatToolPolicyOptions) {
       leakAllowed.clear()
       knownUrls.clear()
       hasPersonalData = false
-      hasUntrustedContent = false
+      untrustedSources.clear()
     },
   }
 }

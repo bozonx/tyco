@@ -104,7 +104,10 @@ export function createChatToolsSession(deps: ChatToolsSessionDependencies) {
     if (!tools) return undefined
     for (const result of request.previousToolResults ?? []) {
       const tool = tools.definitions.get(result.toolName)
-      if (!tool || tool.readsPersonalData) policy.notePersonalData()
+      const isPersonal = tool?.isPersonalResult
+        ? tool.isPersonalResult(result.output)
+        : (tool?.readsPersonalData ?? true)
+      if (isPersonal) policy.notePersonalData()
       if (!tool || tool.givesUntrustedContent) policy.noteUntrustedContent()
     }
     return {

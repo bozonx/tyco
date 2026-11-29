@@ -5,6 +5,7 @@
 //! webview never holds one. Responses and socket frames go back through a
 //! Tauri channel — JSON events for control, raw bytes for bodies.
 
+pub mod address;
 pub mod authorization;
 pub mod gateway;
 pub mod http;

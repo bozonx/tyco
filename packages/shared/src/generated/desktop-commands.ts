@@ -4,6 +4,7 @@ import type {
   AccessDecision,
   ActivationMetricMark,
   ActivationMode,
+  AddressClass,
   AiAttachedFile,
   AiFileChangePreview,
   AiFileRoot,
@@ -39,6 +40,9 @@ import type {
   HotkeyApplyRequest,
   HotkeyApplyResult,
   HotkeyProviderInfo,
+  HttpPreparedInfo,
+  HttpToolOutput,
+  HttpToolRequest,
   InputRegion,
   InstalledPlugin,
   JobCompletion,
@@ -143,6 +147,7 @@ export interface DesktopCommands {
     args: { path: string; name: string }
     result: WorkspaceInfo
   }
+  cancel_ai_http_request: { args: { runId: string }; result: boolean }
   cancel_ai_web_tool: { args: { runId: string }; result: boolean }
   cancel_external_job: { args: { id: string }; result: void }
   cancel_net_task: { args: { id: number }; result: void }
@@ -371,6 +376,14 @@ export interface DesktopCommands {
   pick_file: { args: undefined; result: string | null }
   pick_plugin_package: { args: undefined; result: PluginPackagePreview | null }
   pick_script_file: { args: undefined; result: string | null }
+  prepare_ai_http_request: {
+    args: {
+      context: ToolCallContext
+      request: HttpToolRequest
+      assumedClass: AddressClass
+    }
+    result: HttpPreparedInfo
+  }
   preview_ai_file_change: {
     args: {
       context: ToolCallContext
@@ -472,6 +485,15 @@ export interface DesktopCommands {
       preview?: AiFileChangePreview | null
     }
     result: AiFileToolOutput
+  }
+  run_ai_http_request: {
+    args: {
+      context: ToolCallContext
+      handle: string
+      outputLimitCharacters: number
+      runId?: string | null
+    }
+    result: HttpToolOutput
   }
   run_ai_web_tool: {
     args: {

@@ -5,7 +5,9 @@ import {
   type ToolSet,
 } from '@bozonx/ai-kit'
 import type {
+  AddressClass,
   AiAttachedFile,
+  HttpPreparedInfo,
   ProfileMemoryMode,
   ProjectAccessMode,
   ToolCallContext,
@@ -45,15 +47,35 @@ export interface ChatToolExecuteOptions {
    */
   outputLimitCharacters: number
   noteKnownUrl?: (url: string) => void
+  /** The result of this call holds personal data, e.g. a sensitive response */
+  notePersonalData?: () => void
+  /**
+   * Drops the "allow in this chat" of this call's approval key, e.g. when it
+   * was given for another destination than the call reached
+   */
+  forgetApproval?: () => void
 }
 
 /** What the user is shown of a call before deciding on it */
-export interface ChatToolPreview {
-  kind: 'file-change'
-  path: string
-  /** Null for a file the call creates */
-  before: string | null
-  after: string
+export type ChatToolPreview =
+  | {
+      kind: 'file-change'
+      path: string
+      /** Null for a file the call creates */
+      before: string | null
+      after: string
+    }
+  /** An HTTP request as Rust prepared it: what is sent is what is shown */
+  | { kind: 'http-request'; request: HttpPreparedInfo }
+
+/** How a call that asks may be answered besides "allow once" and "deny" */
+export interface ChatToolApprovalChoices {
+  /** "Allow in this chat" */
+  canAllowSession: boolean
+  /** "Allow all" of the calls of its step */
+  canAllowBatch: boolean
+  /** "Always allow", where the tool offers a target for it */
+  canAllowAlways: boolean
 }
 
 /** One tool the model may call */
@@ -121,7 +143,24 @@ export interface ChatToolDefinition {
    * conversation holds untrusted content they ask, even when allowed, so that a
    * page cannot plant instructions for the chats to come
    */
-  asksAfterUntrustedContent?: boolean
+  asksAfterUntrustedContent?: boolean | ((input: unknown) => boolean)
+  /**
+   * Who wrote the untrusted content a call brings in, e.g. the origin of a
+   * response: a call to that very source does not ask for its content alone
+   */
+  untrustedSource?(input: unknown): string | undefined
+  /**
+   * The call asks every time, whatever was allowed: only "allow once" is
+   * offered, e.g. a request to the local network
+   */
+  asksEveryCall?(input: unknown): boolean
+  /** How a call that asks may be answered; all of it when absent */
+  approvalChoices?(input: unknown): ChatToolApprovalChoices
+  /**
+   * Whether a stored result brings personal data into the conversation, read
+   * when a chat is reopened; `readsPersonalData` when absent
+   */
+  isPersonalResult?(output: string): boolean
   /**
    * What "allow in this session" covers besides the tool, e.g. the project a
    * path is in. The whole tool when absent
@@ -166,6 +205,13 @@ export type ChatToolAlwaysAllowTarget =
       kind: 'project'
       projectId: string
       operations: readonly ('read' | 'write' | 'delete')[]
+    }
+  /** An origin/method rule of `http_request` in the profile */
+  | {
+      kind: 'httpRule'
+      origin: string
+      methods: readonly string[]
+      addressClass: AddressClass
     }
 
 /** What a request offers tools for */
@@ -251,6 +297,10 @@ export interface ChatToolApprovalInfo {
   alwaysAllow?: readonly ChatToolAlwaysAllowTarget[]
   /** An i18n key of what the user should know about the call */
   noticeKey?: string
+  /** False when "allow in this chat" is not offered */
+  canAllowSession?: false
+  /** False when the call is not answered with the rest of its step */
+  canAllowBatch?: false
 }
 
 export interface ChatToolRegistryDependencies {
@@ -345,13 +395,17 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
                 toolCallId,
                 outputLimitCharacters: limitCharacters,
                 noteKnownUrl: deps.policy.noteKnownUrl,
+                notePersonalData: deps.policy.notePersonalData,
+                forgetApproval: () =>
+                  deps.policy.forgetApproval(approvalKey(tool.name, input)),
               }),
               limitCharacters
             )
             usedCharacters = output.text.length
             if (output.isTruncated) truncatedCallIds.add(toolCallId)
             if (tool.readsPersonalData) deps.policy.notePersonalData()
-            if (tool.givesUntrustedContent) deps.policy.noteUntrustedContent()
+            if (tool.givesUntrustedContent)
+              deps.policy.noteUntrustedContent(tool.untrustedSource?.(input))
             return output.text
           } finally {
             remainingCharacters += limitCharacters - usedCharacters
@@ -401,14 +455,26 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
      * Whether an allowed call asks since the conversation took in untrusted
      * content
      */
+    const asksAfterUntrustedContentOf = (
+      tool: ChatToolDefinition,
+      input: unknown
+    ) =>
+      typeof tool.asksAfterUntrustedContent === 'function'
+        ? tool.asksAfterUntrustedContent(input)
+        : Boolean(tool.asksAfterUntrustedContent)
+
     const asksForUntrustedContent = (
       tool: ChatToolDefinition,
       input: unknown
     ) =>
       context.scope.kind === 'profile' &&
-      Boolean(tool.asksAfterUntrustedContent) &&
-      deps.policy.hasUntrustedContent() &&
+      asksAfterUntrustedContentOf(tool, input) &&
+      deps.policy.hasUntrustedContent(tool.untrustedSource?.(input)) &&
       !deps.policy.isAllowedForSession(approvalKey(tool.name, input))
+
+    /** Whether the call asks every time; only where somebody can answer */
+    const asksEveryCallOf = (tool: ChatToolDefinition, input: unknown) =>
+      context.scope.kind === 'profile' && Boolean(tool.asksEveryCall?.(input))
 
     const toolApproval: ToolApproval = ({ toolCall }) => {
       const tool = definitions.get(toolCall.toolName)
@@ -420,7 +486,10 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
       )
       automaticCalls.delete(toolCall.toolCallId)
       if (decision === 'denied') return decision
-      if (tool.givesUntrustedContent) deps.policy.noteUntrustedContent()
+      if (tool.givesUntrustedContent)
+        deps.policy.noteUntrustedContent(tool.untrustedSource?.(input))
+      if (decision === 'approved' && asksEveryCallOf(tool, input))
+        return 'user-approval'
       if (
         decision === 'approved' &&
         (leakTargetOf(tool, input) || asksForUntrustedContent(tool, input))
@@ -428,8 +497,8 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
         return 'user-approval'
       if (
         decision === 'approved' &&
-        tool.asksAfterUntrustedContent &&
-        !deps.policy.hasUntrustedContent()
+        asksAfterUntrustedContentOf(tool, input) &&
+        !deps.policy.hasUntrustedContent(tool.untrustedSource?.(input))
       )
         automaticMemoryCalls.add(toolCall.toolCallId)
       if (decision === 'approved') automaticCalls.add(toolCall.toolCallId)
@@ -472,8 +541,17 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
           source: { kind: 'core', id: '' },
           risk: 'external',
         }
+      const asksEveryCall = asksEveryCallOf(tool, input)
       const isAllowed =
+        !asksEveryCall &&
         deps.policy.decide(key, accessOf(tool, input)) === 'approved'
+      const choices = asksEveryCall
+        ? {
+            canAllowSession: false,
+            canAllowBatch: false,
+            canAllowAlways: false,
+          }
+        : tool.approvalChoices?.(input)
       const target = leakTargetOf(tool, input)
       const leakTarget = isAllowed ? target : undefined
       const coveredLeakTarget = isAllowed ? undefined : target
@@ -481,7 +559,9 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
         isAllowed && !leakTarget && asksForUntrustedContent(tool, input)
       // "always allow" is a profile's, and pointless for a call already allowed
       const alwaysAllow =
-        context.scope.kind === 'profile' && !isAllowed
+        context.scope.kind === 'profile' &&
+        !isAllowed &&
+        choices?.canAllowAlways !== false
           ? alwaysAllowTargetsOf(tool, input)
           : undefined
       const noticeKey = tool.approvalNoticeKey?.(input)
@@ -496,6 +576,12 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
         ...(isAfterUntrustedContent ? { isAfterUntrustedContent } : {}),
         ...(alwaysAllow ? { alwaysAllow } : {}),
         ...(noticeKey ? { noticeKey } : {}),
+        ...(choices?.canAllowSession === false
+          ? { canAllowSession: false as const }
+          : {}),
+        ...(choices?.canAllowBatch === false
+          ? { canAllowBatch: false as const }
+          : {}),
       }
     }
 

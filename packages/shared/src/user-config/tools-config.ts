@@ -1,3 +1,4 @@
+import type { HttpSettings } from '../generated/desktop-types'
 import type { SensitiveFilesConfig } from '../sensitive-files'
 
 /**
@@ -44,4 +45,16 @@ export interface ToolCatalogSettings {
    * defaults when absent, see `sensitive-files.ts`
    */
   sensitiveFiles?: SensitiveFilesConfig
+  /**
+   * What `http_request` may reach on this device only: the local network, this
+   * computer and their rules and grants, by profile reference and by command id
+   * (device)
+   */
+  httpLocal?: HttpLocalSettings
+}
+
+/** The device part of the `http_request` settings */
+export interface HttpLocalSettings {
+  profiles?: Record<string, HttpSettings>
+  commands?: Record<string, HttpSettings>
 }

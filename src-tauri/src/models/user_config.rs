@@ -93,6 +93,20 @@ pub fn ai_command_tools(config: &Value, command_id: &str) -> Vec<Value> {
         .unwrap_or_default()
 }
 
+/// `operationConfig.http` of the AI command `command_id`, as stored.
+pub fn ai_command_http(config: &Value, command_id: &str) -> Option<Value> {
+    config
+        .get("commands")
+        .and_then(Value::as_array)?
+        .iter()
+        .find(|command| {
+            command.get("id").and_then(Value::as_str) == Some(command_id)
+                && command.get("operationId").and_then(Value::as_str) == Some("core.aiTask")
+        })?
+        .pointer("/operationConfig/http")
+        .cloned()
+}
+
 /// `editor.history`.
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]

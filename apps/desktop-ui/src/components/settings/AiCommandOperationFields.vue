@@ -126,9 +126,25 @@
       @cancel="toolToRemove = null"
     />
   </FieldRow>
+  <FieldRow
+    v-if="hasHttpTool"
+    vertical
+    density="compact"
+    :label="t('chatTools.http.group')"
+    :info="t('chatTools.http.commandSettingsHint')"
+  >
+    <HttpToolSettings
+      kind="aiCommand"
+      :shared="config.http"
+      :device="deviceHttp"
+      :secret-variables="secretVariables"
+      :has-value="hasSecretValue"
+      @update="updateHttp"
+    />
+  </FieldRow>
 </template>
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, inject, ref } from 'vue'
 
 import { useI18n } from '../../composables/use-i18n'
 import { usePluginToolSources } from '../../composables/use-plugin-tool-sources'
@@ -141,8 +157,10 @@ import {
   CURRENT_TIME_TOOL,
   isDebugChatToolsEnabled,
 } from '../../lib/chat-tools/debug-chat-tools'
+import { deviceHttpSettings } from '../../lib/chat-tools/http-access'
 import {
   type CatalogTool,
+  HTTP_SOURCE,
   commandRisk,
   commandToolRef,
   isRiskyTool,
@@ -158,6 +176,8 @@ import {
 } from '../../lib/chat-tools/tool-catalog-entries'
 import { normalizeCommands } from '../../lib/commands/command-config'
 import { commandLabel } from '../../lib/commands/command-runtime'
+import { SETTINGS_CONTEXT_KEY } from '../../lib/settings/settings-context'
+import { useSecretsStore } from '../../stores/secrets'
 import AppIcon from '../common/AppIcon.vue'
 import Badge from '../common/Badge.vue'
 import Button from '../common/Button.vue'
@@ -169,9 +189,15 @@ import AiCommandAddToolModal, {
   type ToolCandidate,
   type ToolCandidateGroup,
 } from './AiCommandAddToolModal.vue'
+import HttpToolSettings from './HttpToolSettings.vue'
 import VariableInsertMenu from './VariableInsertMenu.vue'
 import VariableReferenceHints from './VariableReferenceHints.vue'
-import { type CommandConfig, type ToolRef, type UserConfig } from '@tyco/shared'
+import {
+  type CommandConfig,
+  type HttpSettings,
+  type ToolRef,
+  type UserConfig,
+} from '@tyco/shared'
 
 const props = defineProps<{
   command: CommandConfig
@@ -186,6 +212,44 @@ const config = computed(() =>
 )
 
 const commands = computed(() => normalizeCommands(props.userConfig?.commands))
+
+// the device part lives in the settings draft; elsewhere there is none
+const settingsContext = inject(SETTINGS_CONTEXT_KEY, null)
+const secretsStore = useSecretsStore()
+const hasHttpTool = computed(
+  () =>
+    settingsContext !== null &&
+    whitelistHas(config.value.tools, HTTP_SOURCE, 'http_request')
+)
+const deviceHttp = computed(() =>
+  deviceHttpSettings(
+    settingsContext?.draft.value.tools,
+    'commands',
+    props.command.id
+  )
+)
+const secretVariables = computed(() =>
+  (props.userConfig?.variables ?? []).filter((variable) => variable.isSecret)
+)
+const hasSecretValue = (variableId: string) =>
+  Object.hasOwn(secretsStore.secrets, `var.${variableId}`)
+/** The shared part goes with the command, the local one stays on the device */
+const updateHttp = (
+  shared: HttpSettings | undefined,
+  device: HttpSettings | undefined
+) => {
+  emit('update', 'http', shared)
+  if (!settingsContext) return
+  const draft = settingsContext.draft
+  const tools = draft.value.tools ?? { sources: {} }
+  const commandsPart = { ...tools.httpLocal?.commands }
+  if (device) commandsPart[props.command.id] = device
+  else delete commandsPart[props.command.id]
+  draft.value.tools = {
+    ...tools,
+    httpLocal: { ...tools.httpLocal, commands: commandsPart },
+  }
+}
 const pluginSources = usePluginToolSources()
 
 const isAddModalOpen = ref(false)

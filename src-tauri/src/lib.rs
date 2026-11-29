@@ -112,6 +112,7 @@ pub fn run() {
             .manage(services::background::BackgroundServices::default())
             .manage(services::custom_actions::ScriptRuns::default())
             .manage(services::ai_tools::web::WebRuns::default())
+            .manage(services::ai_tools::http::HttpRuns::default())
             .manage(services::external::jobs::ExternalJobs::default())
             .manage(services::external::command_library::OperationCatalogState::default())
             .manage(services::chat_images::ChatImages::default())
@@ -270,6 +271,9 @@ pub fn run() {
             commands::ai_files::save_chat_file_to_profile_files,
             commands::ai_web::run_ai_web_tool,
             commands::ai_web::cancel_ai_web_tool,
+            commands::ai_http::prepare_ai_http_request,
+            commands::ai_http::run_ai_http_request,
+            commands::ai_http::cancel_ai_http_request,
             commands::ai_workspace::add_ai_profile_memory_fact,
             commands::ai_workspace::delete_ai_profile_memory_file,
             commands::ai_workspace::delete_ai_profile_memory_journal,

@@ -1,0 +1,654 @@
+use super::*;
+use serde_json::json;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+fn request(method: &str, url: &str) -> HttpToolRequest {
+    HttpToolRequest {
+        method: method.into(),
+        url: url.into(),
+        headers: None,
+        credential: None,
+        json: None,
+        body: None,
+        timeout_seconds: None,
+    }
+}
+
+/// A command allowed to reach this computer, with a rule and a grant there.
+fn config(port: u16) -> Value {
+    let origin = format!("http://127.0.0.1:{port}");
+    json!({
+        "variables": [{ "id": "tok", "name": "TOKEN", "isSecret": true }],
+        "tools": { "httpLocal": { "commands": { "cmd": {
+            "access": { "loopback": "regular" },
+            "rules": [{ "origin": origin, "methods": ["GET", "POST"] }],
+            "credentials": [{ "variableId": "tok", "origin": origin,
+                              "header": "Authorization", "prefix": "Bearer " }]
+        } } } },
+        "commands": [{ "id": "cmd", "operationId": "core.aiTask", "operationConfig": {
+            "tools": [{ "sourceKind": "core", "sourceId": "http", "toolName": "http_request" }]
+        } }]
+    })
+}
+
+fn command() -> ToolCallContext {
+    ToolCallContext::AiCommand {
+        command_id: "cmd".into(),
+    }
+}
+
+fn policy(config: &Value) -> HttpContextPolicy {
+    HttpContextPolicy::of(&command(), config, None).unwrap()
+}
+
+fn has_all(_: &str) -> bool {
+    true
+}
+
+#[test]
+fn validates_method_scheme_body_and_timeout() {
+    assert!(validate(&request("GET", "https://api.example.com/x")).is_ok());
+    assert!(validate(&request("get", "https://api.example.com/x")).is_ok());
+    assert!(validate(&request("OPTIONS", "https://api.example.com")).is_err());
+    assert!(validate(&request("GET", "ftp://example.com")).is_err());
+    assert!(validate(&request("GET", "https://user:pw@example.com")).is_err());
+    let mut both = request("POST", "https://api.example.com");
+    both.json = Some(json!({ "a": 1 }));
+    both.body = Some("x".into());
+    assert!(validate(&both).is_err());
+    let mut get_body = request("GET", "https://api.example.com");
+    get_body.body = Some("x".into());
+    assert!(validate(&get_body).is_err());
+    let mut large = request("POST", "https://api.example.com");
+    large.body = Some("x".repeat(MAX_REQUEST_BODY_BYTES + 1));
+    assert!(validate(&large).is_err());
+    for timeout in [0, 121] {
+        let mut slow = request("GET", "https://api.example.com");
+        slow.timeout_seconds = Some(timeout);
+        assert!(validate(&slow).is_err());
+    }
+}
+
+#[test]
+fn json_sets_its_content_type_unless_a_header_does() {
+    let mut call = request("POST", "https://api.example.com");
+    call.json = Some(json!({ "name": "x" }));
+    let validated = validate(&call).unwrap();
+    assert!(validated
+        .headers
+        .contains(&("Content-Type".into(), "application/json".into())));
+    call.headers = Some(BTreeMap::from([(
+        "content-type".into(),
+        "application/vnd.api+json".into(),
+    )]));
+    let validated = validate(&call).unwrap();
+    assert_eq!(validated.headers.len(), 1);
+    let mut text = request("POST", "https://api.example.com");
+    text.body = Some("plain".into());
+    assert!(validate(&text).unwrap().headers.is_empty());
+}
+
+#[test]
+fn drops_hop_by_hop_cookie_and_proxy_headers() {
+    let mut call = request("GET", "https://api.example.com");
+    call.headers = Some(BTreeMap::from([
+        ("Cookie".into(), "a=b".into()),
+        ("Proxy-Authorization".into(), "x".into()),
+        ("Connection".into(), "close".into()),
+        ("Accept".into(), "application/json".into()),
+    ]));
+    let validated = validate(&call).unwrap();
+    assert_eq!(
+        validated.headers,
+        vec![("Accept".into(), "application/json".into())]
+    );
+    call.headers = Some(BTreeMap::from([("X-A".into(), "a\r\nb".into())]));
+    assert!(validate(&call).is_err());
+}
+
+#[test]
+fn rejects_secret_references_in_raw_fields() {
+    let mut header = request("GET", "https://api.example.com");
+    header.headers = Some(BTreeMap::from([(
+        "Authorization".into(),
+        "tyco-secret:var.tok".into(),
+    )]));
+    assert!(validate(&header).is_err());
+    assert!(validate(&request(
+        "GET",
+        "https://api.example.com/?k=tyco-secret%3Avar.tok"
+    ))
+    .is_err());
+    let mut json_body = request("POST", "https://api.example.com");
+    json_body.json = Some(json!({ "nested": ["tyco-secret:var.tok"] }));
+    assert!(validate(&json_body).is_err());
+    let mut body = request("POST", "https://api.example.com");
+    body.body = Some("TYCO-SECRET:x".into());
+    assert!(validate(&body).is_err());
+}
+
+#[test]
+fn a_credential_needs_its_grant_its_value_and_no_conflicting_header() {
+    let config = config(8080);
+    let policy = policy(&config);
+    let mut call = request("GET", "http://127.0.0.1:8080/me");
+    call.credential = Some("TOKEN".into());
+    let validated = validate(&call).unwrap();
+    let grant = check(
+        &policy,
+        &config,
+        &validated,
+        AddressClass::Loopback,
+        &has_all,
+    )
+    .unwrap();
+    assert_eq!(grant.unwrap().header, "Authorization");
+    // no value on this device
+    assert!(matches!(
+        check(
+            &policy,
+            &config,
+            &validated,
+            AddressClass::Loopback,
+            &|_| false
+        ),
+        Err(AppError::VariableNotSet(_))
+    ));
+    // another origin has no grant
+    let mut other = call.clone();
+    other.url = "http://127.0.0.1:9090/me".into();
+    let other = validate(&other).unwrap();
+    assert!(check(&policy, &config, &other, AddressClass::Loopback, &has_all).is_err());
+    // a caller header the grant sets
+    call.headers = Some(BTreeMap::from([("authorization".into(), "x".into())]));
+    let conflicting = validate(&call).unwrap();
+    assert!(check(
+        &policy,
+        &config,
+        &conflicting,
+        AddressClass::Loopback,
+        &has_all
+    )
+    .is_err());
+}
+
+#[test]
+fn the_card_obscures_sensitive_values_and_names_the_credential() {
+    let config = config(8080);
+    let mut call = request("POST", "http://127.0.0.1:8080/items");
+    call.credential = Some("TOKEN".into());
+    call.headers = Some(BTreeMap::from([
+        ("X-Api-Key".into(), "raw".into()),
+        ("Accept".into(), "*/*".into()),
+    ]));
+    call.json = Some(json!({ "name": "n" }));
+    let validated = validate(&call).unwrap();
+    let grant = check(
+        &policy(&config),
+        &config,
+        &validated,
+        AddressClass::Loopback,
+        &has_all,
+    )
+    .unwrap();
+    let prepared = PreparedHttpCall {
+        context: command(),
+        request: validated,
+        class: AddressClass::Loopback,
+        addresses: vec![],
+        grant,
+        created: Instant::now(),
+    };
+    let info = prepared_info("h", &prepared);
+    assert!(!info.is_encrypted);
+    assert!(info
+        .headers
+        .contains(&("X-Api-Key".into(), "••••••".into())));
+    assert!(info.headers.contains(&("Accept".into(), "*/*".into())));
+    assert!(info
+        .headers
+        .contains(&("Authorization".into(), "Bearer {{TOKEN}}".into())));
+    assert_eq!(info.body_preview.as_deref(), Some("{\"name\":\"n\"}"));
+}
+
+#[tokio::test]
+async fn a_handle_is_single_use_and_bound_to_its_context() {
+    let config = config(8080);
+    let runs = HttpRuns::default();
+    let info = runs
+        .prepare(
+            command(),
+            &policy(&config),
+            &config,
+            &request("GET", "http://127.0.0.1:8080/"),
+            AddressClass::Loopback,
+            &has_all,
+        )
+        .await
+        .unwrap();
+    assert_eq!(info.address_class, AddressClass::Loopback);
+    let other = ToolCallContext::AiCommand {
+        command_id: "other".into(),
+    };
+    assert!(runs.take(&info.handle, &other).is_err());
+    // refused in another context, it is gone: no replay either
+    assert!(runs.take(&info.handle, &command()).is_err());
+
+    let info = runs
+        .prepare(
+            command(),
+            &policy(&config),
+            &config,
+            &request("GET", "http://127.0.0.1:8080/"),
+            AddressClass::Loopback,
+            &has_all,
+        )
+        .await
+        .unwrap();
+    assert!(runs.take(&info.handle, &command()).is_ok());
+    assert!(matches!(
+        runs.take(&info.handle, &command()),
+        Err(AppError::Stale(_))
+    ));
+}
+
+#[tokio::test]
+async fn an_approval_for_another_class_is_refused() {
+    let config = config(8080);
+    let error = HttpRuns::default()
+        .prepare(
+            command(),
+            &policy(&config),
+            &config,
+            &request("GET", "http://127.0.0.1:8080/"),
+            AddressClass::Public,
+            &has_all,
+        )
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(&error, AppError::Stale(message) if message.starts_with("addressClassChanged"))
+    );
+}
+
+#[tokio::test]
+async fn a_blocked_address_is_refused_before_any_connection() {
+    let config = config(8080);
+    let error = HttpRuns::default()
+        .prepare(
+            command(),
+            &policy(&config),
+            &config,
+            &request("GET", "http://169.254.169.254/latest/meta-data"),
+            AddressClass::Blocked,
+            &has_all,
+        )
+        .await
+        .unwrap_err();
+    assert!(matches!(error, AppError::PermissionDenied(_)));
+}
+
+#[test]
+fn a_revoked_grant_is_refused_at_execution() {
+    let config = config(8080);
+    let mut call = request("GET", "http://127.0.0.1:8080/");
+    call.credential = Some("TOKEN".into());
+    let validated = validate(&call).unwrap();
+    let grant = check(
+        &policy(&config),
+        &config,
+        &validated,
+        AddressClass::Loopback,
+        &has_all,
+    )
+    .unwrap();
+    let prepared = PreparedHttpCall {
+        context: command(),
+        request: validated,
+        class: AddressClass::Loopback,
+        addresses: vec![],
+        grant,
+        created: Instant::now(),
+    };
+    assert!(recheck(&prepared, &policy(&config), &config, &has_all).is_ok());
+    let mut revoked = config.clone();
+    revoked["tools"]["httpLocal"]["commands"]["cmd"]["credentials"] = json!([]);
+    assert!(recheck(&prepared, &policy(&revoked), &revoked, &has_all).is_err());
+    let mut prefix = config.clone();
+    prefix["tools"]["httpLocal"]["commands"]["cmd"]["credentials"][0]["prefix"] = json!("Token ");
+    assert!(recheck(&prepared, &policy(&prefix), &prefix, &has_all).is_err());
+}
+
+#[test]
+fn redacts_the_secret_also_at_a_size_boundary() {
+    let secret = Some("s3cr3t-value");
+    assert_eq!(
+        redact("token s3cr3t-value and s3cr3t-value", secret),
+        "token [REDACTED] and [REDACTED]"
+    );
+    assert_eq!(redact("short ab", Some("ab")), "short ab");
+    let mut cut = String::from("data s3cr3t-");
+    trim_secret_start(&mut cut, secret);
+    assert_eq!(cut, "data [REDACTED]");
+    let mut whole = String::from("no secret here");
+    trim_secret_start(&mut whole, secret);
+    assert_eq!(whole, "no secret here");
+}
+
+#[test]
+fn tells_text_bodies_and_redirects_that_keep_the_method() {
+    for kind in [
+        "text/html; charset=utf-8",
+        "application/json",
+        "application/problem+json",
+        "application/atom+xml",
+        "application/x-www-form-urlencoded",
+        "application/javascript",
+    ] {
+        assert!(is_text_type(kind), "{kind}");
+    }
+    assert!(!is_text_type("image/png"));
+    assert!(!is_text_type("application/octet-stream"));
+    assert!(keeps_method(301, "GET"));
+    assert!(keeps_method(303, "HEAD"));
+    assert!(keeps_method(307, "POST"));
+    assert!(keeps_method(308, "PUT"));
+    assert!(!keeps_method(302, "POST"));
+    assert!(!keeps_method(303, "POST"));
+    assert_eq!(cut_to_chars("héllo", 2), ("hé".to_string(), true));
+    assert_eq!(cut_to_chars("hi", 5), ("hi".to_string(), false));
+}
+
+/// A server on this computer answering each connection with the response
+/// `respond` gives for its request line; counts the connections.
+async fn serve(
+    respond: impl Fn(&str) -> Vec<u8> + Send + Sync + 'static,
+) -> (u16, Arc<AtomicUsize>, Arc<Mutex<Vec<String>>>) {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let count = Arc::new(AtomicUsize::new(0));
+    let requests = Arc::new(Mutex::new(Vec::new()));
+    let respond = Arc::new(respond);
+    let (counter, seen) = (count.clone(), requests.clone());
+    tokio::spawn(async move {
+        while let Ok((mut socket, _)) = listener.accept().await {
+            counter.fetch_add(1, Ordering::SeqCst);
+            let respond = respond.clone();
+            let seen = seen.clone();
+            tokio::spawn(async move {
+                let mut buffer = vec![0; 16 * 1024];
+                let read = socket.read(&mut buffer).await.unwrap_or(0);
+                let text = String::from_utf8_lossy(&buffer[..read]).to_string();
+                seen.locked().push(text.clone());
+                let line = text.lines().next().unwrap_or_default().to_string();
+                let _ = socket.write_all(&respond(&line)).await;
+                let _ = socket.shutdown().await;
+            });
+        }
+    });
+    (port, count, requests)
+}
+
+fn response(status: &str, headers: &[(&str, &str)], body: &[u8]) -> Vec<u8> {
+    let mut text = format!(
+        "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n",
+        body.len()
+    );
+    for (name, value) in headers {
+        text.push_str(&format!("{name}: {value}\r\n"));
+    }
+    text.push_str("\r\n");
+    let mut bytes = text.into_bytes();
+    bytes.extend_from_slice(body);
+    bytes
+}
+
+async fn prepare_local(
+    runs: &HttpRuns,
+    port: u16,
+    call: HttpToolRequest,
+) -> Result<PreparedHttpCall, AppError> {
+    let config = config(port);
+    let info = runs
+        .prepare(
+            command(),
+            &policy(&config),
+            &config,
+            &call,
+            AddressClass::Loopback,
+            &has_all,
+        )
+        .await?;
+    runs.take(&info.handle, &command())
+}
+
+#[tokio::test]
+async fn integration_http_sends_the_credential_and_redacts_it() {
+    let (port, count, requests) = serve(|_| {
+        response(
+            "200 OK",
+            &[
+                ("Content-Type", "application/json"),
+                ("Set-Cookie", "a=b"),
+                ("X-RateLimit-Remaining", "9"),
+            ],
+            br#"{"echo":"top-secret-1"}"#,
+        )
+    })
+    .await;
+    let runs = HttpRuns::default();
+    let mut call = request("GET", &format!("http://127.0.0.1:{port}/me"));
+    call.credential = Some("TOKEN".into());
+    let prepared = prepare_local(&runs, port, call).await.unwrap();
+    // preparing connects nowhere
+    assert_eq!(count.load(Ordering::SeqCst), 0);
+    let output = send(prepared, Some("top-secret-1".into()), 1000)
+        .await
+        .unwrap();
+    assert_eq!(count.load(Ordering::SeqCst), 1);
+    assert_eq!(output.status, 200);
+    assert_eq!(output.body.as_deref(), Some(r#"{"echo":"[REDACTED]"}"#));
+    assert!(output.is_sensitive);
+    assert!(!output.headers.contains_key("set-cookie"));
+    assert_eq!(
+        output
+            .headers
+            .get("x-ratelimit-remaining")
+            .map(String::as_str),
+        Some("9")
+    );
+    let sent = requests.locked()[0].to_ascii_lowercase();
+    assert!(sent.contains("authorization: bearer top-secret-1"));
+}
+
+#[tokio::test]
+async fn integration_http_follows_same_origin_redirects_only() {
+    let (port, count, _) = serve(move |line| {
+        if line.starts_with("GET /old") {
+            response("301 Moved", &[("Location", "/new")], b"")
+        } else if line.starts_with("GET /new") {
+            response("200 OK", &[("Content-Type", "text/plain")], b"moved here")
+        } else if line.starts_with("POST /post") {
+            response("302 Found", &[("Location", "/new")], b"")
+        } else {
+            response(
+                "302 Found",
+                &[("Location", "https://other.example.com/x?y=1")],
+                b"",
+            )
+        }
+    })
+    .await;
+    let runs = HttpRuns::default();
+    let base = format!("http://127.0.0.1:{port}");
+    let output = send(
+        prepare_local(&runs, port, request("GET", &format!("{base}/old")))
+            .await
+            .unwrap(),
+        None,
+        1000,
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        (output.status, output.body.as_deref()),
+        (200, Some("moved here"))
+    );
+    assert!(!output.is_truncated);
+
+    // a POST that a 302 would turn into a GET is returned as it is
+    let mut post = request("POST", &format!("{base}/post"));
+    post.body = Some("x".into());
+    let output = send(prepare_local(&runs, port, post).await.unwrap(), None, 1000)
+        .await
+        .unwrap();
+    assert_eq!(output.status, 302);
+    assert_eq!(output.headers.get("location"), Some(&format!("{base}/new")));
+
+    // another origin is returned, never followed
+    let before = count.load(Ordering::SeqCst);
+    let output = send(
+        prepare_local(&runs, port, request("GET", &format!("{base}/away")))
+            .await
+            .unwrap(),
+        None,
+        1000,
+    )
+    .await
+    .unwrap();
+    assert_eq!(output.status, 302);
+    assert_eq!(
+        output.headers.get("location").map(String::as_str),
+        Some("https://other.example.com/x?y=1")
+    );
+    assert_eq!(count.load(Ordering::SeqCst), before + 1);
+}
+
+#[tokio::test]
+async fn integration_http_caps_the_response_and_cuts_the_output() {
+    let body = vec![b'a'; MAX_RESPONSE_BYTES + 1024];
+    let (port, _, _) =
+        serve(move |_| response("200 OK", &[("Content-Type", "text/plain")], &body)).await;
+    let runs = HttpRuns::default();
+    let output = send(
+        prepare_local(
+            &runs,
+            port,
+            request("GET", &format!("http://127.0.0.1:{port}/")),
+        )
+        .await
+        .unwrap(),
+        None,
+        100,
+    )
+    .await
+    .unwrap();
+    assert_eq!(output.body_bytes, MAX_RESPONSE_BYTES as u64);
+    assert_eq!(output.body.as_deref().map(str::len), Some(100));
+    assert!(output.is_truncated);
+}
+
+#[tokio::test]
+async fn integration_http_reports_an_error_status_and_a_binary_body() {
+    let (port, _, _) = serve(|line| {
+        if line.contains("/missing") {
+            response(
+                "404 Not Found",
+                &[("Content-Type", "application/json")],
+                br#"{"error":"nope"}"#,
+            )
+        } else {
+            response(
+                "200 OK",
+                &[("Content-Type", "image/png")],
+                &[0x89, 0x50, 0x4e, 0x47],
+            )
+        }
+    })
+    .await;
+    let runs = HttpRuns::default();
+    let base = format!("http://127.0.0.1:{port}");
+    let missing = send(
+        prepare_local(&runs, port, request("GET", &format!("{base}/missing")))
+            .await
+            .unwrap(),
+        None,
+        1000,
+    )
+    .await
+    .unwrap();
+    assert_eq!(missing.status, 404);
+    assert_eq!(missing.body.as_deref(), Some(r#"{"error":"nope"}"#));
+    let image = send(
+        prepare_local(&runs, port, request("GET", &format!("{base}/img")))
+            .await
+            .unwrap(),
+        None,
+        1000,
+    )
+    .await
+    .unwrap();
+    assert!(image.is_binary);
+    assert_eq!(image.body, None);
+    assert_eq!(image.body_bytes, 4);
+}
+
+#[tokio::test]
+async fn integration_http_times_out_and_cancels() {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        let mut held = Vec::new();
+        while let Ok((socket, _)) = listener.accept().await {
+            held.push(socket);
+        }
+    });
+    let runs = Arc::new(HttpRuns::default());
+    let mut slow = request("GET", &format!("http://127.0.0.1:{port}/"));
+    slow.timeout_seconds = Some(1);
+    let prepared = prepare_local(&runs, port, slow).await.unwrap();
+    let started = Instant::now();
+    let error = send(prepared, None, 100).await.unwrap_err();
+    assert!(error.to_string().contains("timed out"));
+    assert!(started.elapsed() < Duration::from_secs(5));
+
+    let prepared = prepare_local(
+        &runs,
+        port,
+        request("GET", &format!("http://127.0.0.1:{port}/")),
+    )
+    .await
+    .unwrap();
+    let cancelling = runs.clone();
+    tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        cancelling.cancel("r1");
+    });
+    let error = runs
+        .run(Some("r1"), send(prepared, None, 100))
+        .await
+        .unwrap_err();
+    assert!(error.to_string().contains("cancelled"));
+}
+
+#[tokio::test]
+async fn integration_http_refuses_a_call_outside_the_rules_without_connecting() {
+    let (port, count, _) = serve(|_| response("200 OK", &[], b"")).await;
+    let config = config(port);
+    let mut call = request("DELETE", &format!("http://127.0.0.1:{port}/x"));
+    call.body = None;
+    let result = HttpRuns::default()
+        .prepare(
+            command(),
+            &policy(&config),
+            &config,
+            &call,
+            AddressClass::Loopback,
+            &has_all,
+        )
+        .await;
+    assert!(matches!(result, Err(AppError::PermissionDenied(_))));
+    assert_eq!(count.load(Ordering::SeqCst), 0);
+}

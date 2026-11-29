@@ -39,6 +39,7 @@ export type AiProfilePatch = Partial<
     | 'projectPermissions'
     | 'tools'
     | 'memoryMode'
+    | 'http'
   >
 >
 
@@ -238,6 +239,7 @@ export function createAiProfilesModel(deps: AiProfilesModelDependencies) {
         memoryMode,
         projectPermissions: source.projectPermissions,
         tools: source.tools,
+        ...(source.http ? { http: source.http } : {}),
       },
     })
   }

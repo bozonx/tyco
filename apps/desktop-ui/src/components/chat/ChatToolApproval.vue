@@ -36,7 +36,7 @@
     </div>
     <div class="tool-approval-actions">
       <Button
-        v-if="batchCount > 1"
+        v-if="canAnswerBatch"
         size="xs"
         variant="neutral"
         icon="mdi:check-all"
@@ -53,12 +53,13 @@
         {{ t('chat.toolAllow') }}
       </Button>
       <Button
+        v-if="request?.canAllowSession !== false"
         size="xs"
         variant="neutral"
         icon="mdi:check-circle-outline"
         @click="emit('decide', 'allow-session')"
       >
-        {{ t('chat.toolAllowSession') }}
+        {{ sessionText }}
       </Button>
       <Button
         v-if="request?.alwaysAllow?.length && !request.leakTarget"
@@ -78,7 +79,7 @@
         {{ t('chat.toolDeny') }}
       </Button>
       <Button
-        v-if="batchCount > 1"
+        v-if="canAnswerBatch"
         size="xs"
         variant="danger-ghost"
         @click="emit('decide', 'deny-batch')"
@@ -132,8 +133,33 @@ const sourceText = computed(() => {
   return label ? `${kind}: ${label}` : kind
 })
 
+/** A call answered on its own card is never answered with its step */
+const canAnswerBatch = computed(
+  () => props.batchCount > 1 && props.request?.canAllowBatch !== false
+)
+
+/** The HTTP origin a remembered decision covers, said on its action */
+const httpOrigin = computed(() => {
+  const preview = props.request?.preview
+  return preview?.kind === 'http-request' ? preview.request.origin : undefined
+})
+
+const sessionText = computed(() =>
+  httpOrigin.value
+    ? t('chat.toolAllowSessionHttp', { origin: httpOrigin.value })
+    : t('chat.toolAllowSession')
+)
+
 /** Raising deleting in a project, with writing where it asks, is said so */
 const alwaysText = computed(() => {
+  const rule = props.request?.alwaysAllow?.find(
+    (target) => target.kind === 'httpRule'
+  )
+  if (rule?.kind === 'httpRule')
+    return t('chat.toolAllowAlwaysHttp', {
+      methods: rule.methods.join(', '),
+      origin: rule.origin,
+    })
   const project = props.request?.alwaysAllow?.find(
     (target) => target.kind === 'project'
   )

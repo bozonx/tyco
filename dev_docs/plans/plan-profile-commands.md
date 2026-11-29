@@ -3,7 +3,7 @@
 Статус: не начат.  
 Обновлено: 2026-11-28  
 Связано: `dev_docs/architecture.md` («Terms: AI workspace and profile files»,
-«Operations, commands and tools», «Tool sources and permissions»), `dev_docs/chat-files.md`, `plan-http-request.md`
+«Operations, commands and tools», «Tool sources and permissions»), `dev_docs/chat-files.md`, «The http_request tool» в `architecture.md`
 (гранты учётных данных профиля и команды).
 
 ## 1. Идея

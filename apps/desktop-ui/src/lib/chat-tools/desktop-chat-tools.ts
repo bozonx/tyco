@@ -1,4 +1,5 @@
 import {
+  type AddressClass,
   type AiAttachedFile,
   type AiFileChangePreview,
   type AiFileRoot,
@@ -7,6 +8,10 @@ import {
   type AiWebToolOutput,
   type AiWebToolRequest,
   type CommandConfig,
+  type HttpPreparedInfo,
+  type HttpSettings,
+  type HttpToolOutput,
+  type HttpToolRequest,
   type ProfileMemoryChange,
   type ProfileMemoryMode,
   type ProfileMemorySearchResult,
@@ -14,6 +19,7 @@ import {
   type ProfileToolSettings,
   type ToolCallContext,
   type ToolCatalogSettings,
+  type UserConfig,
   sensitiveFileRules,
 } from '@tyco/shared'
 
@@ -33,6 +39,8 @@ import {
 } from './debug-chat-tools'
 import { readDocumentText } from './file-document-text'
 import { createFileToolProvider, type FileToolScope } from './file-tools'
+import { deviceHttpSettings, mergedHttpSettings } from './http-access'
+import { createHttpToolProvider } from './http-tools'
 import { createMemoryToolProvider } from './memory-tools'
 import {
   createPluginChatToolProvider,
@@ -123,6 +131,24 @@ export interface DesktopChatToolsInvoke {
     }
   ): Promise<AiWebToolOutput>
   (command: 'cancel_ai_web_tool', args: { runId: string }): Promise<boolean>
+  (
+    command: 'prepare_ai_http_request',
+    args: {
+      context: ToolCallContext
+      request: HttpToolRequest
+      assumedClass: AddressClass
+    }
+  ): Promise<HttpPreparedInfo>
+  (
+    command: 'run_ai_http_request',
+    args: {
+      context: ToolCallContext
+      handle: string
+      outputLimitCharacters: number
+      runId?: string
+    }
+  ): Promise<HttpToolOutput>
+  (command: 'cancel_ai_http_request', args: { runId: string }): Promise<boolean>
 }
 
 /** The IPC commands the chat tools call: none of them changes a setting */
@@ -133,6 +159,9 @@ export const CHAT_TOOL_COMMANDS = [
   'read_ai_file_bytes',
   'run_ai_web_tool',
   'cancel_ai_web_tool',
+  'prepare_ai_http_request',
+  'run_ai_http_request',
+  'cancel_ai_http_request',
   'read_ai_profile_memory',
   'peek_ai_profile_memory',
   'search_ai_profile_memory',
@@ -158,6 +187,71 @@ export function createDesktopWebToolProvider(
       deps.invoke('cancel_ai_web_tool', { runId }).catch((error: unknown) => {
         deps.warn(`Could not cancel the web tool call: ${String(error)}`)
       })
+    },
+  })
+}
+
+export interface DesktopHttpToolsDependencies {
+  invoke: DesktopChatToolsInvoke
+  warn: (message: string) => void
+  getUserConfig: () => UserConfig | undefined
+  /** The shared HTTP settings of a profile, from its `profile.json` */
+  getProfileHttp?: (profileId: string) => HttpSettings | undefined
+}
+
+/** The HTTP tool as the desktop runs it, for profile chats and AI commands */
+export function createDesktopHttpToolProvider(
+  deps: DesktopHttpToolsDependencies
+) {
+  return createHttpToolProvider({
+    prepare: (context, request, assumedClass) =>
+      deps.invoke('prepare_ai_http_request', {
+        context,
+        request,
+        assumedClass,
+      }),
+    run: (context, handle, outputLimitCharacters, runId) =>
+      deps.invoke('run_ai_http_request', {
+        context,
+        handle,
+        outputLimitCharacters,
+        runId,
+      }),
+    cancel: (runId) => {
+      deps
+        .invoke('cancel_ai_http_request', { runId })
+        .catch((error: unknown) => {
+          deps.warn(`Could not cancel the HTTP request: ${String(error)}`)
+        })
+    },
+    settingsOf: (context) => {
+      const config = deps.getUserConfig()
+      const scope = context.scope
+      if (scope.kind === 'profile')
+        return mergedHttpSettings(
+          deps.getProfileHttp?.(scope.profileId),
+          deviceHttpSettings(config?.tools, 'profiles', scope.profileId)
+        )
+      if (scope.kind === 'aiCommand') {
+        const command = config?.commands.find(
+          (item) => item.id === scope.commandId
+        )
+        const shared =
+          command?.operationId === 'core.aiTask'
+            ? (command.operationConfig as { http?: HttpSettings }).http
+            : undefined
+        return mergedHttpSettings(
+          shared,
+          deviceHttpSettings(config?.tools, 'commands', scope.commandId)
+        )
+      }
+      return undefined
+    },
+    secretVariableName: (variableId) => {
+      const variable = deps
+        .getUserConfig()
+        ?.variables.find((item) => item.id === variableId)
+      return variable?.isSecret ? variable.name : undefined
     },
   })
 }
@@ -200,6 +294,10 @@ export interface DesktopChatToolsDependencies {
   commandRunLimitSec?: () => number | undefined
   /** For `get_system_info`; the tool is not offered without it */
   systemContext?: Pick<SystemContext, 'details'>
+  /** The config, for the HTTP tool; the tool is not offered without it */
+  getUserConfig?: () => UserConfig | undefined
+  /** The shared HTTP settings of the chat's profile */
+  getProfileHttp?: () => HttpSettings | undefined
 }
 
 /**
@@ -279,6 +377,15 @@ export function createDesktopChatTools(deps: DesktopChatToolsDependencies) {
     warn: deps.warn,
   })
   const webToolProvider = createDesktopWebToolProvider(deps)
+  const getUserConfig = deps.getUserConfig
+  const httpToolProvider = getUserConfig
+    ? createDesktopHttpToolProvider({
+        invoke: deps.invoke,
+        warn: deps.warn,
+        getUserConfig,
+        getProfileHttp: () => deps.getProfileHttp?.(),
+      })
+    : undefined
   const systemToolProvider = deps.systemContext
     ? createSystemToolProvider(deps.systemContext)
     : undefined
@@ -303,6 +410,7 @@ export function createDesktopChatTools(deps: DesktopChatToolsDependencies) {
       fileToolProvider,
       memoryToolProvider,
       webToolProvider,
+      ...(httpToolProvider ? [httpToolProvider] : []),
       ...(systemToolProvider ? [systemToolProvider] : []),
       ...(commandToolProvider ? [commandToolProvider] : []),
       ...(pluginToolProvider ? [pluginToolProvider] : []),

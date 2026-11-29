@@ -45,6 +45,10 @@
         v-if="isAwaitingAnswer && preview?.kind === 'file-change'"
         :change="preview"
       />
+      <ChatToolHttpRequest
+        v-else-if="isAwaitingAnswer && preview?.kind === 'http-request'"
+        :request="preview.request"
+      />
       <template v-else>
         <div class="tool-call-label">{{ t('chat.toolArguments') }}</div>
         <pre>{{ argumentsText }}</pre>
@@ -84,6 +88,7 @@ import DisclosureHeader from '../common/DisclosureHeader.vue'
 import ChatMemoryChangeCard from './ChatMemoryChangeCard.vue'
 import ChatToolApproval from './ChatToolApproval.vue'
 import ChatToolChange from './ChatToolChange.vue'
+import ChatToolHttpRequest from './ChatToolHttpRequest.vue'
 import type { ChatMessagePart } from '@tyco/shared'
 
 /** How long the arguments are in the collapsed card */

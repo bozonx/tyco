@@ -181,6 +181,9 @@ fn validate_profile(profile: &AiProfile) -> Result<(), AppError> {
             "Maximum output tokens must be positive".into(),
         ));
     }
+    if let Some(http) = &profile.http {
+        crate::services::ai_tools::http_policy::validate_settings(http, false)?;
+    }
     Ok(())
 }
 

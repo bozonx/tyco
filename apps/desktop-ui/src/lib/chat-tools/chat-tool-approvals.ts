@@ -48,14 +48,19 @@ export function createChatToolApprovals() {
       const isSame = request.leakTarget
         ? other.leakTarget === request.leakTarget
         : !other.leakTarget && other.approvalKey === request.approvalKey
-      if (isSame) settleOne(other.approvalId, 'allow-once')
+      if (isSame && other.canAllowSession !== false)
+        settleOne(other.approvalId, 'allow-once')
     }
   }
 
   /** Answers every call of a batch that still waits */
   const settleBatch = (batchId: string, decision: 'allow-once' | 'deny') => {
     for (const entry of [...waiting.values()])
-      if (entry.request.batchId === batchId)
+      if (
+        entry.request.batchId === batchId &&
+        // a call answered on its own card is never allowed with the rest
+        (decision === 'deny' || entry.request.canAllowBatch !== false)
+      )
         settleOne(entry.request.approvalId, decision)
   }
 

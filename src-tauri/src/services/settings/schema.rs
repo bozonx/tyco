@@ -472,7 +472,8 @@ pub fn validate_user_config(config: &Value) -> Result<(), AppError> {
             )?;
         }
     }
-    validate_references(config)
+    validate_references(config)?;
+    crate::services::ai_tools::http_policy::validate_config(config)
 }
 
 /// Repairs untrusted disk input; IPC saves reject invalid input instead.

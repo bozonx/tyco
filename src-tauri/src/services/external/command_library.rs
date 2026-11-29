@@ -508,7 +508,10 @@ pub fn quiet_run_error(
                         pending.push(id.to_owned());
                     }
                 }
-                Some("core") if tool["sourceId"] == "web" || tool["sourceId"] == "system" => {}
+                Some("core")
+                    if tool["sourceId"] == "web"
+                        || tool["sourceId"] == "system"
+                        || tool["sourceId"] == "http" => {}
                 Some("core")
                     if tool["sourceId"] == "debug" && tool["toolName"] == "get_current_time" => {}
                 _ => return Some(ErrorCode::QuietRunUnsupported),

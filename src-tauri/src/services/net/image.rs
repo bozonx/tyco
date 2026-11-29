@@ -13,30 +13,7 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 
 fn is_public_address(address: IpAddr) -> bool {
-    match address {
-        IpAddr::V4(address) => {
-            let [a, b, c, _] = address.octets();
-            !(a == 0
-                || a == 10
-                || a == 127
-                || a >= 224
-                || (a == 100 && (64..=127).contains(&b))
-                || (a == 169 && b == 254)
-                || (a == 172 && (16..=31).contains(&b))
-                || (a == 192 && (b == 168 || (b == 0 && (c == 0 || c == 2))))
-                || (a == 198 && (b == 18 || b == 19 || (b == 51 && c == 100)))
-                || (a == 203 && b == 0 && c == 113))
-        }
-        IpAddr::V6(address) => {
-            if let Some(mapped) = address.to_ipv4_mapped() {
-                return is_public_address(IpAddr::V4(mapped));
-            }
-            let segments = address.segments();
-            (segments[0] & 0xe000) == 0x2000
-                && segments[0] != 0x2002
-                && !(segments[0] == 0x2001 && matches!(segments[1], 0 | 2 | 0xdb8))
-        }
-    }
+    super::address::classify(address) == super::address::AddressClass::Public
 }
 
 fn validate_request(request: &FetchRequest) -> Result<PreparedRequest, AppError> {
@@ -65,15 +42,12 @@ pub async fn prepare_image(
         .ok_or_else(|| AppError::InvalidInput("Image URL has no host".into()))?;
     let host = host.trim_start_matches('[').trim_end_matches(']');
     let port = prepared.url.port_or_known_default().unwrap_or(443);
-    let addresses = tokio::time::timeout(DNS_TIMEOUT, tokio::net::lookup_host((host, port)))
+    let addresses = super::address::resolve(host, port, DNS_TIMEOUT)
         .await
-        .map_err(|_| AppError::InvalidInput("Image host resolution timed out".into()))?
-        .map_err(|_| AppError::InvalidInput("Could not resolve image host".into()))?
-        .collect::<Vec<_>>();
-    if addresses.is_empty()
-        || addresses
-            .iter()
-            .any(|address| !is_public_address(address.ip()))
+        .map_err(|error| AppError::InvalidInput(format!("Image host: {error}")))?;
+    if addresses
+        .iter()
+        .any(|address| !is_public_address(address.ip()))
     {
         return Err(AppError::InvalidInput(
             "Image URLs must resolve to public addresses".into(),

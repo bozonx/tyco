@@ -1,6 +1,6 @@
 // Generated from src-tauri by scripts/generate-desktop-commands.mjs.
 // Do not edit: run pnpm generate:desktop.
-// Source hash: 5c948a6bb516deb6ec95dc6825ebf65f6f0e5a9e3e3c8cf2b2fb6ff7578a6ad9
+// Source hash: ac68c07a8622b976813070bc045329f67337f119f262eafce320e7ad8b289170
 import type { PluginManifest } from '@tyco/plugin-sdk'
 import type { ChatMessagePart } from '../desktop/chat'
 import type { UserConfig } from '../user-config'
@@ -42,6 +42,9 @@ export type ActivationMode =
   | 'config'
   | 'customAction'
   | 'commandRun'
+
+/** The class of a destination address. */
+export type AddressClass = 'public' | 'loopback' | 'private' | 'blocked'
 
 /** A file attached to the conversation, as the webview names it. */
 export type AiAttachedFile = {
@@ -257,6 +260,11 @@ export type AiProfile = {
   tools?: ProfileToolSettings
   /** Long-term memory mode; defaults to `auto`. */
   memoryMode: ProfileMemoryMode
+  /**
+   * What the `http_request` tool may reach; the local destinations are in
+   * `tools.httpLocal` of the device.
+   */
+  http?: HttpSettings
   createdAt: number
   updatedAt: number
   /**
@@ -887,6 +895,110 @@ export type HotkeyProviderInfo = {
  * system, or the user in the desktop settings with `tyco-ctl`.
  */
 export type HotkeyProviderKind = 'portal' | 'global-shortcut' | 'external'
+
+/**
+ * How freely the `http_request` tool reaches one kind of destination: not at
+ * all, after "allow once" for every call, or by the regular approvals (in an AI
+ * command: by its rules).
+ */
+export type HttpAccess = 'off' | 'askEach' | 'regular'
+
+/**
+ * The network access of `http_request`, by kind of destination; the defaults of
+ * the context when unset, see `ai_tools::http_policy`.
+ */
+export type HttpAccessSettings = {
+  internetHttps?: HttpAccess
+  internetHttp?: HttpAccess
+  /** Device-local: kept in `tools.httpLocal` of this device. */
+  localNetwork?: HttpAccess
+  /** Device-local: kept in `tools.httpLocal` of this device. */
+  loopback?: HttpAccess
+}
+
+/** A secret variable granted to an exact origin, sent in one header. */
+export type HttpCredentialGrant = {
+  /** The stable id of the variable; its value is the secret `var.<id>`. */
+  variableId: string
+  /** `scheme://host[:port]`. */
+  origin: string
+  header: string
+  /** Put before the value, e.g. `Bearer `. */
+  prefix?: string
+}
+
+/** What the approval card shows of a prepared request. */
+export type HttpPreparedInfo = {
+  /** The single-use handle `execute` takes. */
+  handle: string
+  method: string
+  url: string
+  origin: string
+  addressClass: AddressClass
+  isEncrypted: boolean
+  /**
+   * As sent, sensitive values obscured; the credential header shows the
+   * variable name instead of its value.
+   */
+  headers: Array<[string, string]>
+  bodyPreview?: string
+  bodyBytes: number
+  credential?: string
+}
+
+/**
+ * The methods `http_request` may use at an exact origin without asking: written
+ * by "always" in a profile chat, entered by hand for an AI command.
+ */
+export type HttpRule = {
+  /** `scheme://host[:port]`. */
+  origin: string
+  /** Upper case, `GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`. */
+  methods: Array<string>
+  /**
+   * The address class the rule was given for; a rule covers only its class.
+   * Unset in an AI command: its network access decides.
+   */
+  addressClass?: AddressClass
+}
+
+/** What `http_request` may reach in a profile or an AI command. */
+export type HttpSettings = {
+  access: HttpAccessSettings
+  rules: Array<HttpRule>
+  credentials: Array<HttpCredentialGrant>
+}
+
+/** The response as the model reads it. */
+export type HttpToolOutput = {
+  status: number
+  statusText: string
+  headers: { [key in string]: string }
+  /** The text, cut to the output limit; absent for a binary body. */
+  body?: string
+  isTruncated: boolean
+  /** The bytes read, at most the response cap. */
+  bodyBytes: number
+  contentType?: string
+  isBinary: boolean
+  /**
+   * The response came with a credential or from this computer or the local
+   * network: it may hold personal data.
+   */
+  isSensitive: boolean
+}
+
+/** A call as the model makes it. */
+export type HttpToolRequest = {
+  method: string
+  url: string
+  headers?: { [key in string]: string }
+  /** The name of a secret variable granted to the request's origin. */
+  credential?: string
+  json?: unknown
+  body?: string
+  timeoutSeconds?: number
+}
 
 /**
  * Part of the window, in logical pixels from its top left corner, that takes

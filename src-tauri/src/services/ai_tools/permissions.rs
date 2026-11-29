@@ -194,6 +194,9 @@ pub const TOOL_COMMANDS: &[&str] = &[
     "read_ai_file_bytes",
     "run_ai_web_tool",
     "cancel_ai_web_tool",
+    "prepare_ai_http_request",
+    "run_ai_http_request",
+    "cancel_ai_http_request",
     "read_ai_profile_memory",
     "peek_ai_profile_memory",
     "search_ai_profile_memory",
@@ -221,6 +224,7 @@ mod tests {
             project_permissions: HashMap::new(),
             tools,
             memory_mode: Default::default(),
+            http: None,
             created_at: 1,
             updated_at: 1,
             revision: None,
@@ -380,6 +384,7 @@ mod tests {
         for command in TOOL_COMMANDS {
             assert!(
                 command.starts_with("list_ai_")
+                    || command.starts_with("prepare_ai_")
                     || command.starts_with("run_ai_")
                     || command.starts_with("preview_ai_")
                     || command.starts_with("read_ai_")

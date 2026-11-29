@@ -39,6 +39,7 @@ const DEVICE_FIELD_NOTES: Record<
     'SettingsWorkspaceSection.vue',
     'attachedDeviceScopedHint',
   ],
+  'tools.httpLocal': ['HttpToolSettings.vue', 'httpLocalDeviceHint'],
   // the order of the profile tabs, changed by dragging them
   'aiVaults.profileTabOrder': null,
   'stt.microphoneId': [
