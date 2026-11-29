@@ -38,6 +38,8 @@
     <ChatProfileInfo
       v-if="profile && activeSection === 'info'"
       :profile="profile"
+      :is-generating="chatStore.isGenerating"
+      @start-project-chat="startProjectChat"
     />
     <template v-else>
       <InlineNotice
@@ -492,6 +494,12 @@ async function copyChatMarkdown(id: string) {
 async function startChat() {
   activeSection.value = 'chats'
   await chatStore.startNewChat()
+  emit('navigate')
+}
+
+async function startProjectChat(projectId: string) {
+  await chatStore.startProjectChat(projectId)
+  activeSection.value = 'chats'
   emit('navigate')
 }
 

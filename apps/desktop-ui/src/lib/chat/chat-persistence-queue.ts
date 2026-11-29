@@ -56,6 +56,7 @@ export function createChatPersistenceQueue(
       title: chatParams.title || '',
       lastMessageAt: deps.nowMs(),
       messages: [...chatMessages],
+      ...(chatParams.projectId ? { projectId: chatParams.projectId } : {}),
       ...(chatParams.toolPermissions
         ? { toolPermissions: chatParams.toolPermissions }
         : {}),

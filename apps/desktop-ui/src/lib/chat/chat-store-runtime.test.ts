@@ -123,6 +123,34 @@ describe('chat-store-runtime', () => {
     }
   })
 
+  it('records activity on starting and sending in a project chat and saves the link', async () => {
+    const deps = runtimeDependencies('space:writer')
+    const invoke = vi.fn(async (command: string) =>
+      command === 'list_ai_file_roots' ? [] : undefined
+    )
+    deps.invoke = invoke as unknown as typeof invokeDesktop
+    const runtime = createChatStoreRuntime(deps)
+    try {
+      await runtime.startProjectChat('space:notes')
+      expect(runtime.currentChatParams.value.projectId).toBe('notes')
+      expect(invoke).toHaveBeenCalledWith('touch_ai_project', {
+        id: 'space:notes',
+      })
+      invoke.mockClear()
+      expect(await runtime.sendMessage('Question')).toBe('reply')
+      expect(invoke).toHaveBeenCalledWith('touch_ai_project', {
+        id: 'space:notes',
+      })
+      expect(deps.history.saveChat).toHaveBeenCalledWith(
+        expect.objectContaining({ projectId: 'notes' })
+      )
+      await runtime.startNewChat()
+      expect(runtime.currentChatParams.value.projectId).toBeUndefined()
+    } finally {
+      runtime.dispose()
+    }
+  })
+
   it('wires profile image loading through the injected transport', async () => {
     const deps = runtimeDependencies('writer')
     const invoke = vi.fn(async () => [1, 2, 255])

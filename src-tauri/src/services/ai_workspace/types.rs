@@ -363,6 +363,10 @@ pub struct AiProject {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub is_inside_synced_folder: Option<bool>,
+    /// Last use on this device, in Unix milliseconds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub last_used_at: Option<u64>,
 }
 
 /// The root instruction of a profile with its revision, empty for no file.

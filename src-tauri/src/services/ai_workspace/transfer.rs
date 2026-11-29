@@ -230,6 +230,7 @@ mod tests {
             updated_at: 1,
             revision: None,
             is_inside_synced_folder: None,
+            last_used_at: None,
         }
     }
 

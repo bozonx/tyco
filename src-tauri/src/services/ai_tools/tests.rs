@@ -897,6 +897,7 @@ fn project(id: &str, created_at: u64) -> AiProject {
         updated_at: created_at,
         revision: None,
         is_inside_synced_folder: None,
+        last_used_at: None,
     }
 }
 

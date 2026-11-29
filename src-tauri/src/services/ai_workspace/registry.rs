@@ -514,6 +514,7 @@ pub fn list_all_projects(app: &AppHandle) -> Result<Vec<super::AiProject>, AppEr
     let _access = state.read_workspace();
     let device = app.state::<crate::services::storage::device::DeviceStore>();
     let mut projects = Vec::new();
+    let activity = super::activity::snapshot(app);
     let workspaces = connected_workspaces(app);
     let mut synced_roots: Vec<PathBuf> = workspaces
         .iter()
@@ -538,7 +539,13 @@ pub fn list_all_projects(app: &AppHandle) -> Result<Vec<super::AiProject>, AppEr
             Ok(listed) => projects.extend(
                 listed
                     .into_iter()
-                    .map(|project| mark_synced(project, &synced_roots))
+                    .map(|mut project| {
+                        project.last_used_at = activity
+                            .get(&workspace.id)
+                            .and_then(|projects| projects.get(&project.id))
+                            .copied();
+                        mark_synced(project, &synced_roots)
+                    })
                     .map(|project| project_to_ref(&workspace_id, project)),
             ),
             Err(error) => log::warn!("Could not read the AI workspace {workspace_id}: {error}"),
@@ -595,6 +602,7 @@ mod tests {
             updated_at: 1,
             revision: None,
             is_inside_synced_folder: None,
+            last_used_at: None,
         };
         let roots = [PathBuf::from("/data"), PathBuf::from("/work/workspace")];
         assert!(mark_synced(project("/data/code"), &roots)

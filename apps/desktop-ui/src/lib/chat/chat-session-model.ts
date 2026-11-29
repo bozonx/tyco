@@ -72,7 +72,13 @@ export function createChatSessionModel(
     const title = deps.branchTitle?.(originalTitle) ?? originalTitle
     const id = deps.createId()
 
-    const params = { id, title, attachments: [] }
+    const projectId = currentChatParams.value.projectId
+    const params = {
+      id,
+      title,
+      attachments: [],
+      ...(projectId ? { projectId } : {}),
+    }
     if (
       !(await persist(slice, params)) ||
       !isCurrent(request) ||
@@ -186,6 +192,7 @@ export function createChatSessionModel(
       id: chat.id,
       title: chat.title,
       attachments: [],
+      ...(chat.projectId ? { projectId: chat.projectId } : {}),
       ...(chat.toolPermissions
         ? { toolPermissions: chat.toolPermissions }
         : {}),

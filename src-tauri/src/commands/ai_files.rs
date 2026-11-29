@@ -25,7 +25,7 @@ fn with_conversation_files<T>(
     window: &WebviewWindow,
     context: ToolCallContext,
     attached: Vec<AiAttachedFile>,
-    operation: impl FnOnce(&ConversationFiles<'_>) -> Result<T, AppError>,
+    operation: impl FnOnce(&ConversationFiles<'_>, Option<&str>) -> Result<T, AppError>,
 ) -> Result<T, AppError> {
     if window.label() == crate::services::runtime::QUIET_WINDOW_LABEL
         && !matches!(context, ToolCallContext::ProfileCommand { .. })
@@ -69,7 +69,10 @@ fn with_conversation_files<T>(
         )?
     };
     match profile_id {
-        None => operation(&ConversationFiles::general(attachments).with_config(config)),
+        None => operation(
+            &ConversationFiles::general(attachments).with_config(config),
+            None,
+        ),
         // a profile reaches the projects and files of its own workspace only
         Some(profile_id) => {
             let (workspace_id, profile_id) = ai_workspace::split_ref(&profile_id);
@@ -82,13 +85,13 @@ fn with_conversation_files<T>(
                     ConversationFiles::load(dir, paths, profile_id, attachments).map(|files| {
                         let files = files.with_config(config);
                         if is_profile_command {
-                            files.for_profile_command()
+                            (files.for_profile_command(), paths.workspace_id.to_owned())
                         } else {
-                            files
+                            (files, paths.workspace_id.to_owned())
                         }
                     })
                 },
-                |files| operation(&files),
+                |(files, workspace_id)| operation(&files, Some(&workspace_id)),
             )
         }
     }
@@ -103,7 +106,7 @@ pub async fn list_ai_file_roots(
     attachments: Vec<AiAttachedFile>,
 ) -> Result<Vec<AiFileRoot>, AppError> {
     run_blocking(move || {
-        with_conversation_files(&app, &window, context, attachments, |files| {
+        with_conversation_files(&app, &window, context, attachments, |files, _| {
             Ok(files.roots().to_vec())
         })
     })
@@ -120,9 +123,19 @@ pub async fn run_ai_file_tool(
     preview: Option<AiFileChangePreview>,
 ) -> Result<AiFileToolOutput, AppError> {
     run_blocking(move || {
-        with_conversation_files(&app, &window, context, attachments, |files| {
-            files.run_reviewed(request, preview)
-        })
+        with_conversation_files(
+            &app,
+            &window,
+            context,
+            attachments,
+            |files, workspace_id| {
+                let output = files.run_reviewed(request, preview)?;
+                if let Some(workspace_id) = workspace_id {
+                    output.record_project_activity(&app, workspace_id);
+                }
+                Ok(output)
+            },
+        )
     })
     .await?
 }
@@ -137,7 +150,7 @@ pub async fn preview_ai_file_change(
     request: AiFileToolRequest,
 ) -> Result<AiFileChangePreview, AppError> {
     run_blocking(move || {
-        with_conversation_files(&app, &window, context, attachments, |files| {
+        with_conversation_files(&app, &window, context, attachments, |files, _| {
             files.preview(request)
         })
     })
@@ -154,7 +167,7 @@ pub async fn read_ai_file_bytes(
     path: String,
 ) -> Result<tauri::ipc::Response, AppError> {
     run_blocking(move || {
-        with_conversation_files(&app, &window, context, attachments, |files| {
+        with_conversation_files(&app, &window, context, attachments, |files, _| {
             files.read_bytes(&path).map(tauri::ipc::Response::new)
         })
     })

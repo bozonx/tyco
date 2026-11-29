@@ -42,6 +42,7 @@ const DEVICE_FIELD_NOTES: Record<
   'tools.httpLocal': ['HttpToolSettings.vue', 'httpLocalDeviceHint'],
   // the order of the profile tabs, changed by dragging them
   'aiVaults.profileTabOrder': null,
+  'aiVaults.projectSortOrder': null,
   'stt.microphoneId': [
     'SettingsVoiceTab.vue',
     ':error="micTestError"\n        device-scoped',

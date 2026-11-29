@@ -217,6 +217,7 @@ describe('SettingsAiProfilesTab.vue', () => {
     const items = wrapper.findAllComponents({ name: 'SettingsEntityItem' })
     expect(items[0]!.props('description')).toBe('Main repo')
     expect(items[1]!.props('description')).toBe('')
+    expect(items[1]!.props('metadata')).toBe('settings.projectActivityOnDevice')
   })
 
   it('creates and opens a new profile through the modal', async () => {
@@ -421,6 +422,37 @@ describe('SettingsAiProfilesTab.vue', () => {
       .findComponent({ name: 'DropdownMenu' })
       .props('items') as Array<{ label: string; action: () => Promise<void> }>
 
+  it('sorts projects by activity, highlights zero profiles, and saves alphabetical order', async () => {
+    store.projects.push(
+      { id: 'alpha', name: 'Alpha', lastUsedAt: 1000, isExternal: false },
+      { id: 'beta', name: 'Beta', lastUsedAt: 2000, isExternal: false }
+    )
+    store.profiles.push(
+      profile({
+        projectPermissions: {
+          beta: { read: 'deny', write: 'deny', delete: 'deny' },
+        },
+      })
+    )
+    const wrapper = mountTab()
+    const rows = () =>
+      wrapper
+        .findAllComponents({ name: 'SettingsEntityItem' })
+        .filter((item) => ['Alpha', 'Beta'].includes(item.props('title')))
+    expect(rows().map((item) => item.props('title'))).toEqual(['Beta', 'Alpha'])
+    expect(rows()[0]!.findComponent({ name: 'Badge' }).props('tone')).toBe(
+      'warning'
+    )
+    expect(rows()[1]!.findComponent({ name: 'Badge' }).props('tone')).toBe(
+      'neutral'
+    )
+    await wrapper
+      .get('input[aria-label="settings.projectSortName"]')
+      .setValue(true)
+    expect(context.draft.value.aiVaults.projectSortOrder).toBe('name')
+    expect(rows().map((item) => item.props('title'))).toEqual(['Alpha', 'Beta'])
+  })
+
   it('marks external projects and opens the folder of a project', async () => {
     store.projects.push(
       { id: 'notes', name: 'Notes', isExternal: false },
@@ -429,6 +461,8 @@ describe('SettingsAiProfilesTab.vue', () => {
     const wrapper = mountTab()
     const badges = wrapper.findAllComponents({ name: 'Badge' })
     expect(badges.map((badge) => badge.text())).toEqual([
+      'settings.projectProfileCount',
+      'settings.projectProfileCount',
       'settings.projectBadgeExternal',
     ])
     expect(projectMenu(wrapper, 'Site').map((item) => item.label)).toEqual([

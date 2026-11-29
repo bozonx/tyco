@@ -1116,6 +1116,11 @@
           "default": [],
           "x-scope": "device"
         },
+        "projectSortOrder": {
+          "type": "string",
+          "enum": ["activity", "name"],
+          "x-scope": "device"
+        },
         "profileTabOrder": {
           "type": "array",
           "items": { "type": "string" },

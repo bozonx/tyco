@@ -310,6 +310,7 @@ pub fn run() {
             commands::ai_workspace::convert_ai_project,
             commands::ai_workspace::inspect_ai_project_transfer,
             commands::ai_workspace::open_ai_project_location,
+            commands::ai_workspace::touch_ai_project,
             commands::ai_workspace::search_ai_profile_memory,
             commands::ai_workspace::undo_ai_profile_memory,
             commands::ai_workspace::write_ai_profile_soul,

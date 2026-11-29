@@ -6,7 +6,7 @@ import { createWithFreshId } from './workspace-id'
 
 export interface AiProjectsModelDependencies {
   listProjects: () => Promise<AiProject[]>
-  createProject: (project: AiProject) => Promise<string>
+  createProject: (project: AiProject, profileId?: string) => Promise<string>
   /**
    * Stores the project over the file of `expectedRevision`, failing with
    * `staleRevision` when it changed meanwhile; returns the new revision
@@ -30,13 +30,17 @@ export interface AiProjectsModelDependencies {
   randomSuffix?: () => string
 }
 
-export interface CreateProjectData {
+export interface ProjectForm {
   name: string
-  /** The workspace the project goes to; the main one when unset */
-  workspaceId?: string
   description?: string
   isExternal: boolean
   targetPath?: string
+}
+
+export interface CreateProjectData extends ProjectForm {
+  profileId?: string
+  /** The workspace the project goes to; the main one when unset */
+  workspaceId?: string
 }
 
 export interface ConvertProjectOptions {
@@ -113,7 +117,9 @@ export function createAiProjectsModel(deps: AiProjectsModelDependencies) {
         }
         let revision = ''
         await persistChange(async () => {
-          revision = await deps.createProject(newProject)
+          revision = data.profileId
+            ? await deps.createProject(newProject, data.profileId)
+            : await deps.createProject(newProject)
         })
         return { ...newProject, revision }
       },

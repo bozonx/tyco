@@ -18,6 +18,9 @@
     />
     <div ref="scroller" class="chat-messages" @scroll="handleScroll">
       <div class="chat-column">
+        <Badge v-if="projectName" class="self-start">
+          {{ projectName }}
+        </Badge>
         <StateMessage
           v-if="chatStore.messages.length === 0"
           class="chat-empty"
@@ -155,12 +158,15 @@ import { useEditorNavigation } from '../../composables/use-editor-navigation'
 import { useI18n } from '../../composables/use-i18n'
 import { useInlineVoiceStep } from '../../composables/use-inline-voice-step'
 import useToast from '../../composables/use-toast'
+import { joinRef, workspaceOfRef } from '../../lib/ai-profiles/profile-ref'
 import { formatChatToMarkdown } from '../../lib/chat/chat-export'
 import { appNavigation } from '../../navigation'
+import { useAiProfilesStore } from '../../stores/ai-profiles'
 import { useInvocationsStore } from '../../stores/invocations'
 import { useMenuModalsStore } from '../../stores/menu-modals'
 import { useSecretsStore } from '../../stores/secrets'
 import AppIcon from '../common/AppIcon.vue'
+import Badge from '../common/Badge.vue'
 import Button from '../common/Button.vue'
 import ContentSearchBar from '../common/ContentSearchBar.vue'
 import IconButton from '../common/IconButton.vue'
@@ -173,6 +179,14 @@ import ChatResponseAnnouncer from './ChatResponseAnnouncer.vue'
 import type { ChatMessage } from '@tyco/shared'
 
 const { chat: chatStore, input: chatInputStore } = useChatScope()
+const aiProfilesStore = useAiProfilesStore()
+const projectName = computed(() => {
+  const { projectId } = chatStore.currentChatParams
+  if (!chatStore.profileId || !projectId) return undefined
+  return aiProfilesStore.getProject(
+    joinRef(workspaceOfRef(chatStore.profileId), projectId)
+  )?.name
+})
 const secretsStore = useSecretsStore()
 const menuModalsStore = useMenuModalsStore()
 const { toastKey } = useToast()

@@ -561,6 +561,7 @@ fn project_file_content(project: &AiProject) -> Result<String, AppError> {
         target_path: None,
         revision: None,
         is_inside_synced_folder: None,
+        last_used_at: None,
         ..project.clone()
     };
     Ok(serde_json::to_string_pretty(&shared)?)
@@ -672,6 +673,59 @@ pub fn create_project(
     Ok(crate::services::storage::watcher::content_hash(
         content.as_bytes(),
     ))
+}
+
+/// Creates a project and sets the originating profile's access under the workspace lock.
+pub fn create_project_for_profile(
+    root: &Path,
+    paths: &ProjectPaths,
+    project: AiProject,
+    profile_ref: Option<&str>,
+) -> Result<String, AppError> {
+    let (workspace_ref, _) = super::split_ref(&project.id);
+    let profile = profile_ref
+        .map(|reference| {
+            let (profile_workspace, profile_id) = super::split_ref(reference);
+            if profile_workspace != workspace_ref {
+                return Err(AppError::invalid_input(
+                    "Profile and project must share a workspace",
+                ));
+            }
+            get_profile(root, profile_id)
+        })
+        .transpose()?;
+    let project = super::project_from_ref(project);
+    let project_id = project.id.clone();
+    let is_external = project.is_external;
+    let revision = create_project(root, paths, project)?;
+    if let Some(mut profile) = profile {
+        use super::{ProjectAccessMode, ProjectPermission};
+        profile.project_permissions.insert(
+            project_id.clone(),
+            ProjectPermission {
+                read: ProjectAccessMode::Allow,
+                write: ProjectAccessMode::Allow,
+                delete: ProjectAccessMode::Ask,
+            },
+        );
+        let expected = profile.revision.take();
+        if let Err(error) = save_profile(root, profile, expected.as_deref()) {
+            let cleanup = (|| -> Result<(), AppError> {
+                let dir = project_dir(root, &project_id)?;
+                fs::remove_file(dir.join(PROJECT_FILE))?;
+                fs::remove_dir(dir)?;
+                if is_external {
+                    paths.set(&project_id, None)?;
+                }
+                Ok(())
+            })();
+            if let Err(cleanup) = cleanup {
+                log::warn!("Could not roll back project creation: {cleanup}");
+            }
+            return Err(error);
+        }
+    }
+    Ok(revision)
 }
 
 /// Updates the project. The folder given for an external project becomes

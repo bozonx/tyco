@@ -214,8 +214,8 @@ export function createChatController(deps: ChatControllerDependencies) {
       await focusAfterRender()
     },
     /** A new empty chat started from the chat itself */
-    async startNewChat() {
-      await startChat({})
+    async startNewChat(projectId?: string) {
+      await startChat(projectId ? { projectId } : {})
       markEditorSelectionStale()
     },
     async openChat(id: string, options?: { silent?: boolean }) {

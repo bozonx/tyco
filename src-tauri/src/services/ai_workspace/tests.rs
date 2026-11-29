@@ -59,7 +59,31 @@ fn project(id: &str, created_at: u64) -> AiProject {
         updated_at: created_at,
         revision: None,
         is_inside_synced_folder: None,
+        last_used_at: None,
     }
+}
+
+#[test]
+fn creating_a_project_from_a_profile_grants_write_and_asks_before_delete() {
+    let workspace = TestDir::new("project_from_profile");
+    let root = workspace.as_ref();
+    create_profile(root, profile("author", 1), "").unwrap();
+    create_profile(root, profile("other", 1), "").unwrap();
+
+    let mut new_project = project("notes", 2);
+    new_project.last_used_at = Some(3);
+    create_project_for_profile(root, &paths(), new_project, Some("author")).unwrap();
+
+    let author = get_profile(root, "author").unwrap();
+    let access = &author.project_permissions["notes"];
+    assert_eq!(access.read, ProjectAccessMode::Allow);
+    assert_eq!(access.write, ProjectAccessMode::Allow);
+    assert_eq!(access.delete, ProjectAccessMode::Ask);
+    assert!(get_profile(root, "other")
+        .unwrap()
+        .project_permissions
+        .is_empty());
+    assert_eq!(list_projects(root, &paths()).unwrap()[0].last_used_at, None);
 }
 
 #[cfg(unix)]

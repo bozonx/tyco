@@ -128,6 +128,7 @@ fn main() {
             "mark_activation_metric",
             "open_action_log",
             "open_ai_project_location",
+            "touch_ai_project",
             "open_ai_workspace_location",
             "open_in_browser",
             "open_in_browser_and_hide",

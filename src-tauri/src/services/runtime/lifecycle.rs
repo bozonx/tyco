@@ -236,5 +236,6 @@ pub fn shutdown(app: &AppHandle) {
     }
     // nothing of the memory-only histories outlives the run, also no file
     crate::services::storage::clear_session_files(app);
+    crate::services::ai_workspace::activity::flush();
     log::info!("Application service shutdown finished");
 }

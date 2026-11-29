@@ -11,6 +11,7 @@ fn chat_item(id: &str) -> Chat {
         messages: Vec::new(),
         is_quick_request: None,
         tool_permissions: None,
+        project_id: None,
     }
 }
 

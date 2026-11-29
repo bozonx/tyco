@@ -146,6 +146,10 @@ pub struct Chat {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub tool_permissions: Option<ChatToolPermissions>,
+    /// The project ID within this profile's workspace.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub project_id: Option<String>,
 }
 
 /// The tool permissions a chat keeps for itself.

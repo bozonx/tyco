@@ -1,6 +1,6 @@
 // Generated from src-tauri by scripts/generate-desktop-commands.mjs.
 // Do not edit: run pnpm generate:desktop.
-// Source hash: 22e804d5536dd1f4e3c43f54a51f318e6f7391f75938e808d3b041fecb6ff195
+// Source hash: bcfcd32cc230023b539567af0bcdf4f90ad7abc220b5152a17277fe10c1cd39f
 import type { PluginManifest } from '@tyco/plugin-sdk'
 import type { ChatMessagePart } from '../desktop/chat'
 import type { UserConfig } from '../user-config'
@@ -292,6 +292,8 @@ export type AiProject = {
    * workspace and is synced with it; never stored in the file.
    */
   isInsideSyncedFolder?: boolean
+  /** Last use on this device, in Unix milliseconds. */
+  lastUsedAt?: number
 }
 
 export type AiWebToolOutput =
@@ -373,6 +375,8 @@ export type Chat = {
   isQuickRequest?: boolean
   /** What the user allowed "in this chat"; given back when it is reopened. */
   toolPermissions?: ChatToolPermissions
+  /** The project ID within this profile's workspace. */
+  projectId?: string
 }
 
 /** A text the user attached to a chat message. */

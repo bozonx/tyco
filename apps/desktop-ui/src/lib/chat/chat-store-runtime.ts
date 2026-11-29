@@ -13,6 +13,7 @@ import {
 import { computed, unref, watch, type Ref } from 'vue'
 
 import { LlmInstructionKind } from '../../types'
+import { joinRef, splitRef, workspaceOfRef } from '../ai-profiles/profile-ref'
 import { changedChatFiles } from './chat-storage-changes'
 import { createDesktopChatTools } from '../chat-tools/desktop-chat-tools'
 import type { PluginChatToolsDependencies } from '../chat-tools/plugin-chat-tools'
@@ -142,6 +143,13 @@ const CHAT_SAVE_RETRY_DELAYS_MS = [1000, 5000] as const
  */
 export function createChatStoreRuntime(deps: ChatStoreRuntimeDependencies) {
   const { profileId, history, translate, toastKey, toastText, warn } = deps
+  const recordProjectActivity = (projectId: string | undefined) => {
+    if (!profileId || !projectId) return
+    const id = joinRef(workspaceOfRef(profileId), projectId)
+    void deps.invoke('touch_ai_project', { id }).catch((error) => {
+      warn(`Could not record project activity: ${String(error)}`)
+    })
+  }
   const {
     storeChatImage,
     storeChatFile,
@@ -401,12 +409,14 @@ export function createChatStoreRuntime(deps: ChatStoreRuntimeDependencies) {
       _instructions,
       { toolOutputBudgetCharacters, ...options }
     ) => {
+      const projectId = model.currentChatParams.value.projectId
       const turnOptions = await scope.turnOptions(
         options.modelId,
         toolOutputBudgetCharacters
       )
       // the first turn of the window waits for the system to be known
       await deps.systemContext?.load()
+      recordProjectActivity(projectId)
       return deps.llmActions.sendChatMessage(
         message,
         prevMessages,
@@ -636,6 +646,14 @@ export function createChatStoreRuntime(deps: ChatStoreRuntimeDependencies) {
   return {
     ...model,
     ...controller,
+    async startProjectChat(projectRef: string) {
+      if (disposed || !profileId || model.isGenerating.value) return
+      const { workspaceId, id } = splitRef(projectRef)
+      if (workspaceOfRef(profileId) !== workspaceId) return
+      await controller.startNewChat(id)
+      if (!disposed && model.currentChatParams.value.projectId === id)
+        recordProjectActivity(id)
+    },
     /** The chat reopened in a profile is its last one, or a new one */
     async openLastOrNewChat() {
       if (disposed) return

@@ -97,6 +97,12 @@
         </template>
 
         <div class="settings-section-content">
+          <SegmentedControl
+            v-model="projectSortOrder"
+            :label="t('settings.projectSortOrder')"
+            :options="projectSortOptions"
+            size="sm"
+          />
           <InlineNotice
             v-if="projectsWithoutFolder.length > 1"
             density="compact"
@@ -120,9 +126,23 @@
                   :key="project.id"
                   :title="project.name"
                   :description="describeProject(project)"
+                  :metadata="describeProjectActivity(project)"
                   openable
                   @open="navigate(projectTab(project.id))"
                 >
+                  <Badge
+                    :tone="
+                      projectProfileCounts.get(project.id)
+                        ? 'neutral'
+                        : 'warning'
+                    "
+                  >
+                    {{
+                      t('settings.projectProfileCount', {
+                        count: projectProfileCounts.get(project.id) ?? 0,
+                      })
+                    }}
+                  </Badge>
                   <Badge v-if="project.isExternal" tone="accent">
                     {{ t('settings.projectBadgeExternal') }}
                   </Badge>
@@ -168,37 +188,11 @@
       @close="showCreateProfileModal = false"
     />
 
-    <SettingsCreateEntityModal
-      :open="showCreateProjectModal"
-      :title="t('settings.newProject')"
-      :label="t('settings.projectName')"
-      :confirm-text="t('settings.createProject')"
-      :is-submitting="isCreatingProject"
-      :can-submit="!newProjectIsExternal || Boolean(newProjectPath)"
-      @submit="handleCreateProject"
-      @close="showCreateProjectModal = false"
-    >
-      <FieldRow
-        vertical
-        :separator="false"
-        :label="t('settings.projectType')"
-        :info="t('settings.projectTypeHint')"
-      >
-        <SegmentedControl
-          size="sm"
-          :label="t('settings.projectType')"
-          :model-value="newProjectIsExternal ? 'external' : 'internal'"
-          :options="projectTypeOptions"
-          @update:model-value="newProjectIsExternal = $event === 'external'"
-        />
-      </FieldRow>
-      <SettingsProjectFolderField
-        v-if="newProjectIsExternal"
-        :path="newProjectPath"
-        :disabled="isCreatingProject"
-        @pick="pickNewProjectFolder"
-      />
-    </SettingsCreateEntityModal>
+    <SettingsCreateProjectModal
+      v-model:open="showCreateProjectModal"
+      :create="createProject"
+      @created="navigate(projectTab($event.id))"
+    />
 
     <SettingsMoveToWorkspaceModal
       :kind="entityToMove?.kind ?? 'profile'"
@@ -274,13 +268,17 @@ const lastWorkspaceId = moduleRef(readStoredSettingsWorkspace(browserStorage()))
 </script>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
 import { useBusyAction } from '../../composables/use-busy-action'
 import { useI18n } from '../../composables/use-i18n'
 import { useSettingsContext } from '../../composables/use-settings-context'
 import useToast from '../../composables/use-toast'
-import { moveTargets } from '../../lib/ai-profiles/entity-move'
+import type { ProjectForm } from '../../lib/ai-profiles/ai-projects-model'
+import {
+  moveTargets,
+  profilesLosingProject,
+} from '../../lib/ai-profiles/entity-move'
 import { splitRef, workspaceOfRef } from '../../lib/ai-profiles/profile-ref'
 import { isProjectEmpty } from '../../lib/ai-profiles/project-files'
 import { workspaceLabel } from '../../lib/ai-profiles/workspace-groups'
@@ -291,21 +289,20 @@ import Badge from '../common/Badge.vue'
 import Button from '../common/Button.vue'
 import ConfirmModal from '../common/ConfirmModal.vue'
 import DropdownMenu, { type DropdownMenuItem } from '../common/DropdownMenu.vue'
-import FieldRow from '../common/FieldRow.vue'
 import InlineNotice from '../common/InlineNotice.vue'
 import SegmentedControl from '../common/SegmentedControl.vue'
 import StateMessage from '../common/StateMessage.vue'
 import SettingsCreateEntityModal from './SettingsCreateEntityModal.vue'
+import SettingsCreateProjectModal from './SettingsCreateProjectModal.vue'
 import SettingsEntityItem from './SettingsEntityItem.vue'
 import SettingsMoveToWorkspaceModal from './SettingsMoveToWorkspaceModal.vue'
-import SettingsProjectFolderField from './SettingsProjectFolderField.vue'
 import SettingsSection from './SettingsSection.vue'
 import SettingsWorkspaceAttach from './SettingsWorkspaceAttach.vue'
 import SettingsWorkspaceHistorySection from './SettingsWorkspaceHistorySection.vue'
 import SettingsWorkspaceSection from './SettingsWorkspaceSection.vue'
 import type { AiProject, WorkspaceInfo } from '@tyco/shared'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const { navigate, draft } = useSettingsContext()
 const { toastError, toastKey } = useToast()
 const aiProfilesStore = useAiProfilesStore()
@@ -354,7 +351,49 @@ function selectWorkspace(workspaceId: string) {
 const inActiveWorkspace = (item: { id: string }) =>
   workspaceOfRef(item.id) === activeWorkspace.value.workspaceId
 const activeProfiles = computed(() => profiles.value.filter(inActiveWorkspace))
-const activeProjects = computed(() => projects.value.filter(inActiveWorkspace))
+const projectSortOrder = computed({
+  get: () => draft.value.aiVaults?.projectSortOrder ?? 'activity',
+  set: (order: 'activity' | 'name') => {
+    draft.value.aiVaults.projectSortOrder = order
+  },
+})
+const projectSortOptions = computed(() => [
+  { id: 'activity' as const, name: t('settings.projectSortActivity') },
+  { id: 'name' as const, name: t('settings.projectSortName') },
+])
+const activeProjects = computed(() => {
+  const collator = new Intl.Collator(locale?.value)
+  return projects.value.filter(inActiveWorkspace).sort((first, second) => {
+    const activity = (second.lastUsedAt ?? 0) - (first.lastUsedAt ?? 0)
+    return (
+      (projectSortOrder.value === 'activity' && activity) ||
+      collator.compare(first.name, second.name)
+    )
+  })
+})
+const projectProfileCounts = computed(
+  () =>
+    new Map(
+      activeProjects.value.map((project) => [
+        project.id,
+        profilesLosingProject(project.id, profiles.value).length,
+      ])
+    )
+)
+const activityDateFormat = computed(
+  () =>
+    new Intl.DateTimeFormat(locale?.value, {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    })
+)
+function describeProjectActivity(project: AiProject) {
+  return t('settings.projectActivityOnDevice', {
+    date: project.lastUsedAt
+      ? activityDateFormat.value.format(project.lastUsedAt)
+      : '—',
+  })
+}
 /** The workspace a new profile or project goes to */
 const targetWorkspaceId = computed(() => activeWorkspace.value.workspaceId)
 
@@ -376,6 +415,7 @@ async function openProfileFolder(profileId: string) {
 async function openProjectFolder(project: AiProject) {
   try {
     await aiProfilesStore.openProjectFolder(project.id)
+    await aiProfilesStore.loadAll()
   } catch (error) {
     toastError(error)
   }
@@ -641,41 +681,11 @@ async function handleCreateProfile(name: string) {
 }
 
 const showCreateProjectModal = ref(false)
-const { isBusy: isCreatingProject, run: runCreatingProject } = useBusyAction()
-const newProjectIsExternal = ref(false)
-const newProjectPath = ref('')
-const projectTypeOptions = computed(() => [
-  { id: 'internal', name: t('settings.projectTypeInternal') },
-  { id: 'external', name: t('settings.projectTypeExternal') },
-])
-
-watch(showCreateProjectModal, (open) => {
-  if (!open) return
-  newProjectIsExternal.value = false
-  newProjectPath.value = ''
-})
-
-async function pickNewProjectFolder() {
-  try {
-    const picked = await aiProfilesStore.pickFolder()
-    if (picked) newProjectPath.value = picked
-  } catch (error) {
-    toastError(error)
-  }
-}
-
-async function handleCreateProject(name: string) {
-  await runCreatingProject(async () => {
-    const created = await aiProfilesStore.createProject({
-      name,
-      workspaceId: targetWorkspaceId.value,
-      isExternal: newProjectIsExternal.value,
-      targetPath: newProjectIsExternal.value ? newProjectPath.value : undefined,
-    })
-    showCreateProjectModal.value = false
-    navigate(projectTab(created.id))
+const createProject = (data: ProjectForm) =>
+  aiProfilesStore.createProject({
+    ...data,
+    workspaceId: targetWorkspaceId.value,
   })
-}
 </script>
 
 <style scoped>

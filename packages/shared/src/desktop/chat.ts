@@ -64,6 +64,7 @@ export type ChatMessagePart =
   | { type: 'sources'; sources: ChatSource[] }
 
 export interface ChatParams {
+  projectId?: string
   id?: string
   /** The title the chat has in the history */
   title?: string

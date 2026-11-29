@@ -420,7 +420,7 @@ in `services/storage/app_paths.rs`; `TYCO_DEV_HOME` isolates development storage
 | Root                                                                             | Files                                                                                                                                                                                                      |
 | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | User data (`~/.local/share/com.tyco.app` by default, or a folder the user chose) | `tyco-user.json`; `config.json`; `history/editor/<device id>.jsonl`; `dialogs/<id>.json`, `dialogs/recordings/<id>/`; `chats/<id>.json`, `images/`; `plugins/<key>.json` and `<key>.previous`; `ai-vault/` |
-| Device (`~/.config/com.tyco.app`; `%LOCALAPPDATA%\com.tyco.app\device`)          | `device.json`, `secrets.json`                                                                                                                                                                              |
+| Device (`~/.config/com.tyco.app`; `%LOCALAPPDATA%\com.tyco.app\device`)          | `device.json`, `secrets.json`, `project-activity.json`                                                                                                                                                     |
 | State (`~/.local/state/com.tyco.app`)                                            | `logs/`; `webview/`; `config.base.json`; `index/` (chat and dialog indexes, `orphan-images.json`, `orphan-recordings.json`); `recordings/`; `recovery/`                                                    |
 | Cache (`~/.cache/com.tyco.app`)                                                  | Platform cache directory, created when opened; no application-owned model downloads                                                                                                                        |
 | User-selected paths                                                              | Plugin note files; attached workspaces                                                                                                                                                                     |
@@ -745,6 +745,15 @@ description a sync has not brought yet, or one that cannot be read, does not
 drop it. A project without a folder on this device is listed as such, and its
 file tools fail with `projectUnavailable`, which the model gets as the result
 of the tool. The model sees `projects/<id>/` whatever the folder is.
+
+Project activity is stored separately in the device directory as
+`project-activity.json`, keyed by workspace marker ID and project ID.
+The timestamp is updated in memory after a successful agent file mutation,
+when opening a project folder, when opening a new project chat, and when a
+message in a project chat is sent. The app batches disk writes and flushes on
+shutdown. The project listing reads these timestamps without walking project
+files. The project's chat stores its workspace-local project ID with the
+conversation. The project list sort order lives in the device-scoped config.
 
 The type of a project is chosen when it is created; `save_ai_project` refuses
 to change `isExternal`. `convert_ai_project` changes it on purpose, from a

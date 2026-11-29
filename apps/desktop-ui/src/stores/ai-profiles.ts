@@ -20,7 +20,10 @@ import {
   orderProfileTabs,
   sortByName,
 } from '../lib/ai-profiles/entity-order'
-import { createAiProjectsModel } from '../lib/ai-profiles/ai-projects-model'
+import {
+  createAiProjectsModel,
+  type ProjectForm,
+} from '../lib/ai-profiles/ai-projects-model'
 import { createProfileChatsModel } from '../lib/ai-profiles/profile-chats'
 import { createIpcChatSessionStorageDriver } from '../lib/chat/chat-session-storage'
 import { resultOrThrow } from '../lib/ipc/ipc-model'
@@ -68,8 +71,8 @@ export const useAiProfilesStore = defineStore('ai-profiles', () => {
 
   const projectsModel = createAiProjectsModel({
     listProjects: async () => resultOrThrow(await call('list_ai_projects')),
-    createProject: async (project) =>
-      resultOrThrow(await call('create_ai_project', { project })),
+    createProject: async (project, profileId) =>
+      resultOrThrow(await call('create_ai_project', { project, profileId })),
     saveProject: async (project, expectedRevision) =>
       resultOrThrow(
         await call('save_ai_project', { project, expectedRevision })
@@ -518,6 +521,15 @@ export const useAiProfilesStore = defineStore('ai-profiles', () => {
     // Projects
     getProject: projectsModel.getProject,
     createProject: projectsModel.createProject,
+    async createProfileProject(profileId: string, data: ProjectForm) {
+      const project = await projectsModel.createProject({
+        ...data,
+        profileId,
+        workspaceId: workspaceOfRef(profileId),
+      })
+      await loadAll()
+      return project
+    },
     saveProject: projectsModel.saveProject,
     convertProject: projectsModel.convertProject,
     projectConflicts: readonly(projectsModel.conflicts),

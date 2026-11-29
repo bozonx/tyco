@@ -1,7 +1,16 @@
 <template>
   <section class="profile-info" :aria-label="profile.name">
     <div class="profile-info-head">
-      <span class="profile-info-name">{{ profile.name }}</span>
+      <div class="profile-info-row">
+        <span class="profile-info-name">{{ profile.name }}</span>
+        <IconButton
+          size="xs"
+          variant="ghost"
+          icon="mdi:cog-outline"
+          :label="t('nav.settings')"
+          @click="openSettings(profileTab(profile.id))"
+        />
+      </div>
       <span v-if="workspace" class="profile-info-workspace">
         {{ t('nav.profileWorkspace', { name: workspace }) }}
       </span>
@@ -13,6 +22,59 @@
         })
       }}
     </p>
+
+    <div class="profile-info-projects">
+      <div class="profile-info-row">
+        <strong>{{ t('settings.projectsTitle') }}</strong>
+        <Button
+          size="xs"
+          variant="ghost"
+          icon="mdi:plus"
+          @click="isCreatingProject = true"
+        >
+          {{ t('settings.createProject') }}
+        </Button>
+      </div>
+      <p v-if="!projects.length" class="profile-info-abilities">
+        {{ t('settings.noConnectedProjects') }}
+      </p>
+      <ul v-else class="profile-info-project-list">
+        <li
+          v-for="project in projects"
+          :key="project.id"
+          class="profile-info-row"
+        >
+          <span class="profile-info-project-name">{{ project.name }}</span>
+          <IconButton
+            size="xs"
+            variant="ghost"
+            icon="mdi:message-plus-outline"
+            :disabled="isGenerating"
+            :label="t('chat.newChat')"
+            @click="emit('start-project-chat', project.id)"
+          />
+          <IconButton
+            size="xs"
+            variant="ghost"
+            icon="mdi:folder-open-outline"
+            :disabled="project.isExternal && !project.targetPath?.trim()"
+            :label="t('settings.projectFolderOpen')"
+            @click="openFolder(project.id)"
+          />
+          <IconButton
+            size="xs"
+            variant="ghost"
+            icon="mdi:cog-outline"
+            :label="t('nav.settings')"
+            @click="openSettings(projectTab(project.id))"
+          />
+        </li>
+      </ul>
+      <SettingsCreateProjectModal
+        v-model:open="isCreatingProject"
+        :create="createProject"
+      />
+    </div>
 
     <div class="profile-info-memory">
       <div class="profile-info-memory-mode">
@@ -49,7 +111,7 @@
 </template>
 
 <script setup lang="ts">
-import { type DeepReadonly, computed, onScopeDispose, watch } from 'vue'
+import { type DeepReadonly, computed, onScopeDispose, ref, watch } from 'vue'
 
 import { useI18n } from '../../composables/use-i18n'
 import {
@@ -57,16 +119,26 @@ import {
   useProfileSummary,
 } from '../../composables/use-profile-summary'
 import useToast from '../../composables/use-toast'
+import type { ProjectForm } from '../../lib/ai-profiles/ai-projects-model'
 import { createMemoryJournalModel } from '../../lib/ai-profiles/memory-journal-model'
+import { workspaceOfRef } from '../../lib/ai-profiles/profile-ref'
+import { effectiveProjectAccessLevel } from '../../lib/ai-profiles/project-access'
+import { profileTab, projectTab } from '../../lib/settings/settings-navigation'
 import { appNavigation } from '../../navigation'
 import { useAiProfilesStore } from '../../stores/ai-profiles'
 import { useMenuModalsStore } from '../../stores/menu-modals'
 import AppIcon from '../common/AppIcon.vue'
 import Button from '../common/Button.vue'
+import IconButton from '../common/IconButton.vue'
 import MemoryChangeList from '../memory/MemoryChangeList.vue'
+import SettingsCreateProjectModal from '../settings/SettingsCreateProjectModal.vue'
 import type { AiProfile } from '@tyco/shared'
 
-const props = defineProps<{ profile: DeepReadonly<AiProfile> }>()
+const props = defineProps<{
+  profile: DeepReadonly<AiProfile>
+  isGenerating?: boolean
+}>()
+const emit = defineEmits<{ 'start-project-chat': [id: string] }>()
 
 const { t } = useI18n()
 const { toastError } = useToast()
@@ -77,6 +149,31 @@ const memoryMode = computed(() => props.profile.memoryMode ?? 'auto')
 const workspace = computed(() => profileSummary.workspaceName(props.profile.id))
 
 const menuModalsStore = useMenuModalsStore()
+
+const isCreatingProject = ref(false)
+const projects = computed(() =>
+  aiProfilesStore.projects.filter(
+    (project) =>
+      workspaceOfRef(project.id) === workspaceOfRef(props.profile.id) &&
+      effectiveProjectAccessLevel(props.profile.projectPermissions, project.id)
+  )
+)
+
+const createProject = (data: ProjectForm) =>
+  aiProfilesStore.createProfileProject(props.profile.id, data)
+
+function openSettings(tab: string) {
+  menuModalsStore.closeAll()
+  void appNavigation.goToConfig(tab)
+}
+
+async function openFolder(projectId: string) {
+  try {
+    await aiProfilesStore.openProjectFolder(projectId)
+  } catch (error) {
+    toastError(error)
+  }
+}
 
 function openMemory(file?: string) {
   menuModalsStore.closeAll()
@@ -135,6 +232,28 @@ onScopeDispose(() => journal.dispose())
   overflow-wrap: anywhere;
 }
 
+.profile-info-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.profile-info-row > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.profile-info-project-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.profile-info-project-name {
+  font-size: var(--text-caption);
+}
+
+.profile-info-projects,
 .profile-info-memory {
   display: flex;
   flex-direction: column;

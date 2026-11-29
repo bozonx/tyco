@@ -244,11 +244,15 @@ pub async fn list_ai_projects(app: AppHandle) -> Result<Vec<AiProject>, AppError
 }
 
 #[tauri::command]
-pub async fn create_ai_project(app: AppHandle, project: AiProject) -> Result<String, AppError> {
+pub async fn create_ai_project(
+    app: AppHandle,
+    project: AiProject,
+    profile_id: Option<String>,
+) -> Result<String, AppError> {
     run_blocking(move || {
         let workspace_id = ai_workspace::split_ref(&project.id).0.to_owned();
         ai_workspace::with_projects(&app, &workspace_id, |dir, paths| {
-            ai_workspace::create_project(dir, paths, ai_workspace::project_from_ref(project))
+            ai_workspace::create_project_for_profile(dir, paths, project, profile_id.as_deref())
         })
     })
     .await?
@@ -332,14 +336,12 @@ pub async fn convert_ai_project(
 /// resolved here: the webview never names a folder to open.
 #[tauri::command]
 pub async fn open_ai_project_location(app: AppHandle, id: String) -> Result<(), AppError> {
-    run_blocking(move || {
-        let (workspace_id, project_id) = ai_workspace::split_ref(&id);
-        ai_workspace::with_projects(&app, workspace_id, |dir, paths| {
-            let folder = ai_workspace::project_folder_on_device(dir, paths, project_id)?;
-            crate::services::platform::open_dir(&folder)
-        })
-    })
-    .await?
+    run_blocking(move || ai_workspace::activity::open_folder(&app, &id)).await?
+}
+
+#[tauri::command]
+pub async fn touch_ai_project(app: AppHandle, id: String) -> Result<(), AppError> {
+    run_blocking(move || ai_workspace::activity::touch(&app, &id)).await?
 }
 
 #[tauri::command]

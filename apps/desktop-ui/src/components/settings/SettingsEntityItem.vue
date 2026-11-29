@@ -27,6 +27,9 @@
         <span v-if="description" class="settings-entity-description">
           {{ description }}
         </span>
+        <span v-if="metadata" class="settings-entity-metadata">
+          {{ metadata }}
+        </span>
       </span>
     </button>
     <span v-else class="settings-entity-main">
@@ -61,6 +64,9 @@
         <span v-if="description" class="settings-entity-description">
           {{ description }}
         </span>
+        <span v-if="metadata" class="settings-entity-metadata">
+          {{ metadata }}
+        </span>
       </span>
     </span>
 
@@ -85,6 +91,7 @@ const props = withDefaults(
     icon?: string
     title: string
     description?: string
+    metadata?: string
     info?: string
     iconTone?: 'primary' | 'secondary'
     /**
@@ -259,6 +266,12 @@ function handleCardClick(event: MouseEvent) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.settings-entity-metadata {
+  font-size: var(--text-caption);
+  color: var(--app-text-muted);
+  overflow-wrap: anywhere;
 }
 
 .settings-entity-trailing {

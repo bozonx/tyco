@@ -1,6 +1,7 @@
 #[cfg(test)]
 mod tests;
 
+pub mod activity;
 pub mod config_refs;
 pub(crate) mod entity_files;
 pub mod marker;

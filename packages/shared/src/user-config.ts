@@ -347,6 +347,7 @@ export interface AiWorkspacesConfig {
    * does not name come last
    */
   profileTabOrder?: string[]
+  projectSortOrder?: 'activity' | 'name'
 }
 
 export interface AttachedWorkspaceConfig {

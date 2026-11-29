@@ -396,6 +396,29 @@ pub enum AiFileToolOutput {
     },
 }
 
+impl AiFileToolOutput {
+    pub fn record_project_activity(&self, app: &tauri::AppHandle, workspace_id: &str) {
+        let paths = match self {
+            Self::WriteFile { path, .. }
+            | Self::EditFile { path, .. }
+            | Self::DeletePath { path } => [Some(path), None],
+            Self::MovePath { from, to } => [Some(from), Some(to)],
+            _ => return,
+        };
+        let project_ids = paths.map(|path| {
+            let mut parts = path?.split('/');
+            (parts.next()? == PROJECTS_ROOT).then_some(parts.next()?)
+        });
+        let [first, second] = project_ids;
+        for project_id in [first, second.filter(|id| Some(*id) != first)]
+            .into_iter()
+            .flatten()
+        {
+            ai_workspace::activity::record(app, workspace_id, project_id);
+        }
+    }
+}
+
 /// A change the user is asked about, before it is made.
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]

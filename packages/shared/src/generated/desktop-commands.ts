@@ -191,7 +191,10 @@ export interface DesktopCommands {
     args: { profile: AiProfile; soul: string }
     result: string
   }
-  create_ai_project: { args: { project: AiProject }; result: string }
+  create_ai_project: {
+    args: { project: AiProject; profileId?: string | null }
+    result: string
+  }
   delete_ai_profile: { args: { id: string }; result: void }
   delete_ai_profile_memory_file: {
     args: { profileId: string; file: string }
@@ -655,6 +658,7 @@ export interface DesktopCommands {
     }
     result: void
   }
+  touch_ai_project: { args: { id: string }; result: void }
   undo_ai_profile_memory: {
     args: { profileId: string; chatId?: string | null; file: string }
     result: ProfileMemoryChange
