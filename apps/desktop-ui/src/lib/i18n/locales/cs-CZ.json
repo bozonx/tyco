@@ -293,11 +293,8 @@
     "profileCommands": "Příkazy AI profilu",
     "profileCapabilities": "Co příkaz umí",
     "profileNoCapabilities": "Žádné dostupné nástroje",
-    "profileAsks": "Nedostupné, protože profil vyžaduje potvrzení",
-    "profileGrantTool": "Povolit pro tento příkaz",
-    "profileExtraTools": "Dodatečná oprávnění",
+    "profileExtraTools": "Nástroje příkazu",
     "profileExtraToolsInfo": "Kdokoli může příkaz spustit, může jeho prostřednictvím využít tato oprávnění. Po čtení souborů nebo paměti mohou data mimo TyCo odesílat jen zde povolené nástroje.",
-    "profileDefaultModel": "Stejně jako příkazy AI ({model})",
     "profileCommandsUnavailable": "Příkazy profilu, které přestanou být dostupné: {count}. Zůstanou v knihovně příkazů.",
     "advanced": "Pokročilé",
     "afterRunCopy": "Do schránky",
@@ -413,7 +410,18 @@
     "aiAddToolEmpty": "Žádné dostupné nástroje k přidání",
     "aiToolAlreadyAdded": "Přidáno",
     "aiRemoveToolConfirmTitle": "Odebrat nástroj?",
-    "aiRemoveToolConfirmMessage": "Odebrat {name} z povolených nástrojů agenta?"
+    "aiRemoveToolConfirmMessage": "Odebrat {name} z povolených nástrojů agenta?",
+    "profileCapabilitiesSummary": "Pracuje s oprávněními profilu, která nevyžadují potvrzení",
+    "profileProjectsSummary": "Projekty: čtení {readCount}, zápis {writeCount}",
+    "profileAsksToolsNote": "Nástroje, u kterých profil žádá o potvrzení, jsou v příkazu vypnuté. Chcete-li je povolit, přidejte je do „Nástrojů příkazu“.",
+    "profileAsksFilesNote": "Složky projektů, u kterých profil žádá o potvrzení, nejsou příkazu dostupné.",
+    "profileAsksNote": "Profil se ptá",
+    "profileSelectHint": "Vyberte profil, za který příkaz pracuje. Ostatní nastavení se zobrazí potom.",
+    "aiToolNoDescription": "Bez popisu",
+    "aiToolNoDescriptionHint": "AI nepozná, co tento příkaz dělá. Přidejte popis pro AI v pokročilém nastavení příkazu.",
+    "commandModel": "Model",
+    "defaultModel": "Výchozí pro AI příkazy ({model})",
+    "modelGone": "{model} (odstraněn, použije se výchozí)"
   },
   "common": {
     "add": "Přidat",
@@ -1587,7 +1595,8 @@
     "transformationDescription": "Transformuje text pomocí nakonfigurovaného promptu transformace s LLM",
     "translate": "Přeložit",
     "translateDescription": "Přeloží text do jazyka vybraného v příkazu",
-    "webhookDescription": "Pošle požadavek HTTP, např. do n8n nebo Home Assistant"
+    "webhookDescription": "Pošle požadavek HTTP, např. do n8n nebo Home Assistant",
+    "profileTaskNoProfile": "Vyberte profil příkazu."
   },
   "translationErrors": {
     "auth": "Ověření selhalo. Zkontrolujte svůj klíč API nebo přístupové údaje.",

@@ -293,11 +293,8 @@
     "profileCommands": "KI-Befehle des Profils",
     "profileCapabilities": "Was der Befehl kann",
     "profileNoCapabilities": "Keine verfügbaren Werkzeuge",
-    "profileAsks": "Nicht verfügbar, da das Profil zuerst nachfragt",
-    "profileGrantTool": "Für diesen Befehl erlauben",
-    "profileExtraTools": "Zusätzliche Berechtigungen",
+    "profileExtraTools": "Werkzeuge des Befehls",
     "profileExtraToolsInfo": "Wer diesen Befehl ausführen kann, kann darüber diese Berechtigungen nutzen. Nach dem Lesen von Dateien oder Speicher dürfen nur hier erlaubte Werkzeuge Daten aus TyCo übertragen.",
-    "profileDefaultModel": "Wie bei KI-Befehlen ({model})",
     "profileCommandsUnavailable": "Anzahl der Profilbefehle, die nicht mehr verfügbar sein werden: {count}. Sie bleiben in der Befehlsbibliothek.",
     "advanced": "Erweitert",
     "afterRunCopy": "In die Zwischenablage",
@@ -413,7 +410,18 @@
     "aiAddToolEmpty": "Keine Werkzeuge zum Hinzufügen verfügbar",
     "aiToolAlreadyAdded": "Hinzugefügt",
     "aiRemoveToolConfirmTitle": "Werkzeug entfernen?",
-    "aiRemoveToolConfirmMessage": "{name} aus den erlaubten Werkzeugen des Agenten entfernen?"
+    "aiRemoveToolConfirmMessage": "{name} aus den erlaubten Werkzeugen des Agenten entfernen?",
+    "profileCapabilitiesSummary": "Arbeitet mit den Berechtigungen des Profils, die keine Bestätigung brauchen",
+    "profileProjectsSummary": "Projekte: lesen {readCount}, schreiben {writeCount}",
+    "profileAsksToolsNote": "Werkzeuge, für die das Profil eine Bestätigung verlangt, sind im Befehl aus. Füge sie unter „Werkzeuge des Befehls“ hinzu, um sie zu erlauben.",
+    "profileAsksFilesNote": "Projektordner, für die das Profil eine Bestätigung verlangt, stehen dem Befehl nicht zur Verfügung.",
+    "profileAsksNote": "Profil fragt nach",
+    "profileSelectHint": "Wähle das Profil, für das der Befehl arbeitet. Die übrigen Einstellungen erscheinen danach.",
+    "aiToolNoDescription": "Keine Beschreibung",
+    "aiToolNoDescriptionHint": "Die KI weiß nicht, was dieser Befehl tut. Füge in den erweiterten Einstellungen des Befehls eine Beschreibung für die KI hinzu.",
+    "commandModel": "Modell",
+    "defaultModel": "Standard für KI-Befehle ({model})",
+    "modelGone": "{model} (entfernt, der Standard wird verwendet)"
   },
   "common": {
     "add": "Hinzufügen",
@@ -1587,7 +1595,8 @@
     "transformationDescription": "Transformiert den Text mit dem konfigurierten Transformationsprompt über das LLM",
     "translate": "Übersetzen",
     "translateDescription": "Übersetzt den Text in die im Befehl gewählte Sprache",
-    "webhookDescription": "Sendet eine HTTP-Anfrage, z. B. an n8n oder Home Assistant"
+    "webhookDescription": "Sendet eine HTTP-Anfrage, z. B. an n8n oder Home Assistant",
+    "profileTaskNoProfile": "Wähle das Profil des Befehls."
   },
   "translationErrors": {
     "auth": "Authentifizierung fehlgeschlagen. Überprüfen Sie Ihren API-Schlüssel.",

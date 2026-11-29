@@ -293,11 +293,8 @@
     "profileCommands": "Comandi IA del profilo",
     "profileCapabilities": "Cosa può fare il comando",
     "profileNoCapabilities": "Nessuno strumento disponibile",
-    "profileAsks": "Non disponibile perché il profilo chiede conferma",
-    "profileGrantTool": "Consenti per questo comando",
-    "profileExtraTools": "Autorizzazioni aggiuntive",
+    "profileExtraTools": "Strumenti del comando",
     "profileExtraToolsInfo": "Chi può eseguire questo comando può usare queste autorizzazioni tramite il comando. Dopo la lettura di file o della memoria, solo gli strumenti autorizzati qui possono inviare dati fuori da TyCo.",
-    "profileDefaultModel": "Come per i comandi IA ({model})",
     "profileCommandsUnavailable": "Comandi del profilo che diventeranno indisponibili: {count}. Resteranno nella libreria dei comandi.",
     "advanced": "Avanzate",
     "afterRunCopy": "Negli appunti",
@@ -413,7 +410,18 @@
     "aiAddToolEmpty": "Nessuno strumento disponibile da aggiungere",
     "aiToolAlreadyAdded": "Aggiunto",
     "aiRemoveToolConfirmTitle": "Rimuovere lo strumento?",
-    "aiRemoveToolConfirmMessage": "Rimuovere {name} dagli strumenti consentiti dell’agente?"
+    "aiRemoveToolConfirmMessage": "Rimuovere {name} dagli strumenti consentiti dell’agente?",
+    "profileCapabilitiesSummary": "Funziona con i permessi del profilo che non richiedono conferma",
+    "profileProjectsSummary": "Progetti: lettura {readCount}, scrittura {writeCount}",
+    "profileAsksToolsNote": "Gli strumenti per cui il profilo chiede conferma sono disattivati nel comando. Aggiungili in «Strumenti del comando» per consentirli.",
+    "profileAsksFilesNote": "Le cartelle di progetto per cui il profilo chiede conferma non sono disponibili per il comando.",
+    "profileAsksNote": "Il profilo chiede",
+    "profileSelectHint": "Scegli il profilo per cui lavora il comando. Le altre impostazioni appariranno dopo.",
+    "aiToolNoDescription": "Nessuna descrizione",
+    "aiToolNoDescriptionHint": "L’IA non saprà cosa fa questo comando. Aggiungi una descrizione per l’IA nelle impostazioni avanzate del comando.",
+    "commandModel": "Modello",
+    "defaultModel": "Predefinito per i comandi IA ({model})",
+    "modelGone": "{model} (rimosso, si usa il predefinito)"
   },
   "common": {
     "add": "Aggiungi",
@@ -1587,7 +1595,8 @@
     "transformationDescription": "Trasforma il testo usando il prompt di trasformazione configurato con l'LLM",
     "translate": "Traduci",
     "translateDescription": "Traduce il testo nella lingua scelta nel comando",
-    "webhookDescription": "Invia una richiesta HTTP, ad es. a n8n o Home Assistant"
+    "webhookDescription": "Invia una richiesta HTTP, ad es. a n8n o Home Assistant",
+    "profileTaskNoProfile": "Scegli il profilo del comando."
   },
   "translationErrors": {
     "auth": "Autenticazione non riuscita. Controlla la chiave API.",

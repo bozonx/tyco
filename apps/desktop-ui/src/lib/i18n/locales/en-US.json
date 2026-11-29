@@ -293,11 +293,8 @@
     "profileCommands": "Profile AI commands",
     "profileCapabilities": "What the command can do",
     "profileNoCapabilities": "No tools available",
-    "profileAsks": "Unavailable because the profile asks first",
-    "profileGrantTool": "Allow for this command",
-    "profileExtraTools": "Extra permissions",
+    "profileExtraTools": "Command tools",
     "profileExtraToolsInfo": "Anyone who can run this command can use these permissions through it. After reading files or memory, only tools granted here can send data outside TyCo.",
-    "profileDefaultModel": "Same as AI commands ({model})",
     "profileCommandsUnavailable": "Profile commands that will become unavailable: {count}. They will stay in the command library.",
     "advanced": "Advanced",
     "afterRunCopy": "To clipboard",
@@ -413,7 +410,18 @@
     "aiAddToolEmpty": "No tools available to add",
     "aiToolAlreadyAdded": "Added",
     "aiRemoveToolConfirmTitle": "Remove tool?",
-    "aiRemoveToolConfirmMessage": "Remove {name} from the agent’s allowed tools?"
+    "aiRemoveToolConfirmMessage": "Remove {name} from the agent’s allowed tools?",
+    "profileCapabilitiesSummary": "Works with the profile’s permissions that need no confirmation",
+    "profileProjectsSummary": "Projects: read {readCount}, write {writeCount}",
+    "profileAsksToolsNote": "Tools the profile asks to confirm are off in the command. Add them under “Command tools” to allow them.",
+    "profileAsksFilesNote": "Project folders the profile asks to confirm are not available to the command.",
+    "profileAsksNote": "Profile asks first",
+    "profileSelectHint": "Choose the profile the command works for. Its other settings appear after that.",
+    "aiToolNoDescription": "No description",
+    "aiToolNoDescriptionHint": "The AI cannot tell what this command does. Add a description for AI in the command’s advanced settings.",
+    "commandModel": "Model",
+    "defaultModel": "Default for AI commands ({model})",
+    "modelGone": "{model} (removed, the default is used)"
   },
   "common": {
     "add": "Add",
@@ -1587,7 +1595,8 @@
     "transformationDescription": "Transforms the text using the configured transformation prompt with the LLM",
     "translate": "Translate",
     "translateDescription": "Translates the text into the language chosen in the command",
-    "webhookDescription": "Sends an HTTP request, e.g. to n8n or Home Assistant"
+    "webhookDescription": "Sends an HTTP request, e.g. to n8n or Home Assistant",
+    "profileTaskNoProfile": "Choose the profile of the command."
   },
   "translationErrors": {
     "auth": "Authentication failed. Check your API key or service credentials.",

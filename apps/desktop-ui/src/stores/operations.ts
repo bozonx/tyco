@@ -93,6 +93,15 @@ export const useOperationsStore = defineStore('tools', () => {
       ? undefined
       : 'operations.noLlm'
 
+  /** A model of a command gone from the settings falls back to the default */
+  const commandModelId = (modelId?: string) => {
+    const llm = normalizeLlmConfig(desktopStore.userConfig?.llm)
+    const has = (id: string | undefined) =>
+      id ? llm.models.some((model) => model.id === id) : false
+    if (has(modelId)) return modelId
+    return has(llm.tasks.aiTask.modelId) ? llm.tasks.aiTask.modelId : undefined
+  }
+
   // the chat hands itself in: the registry does not depend on it
   let askInChatHandler: ((text: string) => Promise<void>) | null = null
   let askInCurrentChatHandler: ((text: string) => Promise<void>) | null = null
@@ -268,7 +277,9 @@ export const useOperationsStore = defineStore('tools', () => {
           }
         : run.value
     },
-    getUnavailableReasonKey: () => getLlmUnavailableReasonKey('aiTask'),
+    getUnavailableReasonKey: (modelId) =>
+      commandModelId(modelId) ? undefined : 'operations.noLlm',
+    commandModelId,
     describeError: (error) => describeError(error, translate),
     variables: () => environment().variables,
     toolProviders: () => [
@@ -307,11 +318,7 @@ export const useOperationsStore = defineStore('tools', () => {
       desktopStore.userConfig?.aiVaults.attached.some(
         (workspace) => workspace.vaultId === workspaceId
       ) ?? false,
-    modelId: (config) => {
-      const llm = normalizeLlmConfig(desktopStore.userConfig?.llm)
-      const id = config.modelId ?? llm.tasks.aiTask.modelId
-      return llm.models.find((model) => model.id === id)?.id
-    },
+    modelId: (config) => commandModelId(config.modelId),
     providers: (scope, profile) =>
       createDesktopChatToolProviders({
         profileCommandScope: scope,

@@ -293,11 +293,8 @@
     "profileCommands": "A profil MI-parancsai",
     "profileCapabilities": "Mire képes a parancs",
     "profileNoCapabilities": "Nincsenek elérhető eszközök",
-    "profileAsks": "Nem érhető el, mert a profil megerősítést kér",
-    "profileGrantTool": "Engedélyezés ehhez a parancshoz",
-    "profileExtraTools": "További engedélyek",
+    "profileExtraTools": "A parancs eszközei",
     "profileExtraToolsInfo": "Aki futtathatja ezt a parancsot, azon keresztül használhatja ezeket az engedélyeket. Fájlok vagy memória olvasása után csak az itt engedélyezett eszközök küldhetnek adatokat a TyCo-n kívülre.",
-    "profileDefaultModel": "Mint az MI-parancsoknál ({model})",
     "profileCommandsUnavailable": "Ennyi profilparancs válik elérhetetlenné: {count}. A parancskönyvtárban megmaradnak.",
     "advanced": "Speciális",
     "afterRunCopy": "A vágólapra",
@@ -413,7 +410,18 @@
     "aiAddToolEmpty": "Nincs hozzáadható eszköz",
     "aiToolAlreadyAdded": "Hozzáadva",
     "aiRemoveToolConfirmTitle": "Eszköz eltávolítása?",
-    "aiRemoveToolConfirmMessage": "Eltávolítja a(z) {name} eszközt az ügynök engedélyezett eszközei közül?"
+    "aiRemoveToolConfirmMessage": "Eltávolítja a(z) {name} eszközt az ügynök engedélyezett eszközei közül?",
+    "profileCapabilitiesSummary": "A profil megerősítést nem igénylő engedélyeivel működik",
+    "profileProjectsSummary": "Projektek: olvasás {readCount}, írás {writeCount}",
+    "profileAsksToolsNote": "Azok az eszközök, amelyekhez a profil megerősítést kér, a parancsban ki vannak kapcsolva. Engedélyezésükhöz add hozzá őket „A parancs eszközei” részhez.",
+    "profileAsksFilesNote": "Azok a projektmappák, amelyekhez a profil megerősítést kér, nem érhetők el a parancs számára.",
+    "profileAsksNote": "A profil kérdez",
+    "profileSelectHint": "Válaszd ki a profilt, amelynek nevében a parancs dolgozik. A többi beállítás ezután jelenik meg.",
+    "aiToolNoDescription": "Nincs leírás",
+    "aiToolNoDescriptionHint": "Az MI nem fogja tudni, mit csinál ez a parancs. Adj hozzá MI-leírást a parancs speciális beállításaiban.",
+    "commandModel": "Modell",
+    "defaultModel": "Alapértelmezett az MI-parancsokhoz ({model})",
+    "modelGone": "{model} (eltávolítva, az alapértelmezett lesz használva)"
   },
   "common": {
     "add": "Hozzáadás",
@@ -1587,7 +1595,8 @@
     "transformationDescription": "Átalakítja a szöveget a konfigurált átalakítási prompt és az LLM segítségével",
     "translate": "Fordítás",
     "translateDescription": "A parancsban kiválasztott nyelvre fordítja a szöveget",
-    "webhookDescription": "HTTP-kérést küld, pl. az n8n vagy a Home Assistant felé"
+    "webhookDescription": "HTTP-kérést küld, pl. az n8n vagy a Home Assistant felé",
+    "profileTaskNoProfile": "Válaszd ki a parancs profilját."
   },
   "translationErrors": {
     "auth": "A hitelesítés nem sikerült. Ellenőrizze az API-kulcsot.",

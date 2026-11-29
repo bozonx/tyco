@@ -64,6 +64,8 @@ export interface AiCommandRunOptions {
     memoryMode: ProfileMemoryMode
     modelId?: string
   }
+  /** The model of a command without a profile; the AI command model when unset */
+  modelId?: string
   isQuiet?: boolean
   signal: AbortSignal
   /** The AI command that runs, whose whitelist Rust checks its calls by */
@@ -220,6 +222,7 @@ export function createAiCommandRunner(deps: AiCommandRunnerDependencies) {
     // holds personal data from the start
     if (options.profile && options.profile.memoryMode !== 'off')
       policy.notePersonalData()
+    const modelId = options.profile?.modelId ?? options.modelId
     const scope: ToolScope = options.profile?.scope ?? {
       kind: 'aiCommand',
       isQuiet: options.isQuiet,
@@ -239,7 +242,7 @@ export function createAiCommandRunner(deps: AiCommandRunnerDependencies) {
             policy,
           }).resolve({
             profileId: options.profile?.scope.profileId ?? null,
-            modelId: options.profile?.modelId ?? '',
+            modelId: modelId ?? '',
             memoryMode: options.profile?.memoryMode,
             scope,
             getCurrentScope: options.getCurrentScope,
@@ -262,9 +265,7 @@ export function createAiCommandRunner(deps: AiCommandRunnerDependencies) {
         stream: (prompt, streamOptions) =>
           deps.stream('aiTask', prompt, {
             ...streamOptions,
-            ...(options.profile?.modelId
-              ? { modelId: options.profile.modelId }
-              : {}),
+            ...(modelId ? { modelId } : {}),
           }),
         // nothing asks: a call the whitelist does not grant is denied
         requestApproval: () => Promise.resolve('deny'),

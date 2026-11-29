@@ -32,6 +32,12 @@ export function countAdvancedCustomizations(
     count++
   }
   if (command.description?.trim()) count++
+  // the model of an AI command
+  if (
+    typeof command.operationConfig.modelId === 'string' &&
+    command.operationConfig.modelId.trim()
+  )
+    count++
   return count
 }
 

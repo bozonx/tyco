@@ -43,6 +43,7 @@ interface StreamCall {
   /** The commands offered, by the id the tool name ends with */
   offered: string[]
   maxSteps: number | undefined
+  modelId: string | undefined
 }
 
 /**
@@ -65,6 +66,7 @@ function fakeModel(turnsByPrompt: Record<string, Turn[]>) {
       text,
       offered: names.map(commandIdOf),
       maxSteps: options.maxSteps,
+      modelId: options.modelId,
     })
     const key = Object.keys(turnsByPrompt).find((item) =>
       prompt.system?.includes(item)
@@ -157,6 +159,8 @@ function setup(
       )
     },
     getUnavailableReasonKey: () => undefined,
+    // a model the settings do not have gives way to the default
+    commandModelId: (modelId) => (modelId === 'fast' ? 'fast' : 'default'),
     describeError: (error) => (error as Error).message,
   })
   const run = (
@@ -193,6 +197,28 @@ describe('createAiCommandOperation', () => {
     expect(calls[0]?.system).toBe(
       'App instructions\n\nCommand instructions:\n\nPrompt of a'
     )
+  })
+
+  it('runs on the model of the command, or the default one', async () => {
+    const own = aiCommand('a')
+    own.operationConfig.modelId = 'fast'
+    const gone = aiCommand('b')
+    gone.operationConfig.modelId = 'removed'
+    const { run, calls } = setup([own, gone], {
+      'Prompt of a': ['A'],
+      'Prompt of b': ['B'],
+    })
+    await run(own)
+    await run(gone)
+    expect(calls.map((call) => call.modelId)).toEqual(['fast', 'default'])
+  })
+
+  it('puts the text into the prompt once, not again as the message', async () => {
+    const command = aiCommand('a', [], 'Fix: {{TEXT}}')
+    const { run, calls } = setup([command], { Fix: ['Fixed'] })
+    await run(command)
+    expect(calls[0]?.system).toContain('Fix: the text')
+    expect(calls[0]?.text).toBe('Carry out the command instructions.')
   })
 
   it('runs the commands it may and answers after the last one', async () => {

@@ -145,6 +145,11 @@ export interface AiCommandOperationConfig {
    */
   tools: ToolRef[]
   /**
+   * The model of this command; the AI command model of the settings when unset
+   * or gone
+   */
+  modelId?: string
+  /**
    * What `http_request` may reach: the network access and the secret variables
    * given out, each for one origin. The local destinations are in
    * `tools.httpLocal` of the device
@@ -157,6 +162,10 @@ export interface ProfileCommandOperationConfig {
   profileId: string
   vaultId?: string
   prompt: string
+  /**
+   * The model of this command; the AI command model of the settings when unset
+   * or gone
+   */
   modelId?: string
   extraTools: ToolRef[]
 }

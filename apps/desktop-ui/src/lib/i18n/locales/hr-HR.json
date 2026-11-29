@@ -293,11 +293,8 @@
     "profileCommands": "AI naredbe profila",
     "profileCapabilities": "Što naredba može učiniti",
     "profileNoCapabilities": "Nema dostupnih alata",
-    "profileAsks": "Nedostupno jer profil traži potvrdu",
-    "profileGrantTool": "Dopusti za ovu naredbu",
-    "profileExtraTools": "Dodatna dopuštenja",
+    "profileExtraTools": "Alati naredbe",
     "profileExtraToolsInfo": "Svatko tko može pokrenuti naredbu može putem nje koristiti ova dopuštenja. Nakon čitanja datoteka ili memorije samo ovdje dopušteni alati mogu slati podatke izvan TyCoa.",
-    "profileDefaultModel": "Kao za AI naredbe ({model})",
     "profileCommandsUnavailable": "Broj naredbi profila koje više neće biti dostupne: {count}. Ostat će u zbirci naredbi.",
     "advanced": "Napredno",
     "afterRunCopy": "U međuspremnik",
@@ -413,7 +410,18 @@
     "aiAddToolEmpty": "Nema dostupnih alata za dodavanje",
     "aiToolAlreadyAdded": "Dodano",
     "aiRemoveToolConfirmTitle": "Ukloniti alat?",
-    "aiRemoveToolConfirmMessage": "Ukloniti {name} iz dopuštenih alata agenta?"
+    "aiRemoveToolConfirmMessage": "Ukloniti {name} iz dopuštenih alata agenta?",
+    "profileCapabilitiesSummary": "Radi s dopuštenjima profila koja ne traže potvrdu",
+    "profileProjectsSummary": "Projekti: čitanje {readCount}, pisanje {writeCount}",
+    "profileAsksToolsNote": "Alati za koje profil traži potvrdu isključeni su u naredbi. Dodajte ih u „Alate naredbe” da ih dopustite.",
+    "profileAsksFilesNote": "Mape projekata za koje profil traži potvrdu nisu dostupne naredbi.",
+    "profileAsksNote": "Profil pita",
+    "profileSelectHint": "Odaberite profil za koji naredba radi. Ostale postavke pojavit će se nakon toga.",
+    "aiToolNoDescription": "Nema opisa",
+    "aiToolNoDescriptionHint": "AI neće znati što ova naredba radi. Dodajte opis za AI u naprednim postavkama naredbe.",
+    "commandModel": "Model",
+    "defaultModel": "Zadano za AI naredbe ({model})",
+    "modelGone": "{model} (uklonjen, koristi se zadani)"
   },
   "common": {
     "add": "Dodaj",
@@ -1587,7 +1595,8 @@
     "transformationDescription": "Transformira tekst pomoću konfiguriranog upita transformacije s LLM-om",
     "translate": "Prevedi",
     "translateDescription": "Prevodi tekst na jezik odabran u naredbi",
-    "webhookDescription": "Šalje HTTP zahtjev, npr. prema n8n ili Home Assistantu"
+    "webhookDescription": "Šalje HTTP zahtjev, npr. prema n8n ili Home Assistantu",
+    "profileTaskNoProfile": "Odaberite profil naredbe."
   },
   "translationErrors": {
     "auth": "Provjera autentičnosti nije uspjela. Provjerite API ključ.",

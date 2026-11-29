@@ -164,8 +164,10 @@ address its value may be sent to, and TyCo sends it nowhere else. A call
 outside these settings is refused without connecting.
 
 A **profile AI command** runs a saved prompt with the selected profile’s
-instructions and current permissions. Its model follows the AI commands
-setting unless you choose another in the command editor. You can create one
+instructions and current permissions. Like any AI command, it runs on the
+AI commands model of the LLM settings unless you choose another under
+**Advanced** in the command editor; if that model is removed, the default is
+used again. You can create one
 from the profile’s settings page or the command library. It runs from the
 same places as other commands, including hotkeys, voice and the CLI.
 
@@ -176,10 +178,11 @@ including calls involving sensitive files that require confirmation. HTTP
 requests run only where the profile's row is **Allow**, and the profile's
 secret variables are not available to its commands.
 
-Use **Extra permissions** to grant web, HTTP, plugin tools or other commands
+Tools the profile would ask about are off in the command; the **Add tool**
+list shows them first. Use **Command tools** to grant web, HTTP, plugin tools or other commands
 explicitly. Profile files and project access are configured on the profile.
 After the command reads files or memory, tools that would trigger a
-data-sharing confirmation can run only if granted in **Extra permissions**.
+data-sharing confirmation can run only if granted in **Command tools**.
 Anyone allowed to run the command can use those permissions through it.
 A chat treats the command itself as a tool that can send data outside TyCo.
 

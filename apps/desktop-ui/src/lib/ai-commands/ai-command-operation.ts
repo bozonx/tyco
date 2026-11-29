@@ -65,8 +65,13 @@ export interface AiCommandOperationDependencies extends AiCommandRunnerDependenc
       isQuiet?: boolean
     }
   ) => Promise<OperationResult>
-  /** Why the agent cannot run, as an i18n key */
-  getUnavailableReasonKey: () => string | undefined
+  /** Why the agent cannot run on the model of its command, as an i18n key */
+  getUnavailableReasonKey: (modelId?: string) => string | undefined
+  /**
+   * The model a command runs on: its own while the settings have it, else the
+   * AI command model
+   */
+  commandModelId?: (modelId?: string) => string | undefined
   /** A message for a failure of the LLM */
   describeError: (error: unknown) => string
   /** The values of the variables on this device, for `{{var:NAME}}` */
@@ -185,7 +190,7 @@ export function createAiCommandOperation(
     descriptionKey: profileDeps
       ? 'operations.profileTaskDescription'
       : 'operations.aiTaskDescription',
-    icon: 'mdi:robot-outline',
+    icon: profileDeps ? 'mdi:account-cog-outline' : 'mdi:robot-outline',
     description:
       'Follows the instructions of the command with an LLM agent that may run the commands it is allowed to',
     defaultOutputAction: 'insertIntoWindow',
@@ -196,7 +201,9 @@ export function createAiCommandOperation(
           profileDeps.getUnavailableReasonKey(
             profileCommandOperationConfigOf(config)
           )
-        : deps.getUnavailableReasonKey(),
+        : deps.getUnavailableReasonKey(
+            config ? aiCommandOperationConfigOf(config).modelId : undefined
+          ),
     run: async (call) => {
       const text = typeof call.input.text === 'string' ? call.input.text : ''
       const profileConfig = profileDeps
@@ -206,7 +213,11 @@ export function createAiCommandOperation(
         profileConfig && profileDeps?.getUnavailableReasonKey(profileConfig)
       if (reason) return { ok: false, messageKey: reason }
       const saved = profileConfig
-        ? { prompt: profileConfig.prompt, tools: profileConfig.extraTools }
+        ? {
+            prompt: profileConfig.prompt,
+            tools: profileConfig.extraTools,
+            modelId: profileConfig.modelId,
+          }
         : aiCommandOperationConfigOf(call.config)
       if (!saved.prompt.trim())
         return { ok: false, messageKey: 'commands.errorNoPrompt' }
@@ -236,14 +247,16 @@ export function createAiCommandOperation(
         }
       const config = {
         ...saved,
-        prompt: profileConfig
-          ? prompt.value.replace(/{{TEXT}}|{{SELECTION}}/g, (placeholder) =>
-              placeholder === ACTION_TEXT_PLACEHOLDER
-                ? text
-                : (call.context?.selectionText ?? '')
-            )
-          : prompt.value,
+        prompt: prompt.value.replace(
+          /{{TEXT}}|{{SELECTION}}/g,
+          (placeholder) =>
+            placeholder === ACTION_TEXT_PLACEHOLDER
+              ? text
+              : (call.context?.selectionText ?? '')
+        ),
       }
+      // a text already in the prompt is not sent once more as the message
+      const message = prompt.value.includes(ACTION_TEXT_PLACEHOLDER) ? '' : text
       const chain = [
         ...(call.callerCommandIds ?? []),
         ...(call.command ? [call.command.id] : []),
@@ -274,7 +287,10 @@ export function createAiCommandOperation(
           call.source,
           call.isQuiet
         )
-        const content = await run(config, text, tools, {
+        const content = await run(config, message, tools, {
+          ...(!profileConfig && deps.commandModelId
+            ? { modelId: deps.commandModelId(saved.modelId) }
+            : {}),
           signal: call.signal,
           isQuiet: call.isQuiet,
           ...(call.command ? { commandId: call.command.id } : {}),

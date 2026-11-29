@@ -2,10 +2,10 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 
 import { useAiProfilesStore } from '../../stores/ai-profiles'
-import FieldSelect from '../common/FieldSelect.vue'
 import { createCommand } from '../../lib/commands/command-config'
 import { installFakeDesktop } from '../../test/install-fake-desktop'
 import ConfirmModal from '../common/ConfirmModal.vue'
+import AiCommandAddToolModal from './AiCommandAddToolModal.vue'
 import AiCommandOperationFields from './AiCommandOperationFields.vue'
 import type { ToolRef } from '@tyco/shared'
 
@@ -23,7 +23,7 @@ vi.mock('../../composables/use-plugin-tool-sources', () => ({
 }))
 
 describe('AiCommandOperationFields', () => {
-  it('switches a profile reference atomically and grants a profile tool separately', async () => {
+  it('offers the tools the profile asks for first, marked, in the picker', async () => {
     const desktop = installFakeDesktop()
     const profile = {
       id: 'work:writer',
@@ -47,28 +47,26 @@ describe('AiCommandOperationFields', () => {
     }
     const wrapper = mount(AiCommandOperationFields, {
       props: { command, warnings: [] },
-      global: {
-        plugins: [desktop.pinia],
-        stubs: { AiCommandAddToolModal: true, ConfirmModal: true },
-      },
+      global: { plugins: [desktop.pinia], stubs: { ConfirmModal: true } },
     })
     await flushPromises()
-    await wrapper
-      .findAll('button')
-      .find((button) => button.text() === 'commands.profileGrantTool')!
-      .trigger('click')
+    expect(wrapper.text()).toContain('commands.profileCapabilitiesSummary')
+    expect(wrapper.text()).not.toContain('commands.profileAsksNote')
+
+    const modal = wrapper.getComponent(AiCommandAddToolModal)
+    const web = modal
+      .props('candidateGroups')
+      .find((group: { id: string }) => group.id === 'web')!
+    expect(web.items[1]).toMatchObject({
+      ref: { sourceKind: 'core', sourceId: 'web', toolName: 'web_fetch' },
+      note: 'commands.profileAsksNote',
+    })
+    modal.vm.$emit('add', web.items[1].ref)
     expect(wrapper.emitted('update')).toEqual([
       [
         'extraTools',
         [{ sourceKind: 'core', sourceId: 'web', toolName: 'web_fetch' }],
       ],
-    ])
-
-    wrapper
-      .getComponent(FieldSelect)
-      .vm.$emit('update:modelValue', 'main-writer')
-    expect(wrapper.emitted('update-config')).toEqual([
-      [{ profileId: 'main-writer', prompt: 'Review', extraTools: [] }],
     ])
     wrapper.unmount()
     desktop.dispose()

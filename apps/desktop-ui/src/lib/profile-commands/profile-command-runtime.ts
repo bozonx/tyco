@@ -64,7 +64,7 @@ export function createProfileCommandRuntime(
   const operation: ProfileCommandOperationDependencies = {
     getUnavailableReasonKey: (config) => {
       if (!profileCommandProfileKey(config))
-        return 'operations.profileTaskUnavailable'
+        return 'operations.profileTaskNoProfile'
       if (config.vaultId && !deps.isWorkspaceAttached(config.vaultId))
         return 'desktopErrors.workspaceUnavailable'
       if (deps.isProfileMissing?.(profileCommandProfileKey(config)))

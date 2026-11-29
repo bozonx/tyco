@@ -293,11 +293,8 @@
     "profileCommands": "ИИ-команды профиля",
     "profileCapabilities": "Что сможет команда",
     "profileNoCapabilities": "Нет доступных инструментов",
-    "profileAsks": "Недоступно, потому что профиль запрашивает подтверждение",
-    "profileGrantTool": "Разрешить команде",
-    "profileExtraTools": "Дополнительные разрешения",
+    "profileExtraTools": "Инструменты команды",
     "profileExtraToolsInfo": "Тот, кто может запустить команду, получает эти права через неё. После чтения файлов или памяти передавать данные за пределы TyCo могут только инструменты, разрешённые здесь.",
-    "profileDefaultModel": "Как у ИИ-команд ({model})",
     "profileCommandsUnavailable": "ИИ-команд профиля, которые станут недоступны: {count}. Они останутся в библиотеке команд.",
     "advanced": "Дополнительно",
     "afterRunCopy": "В буфер обмена",
@@ -413,7 +410,18 @@
     "aiAddToolEmpty": "Нет доступных инструментов",
     "aiToolAlreadyAdded": "Добавлен",
     "aiRemoveToolConfirmTitle": "Удалить инструмент?",
-    "aiRemoveToolConfirmMessage": "Убрать инструмент «{name}» из белого списка агента?"
+    "aiRemoveToolConfirmMessage": "Убрать инструмент «{name}» из белого списка агента?",
+    "profileCapabilitiesSummary": "Работает с правами профиля, не требующими подтверждения",
+    "profileProjectsSummary": "Проекты: чтение {readCount}, запись {writeCount}",
+    "profileAsksToolsNote": "Инструменты, для которых профиль запрашивает подтверждение, в команде выключены. Чтобы разрешить их, добавьте их в «Инструменты команды».",
+    "profileAsksFilesNote": "Папки проектов, для которых профиль запрашивает подтверждение, команде недоступны.",
+    "profileAsksNote": "Профиль спрашивает",
+    "profileSelectHint": "Выберите профиль, от имени которого работает команда. Остальные настройки появятся после этого.",
+    "aiToolNoDescription": "Нет описания",
+    "aiToolNoDescriptionHint": "ИИ не поймёт, что делает эта команда. Добавьте описание для ИИ в дополнительных настройках команды.",
+    "commandModel": "Модель",
+    "defaultModel": "По умолчанию для ИИ-команд ({model})",
+    "modelGone": "{model} (удалена, используется модель по умолчанию)"
   },
   "common": {
     "add": "Добавить",
@@ -1587,7 +1595,8 @@
     "transformationDescription": "Трансформирует текст с помощью настроенного промпта трансформации и LLM",
     "translate": "Перевести",
     "translateDescription": "Переводит текст на язык, выбранный в команде",
-    "webhookDescription": "Отправляет HTTP-запрос, например в n8n или Home Assistant"
+    "webhookDescription": "Отправляет HTTP-запрос, например в n8n или Home Assistant",
+    "profileTaskNoProfile": "Выберите профиль команды."
   },
   "translationErrors": {
     "auth": "Ошибка авторизации. Проверьте ключ API или настройки доступа.",

@@ -1,245 +1,265 @@
 <template>
   <div class="command-editor">
-    <p v-if="unavailableReason" class="command-warning">
-      {{ t(unavailableReason) }}
-    </p>
-
-    <FieldRow
+    <CommandProfileField
+      v-if="isProfileCommand"
       class="command-field"
-      vertical
-      density="compact"
-      required
-      :label="t('commands.nameLabel')"
-      :warning="nameWarnings"
-    >
-      <FieldInput
-        :model-value="command.name"
-        :placeholder="t('commands.namePlaceholder')"
-        :autofocus="autofocusName"
-        @update:model-value="update({ name: $event })"
-      />
-    </FieldRow>
-
-    <!-- focusout: a command left without a name takes one from what it runs -->
-    <div class="command-tool-fields" @focusout="suggestName">
-      <CustomActionFields
-        v-if="customActionOperation"
-        :key="command.id"
-        :command="command"
-        @update="updateOperationConfig"
-      />
-      <OperationConfigFields
-        v-else-if="tool"
-        :key="`${command.id}:tools`"
-        :command="command"
-        :tool="tool"
-        :user-config="userConfig"
-        @update="updateOperationConfig"
-        @update-config="update({ operationConfig: $event })"
-      />
-      <p v-else class="command-warning">
-        {{ t('commands.unknownType', { type: command.operationId }) }}
+      :command="command"
+      @update-config="update({ operationConfig: $event })"
+    />
+    <p v-if="needsProfile" class="command-hint">
+      {{ t('commands.profileSelectHint') }}
+    </p>
+    <template v-else>
+      <p v-if="unavailableReason" class="command-warning">
+        {{ t(unavailableReason) }}
       </p>
-    </div>
 
-    <section v-if="canTest" class="command-group">
-      <DisclosureHeader
-        :expanded="isTestOpen"
-        :controls="testBodyId"
+      <FieldRow
+        class="command-field"
+        vertical
         density="compact"
-        icon-size="md"
-        @toggle="isTestOpen = !isTestOpen"
+        required
+        :label="t('commands.nameLabel')"
+        :warning="nameWarnings"
       >
-        <span class="command-group-title">{{ t('commands.testGroup') }}</span>
-      </DisclosureHeader>
-      <div v-show="isTestOpen" :id="testBodyId" class="command-group-body">
-        <CommandTestRun :command="command" />
+        <FieldInput
+          :model-value="command.name"
+          :placeholder="t('commands.namePlaceholder')"
+          :autofocus="autofocusName"
+          @update:model-value="update({ name: $event })"
+        />
+      </FieldRow>
+
+      <!-- focusout: a command left without a name takes one from what it runs -->
+      <div class="command-tool-fields" @focusout="suggestName">
+        <CustomActionFields
+          v-if="customActionOperation"
+          :key="command.id"
+          :command="command"
+          @update="updateOperationConfig"
+        />
+        <OperationConfigFields
+          v-else-if="tool"
+          :key="`${command.id}:tools`"
+          :command="command"
+          :tool="tool"
+          :user-config="userConfig"
+          @update="updateOperationConfig"
+          @update-config="update({ operationConfig: $event })"
+        />
+        <p v-else class="command-warning">
+          {{ t('commands.unknownType', { type: command.operationId }) }}
+        </p>
       </div>
-    </section>
 
-    <section class="command-group command-group-advanced">
-      <DisclosureHeader
-        :expanded="isAdvancedOpen"
-        :controls="advancedBodyId"
-        density="compact"
-        icon-size="md"
-        @toggle="isAdvancedOpen = !isAdvancedOpen"
-      >
-        <span class="command-group-title">{{ t('commands.advanced') }}</span>
-        <template v-if="hasAdvancedCustomizations" #status>
-          <Badge data-testid="command-advanced-badge" tone="muted" size="xs">
-            {{ advancedCustomizationsCount }}
-          </Badge>
-        </template>
-      </DisclosureHeader>
-      <div
-        v-show="isAdvancedOpen"
-        :id="advancedBodyId"
-        class="command-group-body"
-      >
-        <section class="command-group">
-          <h4 class="command-group-title">
-            {{ t('commands.launcherResultGroup') }}
-            <InfoTooltip :text="t('commands.launcherSelectionHint')" />
-          </h4>
-          <label class="command-place-detail command-place-result">
-            <span class="command-place-result-label">{{
-              t('commands.launcherResult')
+      <section v-if="canTest" class="command-group">
+        <DisclosureHeader
+          :expanded="isTestOpen"
+          :controls="testBodyId"
+          density="compact"
+          icon-size="md"
+          @toggle="isTestOpen = !isTestOpen"
+        >
+          <span class="command-group-title">{{ t('commands.testGroup') }}</span>
+        </DisclosureHeader>
+        <div v-show="isTestOpen" :id="testBodyId" class="command-group-body">
+          <CommandTestRun :command="command" />
+        </div>
+      </section>
+
+      <section class="command-group command-group-advanced">
+        <DisclosureHeader
+          :expanded="isAdvancedOpen"
+          :controls="advancedBodyId"
+          density="compact"
+          icon-size="md"
+          @toggle="isAdvancedOpen = !isAdvancedOpen"
+        >
+          <span class="command-group-title">{{ t('commands.advanced') }}</span>
+          <template v-if="hasAdvancedCustomizations" #status>
+            <Badge data-testid="command-advanced-badge" tone="muted" size="xs">
+              {{ advancedCustomizationsCount }}
+            </Badge>
+          </template>
+        </DisclosureHeader>
+        <div
+          v-show="isAdvancedOpen"
+          :id="advancedBodyId"
+          class="command-group-body"
+        >
+          <section class="command-group">
+            <h4 class="command-group-title">
+              {{ t('commands.launcherResultGroup') }}
+              <InfoTooltip :text="t('commands.launcherSelectionHint')" />
+            </h4>
+            <label class="command-place-detail command-place-result">
+              <span class="command-place-result-label">{{
+                t('commands.launcherResult')
+              }}</span>
+              <FieldSelect
+                :model-value="isDetachedScript ? 'none' : command.outputAction"
+                :title="t('commands.launcherResult')"
+                :options="afterRunOptions"
+                :disabled="isDetachedScript"
+                @update:model-value="
+                  updateOutputAction($event as CommandOutputAction)
+                "
+              />
+            </label>
+            <p
+              v-if="isDetachedScript"
+              class="command-place-detail command-hint"
+            >
+              {{ t('commands.detachedOutputActionHint') }}
+            </p>
+            <p
+              v-else-if="command.isVoiceEnabled && tool?.voiceOutputAction"
+              class="command-place-detail command-hint"
+            >
+              {{ t('commands.voiceOutputActionHint') }}
+            </p>
+          </section>
+          <div class="command-field-row">
+            <FieldSwitch
+              :model-value="command.isAvailableExternally"
+              :label="t('commands.external')"
+              @update:model-value="update({ isAvailableExternally: $event })"
+            />
+            <InfoTooltip :text="t('commands.externalInfo')" />
+            <span v-if="command.isAvailableExternally" class="command-cli-call">
+              <code class="command-cli" :title="cliCommand">{{
+                cliCommand
+              }}</code>
+              <CopyButton :value="cliCommand" :label="t('commands.copyCli')" />
+            </span>
+          </div>
+          <div v-if="command.isAvailableExternally" class="command-field-row">
+            <FieldSwitch
+              :model-value="command.isQuietRunAllowed === true"
+              :disabled="
+                Boolean(quietRunIssue) && command.isQuietRunAllowed !== true
+              "
+              :label="t('commands.allowQuietRun')"
+              @update:model-value="update({ isQuietRunAllowed: $event })"
+            />
+            <InfoTooltip :text="t(quietRunIssue ?? 'commands.quietRunInfo')" />
+            <span v-if="quietRunIssue" class="command-hint">{{
+              t(quietRunIssue)
             }}</span>
-            <FieldSelect
-              :model-value="isDetachedScript ? 'none' : command.outputAction"
-              :title="t('commands.launcherResult')"
-              :options="afterRunOptions"
-              :disabled="isDetachedScript"
+          </div>
+          <p
+            v-if="command.isAvailableExternally && nameConflicts.length"
+            class="command-warning"
+          >
+            {{
+              t('commands.warningExternalNameTwins', {
+                names: nameConflicts.map(commandLabel).join(', '),
+              })
+            }}
+          </p>
+          <div v-if="tool?.canLogOutput" class="command-field-row">
+            <FieldSwitch
+              :model-value="command.isOutputLogged"
+              :label="t('settings.actionLogOutput')"
+              @update:model-value="update({ isOutputLogged: $event })"
+            />
+            <InfoTooltip :text="t('settings.actionLogOutputInfo')" />
+            <Button
+              class="command-open-log"
+              size="xs"
+              variant="ghost"
+              icon="mdi:file-document-outline"
+              @click="openLog"
+            >
+              {{ t('commands.openLog') }}
+            </Button>
+          </div>
+          <FieldRow
+            v-if="tool?.canSelectPlatforms"
+            group
+            class="command-field"
+            density="compact"
+            :label="t('commands.platforms')"
+            :info="t('commands.platformsInfo')"
+          >
+            <div class="flex flex-wrap gap-3">
+              <FieldCheckbox
+                v-for="platform in COMMAND_PLATFORMS"
+                :key="platform"
+                :label="platformLabels[platform]"
+                :model-value="command.platforms?.includes(platform) ?? false"
+                :data-testid="`command-platform-${platform}`"
+                @update:model-value="togglePlatform(platform, $event)"
+              />
+            </div>
+          </FieldRow>
+          <CommandVoiceFields
+            :command="command"
+            :user-config="userConfig"
+            @update="update"
+          />
+          <div v-if="canParseArguments" class="command-field-row">
+            <FieldSwitch
+              :model-value="command.isLlmArgumentParsingEnabled"
+              :label="t('commands.llmArgumentParsing')"
               @update:model-value="
-                updateOutputAction($event as CommandOutputAction)
+                update({ isLlmArgumentParsingEnabled: $event })
               "
             />
-          </label>
-          <p v-if="isDetachedScript" class="command-place-detail command-hint">
-            {{ t('commands.detachedOutputActionHint') }}
-          </p>
-          <p
-            v-else-if="command.isVoiceEnabled && tool?.voiceOutputAction"
-            class="command-place-detail command-hint"
-          >
-            {{ t('commands.voiceOutputActionHint') }}
-          </p>
-        </section>
-        <div class="command-field-row">
-          <FieldSwitch
-            :model-value="command.isAvailableExternally"
-            :label="t('commands.external')"
-            @update:model-value="update({ isAvailableExternally: $event })"
-          />
-          <InfoTooltip :text="t('commands.externalInfo')" />
-          <span v-if="command.isAvailableExternally" class="command-cli-call">
-            <code class="command-cli" :title="cliCommand">{{
-              cliCommand
-            }}</code>
-            <CopyButton :value="cliCommand" :label="t('commands.copyCli')" />
-          </span>
-        </div>
-        <div v-if="command.isAvailableExternally" class="command-field-row">
-          <FieldSwitch
-            :model-value="command.isQuietRunAllowed === true"
-            :disabled="
-              Boolean(quietRunIssue) && command.isQuietRunAllowed !== true
-            "
-            :label="t('commands.allowQuietRun')"
-            @update:model-value="update({ isQuietRunAllowed: $event })"
-          />
-          <InfoTooltip :text="t(quietRunIssue ?? 'commands.quietRunInfo')" />
-          <span v-if="quietRunIssue" class="command-hint">{{
-            t(quietRunIssue)
-          }}</span>
-        </div>
-        <p
-          v-if="command.isAvailableExternally && nameConflicts.length"
-          class="command-warning"
-        >
-          {{
-            t('commands.warningExternalNameTwins', {
-              names: nameConflicts.map(commandLabel).join(', '),
-            })
-          }}
-        </p>
-        <div v-if="tool?.canLogOutput" class="command-field-row">
-          <FieldSwitch
-            :model-value="command.isOutputLogged"
-            :label="t('settings.actionLogOutput')"
-            @update:model-value="update({ isOutputLogged: $event })"
-          />
-          <InfoTooltip :text="t('settings.actionLogOutputInfo')" />
-          <Button
-            class="command-open-log"
-            size="xs"
-            variant="ghost"
-            icon="mdi:file-document-outline"
-            @click="openLog"
-          >
-            {{ t('commands.openLog') }}
-          </Button>
-        </div>
-        <FieldRow
-          v-if="tool?.canSelectPlatforms"
-          group
-          class="command-field"
-          density="compact"
-          :label="t('commands.platforms')"
-          :info="t('commands.platformsInfo')"
-        >
-          <div class="flex flex-wrap gap-3">
-            <FieldCheckbox
-              v-for="platform in COMMAND_PLATFORMS"
-              :key="platform"
-              :label="platformLabels[platform]"
-              :model-value="command.platforms?.includes(platform) ?? false"
-              :data-testid="`command-platform-${platform}`"
-              @update:model-value="togglePlatform(platform, $event)"
-            />
+            <InfoTooltip :text="t('commands.llmArgumentParsingInfo')" />
           </div>
-        </FieldRow>
-        <CommandVoiceFields
-          :command="command"
-          :user-config="userConfig"
-          @update="update"
-        />
-        <div v-if="canParseArguments" class="command-field-row">
-          <FieldSwitch
-            :model-value="command.isLlmArgumentParsingEnabled"
-            :label="t('commands.llmArgumentParsing')"
-            @update:model-value="
-              update({ isLlmArgumentParsingEnabled: $event })
-            "
+          <div v-if="canPreTransform" class="command-field-row">
+            <FieldSwitch
+              :model-value="command.isLlmPreTransformEnabled ?? false"
+              :label="t('commands.llmPreTransform')"
+              @update:model-value="update({ isLlmPreTransformEnabled: $event })"
+            />
+            <InfoTooltip :text="t('commands.llmPreTransformInfo')" />
+          </div>
+          <FieldRow
+            v-if="canPreTransform && command.isLlmPreTransformEnabled"
+            class="command-field"
+            vertical
+            density="compact"
+            :label="t('commands.llmPreTransformPromptLabel')"
+          >
+            <FieldPromptTextArea
+              class="command-llm-pre-transform-prompt"
+              :model-value="command.llmPreTransformPrompt ?? ''"
+              :placeholder="t('commands.llmPreTransformPromptPlaceholder')"
+              :modal-title="t('commands.llmPreTransformPromptLabel')"
+              @update:model-value="update({ llmPreTransformPrompt: $event })"
+            />
+            <template #info>
+              <InfoTooltip :text="t('commands.llmPreTransformPromptInfo')" />
+            </template>
+          </FieldRow>
+          <CommandModelField
+            v-if="isAiCommand"
+            :model-id="commandModelId"
+            :user-config="userConfig"
+            @update="updateOperationConfig('modelId', $event)"
           />
-          <InfoTooltip :text="t('commands.llmArgumentParsingInfo')" />
-        </div>
-        <div v-if="canPreTransform" class="command-field-row">
-          <FieldSwitch
-            :model-value="command.isLlmPreTransformEnabled ?? false"
-            :label="t('commands.llmPreTransform')"
-            @update:model-value="update({ isLlmPreTransformEnabled: $event })"
-          />
-          <InfoTooltip :text="t('commands.llmPreTransformInfo')" />
-        </div>
-        <FieldRow
-          v-if="canPreTransform && command.isLlmPreTransformEnabled"
-          class="command-field"
-          vertical
-          density="compact"
-          :label="t('commands.llmPreTransformPromptLabel')"
-        >
-          <FieldPromptTextArea
-            class="command-llm-pre-transform-prompt"
-            :model-value="command.llmPreTransformPrompt ?? ''"
-            :placeholder="t('commands.llmPreTransformPromptPlaceholder')"
-            :modal-title="t('commands.llmPreTransformPromptLabel')"
-            @update:model-value="update({ llmPreTransformPrompt: $event })"
-          />
-          <template #info>
-            <InfoTooltip :text="t('commands.llmPreTransformPromptInfo')" />
-          </template>
-        </FieldRow>
-        <FieldRow
-          class="command-field"
-          vertical
-          density="compact"
-          :label="t('commands.descriptionLabel')"
-        >
-          <FieldTextArea
-            class="command-description"
-            :model-value="command.description ?? ''"
-            :placeholder="t('commands.descriptionPlaceholder')"
-            @update:model-value="updateDescription"
-          />
+          <FieldRow
+            class="command-field"
+            vertical
+            density="compact"
+            :label="t('commands.descriptionLabel')"
+          >
+            <FieldTextArea
+              class="command-description"
+              :model-value="command.description ?? ''"
+              :placeholder="t('commands.descriptionPlaceholder')"
+              @update:model-value="updateDescription"
+            />
 
-          <template #info
-            ><InfoTooltip :text="t('commands.descriptionInfo')"
-          /></template>
-        </FieldRow>
-      </div>
-    </section>
+            <template #info
+              ><InfoTooltip :text="t('commands.descriptionInfo')"
+            /></template>
+          </FieldRow>
+        </div>
+      </section>
+    </template>
   </div>
 </template>
 
@@ -277,6 +297,11 @@ import {
   schemaShape,
 } from '../../lib/operations/operation-input'
 import { canOperationRunQuietly } from '../../lib/operations/quiet-operation'
+import {
+  PROFILE_COMMAND_OPERATION_ID,
+  profileCommandOperationConfigOf,
+  profileCommandProfileKey,
+} from '../../lib/profile-commands/profile-command-config'
 import { useIpcStore } from '../../stores/ipc'
 import { useOperationsStore } from '../../stores/operations'
 import Badge from '../common/Badge.vue'
@@ -291,6 +316,8 @@ import FieldSelect from '../common/FieldSelect.vue'
 import FieldSwitch from '../common/FieldSwitch.vue'
 import FieldTextArea from '../common/FieldTextArea.vue'
 import InfoTooltip from '../common/InfoTooltip.vue'
+import CommandModelField from './CommandModelField.vue'
+import CommandProfileField from './CommandProfileField.vue'
 import CommandTestRun from './CommandTestRun.vue'
 import CommandVoiceFields from './CommandVoiceFields.vue'
 import CustomActionFields from './CustomActionFields.vue'
@@ -338,9 +365,7 @@ const quietRunIssue = computed(() => {
     const operation = commandOperation(command, operationsStore)
     if (!operation || !canOperationRunQuietly(operation))
       return 'commands.quietOperationUnsupported'
-    if (command.operationId !== 'core.aiTask') continue
-    for (const ref of aiCommandOperationConfigOf(command.operationConfig)
-      .tools) {
+    for (const ref of commandToolRefs(command)) {
       if (
         !isQuietTool({ kind: ref.sourceKind, id: ref.sourceId }, ref.toolName)
       )
@@ -353,6 +378,32 @@ const quietRunIssue = computed(() => {
   }
   return undefined
 })
+/** What the agent of an AI command may call besides its profile */
+const commandToolRefs = (command: CommandConfig) =>
+  command.operationId === 'core.aiTask'
+    ? aiCommandOperationConfigOf(command.operationConfig).tools
+    : command.operationId === PROFILE_COMMAND_OPERATION_ID
+      ? profileCommandOperationConfigOf(command.operationConfig).extraTools
+      : []
+const isProfileCommand = computed(
+  () => props.command.operationId === PROFILE_COMMAND_OPERATION_ID
+)
+const isAiCommand = computed(
+  () => isProfileCommand.value || props.command.operationId === 'core.aiTask'
+)
+/** A profile command shows the rest of its settings once it has a profile */
+const needsProfile = computed(
+  () =>
+    isProfileCommand.value &&
+    !profileCommandProfileKey(
+      profileCommandOperationConfigOf(props.command.operationConfig)
+    )
+)
+const commandModelId = computed(() =>
+  isProfileCommand.value
+    ? profileCommandOperationConfigOf(props.command.operationConfig).modelId
+    : aiCommandOperationConfigOf(props.command.operationConfig).modelId
+)
 /** A script or a webhook: its settings have an editor of their own */
 const customActionOperation = computed(
   () =>

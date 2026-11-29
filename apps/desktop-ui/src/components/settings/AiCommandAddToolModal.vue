@@ -69,6 +69,7 @@
               >
                 <span class="add-tool-row-label">{{ item.label }}</span>
                 <div class="add-tool-row-meta">
+                  <Badge v-if="item.note" tone="muted">{{ item.note }}</Badge>
                   <ToolHintBadges :annotations="item.annotations" />
                   <Badge v-if="isSelected(item.ref)" tone="muted">
                     {{ t('commands.aiToolAlreadyAdded') }}
@@ -124,6 +125,8 @@ export interface ToolCandidate {
   label: string
   /** What the tool may do, as the AI command runs it */
   annotations: ToolAnnotations
+  /** Why the tool is worth a look, e.g. the profile asks for it */
+  note?: string
 }
 
 export interface ToolCandidateGroup {

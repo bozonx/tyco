@@ -1,18 +1,5 @@
 <template>
   <FieldRow
-    v-if="profileConfig"
-    vertical
-    density="compact"
-    required
-    :label="t('settings.chatPromptProfile')"
-  >
-    <FieldSelect
-      :model-value="profileKey"
-      :options="profileOptions"
-      @update:model-value="setProfile"
-    />
-  </FieldRow>
-  <FieldRow
     vertical
     density="compact"
     :label="t('commands.aiPromptLabel')"
@@ -34,96 +21,57 @@
     </div>
     <VariableReferenceHints :templates="[config.prompt]" />
   </FieldRow>
-  <FieldRow
-    v-if="profileConfig"
-    vertical
-    density="compact"
-    :label="t('commands.aiTaskModel')"
-  >
-    <FieldSelect
-      :model-value="profileConfig.modelId ?? ''"
-      :options="modelOptions"
-      @update:model-value="emit('update', 'modelId', $event || undefined)"
-    />
-  </FieldRow>
-
-  <FieldRow
-    v-if="profile"
-    vertical
-    density="compact"
-    :label="t('commands.profileCapabilities')"
-  >
-    <ul class="ai-capabilities">
-      <li v-if="profileFileActions.length">
-        {{ t('chat.fileLocation.profileFiles') }} ·
-        {{ profileFileActions.join(', ') }}
-      </li>
-      <li
-        v-if="
-          fileCapabilities?.readableProjectCount ||
-          fileCapabilities?.writableProjectCount
-        "
-      >
-        {{
-          t('toolPermissions.summaryProjectsRead', {
-            count: fileCapabilities.readableProjectCount,
-          })
-        }}
-        · {{ t('chatTools.files.writeFile') }} ({{
-          fileCapabilities.writableProjectCount
-        }})
-      </li>
-      <li v-if="profile.memoryMode !== 'off'">
-        {{ t('settings.profileMemoryTitle') }} ·
-        {{ t('settings.profileMemoryModeReadOnly') }}
-      </li>
-      <li v-for="group in allowedGroups" :key="group.id">
-        {{ group.label }} ·
-        <template v-if="group.id === 'commands'">{{
-          group.items.length
-        }}</template>
-        <template v-else>{{
-          group.items.map((item) => item.label).join(', ')
-        }}</template>
-      </li>
-      <li v-if="!hasCapabilities">{{ t('commands.profileNoCapabilities') }}</li>
-    </ul>
-  </FieldRow>
-
-  <FieldRow
-    v-if="askingCandidates.length || hasAskingFiles"
-    vertical
-    density="compact"
-    :label="t('commands.profileAsks')"
-  >
-    <div class="ai-tools-list">
-      <div
-        v-for="item in askingCandidates"
-        :key="refKey(item.ref)"
-        class="ai-tool-row"
-      >
-        <span class="ai-tool-row-label">{{ item.label }}</span>
-        <Button size="sm" variant="neutral" @click="handleAddTool(item.ref)">
-          {{ t('commands.profileGrantTool') }}
-        </Button>
-      </div>
-      <div v-if="hasAskingFiles" class="ai-tool-row">
-        <span>{{ t('chatTools.files.group') }}</span>
-        <Button
-          v-if="settingsContext"
-          size="sm"
-          variant="neutral"
-          @click="
-            settingsContext.navigate(
-              `${profileTab(profileKey)}#profile-project-access`
-            )
-          "
-        >
-          {{ t('settings.projectsTitle') }}
-        </Button>
-      </div>
-    </div>
-  </FieldRow>
+  <div v-if="profile" class="ai-capabilities-summary">
+    <span>{{ t('commands.profileCapabilitiesSummary') }}</span>
+    <InfoTooltip :aria-label="t('commands.profileCapabilities')">
+      <p class="ai-capabilities-title">
+        {{ t('commands.profileCapabilities') }}
+      </p>
+      <ul class="ai-capabilities">
+        <li v-if="profileFileActions.length">
+          {{ t('chat.fileLocation.profileFiles') }}:
+          {{ profileFileActions.join(', ') }}
+        </li>
+        <li v-if="fileCapabilities?.readableProjectCount">
+          {{
+            t('commands.profileProjectsSummary', {
+              readCount: fileCapabilities.readableProjectCount,
+              writeCount: fileCapabilities.writableProjectCount,
+            })
+          }}
+        </li>
+        <li v-if="profile.memoryMode !== 'off'">
+          {{ t('settings.profileMemoryTitle') }}:
+          {{ t('settings.profileMemoryModeReadOnly') }}
+        </li>
+        <li v-for="group in allowedGroups" :key="group.id">
+          {{ group.label }}:
+          {{ group.items.map((item) => item.label).join(', ') }}
+        </li>
+        <li v-if="!hasCapabilities">
+          {{ t('commands.profileNoCapabilities') }}
+        </li>
+      </ul>
+      <p v-if="askingCandidates.length" class="ai-capabilities-note">
+        {{ t('commands.profileAsksToolsNote') }}
+      </p>
+      <p v-if="hasAskingFiles" class="ai-capabilities-note">
+        {{ t('commands.profileAsksFilesNote') }}
+      </p>
+    </InfoTooltip>
+    <Button
+      v-if="hasAskingFiles && settingsContext"
+      size="xs"
+      variant="ghost"
+      @click="
+        settingsContext.navigate(
+          `${profileTab(profileKey)}#profile-project-access`
+        )
+      "
+    >
+      {{ t('settings.projectsTitle') }}
+    </Button>
+  </div>
   <FieldRow
     vertical
     density="compact"
@@ -169,6 +117,13 @@
             />
             <span class="ai-tool-row-label">{{ item.label }}</span>
             <ToolHintBadges :annotations="item.annotations" warnings-only />
+            <Badge
+              v-if="hasNoDescription(item.ref)"
+              tone="warning"
+              :title="t('commands.aiToolNoDescriptionHint')"
+            >
+              {{ t('commands.aiToolNoDescription') }}
+            </Badge>
           </div>
           <IconButton
             size="sm"
@@ -262,11 +217,6 @@ import {
   callableCommands,
 } from '../../lib/ai-commands/ai-command-config'
 import {
-  configProfileFields,
-  workspaceOfRef,
-} from '../../lib/ai-profiles/profile-ref'
-import { workspaceLabel } from '../../lib/ai-profiles/workspace-groups'
-import {
   CURRENT_TIME_TOOL,
   isDebugChatToolsEnabled,
 } from '../../lib/chat-tools/debug-chat-tools'
@@ -292,12 +242,7 @@ import {
   toolSourceInfo,
 } from '../../lib/chat-tools/tool-catalog-entries'
 import { normalizeCommands } from '../../lib/commands/command-config'
-import { commandLabel } from '../../lib/commands/command-runtime'
-import {
-  modelLabel,
-  normalizeLlmConfig,
-  taskModel,
-} from '../../lib/llm/llm-config'
+import { commandIcon, commandLabel } from '../../lib/commands/command-runtime'
 import {
   PROFILE_COMMAND_OPERATION_ID,
   profileCommandOperationConfigOf,
@@ -308,6 +253,7 @@ import { SETTINGS_CONTEXT_KEY } from '../../lib/settings/settings-context'
 import { profileTab } from '../../lib/settings/settings-navigation'
 import { useAiProfilesStore } from '../../stores/ai-profiles'
 import { useIpcStore } from '../../stores/ipc'
+import { useOperationsStore } from '../../stores/operations'
 import { useSecretsStore } from '../../stores/secrets'
 import AppIcon from '../common/AppIcon.vue'
 import Badge from '../common/Badge.vue'
@@ -315,8 +261,8 @@ import Button from '../common/Button.vue'
 import ConfirmModal from '../common/ConfirmModal.vue'
 import FieldPromptTextArea from '../common/FieldPromptTextArea.vue'
 import FieldRow from '../common/FieldRow.vue'
-import FieldSelect from '../common/FieldSelect.vue'
 import IconButton from '../common/IconButton.vue'
+import InfoTooltip from '../common/InfoTooltip.vue'
 import ToolHintBadges from '../common/ToolHintBadges.vue'
 import AiCommandAddToolModal, {
   type ToolCandidate,
@@ -365,52 +311,6 @@ const profileKey = computed(() =>
 const profile = computed(() =>
   profileKey.value ? aiProfiles.getProfile(profileKey.value) : undefined
 )
-const profileOptions = computed(() => [
-  { id: '', name: t('quickAiRequest.selectProfile') },
-  ...aiProfiles.profiles.map((item) => {
-    const workspace = aiProfiles.workspaces.find(
-      (space) => space.workspaceId === workspaceOfRef(item.id)
-    )
-    return {
-      id: item.id,
-      name: workspace
-        ? `${item.name} · ${workspaceLabel(workspace, t('settings.aiWorkspaces.main'))}`
-        : item.name,
-    }
-  }),
-  ...(profileKey.value && !profile.value
-    ? [{ id: profileKey.value, name: t('settings.profileNotFound') }]
-    : []),
-])
-
-function setProfile(value: string | number | undefined) {
-  const { vaultId: _workspace, ...rest } = props.command.operationConfig
-  emit('update-config', {
-    ...rest,
-    ...configProfileFields(typeof value === 'string' ? value : ''),
-  })
-}
-
-const modelOptions = computed(() => {
-  const llm = normalizeLlmConfig(props.userConfig?.llm)
-  const defaultModel = taskModel(llm, 'aiTask')
-  const selected = profileConfig.value?.modelId
-  return [
-    {
-      id: '',
-      name: t('commands.profileDefaultModel', {
-        model: defaultModel
-          ? modelLabel(defaultModel)
-          : t('settings.taskModelNone'),
-      }),
-    },
-    ...llm.models.map((model) => ({ id: model.id, name: modelLabel(model) })),
-    ...(selected && !llm.models.some((model) => model.id === selected)
-      ? [{ id: selected, name: selected }]
-      : []),
-  ]
-})
-
 const scope = computed(() =>
   profile.value && profileConfig.value
     ? profileCommandScope(
@@ -507,7 +407,20 @@ const pluginSources = usePluginToolSources()
 const isAddModalOpen = ref(false)
 const toolToRemove = ref<{ ref: ToolRef; label: string } | null>(null)
 
+const operationsStore = useOperationsStore()
+const commandOf = (ref: ToolRef) =>
+  ref.sourceKind === 'commands' && ref.toolName
+    ? commands.value.find((command) => command.id === ref.toolName)
+    : undefined
+/** A command the agent cannot tell the purpose of: it has no description */
+const hasNoDescription = (ref: ToolRef) => {
+  const command = commandOf(ref)
+  return command !== undefined && !command.description.trim()
+}
+
 function toolIcon(ref: ToolRef): string {
+  const command = commandOf(ref)
+  if (command) return commandIcon(command, operationsStore)
   return (
     candidateGroups.value.find((group) =>
       group.items.some(
@@ -565,7 +478,8 @@ const candidateGroups = computed<ToolCandidateGroup[]>(() => {
         .map((command): ToolCandidate => ({
           ref: commandToolRef(command.id),
           label: commandLabel(command),
-          annotations: COMMAND_TOOL,
+          // what a command does is not known: it shows no hints
+          annotations: {},
         })),
     },
     ...(isDebugChatToolsEnabled()
@@ -615,6 +529,14 @@ const candidateGroups = computed<ToolCandidateGroup[]>(() => {
 const candidates = computed(() =>
   candidateGroups.value.flatMap((group) => group.items)
 )
+/** The hints of a whole source: the strongest of its tools */
+const sourceAnnotations = (items: readonly ToolCandidate[]) => ({
+  readOnlyHint: items.every((item) => item.annotations.readOnlyHint === true),
+  destructiveHint: items.some(
+    (item) => item.annotations.destructiveHint === true
+  ),
+  openWorldHint: items.some((item) => item.annotations.openWorldHint === true),
+})
 const pickerGroups = computed(() =>
   candidateGroups.value.map((group) => {
     const first = group.items[0]
@@ -623,16 +545,23 @@ const pickerGroups = computed(() =>
     const source: ToolCandidate = {
       ref: { sourceKind, sourceId },
       label: `${group.label} · ${t('history.filterAll')}`,
-      annotations: COMMAND_TOOL,
+      annotations: sourceAnnotations(group.items),
     }
-    return { ...group, items: [source, ...group.items] }
+    // what the profile asks for comes first: a command runs it only if added
+    const asking = group.items
+      .filter((item) => isAsking(item))
+      .map((item) => ({ ...item, note: t('commands.profileAsksNote') }))
+    const others = group.items.filter((item) => !isAsking(item))
+    return { ...group, items: [source, ...asking, ...others] }
   })
 )
 
 const catalogTool = (item: ToolCandidate): CatalogTool => ({
   source: { kind: item.ref.sourceKind, id: item.ref.sourceId },
   name: item.ref.toolName ?? '',
-  annotations: item.annotations,
+  // a command counts as reaching outside, though it shows no hints
+  annotations:
+    item.ref.sourceKind === 'commands' ? COMMAND_TOOL : item.annotations,
 })
 const allowedGroups = computed(() => {
   const current = scope.value
@@ -652,17 +581,17 @@ const allowedGroups = computed(() => {
     }))
     .filter((group) => group.items.length)
 })
-const askingCandidates = computed(() => {
+/** A tool the profile asks for: the command, which asks nothing, has it off */
+function isAsking(item: ToolCandidate) {
   const current = scope.value
-  if (!current) return []
-  return candidates.value.filter((item) => {
-    const tool = catalogTool(item)
-    return (
-      toolStateIn({ ...current, kind: 'profile' }, tool) === 'ask' &&
-      toolStateIn(current, tool) === 'off'
-    )
-  })
-})
+  if (!current) return false
+  const tool = catalogTool(item)
+  return (
+    toolStateIn({ ...current, kind: 'profile' }, tool) === 'ask' &&
+    toolStateIn(current, tool) === 'off'
+  )
+}
+const askingCandidates = computed(() => candidates.value.filter(isAsking))
 const hasCapabilities = computed(
   () =>
     allowedGroups.value.length > 0 ||
@@ -759,9 +688,27 @@ function confirmRemoveTool() {
 }
 </script>
 <style scoped>
+.ai-capabilities-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  font-size: var(--text-caption);
+  color: var(--app-text-muted);
+}
+
+.ai-capabilities-title {
+  margin: 0 0 var(--space-xs);
+  font-weight: 600;
+}
+
 .ai-capabilities {
+  margin: 0;
   list-style: disc;
   padding-inline-start: var(--space-lg);
+}
+
+.ai-capabilities-note {
+  margin: var(--space-xs) 0 0;
 }
 
 .ai-tools-container {

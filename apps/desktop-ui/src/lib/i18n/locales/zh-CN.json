@@ -293,11 +293,8 @@
     "profileCommands": "个人档案 AI 命令",
     "profileCapabilities": "命令可以执行的操作",
     "profileNoCapabilities": "没有可用工具",
-    "profileAsks": "个人档案要求先确认，因此不可用",
-    "profileGrantTool": "允许此命令使用",
-    "profileExtraTools": "额外权限",
+    "profileExtraTools": "命令工具",
     "profileExtraToolsInfo": "任何能运行此命令的人都可以通过该命令使用这些权限。读取文件或记忆后，只有在此授权的工具才能向 TyCo 外部发送数据。",
-    "profileDefaultModel": "与 AI 命令相同（{model}）",
     "profileCommandsUnavailable": "将变为不可用的个人档案命令数：{count}。这些命令仍会保留在命令库中。",
     "advanced": "高级",
     "afterRunCopy": "复制到剪贴板",
@@ -413,7 +410,18 @@
     "aiAddToolEmpty": "没有可添加的工具",
     "aiToolAlreadyAdded": "已添加",
     "aiRemoveToolConfirmTitle": "删除工具？",
-    "aiRemoveToolConfirmMessage": "是否从代理允许的工具中移除 {name}？"
+    "aiRemoveToolConfirmMessage": "是否从代理允许的工具中移除 {name}？",
+    "profileCapabilitiesSummary": "使用配置文件中无需确认的权限运行",
+    "profileProjectsSummary": "项目：读取 {readCount}，写入 {writeCount}",
+    "profileAsksToolsNote": "配置文件要求确认的工具在命令中处于关闭状态。若要允许，请将其添加到“命令工具”。",
+    "profileAsksFilesNote": "配置文件要求确认的项目文件夹对命令不可用。",
+    "profileAsksNote": "配置文件需确认",
+    "profileSelectHint": "请选择命令所使用的配置文件。之后会显示其他设置。",
+    "aiToolNoDescription": "无描述",
+    "aiToolNoDescriptionHint": "AI 无法得知此命令的作用。请在命令的高级设置中添加面向 AI 的描述。",
+    "commandModel": "模型",
+    "defaultModel": "AI 命令默认模型（{model}）",
+    "modelGone": "{model}（已删除，将使用默认模型）"
   },
   "common": {
     "add": "添加",
@@ -1587,7 +1595,8 @@
     "transformationDescription": "使用配置的转换提示词通过 LLM 转换文本",
     "translate": "翻译",
     "translateDescription": "将文本翻译为命令中选择的语言",
-    "webhookDescription": "发送 HTTP 请求，例如发送到 n8n 或 Home Assistant"
+    "webhookDescription": "发送 HTTP 请求，例如发送到 n8n 或 Home Assistant",
+    "profileTaskNoProfile": "请选择命令的配置文件。"
   },
   "translationErrors": {
     "auth": "身份验证失败。请检查您的 API 密钥或访问凭据。",

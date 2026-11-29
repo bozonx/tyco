@@ -63,7 +63,14 @@ export function aiCommandOperationConfigOf(
     !Array.isArray(config.http)
       ? (config.http as AiCommandOperationConfig['http'])
       : undefined
-  return { prompt: stringOr(config.prompt), tools, ...(http ? { http } : {}) }
+  const modelId =
+    typeof config.modelId === 'string' ? config.modelId.trim() : ''
+  return {
+    prompt: stringOr(config.prompt),
+    tools,
+    ...(modelId ? { modelId } : {}),
+    ...(http ? { http } : {}),
+  }
 }
 
 /** The ids of the commands on an AI command's whitelist */

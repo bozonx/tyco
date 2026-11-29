@@ -293,11 +293,8 @@
     "profileCommands": "プロフィールのAIコマンド",
     "profileCapabilities": "コマンドでできること",
     "profileNoCapabilities": "利用できるツールはありません",
-    "profileAsks": "プロフィールで確認が必要なため利用できません",
-    "profileGrantTool": "このコマンドに許可",
-    "profileExtraTools": "追加の権限",
+    "profileExtraTools": "コマンドのツール",
     "profileExtraToolsInfo": "このコマンドを実行できる人は、コマンドを通じてこれらの権限を使えます。ファイルやメモリを読み取った後は、ここで許可されたツールだけがTyCoの外部にデータを送信できます。",
-    "profileDefaultModel": "AIコマンドと同じ（{model}）",
     "profileCommandsUnavailable": "利用できなくなるプロフィールコマンドの数：{count}。コマンドライブラリには残ります。",
     "advanced": "高度な設定",
     "afterRunCopy": "クリップボードへ",
@@ -413,7 +410,18 @@
     "aiAddToolEmpty": "追加可能なツールがありません",
     "aiToolAlreadyAdded": "追加済み",
     "aiRemoveToolConfirmTitle": "ツールを削除しますか？",
-    "aiRemoveToolConfirmMessage": "エージェントの許可されたツールから {name} を削除しますか？"
+    "aiRemoveToolConfirmMessage": "エージェントの許可されたツールから {name} を削除しますか？",
+    "profileCapabilitiesSummary": "確認が不要なプロファイルの権限で動作します",
+    "profileProjectsSummary": "プロジェクト：読み取り {readCount}、書き込み {writeCount}",
+    "profileAsksToolsNote": "プロファイルが確認を求めるツールは、コマンドではオフになります。許可するには「コマンドのツール」に追加してください。",
+    "profileAsksFilesNote": "プロファイルが確認を求めるプロジェクトフォルダーは、コマンドから利用できません。",
+    "profileAsksNote": "プロファイルが確認",
+    "profileSelectHint": "コマンドが動作するプロファイルを選んでください。その後にほかの設定が表示されます。",
+    "aiToolNoDescription": "説明なし",
+    "aiToolNoDescriptionHint": "AI はこのコマンドの役割を判断できません。コマンドの詳細設定で AI 向けの説明を追加してください。",
+    "commandModel": "モデル",
+    "defaultModel": "AI コマンドの既定 ({model})",
+    "modelGone": "{model}（削除済み、既定のモデルを使用）"
   },
   "common": {
     "add": "追加",
@@ -1587,7 +1595,8 @@
     "transformationDescription": "設定された変換プロンプトを使用してLLMでテキストを変換します",
     "translate": "翻訳",
     "translateDescription": "コマンドで選択された言語にテキストを翻訳します",
-    "webhookDescription": "n8nやHome AssistantなどにHTTPリクエストを送信します"
+    "webhookDescription": "n8nやHome AssistantなどにHTTPリクエストを送信します",
+    "profileTaskNoProfile": "コマンドのプロファイルを選んでください。"
   },
   "translationErrors": {
     "auth": "認証に失敗しました。APIキーまたはアクセス権限を確認してください。",

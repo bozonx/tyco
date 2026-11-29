@@ -293,11 +293,8 @@
     "profileCommands": "Commandes IA du profil",
     "profileCapabilities": "Ce que la commande peut faire",
     "profileNoCapabilities": "Aucun outil disponible",
-    "profileAsks": "Indisponible car le profil demande une confirmation",
-    "profileGrantTool": "Autoriser pour cette commande",
-    "profileExtraTools": "Autorisations supplémentaires",
+    "profileExtraTools": "Outils de la commande",
     "profileExtraToolsInfo": "Toute personne pouvant exécuter cette commande peut utiliser ces autorisations par son intermédiaire. Après lecture de fichiers ou de la mémoire, seuls les outils autorisés ici peuvent envoyer des données hors de TyCo.",
-    "profileDefaultModel": "Comme pour les commandes IA ({model})",
     "profileCommandsUnavailable": "Nombre de commandes du profil qui deviendront indisponibles : {count}. Elles resteront dans la bibliothèque de commandes.",
     "advanced": "Avancé",
     "afterRunCopy": "Dans le presse-papiers",
@@ -413,7 +410,18 @@
     "aiAddToolEmpty": "Aucun outil disponible à ajouter",
     "aiToolAlreadyAdded": "Ajouté",
     "aiRemoveToolConfirmTitle": "Supprimer l’outil ?",
-    "aiRemoveToolConfirmMessage": "Retirer {name} des outils autorisés de l’agent ?"
+    "aiRemoveToolConfirmMessage": "Retirer {name} des outils autorisés de l’agent ?",
+    "profileCapabilitiesSummary": "Fonctionne avec les autorisations du profil qui ne demandent pas de confirmation",
+    "profileProjectsSummary": "Projets : lecture {readCount}, écriture {writeCount}",
+    "profileAsksToolsNote": "Les outils pour lesquels le profil demande une confirmation sont désactivés dans la commande. Ajoutez-les dans « Outils de la commande » pour les autoriser.",
+    "profileAsksFilesNote": "Les dossiers de projet pour lesquels le profil demande une confirmation ne sont pas accessibles à la commande.",
+    "profileAsksNote": "Le profil demande",
+    "profileSelectHint": "Choisissez le profil pour lequel la commande fonctionne. Les autres réglages apparaîtront ensuite.",
+    "aiToolNoDescription": "Aucune description",
+    "aiToolNoDescriptionHint": "L’IA ne peut pas savoir ce que fait cette commande. Ajoutez une description pour l’IA dans les réglages avancés de la commande.",
+    "commandModel": "Modèle",
+    "defaultModel": "Par défaut pour les commandes IA ({model})",
+    "modelGone": "{model} (supprimé, le modèle par défaut est utilisé)"
   },
   "common": {
     "add": "Ajouter",
@@ -1587,7 +1595,8 @@
     "transformationDescription": "Transforme le texte à l'aide du prompt de transformation configuré avec le LLM",
     "translate": "Traduire",
     "translateDescription": "Traduit le texte dans la langue choisie dans la commande",
-    "webhookDescription": "Envoie une requête HTTP, par ex. à n8n ou Home Assistant"
+    "webhookDescription": "Envoie une requête HTTP, par ex. à n8n ou Home Assistant",
+    "profileTaskNoProfile": "Choisissez le profil de la commande."
   },
   "translationErrors": {
     "auth": "Échec de l’authentification. Vérifiez votre clé API.",

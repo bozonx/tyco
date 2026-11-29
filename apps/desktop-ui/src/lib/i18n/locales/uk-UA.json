@@ -293,11 +293,8 @@
     "profileCommands": "ШІ-команди профілю",
     "profileCapabilities": "Що може команда",
     "profileNoCapabilities": "Немає доступних інструментів",
-    "profileAsks": "Недоступно, бо профіль запитує підтвердження",
-    "profileGrantTool": "Дозволити команді",
-    "profileExtraTools": "Додаткові дозволи",
+    "profileExtraTools": "Інструменти команди",
     "profileExtraToolsInfo": "Той, хто може запустити команду, може скористатися цими дозволами через неї. Після читання файлів або пам’яті лише дозволені тут інструменти можуть надсилати дані за межі TyCo.",
-    "profileDefaultModel": "Як у ШІ-команд ({model})",
     "profileCommandsUnavailable": "Кількість команд профілю, які стануть недоступними: {count}. Вони залишаться в бібліотеці команд.",
     "advanced": "Додатково",
     "afterRunCopy": "У буфер обміну",
@@ -413,7 +410,18 @@
     "aiAddToolEmpty": "Немає доступних інструментів для додавання",
     "aiToolAlreadyAdded": "Додано",
     "aiRemoveToolConfirmTitle": "Видалити інструмент?",
-    "aiRemoveToolConfirmMessage": "Вилучити інструмент «{name}» зі списку дозволених інструментів агента?"
+    "aiRemoveToolConfirmMessage": "Вилучити інструмент «{name}» зі списку дозволених інструментів агента?",
+    "profileCapabilitiesSummary": "Працює з правами профілю, які не потребують підтвердження",
+    "profileProjectsSummary": "Проєкти: читання {readCount}, запис {writeCount}",
+    "profileAsksToolsNote": "Інструменти, для яких профіль запитує підтвердження, у команді вимкнені. Щоб дозволити їх, додайте їх в «Інструменти команди».",
+    "profileAsksFilesNote": "Папки проєктів, для яких профіль запитує підтвердження, команді недоступні.",
+    "profileAsksNote": "Профіль запитує",
+    "profileSelectHint": "Виберіть профіль, від імені якого працює команда. Інші налаштування з’являться після цього.",
+    "aiToolNoDescription": "Немає опису",
+    "aiToolNoDescriptionHint": "ШІ не зрозуміє, що робить ця команда. Додайте опис для ШІ в додаткових налаштуваннях команди.",
+    "commandModel": "Модель",
+    "defaultModel": "Типова для ШІ-команд ({model})",
+    "modelGone": "{model} (видалена, використовується типова)"
   },
   "common": {
     "add": "Додати",
@@ -1587,7 +1595,8 @@
     "transformationDescription": "Трансформує текст за допомогою налаштованого промпту трансформації та LLM",
     "translate": "Перекласти",
     "translateDescription": "Перекладає текст мовою, вибраною в команді",
-    "webhookDescription": "Надсилає HTTP-запит, наприклад до n8n або Home Assistant"
+    "webhookDescription": "Надсилає HTTP-запит, наприклад до n8n або Home Assistant",
+    "profileTaskNoProfile": "Виберіть профіль команди."
   },
   "translationErrors": {
     "auth": "Помилка автентифікації. Перевірте ключ API або дані доступу.",
