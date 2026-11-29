@@ -1935,10 +1935,10 @@
     "recordingStoppedBySettings": "錄音已停止：對話歷史設定已變更。"
   },
   "toolPermissions": {
-    "riskRead": "讀取",
-    "riskWrite": "變更資料",
-    "riskDestructive": "刪除",
-    "riskExternal": "外部請求",
+    "hintReadOnly": "讀取",
+    "hintWrite": "變更資料",
+    "hintDestructive": "刪除",
+    "hintOpenWorld": "外部請求",
     "sourceCore": "內建",
     "sourcePlugin": "外掛",
     "sourceThirdPartyPlugin": "第三方外掛",

@@ -40,8 +40,9 @@ export function alwaysAllowedProfilePatch(
     return {
       tools: withToolState(
         profile.tools,
-        // the risk only matters for the default, which `allow` is compared to
-        { source: target.source, name: target.toolName, risk: 'external' },
+        // the annotations only matter for the default, which `allow` is
+        // compared to: unknown ones are not read-only, so `allow` is kept
+        { source: target.source, name: target.toolName, annotations: {} },
         'allow'
       ),
     }

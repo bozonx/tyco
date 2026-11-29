@@ -1939,10 +1939,10 @@
     "recordingStoppedBySettings": "A felvétel leállt: megváltoztak a párbeszéd-előzmények beállításai."
   },
   "toolPermissions": {
-    "riskRead": "Olvasás",
-    "riskWrite": "Adatot módosít",
-    "riskDestructive": "Töröl",
-    "riskExternal": "Külső kérés",
+    "hintReadOnly": "Olvasás",
+    "hintWrite": "Adatot módosít",
+    "hintDestructive": "Töröl",
+    "hintOpenWorld": "Külső kérés",
     "sourceCore": "Beépített",
     "sourcePlugin": "Bővítmény",
     "sourceThirdPartyPlugin": "Külső bővítmény",

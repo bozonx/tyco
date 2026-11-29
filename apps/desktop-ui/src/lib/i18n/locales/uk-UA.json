@@ -1939,10 +1939,10 @@
     "recordingStoppedBySettings": "Запис зупинено: змінилися налаштування історії діалогів."
   },
   "toolPermissions": {
-    "riskRead": "Читання",
-    "riskWrite": "Змінює дані",
-    "riskDestructive": "Видаляє",
-    "riskExternal": "Зовнішній запит",
+    "hintReadOnly": "Читання",
+    "hintWrite": "Змінює дані",
+    "hintDestructive": "Видаляє",
+    "hintOpenWorld": "Зовнішній запит",
     "sourceCore": "Вбудований",
     "sourcePlugin": "Плагін",
     "sourceThirdPartyPlugin": "Сторонній плагін",

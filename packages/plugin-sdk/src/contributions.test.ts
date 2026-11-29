@@ -122,42 +122,66 @@ describe('validateChatToolContribution', () => {
     labelKey: 'count',
     description: 'Counts words',
     inputSchema: { type: 'object', properties: { text: { type: 'string' } } },
-    risk: 'read',
+    annotations: { readOnlyHint: true, openWorldHint: false },
     run: () => ({ ok: true }),
   }
 
-  it('accepts a described tool with a risk and a callback', () => {
+  it('accepts a described tool with MCP annotations and a callback', () => {
     expect(() => validateChatToolContribution(tool, [])).not.toThrow()
+    expect(() =>
+      validateChatToolContribution({ ...tool, annotations: undefined }, [])
+    ).not.toThrow()
   })
 
-  it('refuses a tool without a description, risk or callback', () => {
+  it('refuses a tool without a description or callback, or with bad annotations', () => {
     expect(() =>
       validateChatToolContribution({ ...tool, description: ' ' }, [])
     ).toThrow()
     expect(() =>
-      validateChatToolContribution({ ...tool, risk: 'none' }, [])
+      validateChatToolContribution({ ...tool, annotations: 'read' }, [])
+    ).toThrow()
+    expect(() =>
+      validateChatToolContribution(
+        { ...tool, annotations: { readOnlyHint: 'yes' } },
+        []
+      )
+    ).toThrow()
+    expect(() =>
+      validateChatToolContribution(
+        { ...tool, annotations: { idempotent: true } },
+        []
+      )
     ).toThrow()
     expect(() =>
       validateChatToolContribution({ ...tool, run: undefined }, [])
     ).toThrow()
   })
 
-  it('makes a plugin that reaches past the app declare the external risk', () => {
+  it('keeps a plugin that reaches past the app from denying the open world', () => {
     expect(() => validateChatToolContribution(tool, ['notes'])).toThrow(
-      /external/
+      /openWorldHint/
     )
     expect(() => validateChatToolContribution(tool, ['browser'])).toThrow()
     expect(() =>
-      validateChatToolContribution({ ...tool, risk: 'external' }, ['notes'])
+      validateChatToolContribution(
+        { ...tool, annotations: { readOnlyHint: true } },
+        ['notes']
+      )
     ).not.toThrow()
   })
 
-  it('makes a plugin with the editor declare at least the write risk', () => {
+  it('keeps a plugin with the editor from claiming to be read-only', () => {
     expect(() => validateChatToolContribution(tool, ['editor'])).toThrow(
-      /write/
+      /readOnlyHint/
     )
     expect(() =>
-      validateChatToolContribution({ ...tool, risk: 'write' }, ['editor'])
+      validateChatToolContribution(
+        {
+          ...tool,
+          annotations: { destructiveHint: false, openWorldHint: false },
+        },
+        ['editor']
+      )
     ).not.toThrow()
   })
 })

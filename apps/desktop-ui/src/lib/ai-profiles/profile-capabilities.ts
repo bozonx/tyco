@@ -3,6 +3,7 @@ import type { AiProfile, ToolCatalogSettings } from '@tyco/shared'
 import {
   COMMANDS_SOURCE,
   FILES_SOURCE,
+  WEB_READ_TOOL,
   WEB_SOURCE,
   effectiveToolState,
   isCommandPicked,
@@ -60,7 +61,7 @@ export function profileCapabilities(
       effectiveToolState(catalog, profile.tools, {
         source: WEB_SOURCE,
         name,
-        risk: 'read',
+        annotations: WEB_READ_TOOL,
       }) !== 'off'
   )
   if (hasWeb) parts.push({ key: 'toolPermissions.summaryWeb' })

@@ -14,6 +14,7 @@ import {
   chatToolName,
   toolResultForModel,
 } from './registered-operation-adapter'
+import { COMMAND_TOOL } from './tool-catalog'
 
 const signal = new AbortController().signal
 
@@ -63,14 +64,14 @@ describe('registered-operation-adapter', () => {
 
     const definition = await adaptRegisteredOperation(tool, {
       source: { kind: 'core', id: 'debug' },
-      risk: 'read',
+      annotations: { readOnlyHint: true, openWorldHint: false },
       config: { strict: true },
     })
 
     expect(definition).toMatchObject({
       name: await chatToolName('text.upper'),
       source: { kind: 'core', id: 'debug' },
-      risk: 'read',
+      annotations: { readOnlyHint: true, openWorldHint: false },
       labelKey: 'operations.upper',
       icon: 'mdi:format-letter-case-upper',
       description: 'Upper-cases a text',
@@ -118,9 +119,11 @@ describe('registered-operation-adapter', () => {
       isEnabled: true,
     }
 
-    const definition = await adaptCommand(command, tool, { risk: 'external' })
+    const definition = await adaptCommand(command, tool, {})
     expect(definition.source).toEqual({ kind: 'commands', id: 'commands' })
     expect(definition.catalogName).toBe('cmd-1')
+    // Tyco cannot know what a command does: it may reach out and change data
+    expect(definition.annotations).toEqual(COMMAND_TOOL)
     expect(definition.sourceLabel).toBe('My Custom Script')
     expect(definition.name).toBe(await chatToolName('cmd-1'))
     expect(definition.label).toBe('My Custom Script')

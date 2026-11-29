@@ -156,11 +156,10 @@
 import { computed, inject, ref } from 'vue'
 
 import { useI18n } from '../../composables/use-i18n'
-import { commandRiskLookup } from '../../lib/ai-commands/ai-command-config'
 import {
   COMMANDS_SOURCE,
+  COMMAND_TOOL,
   type CatalogTool,
-  commandRisk,
   isCommandPicked,
   isSourceAvailable,
   sourceState,
@@ -256,14 +255,13 @@ const isAvailable = computed(() =>
 )
 
 /** The commands as tools, for their policy; every one, picked or not */
-const commandTools = computed<CatalogTool[]>(() => {
-  const lookup = commandRiskLookup(props.commands)
-  return supportedCommands.value.map((command) => ({
+const commandTools = computed<CatalogTool[]>(() =>
+  supportedCommands.value.map((command) => ({
     source: COMMANDS_SOURCE,
     name: command.id,
-    risk: commandRisk(command, lookup),
+    annotations: COMMAND_TOOL,
   }))
-})
+)
 
 /** The policy of the commands, whichever are picked */
 const groupState = computed(() =>

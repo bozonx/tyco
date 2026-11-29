@@ -14,6 +14,7 @@ import {
   stricterAccess,
   type FileToolsDependencies,
 } from './file-tools'
+import { isDestructiveTool } from './tool-catalog'
 
 const roots: AiFileRoot[] = [
   { path: 'workspace', read: 'allow', write: 'allow', delete: 'allow' },
@@ -175,8 +176,12 @@ describe('file-tools', () => {
     expect(access('delete_path', { path: 'workspace/a.md' })).toBe('ask')
     expect(access('delete_path', { path: 'projects/site/a.md' })).toBe('ask')
     expect(access('write_file', { path: 'projects/site/a.md' })).toBe('allow')
-    expect(tools.get('delete_path')!.risk).toBe('destructive')
-    expect(tools.get('write_file')!.risk).toBe('write')
+    expect(isDestructiveTool(tools.get('delete_path')!.annotations)).toBe(true)
+    expect(tools.get('write_file')!.annotations).toEqual({
+      readOnlyHint: false,
+      destructiveHint: false,
+      openWorldHint: false,
+    })
     expect(tools.get('read_file')!.defaultPolicy).toBe('allow')
   })
 

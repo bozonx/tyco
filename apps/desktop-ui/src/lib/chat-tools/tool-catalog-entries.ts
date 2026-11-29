@@ -1,12 +1,17 @@
-import type { ToolPolicy, ToolRisk } from '@tyco/shared'
+import type { ToolAnnotations, ToolPolicy } from '@tyco/shared'
 
 import { FILE_TOOL_CATALOG } from './file-tools'
 import { SYSTEM_TOOL_CATALOG } from './system-tools'
 import {
   FILES_SOURCE,
+  HTTP_REQUEST_TOOL,
   HTTP_SOURCE,
   SYSTEM_SOURCE,
+  WEB_READ_TOOL,
   WEB_SOURCE,
+  isDestructiveTool,
+  isOpenWorldTool,
+  isReadOnlyTool,
   type CatalogTool,
   type ToolSourceRef,
 } from './tool-catalog'
@@ -58,15 +63,13 @@ export const CORE_CATALOG: readonly CatalogSourceEntry[] = [
         source: WEB_SOURCE,
         name: 'web_search',
         labelKey: 'chatTools.web.searchLabel',
-        risk: 'external',
-        defaultPolicy: 'allow',
+        annotations: WEB_READ_TOOL,
       },
       {
         source: WEB_SOURCE,
         name: 'web_fetch',
         labelKey: 'chatTools.web.fetchLabel',
-        risk: 'external',
-        defaultPolicy: 'allow',
+        annotations: WEB_READ_TOOL,
       },
     ],
   },
@@ -81,9 +84,8 @@ export const CORE_CATALOG: readonly CatalogSourceEntry[] = [
         source: HTTP_SOURCE,
         name: 'http_request',
         labelKey: 'chatTools.http.requestLabel',
-        risk: 'external',
+        annotations: HTTP_REQUEST_TOOL,
         // asks by default; the network access and the rules decide each call
-        defaultPolicy: 'ask',
         isPolicyByCall: true,
       },
     ],
@@ -120,12 +122,28 @@ export function toolSourceInfo(
   return info || undefined
 }
 
-/** The i18n key of a risk's name */
-export const TOOL_RISK_LABEL_KEYS: Record<ToolRisk, string> = {
-  read: 'toolPermissions.riskRead',
-  write: 'toolPermissions.riskWrite',
-  destructive: 'toolPermissions.riskDestructive',
-  external: 'toolPermissions.riskExternal',
+/** A badge that tells what a tool may do */
+export interface ToolHintBadge {
+  labelKey: string
+  /** The user is warned before giving such a tool freely */
+  isWarning: boolean
+}
+
+/**
+ * The badges of a tool's annotations: what it does to the data, and whether it
+ * reaches outside the app
+ */
+export function toolHintBadges(annotations: ToolAnnotations): ToolHintBadge[] {
+  const badges: ToolHintBadge[] = [
+    isReadOnlyTool(annotations)
+      ? { labelKey: 'toolPermissions.hintReadOnly', isWarning: false }
+      : isDestructiveTool(annotations)
+        ? { labelKey: 'toolPermissions.hintDestructive', isWarning: true }
+        : { labelKey: 'toolPermissions.hintWrite', isWarning: false },
+  ]
+  if (isOpenWorldTool(annotations))
+    badges.push({ labelKey: 'toolPermissions.hintOpenWorld', isWarning: true })
+  return badges
 }
 
 /** The i18n key of a policy's name */

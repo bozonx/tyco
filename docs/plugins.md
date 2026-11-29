@@ -139,7 +139,7 @@ ctx.registerChatTools([
       properties: { text: { type: 'string' } },
       required: ['text'],
     },
-    risk: 'read',
+    annotations: { readOnlyHint: true, openWorldHint: false },
     run: async (input, { signal }) => ({
       ok: true,
       content: String(
@@ -154,16 +154,19 @@ ctx.registerChatTools([
 
 - `description` is for the model, in English: what the tool does and when to
   use it.
-- `risk` says what the tool may do: `read` (no side effects), `write` (changes
-  the user's data), `destructive` (deletes or cannot be undone) or `external`
-  (acts in the world or outside TyCo's data). A plugin with the `notes` or
-  `browser` capability must declare `external`; one with `editor` must declare
-  at least `write`, since it reads and changes the text in your editor.
+- `annotations` say what the tool may do, as the tool annotations of the Model
+  Context Protocol: `readOnlyHint` (it changes nothing), `destructiveHint` (a
+  change it makes deletes or cannot be undone) and `openWorldHint` (it reaches
+  outside TyCo's data: the network, your notes, another program). A hint you
+  leave out takes the cautious default: the tool changes data, may delete and
+  reaches out. A plugin with the `notes` or `browser` capability cannot declare
+  `openWorldHint: false`; one with `editor` cannot declare `readOnlyHint: true`,
+  since it reads and changes the text in your editor.
 - `run` gets the input the model gave and an `AbortSignal`. It has no access to
   the profile's files: if the tool needs a file, the model passes its text in
   the input. It runs with the plugin's capabilities.
 
-The user sees the plugin's tools, their risk and the plugin's capabilities in
+The user sees the plugin's tools, what they may do and the plugin's capabilities in
 **Settings → Tools** and in each profile, and turns them on and off there. The
 tools of a plugin that does not come with TyCo ask before each call unless the
 user allows them.

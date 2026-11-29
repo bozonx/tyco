@@ -1939,10 +1939,10 @@
     "recordingStoppedBySettings": "Жазба тоқтатылды: диалогтар тарихының баптаулары өзгерді."
   },
   "toolPermissions": {
-    "riskRead": "Оқу",
-    "riskWrite": "Деректерді өзгертеді",
-    "riskDestructive": "Жояды",
-    "riskExternal": "Сыртқы сұрау",
+    "hintReadOnly": "Оқу",
+    "hintWrite": "Деректерді өзгертеді",
+    "hintDestructive": "Жояды",
+    "hintOpenWorld": "Сыртқы сұрау",
     "sourceCore": "Кіріктірілген",
     "sourcePlugin": "Плагин",
     "sourceThirdPartyPlugin": "Бөгде плагин",

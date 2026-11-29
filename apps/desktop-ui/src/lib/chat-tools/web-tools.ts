@@ -6,7 +6,7 @@ import type {
 } from '@tyco/shared'
 import type { JsonSchema } from '@tyco/plugin-sdk'
 
-import { WEB_SOURCE } from './tool-catalog'
+import { WEB_READ_TOOL, WEB_SOURCE } from './tool-catalog'
 import type {
   ChatToolContext,
   ChatToolDefinition,
@@ -204,10 +204,9 @@ export function createWebToolProvider(
         {
           name: 'web_search',
           source: WEB_SOURCE,
-          risk: 'external',
           // a request to the network, yet it runs freely: the leak target asks
           // when the chat holds personal data
-          defaultPolicy: 'allow',
+          annotations: WEB_READ_TOOL,
           leakTarget: () => 'host:s.jina.ai',
           // the pages it found may be read without asking again
           givesKnownUrls: true,
@@ -279,10 +278,9 @@ export function createWebToolProvider(
         {
           name: 'web_fetch',
           source: WEB_SOURCE,
-          risk: 'external',
           // a request to the network, yet it runs freely: the leak target asks
           // when the chat holds personal data
-          defaultPolicy: 'allow',
+          annotations: WEB_READ_TOOL,
           givesUntrustedContent: true,
           // a URL nobody named could carry the conversation's data out
           leakTarget: (input, isKnownUrl) => {

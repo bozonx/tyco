@@ -1939,10 +1939,10 @@
     "recordingStoppedBySettings": "Η ηχογράφηση σταμάτησε: άλλαξαν οι ρυθμίσεις του ιστορικού διαλόγων."
   },
   "toolPermissions": {
-    "riskRead": "Ανάγνωση",
-    "riskWrite": "Αλλάζει δεδομένα",
-    "riskDestructive": "Διαγράφει",
-    "riskExternal": "Εξωτερικό αίτημα",
+    "hintReadOnly": "Ανάγνωση",
+    "hintWrite": "Αλλάζει δεδομένα",
+    "hintDestructive": "Διαγράφει",
+    "hintOpenWorld": "Εξωτερικό αίτημα",
     "sourceCore": "Ενσωματωμένο",
     "sourcePlugin": "Πρόσθετο",
     "sourceThirdPartyPlugin": "Πρόσθετο τρίτου",

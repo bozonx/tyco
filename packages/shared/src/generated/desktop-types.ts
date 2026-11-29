@@ -1,6 +1,6 @@
 // Generated from src-tauri by scripts/generate-desktop-commands.mjs.
 // Do not edit: run pnpm generate:desktop.
-// Source hash: a854fd2ea6957fe0651c39db293452cb67717976ac35c5fffb7403c0331fcb4a
+// Source hash: e2f9ff2b7f2a640f9b9151d880c14c04beaf4dbebf7591ee619daef188349e3b
 import type { PluginManifest } from '@tyco/plugin-sdk'
 import type { ChatMessagePart } from '../desktop/chat'
 import type { UserConfig } from '../user-config'
@@ -1126,7 +1126,7 @@ export type ProfileSoul = { content: string; revision: string }
  * The tools a profile's chat may use, as the differences from the defaults: the
  * `core`, `plugin` and `commands` sources are on, `mcp` servers are picked,
  * every command is offered unless the profile picks some; a tool's policy comes
- * from its risk. See `dev_docs/architecture.md`.
+ * from its MCP annotations. See `dev_docs/architecture.md`.
  */
 export type ProfileToolSettings = {
   /** By source key, `<kind>:<id>`. */

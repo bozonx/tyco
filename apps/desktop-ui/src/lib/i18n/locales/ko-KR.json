@@ -1939,10 +1939,10 @@
     "recordingStoppedBySettings": "녹음이 중지되었습니다: 대화 기록 설정이 바뀌었습니다."
   },
   "toolPermissions": {
-    "riskRead": "읽기",
-    "riskWrite": "데이터 변경",
-    "riskDestructive": "삭제",
-    "riskExternal": "외부 요청",
+    "hintReadOnly": "읽기",
+    "hintWrite": "데이터 변경",
+    "hintDestructive": "삭제",
+    "hintOpenWorld": "외부 요청",
     "sourceCore": "기본 제공",
     "sourcePlugin": "플러그인",
     "sourceThirdPartyPlugin": "타사 플러그인",

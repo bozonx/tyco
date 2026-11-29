@@ -37,7 +37,7 @@
               :key="tool.name"
               :name="tool.name"
               :label="toolLabel(tool)"
-              :risk="tool.risk"
+              :annotations="tool.annotations"
             >
               <Badge v-if="defaultToolPolicy(tool) === 'ask'" tone="muted">
                 {{ t('toolPermissions.asksByDefault') }}

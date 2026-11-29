@@ -338,10 +338,7 @@ export const useOperationsStore = defineStore('tools', () => {
     }),
     ...coreOperations,
     createAiCommandOperation(aiCommandDeps),
-    {
-      ...createAiCommandOperation(aiCommandDeps, profileCommand.operation),
-      profileCommandTools: profileCommand.toolsOf,
-    },
+    createAiCommandOperation(aiCommandDeps, profileCommand.operation),
   ])
   return { ...registry, environment, provideAskInChat }
 })

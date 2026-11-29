@@ -12,7 +12,7 @@ function tool(overrides: Partial<ChatToolDefinition> = {}): ChatToolDefinition {
   return {
     name: 'read_note',
     source: { kind: 'plugin', id: 'notes' },
-    risk: 'read',
+    annotations: { readOnlyHint: true, openWorldHint: false },
     description: 'Reads a note',
     inputSchema: { type: 'object', properties: { id: { type: 'string' } } },
     execute: async () => 'note text',

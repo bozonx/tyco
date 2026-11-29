@@ -1939,10 +1939,10 @@
     "recordingStoppedBySettings": "La grabación se detuvo: cambiaron los ajustes del historial de diálogos."
   },
   "toolPermissions": {
-    "riskRead": "Lectura",
-    "riskWrite": "Cambia datos",
-    "riskDestructive": "Elimina",
-    "riskExternal": "Solicitud externa",
+    "hintReadOnly": "Lectura",
+    "hintWrite": "Cambia datos",
+    "hintDestructive": "Elimina",
+    "hintOpenWorld": "Solicitud externa",
     "sourceCore": "Integrado",
     "sourcePlugin": "Complemento",
     "sourceThirdPartyPlugin": "Complemento de terceros",

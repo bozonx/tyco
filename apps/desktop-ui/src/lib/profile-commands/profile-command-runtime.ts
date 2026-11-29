@@ -10,20 +10,10 @@ import {
   resolveProfileInstructions,
   type ProfileInstructionsContext,
 } from '../chat/chat-profile-runtime'
-import {
-  catalogToolOf,
-  type ChatToolContext,
-  type ChatToolProvider,
-} from '../chat-tools/chat-tool-registry'
-import {
-  COMMANDS_SOURCE,
-  toolCallContextOf,
-  type CatalogTool,
-  type ToolScope,
-} from '../chat-tools/tool-catalog'
+import type { ChatToolProvider } from '../chat-tools/chat-tool-registry'
+import type { ToolScope } from '../chat-tools/tool-catalog'
 import {
   PROFILE_COMMAND_OPERATION_ID,
-  profileCommandCapabilities,
   profileCommandOperationConfigOf,
   profileCommandProfileKey,
 } from './profile-command-config'
@@ -111,32 +101,5 @@ export function createProfileCommandRuntime(
     },
   }
 
-  const toolsOf = async (
-    command: CommandConfig
-  ): Promise<CatalogTool[] | undefined> => {
-    const loaded = await load(
-      profileCommandOperationConfigOf(command.operationConfig),
-      command.id
-    )
-    if (!loaded) return undefined
-    const { scope, memoryMode, modelId, providers } = loaded
-    const context: ChatToolContext = {
-      profileId: scope.profileId,
-      modelId: modelId ?? '',
-      scope,
-      callContext: toolCallContextOf(scope),
-      memoryMode,
-    }
-    const definitions = (
-      await Promise.all(providers.map((provider) => provider.tools(context)))
-    ).flat()
-    const tools: CatalogTool[] = definitions.map(catalogToolOf)
-    for (const item of deps.commands()) {
-      if (item.id !== command.id && item.isEnabled)
-        tools.push({ source: COMMANDS_SOURCE, name: item.id, risk: 'external' })
-    }
-    return profileCommandCapabilities(scope, tools)
-  }
-
-  return { operation, toolsOf }
+  return { operation }
 }

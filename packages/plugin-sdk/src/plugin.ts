@@ -112,22 +112,22 @@ export interface EditorInputSnapshot {
   revision: number
 }
 /**
- * What a chat tool may do: `read` has no side effects, `write` changes the
- * user's data, `destructive` deletes or cannot be undone, `external` acts in
- * the world or outside the app's data. A plugin with `notes` or `browser`
- * declares `external`: it reaches past the app with them; one with `editor`
- * declares at least `write`: it reads and changes the user's editor. The host
- * shows the risk; it asks before each call of a third-party plugin whatever it
- * is
+ * What a chat tool may do, as the tool annotations of the Model Context
+ * Protocol; a hint left out takes the cautious MCP default. `readOnlyHint`: it
+ * changes nothing (default false). `destructiveHint`: a change it makes deletes
+ * or cannot be undone (default true, meaningless for a read-only tool).
+ * `openWorldHint`: it reaches past the app's data, to the network, the notes or
+ * another program (default true). A plugin with `notes` or `browser` may not
+ * declare `openWorldHint: false`: it reaches past the app with them; one with
+ * `editor` may not declare `readOnlyHint: true`: it reads and changes the
+ * user's editor. The host shows the hints; it asks before each call of a
+ * third-party plugin whatever they say
  */
-export type ChatToolRisk = 'read' | 'write' | 'destructive' | 'external'
-
-export const CHAT_TOOL_RISKS: readonly ChatToolRisk[] = [
-  'read',
-  'write',
-  'destructive',
-  'external',
-]
+export interface ChatToolAnnotations {
+  readOnlyHint?: boolean
+  destructiveHint?: boolean
+  openWorldHint?: boolean
+}
 
 /**
  * A tool the model of a profile chat may call. It gets the input the model gave
@@ -140,7 +140,7 @@ export interface ChatToolContribution {
   /** What the tool does and when to use it, for the model, in English */
   description: string
   inputSchema: JsonSchema
-  risk: ChatToolRisk
+  annotations?: ChatToolAnnotations
   run(
     input: Record<string, unknown>,
     context: { signal: AbortSignal }

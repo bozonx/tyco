@@ -1,3 +1,5 @@
+import type { ChatToolAnnotations } from '@tyco/plugin-sdk'
+
 import type { HttpSettings } from '../generated/desktop-types'
 import type { SensitiveFilesConfig } from '../sensitive-files'
 
@@ -11,12 +13,13 @@ export const TOOL_SOURCE_KINDS = ['core', 'plugin', 'mcp', 'commands'] as const
 export type ToolSourceKind = (typeof TOOL_SOURCE_KINDS)[number]
 
 /**
- * What a tool may do: `read` without side effects, `write` changes the user's
- * data, `destructive` deletes or cannot be undone, `external` makes a request
- * outside the app: the network, a script, another program
+ * What a tool may do, as the MCP tool annotations: `readOnlyHint` (it changes
+ * nothing), `destructiveHint` (a change it makes deletes or cannot be undone),
+ * `openWorldHint` (a request outside the app: the network, a script, another
+ * program). A hint left out takes the cautious MCP default: it writes, deletes
+ * and reaches out
  */
-export const TOOL_RISKS = ['read', 'write', 'destructive', 'external'] as const
-export type ToolRisk = (typeof TOOL_RISKS)[number]
+export type ToolAnnotations = ChatToolAnnotations
 
 /** How freely an enabled tool runs */
 export type ToolPolicy = 'ask' | 'allow'

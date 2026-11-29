@@ -1,19 +1,24 @@
-import type { CommandConfig, ProfileToolSettings } from '@tyco/shared'
+import type { ProfileToolSettings } from '@tyco/shared'
 import { describe, expect, it } from 'vitest'
 
-import { createCommand } from '../commands/command-config'
-
 import {
+  COMMAND_TOOL,
   COMMANDS_SOURCE,
+  DELETE_TOOL,
   FILES_SOURCE,
+  HTTP_REQUEST_TOOL,
   MEMORY_SOURCE,
+  READ_ONLY_TOOL,
   REPLY_BLOCKS_SOURCE,
+  WEB_READ_TOOL,
   WEB_SOURCE,
-  commandRisk,
+  WRITE_TOOL,
   defaultToolPolicy,
   effectiveToolPolicy,
   effectiveToolState,
-  highestRisk,
+  isDestructiveTool,
+  isOpenWorldTool,
+  isReadOnlyTool,
   sourceKey,
   toolCallContextOf,
   toolKey,
@@ -29,6 +34,7 @@ import {
   withToolState,
   type CatalogTool,
 } from './tool-catalog'
+import { toolHintBadges } from './tool-catalog-entries'
 
 const settings = (
   patch: Partial<ProfileToolSettings> = {}
@@ -37,12 +43,15 @@ const settings = (
 const webFetch: CatalogTool = {
   source: WEB_SOURCE,
   name: 'web_fetch',
-  risk: 'read',
+  annotations: WEB_READ_TOOL,
 }
-const plugin = (isThirdParty: boolean, risk: CatalogTool['risk']) => ({
+const plugin = (
+  isThirdParty: boolean,
+  annotations: CatalogTool['annotations']
+) => ({
   source: { kind: 'plugin' as const, id: 'notes' },
   name: 'append',
-  risk,
+  annotations,
   ...(isThirdParty ? { isThirdParty } : {}),
 })
 
@@ -55,32 +64,45 @@ describe('tool catalog', () => {
     )
   })
 
-  it('takes the default policy from the risk', () => {
+  it('runs a read-only tool freely, open world or not, and asks for the rest', () => {
     expect(defaultToolPolicy(webFetch)).toBe('allow')
-    expect(defaultToolPolicy({ ...webFetch, risk: 'write' })).toBe('ask')
-    expect(defaultToolPolicy({ ...webFetch, risk: 'external' })).toBe('ask')
     expect(
-      defaultToolPolicy({ ...webFetch, risk: 'write', defaultPolicy: 'allow' })
+      defaultToolPolicy({ ...webFetch, annotations: READ_ONLY_TOOL })
+    ).toBe('allow')
+    expect(defaultToolPolicy({ ...webFetch, annotations: WRITE_TOOL })).toBe(
+      'ask'
+    )
+    expect(defaultToolPolicy({ ...webFetch, annotations: {} })).toBe('ask')
+    expect(
+      defaultToolPolicy({
+        ...webFetch,
+        annotations: WRITE_TOOL,
+        defaultPolicy: 'allow',
+      })
     ).toBe('allow')
   })
 
-  it('never lowers the policy by a risk a third party declares', () => {
-    expect(defaultToolPolicy(plugin(false, 'read'))).toBe('allow')
-    expect(defaultToolPolicy(plugin(true, 'read'))).toBe('ask')
+  it('never lowers the policy by annotations a third party declares', () => {
+    expect(defaultToolPolicy(plugin(false, READ_ONLY_TOOL))).toBe('allow')
+    expect(defaultToolPolicy(plugin(true, READ_ONLY_TOOL))).toBe('ask')
     expect(
-      defaultToolPolicy({ source: COMMANDS_SOURCE, name: 'x', risk: 'read' })
+      defaultToolPolicy({
+        source: COMMANDS_SOURCE,
+        name: 'x',
+        annotations: READ_ONLY_TOOL,
+      })
     ).toBe('ask')
   })
 
   it('has the core, plugin and command sources on, every command too', () => {
     expect(effectiveToolState(undefined, undefined, webFetch)).toBe('allow')
     expect(
-      effectiveToolState(undefined, undefined, plugin(false, 'read'))
+      effectiveToolState(undefined, undefined, plugin(false, READ_ONLY_TOOL))
     ).toBe('allow')
     const command = {
       source: COMMANDS_SOURCE,
       name: 'notes',
-      risk: 'external',
+      annotations: COMMAND_TOOL,
     } as const
     expect(effectiveToolState(undefined, settings(), command)).toBe('ask')
     expect(
@@ -113,8 +135,8 @@ describe('tool catalog', () => {
     expect(
       effectiveToolState(
         catalog,
-        withToolState(undefined, plugin(false, 'read'), 'allow'),
-        plugin(false, 'read')
+        withToolState(undefined, plugin(false, READ_ONLY_TOOL), 'allow'),
+        plugin(false, READ_ONLY_TOOL)
       )
     ).toBe('off')
   })
@@ -123,7 +145,7 @@ describe('tool catalog', () => {
     const readFile = {
       source: FILES_SOURCE,
       name: 'read_file',
-      risk: 'read',
+      annotations: READ_ONLY_TOOL,
       defaultPolicy: 'allow',
     } as const
     const asking = settings({ tools: { 'core:files:read_file': 'ask' } })
@@ -170,11 +192,17 @@ describe('tool catalog', () => {
     expect(toolStateIn(on, webFetch)).toBe('allow')
     expect(toolStateIn({ ...on, isWebEnabled: false }, webFetch)).toBe('off')
     expect(
-      toolStateIn(on, { source: REPLY_BLOCKS_SOURCE, name: 'x', risk: 'read' })
+      toolStateIn(on, {
+        source: REPLY_BLOCKS_SOURCE,
+        name: 'x',
+        annotations: READ_ONLY_TOOL,
+      })
     ).toBe('allow')
     for (const source of [FILES_SOURCE, MEMORY_SOURCE, COMMANDS_SOURCE])
-      expect(toolStateIn(on, { source, name: 'x', risk: 'read' })).toBe('off')
-    expect(toolStateIn(on, plugin(false, 'read'))).toBe('off')
+      expect(
+        toolStateIn(on, { source, name: 'x', annotations: READ_ONLY_TOOL })
+      ).toBe('off')
+    expect(toolStateIn(on, plugin(false, READ_ONLY_TOOL))).toBe('off')
   })
 
   it('offers a tool switched off in the catalog to no profile or command', () => {
@@ -229,7 +257,11 @@ describe('tool catalog', () => {
       catalog: undefined,
     }
     expect(
-      toolStateIn(scope, { source: MEMORY_SOURCE, name: 'x', risk: 'write' })
+      toolStateIn(scope, {
+        source: MEMORY_SOURCE,
+        name: 'x',
+        annotations: WRITE_TOOL,
+      })
     ).toBe('allow')
     expect(toolStateIn(scope, webFetch)).toBe('off')
   })
@@ -252,21 +284,21 @@ describe('tool catalog', () => {
       'allow'
     )
     expect(toolStateIn(scope, webFetch)).toBe('off')
-    expect(toolStateIn(scope, plugin(true, 'external'))).toBe('allow')
+    expect(toolStateIn(scope, plugin(true, COMMAND_TOOL))).toBe('allow')
     expect(
       toolStateIn(
         {
           ...scope,
           catalog: { sources: { 'plugin:notes': { isEnabled: false } } },
         },
-        plugin(true, 'external')
+        plugin(true, COMMAND_TOOL)
       )
     ).toBe('off')
     expect(
       toolStateIn(scope, {
         source: FILES_SOURCE,
         name: 'read_file',
-        risk: 'read',
+        annotations: READ_ONLY_TOOL,
       })
     ).toBe('off')
     expect(toolCallContextOf(scope)).toEqual({
@@ -275,83 +307,34 @@ describe('tool catalog', () => {
     })
   })
 
-  it('rates an AI command by the riskiest tool of its whitelist', () => {
-    const command = (id: string, extra: Partial<CommandConfig> = {}) =>
-      ({
-        id,
-        operationId: 'script',
-        operationConfig: {},
-        ...extra,
-      }) as CommandConfig
-    const agent = (id: string, tools: unknown[]) =>
-      command(id, { operationId: 'core.aiTask', operationConfig: { tools } })
-    const commands = [
-      agent('reader', []),
-      command('unknown'),
-      agent('web', [{ sourceKind: 'core', sourceId: 'web' }]),
-      agent('mixed', [
-        { sourceKind: 'commands', sourceId: 'commands', toolName: 'reader' },
-        { sourceKind: 'commands', sourceId: 'commands', toolName: 'unknown' },
-      ]),
-      agent('loop', [
-        { sourceKind: 'commands', sourceId: 'commands', toolName: 'loop' },
-      ]),
-      agent('empty', []),
-    ]
-    const lookup = {
-      commands,
-      whitelistOf: (item: CommandConfig) =>
-        item.operationId === 'core.aiTask'
-          ? (item.operationConfig.tools as never)
-          : undefined,
-    }
-    const riskOf = (id: string) =>
-      commandRisk(
-        commands.find((item) => item.id === id)!,
-        lookup
-      )
-    expect(riskOf('reader')).toBe('read')
-    expect(riskOf('unknown')).toBe('external')
-    // the web of an AI command has no leak protection
-    expect(riskOf('web')).toBe('external')
-    expect(riskOf('mixed')).toBe('external')
-    expect(riskOf('loop')).toBe('read')
-    expect(riskOf('empty')).toBe('read')
-    expect(highestRisk(['read', 'destructive', 'write'])).toBe('destructive')
+  it('reads MCP annotations with the cautious MCP defaults', () => {
+    expect(isReadOnlyTool({})).toBe(false)
+    expect(isDestructiveTool({})).toBe(true)
+    expect(isOpenWorldTool({})).toBe(true)
+    // a read-only tool deletes nothing, whatever it says
+    expect(
+      isDestructiveTool({ readOnlyHint: true, destructiveHint: true })
+    ).toBe(false)
+    expect(isDestructiveTool(WRITE_TOOL)).toBe(false)
+    expect(isOpenWorldTool(READ_ONLY_TOOL)).toBe(false)
+    expect(isOpenWorldTool(COMMAND_TOOL)).toBe(true)
   })
 
-  it('rates nested profile commands by their available tools and stops on cycles', () => {
-    const run = (id: string) => createCommand('core.profileTask', id)
-    const first = run('first')
-    const second = run('second')
-    const lookup = {
-      commands: [first, second],
-      whitelistOf: () => undefined,
-      profileToolsOf: (item: CommandConfig) =>
-        item.id === first.id
-          ? [
-              {
-                source: COMMANDS_SOURCE,
-                name: second.id,
-                risk: 'external' as const,
-              },
-            ]
-          : [
-              {
-                source: COMMANDS_SOURCE,
-                name: first.id,
-                risk: 'external' as const,
-              },
-              {
-                source: FILES_SOURCE,
-                name: 'write_file',
-                risk: 'write' as const,
-              },
-            ],
-    }
-    expect(commandRisk(first, lookup)).toBe('write')
-    expect(
-      commandRisk(first, { ...lookup, profileToolsOf: () => undefined })
-    ).toBe('external')
+  it('badges what a tool does to the data and whether it reaches out', () => {
+    const keys = (annotations: Parameters<typeof toolHintBadges>[0]) =>
+      toolHintBadges(annotations).map((badge) => badge.labelKey)
+    expect(keys(READ_ONLY_TOOL)).toEqual(['toolPermissions.hintReadOnly'])
+    expect(keys(WEB_READ_TOOL)).toEqual([
+      'toolPermissions.hintReadOnly',
+      'toolPermissions.hintOpenWorld',
+    ])
+    expect(keys(HTTP_REQUEST_TOOL)).toEqual([
+      'toolPermissions.hintDestructive',
+      'toolPermissions.hintOpenWorld',
+    ])
+    expect(keys(WRITE_TOOL)).toEqual(['toolPermissions.hintWrite'])
+    expect(toolHintBadges(DELETE_TOOL).map((badge) => badge.isWarning)).toEqual(
+      [true]
+    )
   })
 })

@@ -4,12 +4,10 @@
       <span class="tool-approval-question">{{ question }}</span>
       <span class="tool-approval-meta">
         <Badge tone="muted">{{ sourceText }}</Badge>
-        <Badge
-          v-if="request?.risk"
-          :tone="isRiskyTool(request.risk) ? 'warning' : 'muted'"
-        >
-          {{ t(TOOL_RISK_LABEL_KEYS[request.risk]) }}
-        </Badge>
+        <ToolHintBadges
+          v-if="request?.annotations"
+          :annotations="request.annotations"
+        />
         <span v-if="request?.capabilities?.length" class="tool-approval-hint">
           {{
             t('toolPermissions.pluginCapabilities', {
@@ -96,16 +94,18 @@ import { computed } from 'vue'
 import { useI18n } from '../../composables/use-i18n'
 import type { ChatToolApprovalRequest } from '../../lib/chat-tools/chat-tool-loop'
 import type { ChatToolAnswer } from '../../lib/chat-tools/chat-tool-policy'
-import { isRiskyTool } from '../../lib/chat-tools/tool-catalog'
-import { TOOL_RISK_LABEL_KEYS } from '../../lib/chat-tools/tool-catalog-entries'
 import Badge from '../common/Badge.vue'
 import Button from '../common/Button.vue'
+import ToolHintBadges from '../common/ToolHintBadges.vue'
 
 const props = withDefaults(
   defineProps<{
     /** The name the user knows the tool by */
     toolLabel: string
-    /** What the call asks with: its source, risk and what it may be answered */
+    /**
+     * What the call asks with: its source, annotations and what it may be
+     * answered
+     */
     request?: ChatToolApprovalRequest
     /** The calls of the same step that wait too, this one among them */
     batchCount?: number

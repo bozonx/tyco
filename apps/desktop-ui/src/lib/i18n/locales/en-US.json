@@ -1939,10 +1939,10 @@
     "recordingStoppedBySettings": "The recording was stopped: the dialog history settings changed."
   },
   "toolPermissions": {
-    "riskRead": "Reads",
-    "riskWrite": "Changes data",
-    "riskDestructive": "Deletes",
-    "riskExternal": "External request",
+    "hintReadOnly": "Reads",
+    "hintWrite": "Changes data",
+    "hintDestructive": "Deletes",
+    "hintOpenWorld": "External request",
     "sourceCore": "Built-in",
     "sourcePlugin": "Plugin",
     "sourceThirdPartyPlugin": "Third-party plugin",

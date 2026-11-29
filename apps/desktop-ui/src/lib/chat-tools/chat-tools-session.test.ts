@@ -15,7 +15,7 @@ import {
 const readNote: ChatToolDefinition = {
   name: 'read_note',
   source: { kind: 'plugin', id: 'notes' },
-  risk: 'write',
+  annotations: { destructiveHint: false, openWorldHint: false },
   description: 'Reads a note',
   inputSchema: { type: 'object', properties: {} },
   execute: async () => 'text',
@@ -225,7 +225,7 @@ describe('chat-tools-session permissions', () => {
     const send: ChatToolDefinition = {
       ...readNote,
       name: 'send',
-      risk: 'external',
+      annotations: { openWorldHint: true },
     }
     const session = createChatToolsSession({
       providers: () => [{ id: 'notes', tools: () => [send] }],
@@ -259,7 +259,7 @@ describe('chat-tools-session permissions', () => {
     const send: ChatToolDefinition = {
       ...readNote,
       name: 'send',
-      risk: 'external',
+      annotations: { openWorldHint: true },
     }
     const session = createChatToolsSession({
       providers: () => [{ id: 'notes', tools: () => [send] }],

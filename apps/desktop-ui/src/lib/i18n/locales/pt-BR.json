@@ -1939,10 +1939,10 @@
     "recordingStoppedBySettings": "A gravação foi interrompida: as configurações do histórico de diálogos mudaram."
   },
   "toolPermissions": {
-    "riskRead": "Leitura",
-    "riskWrite": "Altera dados",
-    "riskDestructive": "Exclui",
-    "riskExternal": "Requisição externa",
+    "hintReadOnly": "Leitura",
+    "hintWrite": "Altera dados",
+    "hintDestructive": "Exclui",
+    "hintOpenWorld": "Requisição externa",
     "sourceCore": "Integrado",
     "sourcePlugin": "Plugin",
     "sourceThirdPartyPlugin": "Plugin de terceiros",

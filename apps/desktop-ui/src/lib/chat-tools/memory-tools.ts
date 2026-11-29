@@ -17,7 +17,7 @@ import type {
   ChatToolPreview,
   ChatToolProvider,
 } from './chat-tool-registry'
-import { MEMORY_SOURCE } from './tool-catalog'
+import { MEMORY_SOURCE, READ_ONLY_TOOL, WRITE_TOOL } from './tool-catalog'
 import {
   CORE_MEMORY_LIMIT_CHARACTERS,
   TOPIC_MEMORY_LIMIT_CHARACTERS,
@@ -428,7 +428,7 @@ export function createMemoryToolProvider(
       // a change after a web page or a tool's output asks, since the memory
       // steers every chat to come
       source: MEMORY_SOURCE,
-      risk: spec.access === 'read' ? 'read' : 'write',
+      annotations: spec.access === 'read' ? READ_ONLY_TOOL : WRITE_TOOL,
       defaultPolicy: 'allow',
       readsPersonalData: true,
       ...(spec.access === 'read' ? {} : { asksAfterUntrustedContent: true }),

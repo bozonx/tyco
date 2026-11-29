@@ -1,4 +1,4 @@
-import { REPLY_BLOCKS_SOURCE } from '../chat-tools/tool-catalog'
+import { READ_ONLY_TOOL, REPLY_BLOCKS_SOURCE } from '../chat-tools/tool-catalog'
 import type {
   ChatToolDefinition,
   ChatToolProvider,
@@ -60,7 +60,7 @@ export function createReplyBlocksTool(): ChatToolDefinition {
   return {
     name: REPLY_BLOCKS_TOOL_NAME,
     source: REPLY_BLOCKS_SOURCE,
-    risk: 'read',
+    annotations: READ_ONLY_TOOL,
     labelKey: 'chatTools.replyBlocks.toolLabel',
     icon: 'mdi:format-list-checks',
     // the blocks are the answer: a step after them only repeats them

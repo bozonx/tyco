@@ -1,20 +1,19 @@
 import type {
-  CommandConfig,
   ProfileToolSettings,
   ToolCatalogSettings,
   ToolPolicy,
+  ToolAnnotations,
   ToolRef,
-  ToolRisk,
   ToolSourceKind,
   ToolCallContext,
   ToolState,
 } from '@tyco/shared'
 
 /**
- * Tool sources, risks and the permissions to them: which tools a profile, the
- * "Ask AI" chat or an AI command gets, and how freely they run. Rust mirrors
- * the keys and the defaults in `services/ai_tools/permissions.rs`. See
- * `dev_docs/architecture.md`, "Tool sources and permissions"
+ * Tool sources, their MCP annotations and the permissions to them: which tools
+ * a profile, the "Ask AI" chat or an AI command gets, and how freely they run.
+ * Rust mirrors the keys and the defaults in `services/ai_tools/permissions.rs`.
+ * See `dev_docs/architecture.md`, "Tool sources and permissions"
  */
 
 /** Profile tool settings as they may be read, from a readonly profile too */
@@ -101,33 +100,80 @@ export const sourceKey = (source: ToolSourceRef) =>
 export const toolKey = (source: ToolSourceRef, toolName: string) =>
   `${sourceKey(source)}:${keyPart(toolName)}`
 
-const RISK_ORDER: readonly ToolRisk[] = [
-  'read',
-  'write',
-  'destructive',
-  'external',
-]
+/** It changes nothing; MCP assumes a tool may */
+export const isReadOnlyTool = (annotations: ToolAnnotations) =>
+  annotations.readOnlyHint === true
 
-/** The highest of the risks; `read` for none */
-export function highestRisk(risks: Iterable<ToolRisk>): ToolRisk {
-  let highest: ToolRisk = 'read'
-  for (const risk of risks)
-    if (RISK_ORDER.indexOf(risk) > RISK_ORDER.indexOf(highest)) highest = risk
-  return highest
+/**
+ * A change it makes deletes or cannot be undone; MCP assumes so of a tool that
+ * is not read-only
+ */
+export const isDestructiveTool = (annotations: ToolAnnotations) =>
+  !isReadOnlyTool(annotations) && annotations.destructiveHint !== false
+
+/**
+ * It reaches outside the app: the network, a script, another program; MCP
+ * assumes so. The chat asks before such a call once it holds personal data
+ */
+export const isOpenWorldTool = (annotations: ToolAnnotations) =>
+  annotations.openWorldHint !== false
+
+/** A tool that only reads the app's data */
+export const READ_ONLY_TOOL: ToolAnnotations = {
+  readOnlyHint: true,
+  openWorldHint: false,
 }
 
-/** Whether the user is warned before giving a tool of this risk freely */
-export const isRiskyTool = (risk: ToolRisk) =>
-  risk === 'destructive' || risk === 'external'
+/** A tool that changes the app's data and can be undone */
+export const WRITE_TOOL: ToolAnnotations = {
+  readOnlyHint: false,
+  destructiveHint: false,
+  openWorldHint: false,
+}
+
+/** A tool that deletes the app's data */
+export const DELETE_TOOL: ToolAnnotations = {
+  readOnlyHint: false,
+  destructiveHint: true,
+  openWorldHint: false,
+}
+
+/**
+ * A user command called as a tool: Tyco cannot know what it does, a script or
+ * an AI command with a model of its own, so it reaches out and changes data;
+ * that it deletes is not claimed, the user wrote it
+ */
+export const COMMAND_TOOL: ToolAnnotations = {
+  readOnlyHint: false,
+  destructiveHint: false,
+  openWorldHint: true,
+}
+
+/**
+ * `web_search` and `web_fetch`: they read the network and change nothing, so
+ * they run freely; the chat asks before they carry personal data out
+ */
+export const WEB_READ_TOOL: ToolAnnotations = {
+  readOnlyHint: true,
+  openWorldHint: true,
+}
+
+/** `http_request`: any method of any API, a DELETE too */
+export const HTTP_REQUEST_TOOL: ToolAnnotations = {
+  readOnlyHint: false,
+  destructiveHint: true,
+  openWorldHint: true,
+}
 
 /** What the catalog knows of a tool to decide on it */
 export interface CatalogTool {
   source: ToolSourceRef
   name: string
-  risk: ToolRisk
+  /** What it may do; see `isReadOnlyTool` and the others for the defaults */
+  annotations: ToolAnnotations
   /**
-   * The policy when the user set none, over the one of its risk: the file tools
-   * take theirs from the project permissions, say
+   * The policy when the user set none, over the one of its annotations: the
+   * file tools take theirs from the project permissions, say
    */
   defaultPolicy?: ToolPolicy
   /** A tool of a plugin that does not come with Tyco */
@@ -135,14 +181,15 @@ export interface CatalogTool {
 }
 
 /**
- * The policy of a tool the user set none for: `read` runs freely, the rest
- * asks. A risk declared by a third party never lowers it: such tools ask
+ * The policy of a tool the user set none for: a read-only tool runs freely, the
+ * rest asks. As MCP has it, the annotations of a third party decide nothing:
+ * its tools ask
  */
 export function defaultToolPolicy(tool: CatalogTool): ToolPolicy {
   if (tool.defaultPolicy) return tool.defaultPolicy
   if (tool.source.kind === 'commands') return 'ask'
   if (tool.source.kind === 'plugin' && tool.isThirdParty) return 'ask'
-  return tool.risk === 'read' ? 'allow' : 'ask'
+  return isReadOnlyTool(tool.annotations) ? 'allow' : 'ask'
 }
 
 /** Whether a profile has a source when it set nothing for it */
@@ -382,75 +429,8 @@ export const commandToolRef = (commandId: string): ToolRef => ({
   toolName: commandId,
 })
 
-/**
- * The risks of the core tools a whitelist may name. The web is `external` here:
- * an AI command reads any page without the chat's leak protection, so a chat
- * that hands it its data must ask as for a tool that sends data out
- */
-const CORE_TOOL_RISKS: Readonly<Record<string, ToolRisk>> = {
-  [CORE_SOURCE_IDS.web]: 'external',
-  [CORE_SOURCE_IDS.http]: 'external',
-  [CORE_SOURCE_IDS.system]: 'read',
-}
-
-/**
- * What an AI command may do, by its whitelist: no less than the riskiest tool
- * on it, so that the chat that calls it asks honestly
- */
-export interface CommandRiskLookup {
-  commands: readonly CommandConfig[]
-  /** The whitelist of an AI command; undefined for another command */
-  whitelistOf: (command: CommandConfig) => readonly ToolRef[] | undefined
-  /** The tools available to a profile command on this device. */
-  profileToolsOf?: (
-    command: CommandConfig
-  ) => readonly CatalogTool[] | undefined
-  /** The risk of a plugin or MCP reference; `external` when unknown */
-  externalRefRisk?: (ref: ToolRef) => ToolRisk | undefined
-}
-
-/** The depth limit shared by AI commands and their risk calculation. */
+/** How deep AI commands may nest */
 export const AI_COMMAND_MAX_DEPTH = 3
-
-/**
- * The risk of a command an AI calls: `external`, since Tyco cannot know what it
- * does; for an AI command, the highest risk on its whitelist
- */
-export function commandRisk(
-  command: CommandConfig,
-  lookup: CommandRiskLookup,
-  seen: ReadonlySet<string> = new Set()
-): ToolRisk {
-  const chain = new Set([...seen, command.id])
-  const nestedRisk = (id: string | undefined) => {
-    if (!id || chain.has(id) || chain.size >= AI_COMMAND_MAX_DEPTH)
-      return 'read'
-    const inner = lookup.commands.find((item) => item.id === id)
-    return inner && inner.isEnabled !== false
-      ? commandRisk(inner, lookup, chain)
-      : 'read'
-  }
-  if (command.operationId === 'core.profileTask') {
-    const tools = lookup.profileToolsOf?.(command)
-    return tools
-      ? highestRisk(
-          tools.map((tool) =>
-            tool.source.kind === 'commands' ? nestedRisk(tool.name) : tool.risk
-          )
-        )
-      : 'external'
-  }
-  const whitelist = lookup.whitelistOf(command)
-  if (!whitelist) return 'external'
-  return highestRisk(
-    whitelist.map((ref) => {
-      if (ref.sourceKind === 'core')
-        return CORE_TOOL_RISKS[ref.sourceId] ?? 'external'
-      if (ref.sourceKind === 'commands') return nestedRisk(ref.toolName)
-      return lookup.externalRefRisk?.(ref) ?? 'external'
-    })
-  )
-}
 
 const PROFILE_COMMAND_RESERVED_SOURCES = new Set<string>([
   CORE_SOURCE_IDS.files,

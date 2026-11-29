@@ -100,25 +100,36 @@ tools. No tool changes settings, permissions, profiles, projects or commands
 `CHAT_TOOL_COMMANDS` in `desktop-chat-tools.ts` keep the list).
 
 **Sources.** Every `ChatToolDefinition` names its `source` (`core`, `plugin`,
-`mcp`, `commands` + id) and its `risk`: `read`, `write`, `destructive`,
-`external`. `lib/chat-tools/tool-catalog.ts` holds the keys (`<kind>:<id>` and
+`mcp`, `commands` + id) and its `annotations`, the MCP tool annotations:
+`readOnlyHint`, `destructiveHint`, `openWorldHint`. A hint left out takes the
+cautious MCP default (it writes, deletes, reaches out); the usual sets are
+`READ_ONLY_TOOL`, `WRITE_TOOL`, `DELETE_TOOL`, `WEB_READ_TOOL`,
+`HTTP_REQUEST_TOOL` and `COMMAND_TOOL`. `lib/chat-tools/tool-catalog.ts` holds the keys (`<kind>:<id>` and
 `<kind>:<id>:<tool>`, `:` escaped; Rust mirrors them), the defaults and
 `toolStateIn(scope, tool)`, which decides a tool's state where it is offered:
 `off` (the model does not see it), `ask` or `allow`. There is no `deny` for a
 tool; it stays only in project permissions.
 
-- `external` is a request outside the app: the network, a script, another
-  program. The web tools are `external` yet run freely by default
-  (`defaultPolicy: 'allow'`); their leak target asks once the chat holds
-  personal data.
-- Default policy: `read` → `allow`, the rest → `ask`. Commands ask (their risk
-  is `external`: Tyco cannot know what they do; the profile may allow them); an AI command called as a tool
-  has the highest risk of its whitelist (`commandRisk`), the web counting as
-  `external` there, since inside the command it has no leak protection. A third-party plugin's
-  tools ask whatever risk they declare; MCP hints will count only for a trusted
-  server.
+- Two axes, two mechanisms. What a tool does to the data (`readOnlyHint`,
+  `destructiveHint`) sets its default policy: read-only → `allow`, the rest →
+  `ask`. Whether it reaches outside the app (`openWorldHint`: the network, a
+  script, another program) decides only the leak protection: once the chat
+  holds personal data, an open-world call asks about its leak target, even
+  when allowed. The web tools are read-only and open-world, so they run freely
+  and their leak targets ask. The settings show one badge per axis
+  (`toolHintBadges`).
+- Commands ask (`COMMAND_TOOL`: Tyco cannot know what they do; the profile may
+  allow them). A command called from the chat is always open-world, an AI
+  command too, whatever its whitelist: it sends the chat's text to a model of
+  its own. Its runs themselves never ask: an AI command is granted its whitelist
+  and a profile command what its profile allows, see `toolStateIn`; the
+  annotations play no part there beyond the profile's defaults.
+- As in MCP, the annotations of an untrusted party decide nothing: a
+  third-party plugin's tools ask whatever they declare (the SDK still checks
+  them against the plugin's capabilities), and MCP hints will count only for
+  a trusted server.
 - The system source (`core:system`, `lib/chat-tools/system-tools.ts`) has one
-  `read` tool, `get_system_info`: profiles get it by default, AI commands by
+  read-only tool, `get_system_info`: profiles get it by default, AI commands by
   their whitelist, "Ask AI" never. The date, time zone and system name it
   builds on go into every system prompt of Ask AI, profiles and AI commands
   (`lib/system-context/system-context.ts`), without the time of day, so the
@@ -232,7 +243,7 @@ over IPC):
   nothing to confirm; the runner's policy cannot ask (`canAsk: false`), so a
   call the whitelist does not grant is denied. No files or memory. An AI command never runs itself or a command that led to it, and
   nests at most `AI_COMMAND_MAX_DEPTH` deep. Called from a profile chat it runs
-  in its own context; the chat asks about the call by its risk.
+  in its own context; the chat asks about the call as about any command.
 
 Rust checks every call of the tools it runs (`ensure_web_tool_allowed`,
 `ensure_file_tool_allowed`, the project permissions, `memoryMode`), reading the

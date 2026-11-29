@@ -1935,10 +1935,10 @@
     "recordingStoppedBySettings": "Kayıt durduruldu: diyalog geçmişi ayarları değişti."
   },
   "toolPermissions": {
-    "riskRead": "Okuma",
-    "riskWrite": "Veri değiştirir",
-    "riskDestructive": "Siler",
-    "riskExternal": "Dış istek",
+    "hintReadOnly": "Okuma",
+    "hintWrite": "Veri değiştirir",
+    "hintDestructive": "Siler",
+    "hintOpenWorld": "Dış istek",
     "sourceCore": "Yerleşik",
     "sourcePlugin": "Eklenti",
     "sourceThirdPartyPlugin": "Üçüncü taraf eklenti",

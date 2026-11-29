@@ -1939,10 +1939,10 @@
     "recordingStoppedBySettings": "ჩაწერა შეჩერდა: დიალოგების ისტორიის პარამეტრები შეიცვალა."
   },
   "toolPermissions": {
-    "riskRead": "კითხვა",
-    "riskWrite": "ცვლის მონაცემებს",
-    "riskDestructive": "შლის",
-    "riskExternal": "გარე მოთხოვნა",
+    "hintReadOnly": "კითხვა",
+    "hintWrite": "ცვლის მონაცემებს",
+    "hintDestructive": "შლის",
+    "hintOpenWorld": "გარე მოთხოვნა",
     "sourceCore": "ჩაშენებული",
     "sourcePlugin": "პლაგინი",
     "sourceThirdPartyPlugin": "მესამე მხარის პლაგინი",

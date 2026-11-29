@@ -1935,10 +1935,10 @@
     "recordingStoppedBySettings": "录音已停止：对话历史设置已更改。"
   },
   "toolPermissions": {
-    "riskRead": "读取",
-    "riskWrite": "更改数据",
-    "riskDestructive": "删除",
-    "riskExternal": "外部请求",
+    "hintReadOnly": "读取",
+    "hintWrite": "更改数据",
+    "hintDestructive": "删除",
+    "hintOpenWorld": "外部请求",
     "sourceCore": "内置",
     "sourcePlugin": "插件",
     "sourceThirdPartyPlugin": "第三方插件",

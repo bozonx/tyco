@@ -10,9 +10,9 @@ import type {
   HttpPreparedInfo,
   ProfileMemoryMode,
   ProjectAccessMode,
+  ToolAnnotations,
   ToolCallContext,
   ToolPolicy,
-  ToolRisk,
 } from '@tyco/shared'
 import type { JsonSchema } from '@tyco/plugin-sdk'
 
@@ -27,6 +27,7 @@ import {
   type ChatToolPolicy,
 } from './chat-tool-policy'
 import {
+  isOpenWorldTool,
   toolKey,
   toolStateIn,
   type ToolScope,
@@ -89,9 +90,12 @@ export interface ChatToolDefinition {
    * when absent. A command's is its id, say
    */
   catalogName?: string
-  /** What the tool may do, which sets its default policy */
-  risk: ToolRisk
-  /** The policy when the user set none, over the one of its risk */
+  /**
+   * What the tool may do, as the MCP annotations: they set its default policy
+   * and whether it may carry data out
+   */
+  annotations: ToolAnnotations
+  /** The policy when the user set none, over the one of its annotations */
   defaultPolicy?: ToolPolicy
   /**
    * The tool's policy only switches it on or off: `accessFor` alone decides
@@ -127,9 +131,9 @@ export interface ChatToolDefinition {
   alwaysAllowTarget?(input: unknown): ChatToolAlwaysAllowTarget | undefined
   /**
    * Where a call may send data out, once the conversation holds personal data:
-   * asked about once per target in a chat, even when allowed. A tool of the
-   * `external` risk is a target of its own when absent; undefined for a call
-   * that sends nothing new out, e.g. a page the conversation named
+   * asked about once per target in a chat, even when allowed. An open-world
+   * tool is a target of its own when absent; undefined for a call that sends
+   * nothing new out, e.g. a page the conversation named
    */
   leakTarget?(
     input: unknown,
@@ -278,7 +282,7 @@ export interface ChatToolApprovalInfo {
   /** What "allow in this chat" is remembered by */
   approvalKey: string
   source: ToolSourceRef
-  risk: ToolRisk
+  annotations: ToolAnnotations
   capabilities?: readonly string[]
   sourceLabel?: string
   /**
@@ -320,7 +324,7 @@ export interface ChatToolRegistryDependencies {
 export const catalogToolOf = (tool: ChatToolDefinition) => ({
   source: tool.source,
   name: tool.catalogName ?? tool.name,
-  risk: tool.risk,
+  annotations: tool.annotations,
   ...(tool.defaultPolicy ? { defaultPolicy: tool.defaultPolicy } : {}),
   ...(tool.isThirdParty ? { isThirdParty: true } : {}),
 })
@@ -461,7 +465,7 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
         return undefined
       const target = tool.leakTarget
         ? tool.leakTarget(input, deps.policy.isKnownUrl)
-        : tool.risk === 'external'
+        : isOpenWorldTool(tool.annotations)
           ? toolKey(tool.source, tool.catalogName ?? tool.name)
           : undefined
       return target && !deps.policy.isLeakAllowed(target) ? target : undefined
@@ -555,7 +559,7 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
         return {
           approvalKey: key,
           source: { kind: 'core', id: '' },
-          risk: 'external',
+          annotations: {},
         }
       const asksEveryCall = asksEveryCallOf(tool, input)
       const isAllowed =
@@ -584,7 +588,7 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
       return {
         approvalKey: key,
         source: tool.source,
-        risk: tool.risk,
+        annotations: tool.annotations,
         ...(tool.capabilities ? { capabilities: tool.capabilities } : {}),
         ...(tool.sourceLabel ? { sourceLabel: tool.sourceLabel } : {}),
         ...(leakTarget ? { leakTarget } : {}),

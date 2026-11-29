@@ -57,9 +57,7 @@
               aria-hidden="true"
             />
             <span class="ai-tool-row-label">{{ item.label }}</span>
-            <Badge v-if="isRiskyTool(item.risk)" tone="warning">
-              {{ t(TOOL_RISK_LABEL_KEYS[item.risk]) }}
-            </Badge>
+            <ToolHintBadges :annotations="item.annotations" warnings-only />
           </div>
           <IconButton
             size="sm"
@@ -151,7 +149,6 @@ import { usePluginToolSources } from '../../composables/use-plugin-tool-sources'
 import {
   aiCommandOperationConfigOf,
   callableCommands,
-  commandRiskLookup,
 } from '../../lib/ai-commands/ai-command-config'
 import {
   CURRENT_TIME_TOOL,
@@ -159,11 +156,11 @@ import {
 } from '../../lib/chat-tools/debug-chat-tools'
 import { deviceHttpSettings } from '../../lib/chat-tools/http-access'
 import {
+  COMMAND_TOOL,
   type CatalogTool,
   HTTP_SOURCE,
-  commandRisk,
+  READ_ONLY_TOOL,
   commandToolRef,
-  isRiskyTool,
   isSameToolRef,
   isSourceAvailable,
   isToolAvailable,
@@ -171,7 +168,6 @@ import {
 } from '../../lib/chat-tools/tool-catalog'
 import {
   CORE_CATALOG,
-  TOOL_RISK_LABEL_KEYS,
   toolSourceInfo,
 } from '../../lib/chat-tools/tool-catalog-entries'
 import { normalizeCommands } from '../../lib/commands/command-config'
@@ -185,6 +181,7 @@ import ConfirmModal from '../common/ConfirmModal.vue'
 import FieldPromptTextArea from '../common/FieldPromptTextArea.vue'
 import FieldRow from '../common/FieldRow.vue'
 import IconButton from '../common/IconButton.vue'
+import ToolHintBadges from '../common/ToolHintBadges.vue'
 import AiCommandAddToolModal, {
   type ToolCandidate,
   type ToolCandidateGroup,
@@ -275,7 +272,6 @@ const available = <T extends CatalogTool>(tools: readonly T[]) =>
 
 /** What the agent may be allowed to call, by source */
 const candidateGroups = computed<ToolCandidateGroup[]>(() => {
-  const lookup = commandRiskLookup(commands.value)
   const coreGroup = (id: 'web' | 'http' | 'system'): ToolCandidateGroup => {
     const entry = CORE_CATALOG.find((item) => item.source.id === id)!
     return {
@@ -287,7 +283,7 @@ const candidateGroups = computed<ToolCandidateGroup[]>(() => {
       items: available(entry.tools).map((tool): ToolCandidate => ({
         ref: { sourceKind: 'core', sourceId: id, toolName: tool.name },
         label: t(tool.labelKey!),
-        risk: tool.risk,
+        annotations: tool.annotations,
       })),
     }
   }
@@ -305,7 +301,7 @@ const candidateGroups = computed<ToolCandidateGroup[]>(() => {
         (command): ToolCandidate => ({
           ref: commandToolRef(command.id),
           label: commandLabel(command),
-          risk: commandRisk(command, lookup),
+          annotations: COMMAND_TOOL,
         })
       ),
     },
@@ -324,7 +320,7 @@ const candidateGroups = computed<ToolCandidateGroup[]>(() => {
                   toolName: CURRENT_TIME_TOOL.id,
                 },
                 label: CURRENT_TIME_TOOL.label,
-                risk: 'read' as const,
+                annotations: READ_ONLY_TOOL,
               },
             ],
           },
@@ -347,7 +343,8 @@ const candidateGroups = computed<ToolCandidateGroup[]>(() => {
             toolName: tool.name,
           },
           label: t(tool.labelKey ?? tool.name),
-          risk: tool.isThirdParty ? 'external' : tool.risk,
+          // as MCP has it, a third party's annotations are not trusted
+          annotations: tool.isThirdParty ? {} : tool.annotations,
         })),
       })),
   ]

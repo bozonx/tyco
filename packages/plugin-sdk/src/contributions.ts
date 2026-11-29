@@ -3,7 +3,6 @@ import {
   hasContributionIdFormat,
 } from './package-format.js'
 import { isRecord } from './value-guards.js'
-import { CHAT_TOOL_RISKS, type ChatToolRisk } from './plugin.js'
 import type {
   OperationResult,
   ParseResult,
@@ -81,8 +80,10 @@ export const MAX_CHAT_TOOL_DESCRIPTION_LENGTH = 2000
 
 /**
  * Checks a chat tool of a plugin: a description for the model, an input schema,
- * a risk and a callback. A plugin with `notes` or `browser` reaches past the
- * app, so its tools declare `external`
+ * the annotations it may give and a callback. A plugin with `notes` or
+ * `browser` reaches past the app, so its tools may not deny `openWorldHint`;
+ * one with `editor` changes the user's data, so they may not claim
+ * `readOnlyHint`
  */
 export function validateChatToolContribution(
   value: unknown,
@@ -99,25 +100,39 @@ export function validateChatToolContribution(
   )
     throw new Error('Invalid chat tool description')
   validateOperationSchema(tool.inputSchema)
-  if (!CHAT_TOOL_RISKS.includes(tool.risk as ChatToolRisk))
-    throw new Error('Invalid chat tool risk')
+  const annotations = tool.annotations ?? {}
   if (
-    tool.risk !== 'external' &&
+    !isRecord(annotations) ||
+    Object.entries(annotations).some(
+      ([key, hint]) =>
+        !CHAT_TOOL_HINTS.includes(key) || typeof hint !== 'boolean'
+    )
+  )
+    throw new Error('Invalid chat tool annotations')
+  if (
+    annotations.openWorldHint === false &&
     capabilities.some((capability) =>
       EXTERNAL_CAPABILITIES.includes(capability)
     )
   )
     throw new Error(
-      'A chat tool of a plugin with notes or browser must declare the external risk'
+      'A chat tool of a plugin with notes or browser cannot deny openWorldHint'
     )
   // the editor holds text the user did not give to the chat, and its edits
   // change the user's data
-  if (tool.risk === 'read' && capabilities.includes('editor'))
+  if (annotations.readOnlyHint === true && capabilities.includes('editor'))
     throw new Error(
-      'A chat tool of a plugin with editor must declare at least the write risk'
+      'A chat tool of a plugin with editor cannot claim readOnlyHint'
     )
   if (typeof tool.run !== 'function') throw new Error('Missing chat tool run')
 }
+
+/** The MCP tool annotations a chat tool may give */
+const CHAT_TOOL_HINTS: readonly string[] = [
+  'readOnlyHint',
+  'destructiveHint',
+  'openWorldHint',
+]
 
 /** The capabilities that reach past the app's data */
 const EXTERNAL_CAPABILITIES: readonly string[] = ['notes', 'browser']

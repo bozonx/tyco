@@ -20,7 +20,7 @@ const toolSet: ChatToolSet = {
   approvalInfo: (toolName) => ({
     approvalKey: toolName,
     source: { kind: 'core', id: 'test' },
-    risk: 'read',
+    annotations: { readOnlyHint: true, openWorldHint: false },
   }),
 }
 
@@ -124,7 +124,7 @@ describe('chat-tool-loop', () => {
         input: {},
         approvalKey: 'now',
         source: { kind: 'core', id: 'test' },
-        risk: 'read',
+        annotations: { readOnlyHint: true, openWorldHint: false },
         batchId: 'step-0',
       }),
       input.signal
@@ -290,7 +290,7 @@ describe('chat-tool-loop', () => {
         {
           name: 'now',
           source: { kind: 'core' as const, id: 'debug' },
-          risk: 'read' as const,
+          annotations: { readOnlyHint: true, openWorldHint: false },
           label: 'Current time',
           icon: 'mdi:clock-outline',
           description: 'Tells the time',
@@ -374,7 +374,7 @@ describe('chat-tool-loop', () => {
         {
           name: 'propose_replies',
           source: { kind: 'core' as const, id: 'replyBlocks' },
-          risk: 'read' as const,
+          annotations: { readOnlyHint: true, openWorldHint: false },
           description: '',
           inputSchema: { type: 'object' as const },
           endsTurn: true,
@@ -431,7 +431,7 @@ describe('chat-tool-loop', () => {
         {
           name: 'memory_replace',
           source: { kind: 'core' as const, id: 'memory' },
-          risk: 'write' as const,
+          annotations: { destructiveHint: false, openWorldHint: false },
           description: '',
           inputSchema: { type: 'object' as const },
           storedInput: (value: unknown) => ({

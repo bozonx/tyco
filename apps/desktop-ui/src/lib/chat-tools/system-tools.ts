@@ -1,6 +1,6 @@
 import type { SystemContext } from '../system-context/system-context'
 import type { ChatToolProvider } from './chat-tool-registry'
-import { SYSTEM_SOURCE, type CatalogTool } from './tool-catalog'
+import { READ_ONLY_TOOL, SYSTEM_SOURCE, type CatalogTool } from './tool-catalog'
 
 /** The tool that tells the exact time and the system the assistant runs on */
 export const SYSTEM_INFO_TOOL_NAME = 'get_system_info'
@@ -12,7 +12,7 @@ export const SYSTEM_TOOL_CATALOG: readonly (CatalogTool & {
     source: SYSTEM_SOURCE,
     name: SYSTEM_INFO_TOOL_NAME,
     labelKey: 'chatTools.system.infoLabel',
-    risk: 'read',
+    annotations: READ_ONLY_TOOL,
   },
 ]
 
@@ -30,7 +30,7 @@ export function createSystemToolProvider(
       {
         name: SYSTEM_INFO_TOOL_NAME,
         source: SYSTEM_SOURCE,
-        risk: 'read',
+        annotations: READ_ONLY_TOOL,
         labelKey: 'chatTools.system.infoLabel',
         icon: 'mdi:monitor-dashboard',
         description:

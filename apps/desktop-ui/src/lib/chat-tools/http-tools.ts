@@ -25,7 +25,7 @@ import {
   originOfUrl,
   type HttpContextKind,
 } from './http-access'
-import { HTTP_SOURCE } from './tool-catalog'
+import { HTTP_REQUEST_TOOL, HTTP_SOURCE } from './tool-catalog'
 
 export const HTTP_TOOL_NAME = 'http_request'
 
@@ -351,10 +351,9 @@ export function createHttpToolProvider(
         {
           name: HTTP_TOOL_NAME,
           source: HTTP_SOURCE,
-          risk: 'external',
+          annotations: HTTP_REQUEST_TOOL,
           // the profile switches the tool on or off; the network access, the
           // rules and the approvals decide each call, see `accessFor`
-          defaultPolicy: 'ask',
           isPolicyByCall: true,
           labelKey: 'chatTools.http.requestLabel',
           icon: 'mdi:api',

@@ -1939,10 +1939,10 @@
     "recordingStoppedBySettings": "Запись остановлена: изменились настройки истории диалогов."
   },
   "toolPermissions": {
-    "riskRead": "Чтение",
-    "riskWrite": "Меняет данные",
-    "riskDestructive": "Удаляет",
-    "riskExternal": "Внешний запрос",
+    "hintReadOnly": "Чтение",
+    "hintWrite": "Меняет данные",
+    "hintDestructive": "Удаляет",
+    "hintOpenWorld": "Внешний запрос",
     "sourceCore": "Встроенный",
     "sourcePlugin": "Плагин",
     "sourceThirdPartyPlugin": "Сторонний плагин",

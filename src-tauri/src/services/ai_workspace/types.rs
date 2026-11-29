@@ -70,7 +70,7 @@ pub struct ToolSourceSettings {
 /// The tools a profile's chat may use, as the differences from the defaults:
 /// the `core`, `plugin` and `commands` sources are on, `mcp` servers are
 /// picked, every command is offered unless the profile picks some; a tool's
-/// policy comes from its risk. See
+/// policy comes from its MCP annotations. See
 /// `dev_docs/architecture.md`.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]

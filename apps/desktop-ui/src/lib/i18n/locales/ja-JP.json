@@ -1935,10 +1935,10 @@
     "recordingStoppedBySettings": "録音を停止しました: ダイアログ履歴の設定が変更されました。"
   },
   "toolPermissions": {
-    "riskRead": "読み取り",
-    "riskWrite": "データを変更",
-    "riskDestructive": "削除",
-    "riskExternal": "外部リクエスト",
+    "hintReadOnly": "読み取り",
+    "hintWrite": "データを変更",
+    "hintDestructive": "削除",
+    "hintOpenWorld": "外部リクエスト",
     "sourceCore": "組み込み",
     "sourcePlugin": "プラグイン",
     "sourceThirdPartyPlugin": "サードパーティのプラグイン",

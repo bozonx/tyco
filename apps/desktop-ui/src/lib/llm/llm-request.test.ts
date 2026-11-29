@@ -167,7 +167,7 @@ describe('LLM request', () => {
           approvalInfo: (toolName) => ({
             approvalKey: toolName,
             source: { kind: 'core', id: 'files' },
-            risk: 'read',
+            annotations: { readOnlyHint: true, openWorldHint: false },
           }),
           instructions: 'Roots: workspace/',
         },

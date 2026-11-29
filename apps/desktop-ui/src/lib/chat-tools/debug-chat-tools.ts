@@ -1,7 +1,7 @@
 import type { RegisteredOperation } from '../operations/operation-types'
 import type { ChatToolProvider } from './chat-tool-registry'
 import { adaptRegisteredOperation } from './registered-operation-adapter'
-import { DEBUG_SOURCE } from './tool-catalog'
+import { DEBUG_SOURCE, READ_ONLY_TOOL } from './tool-catalog'
 
 /** Whether a development build offers the debug tools to every chat */
 export function isDebugChatToolsEnabled(
@@ -54,7 +54,7 @@ export function createDebugChatToolProvider(): ChatToolProvider {
     tools: async () => [
       await adaptRegisteredOperation(CURRENT_TIME_TOOL, {
         source: DEBUG_SOURCE,
-        risk: 'read',
+        annotations: READ_ONLY_TOOL,
       }).then((tool) => ({ ...tool, defaultPolicy: 'ask' as const })),
     ],
   }

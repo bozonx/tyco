@@ -21,7 +21,7 @@ const plugin = {
       source: { kind: 'plugin' as const, id: 'notes' },
       name: 'append',
       label: 'Append',
-      risk: 'external' as const,
+      annotations: { openWorldHint: true },
     },
   ],
 }
@@ -99,6 +99,6 @@ describe('SettingsProfileToolsSection', () => {
       .findAllComponents(InfoTooltip)
       .map((tooltip) => String(tooltip.props('text')))
     expect(hints.join('\n')).toContain('toolPermissions.pluginCapabilities')
-    expect(on.text()).toContain('toolPermissions.riskExternal')
+    expect(on.text()).toContain('toolPermissions.hintOpenWorld')
   })
 })

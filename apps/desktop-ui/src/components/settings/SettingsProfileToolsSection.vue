@@ -31,7 +31,7 @@
             :key="tool.name"
             :name="tool.name"
             :label="toolLabel(tool)"
-            :risk="tool.risk"
+            :annotations="tool.annotations"
           >
             <Badge v-if="!isToolAvailable(catalog, tool)" tone="muted">
               {{ t('toolPermissions.toolOffEverywhere') }}

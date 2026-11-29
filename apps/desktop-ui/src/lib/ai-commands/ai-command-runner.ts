@@ -16,6 +16,7 @@ import {
   type ChatToolProvider,
 } from '../chat-tools/chat-tool-registry'
 import {
+  COMMAND_TOOL,
   COMMANDS_SOURCE,
   toolCallContextOf,
   type ToolScope,
@@ -166,7 +167,7 @@ export function createAiCommandRunner(deps: AiCommandRunnerDependencies) {
         name,
         source: COMMANDS_SOURCE,
         catalogName: tool.commandId,
-        risk: 'external',
+        annotations: COMMAND_TOOL,
         label: tool.label,
         description: tool.description,
         inputSchema: tool.inputSchema,

@@ -1,4 +1,4 @@
-import type { CommandConfig, ToolRisk } from '@tyco/shared'
+import type { CommandConfig, ToolAnnotations } from '@tyco/shared'
 import type { JsonSchema, OperationCallCommand } from '@tyco/plugin-sdk'
 import { commandLabel } from '../commands/command-runtime'
 import { commandInputSchema } from '../operations/command-parameters'
@@ -12,7 +12,11 @@ import type { ChatToolDefinition } from './chat-tool-registry'
 
 import { chatToolName } from './tool-name'
 
-import { COMMANDS_SOURCE, type ToolSourceRef } from './tool-catalog'
+import {
+  COMMAND_TOOL,
+  COMMANDS_SOURCE,
+  type ToolSourceRef,
+} from './tool-catalog'
 
 export { chatToolName } from './tool-name'
 
@@ -30,7 +34,7 @@ export function toolResultForModel(result: OperationResult): string {
 export interface RegisteredOperationAdapterOptions {
   /** Where the tool comes from, and what it may do */
   source: ToolSourceRef
-  risk: ToolRisk
+  annotations: ToolAnnotations
   /** The tool's name in the settings; the model's name when absent */
   catalogName?: string
   /** The tool's `operationConfig` for the call, e.g. a command's own settings */
@@ -64,7 +68,7 @@ export async function adaptRegisteredOperation(
   return {
     name,
     source: options.source,
-    risk: options.risk,
+    annotations: options.annotations,
     ...(options.catalogName ? { catalogName: options.catalogName } : {}),
     ...(tool.labelKey ? { labelKey: tool.labelKey } : {}),
     ...(options.label
@@ -150,8 +154,6 @@ export async function adaptCommand(
   command: CommandConfig,
   tool: RegisteredOperation,
   options: {
-    /** What the command may do, see `commandRisk` */
-    risk: ToolRisk
     run?: (
       input: Record<string, unknown>,
       signal: AbortSignal
@@ -163,7 +165,7 @@ export async function adaptCommand(
   const label = commandLabel(command)
   const definition = await adaptRegisteredOperation(tool, {
     source: COMMANDS_SOURCE,
-    risk: options.risk,
+    annotations: COMMAND_TOOL,
     catalogName: command.id,
     name: await chatToolName(command.id),
     label,

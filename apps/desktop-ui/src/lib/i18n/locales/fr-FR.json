@@ -1939,10 +1939,10 @@
     "recordingStoppedBySettings": "L’enregistrement a été arrêté : les réglages de l’historique des dialogues ont changé."
   },
   "toolPermissions": {
-    "riskRead": "Lecture",
-    "riskWrite": "Modifie des données",
-    "riskDestructive": "Supprime",
-    "riskExternal": "Requête externe",
+    "hintReadOnly": "Lecture",
+    "hintWrite": "Modifie des données",
+    "hintDestructive": "Supprime",
+    "hintOpenWorld": "Requête externe",
     "sourceCore": "Intégré",
     "sourcePlugin": "Extension",
     "sourceThirdPartyPlugin": "Extension tierce",

@@ -23,6 +23,7 @@ import {
 } from '../profile-commands/profile-command-config'
 import {
   AI_COMMAND_MAX_DEPTH,
+  COMMAND_TOOL,
   COMMANDS_SOURCE,
   toolStateIn,
 } from '../chat-tools/tool-catalog'
@@ -261,7 +262,7 @@ export function createAiCommandOperation(
                   toolStateIn(prepared.profile.scope, {
                     source: COMMANDS_SOURCE,
                     name: command.id,
-                    risk: 'external',
+                    annotations: COMMAND_TOOL,
                   }) === 'allow'
               )
               .map((command) => command.id)

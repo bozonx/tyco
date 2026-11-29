@@ -1939,10 +1939,10 @@
     "recordingStoppedBySettings": "Die Aufnahme wurde beendet: Die Einstellungen des Dialogverlaufs haben sich geändert."
   },
   "toolPermissions": {
-    "riskRead": "Liest",
-    "riskWrite": "Ändert Daten",
-    "riskDestructive": "Löscht",
-    "riskExternal": "Externe Anfrage",
+    "hintReadOnly": "Liest",
+    "hintWrite": "Ändert Daten",
+    "hintDestructive": "Löscht",
+    "hintOpenWorld": "Externe Anfrage",
     "sourceCore": "Integriert",
     "sourcePlugin": "Plugin",
     "sourceThirdPartyPlugin": "Fremdes Plugin",

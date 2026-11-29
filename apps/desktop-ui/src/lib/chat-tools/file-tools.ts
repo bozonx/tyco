@@ -7,8 +7,8 @@ import type {
   AiFileToolRequest,
   ProjectAccessMode,
   SensitiveFileRules,
+  ToolAnnotations,
   ToolCallContext,
-  ToolRisk,
 } from '@tyco/shared'
 import { isSensitivePath, sensitiveFileRules } from '@tyco/shared'
 import type { JsonSchema } from '@tyco/plugin-sdk'
@@ -28,9 +28,12 @@ import type {
 } from './chat-tool-registry'
 import {
   ATTACHMENTS_SOURCE,
+  DELETE_TOOL,
   FILES_SOURCE,
   isSourceAvailable,
   isSourceEnabledInProfile,
+  READ_ONLY_TOOL,
+  WRITE_TOOL,
   type ToolSourceRef,
 } from './tool-catalog'
 import { createFileReadVersions } from './file-read-versions'
@@ -173,10 +176,10 @@ interface FileToolSpec {
   takesFolders?: boolean
 }
 
-const RISK_OF: Record<FileToolSpec['access'], ToolRisk> = {
-  read: 'read',
-  write: 'write',
-  delete: 'destructive',
+const ANNOTATIONS_OF: Record<FileToolSpec['access'], ToolAnnotations> = {
+  read: READ_ONLY_TOOL,
+  write: WRITE_TOOL,
+  delete: DELETE_TOOL,
 }
 
 const PROJECT_ROOT_PREFIX = 'projects/'
@@ -657,7 +660,7 @@ export function createFileToolProvider(
     return {
       name: spec.name,
       source,
-      risk: RISK_OF[spec.access],
+      annotations: ANNOTATIONS_OF[spec.access],
       // the project permissions decide; the profile files are the profile's own
       defaultPolicy: 'allow',
       readsPersonalData: true,
@@ -775,6 +778,6 @@ export const FILE_TOOL_NAMES: ReadonlySet<string> = new Set(
 export const FILE_TOOL_CATALOG = FILE_TOOLS.map((spec) => ({
   name: spec.name,
   labelKey: spec.labelKey,
-  risk: RISK_OF[spec.access],
+  annotations: ANNOTATIONS_OF[spec.access],
   defaultPolicy: 'allow' as const,
 }))

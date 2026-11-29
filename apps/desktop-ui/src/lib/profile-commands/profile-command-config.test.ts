@@ -98,7 +98,7 @@ describe('profile command access', () => {
           {
             source: WEB_SOURCE,
             name: entry.name,
-            risk: 'external',
+            annotations: { openWorldHint: true },
             defaultPolicy: 'allow',
           }
         )

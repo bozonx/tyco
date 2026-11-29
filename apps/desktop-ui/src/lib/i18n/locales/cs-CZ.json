@@ -1939,10 +1939,10 @@
     "recordingStoppedBySettings": "Nahrávání bylo zastaveno: změnilo se nastavení historie dialogů."
   },
   "toolPermissions": {
-    "riskRead": "Čtení",
-    "riskWrite": "Mění data",
-    "riskDestructive": "Maže",
-    "riskExternal": "Externí požadavek",
+    "hintReadOnly": "Čtení",
+    "hintWrite": "Mění data",
+    "hintDestructive": "Maže",
+    "hintOpenWorld": "Externí požadavek",
     "sourceCore": "Vestavěné",
     "sourcePlugin": "Plugin",
     "sourceThirdPartyPlugin": "Plugin třetí strany",

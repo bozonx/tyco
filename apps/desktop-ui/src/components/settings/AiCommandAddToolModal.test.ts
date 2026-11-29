@@ -19,12 +19,12 @@ const mockGroups: ToolCandidateGroup[] = [
       {
         ref: { sourceKind: 'core', sourceId: 'web', toolName: 'webSearch' },
         label: 'Web Search',
-        risk: 'read',
+        annotations: { readOnlyHint: true, openWorldHint: false },
       },
       {
         ref: { sourceKind: 'core', sourceId: 'web', toolName: 'webFetch' },
         label: 'Web Fetch',
-        risk: 'external',
+        annotations: { openWorldHint: true },
       },
     ],
   },
@@ -37,7 +37,7 @@ const mockGroups: ToolCandidateGroup[] = [
       {
         ref: { sourceKind: 'commands', sourceId: 'commands', toolName: 'cmd1' },
         label: 'My Custom Command',
-        risk: 'destructive',
+        annotations: { openWorldHint: false },
       },
     ],
   },

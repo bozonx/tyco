@@ -1939,10 +1939,10 @@
     "recordingStoppedBySettings": "La registrazione è stata fermata: le impostazioni della cronologia dei dialoghi sono cambiate."
   },
   "toolPermissions": {
-    "riskRead": "Lettura",
-    "riskWrite": "Modifica dati",
-    "riskDestructive": "Elimina",
-    "riskExternal": "Richiesta esterna",
+    "hintReadOnly": "Lettura",
+    "hintWrite": "Modifica dati",
+    "hintDestructive": "Elimina",
+    "hintOpenWorld": "Richiesta esterna",
     "sourceCore": "Integrato",
     "sourcePlugin": "Plugin",
     "sourceThirdPartyPlugin": "Plugin di terze parti",

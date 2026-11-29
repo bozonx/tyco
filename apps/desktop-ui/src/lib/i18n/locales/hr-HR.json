@@ -1939,10 +1939,10 @@
     "recordingStoppedBySettings": "Snimanje je zaustavljeno: promijenile su se postavke povijesti dijaloga."
   },
   "toolPermissions": {
-    "riskRead": "Čitanje",
-    "riskWrite": "Mijenja podatke",
-    "riskDestructive": "Briše",
-    "riskExternal": "Vanjski zahtjev",
+    "hintReadOnly": "Čitanje",
+    "hintWrite": "Mijenja podatke",
+    "hintDestructive": "Briše",
+    "hintOpenWorld": "Vanjski zahtjev",
     "sourceCore": "Ugrađeno",
     "sourcePlugin": "Dodatak",
     "sourceThirdPartyPlugin": "Dodatak treće strane",

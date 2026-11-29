@@ -9,10 +9,7 @@ import {
 } from '@tyco/shared'
 import { isRecord } from '@tyco/shared/value-guards'
 
-import {
-  isSameToolRef,
-  type CommandRiskLookup,
-} from '../chat-tools/tool-catalog'
+import { isSameToolRef } from '../chat-tools/tool-catalog'
 import { stringOr } from '../commands/command-config'
 
 /** The tool of AI commands */
@@ -74,17 +71,6 @@ export const whitelistedCommandIds = (tools: readonly ToolRef[]) =>
   tools.flatMap((ref) =>
     ref.sourceKind === 'commands' && ref.toolName ? [ref.toolName] : []
   )
-
-/** How the risk of a command is looked up among `commands` */
-export const commandRiskLookup = (
-  commands: readonly CommandConfig[]
-): CommandRiskLookup => ({
-  commands,
-  whitelistOf: (command) =>
-    isAiCommand(command)
-      ? aiCommandOperationConfigOf(command.operationConfig).tools
-      : undefined,
-})
 
 /** The commands an AI command may let its agent run: any but itself */
 export const callableCommands = (

@@ -1939,10 +1939,10 @@
     "recordingStoppedBySettings": "Înregistrarea a fost oprită: setările istoricului dialogurilor s-au schimbat."
   },
   "toolPermissions": {
-    "riskRead": "Citire",
-    "riskWrite": "Modifică date",
-    "riskDestructive": "Șterge",
-    "riskExternal": "Cerere externă",
+    "hintReadOnly": "Citire",
+    "hintWrite": "Modifică date",
+    "hintDestructive": "Șterge",
+    "hintOpenWorld": "Cerere externă",
     "sourceCore": "Integrat",
     "sourcePlugin": "Plugin",
     "sourceThirdPartyPlugin": "Plugin terț",

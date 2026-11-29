@@ -15,9 +15,7 @@
     @keydown="onKeydown"
   >
     <span class="tool-row-label">{{ label }}</span>
-    <Badge :tone="isRiskyTool(risk) ? 'warning' : 'muted'">
-      {{ t(TOOL_RISK_LABEL_KEYS[risk]) }}
-    </Badge>
+    <ToolHintBadges :annotations="annotations" />
     <div v-if="$slots.default" class="tool-row-controls">
       <slot />
     </div>
@@ -25,25 +23,20 @@
 </template>
 
 <script setup lang="ts">
-import { useI18n } from '../../composables/use-i18n'
-import { isRiskyTool } from '../../lib/chat-tools/tool-catalog'
-import { TOOL_RISK_LABEL_KEYS } from '../../lib/chat-tools/tool-catalog-entries'
 import { preventMouseFocus } from '../../lib/ui/focus'
-import Badge from '../common/Badge.vue'
-import type { ToolRisk } from '@tyco/shared'
+import ToolHintBadges from '../common/ToolHintBadges.vue'
+import type { ToolAnnotations } from '@tyco/shared'
 
-/** One tool of a `SettingsToolSource`: its name, its risk and its controls */
+/** One tool of a `SettingsToolSource`: its name, what it may do and its controls */
 const props = defineProps<{
   name: string
   label: string
-  risk: ToolRisk
+  annotations: ToolAnnotations
   clickable?: boolean
   disabled?: boolean
 }>()
 
 const emit = defineEmits<{ click: [] }>()
-
-const { t } = useI18n()
 
 function onClick() {
   if (props.clickable && !props.disabled) {

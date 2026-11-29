@@ -1939,10 +1939,10 @@
     "recordingStoppedBySettings": "Nagranie zatrzymano: zmieniły się ustawienia historii dialogów."
   },
   "toolPermissions": {
-    "riskRead": "Odczyt",
-    "riskWrite": "Zmienia dane",
-    "riskDestructive": "Usuwa",
-    "riskExternal": "Żądanie zewnętrzne",
+    "hintReadOnly": "Odczyt",
+    "hintWrite": "Zmienia dane",
+    "hintDestructive": "Usuwa",
+    "hintOpenWorld": "Żądanie zewnętrzne",
     "sourceCore": "Wbudowane",
     "sourcePlugin": "Wtyczka",
     "sourceThirdPartyPlugin": "Wtyczka zewnętrzna",

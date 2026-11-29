@@ -31,7 +31,7 @@ export interface HostPluginChatTool {
   labelKey: string
   description: string
   inputSchema: ChatToolContribution['inputSchema']
-  risk: ChatToolContribution['risk']
+  annotations: NonNullable<ChatToolContribution['annotations']>
   /** The plugin's capabilities, which the tool runs with */
   capabilities: readonly PluginCapability[]
   run(
@@ -271,7 +271,7 @@ export function createPluginContext(
             labelKey: item.labelKey,
             description: item.description,
             inputSchema: item.inputSchema,
-            risk: item.risk,
+            annotations: { ...item.annotations },
             capabilities: [...lifecycle.capabilities],
             run: async (input, signal) => {
               check()

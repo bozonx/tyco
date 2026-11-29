@@ -6,7 +6,7 @@ import { SYSTEM_SOURCE, toolStateIn } from './tool-catalog'
 const TOOL = {
   source: SYSTEM_SOURCE,
   name: SYSTEM_INFO_TOOL_NAME,
-  risk: 'read' as const,
+  annotations: { readOnlyHint: true, openWorldHint: false },
 }
 
 describe('system tools', () => {

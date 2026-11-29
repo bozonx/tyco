@@ -69,9 +69,7 @@
               >
                 <span class="add-tool-row-label">{{ item.label }}</span>
                 <div class="add-tool-row-meta">
-                  <Badge :tone="isRiskyTool(item.risk) ? 'warning' : 'muted'">
-                    {{ t(TOOL_RISK_LABEL_KEYS[item.risk]) }}
-                  </Badge>
+                  <ToolHintBadges :annotations="item.annotations" />
                   <Badge v-if="isSelected(item.ref)" tone="muted">
                     {{ t('commands.aiToolAlreadyAdded') }}
                   </Badge>
@@ -111,8 +109,6 @@
 import { computed, nextTick, ref, useId, watch } from 'vue'
 
 import { useI18n } from '../../composables/use-i18n'
-import { isRiskyTool } from '../../lib/chat-tools/tool-catalog'
-import { TOOL_RISK_LABEL_KEYS } from '../../lib/chat-tools/tool-catalog-entries'
 import { preventMouseFocus } from '../../lib/ui/focus'
 import AppIcon from '../common/AppIcon.vue'
 import Badge from '../common/Badge.vue'
@@ -120,12 +116,14 @@ import BaseDialog from '../common/BaseDialog.vue'
 import FieldInput from '../common/FieldInput.vue'
 import IconButton from '../common/IconButton.vue'
 import InfoTooltip from '../common/InfoTooltip.vue'
-import type { ToolRef, ToolRisk } from '@tyco/shared'
+import ToolHintBadges from '../common/ToolHintBadges.vue'
+import type { ToolAnnotations, ToolRef } from '@tyco/shared'
 
 export interface ToolCandidate {
   ref: ToolRef
   label: string
-  risk: ToolRisk
+  /** What the tool may do, as the AI command runs it */
+  annotations: ToolAnnotations
 }
 
 export interface ToolCandidateGroup {
