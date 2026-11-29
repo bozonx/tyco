@@ -32,6 +32,12 @@ import {
  * One question of the request and its answer, as the quick feed shows them. It
  * is a view of the chat messages, which are the conversation itself
  */
+/** The stored conversation an applied answer came from. */
+export interface QuickAiRequestChatLink {
+  chatId: string
+  profileId?: string
+}
+
 export interface QuickAiRequestTurn {
   id: string
   prompt: string
@@ -103,8 +109,13 @@ export interface QuickAiRequestModelDependencies {
   /** Cancels the calls waiting for the user */
   cancelToolApprovals: () => void
 
-  insertText: (text: string) => Promise<void>
-  toEditor: (text: string, sourceText?: string) => Promise<void>
+  /** `chat` is the stored conversation the answer came from, if any */
+  insertText: (text: string, chat?: QuickAiRequestChatLink) => Promise<void>
+  toEditor: (
+    text: string,
+    sourceText?: string,
+    chat?: QuickAiRequestChatLink
+  ) => Promise<void>
 
   /** Opens the main chat fresh, before anything was asked here */
   openMainChat: (params: {
@@ -514,8 +525,12 @@ export function createQuickAiRequestModel(
     block: ReplyBlockData,
     target: 'window' | 'editor'
   ) => {
-    if (target === 'window') await deps.insertText(block.text)
-    else await deps.toEditor(block.text, sourceText.value)
+    // a link to a conversation that is not stored would lead nowhere
+    const chat = isStored()
+      ? { chatId, ...(profileId.value && { profileId: profileId.value }) }
+      : undefined
+    if (target === 'window') await deps.insertText(block.text, chat)
+    else await deps.toEditor(block.text, sourceText.value, chat)
     deps.closeOverlay()
   }
 

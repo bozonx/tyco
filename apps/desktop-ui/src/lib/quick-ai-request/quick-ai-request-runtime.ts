@@ -35,6 +35,7 @@ import type { CommandEnvironment } from '../variables/command-variables'
 import {
   createQuickAiRequestModel,
   type QuickAiRequestContext,
+  type QuickAiRequestChatLink,
 } from './quick-ai-request-model'
 import { createQuickAiRequestSession } from './quick-ai-request-session'
 
@@ -81,7 +82,7 @@ export interface QuickAiRequestRuntimeDependencies {
   environment?: () => CommandEnvironment
 
   /** Keeps an answer the user took in the editor history */
-  saveOutput: (text: string) => void
+  saveOutput: (text: string, chat?: QuickAiRequestChatLink) => void
   toEditor: (text: string, sourceText?: string) => void
   closeOverlay: () => void
 
@@ -279,16 +280,16 @@ export function createQuickAiRequestRuntime(
     answerToolApproval: (approvalId, decision) =>
       session.currentTools()?.answerApproval(approvalId, decision),
     cancelToolApprovals: () => session.currentTools()?.dispose(),
-    insertText: async (text) => {
+    insertText: async (text, chat) => {
       resultOrThrow(
         await deps.callOrNotify('paste_into_target_and_hide', { text }),
         'paste_into_target_and_hide'
       )
-      deps.saveOutput(text)
+      deps.saveOutput(text, chat)
     },
-    toEditor: async (text, sourceText) => {
+    toEditor: async (text, sourceText, chat) => {
       deps.toEditor(text, sourceText)
-      deps.saveOutput(text)
+      deps.saveOutput(text, chat)
     },
     openMainChat: async (params) => {
       resultOrThrow(

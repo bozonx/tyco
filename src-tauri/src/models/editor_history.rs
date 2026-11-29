@@ -27,9 +27,12 @@ impl EditorHistoryKind {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub enum EditorHistoryOperation {
+    /// An AI command of the library or of a profile.
     AiTask,
     Translation,
     Correction,
+    Styling,
+    Transformation,
     VoiceCorrection,
 }
 
@@ -46,6 +49,8 @@ pub enum EditorHistoryOrigin {
     CommandRun,
     ExternalRun,
     QuietRun,
+    /// A text a plugin added; `plugin_id` names it.
+    Plugin,
 }
 
 /// The input modality of an AI prompt.
@@ -108,6 +113,14 @@ pub struct EditorHistoryItem {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub profile_id: Option<String>,
+    /// The plugin that added a `Plugin` entry.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub plugin_id: Option<String>,
+    /// The chat that keeps the conversation of a quick request answer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub chat_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub command_name: Option<String>,
@@ -145,6 +158,10 @@ pub struct EditorHistoryEntry {
     pub instruction: Option<EditorHistoryInstruction>,
     #[serde(default)]
     pub profile_id: Option<String>,
+    #[serde(default)]
+    pub plugin_id: Option<String>,
+    #[serde(default)]
+    pub chat_id: Option<String>,
 }
 
 #[cfg(test)]
@@ -173,5 +190,15 @@ mod tests {
             record.operation,
             Some(super::EditorHistoryOperation::Translation)
         );
+    }
+
+    #[test]
+    fn plugin_and_quick_request_links_round_trip() {
+        let value = serde_json::json!({"id":"a", "text":"t", "kind":"output", "origin":"plugin", "pluginId":"tyco.notes", "chatId":"chat-1", "createdAt":1});
+        let record: super::EditorHistoryItem = serde_json::from_value(value.clone()).unwrap();
+        assert_eq!(record.origin, Some(super::EditorHistoryOrigin::Plugin));
+        assert_eq!(record.plugin_id.as_deref(), Some("tyco.notes"));
+        assert_eq!(record.chat_id.as_deref(), Some("chat-1"));
+        assert_eq!(serde_json::to_value(record).unwrap(), value);
     }
 }

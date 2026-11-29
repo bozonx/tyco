@@ -6,6 +6,8 @@ import type {
 } from './operations.js'
 
 export const PLUGIN_API_VERSION = 2
+/** The longest text a plugin may add to the history, in characters */
+export const PLUGIN_HISTORY_TEXT_MAX_CHARS = 100_000
 export type PluginCapability = 'editor' | 'browser' | 'notes'
 export type PluginMessages = Record<string, string | Record<string, unknown>>
 export interface PluginIcons {
@@ -198,6 +200,13 @@ export interface PluginContext {
     errorCode?: string
   }>
   getMyConfig<T extends object = Record<string, unknown>>(): Partial<T>
+  /**
+   * Keeps a text the plugin produced or sent somewhere in the TyCo history,
+   * under the plugin's name, so that the user can find it again. Nothing is
+   * kept while the history is off; text over `PLUGIN_HISTORY_TEXT_MAX_CHARS` is
+   * rejected. Needs no capability
+   */
+  addToHistory(text: string): Promise<void>
 }
 export interface PluginDefinition extends PluginManifest {
   init(

@@ -213,6 +213,8 @@ export class FakeDesktopBackend {
         instruction,
         id: inputId,
         profileId,
+        pluginId,
+        chatId,
         ...rest
       } = entry
       const id = inputId ?? this.generateId('history')
@@ -222,6 +224,8 @@ export class FakeDesktopBackend {
         ...(origin ? { origin } : {}),
         ...(instruction ? { instruction } : {}),
         ...(profileId ? { profileId } : {}),
+        ...(pluginId ? { pluginId } : {}),
+        ...(chatId ? { chatId } : {}),
         id,
         createdAt: Date.now(),
       })

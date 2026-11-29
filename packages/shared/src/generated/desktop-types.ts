@@ -1,6 +1,6 @@
 // Generated from src-tauri by scripts/generate-desktop-commands.mjs.
 // Do not edit: run pnpm generate:desktop.
-// Source hash: e2f9ff2b7f2a640f9b9151d880c14c04beaf4dbebf7591ee619daef188349e3b
+// Source hash: 7b8ebec76623d3acd9e1c0fa8f1dcdc2d80e44f658bc17af712f6c74201ee0e4
 import type { PluginManifest } from '@tyco/plugin-sdk'
 import type { ChatMessagePart } from '../desktop/chat'
 import type { UserConfig } from '../user-config'
@@ -735,6 +735,8 @@ export type EditorHistoryEntry = {
   origin?: EditorHistoryOrigin | null
   instruction?: EditorHistoryInstruction | null
   profileId?: string | null
+  pluginId?: string | null
+  chatId?: string | null
 }
 
 /** What went wrong with the AI transformation of a `Source` entry. */
@@ -767,6 +769,10 @@ export type EditorHistoryItem = {
   instruction?: EditorHistoryInstruction
   /** Profile this operation ran under, if any. */
   profileId?: string
+  /** The plugin that added a `Plugin` entry. */
+  pluginId?: string
+  /** The chat that keeps the conversation of a quick request answer. */
+  chatId?: string
   commandName?: string
   /** Unix time in milliseconds. */
   createdAt: number
@@ -783,7 +789,12 @@ export type EditorHistoryKind = 'output' | 'draft' | 'transcript' | 'source'
 
 /** The AI transformation a `Source` entry was taken before. */
 export type EditorHistoryOperation =
-  'aiTask' | 'translation' | 'correction' | 'voiceCorrection'
+  | 'aiTask'
+  | 'translation'
+  | 'correction'
+  | 'styling'
+  | 'transformation'
+  | 'voiceCorrection'
 
 /**
  * Where the text came from: where the user typed or dictated it, or the quick
@@ -797,6 +808,7 @@ export type EditorHistoryOrigin =
   | 'commandRun'
   | 'externalRun'
   | 'quietRun'
+  | 'plugin'
 
 /** A text handed over to the editor of the main window. */
 export type EditorTransfer = {

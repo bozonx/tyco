@@ -54,6 +54,7 @@ import type {
   HistoryListAction,
   HistoryListItem,
 } from '../../lib/history/history-list-types'
+import { createHistorySearch } from '../../lib/history/history-search'
 import StateMessage from '../common/StateMessage.vue'
 import HistoryListItemView from './HistoryListItem.vue'
 
@@ -138,15 +139,12 @@ function toggleItem(items: Set<string>, id: string) {
 }
 
 const filtered = computed(() => {
-  const query = props.searchQuery?.trim().toLowerCase()
+  const search = createHistorySearch(props.searchQuery ?? '')
 
-  if (!query) return props.items
+  if (search.isEmpty) return props.items
 
   return props.items.filter((item) =>
-    [item.value, item.original?.text, item.searchText]
-      .join('\n')
-      .toLowerCase()
-      .includes(query)
+    search.matches([item.value, item.original?.text, item.searchText])
   )
 })
 

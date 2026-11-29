@@ -374,8 +374,8 @@ display duration starts when TyCo can show them outside its focused windows.
 
 Finalizing either slot records a single editor history entry with input,
 command name, and outcome according to the user's history policy. External
-runs have their own history origin, and failures, timeouts, and cancellations
-also appear under Problems. The visible executor shares manually entered
+runs have their own history origin, shown under the Commands filter, and
+failures, timeouts, and cancellations also appear under Problems. The visible executor shares manually entered
 input with the job before invoking the command so cancellation can preserve it.
 
 Activation policy lives in `services/activation/coordinator.rs`, with a supplied

@@ -107,6 +107,12 @@ Rules to keep in mind:
   `getEditorInputSnapshot()` and apply the result with `applyEditorInputEdit`;
   it returns `false` if the user changed the text meanwhile. Do not overwrite
   the text unconditionally.
+- **History.** `ctx.addToHistory(text)` keeps a text the plugin produced or
+  sent somewhere in the TyCo history, labeled with the plugin's name, so the
+  user can find it again under **Plugins**. It needs no capability, keeps
+  nothing while the history is off, and refuses texts over
+  `PLUGIN_HISTORY_TEXT_MAX_CHARS`. Text a plugin action takes from the action
+  menu is recorded this way automatically.
 - **Clean up.** Use `ctx.onDispose` for timers and subscriptions and watch
   `ctx.signal`: a plugin is stopped when it is disabled, updated or removed.
 - **Icons** are `mdi:*` names; they are bundled into the package, nothing is

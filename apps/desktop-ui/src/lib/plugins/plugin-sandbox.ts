@@ -172,6 +172,8 @@ export async function activatePluginSandbox(
         typeof args[0] !== 'string'
       )
         throw new Error('Invalid editor argument')
+      if (method === 'addToHistory' && typeof args[0] !== 'string')
+        throw new Error('Invalid history argument')
       if (
         ['toast', 'toastText'].includes(method) &&
         (typeof args[0] !== 'string' ||

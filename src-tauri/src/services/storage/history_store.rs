@@ -1286,6 +1286,8 @@ mod tests {
                         origin: None,
                         instruction: None,
                         profile_id: None,
+                        plugin_id: None,
+                        chat_id: None,
                         command_name: None,
                         created_at_ms: 1,
                         result: None,

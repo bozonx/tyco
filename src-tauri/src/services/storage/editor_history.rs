@@ -450,6 +450,8 @@ fn save_history_entry(
         origin: entry.origin,
         instruction: entry.instruction,
         profile_id: entry.profile_id,
+        plugin_id: entry.plugin_id,
+        chat_id: entry.chat_id,
         created_at_ms,
         command_name: command_name.map(|name| policy.redact(name)),
         result,

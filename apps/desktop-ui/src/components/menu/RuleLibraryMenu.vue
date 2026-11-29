@@ -28,6 +28,7 @@ import { useI18n } from '../../composables/use-i18n'
 import { useMenuStartup } from '../../composables/use-menu-startup'
 import { useMenuStepRun } from '../../composables/use-menu-step-run'
 import useToast from '../../composables/use-toast'
+import { historyOperationOf } from '../../lib/history/history-operation'
 import type { RuleLibraryMenuKind } from '../../lib/modals/rule-library-menu'
 import {
   findSlotItem,
@@ -133,7 +134,7 @@ async function runRule(rule: string, itemLabel?: string) {
   await runStep({
     text: trimmedText,
     sourceText: draftText.value,
-    operation: 'aiTask',
+    operation: historyOperationOf(props.kind.operationId) ?? 'aiTask',
     pending: itemLabel
       ? { ...props.kind.pending, label: itemLabel }
       : props.kind.pending,

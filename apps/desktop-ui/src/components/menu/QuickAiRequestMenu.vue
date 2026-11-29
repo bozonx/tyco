@@ -424,7 +424,8 @@ const runtime = createQuickAiRequestRuntime({
   operations: operationsStore,
   pluginTools: usePluginChatToolsStore().dependencies,
   environment: operationsStore.environment,
-  saveOutput: (text) => void historyStore.saveOutput(text, 'quickAiRequest'),
+  saveOutput: (text, chat) =>
+    void historyStore.saveOutput(text, 'quickAiRequest', chat),
   toEditor: (text, sourceText) => editorNavigation.toEditor(text, sourceText),
   closeOverlay: () => menuModalsStore.closeAll(),
   translate: t,

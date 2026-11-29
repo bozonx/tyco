@@ -164,4 +164,5 @@ export const PLUGIN_HOST_METHODS = Object.freeze([
   'getEditorInputSnapshot',
   'applyEditorInputEdit',
   'callApiFunction',
+  'addToHistory',
 ])

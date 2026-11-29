@@ -151,6 +151,7 @@ export function createPluginTestContext(
     }),
     setEditorInputFocus: vi.fn(),
     toEditor: vi.fn(),
+    addToHistory: vi.fn(async () => {}),
     toast: vi.fn(),
     callApiFunction: vi.fn<PluginContext['callApiFunction']>(
       async () => options.apiResult ?? { success: true }

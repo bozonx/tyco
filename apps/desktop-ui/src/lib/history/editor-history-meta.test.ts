@@ -208,7 +208,7 @@ describe('finished transcripts', () => {
     ).toBe('history.kindVoiceInput')
     expect(
       getEditorHistoryMeta({ kind: 'transcript', origin: 'listen' }).labelKey
-    ).toBe('history.filterListen')
+    ).toBe('history.kindListen')
     expect(getEditorHistoryNote({ kind: 'transcript' })).toBeUndefined()
   })
 

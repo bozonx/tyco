@@ -361,8 +361,9 @@ when TyCo’s main window or quick overlay has focus. You can also stop the
 job with `tyco-ctl jobs cancel <job-id>`.
 
 The editor history records input, result or failure, and command name.
-Use **Quiet runs** to see background jobs, **External runs** to see all
-external jobs, and **Problems** to see failures, cancellations, and timeouts.
+Use **Commands** to see quiet, external and other command runs together
+(each entry is labeled with its kind and command name; search narrows them
+further), and **Problems** to see failures, cancellations, and timeouts.
 Clicking the completion chip opens the saved entry for that run. Choose
 **While TyCo is running** in history settings to keep new history in memory
 for this session.

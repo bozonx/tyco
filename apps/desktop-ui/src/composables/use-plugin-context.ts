@@ -63,7 +63,8 @@ export default function usePluginContext() {
           }
         ),
       invokeActionOperation: async (operationId, text, signal) => {
-        if (text.trim()) await history.saveOutput(text)
+        if (text.trim())
+          await history.saveOutput(text, 'plugin', { pluginId: id })
         await invocationRunner.run(
           { operationId, operationConfig: {}, label: operationId },
           text,
@@ -79,6 +80,14 @@ export default function usePluginContext() {
       replaceEditorInputSelection: (value) => editor.replaceSelection(value),
       setEditorInputFocus: () => editor.requestFocus(),
       toEditor: (text) => routes.toEditor(text),
+      addToHistory: async (text) => {
+        await history.saveEditorHistory({
+          text,
+          kind: 'output',
+          origin: 'plugin',
+          pluginId: id,
+        })
+      },
       t: translate,
       toastKey,
       toastText,

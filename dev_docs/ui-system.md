@@ -174,6 +174,16 @@ render them and emit edits. `SettingsHistoryClear` owns confirmation and busy
 feedback for clearing a history scope. Retention confirmations and editor history
 policy edits live in `lib/history/*-settings-model.ts`.
 
+The editor history page filters by purpose, not by stored field
+(`lib/history/history-filter.ts`): Input (quick input, dictation, system
+audio), Text processing (correction, styling, transformation, translation),
+Commands (AI commands, voice commands, command, external and quiet runs),
+Plugins (shown once a plugin added an entry) and Problems. An entry may match
+several; quick request answers appear under All only and link back to their
+chat. A profile select narrows any of them. Search (`history-search.ts`)
+matches every word in any order, ignoring case, diacritics and ё, across the
+text, the original, the label, the instruction and the profile name.
+
 Profile memory uses separate injected models for topics, file editing and
 compaction in `lib/ai-profiles/memory-*-model.ts`. File reads publish the file name
 and content together; request revisions suppress stale results after closing,

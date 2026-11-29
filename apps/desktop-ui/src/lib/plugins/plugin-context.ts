@@ -13,6 +13,7 @@ import {
   type ChatToolContribution,
   validateChatToolContribution,
   validateOperationResult,
+  PLUGIN_HISTORY_TEXT_MAX_CHARS,
 } from '@tyco/plugin-sdk'
 
 import type { ActionItem, EditItem, ToolbarItem } from '../../types/plugins'
@@ -73,6 +74,8 @@ export interface PluginContextDependencies {
   replaceEditorInputSelection(value: string): void
   setEditorInputFocus(): void
   toEditor(text?: string): void
+  /** Keeps `text` in the editor history as an entry of this plugin */
+  addToHistory(text: string): Promise<void>
   toastKey(
     messageKey: string,
     type: 'success' | 'error' | 'warn' | 'info'
@@ -320,6 +323,16 @@ export function createPluginContext(
     toast: guard((value, level) => deps.toastKey(key(value), level)),
     toastText: guard(deps.toastText),
     log: guard(deps.log),
+    addToHistory: async (text) => {
+      check()
+      if (typeof text !== 'string')
+        throw new Error('A history text must be a string')
+      if (text.length > PLUGIN_HISTORY_TEXT_MAX_CHARS)
+        throw new Error(
+          `A history text is limited to ${PLUGIN_HISTORY_TEXT_MAX_CHARS} characters`
+        )
+      if (text.trim()) await deps.addToHistory(text)
+    },
     getMyConfig: guard(() =>
       clonePluginValue(config())
     ) as PluginContext['getMyConfig'],

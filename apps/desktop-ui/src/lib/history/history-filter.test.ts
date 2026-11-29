@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { EditorHistoryItem } from '@tyco/shared'
 
-import { filterEditorHistory, isProblemHistoryItem } from './history-filter'
+import {
+  HISTORY_FILTERS,
+  filterEditorHistory,
+  filterHistoryByProfile,
+  historyFilterOfOrigin,
+  isProblemHistoryItem,
+} from './history-filter'
 
 const item = (
   id: string,
@@ -62,26 +68,76 @@ describe('history filter', () => {
     ])
   })
 
-  it('filters by origin, voice command and operation', () => {
-    expect(ids(filterEditorHistory(items, 'quickInput'))).toEqual([
+  it('groups typed, dictated and transcribed text as input', () => {
+    const withListen = [
+      ...items,
+      item('heard', { origin: 'listen', kind: 'transcript' }),
+    ]
+    expect(ids(filterEditorHistory(withListen, 'input'))).toEqual([
       'typed',
       'sent',
-    ])
-    expect(ids(filterEditorHistory(items, 'voice'))).toEqual([
       'dictated',
       'applied',
+      'heard',
     ])
-    expect(ids(filterEditorHistory(items, 'voiceCommands'))).toEqual([
-      'voiceCmd',
-    ])
-    expect(ids(filterEditorHistory(items, 'translation'))).toEqual([
+  })
+
+  it('groups the AI operations that rewrite the text', () => {
+    const processed = [
+      item('corrected', { kind: 'source', operation: 'correction' }),
+      item('styled', { kind: 'source', operation: 'styling' }),
+      item('transformed', { kind: 'source', operation: 'transformation' }),
+      item('dictation', { kind: 'source', operation: 'voiceCorrection' }),
+      ...items,
+    ]
+    expect(ids(filterEditorHistory(processed, 'textProcessing'))).toEqual([
+      'corrected',
+      'styled',
+      'transformed',
       'voiceCmd',
       'failed',
     ])
-    expect(ids(filterEditorHistory(items, 'aiTask'))).toEqual(['aiResult'])
   })
 
-  it('shows external outcomes together and only failed command runs in problems', () => {
+  it('groups AI commands, voice commands and every kind of command run', () => {
+    const runs = [
+      ...items,
+      item('external', { kind: 'source', origin: 'externalRun' }),
+      item('quiet', { kind: 'source', origin: 'quietRun' }),
+      item('internal', { kind: 'source', origin: 'commandRun' }),
+    ]
+    expect(ids(filterEditorHistory(runs, 'commands'))).toEqual([
+      'voiceCmd',
+      'aiResult',
+      'external',
+      'quiet',
+      'internal',
+    ])
+  })
+
+  it('shows the entries plugins added', () => {
+    const withPlugin = [
+      ...items,
+      item('note', { kind: 'output', origin: 'plugin', pluginId: 'x.notes' }),
+    ]
+    expect(ids(filterEditorHistory(withPlugin, 'plugins'))).toEqual(['note'])
+  })
+
+  it('keeps quick request answers to all only', () => {
+    const answer = item('answer', { kind: 'output', origin: 'quickAiRequest' })
+    for (const filter of HISTORY_FILTERS.filter((id) => id !== 'all'))
+      expect(filterEditorHistory([answer], filter)).toEqual([])
+  })
+
+  it('opens on the filter of an origin', () => {
+    expect(historyFilterOfOrigin('quietRun')).toBe('commands')
+    expect(historyFilterOfOrigin('voice')).toBe('input')
+    expect(historyFilterOfOrigin('plugin')).toBe('plugins')
+    expect(historyFilterOfOrigin('quickAiRequest')).toBe('all')
+    expect(historyFilterOfOrigin(null)).toBe('all')
+  })
+
+  it('shows only failed command runs in problems', () => {
     const runs = [
       item('done', { kind: 'source', origin: 'externalRun', result: 'Done' }),
       item('stopped', {
@@ -95,10 +151,6 @@ describe('history filter', () => {
         failure: { kind: 'timeout' },
       }),
     ]
-    expect(ids(filterEditorHistory(runs, 'externalRun'))).toEqual([
-      'done',
-      'stopped',
-    ])
     expect(ids(filterEditorHistory(runs, 'problems'))).toEqual([
       'stopped',
       'timeout',
@@ -115,5 +167,20 @@ describe('history filter', () => {
     expect(
       isProblemHistoryItem({ kind: 'output', isResultApplied: false })
     ).toBe(false)
+  })
+
+  it('narrows by profile, or to the entries made without one', () => {
+    const byProfile = [
+      item('work', { profileId: 'work' }),
+      item('home', { profileId: 'home' }),
+      item('plain'),
+    ]
+    expect(ids(filterHistoryByProfile(byProfile, 'all'))).toEqual([
+      'work',
+      'home',
+      'plain',
+    ])
+    expect(ids(filterHistoryByProfile(byProfile, 'work'))).toEqual(['work'])
+    expect(ids(filterHistoryByProfile(byProfile, 'none'))).toEqual(['plain'])
   })
 })

@@ -22,6 +22,8 @@ const OPERATION_ICONS: Record<EditorHistoryOperation, string> = {
   aiTask: 'mdi:robot-outline',
   translation: 'mdi:translate',
   correction: 'mdi:spellcheck',
+  styling: 'mdi:palette-outline',
+  transformation: 'mdi:swap-horizontal',
   voiceCorrection: 'mdi:microphone-outline',
 }
 
@@ -30,6 +32,8 @@ const RESULT_LABELS: Record<EditorHistoryOperation, string> = {
   aiTask: 'history.kindAiTask',
   translation: 'history.kindTranslate',
   correction: 'history.kindCorrection',
+  styling: 'history.kindStyling',
+  transformation: 'history.kindTransformation',
   voiceCorrection: 'history.kindVoiceInput',
 }
 
@@ -38,6 +42,8 @@ const SOURCE_LABELS: Record<EditorHistoryOperation, string> = {
   aiTask: 'history.kindBeforeAiTask',
   translation: 'history.kindBeforeTranslate',
   correction: 'history.kindBeforeCorrection',
+  styling: 'history.kindBeforeStyling',
+  transformation: 'history.kindBeforeTransformation',
   voiceCorrection: 'history.kindVoiceTranscript',
 }
 
@@ -47,17 +53,16 @@ export function getEditorHistoryMeta(
     Partial<Pick<EditorHistoryItem, 'origin' | 'instruction'>>
 ): EditorHistoryMeta {
   if (item.origin === 'quietRun')
-    return {
-      icon: 'mdi:play-circle-outline',
-      labelKey: 'history.filterQuietRun',
-    }
+    return { icon: 'mdi:play-circle-outline', labelKey: 'history.kindQuietRun' }
+  if (item.origin === 'plugin')
+    return { icon: 'mdi:puzzle-outline', labelKey: 'history.kindPlugin' }
   if (item.origin === 'externalRun' || item.origin === 'commandRun')
     return {
       icon: 'mdi:play-circle-outline',
       labelKey:
         item.origin === 'externalRun'
-          ? 'history.filterExternalRun'
-          : 'history.filterCommandRun',
+          ? 'history.kindExternalRun'
+          : 'history.kindCommandRun',
     }
 
   if (item.kind === 'output') {
@@ -75,7 +80,7 @@ export function getEditorHistoryMeta(
 
   if (item.kind === 'transcript') {
     return item.origin === 'listen'
-      ? { icon: 'mdi:volume-high', labelKey: 'history.filterListen' }
+      ? { icon: 'mdi:volume-high', labelKey: 'history.kindListen' }
       : { icon: 'mdi:microphone-outline', labelKey: 'history.kindVoiceInput' }
   }
 

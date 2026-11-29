@@ -1,6 +1,7 @@
 import { createOperationRegistry } from '../operations/operation-registry'
 import { createOperationInvoker } from '../invocation/invoke-operation'
 import {
+  PLUGIN_HISTORY_TEXT_MAX_CHARS,
   PluginError,
   TEXT_INPUT_SCHEMA,
   type OperationDefinition,
@@ -38,6 +39,7 @@ function setup(
     replaceEditorInputSelection: vi.fn(),
     setEditorInputFocus: vi.fn(),
     toEditor: vi.fn(),
+    addToHistory: vi.fn(async () => {}),
     toastKey: vi.fn(),
     toastText: vi.fn(),
     t: vi.fn((key) => key),
@@ -106,6 +108,22 @@ describe('plugin context boundary', () => {
       context.registerOperations([tool(async () => ({ ok: true }))])
     ).toThrow('disposed')
     expect(deps.setEditorInputValue).not.toHaveBeenCalled()
+  })
+  it('adds history texts without a capability and rejects bad ones', async () => {
+    const { context, controller, deps } = setup([])
+    await context.addToHistory('Saved note')
+    await context.addToHistory('   ')
+    expect(deps.addToHistory).toHaveBeenCalledTimes(1)
+    expect(deps.addToHistory).toHaveBeenCalledWith('Saved note')
+    await expect(
+      context.addToHistory('x'.repeat(PLUGIN_HISTORY_TEXT_MAX_CHARS + 1))
+    ).rejects.toThrow('limited')
+    await expect(context.addToHistory(42 as unknown as string)).rejects.toThrow(
+      'string'
+    )
+    controller.abort()
+    await expect(context.addToHistory('late')).rejects.toThrow('disposed')
+    expect(deps.addToHistory).toHaveBeenCalledTimes(1)
   })
   it('translates portable errors without depending on plugin implementation classes', async () => {
     const { context, deps } = setup()

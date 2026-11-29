@@ -514,12 +514,24 @@ describe('QuickAiRequestModel', () => {
     await model.applyReplyBlock({ title: 'A', text: 'Result' }, 'window')
     await model.applyReplyBlock({ title: 'A', text: 'Edited' }, 'editor')
 
-    expect(deps.insertText).toHaveBeenCalledWith('Result')
+    // the stored conversation is linked, so the history can open it
+    expect(deps.insertText).toHaveBeenCalledWith('Result', { chatId: 'chat-1' })
     expect(deps.toEditor).toHaveBeenCalledWith(
       'Edited',
-      'Selected original text'
+      'Selected original text',
+      { chatId: 'chat-1' }
     )
     expect(deps.closeOverlay).toHaveBeenCalledTimes(2)
+  })
+
+  it('links no chat to an answer of a conversation that is not stored', async () => {
+    const { model, deps } = createSetup({
+      isQuickRequestSavingEnabled: () => false,
+    })
+
+    await model.applyReplyBlock({ title: 'A', text: 'Result' }, 'window')
+
+    expect(deps.insertText).toHaveBeenCalledWith('Result', undefined)
   })
 
   describe('screenshot mode', () => {

@@ -557,6 +557,8 @@ fn command_history_entry(
         }),
         instruction: None,
         profile_id: None,
+        plugin_id: None,
+        chat_id: None,
     };
     (entry, history.command_name, result)
 }

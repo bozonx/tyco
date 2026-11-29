@@ -10,6 +10,15 @@ import type {
 import type { HistoryApi } from './history-call'
 import { createHistoryCall } from './history-call'
 
+/** What an output entry points back to. */
+export interface EditorHistoryOutputLink {
+  /** The plugin that added the text. */
+  pluginId?: string
+  /** The chat that keeps the conversation of a quick request answer. */
+  chatId?: string
+  profileId?: string
+}
+
 export function createEditorHistoryModel(historyApi: HistoryApi) {
   const call = createHistoryCall(historyApi)
 
@@ -58,12 +67,19 @@ export function createEditorHistoryModel(historyApi: HistoryApi) {
    * hear of it whether the history is on or off: e.g. the quick input then
    * counts its text as finished
    */
-  const saveOutput = (text: string, origin?: EditorHistoryOrigin) => {
+  const saveOutput = (
+    text: string,
+    origin?: EditorHistoryOrigin,
+    link?: EditorHistoryOutputLink
+  ) => {
     for (const listener of outputListeners) listener(text)
     return saveEditorHistory({
       text,
       kind: 'output',
       ...(origin && { origin }),
+      ...(link?.pluginId && { pluginId: link.pluginId }),
+      ...(link?.chatId && { chatId: link.chatId }),
+      ...(link?.profileId && { profileId: link.profileId }),
     })
   }
 

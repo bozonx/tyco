@@ -2,7 +2,6 @@ import {
   BUILTIN_TRANSLATE_COMMAND_ID,
   builtinTranslateCommand,
   type CommandConfig,
-  type EditorHistoryOperation,
 } from '@tyco/shared'
 import { errorMessage } from '@tyco/shared/value-guards'
 import { defineStore } from 'pinia'
@@ -30,24 +29,7 @@ import { useDesktopStore } from './desktop'
 import { useIpcStore } from './ipc'
 import { useOperationsStore } from './operations'
 import { useHistoryStore } from './history'
-
-function historyOperationOfCommand(
-  command: CommandConfig
-): EditorHistoryOperation | undefined {
-  switch (command.operationId) {
-    case 'core.translate':
-      return 'translation'
-    case 'core.correct':
-      return 'correction'
-    case 'core.aiTask':
-    case 'core.profileTask':
-    case 'core.transformation':
-    case 'core.styling':
-      return 'aiTask'
-    default:
-      return undefined
-  }
-}
+import { historyOperationOf } from '../lib/history/history-operation'
 
 export const useVoiceCommandsStore = defineStore('voiceCommands', () => {
   const ipc = useIpcStore()
@@ -115,7 +97,7 @@ export const useVoiceCommandsStore = defineStore('voiceCommands', () => {
       transcriptEntry = null
       const transcriptId = (await transcript?.saving) ?? null
       const historyText = text.trim() || transcript?.text || label
-      const operation = historyOperationOfCommand(current)
+      const operation = historyOperationOf(current.operationId)
       const sourceId = await history
         .saveEditorHistory({
           ...(transcriptId ? { id: transcriptId } : {}),

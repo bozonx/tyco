@@ -11,6 +11,8 @@ pub(super) fn history_item(id: &str, text: &str, kind: EditorHistoryKind) -> Edi
         origin: None,
         instruction: None,
         profile_id: None,
+        plugin_id: None,
+        chat_id: None,
         command_name: None,
         created_at_ms: 1,
         result: None,

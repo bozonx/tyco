@@ -27,6 +27,15 @@
               :label="t('history.filterLabel')"
               :options="filterOptions"
             />
+            <FieldSelect
+              v-if="profileOptions.length > 2"
+              v-model="profileFilter"
+              size="sm"
+              class="history-profile-select"
+              :aria-label="t('history.profileFilterLabel')"
+              :title="t('history.profileFilterLabel')"
+              :options="profileOptions"
+            />
           </div>
         </div>
       </template>
@@ -84,6 +93,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 
 import Button from '../components/common/Button.vue'
+import FieldSelect from '../components/common/FieldSelect.vue'
 import InlineNotice from '../components/common/InlineNotice.vue'
 import SearchInput from '../components/common/SearchInput.vue'
 import SegmentedControl from '../components/common/SegmentedControl.vue'
@@ -102,21 +112,33 @@ import {
 } from '../lib/history/editor-history-meta'
 import { isEditorHistoryInSession } from '../lib/history/editor-history-storage'
 import {
+  ALL_HISTORY_PROFILES,
   DEFAULT_HISTORY_FILTER,
   HISTORY_FILTERS,
   type HistoryFilter,
+  type HistoryProfileFilter,
+  NO_HISTORY_PROFILE,
   filterEditorHistory,
+  filterHistoryByProfile,
+  historyFilterOfOrigin,
 } from '../lib/history/history-filter'
 import { createRemovalUndo } from '../lib/history/removal-undo'
 import { clientLogger } from '../lib/logger'
+import { pluginMessageKey } from '../lib/plugins/plugin-resources'
+import { useAiProfilesStore } from '../stores/ai-profiles'
 import { useDesktopStore } from '../stores/desktop'
 import { useHistoryStore } from '../stores/history'
+import { useIpcStore } from '../stores/ipc'
+import { usePluginRuntimeStore } from '../stores/plugin-runtime'
 import { useQuietRunStore } from '../stores/quiet-run'
 import type { EditorHistoryItem } from '@tyco/shared'
 
 const { toastKey } = useToast()
-const { t } = useI18n()
+const { t, te } = useI18n()
 const historyStore = useHistoryStore()
+const aiProfilesStore = useAiProfilesStore()
+const pluginRuntime = usePluginRuntimeStore()
+const ipcStore = useIpcStore()
 const quietRun = useQuietRunStore()
 const selectedId = ref<string>()
 const desktopStore = useDesktopStore()
@@ -152,20 +174,19 @@ const searchInput = ref<HTMLInputElement | null>(null)
 
 const FILTER_LABELS: Record<HistoryFilter, string> = {
   all: 'history.filterAll',
-  quickInput: 'history.filterQuickInput',
-  voice: 'history.filterVoice',
-  voiceCommands: 'action.voiceCommands',
-  listen: 'history.filterListen',
-  quickAiRequest: 'chat.quickAiRequests',
-  translation: 'history.kindTranslate',
-  aiTask: 'history.kindAiTask',
-  externalRun: 'history.filterExternalRun',
-  quietRun: 'history.filterQuietRun',
-  commandRun: 'history.filterCommandRun',
+  input: 'history.filterInput',
+  textProcessing: 'history.filterTextProcessing',
+  commands: 'history.filterCommands',
+  plugins: 'history.filterPlugins',
   problems: 'history.filterProblems',
 }
+const hasPluginEntries = computed(() =>
+  historyStore.editorHistory.some((item) => item.origin === 'plugin')
+)
 const filterOptions = computed(() =>
-  HISTORY_FILTERS.map((id) => ({
+  HISTORY_FILTERS.filter(
+    (id) => id !== 'plugins' || hasPluginEntries.value || filter.value === id
+  ).map((id) => ({
     id,
     name: t(FILTER_LABELS[id]),
     ...(id === 'problems' && { title: t('history.filterProblemsHint') }),
@@ -182,18 +203,68 @@ watch(
       : undefined,
   (activationId) => {
     if (activationId === undefined) return
-    filter.value =
-      desktopStore.desktopState.historyOrigin ?? DEFAULT_HISTORY_FILTER
+    filter.value = historyFilterOfOrigin(
+      desktopStore.desktopState.historyOrigin
+    )
   },
   { immediate: true }
 )
 
+const profileFilter = ref<HistoryProfileFilter>(ALL_HISTORY_PROFILES)
+const profileNames = computed(
+  () =>
+    new Map(
+      aiProfilesStore.profiles.map((profile) => [profile.id, profile.name])
+    )
+)
+// "all" and "without a profile" alone choose nothing: shown with profiles only
+const profileOptions = computed(() => [
+  { id: ALL_HISTORY_PROFILES, name: t('history.allProfiles') },
+  { id: NO_HISTORY_PROFILE, name: t('history.noProfile') },
+  ...aiProfilesStore.profiles.map(({ id, name }) => ({ id, name })),
+])
+// a profile deleted while chosen leaves nothing to show
+watch(profileNames, (names) => {
+  if (
+    profileFilter.value !== ALL_HISTORY_PROFILES &&
+    profileFilter.value !== NO_HISTORY_PROFILE &&
+    !names.has(profileFilter.value)
+  )
+    profileFilter.value = ALL_HISTORY_PROFILES
+})
+
+/** Names the plugin as its settings card does; its id once it is gone */
+const pluginName = (pluginId: string): string => {
+  const plugin = pluginRuntime.pluginFactories
+    .map((factory) => factory())
+    .find((definition) => definition.id === pluginId)
+  if (!plugin) return pluginId
+  const labelKey =
+    plugin.labelKey && pluginMessageKey(pluginId, plugin.labelKey)
+  if (labelKey && te(labelKey)) return t(labelKey)
+  return plugin.label || pluginId
+}
+
+const historyItemsById = computed(
+  () => new Map(historyStore.editorHistory.map((item) => [item.id, item]))
+)
+
 const editorItems = computed<HistoryListItem[]>(() =>
-  filterEditorHistory(historyStore.editorHistory, filter.value).map((item) => {
+  filterHistoryByProfile(
+    filterEditorHistory(historyStore.editorHistory, filter.value),
+    profileFilter.value
+  ).map((item) => {
     const view = getEditorHistoryView(item)
     const source = t(view.labelKey)
-    const label = item.commandName ? `${source} · ${item.commandName}` : source
+    const detail =
+      item.origin === 'plugin' && item.pluginId
+        ? pluginName(item.pluginId)
+        : item.commandName
+    const label = detail ? `${source} · ${detail}` : source
     const note = getEditorHistoryNote(item)
+    const profileName = item.profileId
+      ? profileNames.value.get(item.profileId)
+      : undefined
 
     return {
       id: item.id,
@@ -210,13 +281,28 @@ const editorItems = computed<HistoryListItem[]>(() =>
         label: t(view.original.labelKey),
         text: view.original.text,
       },
-      searchText: label,
+      // found by what it was and where it came from, not only by its text
+      searchText: [
+        label,
+        note && t(note.labelKey),
+        note?.detail,
+        item.instruction?.text,
+        profileName,
+      ]
+        .filter(Boolean)
+        .join('\n'),
       time: item.createdAt,
     }
   })
 )
 
 const editorActions = computed<HistoryListAction[]>(() => [
+  {
+    id: 'openChat',
+    icon: 'mdi:chat-outline',
+    title: t('history.openInChat'),
+    isVisible: (item) => !!historyItemsById.value.get(item.id)?.chatId,
+  },
   {
     id: 'toEditor',
     icon: 'mdi:pencil-outline',
@@ -270,7 +356,8 @@ watch(
   () => quietRun.historyId,
   (id) => {
     if (!id) return
-    filter.value = 'quietRun'
+    filter.value = historyFilterOfOrigin('quietRun')
+    profileFilter.value = ALL_HISTORY_PROFILES
     searchQuery.value = ''
     selectedId.value = id
     quietRun.historyId = undefined
@@ -300,7 +387,20 @@ const onEditorAction = async (actionId: string, item: HistoryListItem) => {
     case 'remove':
       await removeEditorItem(item)
       break
+    case 'openChat':
+      await openChat(item)
+      break
   }
+}
+
+/** Opens the conversation a quick request answer came from */
+const openChat = async (item: HistoryListItem) => {
+  const entry = historyItemsById.value.get(item.id)
+  if (!entry?.chatId) return
+  await ipcStore.callOrNotify('open_main_chat', {
+    chatId: entry.chatId,
+    ...(entry.profileId && { profileId: entry.profileId }),
+  })
 }
 
 const toEditor = (item: HistoryListItem) => {
@@ -317,7 +417,9 @@ const toEditor = (item: HistoryListItem) => {
 
 .history-filters {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  gap: var(--space-sm);
   width: 100%;
   min-width: 0;
 }
@@ -334,6 +436,11 @@ const toEditor = (item: HistoryListItem) => {
 
 .history-filters :deep(.segmented-option) {
   white-space: nowrap;
+}
+
+.history-profile-select {
+  width: 11rem;
+  max-width: 100%;
 }
 
 .history-page {

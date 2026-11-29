@@ -172,6 +172,10 @@ const context = {
     check()
     return rpc('callApiFunction', [name, args])
   },
+  addToHistory: (text) => {
+    check()
+    return rpc('addToHistory', [text])
+  },
 }
 globalThis.onmessage = async ({ data }) => {
   try {

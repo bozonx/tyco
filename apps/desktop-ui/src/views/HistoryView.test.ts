@@ -19,7 +19,11 @@ vi.mock('../composables/use-copy-text', () => ({
 }))
 
 vi.mock('../composables/use-i18n', () => ({
-  useI18n: () => ({ t: (key: string) => key, locale: { value: 'en-US' } }),
+  useI18n: () => ({
+    t: (key: string) => key,
+    te: () => false,
+    locale: { value: 'en-US' },
+  }),
 }))
 
 describe('HistoryView.vue', () => {
@@ -207,6 +211,66 @@ describe('HistoryView.vue', () => {
     expect(wrapper.text()).toContain('history.sessionOnly')
   })
 
+  it('names the plugin of an entry and opens the chat of a quick request', async () => {
+    desktop.backend.handle('open_main_chat', () => undefined)
+    const historyStore = useHistoryStore()
+    vi.spyOn(historyStore, 'loadEditorHistory').mockImplementation(async () => {
+      historyStore.editorHistory = [
+        {
+          id: 'note',
+          kind: 'output',
+          text: 'Saved note',
+          createdAt: 1,
+          origin: 'plugin',
+          pluginId: 'example.gone',
+        },
+        {
+          id: 'answer',
+          kind: 'output',
+          text: 'Answered',
+          createdAt: 1,
+          origin: 'quickAiRequest',
+          chatId: 'chat-7',
+          profileId: 'work',
+        },
+      ]
+    })
+    let items: any[] = []
+    let actions: any[] = []
+    let emitAction!: (actionId: string, item: any) => void
+    mount(HistoryView, {
+      global: {
+        stubs: {
+          SearchInput: true,
+          HistoryList: {
+            props: ['items', 'actions'],
+            setup(props: any, { emit }) {
+              emitAction = (actionId, item) => emit('action', actionId, item)
+              return () => {
+                items = props.items
+                actions = props.actions
+                return null
+              }
+            },
+          },
+        },
+      },
+    })
+    await flushPromises()
+
+    // a removed plugin is named by its id
+    expect(items[0].meta.label).toBe('history.kindPlugin · example.gone')
+    const openChat = actions.find((action) => action.id === 'openChat')
+    expect(openChat.isVisible(items[0])).toBe(false)
+    expect(openChat.isVisible(items[1])).toBe(true)
+
+    emitAction('openChat', items[1])
+    await flushPromises()
+    expect(desktop.backend.callsOf('open_main_chat')).toEqual([
+      expect.objectContaining({ chatId: 'chat-7', profileId: 'work' }),
+    ])
+  })
+
   it('opens filtered by the origin of the activation', async () => {
     const historyStore = useHistoryStore()
     vi.spyOn(historyStore, 'loadEditorHistory').mockImplementation(async () => {
@@ -224,6 +288,13 @@ describe('HistoryView.vue', () => {
           text: 'Dictated',
           createdAt: 1,
           origin: 'voice',
+        },
+        {
+          id: 'c',
+          kind: 'output',
+          text: 'Answered',
+          createdAt: 1,
+          origin: 'quickAiRequest',
         },
       ]
     })
@@ -245,14 +316,16 @@ describe('HistoryView.vue', () => {
       },
     })
     await flushPromises()
+    // typed and dictated text share the input filter
     expect(wrapper.findAll('.item').map((item) => item.text())).toEqual([
       'Typed',
+      'Dictated',
     ])
     expect(wrapper.find('.filtered').text()).toBe('true')
 
     desktop.setState({ activationId: 6, historyOrigin: null })
     await flushPromises()
-    expect(wrapper.findAll('.item')).toHaveLength(2)
+    expect(wrapper.findAll('.item')).toHaveLength(3)
     expect(wrapper.find('.filtered').text()).toBe('false')
   })
 })

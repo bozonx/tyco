@@ -1,39 +1,88 @@
-import type { EditorHistoryItem, EditorHistoryOrigin } from '@tyco/shared'
+import type {
+  EditorHistoryItem,
+  EditorHistoryOperation,
+  EditorHistoryOrigin,
+} from '@tyco/shared'
 
 /**
- * What the history list shows: every entry, entries of one source or kind, or
- * the problem ones. `all` includes entries without a source.
+ * What the history list shows. The filters are made for finding an entry, not
+ * for classifying it: one entry may match several, e.g. a styling run by a
+ * voice command is both text processing and a command. `all` also has the
+ * entries no other filter shows, such as quick request answers.
  */
 export type HistoryFilter =
-  | 'all'
-  | EditorHistoryOrigin
-  | 'voiceCommands'
-  | 'translation'
-  | 'aiTask'
-  | 'problems'
+  'all' | 'input' | 'textProcessing' | 'commands' | 'plugins' | 'problems'
 
 export const HISTORY_FILTERS: readonly HistoryFilter[] = [
   'all',
-  'quickInput',
-  'voice',
-  'voiceCommands',
-  'listen',
-  'quickAiRequest',
-  'translation',
-  'aiTask',
-  'externalRun',
-  'quietRun',
-  'commandRun',
+  'input',
+  'textProcessing',
+  'commands',
+  'plugins',
   'problems',
 ]
 
 export const DEFAULT_HISTORY_FILTER: HistoryFilter = 'all'
+
+type FilteredItem = Pick<
+  EditorHistoryItem,
+  | 'kind'
+  | 'isResultApplied'
+  | 'origin'
+  | 'operation'
+  | 'instruction'
+  | 'failure'
+>
+
+/** Text the user typed, dictated or had the computer sound transcribed */
+const INPUT_ORIGINS: ReadonlySet<EditorHistoryOrigin> = new Set([
+  'quickInput',
+  'voice',
+  'listen',
+])
+
+const COMMAND_RUN_ORIGINS: ReadonlySet<EditorHistoryOrigin> = new Set([
+  'commandRun',
+  'externalRun',
+  'quietRun',
+])
+
+/** AI operations that rewrite the user's text */
+const TEXT_PROCESSING_OPERATIONS: ReadonlySet<EditorHistoryOperation> = new Set(
+  ['correction', 'styling', 'transformation', 'translation']
+)
 
 /** Whether the entry was created by the voice commands overlay */
 export function isVoiceCommandHistoryItem(
   item: Pick<EditorHistoryItem, 'instruction'>
 ): boolean {
   return item.instruction?.inputKind === 'voice'
+}
+
+function isCommandRun(item: Pick<EditorHistoryItem, 'origin'>): boolean {
+  return !!item.origin && COMMAND_RUN_ORIGINS.has(item.origin)
+}
+
+/** Typed, dictated or transcribed; not a voice command */
+export function isInputHistoryItem(item: FilteredItem): boolean {
+  return (
+    !!item.origin &&
+    INPUT_ORIGINS.has(item.origin) &&
+    !isVoiceCommandHistoryItem(item)
+  )
+}
+
+export function isTextProcessingHistoryItem(item: FilteredItem): boolean {
+  return !!item.operation && TEXT_PROCESSING_OPERATIONS.has(item.operation)
+}
+
+/** An AI command, a voice command, or a command run in or outside TyCo */
+export function isCommandHistoryItem(item: FilteredItem): boolean {
+  return (
+    item.operation === 'aiTask' ||
+    isVoiceCommandHistoryItem(item) ||
+    isCommandRun(item)
+  )
 }
 
 /**
@@ -47,48 +96,56 @@ export function isProblemHistoryItem(
     'kind' | 'isResultApplied' | 'origin' | 'failure'
   >
 ): boolean {
-  if (
-    item.origin === 'externalRun' ||
-    item.origin === 'commandRun' ||
-    item.origin === 'quietRun'
-  )
-    return Boolean(item.failure)
+  if (isCommandRun(item)) return Boolean(item.failure)
   return (
     item.kind === 'draft' || (item.kind === 'source' && !item.isResultApplied)
   )
 }
 
-export function filterEditorHistory<
-  T extends Pick<
-    EditorHistoryItem,
-    | 'kind'
-    | 'isResultApplied'
-    | 'origin'
-    | 'operation'
-    | 'instruction'
-    | 'failure'
-  >,
->(items: readonly T[], filter: HistoryFilter): T[] {
-  switch (filter) {
-    case 'all':
-      return [...items]
-    case 'externalRun':
-      return items.filter(
-        ({ origin }) => origin === 'externalRun' || origin === 'quietRun'
-      )
-    case 'problems':
-      return items.filter(isProblemHistoryItem)
-    case 'voice':
-      return items.filter(
-        (item) => item.origin === 'voice' && !isVoiceCommandHistoryItem(item)
-      )
-    case 'voiceCommands':
-      return items.filter(isVoiceCommandHistoryItem)
-    case 'translation':
-      return items.filter((item) => item.operation === 'translation')
-    case 'aiTask':
-      return items.filter((item) => item.operation === 'aiTask')
-    default:
-      return items.filter((item) => item.origin === filter)
-  }
+const MATCHERS: Record<
+  Exclude<HistoryFilter, 'all'>,
+  (item: FilteredItem) => boolean
+> = {
+  input: isInputHistoryItem,
+  textProcessing: isTextProcessingHistoryItem,
+  commands: isCommandHistoryItem,
+  plugins: (item) => item.origin === 'plugin',
+  problems: isProblemHistoryItem,
+}
+
+export function filterEditorHistory<T extends FilteredItem>(
+  items: readonly T[],
+  filter: HistoryFilter
+): T[] {
+  if (filter === 'all') return [...items]
+  return items.filter(MATCHERS[filter])
+}
+
+/**
+ * The filter the history opens with for entries from `origin`, e.g. after a
+ * quiet run.
+ */
+export function historyFilterOfOrigin(
+  origin: EditorHistoryOrigin | null | undefined
+): HistoryFilter {
+  if (!origin) return DEFAULT_HISTORY_FILTER
+  if (INPUT_ORIGINS.has(origin)) return 'input'
+  if (COMMAND_RUN_ORIGINS.has(origin)) return 'commands'
+  if (origin === 'plugin') return 'plugins'
+  return DEFAULT_HISTORY_FILTER
+}
+
+/** Every profile, the entries made without one, or one profile by its id */
+export type HistoryProfileFilter = 'all' | 'none' | (string & {})
+
+export const ALL_HISTORY_PROFILES: HistoryProfileFilter = 'all'
+export const NO_HISTORY_PROFILE: HistoryProfileFilter = 'none'
+
+export function filterHistoryByProfile<
+  T extends Pick<EditorHistoryItem, 'profileId'>,
+>(items: readonly T[], profile: HistoryProfileFilter): T[] {
+  if (profile === ALL_HISTORY_PROFILES) return [...items]
+  if (profile === NO_HISTORY_PROFILE)
+    return items.filter((item) => !item.profileId)
+  return items.filter((item) => item.profileId === profile)
 }
