@@ -186,6 +186,11 @@ describe('SettingsProfileDetailTab.vue', () => {
     ])
     expect(list.props('candidates')).toEqual([])
     await list.vm.$emit('change', 'site', undefined)
+    expect(store.updateProfile).not.toHaveBeenCalled()
+    expect(wrapper.find('.confirm').text()).toContain(
+      'settings.disconnectProfileProjectConfirm'
+    )
+    await wrapper.find('.confirm-yes').trigger('click')
     await flushPromises()
     expect(store.updateProfile).toHaveBeenLastCalledWith(
       'writer',

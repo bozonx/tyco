@@ -207,7 +207,7 @@
     },
     "system": {
       "group": "시스템",
-      "groupHint": "정확한 시간과 운영 체제. 날짜, 시간대, 시스템 이름은 항상 지침에 포함됩니다.",
+      "groupHint": "UTC 오프셋이 포함된 정확한 현지 시간, 시간대, 운영 체제, 프로세서 아키텍처를 반환합니다. Linux에서는 디스플레이 서버와 데스크톱 환경도 반환합니다.",
       "infoLabel": "시스템 정보"
     },
     "commands": {
@@ -933,6 +933,7 @@
     "disconnectProject": "프로젝트 연결 해제",
     "disconnectProjectAction": "연결 해제",
     "disconnectProjectConfirm": "프로젝트 \"{name}\"은(는) TyCo에서만 제거됩니다. 폴더와 파일은 그대로 남습니다. 언제든 폴더를 다시 프로젝트로 추가할 수 있습니다.",
+    "disconnectProfileProjectConfirm": "이 프로필에서 ‘{name}’ 프로젝트를 연결 해제할까요?",
     "dragToReorder": "드래그하여 순서 변경",
     "duplicateProfile": "복제",
     "duplicateProfileConfirm": "“{name}” 프로필의 사본을 만드시겠습니까?",
@@ -1192,7 +1193,7 @@
     "projectConvertToInternalTitle": "프로젝트를 내부로 전환",
     "projectDescription": "설명",
     "projectFolder": "프로젝트 폴더",
-    "projectFolderChange": "변경…",
+    "projectFolderChange": "폴더 변경…",
     "projectFolderExternalHint": "외부 프로젝트는 코드 저장소 같은 사용자 폴더로 작업합니다. 폴더는 동기화되지 않으므로 기기마다 그 기기에서 프로젝트가 있는 위치를 지정하세요. 폴더를 바꾸면 프로젝트 연결만 바뀌고 파일은 이동하지 않습니다.",
     "projectFolderInternalHint": "내부 프로젝트는 파일을 작업 공간에 보관하고 작업 공간과 함께 동기화됩니다. 모델은 이 경로로 파일을 보며, 프로젝트 이름을 바꿔도 경로는 바뀌지 않습니다.",
     "projectFolderNotSelected": "선택한 폴더가 없습니다",
@@ -1985,13 +1986,12 @@
     "toolOffEverywhere": "도구 설정에서 꺼짐",
     "catalogTitle": "프로필과 명령용 도구",
     "sensitiveFilesTitle": "비밀 정보가 담긴 파일",
-    "sensitiveFilesInfo": "이름으로 보아 비밀번호나 키가 들어 있을 수 있는 파일(.env, 개인 키, 자격 증명 등). 목록에는 표시되지만 검색은 내용을 보지 않으며, 어시스턴트가 열 수 있는지는 이 설정이 정합니다. 프로필 파일과 프로젝트에 적용되며, 채팅에 첨부한 파일은 직접 공유한 것으로 봅니다.",
+    "sensitiveFilesInfo": "이름으로 보아 비밀번호나 키가 들어 있을 수 있는 파일(.env, 개인 키, 자격 증명 등). 목록에는 표시되지만 검색은 내용을 보지 않으며, 어시스턴트가 열 수 있는지는 이 설정이 정합니다. 프로필 파일과 프로젝트에 적용되며, 채팅에 첨부한 파일은 직접 공유한 것으로 봅니다.\n\n한 줄에 이름 하나. *는 임의의 문자열, ?는 한 글자를 뜻하며 대소문자는 구분하지 않습니다. 폴더 이름은 그 안의 모든 것에 적용됩니다. 이름 앞의 !는 예외를 뜻합니다(예: !.env.example).",
     "sensitiveFilesAccess": "접근",
     "sensitiveFilesAsk": "매번 묻기",
     "sensitiveFilesAllow": "다른 파일처럼 허용",
     "sensitiveFilesDeny": "열지 않기",
-    "sensitiveFilesPatterns": "이름",
-    "sensitiveFilesPatternsInfo": "한 줄에 이름 하나. *는 임의의 문자열, ?는 한 글자를 뜻하며 대소문자는 구분하지 않습니다. 폴더 이름은 그 안의 모든 것에 적용됩니다. 이름 앞의 !는 예외를 뜻합니다(예: !.env.example)."
+    "sensitiveFilesPatterns": "이름"
   },
   "userDataSetup": {
     "title": "데이터 폴더 설정",

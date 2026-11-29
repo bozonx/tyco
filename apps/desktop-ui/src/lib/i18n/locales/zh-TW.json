@@ -207,7 +207,7 @@
     },
     "system": {
       "group": "系統",
-      "groupHint": "精確時間和作業系統。日期、時區和系統名稱一律包含在指示中。",
+      "groupHint": "傳回包含 UTC 偏移量的精確本地時間、時區、作業系統和處理器架構。在 Linux 上也會傳回顯示伺服器和桌面環境。",
       "infoLabel": "系統資訊"
     },
     "commands": {
@@ -933,6 +933,7 @@
     "disconnectProject": "中斷專案連結",
     "disconnectProjectAction": "中斷連結",
     "disconnectProjectConfirm": "專案「{name}」只會從 TyCo 中移除：資料夾和檔案原樣保留。你可以隨時再次將該資料夾新增為專案。",
+    "disconnectProfileProjectConfirm": "要從此設定檔中中斷連結專案「{name}」嗎？",
     "dragToReorder": "拖曳以重新排序",
     "duplicateProfile": "製作複本",
     "duplicateProfileConfirm": "建立設定檔「{name}」的副本？",
@@ -1192,7 +1193,7 @@
     "projectConvertToInternalTitle": "將專案設為內部",
     "projectDescription": "描述",
     "projectFolder": "專案資料夾",
-    "projectFolderChange": "變更…",
+    "projectFolderChange": "變更資料夾…",
     "projectFolderExternalHint": "外部專案使用你自己的資料夾，例如程式碼存放庫。該資料夾不會同步：請在每台裝置上指定專案在該裝置上的位置。變更資料夾只會重新連結專案，不會移動檔案。",
     "projectFolderInternalHint": "內部專案將檔案保存在工作區中，並隨工作區一起同步。模型透過此路徑查看這些檔案；重新命名專案時路徑不會改變。",
     "projectFolderNotSelected": "未選擇資料夾",
@@ -1981,13 +1982,12 @@
     "toolOffEverywhere": "已在「工具」設定中關閉",
     "catalogTitle": "設定檔與指令的工具",
     "sensitiveFilesTitle": "含機密的檔案",
-    "sensitiveFilesInfo": "名稱顯示可能包含密碼或金鑰的檔案：.env、私密金鑰、憑證等。清單中會顯示它們，但搜尋不會查看其內容，助理能否開啟它們由此設定決定。適用於設定檔中的檔案與專案；附加到聊天的檔案由你自行分享。",
+    "sensitiveFilesInfo": "名稱顯示可能包含密碼或金鑰的檔案：.env、私密金鑰、憑證等。清單中會顯示它們，但搜尋不會查看其內容，助理能否開啟它們由此設定決定。適用於設定檔中的檔案與專案；附加到聊天的檔案由你自行分享。\n\n每行一個名稱。* 代表任意字元，? 代表一個字元；不分大小寫。資料夾名稱涵蓋其中所有內容。名稱前加 ! 表示例外，例如 !.env.example。",
     "sensitiveFilesAccess": "存取",
     "sensitiveFilesAsk": "每次詢問",
     "sensitiveFilesAllow": "像其他檔案一樣允許",
     "sensitiveFilesDeny": "永不開啟",
-    "sensitiveFilesPatterns": "名稱",
-    "sensitiveFilesPatternsInfo": "每行一個名稱。* 代表任意字元，? 代表一個字元；不分大小寫。資料夾名稱涵蓋其中所有內容。名稱前加 ! 表示例外，例如 !.env.example。"
+    "sensitiveFilesPatterns": "名稱"
   },
   "userDataSetup": {
     "title": "設定資料夾",

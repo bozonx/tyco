@@ -207,7 +207,7 @@
     },
     "system": {
       "group": "System",
-      "groupHint": "Dokładny czas i system operacyjny. Data, strefa czasowa i nazwa systemu są zawsze w instrukcjach.",
+      "groupHint": "Zwraca dokładny czas lokalny z przesunięciem względem UTC, strefę czasową, system operacyjny, architekturę procesora oraz w Linuksie serwer wyświetlania i środowisko graficzne.",
       "infoLabel": "Informacje o systemie"
     },
     "commands": {
@@ -933,6 +933,7 @@
     "disconnectProject": "Odłącz projekt",
     "disconnectProjectAction": "Odłącz",
     "disconnectProjectConfirm": "Projekt „{name}” zostanie tylko usunięty z TyCo: folder i pliki pozostaną nietknięte na miejscu. Folder możesz w każdej chwili ponownie dodać jako projekt.",
+    "disconnectProfileProjectConfirm": "Odłączyć projekt „{name}” od tego profilu?",
     "dragToReorder": "Przeciągnij, aby zmienić kolejność",
     "duplicateProfile": "Duplikuj",
     "duplicateProfileConfirm": "Utworzyć kopię profilu „{name}”?",
@@ -1192,7 +1193,7 @@
     "projectConvertToInternalTitle": "Ustaw projekt jako wewnętrzny",
     "projectDescription": "Opis",
     "projectFolder": "Folder projektu",
-    "projectFolderChange": "Zmień…",
+    "projectFolderChange": "Zmień folder…",
     "projectFolderExternalHint": "Projekt zewnętrzny pracuje z Twoim własnym folderem, np. repozytorium kodu. Folder nie jest synchronizowany: na każdym urządzeniu wskaż, gdzie tam leży projekt. Zmiana folderu tylko ponownie łączy projekt; pliki nie są przenoszone.",
     "projectFolderInternalHint": "Projekt wewnętrzny przechowuje pliki w przestrzeni roboczej i synchronizuje się razem z nią. Model widzi je pod tą ścieżką, która nie zmienia się po zmianie nazwy projektu.",
     "projectFolderNotSelected": "Nie wybrano folderu",
@@ -1985,13 +1986,12 @@
     "toolOffEverywhere": "Wyłączone w ustawieniach Narzędzia",
     "catalogTitle": "Narzędzia dla profili i poleceń",
     "sensitiveFilesTitle": "Pliki z sekretami",
-    "sensitiveFilesInfo": "Pliki, których nazwa wskazuje, że mogą zawierać hasła lub klucze: .env, klucze prywatne, dane uwierzytelniające itp. Listy je pokazują, ale wyszukiwanie nie zagląda do środka, a to ustawienie decyduje, czy asystent może je otwierać. Dotyczy plików profilu i projektów; pliki dołączane do czatu udostępniasz sam.",
+    "sensitiveFilesInfo": "Pliki, których nazwa wskazuje, że mogą zawierać hasła lub klucze: .env, klucze prywatne, dane uwierzytelniające itp. Listy je pokazują, ale wyszukiwanie nie zagląda do środka, a to ustawienie decyduje, czy asystent może je otwierać. Dotyczy plików profilu i projektów; pliki dołączane do czatu udostępniasz sam.\n\nJedna nazwa w wierszu. * oznacza dowolne znaki, ? jeden znak; wielkość liter nie ma znaczenia. Nazwa folderu obejmuje całą jego zawartość. ! przed nazwą tworzy wyjątek, np. !.env.example.",
     "sensitiveFilesAccess": "Dostęp",
     "sensitiveFilesAsk": "Pytaj za każdym razem",
     "sensitiveFilesAllow": "Zezwalaj jak na inne pliki",
     "sensitiveFilesDeny": "Nigdy nie otwieraj",
-    "sensitiveFilesPatterns": "Nazwy",
-    "sensitiveFilesPatternsInfo": "Jedna nazwa w wierszu. * oznacza dowolne znaki, ? jeden znak; wielkość liter nie ma znaczenia. Nazwa folderu obejmuje całą jego zawartość. ! przed nazwą tworzy wyjątek, np. !.env.example."
+    "sensitiveFilesPatterns": "Nazwy"
   },
   "userDataSetup": {
     "title": "Konfiguracja folderu danych",

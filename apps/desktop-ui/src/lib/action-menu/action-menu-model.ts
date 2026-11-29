@@ -76,6 +76,7 @@ export interface ActionMenuDependencies extends InvocationRunnerDependencies {
       | 'voiceScreenshotQuickAiRequest',
     profileId?: string
   ) => Promise<void>
+  openQuickInput?: (text: string) => Promise<void>
   openVoiceInput?: (text: string) => Promise<void>
   canListen?: () => boolean
   canOpenDialog?: () => boolean
@@ -489,6 +490,14 @@ export function createActionMenuModel(deps: ActionMenuDependencies) {
           disabled: deps.canOpenDialog?.() === false,
           action: async () => {
             await deps.activateMode?.('dialog')
+          },
+        },
+        {
+          id: 'quickInput',
+          labelKey: 'settings.hotkeyActions.quickInput',
+          icon: 'mdi:keyboard-outline',
+          action: async (text: string) => {
+            await deps.openQuickInput?.(text)
           },
         },
         {

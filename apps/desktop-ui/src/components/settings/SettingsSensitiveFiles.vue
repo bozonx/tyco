@@ -21,13 +21,9 @@
         @update:model-value="setAccess"
       />
     </FieldRow>
-    <FieldRow
-      :label="t('toolPermissions.sensitiveFilesPatterns')"
-      :info="t('toolPermissions.sensitiveFilesPatternsInfo')"
-      vertical
-      :separator="false"
-    >
+    <div class="settings-section-content">
       <FieldTextArea
+        :aria-label="t('toolPermissions.sensitiveFilesPatterns')"
         :model-value="patternsText"
         :rows="6"
         auto-resize
@@ -35,7 +31,7 @@
         @update:model-value="updatePatterns"
         @blur="commitPatterns"
       />
-    </FieldRow>
+    </div>
   </SettingsSection>
 </template>
 

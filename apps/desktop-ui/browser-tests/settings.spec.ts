@@ -18,6 +18,22 @@ test.beforeEach(async ({ page }) => {
     .click()
 })
 
+test('opens the command chooser with focus on Close and only command names', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: 'Commands', exact: true }).click()
+  await page.getByRole('button', { name: 'Create a command' }).click()
+
+  const dialog = page.getByRole('dialog', { name: 'New command' })
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused()
+  await expect(
+    dialog.getByRole('button', { name: 'Script / Command', exact: true })
+  ).toBeVisible()
+  await expect(
+    dialog.getByText('Runs a shell command', { exact: false })
+  ).toHaveCount(0)
+})
+
 test('describes the selected transcription provider and model', async ({
   page,
 }) => {

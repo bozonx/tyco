@@ -207,7 +207,7 @@
     },
     "system": {
       "group": "Système",
-      "groupHint": "L’heure exacte et le système d’exploitation. La date, le fuseau horaire et le nom du système figurent toujours dans les instructions.",
+      "groupHint": "Renvoie l’heure locale exacte avec son décalage UTC, le fuseau horaire, le système d’exploitation, l’architecture du processeur et, sous Linux, le serveur d’affichage et l’environnement de bureau.",
       "infoLabel": "Infos système"
     },
     "commands": {
@@ -933,6 +933,7 @@
     "disconnectProject": "Déconnecter le projet",
     "disconnectProjectAction": "Déconnecter",
     "disconnectProjectConfirm": "Le projet « {name} » est seulement retiré de TyCo : le dossier et les fichiers restent intacts à leur place. Vous pouvez rajouter le dossier comme projet à tout moment.",
+    "disconnectProfileProjectConfirm": "Déconnecter le projet « {name} » de ce profil ?",
     "dragToReorder": "Faites glisser pour réordonner",
     "duplicateProfile": "Dupliquer",
     "duplicateProfileConfirm": "Créer une copie du profil « {name} » ?",
@@ -1192,7 +1193,7 @@
     "projectConvertToInternalTitle": "Rendre le projet interne",
     "projectDescription": "Description",
     "projectFolder": "Dossier du projet",
-    "projectFolderChange": "Modifier…",
+    "projectFolderChange": "Changer de dossier…",
     "projectFolderExternalHint": "Un projet externe travaille avec votre propre dossier, par exemple un dépôt de code. Le dossier n’est pas synchronisé : sur chaque appareil, indiquez où se trouve le projet. Changer de dossier ne fait que relier le projet à nouveau ; les fichiers ne sont pas déplacés.",
     "projectFolderInternalHint": "Un projet interne garde ses fichiers dans l’espace de travail et se synchronise avec lui. Le modèle les voit sous ce chemin, qui ne change pas quand le projet est renommé.",
     "projectFolderNotSelected": "Aucun dossier sélectionné",
@@ -1985,13 +1986,12 @@
     "toolOffEverywhere": "Désactivé dans les paramètres Outils",
     "catalogTitle": "Outils des profils et des commandes",
     "sensitiveFilesTitle": "Fichiers contenant des secrets",
-    "sensitiveFilesInfo": "Fichiers dont le nom indique qu'ils peuvent contenir des mots de passe ou des clés : .env, clés privées, identifiants, etc. Les listes les affichent, mais la recherche ne regarde pas leur contenu, et ce réglage décide si l'assistant peut les ouvrir. Il s'applique aux fichiers du profil et aux projets ; les fichiers que vous joignez à une discussion, c'est vous qui les partagez.",
+    "sensitiveFilesInfo": "Fichiers dont le nom indique qu'ils peuvent contenir des mots de passe ou des clés : .env, clés privées, identifiants, etc. Les listes les affichent, mais la recherche ne regarde pas leur contenu, et ce réglage décide si l'assistant peut les ouvrir. Il s'applique aux fichiers du profil et aux projets ; les fichiers que vous joignez à une discussion, c'est vous qui les partagez.\n\nUn nom par ligne. * remplace n'importe quels caractères, ? un seul ; la casse ne compte pas. Le nom d'un dossier couvre tout son contenu. ! devant un nom crée une exception, par ex. !.env.example.",
     "sensitiveFilesAccess": "Accès",
     "sensitiveFilesAsk": "Demander à chaque fois",
     "sensitiveFilesAllow": "Autoriser comme les autres fichiers",
     "sensitiveFilesDeny": "Ne jamais ouvrir",
-    "sensitiveFilesPatterns": "Noms",
-    "sensitiveFilesPatternsInfo": "Un nom par ligne. * remplace n'importe quels caractères, ? un seul ; la casse ne compte pas. Le nom d'un dossier couvre tout son contenu. ! devant un nom crée une exception, par ex. !.env.example."
+    "sensitiveFilesPatterns": "Noms"
   },
   "userDataSetup": {
     "title": "Configuration du dossier de données",

@@ -207,7 +207,7 @@
     },
     "system": {
       "group": "Sistem",
-      "groupHint": "Tam saat ve işletim sistemi. Tarih, saat dilimi ve sistem adı talimatlarda her zaman bulunur.",
+      "groupHint": "UTC farkıyla birlikte tam yerel saati, saat dilimini, işletim sistemini, işlemci mimarisini ve Linux’ta görüntü sunucusuyla masaüstü ortamını döndürür.",
       "infoLabel": "Sistem bilgisi"
     },
     "commands": {
@@ -933,6 +933,7 @@
     "disconnectProject": "Projenin Bağlantısını Kes",
     "disconnectProjectAction": "Bağlantıyı Kes",
     "disconnectProjectConfirm": "\"{name}\" projesi yalnızca TyCo'dan kaldırılır: klasör ve dosyalar olduğu yerde, dokunulmadan kalır. Klasörü istediğiniz zaman yeniden proje olarak ekleyebilirsiniz.",
+    "disconnectProfileProjectConfirm": "“{name}” projesinin bu profille bağlantısı kesilsin mi?",
     "dragToReorder": "Sıralamak için sürükleyin",
     "duplicateProfile": "Çoğalt",
     "duplicateProfileConfirm": "“{name}” profilinin bir kopyası oluşturulsun mu?",
@@ -1192,7 +1193,7 @@
     "projectConvertToInternalTitle": "Projeyi dahili yap",
     "projectDescription": "Açıklama",
     "projectFolder": "Proje Klasörü",
-    "projectFolderChange": "Değiştir…",
+    "projectFolderChange": "Klasörü değiştir…",
     "projectFolderExternalHint": "Harici bir proje, kod deposu gibi kendi klasörünüzle çalışır. Klasör eşitlenmez: her cihazda projenin orada nerede olduğunu seçin. Klasörü değiştirmek yalnızca projeyi yeniden bağlar; dosyalar taşınmaz.",
     "projectFolderInternalHint": "Dahili bir proje dosyalarını çalışma alanında tutar ve onunla birlikte eşitlenir. Model onları bu yolda görür; proje yeniden adlandırıldığında yol değişmez.",
     "projectFolderNotSelected": "Klasör seçilmedi",
@@ -1981,13 +1982,12 @@
     "toolOffEverywhere": "Araçlar ayarlarında kapalı",
     "catalogTitle": "Profiller ve komutlar için araçlar",
     "sensitiveFilesTitle": "Gizli bilgi içeren dosyalar",
-    "sensitiveFilesInfo": "Adından parola veya anahtar içerebileceği anlaşılan dosyalar: .env, özel anahtarlar, kimlik bilgileri ve benzerleri. Listelerde görünürler ama arama içlerine bakmaz; asistanın onları açıp açamayacağına bu ayar karar verir. Profil dosyaları ve projeler için geçerlidir; sohbete eklediğiniz dosyaları siz paylaşırsınız.",
+    "sensitiveFilesInfo": "Adından parola veya anahtar içerebileceği anlaşılan dosyalar: .env, özel anahtarlar, kimlik bilgileri ve benzerleri. Listelerde görünürler ama arama içlerine bakmaz; asistanın onları açıp açamayacağına bu ayar karar verir. Profil dosyaları ve projeler için geçerlidir; sohbete eklediğiniz dosyaları siz paylaşırsınız.\n\nHer satıra bir ad. * herhangi karakterleri, ? tek karakteri temsil eder; büyük/küçük harf fark etmez. Bir klasörün adı içindeki her şeyi kapsar. Adın önündeki ! bir istisna tanımlar, ör. !.env.example.",
     "sensitiveFilesAccess": "Erişim",
     "sensitiveFilesAsk": "Her seferinde sor",
     "sensitiveFilesAllow": "Diğer dosyalar gibi izin ver",
     "sensitiveFilesDeny": "Asla açma",
-    "sensitiveFilesPatterns": "Adlar",
-    "sensitiveFilesPatternsInfo": "Her satıra bir ad. * herhangi karakterleri, ? tek karakteri temsil eder; büyük/küçük harf fark etmez. Bir klasörün adı içindeki her şeyi kapsar. Adın önündeki ! bir istisna tanımlar, ör. !.env.example."
+    "sensitiveFilesPatterns": "Adlar"
   },
   "userDataSetup": {
     "title": "Veri klasörünü ayarla",

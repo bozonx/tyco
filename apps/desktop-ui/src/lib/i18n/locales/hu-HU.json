@@ -207,7 +207,7 @@
     },
     "system": {
       "group": "Rendszer",
-      "groupHint": "A pontos idő és az operációs rendszer. A dátum, az időzóna és a rendszer neve mindig szerepel az utasításokban.",
+      "groupHint": "A pontos helyi idő UTC-eltéréssel, az időzóna, az operációs rendszer, a processzorarchitektúra, valamint Linuxon a megjelenítőszerver és az asztali környezet.",
       "infoLabel": "Rendszerinformáció"
     },
     "commands": {
@@ -933,6 +933,7 @@
     "disconnectProject": "Projekt leválasztása",
     "disconnectProjectAction": "Leválasztás",
     "disconnectProjectConfirm": "A(z) „{name}” projekt csak kikerül a TyCo-ból: a mappa és a fájlok érintetlenül a helyükön maradnak. A mappát bármikor újra hozzáadhatja projektként.",
+    "disconnectProfileProjectConfirm": "Leválasztja a(z) „{name}” projektet erről a profilról?",
     "dragToReorder": "Húzza az átrendezéshez",
     "duplicateProfile": "Duplikálás",
     "duplicateProfileConfirm": "Létrehozza a(z) „{name}” profil másolatát?",
@@ -1192,7 +1193,7 @@
     "projectConvertToInternalTitle": "A projekt legyen belső",
     "projectDescription": "Leírás",
     "projectFolder": "Projektmappa",
-    "projectFolderChange": "Módosítás…",
+    "projectFolderChange": "Mappa módosítása…",
     "projectFolderExternalHint": "A külső projekt a saját mappájával dolgozik, például egy kódtárral. A mappa nem szinkronizálódik: minden eszközön adja meg, hol található ott a projekt. A mappa módosítása csak újra összekapcsolja a projektet, a fájlok nem kerülnek át.",
     "projectFolderInternalHint": "A belső projekt a munkaterületen tárolja a fájljait, és azzal együtt szinkronizálódik. A modell ezen az útvonalon látja őket; ez nem változik, ha átnevezi a projektet.",
     "projectFolderNotSelected": "Nincs kiválasztott mappa",
@@ -1985,13 +1986,12 @@
     "toolOffEverywhere": "Kikapcsolva az Eszközök beállításaiban",
     "catalogTitle": "Eszközök profilokhoz és parancsokhoz",
     "sensitiveFilesTitle": "Titkos adatokat tartalmazó fájlok",
-    "sensitiveFilesInfo": "Olyan fájlok, amelyek neve arra utal, hogy jelszavakat vagy kulcsokat tartalmazhatnak: .env, privát kulcsok, hitelesítő adatok és hasonlók. A listák megmutatják őket, de a keresés nem néz beléjük, és ez a beállítás dönti el, hogy az asszisztens megnyithatja-e őket. A profil fájljaira és a projektekre vonatkozik; a csevegéshez csatolt fájlokat Ön osztja meg.",
+    "sensitiveFilesInfo": "Olyan fájlok, amelyek neve arra utal, hogy jelszavakat vagy kulcsokat tartalmazhatnak: .env, privát kulcsok, hitelesítő adatok és hasonlók. A listák megmutatják őket, de a keresés nem néz beléjük, és ez a beállítás dönti el, hogy az asszisztens megnyithatja-e őket. A profil fájljaira és a projektekre vonatkozik; a csevegéshez csatolt fájlokat Ön osztja meg.\n\nSoronként egy név. A * tetszőleges karaktereket, a ? egyet jelent; a kis- és nagybetű nem számít. Egy mappa neve a teljes tartalmára vonatkozik. A név előtti ! kivételt jelöl, pl. !.env.example.",
     "sensitiveFilesAccess": "Hozzáférés",
     "sensitiveFilesAsk": "Mindig kérdezzen",
     "sensitiveFilesAllow": "Engedélyezés, mint más fájloknál",
     "sensitiveFilesDeny": "Soha ne nyissa meg",
-    "sensitiveFilesPatterns": "Nevek",
-    "sensitiveFilesPatternsInfo": "Soronként egy név. A * tetszőleges karaktereket, a ? egyet jelent; a kis- és nagybetű nem számít. Egy mappa neve a teljes tartalmára vonatkozik. A név előtti ! kivételt jelöl, pl. !.env.example."
+    "sensitiveFilesPatterns": "Nevek"
   },
   "userDataSetup": {
     "title": "Adatmappa beállítása",

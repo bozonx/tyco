@@ -207,7 +207,7 @@
     },
     "system": {
       "group": "Sistema",
-      "groupHint": "A hora exata e o sistema operacional. A data, o fuso horário e o nome do sistema estão sempre nas instruções.",
+      "groupHint": "Retorna a hora local exata com o deslocamento em relação ao UTC, o fuso horário, o sistema operacional, a arquitetura do processador e, no Linux, o servidor gráfico e o ambiente de desktop.",
       "infoLabel": "Informações do sistema"
     },
     "commands": {
@@ -933,6 +933,7 @@
     "disconnectProject": "Desconectar projeto",
     "disconnectProjectAction": "Desconectar",
     "disconnectProjectConfirm": "O projeto \"{name}\" é apenas removido do TyCo: a pasta e os arquivos continuam intactos onde estão. Você pode adicionar a pasta como projeto de novo a qualquer momento.",
+    "disconnectProfileProjectConfirm": "Desconectar o projeto “{name}” deste perfil?",
     "dragToReorder": "Arraste para reordenar",
     "duplicateProfile": "Duplicar",
     "duplicateProfileConfirm": "Criar uma cópia do perfil “{name}”?",
@@ -1192,7 +1193,7 @@
     "projectConvertToInternalTitle": "Tornar o projeto interno",
     "projectDescription": "Descrição",
     "projectFolder": "Pasta do projeto",
-    "projectFolderChange": "Alterar…",
+    "projectFolderChange": "Alterar pasta…",
     "projectFolderExternalHint": "Um projeto externo trabalha com uma pasta sua, como um repositório de código. A pasta não é sincronizada: em cada dispositivo, escolha onde o projeto fica lá. Trocar a pasta apenas vincula o projeto de novo; os arquivos não são movidos.",
     "projectFolderInternalHint": "Um projeto interno guarda os arquivos no espaço de trabalho e é sincronizado com ele. O modelo os vê neste caminho, que não muda quando o projeto é renomeado.",
     "projectFolderNotSelected": "Nenhuma pasta selecionada",
@@ -1985,13 +1986,12 @@
     "toolOffEverywhere": "Desativada nas configurações de Ferramentas",
     "catalogTitle": "Ferramentas para perfis e comandos",
     "sensitiveFilesTitle": "Arquivos com segredos",
-    "sensitiveFilesInfo": "Arquivos cujo nome indica que podem conter senhas ou chaves: .env, chaves privadas, credenciais e afins. As listagens os mostram, mas a busca não olha o conteúdo, e esta configuração decide se o assistente pode abri-los. Vale para os arquivos do perfil e os projetos; os arquivos que você anexa a um chat, você mesmo compartilha.",
+    "sensitiveFilesInfo": "Arquivos cujo nome indica que podem conter senhas ou chaves: .env, chaves privadas, credenciais e afins. As listagens os mostram, mas a busca não olha o conteúdo, e esta configuração decide se o assistente pode abri-los. Vale para os arquivos do perfil e os projetos; os arquivos que você anexa a um chat, você mesmo compartilha.\n\nUm nome por linha. * representa quaisquer caracteres, ? um só; maiúsculas e minúsculas não importam. O nome de uma pasta abrange tudo dentro dela. ! antes de um nome cria uma exceção, por exemplo !.env.example.",
     "sensitiveFilesAccess": "Acesso",
     "sensitiveFilesAsk": "Perguntar sempre",
     "sensitiveFilesAllow": "Permitir como os outros arquivos",
     "sensitiveFilesDeny": "Nunca abrir",
-    "sensitiveFilesPatterns": "Nomes",
-    "sensitiveFilesPatternsInfo": "Um nome por linha. * representa quaisquer caracteres, ? um só; maiúsculas e minúsculas não importam. O nome de uma pasta abrange tudo dentro dela. ! antes de um nome cria uma exceção, por exemplo !.env.example."
+    "sensitiveFilesPatterns": "Nomes"
   },
   "userDataSetup": {
     "title": "Configurar pasta de dados",

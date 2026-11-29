@@ -50,7 +50,14 @@ describe('SettingsCreateCommandModal.vue', () => {
 
     const items = wrapper.findAll('.create-command-item')
     // script, webhook, ai
-    expect(items).toHaveLength(3)
+    expect(items.map((item) => item.text())).toEqual([
+      'Script / Command',
+      'Webhook',
+      'AI Command',
+    ])
+    expect(
+      items.some((item) => item.attributes('autofocus') !== undefined)
+    ).toBe(false)
   })
 
   it('selects script tool on single click', async () => {

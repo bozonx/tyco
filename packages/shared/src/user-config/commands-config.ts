@@ -18,6 +18,7 @@ export const STANDARD_ACTION_IDS = [
   'openEditor',
   'openDialog',
   'voiceInput',
+  'quickInput',
   'listen',
   'voiceCommands',
   'translationMenu',

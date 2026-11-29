@@ -107,7 +107,7 @@ describe('SettingsCommandsTab.vue', () => {
     const wrapper = mountTab()
     const section = wrapper.findComponent({ name: 'SettingsSection' })
     expect(section.props('title')).toBe('settings.commandsTab')
-    expect(section.props('info')).toBe('commands.hint')
+    expect(section.props('info')).toContain('commands.hint')
   })
 
   it('renders command settings section with divider and unified fields', () => {

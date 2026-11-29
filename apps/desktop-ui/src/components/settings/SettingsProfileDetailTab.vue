@@ -138,6 +138,7 @@
           :inert="!areFilesAvailable"
         >
           <SettingsProfileProjectAccess
+            :key="profile.id"
             :projects="projects"
             :permissions="profile.projectPermissions"
             @change="setProjectAccess"

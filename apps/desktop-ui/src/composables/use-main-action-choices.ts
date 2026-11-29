@@ -150,13 +150,15 @@ export function useMainActionChoices(
                 ? t('nav.settings')
                 : actionId === 'openDialog'
                   ? t('nav.dialog')
-                  : actionId === 'voiceInput'
-                    ? t('menu.voiceInput')
-                    : actionId === 'listen'
-                      ? t('listen.title')
-                      : OPENS_DIALOG.has(actionId)
-                        ? `${t(`action.${actionId}`)}…`
-                        : t(`action.${actionId}`),
+                  : actionId === 'quickInput'
+                    ? t('settings.hotkeyActions.quickInput')
+                    : actionId === 'voiceInput'
+                      ? t('menu.voiceInput')
+                      : actionId === 'listen'
+                        ? t('listen.title')
+                        : OPENS_DIALOG.has(actionId)
+                          ? `${t(`action.${actionId}`)}…`
+                          : t(`action.${actionId}`),
       group: standardActionGroup(actionId),
     })),
     ...actionPages.value.map((_, index) => ({

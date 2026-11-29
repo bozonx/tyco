@@ -205,7 +205,7 @@ describe('NavPanel.vue', () => {
     mocks.aiProfilesStore.profiles = [{ id: 'writer', name: 'Writer' }]
     const wrapper = shallowMount(NavPanel)
 
-    const container = wrapper.find('.topbar-nav')
+    const container = wrapper.find('.profile-tabs')
     const element = container.element as HTMLElement
     element.scrollLeft = 0
 

@@ -2,7 +2,7 @@
   <div class="settings-stack">
     <SettingsSection
       :title="t('settings.commandsTab')"
-      :info="t('commands.hint')"
+      :info="commandTypesInfo"
       bare
     >
       <template #actions>
@@ -305,6 +305,15 @@ const availableTools = computed(() =>
         : tool.description,
       icon: tool.icon,
     }))
+)
+
+const commandTypesInfo = computed(() =>
+  [
+    t('commands.hint'),
+    ...availableTools.value.flatMap(({ name, description }) =>
+      description ? [`${name} — ${description}`] : []
+    ),
+  ].join('\n\n')
 )
 
 function handleCreateCommand(event: CreateCommandSubmitEvent) {

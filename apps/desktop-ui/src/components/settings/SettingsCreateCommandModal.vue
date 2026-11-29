@@ -15,6 +15,7 @@
           size="sm"
           variant="ghost"
           :label="t('common.cancel')"
+          autofocus
           @click="close"
         />
       </div>
@@ -27,7 +28,6 @@
             <button
               type="button"
               class="create-command-item"
-              :autofocus="index === 0 ? true : undefined"
               @pointerdown="preventMouseFocus"
               @keydown="handleItemKeydown($event, index)"
               @click="handleSelect(item)"
@@ -38,12 +38,7 @@
                 class="create-command-item-icon"
                 aria-hidden="true"
               />
-              <span class="create-command-item-copy">
-                <span class="create-command-item-name">{{ item.name }}</span>
-                <span v-if="item.description" class="create-command-item-desc">
-                  {{ item.description }}
-                </span>
-              </span>
+              <span class="create-command-item-name">{{ item.name }}</span>
             </button>
           </template>
         </div>
@@ -64,7 +59,6 @@ import IconButton from '../common/IconButton.vue'
 export interface CreateCommandToolOption {
   id: string
   name: string
-  description?: string
   icon?: string
 }
 
@@ -76,7 +70,6 @@ interface CommandItemOption {
   key: string
   operationId: string
   name: string
-  description?: string
   icon: string
 }
 
@@ -102,7 +95,6 @@ const commandItems = computed<CommandItemOption[]>(() =>
     key: tool.id,
     operationId: tool.id,
     name: tool.name,
-    description: tool.description,
     icon: tool.icon ?? defaultIconForOperation(tool.id),
   }))
 )
@@ -196,20 +188,18 @@ function close() {
   align-items: center;
   gap: var(--space-sm);
   padding: var(--space-sm) var(--space-md);
-  border: 1px solid var(--app-border-subtle);
+  border: 0;
   border-radius: var(--radius-md);
   background-color: var(--app-surface-raised);
   text-align: start;
   color: inherit;
   cursor: pointer;
-  transition:
-    background-color var(--transition-fast),
-    border-color var(--transition-fast);
+  transition: background-color var(--transition-fast);
+  outline-offset: -2px;
 }
 
 .create-command-item:hover {
   background-color: var(--app-hover);
-  border-color: var(--app-border);
 }
 
 .create-command-item-icon {
@@ -217,21 +207,9 @@ function close() {
   color: var(--color-primary);
 }
 
-.create-command-item-copy {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  flex: 1;
-}
-
 .create-command-item-name {
   font-size: var(--text-body);
   font-weight: 500;
   color: var(--color-base-content);
-}
-
-.create-command-item-desc {
-  font-size: var(--text-caption);
-  color: var(--app-text-muted);
 }
 </style>

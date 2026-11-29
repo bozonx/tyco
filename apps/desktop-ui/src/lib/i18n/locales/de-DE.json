@@ -207,7 +207,7 @@
     },
     "system": {
       "group": "System",
-      "groupHint": "Die genaue Uhrzeit und das Betriebssystem. Datum, Zeitzone und Systemname stehen immer in den Anweisungen.",
+      "groupHint": "Genaue Ortszeit mit UTC-Abweichung, Zeitzone, Betriebssystem, Prozessorarchitektur sowie unter Linux der Displayserver und die Desktop-Umgebung.",
       "infoLabel": "Systeminfo"
     },
     "commands": {
@@ -933,6 +933,7 @@
     "disconnectProject": "Projekt trennen",
     "disconnectProjectAction": "Trennen",
     "disconnectProjectConfirm": "Das Projekt „{name}“ wird nur aus TyCo entfernt: Ordner und Dateien bleiben unverändert, wo sie sind. Sie können den Ordner jederzeit wieder als Projekt hinzufügen.",
+    "disconnectProfileProjectConfirm": "Projekt „{name}“ von diesem Profil trennen?",
     "dragToReorder": "Zum Umsortieren ziehen",
     "duplicateProfile": "Duplizieren",
     "duplicateProfileConfirm": "Eine Kopie des Profils „{name}“ erstellen?",
@@ -1192,7 +1193,7 @@
     "projectConvertToInternalTitle": "Projekt intern machen",
     "projectDescription": "Beschreibung",
     "projectFolder": "Projektordner",
-    "projectFolderChange": "Ändern…",
+    "projectFolderChange": "Ordner ändern…",
     "projectFolderExternalHint": "Ein externes Projekt arbeitet mit Ihrem eigenen Ordner, etwa einem Code-Repository. Der Ordner wird nicht synchronisiert: Legen Sie auf jedem Gerät fest, wo das Projekt dort liegt. Ein anderer Ordner verknüpft das Projekt nur neu; Dateien werden nicht verschoben.",
     "projectFolderInternalHint": "Ein internes Projekt speichert seine Dateien im Arbeitsbereich und wird mit ihm synchronisiert. Das Modell sieht sie unter diesem Pfad; er ändert sich nicht, wenn das Projekt umbenannt wird.",
     "projectFolderNotSelected": "Kein Ordner ausgewählt",
@@ -1985,13 +1986,12 @@
     "toolOffEverywhere": "In den Werkzeug-Einstellungen aus",
     "catalogTitle": "Werkzeuge für Profile und Befehle",
     "sensitiveFilesTitle": "Dateien mit Geheimnissen",
-    "sensitiveFilesInfo": "Dateien, deren Namen darauf hinweisen, dass sie Passwörter oder Schlüssel enthalten können: .env, private Schlüssel, Zugangsdaten und Ähnliches. Listen zeigen sie, aber die Suche schaut nicht hinein, und diese Einstellung entscheidet, ob der Assistent sie öffnen darf. Sie gilt für die Profildateien und die Projekte; Dateien, die Sie an einen Chat anhängen, geben Sie selbst weiter.",
+    "sensitiveFilesInfo": "Dateien, deren Namen darauf hinweisen, dass sie Passwörter oder Schlüssel enthalten können: .env, private Schlüssel, Zugangsdaten und Ähnliches. Listen zeigen sie, aber die Suche schaut nicht hinein, und diese Einstellung entscheidet, ob der Assistent sie öffnen darf. Sie gilt für die Profildateien und die Projekte; Dateien, die Sie an einen Chat anhängen, geben Sie selbst weiter.\n\nEin Name pro Zeile. * steht für beliebige Zeichen, ? für eines; Groß- und Kleinschreibung spielt keine Rolle. Der Name eines Ordners umfasst alles darin. ! vor einem Namen macht eine Ausnahme, z. B. !.env.example.",
     "sensitiveFilesAccess": "Zugriff",
     "sensitiveFilesAsk": "Jedes Mal fragen",
     "sensitiveFilesAllow": "Wie andere Dateien erlauben",
     "sensitiveFilesDeny": "Nie öffnen",
-    "sensitiveFilesPatterns": "Namen",
-    "sensitiveFilesPatternsInfo": "Ein Name pro Zeile. * steht für beliebige Zeichen, ? für eines; Groß- und Kleinschreibung spielt keine Rolle. Der Name eines Ordners umfasst alles darin. ! vor einem Namen macht eine Ausnahme, z. B. !.env.example."
+    "sensitiveFilesPatterns": "Namen"
   },
   "userDataSetup": {
     "title": "Datenordner einrichten",

@@ -207,7 +207,7 @@
     },
     "system": {
       "group": "Systém",
-      "groupHint": "Přesný čas a operační systém. Datum, časové pásmo a název systému jsou vždy v instrukcích.",
+      "groupHint": "Přesný místní čas s posunem vůči UTC, časové pásmo, operační systém, architektura procesoru a v Linuxu také zobrazovací server a prostředí plochy.",
       "infoLabel": "Informace o systému"
     },
     "commands": {
@@ -933,6 +933,7 @@
     "disconnectProject": "Odpojit projekt",
     "disconnectProjectAction": "Odpojit",
     "disconnectProjectConfirm": "Projekt „{name}“ se jen odebere z TyCo: složka i soubory zůstanou nedotčené na místě. Složku můžete kdykoli znovu přidat jako projekt.",
+    "disconnectProfileProjectConfirm": "Odpojit projekt „{name}“ od tohoto profilu?",
     "dragToReorder": "Přetažením změníte pořadí",
     "duplicateProfile": "Duplikovat",
     "duplicateProfileConfirm": "Vytvořit kopii profilu „{name}“?",
@@ -1192,7 +1193,7 @@
     "projectConvertToInternalTitle": "Udělat projekt interním",
     "projectDescription": "Popis",
     "projectFolder": "Složka projektu",
-    "projectFolderChange": "Změnit…",
+    "projectFolderChange": "Změnit složku…",
     "projectFolderExternalHint": "Externí projekt pracuje s vaší vlastní složkou, například s repozitářem kódu. Složka se nesynchronizuje: na každém zařízení zvolte, kde tam projekt leží. Změna složky projekt jen znovu propojí, soubory se nepřesouvají.",
     "projectFolderInternalHint": "Interní projekt uchovává soubory v prostoru a synchronizuje se s ním. Model je vidí pod touto cestou; ta se při přejmenování projektu nemění.",
     "projectFolderNotSelected": "Není vybrána žádná složka",
@@ -1985,13 +1986,12 @@
     "toolOffEverywhere": "Vypnuto v nastavení Nástroje",
     "catalogTitle": "Nástroje pro profily a příkazy",
     "sensitiveFilesTitle": "Soubory s tajnými údaji",
-    "sensitiveFilesInfo": "Soubory, jejichž název naznačuje, že mohou obsahovat hesla nebo klíče: .env, soukromé klíče, přihlašovací údaje a podobně. Výpisy je ukazují, ale vyhledávání se do nich nedívá, a toto nastavení rozhoduje, zda je asistent smí otevřít. Platí pro soubory profilu a projekty; soubory, které přiložíte k chatu, sdílíte sami.",
+    "sensitiveFilesInfo": "Soubory, jejichž název naznačuje, že mohou obsahovat hesla nebo klíče: .env, soukromé klíče, přihlašovací údaje a podobně. Výpisy je ukazují, ale vyhledávání se do nich nedívá, a toto nastavení rozhoduje, zda je asistent smí otevřít. Platí pro soubory profilu a projekty; soubory, které přiložíte k chatu, sdílíte sami.\n\nJeden název na řádek. * znamená libovolné znaky, ? jeden znak; na velikosti písmen nezáleží. Název složky zahrnuje vše v ní. ! před názvem tvoří výjimku, např. !.env.example.",
     "sensitiveFilesAccess": "Přístup",
     "sensitiveFilesAsk": "Pokaždé se ptát",
     "sensitiveFilesAllow": "Povolit jako ostatní soubory",
     "sensitiveFilesDeny": "Nikdy neotevírat",
-    "sensitiveFilesPatterns": "Názvy",
-    "sensitiveFilesPatternsInfo": "Jeden název na řádek. * znamená libovolné znaky, ? jeden znak; na velikosti písmen nezáleží. Název složky zahrnuje vše v ní. ! před názvem tvoří výjimku, např. !.env.example."
+    "sensitiveFilesPatterns": "Názvy"
   },
   "userDataSetup": {
     "title": "Nastavení složky dat",

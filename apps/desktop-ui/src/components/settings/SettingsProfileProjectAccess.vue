@@ -9,19 +9,32 @@
         : t('settings.noConnectedProjects')
     "
     openable
-    @change="(projectId, level) => emit('change', projectId, level)"
+    @change="requestAccessChange"
     @open="(projectId) => emit('open', projectId)"
+  />
+  <ConfirmModal
+    :open="Boolean(projectToDisconnect)"
+    :title="t('settings.disconnectProject')"
+    :message="
+      t('settings.disconnectProfileProjectConfirm', {
+        name: projectToDisconnect?.name ?? '',
+      })
+    "
+    :confirm-text="t('settings.disconnectProjectAction')"
+    @confirm="confirmDisconnect"
+    @cancel="projectToDisconnect = undefined"
   />
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 
 import { useI18n } from '../../composables/use-i18n'
 import {
   type ProjectAccessLevel,
   effectiveProjectAccessLevel,
 } from '../../lib/ai-profiles/project-access'
+import ConfirmModal from '../common/ConfirmModal.vue'
 import SettingsAccessList, {
   type AccessListCandidate,
   type AccessListEntry,
@@ -37,6 +50,28 @@ const emit = defineEmits<{
   open: [projectId: string]
 }>()
 const { t } = useI18n()
+const projectToDisconnect = ref<AiProject>()
+
+function requestAccessChange(
+  projectId: string,
+  level: ProjectAccessLevel | undefined
+) {
+  if (level !== undefined) {
+    emit('change', projectId, level)
+    return
+  }
+  projectToDisconnect.value = props.projects.find(
+    (project) => project.id === projectId
+  )
+}
+
+function confirmDisconnect() {
+  const project = projectToDisconnect.value
+  projectToDisconnect.value = undefined
+  if (project && effectiveProjectAccessLevel(props.permissions, project.id)) {
+    emit('change', project.id, undefined)
+  }
+}
 
 const entries = computed<AccessListEntry[]>(() =>
   props.projects.flatMap((project) => {

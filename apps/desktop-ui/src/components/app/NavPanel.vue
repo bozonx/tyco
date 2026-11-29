@@ -1,19 +1,10 @@
 <template>
   <header class="app-topbar">
-    <nav
-      ref="tabsRef"
-      class="topbar-nav no-scrollbar"
-      :aria-label="t('app.title')"
-      :class="{
-        'has-hidden-start': hasHiddenTabs.start,
-        'has-hidden-end': hasHiddenTabs.end,
-      }"
-      @wheel.passive="handleTabsWheel"
-      @scroll.passive="onTabsScroll"
-    >
+    <nav class="topbar-nav" :aria-label="t('app.title')">
       <button
         type="button"
         class="topbar-tab"
+        :title="t('nav.editor')"
         :aria-current="
           appNavigation.isCurrent(APP_ROUTES.EDITOR.path) ? 'page' : undefined
         "
@@ -25,12 +16,13 @@
         @contextmenu.prevent="openTabMenu($event, 'editor')"
       >
         <AppIcon icon="mdi:pencil-outline" size="md" />
-        {{ t('nav.editor') }}
+        <span class="main-tab-label">{{ t('nav.editor') }}</span>
       </button>
       <button
         v-if="isDialogEnabled"
         type="button"
         class="topbar-tab"
+        :title="t('nav.dialog')"
         :aria-current="isDialogActive ? 'page' : undefined"
         :class="{ 'is-active': isDialogActive }"
         @pointerdown="preventMouseFocus"
@@ -44,12 +36,13 @@
           size="md"
           :class="{ 'dialog-recording': dialogStatus.isActive }"
         />
-        {{ t('nav.dialog') }}
+        <span class="main-tab-label">{{ t('nav.dialog') }}</span>
       </button>
       <button
         v-if="isInDevelopment"
         type="button"
         class="topbar-tab"
+        :title="t('nav.aiChat')"
         :aria-current="isBaseChatActive ? 'page' : undefined"
         :class="{ 'is-active': isBaseChatActive }"
         @pointerdown="preventMouseFocus"
@@ -57,36 +50,47 @@
         @contextmenu.prevent="openTabMenu($event, 'chat')"
       >
         <AppIcon icon="mdi:chat-processing-outline" size="md" />
-        {{ t('nav.aiChat') }}
+        <span class="main-tab-label">{{ t('nav.aiChat') }}</span>
       </button>
       <div v-if="isInDevelopment" class="topbar-divider" aria-hidden="true" />
-      <button
-        v-for="(profile, index) in profiles"
-        :key="profile.id"
-        type="button"
-        class="topbar-tab profile-tab"
-        data-sortable-item
-        :aria-current="isProfileActive(profile.id) ? 'page' : undefined"
+      <div
+        ref="tabsRef"
+        class="profile-tabs no-scrollbar"
         :class="{
-          'is-active': isProfileActive(profile.id),
-          'is-dragged': draggedIndex === index,
+          'has-hidden-start': hasHiddenTabs.start,
+          'has-hidden-end': hasHiddenTabs.end,
         }"
-        :style="tabShiftStyle(index)"
-        :aria-description="profileSummary.tooltip(profile)"
-        @pointerenter="enterProfileTab(profile.id, $event)"
-        @pointerleave="profileCard.leave()"
-        @pointerdown="onProfileTabPointerdown(index, $event)"
-        @click="openProfileChat(profile.id)"
-        @contextmenu.prevent="openTabMenu($event, `ai-profile:${profile.id}`)"
+        @wheel.passive="handleTabsWheel"
+        @scroll.passive="onTabsScroll"
       >
-        <span class="truncate max-w-[120px]">{{ profile.name }}</span>
-        <span
-          v-if="profileSummary.workspaceName(profile.id)"
-          class="workspace-badge"
+        <button
+          v-for="(profile, index) in profiles"
+          :key="profile.id"
+          type="button"
+          class="topbar-tab profile-tab"
+          data-sortable-item
+          :aria-current="isProfileActive(profile.id) ? 'page' : undefined"
+          :class="{
+            'is-active': isProfileActive(profile.id),
+            'is-dragged': draggedIndex === index,
+          }"
+          :style="tabShiftStyle(index)"
+          :aria-description="profileSummary.tooltip(profile)"
+          @pointerenter="enterProfileTab(profile.id, $event)"
+          @pointerleave="profileCard.leave()"
+          @pointerdown="onProfileTabPointerdown(index, $event)"
+          @click="openProfileChat(profile.id)"
+          @contextmenu.prevent="openTabMenu($event, `ai-profile:${profile.id}`)"
         >
-          {{ profileSummary.workspaceName(profile.id) }}
-        </span>
-      </button>
+          <span class="truncate max-w-[120px]">{{ profile.name }}</span>
+          <span
+            v-if="profileSummary.workspaceName(profile.id)"
+            class="workspace-badge"
+          >
+            {{ profileSummary.workspaceName(profile.id) }}
+          </span>
+        </button>
+      </div>
     </nav>
     <div class="topbar-actions flex flex-row gap-1 items-center">
       <QuietRunChip @open-history="openExternalHistory" />
@@ -424,7 +428,17 @@ function openHistory() {
   background-color: var(--app-surface-raised);
 }
 
-.topbar-nav {
+.topbar-nav,
+.profile-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 1 1 0;
+  align-self: stretch;
+  min-width: 0;
+}
+
+.profile-tabs {
   --fade-start: 0px;
   --fade-end: 0px;
   mask-image: linear-gradient(
@@ -434,12 +448,6 @@ function openHistory() {
     #000 calc(100% - var(--fade-end)),
     transparent
   );
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  flex: 1 1 0;
-  align-self: stretch;
-  min-width: min(40%, 8rem);
   overflow-x: auto;
   overscroll-behavior-inline: contain;
 }
@@ -454,6 +462,20 @@ function openHistory() {
 }
 
 @container (max-width: 26rem) {
+  .topbar-nav > .topbar-tab {
+    position: relative;
+    padding-inline: var(--space-xs);
+  }
+
+  .main-tab-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
   .topbar-actions .topbar-escape {
     width: var(--control-size-sm);
     flex-shrink: 0;
@@ -494,11 +516,11 @@ function openHistory() {
   box-shadow: var(--app-shadow-segment);
 }
 
-.topbar-nav.has-hidden-start {
+.profile-tabs.has-hidden-start {
   --fade-start: 1.5rem;
 }
 
-.topbar-nav.has-hidden-end {
+.profile-tabs.has-hidden-end {
   --fade-end: 1.5rem;
 }
 

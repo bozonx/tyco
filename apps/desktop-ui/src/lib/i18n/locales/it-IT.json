@@ -207,7 +207,7 @@
     },
     "system": {
       "group": "Sistema",
-      "groupHint": "L’ora esatta e il sistema operativo. Data, fuso orario e nome del sistema sono sempre nelle istruzioni.",
+      "groupHint": "Restituisce l’ora locale esatta con lo scarto da UTC, il fuso orario, il sistema operativo, l’architettura del processore e, su Linux, il server grafico e l’ambiente desktop.",
       "infoLabel": "Info di sistema"
     },
     "commands": {
@@ -933,6 +933,7 @@
     "disconnectProject": "Scollega progetto",
     "disconnectProjectAction": "Scollega",
     "disconnectProjectConfirm": "Il progetto «{name}» viene solo rimosso da TyCo: la cartella e i file restano intatti dove sono. Puoi aggiungere di nuovo la cartella come progetto in qualsiasi momento.",
+    "disconnectProfileProjectConfirm": "Scollegare il progetto «{name}» da questo profilo?",
     "dragToReorder": "Trascina per riordinare",
     "duplicateProfile": "Duplica",
     "duplicateProfileConfirm": "Creare una copia del profilo «{name}»?",
@@ -1192,7 +1193,7 @@
     "projectConvertToInternalTitle": "Rendi interno il progetto",
     "projectDescription": "Descrizione",
     "projectFolder": "Cartella del progetto",
-    "projectFolderChange": "Cambia…",
+    "projectFolderChange": "Cambia cartella…",
     "projectFolderExternalHint": "Un progetto esterno lavora con una tua cartella, ad esempio un repository di codice. La cartella non viene sincronizzata: su ogni dispositivo scegli dove si trova lì il progetto. Cambiare cartella ricollega solo il progetto; i file non vengono spostati.",
     "projectFolderInternalHint": "Un progetto interno conserva i file nell’area di lavoro e si sincronizza con essa. Il modello li vede in questo percorso, che non cambia quando il progetto viene rinominato.",
     "projectFolderNotSelected": "Nessuna cartella selezionata",
@@ -1985,13 +1986,12 @@
     "toolOffEverywhere": "Disattivato nelle impostazioni Strumenti",
     "catalogTitle": "Strumenti per profili e comandi",
     "sensitiveFilesTitle": "File con segreti",
-    "sensitiveFilesInfo": "File il cui nome indica che possono contenere password o chiavi: .env, chiavi private, credenziali e simili. Gli elenchi li mostrano, ma la ricerca non guarda al loro interno, e questa impostazione decide se l'assistente può aprirli. Vale per i file del profilo e i progetti; i file che alleghi a una chat li condividi tu.",
+    "sensitiveFilesInfo": "File il cui nome indica che possono contenere password o chiavi: .env, chiavi private, credenziali e simili. Gli elenchi li mostrano, ma la ricerca non guarda al loro interno, e questa impostazione decide se l'assistente può aprirli. Vale per i file del profilo e i progetti; i file che alleghi a una chat li condividi tu.\n\nUn nome per riga. * indica qualsiasi sequenza di caratteri, ? un carattere; maiuscole e minuscole non contano. Il nome di una cartella copre tutto il suo contenuto. ! davanti a un nome crea un'eccezione, ad es. !.env.example.",
     "sensitiveFilesAccess": "Accesso",
     "sensitiveFilesAsk": "Chiedi ogni volta",
     "sensitiveFilesAllow": "Consenti come gli altri file",
     "sensitiveFilesDeny": "Non aprire mai",
-    "sensitiveFilesPatterns": "Nomi",
-    "sensitiveFilesPatternsInfo": "Un nome per riga. * indica qualsiasi sequenza di caratteri, ? un carattere; maiuscole e minuscole non contano. Il nome di una cartella copre tutto il suo contenuto. ! davanti a un nome crea un'eccezione, ad es. !.env.example."
+    "sensitiveFilesPatterns": "Nomi"
   },
   "userDataSetup": {
     "title": "Configura la cartella dati",

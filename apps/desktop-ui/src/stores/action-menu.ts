@@ -44,6 +44,12 @@ export const useActionMenuStore = defineStore('actionMenu', () => {
         ...(profileId ? { profileId } : {}),
       })
     },
+    openQuickInput: async (text) => {
+      await useIpcStore().callOrNotify('activate_mode', {
+        mode: 'quickInput',
+        ...(text ? { text } : {}),
+      })
+    },
     openVoiceInput: async (text) => {
       const nextActivationId = desktopStore.desktopState.activationId + 1
       useVoiceResultStore().step.resetResult()

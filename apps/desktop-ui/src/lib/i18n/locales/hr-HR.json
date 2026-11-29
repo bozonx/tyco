@@ -207,7 +207,7 @@
     },
     "system": {
       "group": "Sustav",
-      "groupHint": "Točno vrijeme i operacijski sustav. Datum, vremenska zona i naziv sustava uvijek su u uputama.",
+      "groupHint": "Vraća točno lokalno vrijeme s pomakom od UTC-a, vremensku zonu, operacijski sustav, arhitekturu procesora te na Linuxu poslužitelj prikaza i radno okruženje.",
       "infoLabel": "Podaci o sustavu"
     },
     "commands": {
@@ -933,6 +933,7 @@
     "disconnectProject": "Odspoji projekt",
     "disconnectProjectAction": "Odspoji",
     "disconnectProjectConfirm": "Projekt „{name}” samo se uklanja iz TyCo-a: mapa i datoteke ostaju netaknute gdje jesu. Mapu možete bilo kada ponovno dodati kao projekt.",
+    "disconnectProfileProjectConfirm": "Odvojiti projekt „{name}” od ovog profila?",
     "dragToReorder": "Povucite za promjenu redoslijeda",
     "duplicateProfile": "Dupliciraj",
     "duplicateProfileConfirm": "Stvoriti kopiju profila „{name}”?",
@@ -1192,7 +1193,7 @@
     "projectConvertToInternalTitle": "Učini projekt unutarnjim",
     "projectDescription": "Opis",
     "projectFolder": "Mapa projekta",
-    "projectFolderChange": "Promijeni…",
+    "projectFolderChange": "Promijeni mapu…",
     "projectFolderExternalHint": "Vanjski projekt radi s vašom vlastitom mapom, npr. repozitorijem koda. Mapa se ne sinkronizira: na svakom uređaju odaberite gdje se projekt ondje nalazi. Promjena mape samo ponovno povezuje projekt; datoteke se ne premještaju.",
     "projectFolderInternalHint": "Unutarnji projekt čuva datoteke u radnom prostoru i sinkronizira se s njim. Model ih vidi pod ovom putanjom, koja se ne mijenja kad se projekt preimenuje.",
     "projectFolderNotSelected": "Mapa nije odabrana",
@@ -1985,13 +1986,12 @@
     "toolOffEverywhere": "Isključeno u postavkama Alata",
     "catalogTitle": "Alati za profile i naredbe",
     "sensitiveFilesTitle": "Datoteke s tajnama",
-    "sensitiveFilesInfo": "Datoteke čiji naziv upućuje na to da mogu sadržavati lozinke ili ključeve: .env, privatni ključevi, vjerodajnice i slično. Popisi ih prikazuju, ali pretraživanje ne gleda u njih, a ova postavka odlučuje smije li ih asistent otvarati. Odnosi se na datoteke profila i projekte; datoteke koje priložite chatu dijelite sami.",
+    "sensitiveFilesInfo": "Datoteke čiji naziv upućuje na to da mogu sadržavati lozinke ili ključeve: .env, privatni ključevi, vjerodajnice i slično. Popisi ih prikazuju, ali pretraživanje ne gleda u njih, a ova postavka odlučuje smije li ih asistent otvarati. Odnosi se na datoteke profila i projekte; datoteke koje priložite chatu dijelite sami.\n\nJedan naziv po retku. * zamjenjuje bilo koje znakove, ? jedan znak; velika i mala slova nisu bitna. Naziv mape obuhvaća sve u njoj. ! ispred naziva stvara iznimku, npr. !.env.example.",
     "sensitiveFilesAccess": "Pristup",
     "sensitiveFilesAsk": "Pitaj svaki put",
     "sensitiveFilesAllow": "Dopusti kao ostale datoteke",
     "sensitiveFilesDeny": "Nikad ne otvaraj",
-    "sensitiveFilesPatterns": "Nazivi",
-    "sensitiveFilesPatternsInfo": "Jedan naziv po retku. * zamjenjuje bilo koje znakove, ? jedan znak; velika i mala slova nisu bitna. Naziv mape obuhvaća sve u njoj. ! ispred naziva stvara iznimku, npr. !.env.example."
+    "sensitiveFilesPatterns": "Nazivi"
   },
   "userDataSetup": {
     "title": "Postavljanje mape podataka",

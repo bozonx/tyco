@@ -207,7 +207,7 @@
     },
     "system": {
       "group": "System",
-      "groupHint": "The exact time and the operating system. The date, time zone and system name are always in the instructions.",
+      "groupHint": "Returns the exact local time with its UTC offset, time zone, operating system, processor architecture and, on Linux, the display server and desktop environment.",
       "infoLabel": "System info"
     },
     "commands": {
@@ -933,6 +933,7 @@
     "disconnectProject": "Disconnect project",
     "disconnectProjectAction": "Disconnect",
     "disconnectProjectConfirm": "The project \"{name}\" is only removed from TyCo: its folder and files stay where they are, untouched. You can add the folder as a project again at any time.",
+    "disconnectProfileProjectConfirm": "Disconnect project “{name}” from this profile?",
     "dragToReorder": "Drag to reorder",
     "duplicateProfile": "Duplicate",
     "duplicateProfileConfirm": "Create a copy of profile “{name}”?",
@@ -1192,7 +1193,7 @@
     "projectConvertToInternalTitle": "Make the project internal",
     "projectDescription": "Description",
     "projectFolder": "Project Folder",
-    "projectFolderChange": "Change…",
+    "projectFolderChange": "Change folder…",
     "projectFolderExternalHint": "An external project works with your own folder, such as a code repository. The folder is not synced: on each device, choose where the project is there. Changing the folder only relinks the project; files are not moved.",
     "projectFolderInternalHint": "An internal project keeps its files in the workspace and syncs with it. The model sees them under this path, which does not change when the project is renamed.",
     "projectFolderNotSelected": "No folder selected",
@@ -1985,13 +1986,12 @@
     "toolOffEverywhere": "Off in the Tools settings",
     "catalogTitle": "Tools for profiles and commands",
     "sensitiveFilesTitle": "Files with secrets",
-    "sensitiveFilesInfo": "Files whose names say they may hold passwords or keys: .env, private keys, credentials and the like. Listings show them, but a search does not look inside them, and this setting decides whether the assistant may open them. It covers the profile files and the projects; files you attach to a chat are yours to share.",
+    "sensitiveFilesInfo": "Files whose names say they may hold passwords or keys: .env, private keys, credentials and the like. Listings show them, but a search does not look inside them, and this setting decides whether the assistant may open them. It covers the profile files and the projects; files you attach to a chat are yours to share.\n\nOne name per line. * stands for any characters, ? for one; case does not matter. A folder's name covers everything inside it. ! before a name makes an exception, e.g. !.env.example.",
     "sensitiveFilesAccess": "Access",
     "sensitiveFilesAsk": "Ask every time",
     "sensitiveFilesAllow": "Allow like other files",
     "sensitiveFilesDeny": "Never open",
-    "sensitiveFilesPatterns": "Names",
-    "sensitiveFilesPatternsInfo": "One name per line. * stands for any characters, ? for one; case does not matter. A folder's name covers everything inside it. ! before a name makes an exception, e.g. !.env.example."
+    "sensitiveFilesPatterns": "Names"
   },
   "userDataSetup": {
     "title": "Set up your data folder",

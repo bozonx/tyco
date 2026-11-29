@@ -207,7 +207,7 @@
     },
     "system": {
       "group": "系统",
-      "groupHint": "精确时间和操作系统。日期、时区和系统名称始终包含在指令中。",
+      "groupHint": "返回准确的本地时间及其 UTC 偏移量、时区、操作系统和处理器架构。在 Linux 上还会返回显示服务器和桌面环境。",
       "infoLabel": "系统信息"
     },
     "commands": {
@@ -933,6 +933,7 @@
     "disconnectProject": "断开项目",
     "disconnectProjectAction": "断开",
     "disconnectProjectConfirm": "项目“{name}”只会从 TyCo 中移除：文件夹和文件原样保留。你可以随时再次将该文件夹添加为项目。",
+    "disconnectProfileProjectConfirm": "要从此配置中断开项目“{name}”吗？",
     "dragToReorder": "拖动以重新排序",
     "duplicateProfile": "复制",
     "duplicateProfileConfirm": "创建配置文件“{name}”的副本？",
@@ -1192,7 +1193,7 @@
     "projectConvertToInternalTitle": "将项目设为内部",
     "projectDescription": "描述",
     "projectFolder": "项目文件夹",
-    "projectFolderChange": "更改…",
+    "projectFolderChange": "更改文件夹…",
     "projectFolderExternalHint": "外部项目使用你自己的文件夹，例如代码仓库。该文件夹不会同步：请在每台设备上指定项目在该设备上的位置。更改文件夹只会重新关联项目，不会移动文件。",
     "projectFolderInternalHint": "内部项目将文件保存在工作区中，并随工作区一起同步。模型通过此路径查看这些文件；重命名项目时路径不会改变。",
     "projectFolderNotSelected": "未选择文件夹",
@@ -1981,13 +1982,12 @@
     "toolOffEverywhere": "已在“工具”设置中关闭",
     "catalogTitle": "配置文件与命令的工具",
     "sensitiveFilesTitle": "含机密的文件",
-    "sensitiveFilesInfo": "名称表明可能包含密码或密钥的文件：.env、私钥、凭据等。列表中会显示它们，但搜索不会查看其内容，助手能否打开它们由此设置决定。适用于配置文件中的文件和项目；附加到聊天的文件由你自行分享。",
+    "sensitiveFilesInfo": "名称表明可能包含密码或密钥的文件：.env、私钥、凭据等。列表中会显示它们，但搜索不会查看其内容，助手能否打开它们由此设置决定。适用于配置文件中的文件和项目；附加到聊天的文件由你自行分享。\n\n每行一个名称。* 代表任意字符，? 代表一个字符；不区分大小写。文件夹名称涵盖其中的所有内容。名称前加 ! 表示例外，例如 !.env.example。",
     "sensitiveFilesAccess": "访问",
     "sensitiveFilesAsk": "每次询问",
     "sensitiveFilesAllow": "像其他文件一样允许",
     "sensitiveFilesDeny": "从不打开",
-    "sensitiveFilesPatterns": "名称",
-    "sensitiveFilesPatternsInfo": "每行一个名称。* 代表任意字符，? 代表一个字符；不区分大小写。文件夹名称涵盖其中的所有内容。名称前加 ! 表示例外，例如 !.env.example。"
+    "sensitiveFilesPatterns": "名称"
   },
   "userDataSetup": {
     "title": "设置数据文件夹",

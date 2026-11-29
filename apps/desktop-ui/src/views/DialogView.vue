@@ -1,7 +1,12 @@
 <template>
   <div class="dialog-view">
-    <DialogToolbar />
-    <DialogSelectionToolbar v-if="dialog.hasSelection" />
+    <div class="dialog-toolbar-slot">
+      <DialogToolbar :class="{ invisible: dialog.hasSelection }" />
+      <DialogSelectionToolbar
+        v-if="dialog.hasSelection"
+        class="dialog-selection-overlay"
+      />
+    </div>
     <InlineNotice
       v-if="showHeadphonesNotice"
       class="dialog-headphones-notice"
@@ -196,6 +201,16 @@ function closeMobileHistory() {
   min-height: 0;
   min-width: 0;
   background-color: var(--app-surface);
+}
+
+.dialog-toolbar-slot {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.dialog-selection-overlay {
+  position: absolute;
+  inset: 0;
 }
 
 .dialog-content {

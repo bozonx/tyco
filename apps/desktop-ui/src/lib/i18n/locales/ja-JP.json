@@ -207,7 +207,7 @@
     },
     "system": {
       "group": "システム",
-      "groupHint": "正確な時刻とオペレーティングシステム。日付、タイムゾーン、システム名は常に指示に含まれます。",
+      "groupHint": "UTC からの差を含む正確な現地時刻、タイムゾーン、オペレーティングシステム、プロセッサーのアーキテクチャを返します。Linux ではディスプレイサーバーとデスクトップ環境も返します。",
       "infoLabel": "システム情報"
     },
     "commands": {
@@ -933,6 +933,7 @@
     "disconnectProject": "プロジェクトの接続を解除",
     "disconnectProjectAction": "接続を解除",
     "disconnectProjectConfirm": "プロジェクト「{name}」は TyCo から外れるだけです。フォルダーとファイルはそのまま残ります。フォルダーはいつでも再びプロジェクトとして追加できます。",
+    "disconnectProfileProjectConfirm": "プロジェクト「{name}」をこのプロファイルから切断しますか？",
     "dragToReorder": "ドラッグして並べ替え",
     "duplicateProfile": "プロファイルを複製",
     "duplicateProfileConfirm": "プロファイル「{name}」のコピーを作成しますか？",
@@ -1192,7 +1193,7 @@
     "projectConvertToInternalTitle": "プロジェクトを内部にする",
     "projectDescription": "説明",
     "projectFolder": "プロジェクトフォルダー",
-    "projectFolderChange": "変更…",
+    "projectFolderChange": "フォルダーを変更…",
     "projectFolderExternalHint": "外部プロジェクトは、コードリポジトリなどご自身のフォルダーを使います。フォルダーは同期されません。デバイスごとに、そのデバイスでのプロジェクトの場所を指定してください。フォルダーを変更してもプロジェクトの関連付けが変わるだけで、ファイルは移動しません。",
     "projectFolderInternalHint": "内部プロジェクトはファイルをワークスペースに保存し、ワークスペースと一緒に同期されます。モデルはこのパスでファイルを参照します。プロジェクト名を変えてもパスは変わりません。",
     "projectFolderNotSelected": "フォルダーが選択されていません",
@@ -1981,13 +1982,12 @@
     "toolOffEverywhere": "「ツール」設定でオフ",
     "catalogTitle": "プロファイルとコマンドのツール",
     "sensitiveFilesTitle": "機密情報を含むファイル",
-    "sensitiveFilesInfo": "名前からパスワードや鍵を含む可能性があるとわかるファイル（.env、秘密鍵、認証情報など）。一覧には表示されますが、検索は中身を見ません。アシスタントが開けるかどうかはこの設定で決まります。プロファイルのファイルとプロジェクトが対象です。チャットに添付したファイルは、ご自身で共有したものとして扱われます。",
+    "sensitiveFilesInfo": "名前からパスワードや鍵を含む可能性があるとわかるファイル（.env、秘密鍵、認証情報など）。一覧には表示されますが、検索は中身を見ません。アシスタントが開けるかどうかはこの設定で決まります。プロファイルのファイルとプロジェクトが対象です。チャットに添付したファイルは、ご自身で共有したものとして扱われます。\n\n1 行に 1 つの名前。* は任意の文字列、? は 1 文字を表し、大文字と小文字は区別しません。フォルダー名はその中身すべてに適用されます。名前の前の ! は例外を表します（例: !.env.example）。",
     "sensitiveFilesAccess": "アクセス",
     "sensitiveFilesAsk": "毎回確認する",
     "sensitiveFilesAllow": "他のファイルと同様に許可",
     "sensitiveFilesDeny": "開かない",
-    "sensitiveFilesPatterns": "名前",
-    "sensitiveFilesPatternsInfo": "1 行に 1 つの名前。* は任意の文字列、? は 1 文字を表し、大文字と小文字は区別しません。フォルダー名はその中身すべてに適用されます。名前の前の ! は例外を表します（例: !.env.example）。"
+    "sensitiveFilesPatterns": "名前"
   },
   "userDataSetup": {
     "title": "データフォルダーの設定",

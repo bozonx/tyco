@@ -205,16 +205,19 @@ describe('SettingsMainActionsTab.vue', () => {
     })
   })
 
-  it('assigns voiceCommands to a shortcut slot', async () => {
+  it.each([
+    ['voiceCommands', 'action.voiceCommands…'],
+    ['quickInput', 'settings.hotkeyActions.quickInput'],
+  ])('assigns %s to a shortcut slot', async (actionId, label) => {
     const wrapper = mountTab()
     await wrapper.get('[role="combobox"]').trigger('click')
     const option = wrapper
       .findAll('[role="option"]')
-      .find((item) => item.text() === 'action.voiceCommands…')!
+      .find((item) => item.text() === label)!
     await option.trigger('click')
     expect(context.draft.value.actionPages[0].slots.q).toEqual({
       type: 'standard',
-      actionId: 'voiceCommands',
+      actionId,
     })
   })
 

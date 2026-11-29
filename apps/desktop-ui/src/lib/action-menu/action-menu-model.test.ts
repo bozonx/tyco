@@ -70,6 +70,17 @@ describe('createActionMenuModel', () => {
     })
   })
 
+  it('passes the source text to quick text input', async () => {
+    const { deps } = setup()
+    const openQuickInput = vi.fn()
+    const model = createActionMenuModel({ ...deps, openQuickInput })
+    const action = model
+      .getDefaultActions()
+      .find((item) => item.id === 'quickInput')
+    await action!.action('Source message')
+    expect(openQuickInput).toHaveBeenCalledWith('Source message')
+  })
+
   it('hides development actions without moving other shortcuts or changing saved slots', () => {
     const { deps } = setup()
     const mainActions = {

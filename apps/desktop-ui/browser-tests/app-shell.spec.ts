@@ -23,37 +23,102 @@ test('navigates between the main pages', async ({ page }) => {
   ).toBeVisible()
 
   await banner.getByRole('button', { name: 'Settings' }).click()
-  await expect(page.getByRole('heading', { name: 'Appearance' })).toBeVisible()
+  await expect(
+    page.getByRole('navigation', { name: 'Settings', exact: true })
+  ).toBeVisible()
 
   await banner.getByRole('button', { name: 'Editor' }).click()
   await expect(page.getByRole('textbox', { name: 'Text editor' })).toBeVisible()
 })
 
-test('keeps top-bar actions visible when navigation tabs overflow', async ({
+test('scrolls profile tabs while keeping the rest of the top bar visible', async ({
   page,
   desktop,
 }) => {
   desktop.userConfig.appearance.uiScalePercent = 150
   desktop.userConfig.dialog.isEnabled = true
+  desktop.handle('list_ai_profiles', () =>
+    Array.from({ length: 8 }, (_, index) => ({
+      id: `profile-${index + 1}`,
+      name: `Profile ${index + 1}`,
+      memoryMode: 'auto' as const,
+      projectPermissions: {},
+      createdAt: 1,
+      updatedAt: 1,
+    }))
+  )
   await page.setViewportSize({ width: 320, height: 600 })
   await page.goto('/')
 
   const banner = page.getByRole('banner')
   const navigation = banner.getByRole('navigation', { name: 'TyCo' })
   const settings = banner.getByRole('button', { name: 'Settings' })
-  await expect(settings).toBeInViewport({ ratio: 1 })
-  await expect(banner.getByRole('button', { name: 'History' })).toBeInViewport({
-    ratio: 1,
-  })
-  await expect(navigation).toHaveClass(/has-hidden-end/)
+  const tabs = navigation.locator('.profile-tabs')
+  await expect(tabs).toHaveClass(/has-hidden-end/)
 
-  const lastTab = navigation.getByRole('button', { name: 'Ask AI' })
+  const lastTab = tabs.getByRole('button', { name: 'Profile 8' })
   await lastTab.focus()
   await expect(lastTab).toBeFocused()
-  await expect(navigation).toHaveClass(/has-hidden-start/)
-  await expect(lastTab).toBeInViewport({ ratio: 0.75 })
+  await expect(tabs).toHaveClass(/has-hidden-start/)
+  for (const name of ['Editor', 'Dialog', 'Ask AI', 'History', 'Settings']) {
+    await expect(
+      banner.getByRole('button', { name, exact: true })
+    ).toBeInViewport({ ratio: 1 })
+  }
+
   await settings.click()
-  await expect(page.getByRole('heading', { name: 'Appearance' })).toBeVisible()
+  await expect(
+    page.getByRole('navigation', { name: 'Settings', exact: true })
+  ).toBeVisible()
+})
+
+test('keeps the first dialog message in place during marquee selection', async ({
+  page,
+  desktop,
+}) => {
+  desktop.userConfig.dialog.isEnabled = true
+  desktop.userConfig.dialog.isHistoryOpen = true
+  desktop.dialogs = [
+    {
+      id: 'saved-dialog',
+      title: 'Saved call',
+      startedAt: 1000,
+      updatedAt: 2000,
+      source: 'system',
+      translationTargetLanguage: '',
+      segments: [
+        {
+          id: 'first',
+          side: 'remote',
+          startMs: 1000,
+          endMs: 2000,
+          text: 'First message',
+          translationState: 'idle',
+        },
+      ],
+    },
+  ]
+  await page.goto('/')
+  await page
+    .getByRole('banner')
+    .getByRole('button', { name: 'Dialog', exact: true })
+    .click()
+  await page.getByRole('button', { name: /Saved call/ }).click()
+
+  const feed = page.getByRole('log', { name: 'Dialog transcript' })
+  const message = feed.getByText('First message', { exact: true })
+  await expect(message).toBeVisible()
+  const before = (await message.boundingBox())!
+  const feedBounds = (await feed.boundingBox())!
+  await page.mouse.move(feedBounds.x + 3, before.y + 2)
+  await page.mouse.down()
+  await page.mouse.move(before.x + 10, before.y + 12, { steps: 5 })
+  await page.mouse.up()
+
+  await expect(
+    page.getByRole('toolbar', { name: 'Selection actions' })
+  ).toBeVisible()
+  expect((await message.boundingBox())?.y).toBe(before.y)
 })
 
 // WebKit cannot grant clipboard-write; verify the real clipboard in Chromium.
