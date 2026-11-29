@@ -1,9 +1,13 @@
 <template>
   <div class="settings-panel">
     <aside class="settings-nav">
-      <div class="settings-nav-title">{{ t('nav.settings') }}</div>
       <template v-for="group in navigation" :key="group.id">
-        <div v-if="group.label" class="settings-nav-category">
+        <div
+          v-if="group.label"
+          :class="
+            group.isTitle ? 'settings-nav-title' : 'settings-nav-category'
+          "
+        >
           {{ group.label }}
         </div>
         <NavigationList
@@ -459,6 +463,10 @@ onUnmounted(() => {
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--app-text-faint);
+}
+
+.settings-nav-title:not(:first-child) {
+  padding-top: var(--space-lg);
 }
 
 .settings-nav-category {

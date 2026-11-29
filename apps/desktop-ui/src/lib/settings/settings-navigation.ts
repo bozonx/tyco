@@ -2,19 +2,56 @@ import type { NavigationItem } from '../ui/navigation-item'
 
 /**
  * Settings pages without a parameter, grouped and in navigation order. The
- * first group sits under the settings title and has no heading of its own
+ * actions come first, as the settings changed most; the general group sits
+ * under the settings title. A `title` group heads the groups after it
  */
 export const SETTINGS_NAVIGATION_GROUPS = [
   {
-    id: 'general',
+    id: 'actions',
+    labelKey: 'settings.actionsCategory',
+    isTitle: true,
     sections: [
-      // the action windows are the settings changed most, so they come first
       {
         id: 'main-actions',
         labelKey: 'settings.actionsTab',
         navigationLabelKey: 'settings.actionWindowNavTab',
         icon: 'mdi:gesture-tap-button',
       },
+      {
+        id: 'transformations',
+        labelKey: 'settings.transformationsTab',
+        navigationLabelKey: 'settings.transformationsNavTab',
+        icon: 'mdi:auto-fix',
+      },
+      {
+        id: 'styling',
+        labelKey: 'settings.stylingTab',
+        navigationLabelKey: 'settings.stylingNavTab',
+        icon: 'mdi:palette-outline',
+      },
+      {
+        id: 'chat-prompts',
+        labelKey: 'settings.chatPromptsTab',
+        icon: 'mdi:lightning-bolt-outline',
+      },
+      {
+        id: 'languages',
+        labelKey: 'settings.languagesTab',
+        icon: 'mdi:translate-variant',
+      },
+      {
+        id: 'favorites',
+        labelKey: 'settings.favoritesTab',
+        navigationLabelKey: 'settings.favoritesNavTab',
+        icon: 'mdi:card-text-outline',
+      },
+    ],
+  },
+  {
+    id: 'general',
+    labelKey: 'nav.settings',
+    isTitle: true,
+    sections: [
       {
         id: 'general',
         labelKey: 'settings.generalTab',
@@ -69,40 +106,6 @@ export const SETTINGS_NAVIGATION_GROUPS = [
         id: 'ai-profiles',
         labelKey: 'settings.aiProfilesTab',
         icon: 'mdi:account-group-outline',
-      },
-    ],
-  },
-  {
-    id: 'actions',
-    labelKey: 'settings.actionsCategory',
-    sections: [
-      {
-        id: 'transformations',
-        labelKey: 'settings.transformationsTab',
-        navigationLabelKey: 'settings.transformationsNavTab',
-        icon: 'mdi:auto-fix',
-      },
-      {
-        id: 'styling',
-        labelKey: 'settings.stylingTab',
-        navigationLabelKey: 'settings.stylingNavTab',
-        icon: 'mdi:palette-outline',
-      },
-      {
-        id: 'chat-prompts',
-        labelKey: 'settings.chatPromptsTab',
-        icon: 'mdi:lightning-bolt-outline',
-      },
-      {
-        id: 'languages',
-        labelKey: 'settings.languagesTab',
-        icon: 'mdi:translate-variant',
-      },
-      {
-        id: 'favorites',
-        labelKey: 'settings.favoritesTab',
-        navigationLabelKey: 'settings.favoritesNavTab',
-        icon: 'mdi:card-text-outline',
       },
     ],
   },
@@ -231,6 +234,8 @@ export function settingsNavigationItemId(tab: string): string | undefined {
 export interface SettingsNavigationGroup {
   id: string
   label?: string
+  /** The heading is a title of the navigation, not a category under one */
+  isTitle: boolean
   items: NavigationItem[]
 }
 
@@ -266,6 +271,7 @@ export function buildSettingsNavigation(
     return {
       id: group.id,
       label: 'labelKey' in group ? translate(group.labelKey) : undefined,
+      isTitle: 'isTitle' in group && group.isTitle,
       items,
     }
   })

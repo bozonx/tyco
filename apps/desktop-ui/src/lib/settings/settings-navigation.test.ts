@@ -91,15 +91,19 @@ describe('settings navigation', () => {
       groups.map((group) => [group.label, group.items.map((item) => item.id)])
     ).toEqual([
       [
-        undefined,
+        'settings.actionsCategory',
         [
           'main-actions',
-          'general',
-          'global-actions',
-          'editor',
-          'history',
-          'accessibility',
+          'transformations',
+          'styling',
+          'chat-prompts',
+          'languages',
+          'favorites',
         ],
+      ],
+      [
+        'nav.settings',
+        ['general', 'global-actions', 'editor', 'history', 'accessibility'],
       ],
       [
         'settings.aiCategory',
@@ -113,28 +117,18 @@ describe('settings navigation', () => {
           'ai-profiles',
         ],
       ],
-      [
-        'settings.actionsCategory',
-        [
-          'transformations',
-          'styling',
-          'chat-prompts',
-          'languages',
-          'favorites',
-        ],
-      ],
       ['settings.automationCategory', ['commands', 'variables', 'tools']],
       ['settings.pluginsTab', ['plugins', 'plugin:case']],
     ])
     const [allPlugins, plugin] = groups.at(-1)!.items
-    expect(groups[1].items.find((item) => item.id === 'stt')?.name).toBe(
+    expect(groups[2].items.find((item) => item.id === 'stt')?.name).toBe(
       'settings.sttNavTab'
     )
-    expect(groups[2].items.find((item) => item.id === 'styling')?.name).toBe(
+    expect(groups[0].items.find((item) => item.id === 'styling')?.name).toBe(
       'settings.stylingNavTab'
     )
     expect(
-      groups[2].items.find((item) => item.id === 'transformations')?.name
+      groups[0].items.find((item) => item.id === 'transformations')?.name
     ).toBe('settings.transformationsNavTab')
     expect(allPlugins.name).toBe('settings.allPluginsTab')
     expect(plugin).toMatchObject({

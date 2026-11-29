@@ -277,10 +277,12 @@ describe('Settings.vue', () => {
     })
 
     expect(
+      wrapper.findAll('.settings-nav-title').map((node) => node.text())
+    ).toEqual(['settings.actionsCategory', 'nav.settings'])
+    expect(
       wrapper.findAll('.settings-nav-category').map((node) => node.text())
     ).toEqual([
       'settings.aiCategory',
-      'settings.actionsCategory',
       'settings.automationCategory',
       'settings.pluginsTab',
     ])
@@ -293,12 +295,13 @@ describe('Settings.vue', () => {
     ).toEqual([
       [
         'main-actions',
-        'general',
-        'global-actions',
-        'editor',
-        'history',
-        'accessibility',
+        'transformations',
+        'styling',
+        'chat-prompts',
+        'languages',
+        'favorites',
       ],
+      ['general', 'global-actions', 'editor', 'history', 'accessibility'],
       [
         'llm',
         'stt',
@@ -308,7 +311,6 @@ describe('Settings.vue', () => {
         'correction',
         'ai-profiles',
       ],
-      ['transformations', 'styling', 'chat-prompts', 'languages', 'favorites'],
       ['commands', 'variables', 'tools'],
       ['plugins', 'plugin:PluginA', 'plugin:PluginB'],
     ])
