@@ -1475,6 +1475,7 @@
     "profileMemoryCompactConfirmTitle": "Zhustit paměť?",
     "profileMemoryCompactConfirm": "Model přepíše {file} kratší: odstraní opakování a zastaralé položky. Požadavek spotřebuje tokeny. Před uložením uvidíte změny a můžete je odmítnout.",
     "actionWebhookHeadersInfo": "Hodnoty mohou obsahovat proměnné. Pro tokeny, např. Authorization: Bearer …, vložte tajnou proměnnou: její hodnota zůstává v systémové klíčence a odesílá se jen webhookům, které ji používají.",
+    "actionWebhookSecretOverHttp": "Tajné proměnné se posílají jen přes HTTPS. Použijte adresu https://, jinak se webhook nespustí.",
     "actionWebhookHeaderUseSecretVariable": "Tato hlavička vypadá jako přihlašovací údaje. Uložte hodnotu do tajné proměnné, aby nezůstala v nastavení.",
     "profileMemoryCharacters": "{characters} z {limit} znaků",
     "profileMemoryUpdatedAt": "změněno {time}",

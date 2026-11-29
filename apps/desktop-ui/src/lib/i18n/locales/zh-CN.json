@@ -1475,6 +1475,7 @@
     "profileMemoryCompactConfirmTitle": "压缩记忆？",
     "profileMemoryCompactConfirm": "模型会把 {file} 改写得更短，去掉重复和过时的内容。此请求会消耗 token。保存前你会看到更改，并可以拒绝。",
     "actionWebhookHeadersInfo": "值可以包含变量。对于令牌，例如 Authorization: Bearer …，请插入机密变量：其值保存在系统钥匙串中，只发送给使用它的 Webhook。",
+    "actionWebhookSecretOverHttp": "秘密变量仅通过 HTTPS 发送。请使用 https:// 地址，否则 Webhook 将无法运行。",
     "actionWebhookHeaderUseSecretVariable": "此标头看起来是凭据。请将其值保存在机密变量中，以免留在设置里。",
     "profileMemoryCharacters": "{characters} / {limit} 个字符",
     "profileMemoryUpdatedAt": "{time} 更改",

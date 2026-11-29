@@ -1475,6 +1475,7 @@
     "profileMemoryCompactConfirmTitle": "Sažeti memoriju?",
     "profileMemoryCompactConfirm": "Model će prepisati {file} kraće, uklanjajući ponavljanja i zastarjelo. Zahtjev troši tokene. Prije spremanja vidjet ćete promjene i moći ih odbiti.",
     "actionWebhookHeadersInfo": "Vrijednosti mogu sadržavati varijable. Za tokene, npr. Authorization: Bearer …, umetnite tajnu varijablu: njezina vrijednost ostaje u sustavskom privjesku ključeva i šalje se samo webhookovima koji je koriste.",
+    "actionWebhookSecretOverHttp": "Tajne varijable šalju se samo preko HTTPS-a. Koristite adresu https://, inače se webhook neće pokrenuti.",
     "actionWebhookHeaderUseSecretVariable": "Ovo zaglavlje izgleda kao vjerodajnice. Držite vrijednost u tajnoj varijabli da ne ostane u postavkama.",
     "profileMemoryCharacters": "{characters} od {limit} znakova",
     "profileMemoryUpdatedAt": "promijenjeno {time}",

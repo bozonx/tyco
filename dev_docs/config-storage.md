@@ -243,6 +243,15 @@ reference `tyco-secret:var.<id>`:
 bind_variable_secrets`), so changing a URL needs no new key; a URL that holds
   a secret gets its origin from the values of the secrets. No other request
   can send it. Messages and the action log show the origin of a URL only;
+- it goes over HTTPS only (`request::resolve_secret`); the webhook settings
+  warn about an `http://` address that would send one;
+- a reference in the query string of a webhook is never filled
+  (`request::prepare_webhook`): the text of the run goes there, so only a
+  marker fills a secret into its URL;
+- the response of a webhook comes back with the values of the secrets that
+  may go to its origin hidden, in the head, the body and errors, also as a
+  URL or JSON would encode them (`net::response_redaction`); the body is held
+  until it ends for that;
 - a script gets it in `TYCO_VAR_<NAME>` only when its command refers to it,
   read from the store only then; the action log cuts its value out of the
   command output and errors.

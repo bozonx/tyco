@@ -5,7 +5,9 @@ import {
   ACTION_SELECTION_PLACEHOLDER,
   SECRET_REF_PREFIX,
   substituteVariables,
+  variableReferences,
   type SubstitutionOptions,
+  type VariableConfig,
   type VariablePlace,
   type VariableValues,
   type WebhookOperationConfig,
@@ -188,6 +190,31 @@ export function buildWebhookRequest(
         : {}),
     },
   }
+}
+
+/**
+ * Whether the webhook would send a secret variable over plain HTTP, which the
+ * proxy refuses: a secret goes over HTTPS only. A URL that starts with a
+ * variable is known on the device only, and is checked when it runs
+ */
+export function webhookSendsSecretOverHttp(
+  config: WebhookOperationConfig,
+  variables: readonly VariableConfig[]
+): boolean {
+  if (!/^http:\/\//i.test(config.url.trim())) return false
+  const templates = [
+    config.url,
+    ...Object.values(config.headers ?? {}),
+    ...((config.method || 'POST') === 'POST'
+      ? [config.payloadTemplate ?? '']
+      : []),
+  ]
+  const secretNames = new Set(
+    variables.filter((item) => item.isSecret).map((item) => item.name)
+  )
+  return templates
+    .flatMap(variableReferences)
+    .some((name) => secretNames.has(name))
 }
 
 /**

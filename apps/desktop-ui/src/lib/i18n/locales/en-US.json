@@ -1475,6 +1475,7 @@
     "profileMemoryCompactConfirmTitle": "Compact the memory?",
     "profileMemoryCompactConfirm": "The model rewrites {file} shorter, removing repetitions and outdated items. The request uses tokens. You see the changes before they are saved and can reject them.",
     "actionWebhookHeadersInfo": "Values may contain variables. For tokens, e.g. Authorization: Bearer …, insert a secret variable: its value stays in the system keychain and goes only to the webhooks that use it.",
+    "actionWebhookSecretOverHttp": "Secret variables are sent over HTTPS only. Use an https:// address, or the webhook will not run.",
     "actionWebhookHeaderUseSecretVariable": "This header looks like a credential. Keep its value in a secret variable so that it does not stay in the settings.",
     "profileMemoryCharacters": "{characters} of {limit} characters",
     "profileMemoryUpdatedAt": "changed {time}",

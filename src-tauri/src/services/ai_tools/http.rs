@@ -12,6 +12,7 @@ use std::net::SocketAddr;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+use crate::services::secrets::redaction::{redact, searched, MIN_REDACTED_LEN, REDACTED};
 use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -44,10 +45,6 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 const PREPARED_TTL: Duration = Duration::from_secs(15 * 60);
 const MAX_PREPARED: usize = 64;
 const BODY_PREVIEW_CHARACTERS: usize = 2000;
-/// A secret shorter than this is not searched for: replacing it would
-/// garble the text rather than hide anything.
-const MIN_REDACTED_LEN: usize = 4;
-const REDACTED: &str = "[REDACTED]";
 const ENCODED_REF_PREFIX: &str = "tyco-secret%3a";
 const USER_AGENT: &str = concat!("TyCo/", env!("CARGO_PKG_VERSION"));
 
@@ -587,32 +584,6 @@ pub fn recheck(
         ));
     }
     Ok(())
-}
-
-/// The secrets a text is searched for, longest first, so that a secret
-/// holding another is hidden whole.
-fn searched<'a>(secrets: &[&'a str]) -> Vec<&'a str> {
-    let mut items: Vec<&str> = secrets
-        .iter()
-        .copied()
-        .filter(|secret| secret.len() >= MIN_REDACTED_LEN)
-        .collect();
-    items.sort_by_key(|secret| std::cmp::Reverse(secret.len()));
-    items
-}
-
-/// Hides every exact occurrence of the secrets, also as a URL would encode
-/// them.
-fn redact(text: &str, secrets: &[&str]) -> String {
-    let mut text = text.to_string();
-    for secret in searched(secrets) {
-        let encoded: String = url::form_urlencoded::byte_serialize(secret.as_bytes()).collect();
-        text = text.replace(secret, REDACTED);
-        if encoded != secret {
-            text = text.replace(&encoded, REDACTED);
-        }
-    }
-    text
 }
 
 /// Drops a start of a secret the text ends with: a body cut at the size cap

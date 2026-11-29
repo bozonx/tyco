@@ -11,6 +11,7 @@ pub mod gateway;
 pub mod http;
 pub mod image;
 pub mod request;
+mod response_redaction;
 pub mod socket;
 
 use crate::locks::{CondvarExt, MutexExt};

@@ -1475,6 +1475,7 @@
     "profileMemoryCompactConfirmTitle": "Compacter la mémoire ?",
     "profileMemoryCompactConfirm": "Le modèle réécrit {file} plus court en supprimant les répétitions et ce qui est dépassé. La requête consomme des jetons. Vous verrez les changements avant l’enregistrement et pourrez les refuser.",
     "actionWebhookHeadersInfo": "Les valeurs peuvent contenir des variables. Pour les jetons, par ex. Authorization: Bearer …, insérez une variable secrète : sa valeur reste dans le trousseau du système et n’est envoyée qu’aux webhooks qui l’utilisent.",
+    "actionWebhookSecretOverHttp": "Les variables secrètes ne sont envoyées qu’en HTTPS. Utilisez une adresse https://, sinon le webhook ne s’exécutera pas.",
     "actionWebhookHeaderUseSecretVariable": "Cet en-tête semble contenir des identifiants. Gardez sa valeur dans une variable secrète pour qu’elle ne reste pas dans les paramètres.",
     "profileMemoryCharacters": "{characters} sur {limit} caractères",
     "profileMemoryUpdatedAt": "modifié {time}",

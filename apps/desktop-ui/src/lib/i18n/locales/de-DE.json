@@ -1475,6 +1475,7 @@
     "profileMemoryCompactConfirmTitle": "Gedächtnis verdichten?",
     "profileMemoryCompactConfirm": "Das Modell schreibt {file} kürzer neu und entfernt Wiederholungen und Veraltetes. Die Anfrage verbraucht Tokens. Vor dem Speichern sehen Sie die Änderungen und können sie verwerfen.",
     "actionWebhookHeadersInfo": "Werte können Variablen enthalten. Für Tokens, z. B. Authorization: Bearer …, fügen Sie eine geheime Variable ein: Ihr Wert bleibt im Schlüsselbund des Systems und geht nur an die Webhooks, die sie verwenden.",
+    "actionWebhookSecretOverHttp": "Geheime Variablen werden nur über HTTPS gesendet. Verwenden Sie eine https://-Adresse, sonst wird der Webhook nicht ausgeführt.",
     "actionWebhookHeaderUseSecretVariable": "Dieser Header sieht nach Zugangsdaten aus. Legen Sie den Wert in einer geheimen Variable ab, damit er nicht in den Einstellungen bleibt.",
     "profileMemoryCharacters": "{characters} von {limit} Zeichen",
     "profileMemoryUpdatedAt": "geändert {time}",

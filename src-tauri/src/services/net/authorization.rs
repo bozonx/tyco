@@ -1,5 +1,5 @@
 //! Origin authorization uses a typed policy rather than arbitrary configuration paths.
-use super::request::{prepare, request_origin, PreparedRequest, Protocol};
+use super::request::{prepare, prepare_webhook, request_origin, PreparedRequest, Protocol};
 use crate::errors::AppError;
 use crate::services::secrets::{origin_of, Secrets, VARIABLE_SECRET_PREFIX};
 use crate::services::variables::{self, Place, VariableValues};
@@ -129,6 +129,17 @@ impl NetworkPolicy {
     ) -> Result<PreparedRequest, AppError> {
         self.ensure_allowed(protocol, url, secrets)?;
         prepare(protocol, url, headers, secrets)
+    }
+
+    /// `prepare` for a webhook, see `request::prepare_webhook`.
+    pub fn prepare_webhook(
+        &self,
+        url: &str,
+        headers: &[(String, String)],
+        secrets: &Secrets,
+    ) -> Result<PreparedRequest, AppError> {
+        self.ensure_allowed(Protocol::Http, url, secrets)?;
+        prepare_webhook(url, headers, secrets)
     }
 }
 

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import {
   buildWebhookRequest,
+  webhookSendsSecretOverHttp,
   executeWebhook,
   type WebhookTarget,
   webhookResultText,
@@ -405,5 +406,41 @@ describe('selection context in webhook requests', () => {
       text: 'voice argument',
     })
     expect(init.headers['content-type']).toBe('application/json; charset=utf-8')
+  })
+})
+
+describe('webhookSendsSecretOverHttp', () => {
+  const variables = [
+    { id: 'token', name: 'TOKEN', isSecret: true },
+    { id: 'base', name: 'BASE' },
+  ]
+  it('tells a secret going over plain HTTP', () => {
+    expect(
+      webhookSendsSecretOverHttp(
+        webhook({ url: 'http://hooks.example/{{var:TOKEN}}' }),
+        variables
+      )
+    ).toBe(true)
+    expect(
+      webhookSendsSecretOverHttp(
+        webhook({
+          url: 'http://hooks.example',
+          headers: { authorization: 'Bearer {{var:TOKEN}}' },
+        }),
+        variables
+      )
+    ).toBe(true)
+    expect(
+      webhookSendsSecretOverHttp(
+        webhook({ url: 'https://hooks.example/{{var:TOKEN}}' }),
+        variables
+      )
+    ).toBe(false)
+    expect(
+      webhookSendsSecretOverHttp(
+        webhook({ url: 'http://hooks.example/{{var:BASE}}' }),
+        variables
+      )
+    ).toBe(false)
   })
 })

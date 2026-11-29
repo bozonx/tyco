@@ -1475,6 +1475,7 @@
     "profileMemoryCompactConfirmTitle": "기억을 압축할까요?",
     "profileMemoryCompactConfirm": "모델이 {file}을(를) 반복과 오래된 내용을 빼고 더 짧게 다시 씁니다. 요청에는 토큰이 사용됩니다. 저장하기 전에 변경 사항을 보고 거부할 수 있습니다.",
     "actionWebhookHeadersInfo": "값에는 변수를 넣을 수 있습니다. Authorization: Bearer … 같은 토큰에는 비밀 변수를 넣으세요. 값은 시스템 키체인에 보관되며 그 변수를 사용하는 웹훅으로만 전송됩니다.",
+    "actionWebhookSecretOverHttp": "비밀 변수는 HTTPS로만 전송됩니다. https:// 주소를 사용하세요. 그렇지 않으면 웹훅이 실행되지 않습니다.",
     "actionWebhookHeaderUseSecretVariable": "이 헤더는 자격 증명으로 보입니다. 설정에 남지 않도록 값을 비밀 변수에 보관하세요.",
     "profileMemoryCharacters": "{characters} / {limit}자",
     "profileMemoryUpdatedAt": "{time}에 변경됨",

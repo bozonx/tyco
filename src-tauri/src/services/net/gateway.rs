@@ -2,7 +2,8 @@
 use super::{
     authorization::NetworkPolicy,
     http::{self, FetchRequest},
-    request::{fill_body_secrets, fill_url_secrets, Protocol},
+    request::{fill_body_secrets, fill_url_secrets, request_origin, Protocol},
+    response_redaction::RedactingSink,
     socket::{self, SocketRequest},
     EventSink, NetState,
 };
@@ -28,19 +29,33 @@ pub async fn fetch<S: EventSink>(
     }
     let (task, registration) = net.register_task(owner)?;
     let mut body = http::decode_body(request.body.as_deref())?;
+    let is_webhook = request.purpose == Some(http::FetchPurpose::Webhook);
+    // the secrets a webhook may send, hidden in its response
+    let mut hidden_secrets = Vec::new();
     let (prepared, client) = if request.purpose == Some(http::FetchPurpose::ChatImage) {
         crate::services::net::image::prepare_image(&request).await?
     } else {
         let secrets = secret_snapshot.await?;
         // the values of secret variables go to the webhooks that use them
-        let secrets = if request.purpose == Some(http::FetchPurpose::Webhook) {
+        let secrets = if is_webhook {
             policy.bind_variable_secrets(secrets)
         } else {
             secrets
         };
-        let url = fill_url_secrets(&request.url, &request.url_secrets, &secrets)?;
-        let prepared = policy.prepare(Protocol::Http, &url, &request.headers, &secrets)?;
-        body = fill_body_secrets(&url, body, &request.body_secrets, &secrets)?;
+        let prepared = if is_webhook {
+            let url = fill_url_secrets(&request.url, &request.url_secrets, &secrets)?;
+            let origin = request_origin(Protocol::Http, &url)?;
+            hidden_secrets = secrets
+                .values()
+                .filter(|entry| entry.origins.contains(&origin))
+                .map(|entry| entry.value.clone())
+                .collect();
+            let prepared = policy.prepare_webhook(&url, &request.headers, &secrets)?;
+            body = fill_body_secrets(&url, body, &request.body_secrets, &secrets)?;
+            prepared
+        } else {
+            policy.prepare(Protocol::Http, &request.url, &request.headers, &secrets)?
+        };
         (prepared, net.client().clone())
     };
     let method = http::parse_method(&request.method)?;
@@ -54,16 +69,32 @@ pub async fn fetch<S: EventSink>(
     };
 
     tauri::async_runtime::spawn(async move {
-        let run = http::run_fetch_controlled(
-            &client,
-            method,
-            prepared,
-            body,
-            &sink,
-            Some(chunk_permits),
-            response_limit_bytes,
-        );
-        let _ = Abortable::new(run, registration).await;
+        if hidden_secrets.is_empty() {
+            let run = http::run_fetch_controlled(
+                &client,
+                method,
+                prepared,
+                body,
+                &sink,
+                Some(chunk_permits),
+                response_limit_bytes,
+            );
+            let _ = Abortable::new(run, registration).await;
+        } else {
+            // the body is held until it ends, so it is not paced by the
+            // webview; a webhook response is small
+            let sink = RedactingSink::new(sink, hidden_secrets);
+            let run = http::run_fetch_controlled(
+                &client,
+                method,
+                prepared,
+                body,
+                &sink,
+                None,
+                response_limit_bytes,
+            );
+            let _ = Abortable::new(run, registration).await;
+        }
         drop(task);
     });
 

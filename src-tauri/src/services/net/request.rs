@@ -91,10 +91,32 @@ pub fn prepare(
     headers: &[(String, String)],
     secrets: &Secrets,
 ) -> Result<PreparedRequest, AppError> {
+    prepare_with(protocol, url, headers, secrets, true)
+}
+
+/// `prepare` for a webhook: a reference in its query string is left as it
+/// is. The text of the run goes into the query, so a reference there may come
+/// from the text; a secret variable goes into the URL as a marker only, see
+/// `fill_url_secrets`.
+pub fn prepare_webhook(
+    url: &str,
+    headers: &[(String, String)],
+    secrets: &Secrets,
+) -> Result<PreparedRequest, AppError> {
+    prepare_with(Protocol::Http, url, headers, secrets, false)
+}
+
+fn prepare_with(
+    protocol: Protocol,
+    url: &str,
+    headers: &[(String, String)],
+    secrets: &Secrets,
+    fills_query_refs: bool,
+) -> Result<PreparedRequest, AppError> {
     let (mut url, origin) = parse_url(protocol, url)?;
     let resolve = |id: &str| resolve_secret(secrets, id, &origin);
 
-    if let Some(query) = url.query() {
+    if let Some(query) = url.query().filter(|_| fills_query_refs) {
         let query = replace_refs(query, ENCODED_REF_PREFIX, |id| {
             resolve(id).map(|value| byte_serialize(value.as_bytes()).collect())
         })?;
@@ -118,8 +140,15 @@ pub fn prepare(
     Ok(PreparedRequest { url, headers })
 }
 
-/// The value of the secret `id`, when it may go to `origin`.
+/// The value of the secret `id`, when it may go to `origin`. The value of a
+/// secret variable goes over HTTPS only: the user chose where it goes, and
+/// plain HTTP would show it to anyone on the way.
 fn resolve_secret<'a>(secrets: &'a Secrets, id: &str, origin: &str) -> Result<&'a str, AppError> {
+    if id.starts_with(VARIABLE_SECRET_PREFIX) && !origin.starts_with("https://") {
+        return Err(AppError::invalid_input(
+            "A secret variable is sent over HTTPS only",
+        ));
+    }
     let entry = secrets.get(id).ok_or_else(|| {
         AppError::InvalidInput(if id.starts_with(VARIABLE_SECRET_PREFIX) {
             String::from("A secret variable of the webhook has no value on this device")
@@ -380,6 +409,28 @@ mod tests {
         )
         .unwrap_err();
         assert!(error.to_string().contains("no value"), "{error}");
+    }
+
+    #[test]
+    fn a_secret_variable_goes_over_https_only() {
+        let mut secrets = variable_secrets();
+        secrets.get_mut("var.token").unwrap().origins = vec!["http://hooks.example".into()];
+        let error = fill_url_secrets(
+            &format!("http://hooks.example/{MARKER}"),
+            &[body_secret(MARKER, "var.token", false)],
+            &secrets,
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains("HTTPS"), "{error}");
+        let header = [("authorization".into(), "tyco-secret:var.token".into())];
+        assert!(prepare_webhook("http://hooks.example/", &header, &secrets).is_err());
+    }
+
+    #[test]
+    fn a_webhook_leaves_a_reference_in_its_query_as_it_is() {
+        let url = "https://hooks.example/run?text=tyco-secret%3Avar.token";
+        let prepared = prepare_webhook(url, &[], &variable_secrets()).unwrap();
+        assert_eq!(prepared.url.as_str(), url);
     }
 
     #[test]

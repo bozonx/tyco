@@ -1475,6 +1475,7 @@
     "profileMemoryCompactConfirmTitle": "Skompaktować pamięć?",
     "profileMemoryCompactConfirm": "Model przepisze {file} krócej, usuwając powtórzenia i nieaktualne wpisy. Zapytanie zużywa tokeny. Przed zapisaniem zobaczysz zmiany i możesz je odrzucić.",
     "actionWebhookHeadersInfo": "Wartości mogą zawierać zmienne. Dla tokenów, np. Authorization: Bearer …, wstaw zmienną tajną: jej wartość zostaje w systemowym pęku kluczy i trafia tylko do webhooków, które jej używają.",
+    "actionWebhookSecretOverHttp": "Zmienne tajne są wysyłane tylko przez HTTPS. Użyj adresu https://, w przeciwnym razie webhook się nie uruchomi.",
     "actionWebhookHeaderUseSecretVariable": "Ten nagłówek wygląda na dane uwierzytelniające. Trzymaj jego wartość w zmiennej tajnej, aby nie zostawała w ustawieniach.",
     "profileMemoryCharacters": "{characters} z {limit} znaków",
     "profileMemoryUpdatedAt": "zmieniono {time}",

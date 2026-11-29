@@ -1475,6 +1475,7 @@
     "profileMemoryCompactConfirmTitle": "Bellek sıkıştırılsın mı?",
     "profileMemoryCompactConfirm": "Model {file} dosyasını tekrarları ve eskimiş öğeleri çıkararak daha kısa yeniden yazar. İstek token harcar. Kaydetmeden önce değişiklikleri görür ve reddedebilirsiniz.",
     "actionWebhookHeadersInfo": "Değerler değişken içerebilir. Belirteçler için, ör. Authorization: Bearer …, gizli bir değişken ekleyin: değeri sistem anahtarlığında kalır ve yalnızca onu kullanan webhook'lara gönderilir.",
+    "actionWebhookSecretOverHttp": "Gizli değişkenler yalnızca HTTPS üzerinden gönderilir. https:// adresi kullanın, aksi takdirde webhook çalışmaz.",
     "actionWebhookHeaderUseSecretVariable": "Bu başlık kimlik bilgisi gibi görünüyor. Ayarlarda kalmaması için değerini gizli bir değişkende tutun.",
     "profileMemoryCharacters": "{characters} / {limit} karakter",
     "profileMemoryUpdatedAt": "{time} değiştirildi",

@@ -1475,6 +1475,7 @@
     "profileMemoryCompactConfirmTitle": "Συμπύκνωση μνήμης;",
     "profileMemoryCompactConfirm": "Το μοντέλο ξαναγράφει το {file} πιο σύντομα, αφαιρώντας επαναλήψεις και ό,τι είναι ξεπερασμένο. Το αίτημα καταναλώνει tokens. Θα δείτε τις αλλαγές πριν την αποθήκευση και μπορείτε να τις απορρίψετε.",
     "actionWebhookHeadersInfo": "Οι τιμές μπορούν να περιέχουν μεταβλητές. Για tokens, π.χ. Authorization: Bearer …, εισαγάγετε μια μυστική μεταβλητή: η τιμή της μένει στη μπρελόκ κλειδιών του συστήματος και στέλνεται μόνο στα webhooks που τη χρησιμοποιούν.",
+    "actionWebhookSecretOverHttp": "Οι μυστικές μεταβλητές στέλνονται μόνο μέσω HTTPS. Χρησιμοποιήστε διεύθυνση https://, αλλιώς το webhook δεν θα εκτελεστεί.",
     "actionWebhookHeaderUseSecretVariable": "Αυτή η κεφαλίδα μοιάζει με διαπιστευτήρια. Κρατήστε την τιμή σε μυστική μεταβλητή ώστε να μη μένει στις ρυθμίσεις.",
     "profileMemoryCharacters": "{characters} από {limit} χαρακτήρες",
     "profileMemoryUpdatedAt": "άλλαξε {time}",

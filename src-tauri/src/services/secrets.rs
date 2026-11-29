@@ -12,6 +12,7 @@
 use crate::locks::MutexExt;
 pub mod detector;
 mod origins;
+pub mod redaction;
 pub mod references;
 #[cfg(test)]
 mod tests;

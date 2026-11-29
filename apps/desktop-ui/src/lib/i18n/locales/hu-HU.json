@@ -1475,6 +1475,7 @@
     "profileMemoryCompactConfirmTitle": "Tömöríted a memóriát?",
     "profileMemoryCompactConfirm": "A modell rövidebben újraírja a(z) {file} fájlt, eltávolítva az ismétléseket és az elavult elemeket. A kérés tokeneket használ. Mentés előtt látod a változásokat, és elvetheted őket.",
     "actionWebhookHeadersInfo": "Az értékek tartalmazhatnak változókat. Tokenekhez, pl. Authorization: Bearer …, szúrjon be titkos változót: az értéke a rendszer kulcstartójában marad, és csak az azt használó webhookokhoz kerül.",
+    "actionWebhookSecretOverHttp": "A titkos változók csak HTTPS-en keresztül kerülnek elküldésre. Használjon https:// címet, különben a webhook nem fut le.",
     "actionWebhookHeaderUseSecretVariable": "Ez a fejléc hitelesítő adatnak tűnik. Tárolja az értékét titkos változóban, hogy ne maradjon a beállításokban.",
     "profileMemoryCharacters": "{characters} / {limit} karakter",
     "profileMemoryUpdatedAt": "módosítva: {time}",

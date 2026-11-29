@@ -7,7 +7,7 @@
       density="compact"
       :label="t('settings.actionWebhookUrlLabel')"
       :info="t('settings.actionWebhookUrlInfo', { placeholder: TEXT })"
-      :warning="warningsOf('url')"
+      :warning="urlWarnings"
     >
       <div class="action-field-row">
         <SegmentedControl
@@ -125,6 +125,7 @@ import {
   webhookHeaderRows,
   webhookHeadersFromRows,
 } from '../../lib/commands/webhook-header-rows'
+import { webhookSendsSecretOverHttp } from '../../lib/custom-actions/webhook-executor'
 import { SETTINGS_CONTEXT_KEY } from '../../lib/settings/settings-context'
 import Button from '../common/Button.vue'
 import FieldInput from '../common/FieldInput.vue'
@@ -148,6 +149,15 @@ function update(field: string, value: unknown) {
 
 const webhook = computed(() => webhookOperationConfig(props.command))
 const context = inject(SETTINGS_CONTEXT_KEY, null)
+const urlWarnings = computed(() => [
+  ...warningsOf('url'),
+  ...(webhookSendsSecretOverHttp(
+    webhook.value,
+    context?.draft.value.variables ?? []
+  )
+    ? [t('settings.actionWebhookSecretOverHttp')]
+    : []),
+])
 // the rows live here, so a row without a name or with a repeated one is kept
 // while it is edited; the config gets the named headers
 const headerRows = ref<WebhookHeaderRow[]>([])

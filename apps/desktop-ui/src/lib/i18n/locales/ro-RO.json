@@ -1475,6 +1475,7 @@
     "profileMemoryCompactConfirmTitle": "Compactezi memoria?",
     "profileMemoryCompactConfirm": "Modelul rescrie {file} mai scurt, eliminând repetările și ce e depășit. Cererea consumă tokeni. Vei vedea modificările înainte de salvare și le poți respinge.",
     "actionWebhookHeadersInfo": "Valorile pot conține variabile. Pentru tokenuri, de ex. Authorization: Bearer …, inserați o variabilă secretă: valoarea ei rămâne în portcheiul sistemului și merge doar la webhook-urile care o folosesc.",
+    "actionWebhookSecretOverHttp": "Variabilele secrete sunt trimise doar prin HTTPS. Folosiți o adresă https://, altfel webhookul nu va rula.",
     "actionWebhookHeaderUseSecretVariable": "Acest antet pare să conțină date de autentificare. Păstrați valoarea într-o variabilă secretă ca să nu rămână în setări.",
     "profileMemoryCharacters": "{characters} din {limit} caractere",
     "profileMemoryUpdatedAt": "modificat {time}",
