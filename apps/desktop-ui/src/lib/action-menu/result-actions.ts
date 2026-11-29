@@ -26,10 +26,13 @@ export function createResultActions(deps: ResultActionsDependencies) {
       }
       const primary = deps.getDefaultActions()[0]
       if (!primary) return undefined
+      if (deps.hasTargetWindow()) return { ...primary, disabled: false }
+      // an insert button says itself that there is no window, see `ShortcutList`
       return {
         ...primary,
-        disabled: !deps.hasTargetWindow(),
-        hint: deps.hasTargetWindow() ? primary.hint : deps.noTargetHint(),
+        disabled: true,
+        hint:
+          primary.id === 'insertIntoWindow' ? undefined : deps.noTargetHint(),
       }
     },
   }

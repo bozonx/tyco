@@ -96,6 +96,23 @@ describe('ShortcutList', () => {
 
   afterEach(() => desktop.dispose())
 
+  it('names the window the primary insert goes to, or that there is none', async () => {
+    const insert = { id: 'insertIntoWindow', action: vi.fn() }
+    desktop.setState({ windowId: 'target', windowAppName: 'Thunderbird' })
+    const wrapper = mount(ShortcutList, {
+      props: { text: 'hello', spaceKey: insert },
+    })
+    const primary = () => wrapper.get('.shortcut.is-primary')
+    expect(primary().text()).toContain('action.insertIntoApp')
+    expect(primary().attributes('title')).toBe('action.insertIntoAppTitle')
+
+    desktop.setState({ windowId: null })
+    await wrapper.setProps({ spaceKey: { ...insert, disabled: true } })
+    expect(primary().text()).toContain('menu.noInsertTarget')
+    expect(primary().attributes('title')).toBe('menu.noInsertTarget')
+    wrapper.unmount()
+  })
+
   it('maps actions to physical 5x3 keyboard positions without shifting', () => {
     const qAction = vi.fn()
     const aAction = vi.fn()

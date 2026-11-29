@@ -414,9 +414,10 @@ describe('application workflow integration', () => {
     editor.setSelection('old', 7, 10)
     const navigation = useEditorNavigation()
     const closeModals = vi.fn()
+    const openStartPage = vi.fn(async () => {})
     const reset = createMainWindowReset({
       closeAllModals: closeModals,
-      goToEditor: appNavigation.goToEditor,
+      openStartPage,
     })
     const f = fixture({
       applyEditorTransfer: navigation.applyEditorTransfer,
@@ -433,6 +434,7 @@ describe('application workflow integration', () => {
       expect(goToEditor).toHaveBeenCalledOnce()
       await f.deliver(DESKTOP_EVENTS.MAIN_WINDOW_CLOSED, null)
       expect(closeModals).toHaveBeenCalledOnce()
+      expect(openStartPage).toHaveBeenCalledOnce()
       expect(editor.value).toBe('before new after')
     } finally {
       f.controller.stop()

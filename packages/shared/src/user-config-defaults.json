@@ -45,6 +45,7 @@
     "isVoiceCollapsed": false,
     "isListenCollapsed": false
   },
+  "mainWindow": { "startPage": "last", "startProfileId": "" },
   "hotkeys": {
     "editor": "",
     "quickInput": "Ctrl+Alt+Shift+W",

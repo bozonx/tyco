@@ -1,9 +1,13 @@
 import { mount } from '@vue/test-utils'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
 import { DEFAULT_USER_CONFIG, type UserConfig } from '@tyco/shared'
 import { AUTO_LANGUAGE_VALUE } from '../../lib/locale/language'
 
+import {
+  loadFakeDesktop,
+  type TestDesktop,
+} from '../../test/install-fake-desktop'
 import { createTestSettingsContext } from '../../test/settings-context'
 import SettingsGeneralTab from './SettingsGeneralTab.vue'
 
@@ -12,6 +16,12 @@ vi.mock('../../composables/use-i18n', () => ({
 }))
 
 describe('SettingsGeneralTab.vue', () => {
+  let desktop: TestDesktop
+  beforeEach(async () => {
+    desktop = await loadFakeDesktop()
+  })
+  afterEach(() => desktop.dispose())
+
   function createConfig(overrides: Partial<UserConfig> = {}): UserConfig {
     return reactive({
       ...structuredClone(DEFAULT_USER_CONFIG),
@@ -68,15 +78,13 @@ describe('SettingsGeneralTab.vue', () => {
     const wrapper = mountTab(config)
 
     const sections = wrapper.findAll('.section-stub')
-    expect(sections).toHaveLength(3)
-    expect(sections[0].attributes('data-title')).toBe(
-      'settings.sectionAppearance'
-    )
-    expect(sections[1].attributes('data-title')).toBe(
-      'settings.sectionWindowInsertion'
-    )
-    expect(sections[2].attributes('data-title')).toBe(
-      'settings.sectionExternalControl'
+    expect(sections.map((section) => section.attributes('data-title'))).toEqual(
+      [
+        'settings.sectionAppearance',
+        'settings.sectionMainWindow',
+        'settings.sectionWindowInsertion',
+        'settings.sectionExternalControl',
+      ]
     )
     expect(wrapper.find('.storage-locations-stub').exists()).toBe(true)
   })
@@ -154,5 +162,23 @@ describe('SettingsGeneralTab.vue', () => {
     expect(
       wrapper.find('[data-label="settings.terminalPasteShortcut"]').exists()
     ).toBe(false)
+  })
+
+  it('opens where it was left by default and takes another start page', async () => {
+    const config = createConfig({ isInDevelopment: true })
+    const wrapper = mountTab(config)
+    const row = wrapper.get('[data-label="settings.startPage"]')
+    const field = row.get('[role="combobox"]')
+    expect(field.text()).toBe('settings.startPageLast')
+
+    await field.trigger('click')
+    const options = row.findAll('[role="option"]')
+    expect(options.map((option) => option.text())).toEqual([
+      'settings.startPageLast',
+      'nav.editor',
+      'nav.aiChat',
+    ])
+    await options.at(-1)!.trigger('click')
+    expect(config.mainWindow).toEqual({ startPage: 'chat', startProfileId: '' })
   })
 })

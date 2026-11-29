@@ -20,11 +20,7 @@
           :motion-direction="motionDirection"
           :keys="[slot.key.toUpperCase()]"
           :disabled="slot.action.disabled"
-          :title="
-            slot.action.hint
-              ? `${slot.label} (${slot.action.hint})`
-              : slot.label
-          "
+          :title="actionTitle(slot.action, slot.label)"
           @click="slot.action.action(props.text || '')"
         >
           {{ slot.label }}
@@ -50,15 +46,11 @@
         v-if="props.spaceKey"
         :keys="primaryKeys"
         :disabled="props.spaceKey.disabled"
-        :title="
-          props.spaceKey.hint
-            ? `${getActionLabel(props.spaceKey)} (${props.spaceKey.hint})`
-            : getActionLabel(props.spaceKey)
-        "
+        :title="actionTitle(props.spaceKey, primaryLabel)"
         variant="primary"
         @click="props.spaceKey.action(props.text || '')"
       >
-        {{ getActionLabel(props.spaceKey) }}
+        {{ primaryLabel }}
       </ShortcutButton>
     </div>
   </div>
@@ -69,6 +61,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 
 import { useEditorNavigation } from '../../composables/use-editor-navigation'
 import { useI18n } from '../../composables/use-i18n'
+import { useInsertTarget } from '../../composables/use-insert-target'
 import { useOverlayNav } from '../../composables/use-overlay-nav'
 import {
   isCtrlEnter,
@@ -124,6 +117,7 @@ const props = withDefaults(
 
 const editorNavigation = useEditorNavigation()
 const { t } = useI18n()
+const insertTarget = useInsertTarget()
 const { handleEsc } = useOverlayNav(() => ({
   escMode: props.escMode,
   onEsc: props.escAction,
@@ -322,9 +316,30 @@ function goToEditor() {
   editorNavigation.toEditor(props.text)
 }
 
+const isInsertAction = (item?: ActionItem) => item?.id === 'insertIntoWindow'
+
+/** An insert action names the application it inserts into, when known */
 function getActionLabel(item?: ActionItem) {
   if (!item) return ''
+  if (isInsertAction(item) && insertTarget.appName.value)
+    return insertTarget.label.value
   return item.labelKey ? t(item.labelKey) : item.label || item.name || ''
+}
+
+/**
+ * The primary insert action says so when there is no window to insert into, the
+ * way every insert button does
+ */
+const primaryLabel = computed(() =>
+  isInsertAction(props.spaceKey) && !insertTarget.canInsert.value
+    ? t('menu.noInsertTarget')
+    : getActionLabel(props.spaceKey)
+)
+
+function actionTitle(item: ActionItem, label = getActionLabel(item)) {
+  if (item.hint) return `${label} (${item.hint})`
+  if (isInsertAction(item)) return insertTarget.title.value ?? label
+  return label
 }
 </script>
 

@@ -234,7 +234,7 @@ describe('InProgressMessage', () => {
 
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }))
     expect(menuModalsStore.bufferedIntent).toBeNull()
-    expect(mocks.toastKey).toHaveBeenCalledWith('selection.noTarget', 'warn')
+    expect(mocks.toastKey).toHaveBeenCalledWith('menu.noInsertTarget', 'warn')
   })
 
   it('offers replaceInEditor on Space when on the editor page and ignores copy during editor correction', async () => {

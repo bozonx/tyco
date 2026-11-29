@@ -47,12 +47,13 @@ import { isQuickWindow } from '../lib/desktop/window'
 import { APP_ROUTES } from '../lib/navigation/routes'
 import type { VoiceFinishIntent } from '../lib/stt/voice-finish-intent'
 import { appNavigation } from '../navigation'
-import { useActionMenuStore } from '../stores/action-menu'
+import { type ActionItem, useActionMenuStore } from '../stores/action-menu'
 import { useDesktopStore } from '../stores/desktop'
 import { useIpcStore } from '../stores/ipc'
 import { useMenuModalsStore } from '../stores/menu-modals'
 import { useNavPanelStore } from '../stores/nav-panel'
 import { useQuickInputStore } from '../stores/quick-input'
+import { useVoiceInsertSpacingStore } from '../stores/voice-insert-spacing'
 import { useVoiceReferenceStore } from '../stores/voice-reference'
 import { useVoiceResultStore } from '../stores/voice-result'
 import { useWindowStore } from '../stores/window'
@@ -159,11 +160,20 @@ async function handleCorrected(
     .find((action) => action.id === 'insertIntoWindow')
   // without a target window the text stays in the actions step, not lost
   if (intent !== 'next' && insertAction && desktopStore.canInsertIntoWindow) {
-    void insertAction.action(resultText)
+    void insertDictation(insertAction, resultText)
     return
   }
   actionMenuStore.openPage(0)
   showResult(resultText, recognizedText !== resultText ? recognizedText : '')
+}
+
+/** Inserts the dictation, apart from the one inserted into the window before */
+async function insertDictation(insertAction: ActionItem, text: string) {
+  const { spacing } = useVoiceInsertSpacingStore()
+  const windowId = desktopStore.desktopState.windowId
+  const inserted = spacing.textToInsert(windowId, text)
+  await insertAction.action(inserted)
+  spacing.remember(windowId, inserted)
 }
 
 function handleCancelled() {

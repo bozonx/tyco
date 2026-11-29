@@ -152,7 +152,10 @@ to its tabs: the session draft, `settings-operations`, the effective UI language
 and `navigate`/`editCommand`. A tab reads it with `useSettingsContext()`, edits
 the draft in place and emits nothing; detail tabs take only their entity id or
 plugin as a prop. The navigation tree, tab availability and titles live in
-`lib/settings/settings-navigation.ts`. A detail page uses `SettingsDetailHeader`
+`lib/settings/settings-navigation.ts`; the actions window comes first, as the
+settings changed most. The settings open on the tab they were left on, and the
+AI profiles tab on its last workspace, kept in `localStorage`
+(`lib/settings/settings-place.ts`); a tab asked for by another page wins. A detail page uses `SettingsDetailHeader`
 and saves automatically without any saving/saved indicator (failures show an
 error toast); only creating an entity waits for an explicit button. Never show
 saving spinners, `"Saving…"` / `"Saved"` labels, or success toasts when settings

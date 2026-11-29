@@ -32,7 +32,7 @@ export function useResultActions(
       actionMenuStore.getShortcutActions(actionMenuStore.pageIndex),
     getDefaultActions: () => actionMenuStore.getDefaultActions(),
     hasTargetWindow: () => desktopStore.canInsertIntoWindow,
-    noTargetHint: () => t('selection.noTarget'),
+    noTargetHint: () => t('menu.noInsertTarget'),
     isEditorPage: () => editorNavigation.isEditorPage(),
     replaceInEditorAction: {
       id: 'applyToEditor',

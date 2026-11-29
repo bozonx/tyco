@@ -161,6 +161,24 @@ describe('app-bootstrap', () => {
     expect(deps.closeAllModals).toHaveBeenCalledTimes(2)
   })
 
+  it('opens the start page on each showing without a mode', async () => {
+    const openStartPage = vi.fn(async () => {})
+    const { deps } = createDeps({ openStartPage })
+    const bootstrap = createAppBootstrap(deps)
+    const shown = (activationId: number, revision: number) =>
+      bootstrap.applyParams({
+        ...DEFAULT_DESKTOP_VIEW_STATE,
+        mode: null,
+        activationId,
+        revision,
+      })
+    await shown(1, 0)
+    await shown(1, 1)
+    await shown(2, 2)
+    expect(openStartPage).toHaveBeenCalledTimes(2)
+    expect(deps.navigateTo).not.toHaveBeenCalled()
+  })
+
   it('leaves the screen alone for a mode of the other window', async () => {
     const { deps, listeners } = createDeps({
       ownsMode: (mode) => mode !== ActivationMode.VOICE,

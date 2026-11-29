@@ -23,7 +23,11 @@ describe('result actions', () => {
       copy,
     ])
     expect(insert.disabled).toBeUndefined()
-    expect(model.primaryAction()?.disabled).toBe(true)
+    // the insert button names the missing window itself
+    expect(model.primaryAction()).toMatchObject({
+      disabled: true,
+      hint: undefined,
+    })
     available = true
     expect(model.shortcutActions()[0]).toBe(insert)
     expect(model.primaryAction()).toMatchObject({

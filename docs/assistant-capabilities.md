@@ -34,6 +34,10 @@ something new.
   well, and the chat keeps no copy of the forgotten text in the assistant's
   steps. Only your own message where you asked still holds your words, until
   you delete that chat.
+  The journal belongs to the memory and holds nothing the memory did not
+  hold, so it has no switch of its own. For privacy, ask the assistant to
+  forget, delete the memory file, or turn the memory off in the profile: the
+  profile keeps its instructions, files and projects but remembers nothing.
 - The projects of the workspace that holds the profile, each with its own
   permission. A new
   project starts at **Ask before changes**: the assistant reads it without

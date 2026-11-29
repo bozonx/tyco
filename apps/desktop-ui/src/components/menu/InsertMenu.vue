@@ -245,7 +245,7 @@ const leftLetterKeys = computed<(ActionItem | undefined)[]>(() =>
         return { ...item, disabled: true, hint: t('write.alreadyCorrected') }
       }
       if (item.id === 'insertIntoWindow' && !desktopStore.canInsertIntoWindow) {
-        return { ...item, disabled: true, hint: t('selection.noTarget') }
+        return { ...item, disabled: true, hint: t('menu.noInsertTarget') }
       }
       const validation = actionValidation(item.id)
       if (!validation.valid && validation.hintKey) {
@@ -295,11 +295,12 @@ const primaryAction = computed<ActionItem | undefined>(() => {
     insertAction.disabled ||
     shouldDisableAction(insertAction) ||
     !validation.valid
+  // without a window the button itself says so, see `ShortcutList`
   const hint = isContextDisabled.value
     ? t('menu.contextRequired')
     : insertAction.id === 'insertIntoWindow' &&
         !desktopStore.canInsertIntoWindow
-      ? t('selection.noTarget')
+      ? undefined
       : !validation.valid && validation.hintKey
         ? t(validation.hintKey)
         : insertAction.hint

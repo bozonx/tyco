@@ -1,4 +1,4 @@
-import { nextTick, onMounted, onUnmounted, onScopeDispose } from 'vue'
+import { nextTick, onMounted, onUnmounted, onScopeDispose, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { useDismissibleLayer } from './use-dismissible-layer'
@@ -10,6 +10,7 @@ import { createAppStateSync } from '../lib/app/app-state-sync'
 import { createAppBootstrap } from '../lib/app/app-bootstrap'
 import { createAppWindowController } from '../lib/app/app-window-controller'
 import { createMainWindowReset } from '../lib/app/main-window-reset'
+import { createStartPage, mainPageOfRoute } from '../lib/app/start-page'
 import { desktopClient } from '../lib/desktop/client'
 import { isQuickWindow as isInQuickWindow } from '../lib/desktop/window'
 import { syncI18nLocale } from '../lib/i18n'
@@ -18,6 +19,8 @@ import { clientLogger } from '../lib/logger'
 import { appNavigation } from '../navigation'
 import { APP_ROUTES, isQuickWindowMode } from '../lib/navigation/routes'
 import { createSettingsShutdown } from '../lib/settings/settings-shutdown'
+import { browserStorage } from '../lib/settings/settings-place'
+import { useAiProfilesStore } from '../stores/ai-profiles'
 import { useChatStore, useProfileChatStore } from '../stores/chat'
 import { useCloseWindowStore } from '../stores/close-window'
 import {
@@ -135,10 +138,35 @@ export function useAppRuntime() {
       : DESKTOP_WINDOW_LABELS.MAIN
   }
   const quickDismiss = useQuickDismissStore()
+  const aiProfilesStore = useAiProfilesStore()
+  const startPage = createStartPage({
+    storage: browserStorage,
+    getConfig: () => desktopStore.userConfig.mainWindow,
+    isDialogEnabled: () => Boolean(desktopStore.userConfig.dialog?.isEnabled),
+    isInDevelopment: () => Boolean(desktopStore.userConfig.isInDevelopment),
+    hasProfile: (profileId) =>
+      aiProfilesStore.isLoaded
+        ? aiProfilesStore.profiles.some((profile) => profile.id === profileId)
+        : undefined,
+    currentPage: () => mainPageOfRoute(route.path, route.query),
+    navigate: (page) =>
+      page.profileId
+        ? appNavigation.goToProfileChat(page.profileId)
+        : appNavigation.push(page.path),
+  })
+  // the page the user looks at, kept for the next start; a page the hidden
+  // window was put on, e.g. at a start, is not one the user left it on
+  if (!isQuickWindow)
+    watch(
+      () => mainPageOfRoute(route.path, route.query),
+      (page) => {
+        if (desktopStore.desktopState.isWindowShown) startPage.remember(page)
+      }
+    )
   const mainWindowReset = createMainWindowReset({
     hasActiveInput: () => quickDismiss.isHeld,
     closeAllModals: () => menuModalsStore.cancelAndCloseAll(),
-    goToEditor: () => appNavigation.goToEditor(),
+    openStartPage: startPage.open,
   })
   const bootstrap = createAppBootstrap({
     hasActiveInput: () => quickDismiss.isHeld,
@@ -152,6 +180,7 @@ export function useAppRuntime() {
     applyViewState: (params) => desktopStore.applyViewState(params),
     closeAllModals: () => menuModalsStore.cancelAndCloseAll(),
     navigateTo: (path) => appNavigation.push(path),
+    openStartPage: isQuickWindow ? undefined : startPage.open,
     // the quick window has no routes of its own: it renders by the mode
     ownsMode: (mode) => isQuickWindow || !isQuickWindowMode(mode),
     listen: desktopClient.listen,

@@ -83,7 +83,7 @@ fn cancel_exit(app: &AppHandle) {
     if let Err(error) = events::emit::<events::QuitCancelled, _>(app, ()) {
         log::warn!("Could not publish cancelled shutdown: {error}");
     }
-    if let Err(error) = super::show_application(app) {
+    if let Err(error) = super::show_application_as_is(app) {
         log::warn!("Could not show unsaved settings: {error}");
     }
 }

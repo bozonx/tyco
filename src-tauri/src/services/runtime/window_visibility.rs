@@ -99,7 +99,7 @@ where
                 "The window activation is no longer current".into(),
             ));
         }
-        show_application_mode_on_main_thread(app, mode)?;
+        show_application_mode_on_main_thread(app, Some(mode))?;
         let window = app
             .get_webview_window(MAIN_WINDOW_LABEL)
             .ok_or_else(|| AppError::ServiceUnavailable("Main window not found".into()))?;
@@ -108,13 +108,24 @@ where
     })
 }
 
+/// Shown without a mode, the main window opens the page its settings name,
+/// see `lib/app/start-page.ts`.
 fn show_application_on_main_thread(app: &AppHandle) -> Result<(), AppError> {
-    show_application_mode_on_main_thread(app, ActivationMode::Editor)
+    show_application_mode_on_main_thread(app, None)
+}
+
+/// Shows the main window on the page it shows now, e.g. the settings that
+/// keep the app from quitting.
+pub fn show_application_as_is(app: &AppHandle) -> Result<(), AppError> {
+    on_main_thread(app, |app| {
+        let mode = app.state::<AppState>().snapshot().activation.mode;
+        show_application_mode_on_main_thread(app, mode)
+    })
 }
 
 fn show_application_mode_on_main_thread(
     app: &AppHandle,
-    mode: ActivationMode,
+    mode: Option<ActivationMode>,
 ) -> Result<(), AppError> {
     // a capture started for an earlier activation must not put its text
     // into the view shown now
@@ -151,11 +162,14 @@ fn show_application_mode_on_main_thread(
         snapshot.activation.selected_text = None;
         snapshot.activation.quick_input_text = None;
         snapshot.activation.screenshot_profile_id = None;
-        snapshot.activation.mode = Some(mode);
+        snapshot.activation.mode = mode;
         snapshot.window.is_window_shown = true;
         snapshot.window.window_profile = WindowProfile::Sheet;
     });
-    log::debug!("Showed main application with mode {}", mode.as_str());
+    log::debug!(
+        "Showed main application with mode {}",
+        mode.map_or("none", ActivationMode::as_str)
+    );
     emit_state(app, &state)
 }
 

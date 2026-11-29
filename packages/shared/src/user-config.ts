@@ -269,6 +269,24 @@ export interface QuickWindowConfig {
   screenshotCaptureMode: ScreenshotCaptureMode
 }
 
+/**
+ * The page the main window opens on from the tray or a start without a mode:
+ * `last` is the one it was left on, `chat` the chat of `startProfileId` or,
+ * when it is empty, Ask AI
+ */
+export const MAIN_WINDOW_START_PAGES = [
+  'last',
+  'editor',
+  'chat',
+  'dialog',
+] as const
+export type MainWindowStartPage = (typeof MAIN_WINDOW_START_PAGES)[number]
+
+export interface MainWindowConfig {
+  startPage: MainWindowStartPage
+  startProfileId: string
+}
+
 /** Complete, normalized configuration used throughout the application. */
 export interface UserConfig {
   isInDevelopment?: boolean
@@ -280,6 +298,7 @@ export interface UserConfig {
   }
   editor: EditorConfig
   quickWindow: QuickWindowConfig
+  mainWindow: MainWindowConfig
   hotkeys: HotkeysConfig
   externalAccess: ExternalAccess
   /** How the text is typed into other windows, per platform */

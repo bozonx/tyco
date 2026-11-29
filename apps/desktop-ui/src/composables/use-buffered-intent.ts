@@ -45,7 +45,7 @@ export function useBufferedIntent() {
     copy: (text) => invocations.call('core.copy', text),
     isQuickWindow,
     hideWindow: () => windowStore.hide(),
-    notifyNoTarget: () => toastKey('selection.noTarget', 'warn'),
+    notifyNoTarget: () => toastKey('menu.noInsertTarget', 'warn'),
     notifyCopied: () => toastKey('common.copied', 'success'),
     reportHistoryError: () => toastKey('history.operationFailed', 'error'),
     reportFailure: (result) =>

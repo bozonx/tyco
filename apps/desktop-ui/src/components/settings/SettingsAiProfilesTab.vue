@@ -261,8 +261,14 @@
 <script lang="ts">
 import { ref as moduleRef } from 'vue'
 
-/** The workspace last shown, kept while the app runs */
-const lastWorkspaceId = moduleRef('')
+import {
+  browserStorage,
+  readStoredSettingsWorkspace,
+  writeStoredSettingsWorkspace,
+} from '../../lib/settings/settings-place'
+
+/** The workspace last shown, kept on the device for the next opening */
+const lastWorkspaceId = moduleRef(readStoredSettingsWorkspace(browserStorage()))
 </script>
 
 <script setup lang="ts">
@@ -340,6 +346,7 @@ async function moveWorkspace(from: number, to: number) {
 }
 function selectWorkspace(workspaceId: string) {
   lastWorkspaceId.value = workspaceId
+  writeStoredSettingsWorkspace(browserStorage(), workspaceId)
 }
 const inActiveWorkspace = (item: { id: string }) =>
   workspaceOfRef(item.id) === activeWorkspace.value.workspaceId

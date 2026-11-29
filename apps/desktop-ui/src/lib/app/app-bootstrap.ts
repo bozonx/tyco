@@ -18,6 +18,11 @@ export interface AppBootstrapDependencies {
   hasActiveInput?: () => boolean
   navigateTo: (path: AppRoutePath) => Promise<void>
   /**
+   * Opens the page the main window starts on; a window shown without a mode,
+   * from the tray or a start, opens it instead of the empty page
+   */
+  openStartPage?: () => Promise<void>
+  /**
    * Whether this window shows the mode. Both windows get every activation, and
    * a screen opened for the other window's mode would run there unseen: a
    * dictation would take the microphone from the window the user looks at
@@ -62,6 +67,10 @@ export function createAppBootstrap(deps: AppBootstrapDependencies) {
 
     if (shouldNavigate || (activationChanged && !deps.hasActiveInput?.())) {
       deps.closeAllModals()
+    }
+    if (params.mode === null && deps.openStartPage) {
+      if (shouldNavigate || activationChanged) await deps.openStartPage()
+      return
     }
     if (shouldNavigate) {
       await deps.navigateTo(resolveModeRoute(params.mode))

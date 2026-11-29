@@ -140,7 +140,7 @@ function getActionLabel(item?: ActionItem) {
 
 function requestBufferedInsert() {
   if (!canBufferInsert.value) {
-    toastKey('selection.noTarget', 'warn')
+    toastKey('menu.noInsertTarget', 'warn')
     return
   }
   menuModalsStore.setBufferedIntent('insert')

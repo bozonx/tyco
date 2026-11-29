@@ -150,6 +150,19 @@
       ],
       "defaultPath": "quickWindow"
     },
+    "mainWindow": {
+      "type": "object",
+      "properties": {
+        "startPage": {
+          "type": "string",
+          "enum": ["last", "editor", "chat", "dialog"],
+          "default": "last"
+        },
+        "startProfileId": { "type": "string", "default": "" }
+      },
+      "required": ["startPage", "startProfileId"],
+      "defaultPath": "mainWindow"
+    },
     "hotkeys": {
       "type": "object",
       "properties": {
@@ -1484,6 +1497,7 @@
     "language",
     "editor",
     "quickWindow",
+    "mainWindow",
     "hotkeys",
     "externalAccess",
     "windowInsertion",

@@ -92,7 +92,14 @@ describe('settings navigation', () => {
     ).toEqual([
       [
         undefined,
-        ['general', 'global-actions', 'editor', 'history', 'accessibility'],
+        [
+          'main-actions',
+          'general',
+          'global-actions',
+          'editor',
+          'history',
+          'accessibility',
+        ],
       ],
       [
         'settings.aiCategory',
@@ -109,7 +116,6 @@ describe('settings navigation', () => {
       [
         'settings.actionsCategory',
         [
-          'main-actions',
           'transformations',
           'styling',
           'chat-prompts',

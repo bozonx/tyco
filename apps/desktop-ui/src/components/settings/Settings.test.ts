@@ -15,7 +15,7 @@ import {
 import { appNavigation } from '../../navigation'
 import { useAiProfilesStore } from '../../stores/ai-profiles'
 import { useSettingsSessionStore } from '../../stores/settings-session'
-import SettingsGeneralTab from './SettingsGeneralTab.vue'
+import SettingsMainActionsTab from './SettingsMainActionsTab.vue'
 import Settings from './Settings.vue'
 
 const settingsMocks = vi.hoisted(() => ({
@@ -144,6 +144,7 @@ describe('Settings.vue', () => {
 
   beforeEach(async () => {
     await loadConfig()
+    localStorage.clear()
     delete useRoute().query.tab
     delete useRoute().query.section
     delete useRoute().query.file
@@ -156,7 +157,7 @@ describe('Settings.vue', () => {
       global: { stubs: { NavigationList: false, SettingsChatTab: true } },
     })
     expect(wrapper.get('.navigation-item.is-active').text()).toBe(
-      'settings.generalTab'
+      'settings.actionWindowNavTab'
     )
     useRoute().query.tab = 'chat'
     await wrapper.vm.$nextTick()
@@ -166,9 +167,27 @@ describe('Settings.vue', () => {
     useRoute().query.tab = 'plugin:missing'
     await wrapper.vm.$nextTick()
     expect(wrapper.get('.navigation-item.is-active').text()).toBe(
-      'settings.generalTab'
+      'settings.actionWindowNavTab'
     )
     wrapper.unmount()
+  })
+
+  it('opens on the tab it was left on', async () => {
+    const first = mount(Settings, {
+      global: { stubs: { NavigationList: false, SettingsChatTab: true } },
+    })
+    useRoute().query.tab = 'chat'
+    await first.vm.$nextTick()
+    first.unmount()
+    delete useRoute().query.tab
+
+    const second = mount(Settings, {
+      global: { stubs: { NavigationList: false, SettingsChatTab: true } },
+    })
+    expect(second.get('.navigation-item.is-active').text()).toBe(
+      'settings.chat'
+    )
+    second.unmount()
   })
 
   it('disables settings written by a newer version', async () => {
@@ -272,7 +291,14 @@ describe('Settings.vue', () => {
           list.findAll('button').map((btn) => btn.attributes('data-key'))
         )
     ).toEqual([
-      ['general', 'global-actions', 'editor', 'history', 'accessibility'],
+      [
+        'main-actions',
+        'general',
+        'global-actions',
+        'editor',
+        'history',
+        'accessibility',
+      ],
       [
         'llm',
         'stt',
@@ -282,14 +308,7 @@ describe('Settings.vue', () => {
         'correction',
         'ai-profiles',
       ],
-      [
-        'main-actions',
-        'transformations',
-        'styling',
-        'chat-prompts',
-        'languages',
-        'favorites',
-      ],
+      ['transformations', 'styling', 'chat-prompts', 'languages', 'favorites'],
       ['commands', 'variables', 'tools'],
       ['plugins', 'plugin:PluginA', 'plugin:PluginB'],
     ])
@@ -351,7 +370,7 @@ describe('Settings.vue', () => {
 
     expect(tabKeys).not.toContain('editor')
     expect(wrapper.find('.settings-page-title').exists()).toBe(false)
-    expect(wrapper.findComponent(SettingsGeneralTab).exists()).toBe(true)
+    expect(wrapper.findComponent(SettingsMainActionsTab).exists()).toBe(true)
   })
 
   it('renders the chat and correction pages from their navigation items', async () => {
@@ -502,6 +521,7 @@ describe('Settings.vue', () => {
   })
 
   it('renders a row per storage root when storage info is loaded', async () => {
+    useRoute().query.tab = 'general'
     const wrapper = mount(Settings, {
       global: { stubs: { NavigationList: false } },
     })

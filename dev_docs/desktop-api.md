@@ -100,6 +100,18 @@ requesting window and activation on the main thread. Text injection checks the
 activation again after waiting for focus release. A stale request fails without
 hiding the newly active window or pasting into its activation.
 
+The tray and a start without a mode show the main window with no mode
+(`show_application`). The main window then opens its start page
+(`mainWindow.startPage`, `lib/app/start-page.ts`): the page it was left on,
+kept in `localStorage` while the window is shown, or the page the settings
+name; an unavailable page gives the editor. Closing the main window opens the
+start page too. A cancelled exit shows the window as it is
+(`show_application_as_is`), on the settings that kept it from quitting.
+
+Dictations inserted one after another into the same tracked window within two
+minutes are separated by a space where words need one
+(`lib/stt/voice-insert-spacing.ts`); only the end of the last one is kept.
+
 ## What the webview may run, read or write
 
 A script in the webview, e.g. one injected through a model answer, must not

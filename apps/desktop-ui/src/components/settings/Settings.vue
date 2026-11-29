@@ -121,6 +121,11 @@ import {
   settingsTitlesOfConfigPaths,
 } from '../../lib/settings/settings-navigation'
 import { createSettingsOperations } from '../../lib/settings/settings-operations'
+import {
+  browserStorage,
+  readStoredSettingsTab,
+  writeStoredSettingsTab,
+} from '../../lib/settings/settings-place'
 import { deviceVariableValues } from '../../lib/variables/command-variables'
 import { appNavigation } from '../../navigation'
 import { useAiProfilesStore } from '../../stores/ai-profiles'
@@ -195,12 +200,13 @@ onMounted(() => {
 })
 
 const route = useRoute()
+/** The tab the settings were left on, else the first one */
+const openingTab = () =>
+  readStoredSettingsTab(browserStorage()) || DEFAULT_SETTINGS_TAB
 // another page may open the settings on a tab of its own
 const requestedTab = route?.query.tab
 const currentTab = ref<string>(
-  typeof requestedTab === 'string' && requestedTab
-    ? requestedTab
-    : DEFAULT_SETTINGS_TAB
+  typeof requestedTab === 'string' && requestedTab ? requestedTab : openingTab()
 )
 const current = computed(() => parseSettingsTab(currentTab.value))
 
@@ -291,8 +297,9 @@ const isAvailable = (tab: string) =>
 watch(
   () => route?.query.tab,
   (tab) => {
-    currentTab.value =
-      typeof tab === 'string' && isAvailable(tab) ? tab : DEFAULT_SETTINGS_TAB
+    if (typeof tab === 'string' && isAvailable(tab)) currentTab.value = tab
+    else if (!tab) currentTab.value = openingTab()
+    else currentTab.value = DEFAULT_SETTINGS_TAB
   }
 )
 watch(
@@ -392,10 +399,16 @@ provide(SETTINGS_CONTEXT_KEY, {
     deviceVariableValues(userConfig.value, desktopStore.userData),
 })
 
-// the address keeps the open tab, e.g. for going back to it
-watch(currentTab, (tab) => {
-  void appNavigation.rememberConfigTab(tab)
-})
+// the address keeps the open tab, e.g. for going back to it, and the device
+// keeps it for the next opening of the settings
+watch(
+  currentTab,
+  (tab) => {
+    void appNavigation.rememberConfigTab(tab)
+    if (isAvailable(tab)) writeStoredSettingsTab(browserStorage(), tab)
+  },
+  { immediate: true }
+)
 
 onMounted(() => {
   void Promise.resolve(secretsStore.refreshSecrets()).catch((error: unknown) =>

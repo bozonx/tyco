@@ -183,6 +183,16 @@ describe('VoiceView.vue', () => {
     expect(wrapper.findComponent({ name: 'InsertMenu' }).exists()).toBe(false)
   })
 
+  it('separates a dictation from the one inserted into the window before', async () => {
+    const wrapper = mount(VoiceView, { props: { bar: false } })
+    const voiceMenu = wrapper.findComponent({ name: 'VoiceRecognitionMenu' })
+    for (const text of ['First.', 'Second']) {
+      voiceMenu.vm.$emit('corrected', text, text, undefined, 'insert')
+      await flushPromises()
+    }
+    expect(mocks.insertAction.mock.calls).toEqual([['First.'], [' Second']])
+  })
+
   it('copies to clipboard directly when intent is copy', async () => {
     const wrapper = mount(VoiceView, { props: { bar: false } })
     const voiceMenu = wrapper.findComponent({ name: 'VoiceRecognitionMenu' })

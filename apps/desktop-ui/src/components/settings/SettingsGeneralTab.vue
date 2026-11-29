@@ -18,6 +18,19 @@
       </FieldRow>
     </SettingsSection>
 
+    <SettingsSection :title="t('settings.sectionMainWindow')">
+      <FieldRow
+        :label="t('settings.startPage')"
+        :info="t('settings.startPageInfo')"
+      >
+        <FieldSelect
+          :model-value="startPageOptionId(userConfig.mainWindow)"
+          :options="startPageSelectOptions"
+          @update:model-value="updateStartPage"
+        />
+      </FieldRow>
+    </SettingsSection>
+
     <SettingsSection
       :title="t('settings.sectionWindowInsertion')"
       device-scoped
@@ -76,11 +89,17 @@ import { computed } from 'vue'
 import { useI18n } from '../../composables/use-i18n'
 import { useSettingsContext } from '../../composables/use-settings-context'
 import {
+  startPageConfigOfOption,
+  startPageOptionId,
+  startPageOptions,
+} from '../../lib/app/start-page'
+import {
   AUTO_LANGUAGE_VALUE,
   SUPPORTED_UI_LANGUAGE_OPTIONS,
   buildLanguageOptions,
 } from '../../lib/locale/language'
 import { preventMouseFocus } from '../../lib/ui/focus'
+import { useAiProfilesStore } from '../../stores/ai-profiles'
 import FieldCheckbox from '../common/FieldCheckbox.vue'
 import FieldRow from '../common/FieldRow.vue'
 import FieldSelect from '../common/FieldSelect.vue'
@@ -139,6 +158,27 @@ const appLanguageOptions = computed(() => {
     ),
   ]
 })
+
+const aiProfilesStore = useAiProfilesStore()
+const startPageSelectOptions = computed(() =>
+  startPageOptions({
+    config: userConfig.value.mainWindow,
+    labels: {
+      last: t('settings.startPageLast'),
+      editor: t('nav.editor'),
+      chat: t('nav.aiChat'),
+      dialog: t('nav.dialog'),
+    },
+    isDialogEnabled: Boolean(userConfig.value.dialog?.isEnabled),
+    isInDevelopment: Boolean(userConfig.value.isInDevelopment),
+    profiles: aiProfilesStore.profiles,
+  })
+)
+
+function updateStartPage(value: string | number | undefined) {
+  if (typeof value === 'string')
+    userConfig.value.mainWindow = startPageConfigOfOption(value)
+}
 
 function updateAppLanguage(value: string | number | undefined) {
   if (typeof value === 'string') userConfig.value.language.ui = value

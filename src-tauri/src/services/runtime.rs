@@ -21,7 +21,7 @@ pub use tray::{set_tray_menu_labels, set_tray_recording, QuietRunLabels};
 pub use window_visibility::{
     handle_window_event, hide_active_window, hide_quick_window_on_blur, hide_window,
     hide_window_without_refocus, open_main_chat, open_main_editor, show_application,
-    switch_quick_mode,
+    show_application_as_is, switch_quick_mode,
 };
 
 use self::panel_layer::{is_quick_window_shown, panel_layer, PanelLayerState};

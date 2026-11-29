@@ -8,6 +8,13 @@ export const SETTINGS_NAVIGATION_GROUPS = [
   {
     id: 'general',
     sections: [
+      // the action windows are the settings changed most, so they come first
+      {
+        id: 'main-actions',
+        labelKey: 'settings.actionsTab',
+        navigationLabelKey: 'settings.actionWindowNavTab',
+        icon: 'mdi:gesture-tap-button',
+      },
       {
         id: 'general',
         labelKey: 'settings.generalTab',
@@ -69,11 +76,6 @@ export const SETTINGS_NAVIGATION_GROUPS = [
     id: 'actions',
     labelKey: 'settings.actionsCategory',
     sections: [
-      {
-        id: 'main-actions',
-        labelKey: 'settings.actionsTab',
-        icon: 'mdi:gesture-tap-button',
-      },
       {
         id: 'transformations',
         labelKey: 'settings.transformationsTab',
@@ -143,7 +145,7 @@ export type SettingsSectionId = SettingsSection['id']
 /** A section shown by its own tab; the AI profiles section opens the overview */
 export type SettingsPageSectionId = Exclude<SettingsSectionId, 'ai-profiles'>
 
-export const DEFAULT_SETTINGS_TAB: SettingsPageSectionId = 'general'
+export const DEFAULT_SETTINGS_TAB: SettingsPageSectionId = 'main-actions'
 export const AI_OVERVIEW_TAB = 'ai-profiles:overview'
 /** The id part of a profile or project tab that creates a new one */
 export const NEW_ENTITY_ID = 'new'
@@ -395,6 +397,7 @@ const CONFIG_SECTION_TABS: Record<string, SettingsSectionId> = {
   appearance: 'accessibility',
   language: 'general',
   windowInsertion: 'general',
+  mainWindow: 'general',
   isInDevelopment: 'general',
   editor: 'editor',
   markdown: 'editor',
