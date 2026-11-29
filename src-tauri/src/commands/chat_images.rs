@@ -20,7 +20,7 @@ use crate::{
     errors::AppError,
     ipc::BinaryRequest,
     services::{
-        chat_images::{ChatImageStore, ChatImages},
+        chat_images::{chat_owner, ChatImageStore, ChatImages},
         dropped_files::DroppedFiles,
         storage::{self, ChatScope},
     },
@@ -44,18 +44,6 @@ pub fn import_owner(window: &WebviewWindow, import_id: &str) -> Result<String, A
 /// The holder of the images of a chat deleted in a window, for its undo.
 pub fn deleted_chat_owner(window: &WebviewWindow, chat_id: &str) -> String {
     format!("{}/undo/{chat_id}", window.label())
-}
-
-/// The holder of the images a chat of a window shows: "Ask AI" under the
-/// window label, a profile chat under a key of its own below it.
-fn chat_owner(window: &WebviewWindow, profile_id: Option<&str>) -> Result<String, AppError> {
-    match profile_id {
-        None => Ok(window.label().to_string()),
-        Some(id) => {
-            crate::services::ai_workspace::validate_id(id)?;
-            Ok(format!("{}/profile/{id}", window.label()))
-        }
-    }
 }
 
 /// Normalizes an image the webview sends as the raw body; see the module.
@@ -171,7 +159,7 @@ pub async fn sync_chat_images(
     import_ids: Vec<String>,
     profile_id: Option<String>,
 ) -> Result<(), AppError> {
-    let owner = chat_owner(&window, profile_id.as_deref())?;
+    let owner = chat_owner(window.label(), profile_id.as_deref())?;
     let imports = import_ids
         .iter()
         .map(|import_id| import_owner(&window, import_id))

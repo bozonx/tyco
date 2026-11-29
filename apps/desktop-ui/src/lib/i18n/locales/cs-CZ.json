@@ -271,7 +271,10 @@
       "rulesProfileHint": "Ukládají se volbou „Vždy povolit“ v chatu. Odeberte pravidlo, aby se znovu ptalo.",
       "unencrypted": "Nešifrováno",
       "unencryptedCredential": "Údaj nešifrovaně",
-      "variable": "Tajná proměnná"
+      "variable": "Tajná proměnná",
+      "warnNoRule": "{destination}: přístup je zapnutý, ale žádné pravidlo tam zatím volání nepovoluje.",
+      "warnAccessOff": "Přístup k {origin} je vypnutý: jeho pravidlo nebo údaj nemá účinek.",
+      "warnPlainCredential": "{origin} je nešifrované HTTP do internetu: přihlašovací údaj se tam nikdy neodešle."
     }
   },
   "commandRun": {
@@ -1960,7 +1963,9 @@
     "sensitiveFilesAllow": "Povolit jako ostatní soubory",
     "sensitiveFilesDeny": "Nikdy neotevírat",
     "sensitiveFilesPatterns": "Názvy",
-    "sensitiveFilesPatternsInfo": "Jeden název na řádek. * znamená libovolné znaky, ? jeden znak; na velikosti písmen nezáleží. Název složky zahrnuje vše v ní. ! před názvem tvoří výjimku, např. !.env.example."
+    "sensitiveFilesPatternsInfo": "Jeden název na řádek. * znamená libovolné znaky, ? jeden znak; na velikosti písmen nezáleží. Název složky zahrnuje vše v ní. ! před názvem tvoří výjimku, např. !.env.example.",
+    "byRules": "Podle pravidel",
+    "byRulesHint": "Zapnuto; každé volání se řídí přístupem k síti a pravidly nástroje"
   },
   "userDataSetup": {
     "title": "Nastavení složky dat",

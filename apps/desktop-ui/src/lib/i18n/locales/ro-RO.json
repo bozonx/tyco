@@ -271,7 +271,10 @@
       "rulesProfileHint": "Salvate prin „Permite mereu” într-o conversație. Elimină o regulă pentru a fi întrebat din nou.",
       "unencrypted": "Necriptat",
       "unencryptedCredential": "Credențial necriptat",
-      "variable": "Variabilă secretă"
+      "variable": "Variabilă secretă",
+      "warnNoRule": "{destination} este pornit, dar nicio regulă nu permite încă un apel acolo.",
+      "warnAccessOff": "Accesul la {origin} este oprit: regula sau credențialul său nu are efect.",
+      "warnPlainCredential": "{origin} este HTTP necriptat spre internet: credențialul nu este trimis niciodată acolo."
     }
   },
   "commandRun": {
@@ -1960,7 +1963,9 @@
     "sensitiveFilesAllow": "Permite ca pe celelalte fișiere",
     "sensitiveFilesDeny": "Nu deschide niciodată",
     "sensitiveFilesPatterns": "Nume",
-    "sensitiveFilesPatternsInfo": "Un nume pe rând. * înseamnă orice caractere, ? un singur caracter; majusculele nu contează. Numele unui dosar acoperă tot ce conține. ! înaintea unui nume face o excepție, de ex. !.env.example."
+    "sensitiveFilesPatternsInfo": "Un nume pe rând. * înseamnă orice caractere, ? un singur caracter; majusculele nu contează. Numele unui dosar acoperă tot ce conține. ! înaintea unui nume face o excepție, de ex. !.env.example.",
+    "byRules": "După reguli",
+    "byRulesHint": "Pornit; fiecare apel urmează accesul la rețea și regulile instrumentului"
   },
   "userDataSetup": {
     "title": "Configurarea folderului de date",

@@ -464,6 +464,17 @@ async fn integration_http_sends_the_credential_and_redacts_it() {
 }
 
 #[tokio::test]
+async fn integration_http_refuses_a_value_too_short_to_hide() {
+    let (port, count, _) = serve(|_| response("200 OK", &[], b"")).await;
+    let runs = HttpRuns::default();
+    let mut call = request("GET", &format!("http://127.0.0.1:{port}/"));
+    call.credential = Some("TOKEN".into());
+    let prepared = prepare_local(&runs, port, call).await.unwrap();
+    assert!(send(prepared, Some("abc".into()), 100).await.is_err());
+    assert_eq!(count.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
 async fn integration_http_follows_same_origin_redirects_only() {
     let (port, count, _) = serve(move |line| {
         if line.starts_with("GET /old") {

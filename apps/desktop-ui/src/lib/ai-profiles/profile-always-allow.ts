@@ -1,7 +1,7 @@
 import type { AiProfile, ToolCatalogSettings } from '@tyco/shared'
 
 import type { ChatToolAlwaysAllowTarget } from '../chat-tools/chat-tool-registry'
-import { isDeviceLocalOrigin, withHttpRule } from '../chat-tools/http-access'
+import { isDeviceLocalRule, withHttpRule } from '../chat-tools/http-access'
 import { withToolState } from '../chat-tools/tool-catalog'
 
 /** What "always allow" may change in a profile */
@@ -26,7 +26,8 @@ export function alwaysAllowedProfilePatch(
 ): AlwaysAllowProfilePatch | undefined {
   if (target.kind === 'httpRule') {
     // a rule of this computer or the local network stays on the device
-    if (isDeviceLocalOrigin(target.origin)) return undefined
+    if (isDeviceLocalRule({ ...target, methods: [...target.methods] }))
+      return undefined
     return {
       http: withHttpRule(profile.http, {
         origin: target.origin,
@@ -90,7 +91,8 @@ export function alwaysAllowedDeviceToolsOf(
   targets: readonly ChatToolAlwaysAllowTarget[]
 ): ToolCatalogSettings | undefined {
   const rules = targets.flatMap((target) =>
-    target.kind === 'httpRule' && isDeviceLocalOrigin(target.origin)
+    target.kind === 'httpRule' &&
+    isDeviceLocalRule({ ...target, methods: [...target.methods] })
       ? [target]
       : []
   )

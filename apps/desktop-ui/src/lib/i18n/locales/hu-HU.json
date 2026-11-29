@@ -271,7 +271,10 @@
       "rulesProfileHint": "A csevegés „Mindig engedélyez” gombja menti őket. Távolítsa el a szabályt, hogy újra kérdezzen.",
       "unencrypted": "Titkosítatlan",
       "unencryptedCredential": "Titkosítatlan hitelesítő adat",
-      "variable": "Titkos változó"
+      "variable": "Titkos változó",
+      "warnNoRule": "{destination} be van kapcsolva, de még egy szabály sem enged oda hívást.",
+      "warnAccessOff": "A(z) {origin} elérése ki van kapcsolva: a szabálya vagy hitelesítő adata hatástalan.",
+      "warnPlainCredential": "{origin} titkosítatlan HTTP az internet felé: a hitelesítő adat soha nem megy oda."
     }
   },
   "commandRun": {
@@ -1960,7 +1963,9 @@
     "sensitiveFilesAllow": "Engedélyezés, mint más fájloknál",
     "sensitiveFilesDeny": "Soha ne nyissa meg",
     "sensitiveFilesPatterns": "Nevek",
-    "sensitiveFilesPatternsInfo": "Soronként egy név. A * tetszőleges karaktereket, a ? egyet jelent; a kis- és nagybetű nem számít. Egy mappa neve a teljes tartalmára vonatkozik. A név előtti ! kivételt jelöl, pl. !.env.example."
+    "sensitiveFilesPatternsInfo": "Soronként egy név. A * tetszőleges karaktereket, a ? egyet jelent; a kis- és nagybetű nem számít. Egy mappa neve a teljes tartalmára vonatkozik. A név előtti ! kivételt jelöl, pl. !.env.example.",
+    "byRules": "Szabályok szerint",
+    "byRulesHint": "Be; minden hívás az eszköz hálózati hozzáférését és szabályait követi"
   },
   "userDataSetup": {
     "title": "Adatmappa beállítása",

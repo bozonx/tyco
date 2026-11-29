@@ -21,7 +21,6 @@ use super::http_policy::{
     check_header_name, is_read_method, HttpContextPolicy, FORBIDDEN_HEADERS, METHODS,
 };
 use super::permissions::ToolCallContext;
-use super::web::WebRuns;
 use crate::errors::AppError;
 use crate::locks::MutexExt;
 use crate::services::ai_workspace::HttpCredentialGrant;
@@ -37,6 +36,9 @@ const MAX_TIMEOUT_SECONDS: u64 = 120;
 const MAX_HEADERS: usize = 50;
 const MAX_HEADER_VALUE_LEN: usize = 8 * 1024;
 const MAX_REDIRECTS: usize = 5;
+/// A returned header is cut to this, so that the headers fit the frame of
+/// the output the webview reserves.
+const MAX_HEADER_OUTPUT_CHARACTERS: usize = 300;
 const DNS_TIMEOUT: Duration = Duration::from_secs(10);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 /// How long a prepared request waits for its approval.
@@ -443,7 +445,9 @@ async fn resolve_destination(
 /// flight, so that the chat can stop them.
 #[derive(Default)]
 pub struct HttpRuns {
-    runs: WebRuns,
+    /// The abort handles of the calls in flight, by run id: aborting drops
+    /// the resolution or the transfer where it is.
+    runs: Mutex<HashMap<String, futures_util::future::AbortHandle>>,
     prepared: Mutex<HashMap<String, PreparedHttpCall>>,
 }
 
@@ -520,11 +524,25 @@ impl HttpRuns {
         run_id: Option<&str>,
         future: impl std::future::Future<Output = Result<T, AppError>>,
     ) -> Result<T, AppError> {
-        self.runs.run(run_id, future).await
+        let Some(run_id) = run_id else {
+            return future.await;
+        };
+        let (handle, registration) = futures_util::future::AbortHandle::new_pair();
+        self.runs.locked().insert(run_id.to_string(), handle);
+        let result = futures_util::future::Abortable::new(future, registration).await;
+        self.runs.locked().remove(run_id);
+        result.unwrap_or_else(|_| Err(AppError::Failed("The tool call was cancelled".into())))
     }
 
+    /// Stops a run; false when it is not running.
     pub fn cancel(&self, run_id: &str) -> bool {
-        self.runs.cancel(run_id)
+        match self.runs.locked().remove(run_id) {
+            Some(handle) => {
+                handle.abort();
+                true
+            }
+            None => false,
+        }
     }
 }
 
@@ -669,6 +687,13 @@ async fn send_within(
             "The granted variable has no value on this device".into(),
         ));
     }
+    // a value this short could not be told apart in the response, so it
+    // could not be hidden there: it is not sent at all
+    if call.grant.is_some() && secret.is_some_and(|value| value.len() < MIN_REDACTED_LEN) {
+        return Err(AppError::InvalidInput(format!(
+            "The granted value is shorter than {MIN_REDACTED_LEN} characters and is not sent"
+        )));
+    }
     let host = request.host.trim_start_matches('[').trim_end_matches(']');
     // pinned to the checked addresses against DNS rebinding; no ambient
     // proxy; the hostname stays for routing and TLS verification
@@ -743,11 +768,15 @@ async fn read_response(
         } else {
             redact(&value, secret)
         };
+        // redacted first, then cut: the output frame has room for short ones
+        let (value, _) = cut_to_chars(&value, MAX_HEADER_OUTPUT_CHARACTERS);
         headers
             .entry(name)
             .and_modify(|joined: &mut String| {
-                joined.push_str(", ");
-                joined.push_str(&value);
+                if joined.chars().count() < MAX_HEADER_OUTPUT_CHARACTERS {
+                    joined.push_str(", ");
+                    joined.push_str(&value);
+                }
             })
             .or_insert(value);
     }

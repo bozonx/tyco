@@ -93,6 +93,12 @@ export interface ChatToolDefinition {
   risk: ToolRisk
   /** The policy when the user set none, over the one of its risk */
   defaultPolicy?: ToolPolicy
+  /**
+   * The tool's policy only switches it on or off: `accessFor` alone decides
+   * each call, e.g. by the network access and rules of `http_request`, and
+   * "always allow" never raises the tool itself
+   */
+  isPolicyByCall?: boolean
   /** A tool of a plugin that does not come with Tyco: it asks by default */
   isThirdParty?: boolean
   /** The plugin's permissions, shown when a call asks */
@@ -388,6 +394,9 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
           )
           remainingCharacters -= limitCharacters
           let usedCharacters = 0
+          // the key the call was approved by: the tool may learn better while
+          // it runs, e.g. the address class of an HTTP host
+          const approvedKey = approvalKey(tool.name, input)
           try {
             const output = normalizeToolOutput(
               await tool.execute(input, {
@@ -396,8 +405,7 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
                 outputLimitCharacters: limitCharacters,
                 noteKnownUrl: deps.policy.noteKnownUrl,
                 notePersonalData: deps.policy.notePersonalData,
-                forgetApproval: () =>
-                  deps.policy.forgetApproval(approvalKey(tool.name, input)),
+                forgetApproval: () => deps.policy.forgetApproval(approvedKey),
               }),
               limitCharacters
             )
@@ -433,8 +441,12 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
     }
 
     /** The call's access by the tool's policy and by its input */
-    const accessOf = (tool: ChatToolDefinition, input: unknown) =>
-      stricterAccess(policyOf(tool), tool.accessFor?.(input) ?? 'allow')
+    const accessOf = (tool: ChatToolDefinition, input: unknown) => {
+      const policy = policyOf(tool)
+      if (tool.isPolicyByCall)
+        return policy === 'deny' ? 'deny' : (tool.accessFor?.(input) ?? 'ask')
+      return stricterAccess(policy, tool.accessFor?.(input) ?? 'allow')
+    }
 
     /**
      * The target a call asks about because the conversation holds personal
@@ -515,7 +527,7 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
       input: unknown
     ): ChatToolAlwaysAllowTarget[] | undefined => {
       const targets: ChatToolAlwaysAllowTarget[] = []
-      if (policyOf(tool) !== 'allow')
+      if (!tool.isPolicyByCall && policyOf(tool) !== 'allow')
         targets.push({
           kind: 'tool',
           source: tool.source,

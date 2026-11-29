@@ -271,7 +271,10 @@
       "rulesProfileHint": "Sohbette \"Her zaman izin ver\" ile kaydedilir. Yeniden sorulması için kuralı kaldırın.",
       "unencrypted": "Şifresiz",
       "unencryptedCredential": "Şifresiz kimlik bilgisi",
-      "variable": "Gizli değişken"
+      "variable": "Gizli değişken",
+      "warnNoRule": "{destination} açık, ancak henüz oraya çağrıya izin veren bir kural yok.",
+      "warnAccessOff": "{origin} erişimi kapalı: kuralı veya kimlik bilgisi etkisiz.",
+      "warnPlainCredential": "{origin} internete şifresiz HTTP: kimlik bilgisi oraya asla gönderilmez."
     }
   },
   "commandRun": {
@@ -1956,7 +1959,9 @@
     "sensitiveFilesAllow": "Diğer dosyalar gibi izin ver",
     "sensitiveFilesDeny": "Asla açma",
     "sensitiveFilesPatterns": "Adlar",
-    "sensitiveFilesPatternsInfo": "Her satıra bir ad. * herhangi karakterleri, ? tek karakteri temsil eder; büyük/küçük harf fark etmez. Bir klasörün adı içindeki her şeyi kapsar. Adın önündeki ! bir istisna tanımlar, ör. !.env.example."
+    "sensitiveFilesPatternsInfo": "Her satıra bir ad. * herhangi karakterleri, ? tek karakteri temsil eder; büyük/küçük harf fark etmez. Bir klasörün adı içindeki her şeyi kapsar. Adın önündeki ! bir istisna tanımlar, ör. !.env.example.",
+    "byRules": "Kurallara göre",
+    "byRulesHint": "Açık; her çağrı aracın ağ erişimine ve kurallarına uyar"
   },
   "userDataSetup": {
     "title": "Veri klasörünü ayarla",

@@ -271,7 +271,10 @@
       "rulesProfileHint": "채팅의 \"항상 허용\"으로 저장됩니다. 다시 묻게 하려면 규칙을 제거하세요.",
       "unencrypted": "암호화 안 됨",
       "unencryptedCredential": "암호화되지 않은 자격 증명",
-      "variable": "비밀 변수"
+      "variable": "비밀 변수",
+      "warnNoRule": "{destination}이(가) 켜져 있지만 아직 그곳으로의 호출을 허용하는 규칙이 없습니다.",
+      "warnAccessOff": "{origin} 접근이 꺼져 있어 해당 규칙이나 자격 증명이 효과가 없습니다.",
+      "warnPlainCredential": "{origin}은(는) 인터넷으로 가는 암호화되지 않은 HTTP입니다. 자격 증명은 그곳에 전송되지 않습니다."
     }
   },
   "commandRun": {
@@ -1960,7 +1963,9 @@
     "sensitiveFilesAllow": "다른 파일처럼 허용",
     "sensitiveFilesDeny": "열지 않기",
     "sensitiveFilesPatterns": "이름",
-    "sensitiveFilesPatternsInfo": "한 줄에 이름 하나. *는 임의의 문자열, ?는 한 글자를 뜻하며 대소문자는 구분하지 않습니다. 폴더 이름은 그 안의 모든 것에 적용됩니다. 이름 앞의 !는 예외를 뜻합니다(예: !.env.example)."
+    "sensitiveFilesPatternsInfo": "한 줄에 이름 하나. *는 임의의 문자열, ?는 한 글자를 뜻하며 대소문자는 구분하지 않습니다. 폴더 이름은 그 안의 모든 것에 적용됩니다. 이름 앞의 !는 예외를 뜻합니다(예: !.env.example).",
+    "byRules": "규칙에 따름",
+    "byRulesHint": "켜짐. 각 호출은 도구의 네트워크 접근과 규칙을 따릅니다"
   },
   "userDataSetup": {
     "title": "데이터 폴더 설정",

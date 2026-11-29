@@ -167,8 +167,9 @@ const batchCountOf = (
 ) => {
   const batchId = pendingApproval(call)?.batchId
   if (!batchId) return 1
+  // a call answered on its own card is not counted in "allow all"
   return [...(props.pendingApprovals?.values() ?? [])].filter(
-    (request) => request.batchId === batchId
+    (request) => request.batchId === batchId && request.canAllowBatch !== false
   ).length
 }
 

@@ -1,5 +1,8 @@
 <template>
   <div class="http-settings">
+    <ul v-if="warnings.length" class="http-settings-warnings" role="status">
+      <li v-for="warning in warnings" :key="warning">{{ warning }}</li>
+    </ul>
     <FieldRow
       v-for="key in HTTP_ACCESS_KEYS"
       :key="key"
@@ -115,10 +118,11 @@
       </p>
       <div v-else class="http-settings-add">
         <FieldSelect
-          v-model="grantVariableId"
+          :model-value="pickedVariableId"
           size="sm"
           :aria-label="t('chatTools.http.variable')"
           :options="variableOptions"
+          @update:model-value="grantVariableId = $event"
         />
         <FieldInput
           v-model="grantOrigin"
@@ -160,6 +164,8 @@ import {
   HTTP_ACCESS_KEYS,
   type HttpAccessKey,
   type HttpContextKind,
+  accessKeyOf,
+  assumedClassOfHost,
   httpAccessSetting,
   isEmptyHttpSettings,
   isHttpMethod,
@@ -177,6 +183,7 @@ import FieldRow from '../common/FieldRow.vue'
 import FieldSelect from '../common/FieldSelect.vue'
 import SegmentedControl from '../common/SegmentedControl.vue'
 import type {
+  AddressClass,
   HttpAccess,
   HttpCredentialGrant,
   HttpRule,
@@ -207,6 +214,53 @@ const ACCESS_LABEL_KEYS: Record<HttpAccessKey, string> = {
 }
 
 const merged = computed(() => mergedHttpSettings(props.shared, props.device))
+
+/** The access key a rule or grant origin falls under, as assumed */
+const accessKeyOfOrigin = (origin: string, addressClass?: AddressClass) => {
+  const url = new URL(origin)
+  return accessKeyOf(
+    url.protocol === 'https:',
+    addressClass ?? assumedClassOfHost(url.hostname)
+  )
+}
+
+/**
+ * What is set up but cannot work, shown before anything runs: an access a
+ * command turned on without a rule for it, a rule or grant whose access is off,
+ * a credential that could only go unencrypted to the internet
+ */
+const warnings = computed(() => {
+  const settings = merged.value
+  const found: string[] = []
+  const accessOf = (key: HttpAccessKey | undefined) =>
+    key ? httpAccessSetting(props.kind, settings, key) : 'off'
+  if (props.kind === 'aiCommand')
+    for (const key of HTTP_ACCESS_KEYS) {
+      if (key === 'internetHttps' || accessOf(key) === 'off') continue
+      const hasRule = settings.rules.some(
+        (rule) => accessKeyOfOrigin(rule.origin, rule.addressClass) === key
+      )
+      if (!hasRule)
+        found.push(
+          t('chatTools.http.warnNoRule', {
+            destination: t(ACCESS_LABEL_KEYS[key]),
+          })
+        )
+    }
+  for (const rule of settings.rules)
+    if (accessOf(accessKeyOfOrigin(rule.origin, rule.addressClass)) === 'off')
+      found.push(t('chatTools.http.warnAccessOff', { origin: rule.origin }))
+  for (const grant of settings.credentials) {
+    const key = accessKeyOfOrigin(grant.origin)
+    if (key === 'internetHttp')
+      found.push(
+        t('chatTools.http.warnPlainCredential', { origin: grant.origin })
+      )
+    else if (accessOf(key) === 'off')
+      found.push(t('chatTools.http.warnAccessOff', { origin: grant.origin }))
+  }
+  return [...new Set(found)]
+})
 
 const accessOptions = computed(() => [
   { id: 'off', name: t('chatTools.http.accessOff') },
@@ -269,15 +323,17 @@ const variableOptions = computed(() =>
   }))
 )
 
-const grantVariableId = ref<string | number | undefined>(
-  props.secretVariables[0]?.id
+const grantVariableId = ref<string | number | undefined>()
+/** The variable picked, or the first one once the variables are there */
+const pickedVariableId = computed(
+  () => grantVariableId.value ?? props.secretVariables[0]?.id
 )
 const grantOrigin = ref('')
 const grantHeader = ref('Authorization')
 const grantPrefix = ref('Bearer ')
 const newGrant = computed((): HttpCredentialGrant | undefined => {
   const origin = normalizedOrigin(grantOrigin.value)
-  const variableId = String(grantVariableId.value ?? '')
+  const variableId = String(pickedVariableId.value ?? '')
   const header = grantHeader.value.trim()
   if (!origin || !variableId || !/^[A-Za-z0-9!#$%&'*+.^_`|~-]+$/.test(header))
     return undefined
@@ -311,6 +367,12 @@ const removeGrant = (index: number) =>
 .http-settings {
   display: flex;
   flex-direction: column;
+}
+.http-settings-warnings {
+  margin: 0 0 var(--space-xs);
+  padding-left: var(--space-lg);
+  font-size: var(--text-caption);
+  color: var(--color-warning, var(--app-text-muted));
 }
 .http-settings-list {
   display: flex;

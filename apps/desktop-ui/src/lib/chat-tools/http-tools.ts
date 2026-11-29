@@ -347,9 +347,10 @@ export function createHttpToolProvider(
           name: HTTP_TOOL_NAME,
           source: HTTP_SOURCE,
           risk: 'external',
-          // the network access, the rules and the approvals of each call
-          // decide, see `accessFor`
-          defaultPolicy: 'allow',
+          // the profile switches the tool on or off; the network access, the
+          // rules and the approvals decide each call, see `accessFor`
+          defaultPolicy: 'ask',
+          isPolicyByCall: true,
           labelKey: 'chatTools.http.requestLabel',
           icon: 'mdi:api',
           description: describeTool(credentials),

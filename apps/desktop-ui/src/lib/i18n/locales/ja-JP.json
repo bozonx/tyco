@@ -271,7 +271,10 @@
       "rulesProfileHint": "チャットの「常に許可」で保存されます。再び確認するにはルールを削除してください。",
       "unencrypted": "暗号化なし",
       "unencryptedCredential": "暗号化されていない認証情報",
-      "variable": "シークレット変数"
+      "variable": "シークレット変数",
+      "warnNoRule": "{destination} はオンですが、そこへの呼び出しを許可するルールがまだありません。",
+      "warnAccessOff": "{origin} へのアクセスはオフです。そのルールや認証情報は効果がありません。",
+      "warnPlainCredential": "{origin} はインターネットへの暗号化されていない HTTP です。認証情報は送られません。"
     }
   },
   "commandRun": {
@@ -1956,7 +1959,9 @@
     "sensitiveFilesAllow": "他のファイルと同様に許可",
     "sensitiveFilesDeny": "開かない",
     "sensitiveFilesPatterns": "名前",
-    "sensitiveFilesPatternsInfo": "1 行に 1 つの名前。* は任意の文字列、? は 1 文字を表し、大文字と小文字は区別しません。フォルダー名はその中身すべてに適用されます。名前の前の ! は例外を表します（例: !.env.example）。"
+    "sensitiveFilesPatternsInfo": "1 行に 1 つの名前。* は任意の文字列、? は 1 文字を表し、大文字と小文字は区別しません。フォルダー名はその中身すべてに適用されます。名前の前の ! は例外を表します（例: !.env.example）。",
+    "byRules": "ルールに従う",
+    "byRulesHint": "オン。各呼び出しはツールのネットワークアクセスとルールに従います"
   },
   "userDataSetup": {
     "title": "データフォルダーの設定",

@@ -49,6 +49,19 @@ pub fn validate_id(id: &str) -> Result<(), AppError> {
 
 pub const MAX_IMPORT_ID_LENGTH: usize = 64;
 
+/// The holder of the images shown by Ask AI or by a profile chat in a window.
+pub fn chat_owner(window_label: &str, profile_ref: Option<&str>) -> Result<String, AppError> {
+    let Some(profile_ref) = profile_ref else {
+        return Ok(window_label.to_owned());
+    };
+    let (workspace_id, profile_id) = super::ai_workspace::split_ref(profile_ref);
+    if profile_ref != profile_id {
+        super::ai_workspace::validate_id(workspace_id)?;
+    }
+    super::ai_workspace::validate_id(profile_id)?;
+    Ok(format!("{window_label}/profile/{profile_ref}"))
+}
+
 /// The holder of the images a window imported under `import_id`.
 pub fn import_owner(window_label: &str, import_id: &str) -> Result<String, AppError> {
     if import_id.is_empty()
@@ -1031,6 +1044,19 @@ mod tests {
             let _ = encoder.write_header().unwrap();
         }
         assert!(normalize(&oversized, None).is_err());
+    }
+
+    #[test]
+    fn chat_owner_keeps_profile_references_distinct_across_workspaces() {
+        assert_eq!(chat_owner("main", None).unwrap(), "main");
+        assert_eq!(chat_owner("main", Some("p1")).unwrap(), "main/profile/p1");
+        assert_eq!(
+            chat_owner("main", Some("w1:p1")).unwrap(),
+            "main/profile/w1:p1"
+        );
+        for invalid in [":p1", "w1:", "w1:p1:extra", "../w1:p1", "w1:../p1"] {
+            assert!(chat_owner("main", Some(invalid)).is_err());
+        }
     }
 
     #[test]

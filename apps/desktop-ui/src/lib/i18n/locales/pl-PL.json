@@ -271,7 +271,10 @@
       "rulesProfileHint": "Zapisywane przez „Zawsze zezwalaj” w czacie. Usuń regułę, aby znów pytać.",
       "unencrypted": "Bez szyfrowania",
       "unencryptedCredential": "Dane bez szyfrowania",
-      "variable": "Zmienna tajna"
+      "variable": "Zmienna tajna",
+      "warnNoRule": "{destination}: dostęp włączony, ale żadna reguła nie zezwala jeszcze na wywołanie.",
+      "warnAccessOff": "Dostęp do {origin} jest wyłączony: jego reguła lub dane uwierzytelniające nie działają.",
+      "warnPlainCredential": "{origin} to nieszyfrowany HTTP do internetu: dane uwierzytelniające nigdy tam nie trafią."
     }
   },
   "commandRun": {
@@ -1960,7 +1963,9 @@
     "sensitiveFilesAllow": "Zezwalaj jak na inne pliki",
     "sensitiveFilesDeny": "Nigdy nie otwieraj",
     "sensitiveFilesPatterns": "Nazwy",
-    "sensitiveFilesPatternsInfo": "Jedna nazwa w wierszu. * oznacza dowolne znaki, ? jeden znak; wielkość liter nie ma znaczenia. Nazwa folderu obejmuje całą jego zawartość. ! przed nazwą tworzy wyjątek, np. !.env.example."
+    "sensitiveFilesPatternsInfo": "Jedna nazwa w wierszu. * oznacza dowolne znaki, ? jeden znak; wielkość liter nie ma znaczenia. Nazwa folderu obejmuje całą jego zawartość. ! przed nazwą tworzy wyjątek, np. !.env.example.",
+    "byRules": "Według reguł",
+    "byRulesHint": "Włączone; każde wywołanie podlega dostępowi do sieci i regułom narzędzia"
   },
   "userDataSetup": {
     "title": "Konfiguracja folderu danych",

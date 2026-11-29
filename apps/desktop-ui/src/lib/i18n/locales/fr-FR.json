@@ -271,7 +271,10 @@
       "rulesProfileHint": "Enregistrées par « Toujours autoriser » dans une discussion. Retirez une règle pour être de nouveau interrogé.",
       "unencrypted": "Non chiffré",
       "unencryptedCredential": "Identifiant non chiffré",
-      "variable": "Variable secrète"
+      "variable": "Variable secrète",
+      "warnNoRule": "{destination} est activé, mais aucune règle n'y autorise encore d'appel.",
+      "warnAccessOff": "L'accès à {origin} est désactivé : sa règle ou son identifiant est sans effet.",
+      "warnPlainCredential": "{origin} est du HTTP non chiffré vers Internet : l'identifiant n'y est jamais envoyé."
     }
   },
   "commandRun": {
@@ -1960,7 +1963,9 @@
     "sensitiveFilesAllow": "Autoriser comme les autres fichiers",
     "sensitiveFilesDeny": "Ne jamais ouvrir",
     "sensitiveFilesPatterns": "Noms",
-    "sensitiveFilesPatternsInfo": "Un nom par ligne. * remplace n'importe quels caractères, ? un seul ; la casse ne compte pas. Le nom d'un dossier couvre tout son contenu. ! devant un nom crée une exception, par ex. !.env.example."
+    "sensitiveFilesPatternsInfo": "Un nom par ligne. * remplace n'importe quels caractères, ? un seul ; la casse ne compte pas. Le nom d'un dossier couvre tout son contenu. ! devant un nom crée une exception, par ex. !.env.example.",
+    "byRules": "Selon les règles",
+    "byRulesHint": "Activé ; chaque appel suit l'accès réseau et les règles de l'outil"
   },
   "userDataSetup": {
     "title": "Configuration du dossier de données",

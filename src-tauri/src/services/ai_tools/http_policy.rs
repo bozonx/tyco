@@ -270,6 +270,17 @@ pub fn is_device_local_origin(origin: &str) -> bool {
         .unwrap_or(false)
 }
 
+/// Whether a rule belongs to the device: its origin is local, or it was
+/// given for this computer or the local network, which a host name may
+/// resolve to on this device only.
+pub fn is_device_local_rule(rule: &HttpRule) -> bool {
+    is_device_local_origin(&rule.origin)
+        || matches!(
+            rule.address_class,
+            Some(AddressClass::Loopback | AddressClass::Private)
+        )
+}
+
 /// Whether a header name is one a caller or a grant may set.
 pub fn check_header_name(name: &str) -> Result<(), AppError> {
     let lower = name.to_ascii_lowercase();
@@ -304,8 +315,8 @@ pub fn validate_settings(settings: &HttpSettings, is_device: bool) -> Result<(),
             "Local network access is a setting of the device".into(),
         ));
     }
-    let check_locality = |origin: &str| {
-        if is_device_local_origin(origin) != is_device {
+    let check_locality = |origin: &str, is_local: bool| {
+        if is_local != is_device {
             Err(AppError::InvalidInput(format!(
                 "{origin} belongs to the {} part of the settings",
                 if is_device { "shared" } else { "device" }
@@ -321,7 +332,7 @@ pub fn validate_settings(settings: &HttpSettings, is_device: bool) -> Result<(),
                 rule.origin
             )));
         }
-        check_locality(&rule.origin)?;
+        check_locality(&rule.origin, is_device_local_rule(rule))?;
         if rule.methods.is_empty()
             || rule
                 .methods
@@ -346,7 +357,7 @@ pub fn validate_settings(settings: &HttpSettings, is_device: bool) -> Result<(),
                 grant.origin
             )));
         }
-        check_locality(&grant.origin)?;
+        check_locality(&grant.origin, is_device_local_origin(&grant.origin))?;
         if grant.variable_id.trim().is_empty() {
             return Err(AppError::InvalidInput("A grant names no variable".into()));
         }
@@ -633,6 +644,11 @@ mod tests {
         assert!(validate_settings(&rule("http://192.168.1.10"), false).is_err());
         assert!(validate_settings(&rule("http://192.168.1.10"), true).is_ok());
         assert!(validate_settings(&rule("http://nas:5000"), true).is_ok());
+        // a host name that resolved to the local network stays on the device
+        let mut resolved_local = rule("https://nas.example.com");
+        resolved_local.rules[0].address_class = Some(AddressClass::Private);
+        assert!(validate_settings(&resolved_local, false).is_err());
+        assert!(validate_settings(&resolved_local, true).is_ok());
         assert!(validate_settings(&rule("https://api.example.com/path"), false).is_err());
         assert!(validate_settings(&rule("https://API.example.com"), false).is_err());
         let mut bad = rule("https://api.example.com");

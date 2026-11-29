@@ -271,7 +271,10 @@
       "rulesProfileHint": "Salvate con «Consenti sempre» in una chat. Rimuovi una regola per ricevere di nuovo la domanda.",
       "unencrypted": "Non cifrato",
       "unencryptedCredential": "Credenziale non cifrata",
-      "variable": "Variabile segreta"
+      "variable": "Variabile segreta",
+      "warnNoRule": "{destination} è attivo, ma nessuna regola consente ancora una chiamata lì.",
+      "warnAccessOff": "L'accesso a {origin} è disattivato: la sua regola o credenziale non ha effetto.",
+      "warnPlainCredential": "{origin} è HTTP non cifrato verso Internet: la credenziale non viene mai inviata lì."
     }
   },
   "commandRun": {
@@ -1960,7 +1963,9 @@
     "sensitiveFilesAllow": "Consenti come gli altri file",
     "sensitiveFilesDeny": "Non aprire mai",
     "sensitiveFilesPatterns": "Nomi",
-    "sensitiveFilesPatternsInfo": "Un nome per riga. * indica qualsiasi sequenza di caratteri, ? un carattere; maiuscole e minuscole non contano. Il nome di una cartella copre tutto il suo contenuto. ! davanti a un nome crea un'eccezione, ad es. !.env.example."
+    "sensitiveFilesPatternsInfo": "Un nome per riga. * indica qualsiasi sequenza di caratteri, ? un carattere; maiuscole e minuscole non contano. Il nome di una cartella copre tutto il suo contenuto. ! davanti a un nome crea un'eccezione, ad es. !.env.example.",
+    "byRules": "Secondo le regole",
+    "byRulesHint": "Attivo; ogni chiamata segue l'accesso alla rete e le regole dello strumento"
   },
   "userDataSetup": {
     "title": "Configura la cartella dati",

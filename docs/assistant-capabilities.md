@@ -88,7 +88,7 @@ something new.
   one header (e.g. `Authorization: Bearer …`). The assistant sees the
   variable's name, never its value, and the value is sent only to that
   address, over HTTPS (plain HTTP only on this computer or the local network).
-  The value is hidden in what comes back, but a service could echo it in
+  A value shorter than 4 characters is never sent. The value is hidden in what comes back, but a service could echo it in
   another form, so grant credentials only to services you trust.
 - Today's date with the day of the week, your time zone and the name of your
   system (for example `Linux (Fedora Linux 44)` or `Windows 11`). Every

@@ -271,7 +271,10 @@
       "rulesProfileHint": "Saved by \"Always allow\" in a chat. Remove a rule to be asked again.",
       "unencrypted": "Unencrypted",
       "unencryptedCredential": "Credential sent unencrypted",
-      "variable": "Secret variable"
+      "variable": "Secret variable",
+      "warnNoRule": "{destination} is on, but no rule allows a call there yet.",
+      "warnAccessOff": "The access to {origin} is off: its rule or credential has no effect.",
+      "warnPlainCredential": "{origin} is plain HTTP to the internet: the credential is never sent there."
     }
   },
   "commandRun": {
@@ -1960,7 +1963,9 @@
     "sensitiveFilesAllow": "Allow like other files",
     "sensitiveFilesDeny": "Never open",
     "sensitiveFilesPatterns": "Names",
-    "sensitiveFilesPatternsInfo": "One name per line. * stands for any characters, ? for one; case does not matter. A folder's name covers everything inside it. ! before a name makes an exception, e.g. !.env.example."
+    "sensitiveFilesPatternsInfo": "One name per line. * stands for any characters, ? for one; case does not matter. A folder's name covers everything inside it. ! before a name makes an exception, e.g. !.env.example.",
+    "byRules": "By rules",
+    "byRulesHint": "On; each call follows the network access and rules of the tool"
   },
   "userDataSetup": {
     "title": "Set up your data folder",

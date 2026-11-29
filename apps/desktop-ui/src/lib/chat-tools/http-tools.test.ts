@@ -273,3 +273,50 @@ describe('http-tools', () => {
     ).toBe('loopback')
   })
 })
+
+describe('http-tools approvals', () => {
+  it('forgets the chat approval it was given, not the relearned key', async () => {
+    const { tools, deps, policy } = setup()
+    const set = (await tools)!
+    const input = { method: 'GET', url: 'https://nas.example.com/' }
+    const key = set.approvalKey('http_request', input)
+    policy.answer(key, 'allow-session')
+    expect(policy.isAllowedForSession(key)).toBe(true)
+    deps.prepare.mockRejectedValueOnce(
+      new Error('addressClassChanged: the host resolves to private, not public')
+    )
+    const tool = set.tools.http_request as unknown as {
+      execute: (input: unknown, options: unknown) => Promise<unknown>
+    }
+    await expect(
+      tool.execute(input, { toolCallId: 'z', messages: [] })
+    ).rejects.toBeDefined()
+    expect(policy.isAllowedForSession(key)).toBe(false)
+  })
+})
+
+describe('http-tools before an answer', () => {
+  it('prepares a call for its card without sending it', async () => {
+    const { tools, deps } = setup()
+    const set = (await tools)!
+    const preview = await set.definitions.get('http_request')!.preview!(
+      { method: 'POST', url: 'https://api.example.com/items' },
+      new AbortController().signal,
+      'p1'
+    )
+    expect(preview).toMatchObject({ kind: 'http-request' })
+    expect(deps.prepare).toHaveBeenCalledTimes(1)
+    // a denied call never runs: nothing is sent until execute
+    expect(deps.run).not.toHaveBeenCalled()
+  })
+
+  it('switches only on and off in the profile; the rules decide', async () => {
+    const set = (await setup().tools)!
+    const info = set.approvalInfo('http_request', {
+      method: 'GET',
+      url: 'https://api.example.com/',
+    })
+    // "always" writes a rule, never the tool's own policy
+    expect(info.alwaysAllow?.map((target) => target.kind)).toEqual(['httpRule'])
+  })
+})

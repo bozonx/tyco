@@ -271,7 +271,10 @@
       "rulesProfileHint": "透過聊天中的「一律允許」儲存。移除規則即可重新詢問。",
       "unencrypted": "未加密",
       "unencryptedCredential": "未加密的憑證",
-      "variable": "機密變數"
+      "variable": "機密變數",
+      "warnNoRule": "{destination}已開啟，但還沒有允許呼叫那裡的規則。",
+      "warnAccessOff": "對 {origin} 的存取已關閉：其規則或憑證不起作用。",
+      "warnPlainCredential": "{origin} 是到網際網路的未加密 HTTP：憑證永遠不會傳送到那裡。"
     }
   },
   "commandRun": {
@@ -1956,7 +1959,9 @@
     "sensitiveFilesAllow": "像其他檔案一樣允許",
     "sensitiveFilesDeny": "永不開啟",
     "sensitiveFilesPatterns": "名稱",
-    "sensitiveFilesPatternsInfo": "每行一個名稱。* 代表任意字元，? 代表一個字元；不分大小寫。資料夾名稱涵蓋其中所有內容。名稱前加 ! 表示例外，例如 !.env.example。"
+    "sensitiveFilesPatternsInfo": "每行一個名稱。* 代表任意字元，? 代表一個字元；不分大小寫。資料夾名稱涵蓋其中所有內容。名稱前加 ! 表示例外，例如 !.env.example。",
+    "byRules": "依規則",
+    "byRulesHint": "開啟；每次呼叫遵循該工具的網路存取和規則"
   },
   "userDataSetup": {
     "title": "設定資料夾",

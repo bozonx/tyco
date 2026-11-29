@@ -271,7 +271,10 @@
       "rulesProfileHint": "通过聊天中的“始终允许”保存。移除规则即可重新询问。",
       "unencrypted": "未加密",
       "unencryptedCredential": "未加密的凭据",
-      "variable": "机密变量"
+      "variable": "机密变量",
+      "warnNoRule": "{destination}已开启，但还没有允许调用那里的规则。",
+      "warnAccessOff": "对 {origin} 的访问已关闭：其规则或凭据不起作用。",
+      "warnPlainCredential": "{origin} 是到互联网的未加密 HTTP：凭据永远不会发送到那里。"
     }
   },
   "commandRun": {
@@ -1956,7 +1959,9 @@
     "sensitiveFilesAllow": "像其他文件一样允许",
     "sensitiveFilesDeny": "从不打开",
     "sensitiveFilesPatterns": "名称",
-    "sensitiveFilesPatternsInfo": "每行一个名称。* 代表任意字符，? 代表一个字符；不区分大小写。文件夹名称涵盖其中的所有内容。名称前加 ! 表示例外，例如 !.env.example。"
+    "sensitiveFilesPatternsInfo": "每行一个名称。* 代表任意字符，? 代表一个字符；不区分大小写。文件夹名称涵盖其中的所有内容。名称前加 ! 表示例外，例如 !.env.example。",
+    "byRules": "按规则",
+    "byRulesHint": "开启；每次调用遵循该工具的网络访问和规则"
   },
   "userDataSetup": {
     "title": "设置数据文件夹",

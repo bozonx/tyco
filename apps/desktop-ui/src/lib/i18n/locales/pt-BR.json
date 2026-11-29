@@ -271,7 +271,10 @@
       "rulesProfileHint": "Salvas por \"Sempre permitir\" em um chat. Remova uma regra para ser perguntado de novo.",
       "unencrypted": "Sem criptografia",
       "unencryptedCredential": "Credencial sem criptografia",
-      "variable": "Variável secreta"
+      "variable": "Variável secreta",
+      "warnNoRule": "{destination} está ativado, mas nenhuma regra permite ainda uma chamada lá.",
+      "warnAccessOff": "O acesso a {origin} está desativado: sua regra ou credencial não tem efeito.",
+      "warnPlainCredential": "{origin} é HTTP sem criptografia para a internet: a credencial nunca é enviada para lá."
     }
   },
   "commandRun": {
@@ -1960,7 +1963,9 @@
     "sensitiveFilesAllow": "Permitir como os outros arquivos",
     "sensitiveFilesDeny": "Nunca abrir",
     "sensitiveFilesPatterns": "Nomes",
-    "sensitiveFilesPatternsInfo": "Um nome por linha. * representa quaisquer caracteres, ? um só; maiúsculas e minúsculas não importam. O nome de uma pasta abrange tudo dentro dela. ! antes de um nome cria uma exceção, por exemplo !.env.example."
+    "sensitiveFilesPatternsInfo": "Um nome por linha. * representa quaisquer caracteres, ? um só; maiúsculas e minúsculas não importam. O nome de uma pasta abrange tudo dentro dela. ! antes de um nome cria uma exceção, por exemplo !.env.example.",
+    "byRules": "Por regras",
+    "byRulesHint": "Ativado; cada chamada segue o acesso à rede e as regras da ferramenta"
   },
   "userDataSetup": {
     "title": "Configurar pasta de dados",

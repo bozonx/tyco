@@ -271,7 +271,10 @@
       "rulesProfileHint": "Gespeichert mit „Immer erlauben“ im Chat. Entferne eine Regel, um wieder gefragt zu werden.",
       "unencrypted": "Unverschlüsselt",
       "unencryptedCredential": "Zugangsdaten unverschlüsselt",
-      "variable": "Geheime Variable"
+      "variable": "Geheime Variable",
+      "warnNoRule": "{destination} ist an, aber noch keine Regel erlaubt dort einen Aufruf.",
+      "warnAccessOff": "Der Zugriff auf {origin} ist aus: Regel oder Zugangsdaten wirken nicht.",
+      "warnPlainCredential": "{origin} ist unverschlüsseltes HTTP ins Internet: Die Zugangsdaten werden dorthin nie gesendet."
     }
   },
   "commandRun": {
@@ -1960,7 +1963,9 @@
     "sensitiveFilesAllow": "Wie andere Dateien erlauben",
     "sensitiveFilesDeny": "Nie öffnen",
     "sensitiveFilesPatterns": "Namen",
-    "sensitiveFilesPatternsInfo": "Ein Name pro Zeile. * steht für beliebige Zeichen, ? für eines; Groß- und Kleinschreibung spielt keine Rolle. Der Name eines Ordners umfasst alles darin. ! vor einem Namen macht eine Ausnahme, z. B. !.env.example."
+    "sensitiveFilesPatternsInfo": "Ein Name pro Zeile. * steht für beliebige Zeichen, ? für eines; Groß- und Kleinschreibung spielt keine Rolle. Der Name eines Ordners umfasst alles darin. ! vor einem Namen macht eine Ausnahme, z. B. !.env.example.",
+    "byRules": "Nach Regeln",
+    "byRulesHint": "An; jeder Aufruf folgt dem Netzwerkzugriff und den Regeln des Werkzeugs"
   },
   "userDataSetup": {
     "title": "Datenordner einrichten",

@@ -271,7 +271,10 @@
       "rulesProfileHint": "Spremaju se opcijom „Uvijek dopusti” u razgovoru. Uklonite pravilo da biste ponovno bili pitani.",
       "unencrypted": "Nešifrirano",
       "unencryptedCredential": "Vjerodajnica nešifrirana",
-      "variable": "Tajna varijabla"
+      "variable": "Tajna varijabla",
+      "warnNoRule": "{destination}: pristup je uključen, ali nijedno pravilo još ne dopušta poziv tamo.",
+      "warnAccessOff": "Pristup {origin} je isključen: njegovo pravilo ili vjerodajnica nemaju učinka.",
+      "warnPlainCredential": "{origin} je nešifrirani HTTP prema internetu: vjerodajnica se tamo nikad ne šalje."
     }
   },
   "commandRun": {
@@ -1960,7 +1963,9 @@
     "sensitiveFilesAllow": "Dopusti kao ostale datoteke",
     "sensitiveFilesDeny": "Nikad ne otvaraj",
     "sensitiveFilesPatterns": "Nazivi",
-    "sensitiveFilesPatternsInfo": "Jedan naziv po retku. * zamjenjuje bilo koje znakove, ? jedan znak; velika i mala slova nisu bitna. Naziv mape obuhvaća sve u njoj. ! ispred naziva stvara iznimku, npr. !.env.example."
+    "sensitiveFilesPatternsInfo": "Jedan naziv po retku. * zamjenjuje bilo koje znakove, ? jedan znak; velika i mala slova nisu bitna. Naziv mape obuhvaća sve u njoj. ! ispred naziva stvara iznimku, npr. !.env.example.",
+    "byRules": "Prema pravilima",
+    "byRulesHint": "Uključeno; svaki poziv slijedi mrežni pristup i pravila alata"
   },
   "userDataSetup": {
     "title": "Postavljanje mape podataka",

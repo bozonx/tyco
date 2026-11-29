@@ -152,7 +152,8 @@ as the model gives it, the response as it comes; never offered in "Ask AI".
   live in `tools.httpLocal.{profiles,commands}.<id>` of the device; the rest
   in `AiProfile.http` or `operationConfig.http` of the command
   (`validate_settings` enforces the split).
-- Profile approvals: the tool's policy is `allow` and `accessFor` decides
+- Profile approvals: the tool's policy only switches it (`isPolicyByCall`;
+  the settings show "By rules", default `ask`) and `accessFor` decides
   (`off` → `deny`, `askEach` → asks every call with "allow once" only via
   `asksEveryCall`, `regular` → `allow` under a matching rule, else `ask`). The
   key is `http_request:read|write:<method>:<origin>:<credential|none>[:class]`;
@@ -171,12 +172,15 @@ as the model gives it, the response as it comes; never offered in "Ask AI".
 - Enforcement: `prepare_ai_http_request` validates, resolves, classifies and
   checks the policy of the `ToolCallContext` without reading a secret or
   connecting, and keeps the immutable request behind a single-use handle
-  bound to the context (15 minutes); the approval card shows it.
+  bound to the context (15 minutes); the approval card shows it. A rule given
+  for loopback or private stays on the device even for a dotted host name
+  (`is_device_local_rule`).
   `run_ai_http_request` takes the handle, checks the policy and grant again,
   then reads the secret (`var.<id>`, which may unlock the vault; preparing
   only reads the stored ids) and sends it in the granted header. The value is
   redacted from headers, body and errors before truncation, at the size
-  boundary too. A grant never binds the variable for the proxy
+  boundary too; a value shorter than 4 characters is refused, since it could
+  not be hidden. A run is stopped through its abort handle. A grant never binds the variable for the proxy
   (`NetworkPolicy::bind_variable_secrets`).
 
 **Two levels.** Globally (`tools.sources` and `tools.tools` in the user

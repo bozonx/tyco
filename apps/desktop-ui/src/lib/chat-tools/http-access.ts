@@ -240,6 +240,15 @@ export const isDeviceLocalOrigin = (origin: string) => {
   }
 }
 
+/**
+ * Whether a rule belongs to the device: its origin is local, or it was given
+ * for this computer or the local network. Rust has `is_device_local_rule`
+ */
+export const isDeviceLocalRule = (rule: HttpRule) =>
+  isDeviceLocalOrigin(rule.origin) ||
+  rule.addressClass === 'loopback' ||
+  rule.addressClass === 'private'
+
 /** The normalized origin of a value, or undefined when it is not one */
 export function normalizedOrigin(value: string): string | undefined {
   try {
@@ -303,7 +312,7 @@ export function splitHttpSettings(settings: HttpSettings): {
   return {
     shared: {
       access,
-      rules: settings.rules.filter((rule) => !isLocal(rule.origin)),
+      rules: settings.rules.filter((rule) => !isDeviceLocalRule(rule)),
       credentials: settings.credentials.filter(
         (grant) => !isLocal(grant.origin)
       ),
@@ -313,7 +322,7 @@ export function splitHttpSettings(settings: HttpSettings): {
         ...(localNetwork ? { localNetwork } : {}),
         ...(loopback ? { loopback } : {}),
       },
-      rules: settings.rules.filter((rule) => isLocal(rule.origin)),
+      rules: settings.rules.filter((rule) => isDeviceLocalRule(rule)),
       credentials: settings.credentials.filter((grant) =>
         isLocal(grant.origin)
       ),
