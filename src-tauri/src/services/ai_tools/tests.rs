@@ -1800,3 +1800,72 @@ fn a_search_leaves_out_what_files_with_secrets_hold() {
     };
     assert_eq!(matches.len(), 1);
 }
+
+#[test]
+fn profile_command_file_access_matches_the_shared_cases() {
+    use serde_json::{json, Value};
+
+    let fixtures: Value = serde_json::from_str(include_str!(
+        "../../../../packages/shared/fixtures/profile-command-access.json"
+    ))
+    .unwrap();
+    let dir = TestDir::new("profile-command-files");
+    for entry in fixtures["files"].as_array().unwrap() {
+        let mode = |key: &str| serde_json::from_value(entry[key].clone()).unwrap();
+        let mut project = root("projects/work", &dir, mode("read"), mode("write"));
+        project.delete = mode("delete");
+        let files = ConversationFiles::from_roots(vec![project]).for_profile_command();
+        let access: Vec<_> = files
+            .roots()
+            .iter()
+            .flat_map(|root| [&root.read, &root.write, &root.delete])
+            .collect();
+        assert_eq!(json!(access), entry["expected"]);
+    }
+
+    let files = || ConversationFiles::from_roots(vec![root("workspace", &dir, Allow, Allow)]);
+    for (index, entry) in fixtures["profileFiles"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .enumerate()
+    {
+        let path = format!("file-{index}.txt");
+        if entry["createOnly"] != true {
+            fs::write(dir.join(&path), "original").unwrap();
+        }
+        let path = format!("workspace/{path}");
+        let request = match entry["operation"].as_str().unwrap() {
+            "readFile" => json!({"operation": "readFile", "path": path}),
+            "writeFile" => json!({"operation": "writeFile", "path": path, "content": "new",
+                "createOnly": entry["createOnly"]}),
+            "editFile" => json!({"operation": "editFile", "path": path,
+                "edits": [{"oldText": "original", "newText": "new"}]}),
+            "deletePath" => json!({"operation": "deletePath", "path": path}),
+            "movePath" => json!({"operation": "movePath", "from": path, "to": "workspace/new.txt"}),
+            _ => unreachable!(),
+        };
+        assert_eq!(
+            run(&files().for_profile_command(), request).is_ok(),
+            entry["expected"] == true,
+            "{entry}"
+        );
+    }
+    fs::write(dir.join(".env"), "secret").unwrap();
+    for entry in fixtures["sensitiveFiles"].as_array().unwrap() {
+        let files = files()
+            .with_config(std::sync::Arc::new(json!({
+                "tools": { "sensitiveFiles": { "access": entry["access"] } }
+            })))
+            .for_profile_command();
+        assert_eq!(
+            run(
+                &files,
+                json!({"operation": "readFile", "path": "workspace/.env"})
+            )
+            .is_ok(),
+            entry["expected"] == true,
+            "{entry}"
+        );
+    }
+}

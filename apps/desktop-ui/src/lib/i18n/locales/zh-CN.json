@@ -1550,6 +1550,9 @@
   "operations": {
     "aiTask": "AI 命令",
     "aiTaskDescription": "按你的指令一步处理文本，并可运行其他命令",
+    "profileTask": "配置档案 AI 命令",
+    "profileTaskDescription": "使用所选配置档案的权限运行 AI 任务",
+    "profileTaskUnavailable": "命令的配置档案不可用。请确认该档案存在且其工作区已连接。",
     "askInCurrentChat": "发送到当前聊天",
     "askInCurrentChatDescription": "打开当前聊天并附上文本",
     "askInNewChat": "发送到新聊天",

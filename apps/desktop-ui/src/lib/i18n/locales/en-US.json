@@ -1550,6 +1550,9 @@
   "operations": {
     "aiTask": "AI command",
     "aiTaskDescription": "Processes text by your instruction in one step and may run other commands",
+    "profileTask": "Profile AI command",
+    "profileTaskDescription": "Runs an AI task with the selected profile’s permissions",
+    "profileTaskUnavailable": "The command’s profile is unavailable. Check that the profile exists and its workspace is connected.",
     "askInCurrentChat": "To current chat",
     "askInCurrentChatDescription": "Opens the current chat with the text attached",
     "askInNewChat": "To new chat",

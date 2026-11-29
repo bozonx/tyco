@@ -5,7 +5,7 @@
 //! since the user may change them by hand meanwhile. See
 //! `dev_docs/chat-files.md`.
 
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, WebviewWindow};
 
 use super::run_blocking;
 use crate::{
@@ -14,7 +14,7 @@ use crate::{
         AiAttachedFile, AiFileChangePreview, AiFileRoot, AiFileToolOutput, AiFileToolRequest,
         Attachments, ConversationFiles,
     },
-    services::ai_tools::permissions::ToolCallContext,
+    services::ai_tools::permissions::{profile_command_config, ToolCallContext},
     services::{ai_workspace, chat_images::ChatImages, storage, storage::ChatScope},
     state::AppState,
 };
@@ -22,15 +22,33 @@ use crate::{
 /// Runs `operation` on what the file tools of the conversation reach.
 fn with_conversation_files<T>(
     app: &AppHandle,
+    window: &WebviewWindow,
     context: ToolCallContext,
     attached: Vec<AiAttachedFile>,
     operation: impl FnOnce(&ConversationFiles<'_>) -> Result<T, AppError>,
 ) -> Result<T, AppError> {
+    if window.label() == crate::services::runtime::QUIET_WINDOW_LABEL
+        && !matches!(context, ToolCallContext::ProfileCommand { .. })
+    {
+        return Err(AppError::invalid_input(
+            "The background executor may only access files through a profile command",
+        ));
+    }
     let profile_id = context.profile_id().map(str::to_owned);
     let config = app.state::<AppState>().user_config();
     // an AI command has no conversation, and so no attachments nor folders
-    let attached = match context {
-        ToolCallContext::AiCommand { .. } => Vec::new(),
+    let is_profile_command = if let ToolCallContext::ProfileCommand {
+        profile_id,
+        command_id,
+    } = &context
+    {
+        profile_command_config(&config, command_id, profile_id)?;
+        true
+    } else {
+        false
+    };
+    let attached = match &context {
+        ToolCallContext::AiCommand { .. } | ToolCallContext::ProfileCommand { .. } => Vec::new(),
         _ => attached,
     };
     let scope = ChatScope::from_profile_id(profile_id.clone());
@@ -60,8 +78,14 @@ fn with_conversation_files<T>(
                 app,
                 workspace_id,
                 |dir, paths| {
-                    ConversationFiles::load(dir, paths, profile_id, attachments)
-                        .map(|files| files.with_config(config))
+                    ConversationFiles::load(dir, paths, profile_id, attachments).map(|files| {
+                        let files = files.with_config(config);
+                        if is_profile_command {
+                            files.for_profile_command()
+                        } else {
+                            files
+                        }
+                    })
                 },
                 |files| operation(&files),
             )
@@ -73,11 +97,12 @@ fn with_conversation_files<T>(
 #[tauri::command]
 pub async fn list_ai_file_roots(
     app: AppHandle,
+    window: WebviewWindow,
     context: ToolCallContext,
     attachments: Vec<AiAttachedFile>,
 ) -> Result<Vec<AiFileRoot>, AppError> {
     run_blocking(move || {
-        with_conversation_files(&app, context, attachments, |files| {
+        with_conversation_files(&app, &window, context, attachments, |files| {
             Ok(files.roots().to_vec())
         })
     })
@@ -87,13 +112,14 @@ pub async fn list_ai_file_roots(
 #[tauri::command]
 pub async fn run_ai_file_tool(
     app: AppHandle,
+    window: WebviewWindow,
     context: ToolCallContext,
     attachments: Vec<AiAttachedFile>,
     request: AiFileToolRequest,
     preview: Option<AiFileChangePreview>,
 ) -> Result<AiFileToolOutput, AppError> {
     run_blocking(move || {
-        with_conversation_files(&app, context, attachments, |files| {
+        with_conversation_files(&app, &window, context, attachments, |files| {
             files.run_reviewed(request, preview)
         })
     })
@@ -104,12 +130,15 @@ pub async fn run_ai_file_tool(
 #[tauri::command]
 pub async fn preview_ai_file_change(
     app: AppHandle,
+    window: WebviewWindow,
     context: ToolCallContext,
     attachments: Vec<AiAttachedFile>,
     request: AiFileToolRequest,
 ) -> Result<AiFileChangePreview, AppError> {
     run_blocking(move || {
-        with_conversation_files(&app, context, attachments, |files| files.preview(request))
+        with_conversation_files(&app, &window, context, attachments, |files| {
+            files.preview(request)
+        })
     })
     .await?
 }
@@ -118,12 +147,13 @@ pub async fn preview_ai_file_change(
 #[tauri::command]
 pub async fn read_ai_file_bytes(
     app: AppHandle,
+    window: WebviewWindow,
     context: ToolCallContext,
     attachments: Vec<AiAttachedFile>,
     path: String,
 ) -> Result<tauri::ipc::Response, AppError> {
     run_blocking(move || {
-        with_conversation_files(&app, context, attachments, |files| {
+        with_conversation_files(&app, &window, context, attachments, |files| {
             files.read_bytes(&path).map(tauri::ipc::Response::new)
         })
     })

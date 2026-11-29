@@ -419,6 +419,7 @@ pub struct ConversationFiles<'a> {
     config: Arc<Value>,
     /// The files that may hold secrets, by the user config.
     sensitive: SensitiveFiles,
+    is_profile_command: bool,
 }
 
 impl<'a> ConversationFiles<'a> {
@@ -437,6 +438,7 @@ impl<'a> ConversationFiles<'a> {
             profile: None,
             config: Arc::new(Value::Null),
             sensitive: SensitiveFiles::default(),
+            is_profile_command: false,
         }
     }
 
@@ -444,6 +446,32 @@ impl<'a> ConversationFiles<'a> {
     pub fn with_config(mut self, config: Arc<Value>) -> Self {
         self.sensitive = SensitiveFiles::from_config(&config);
         self.config = config;
+        self
+    }
+
+    pub fn for_profile_command(mut self) -> Self {
+        self.is_profile_command = true;
+        if self.config.pointer("/tools/sources/core:files/isEnabled") == Some(&Value::Bool(false)) {
+            self.roots.clear();
+        }
+        if self.sensitive.access == super::sensitive_files::SensitiveFileAccess::Ask {
+            self.sensitive.access = super::sensitive_files::SensitiveFileAccess::Deny;
+        }
+        self.roots.retain_mut(|root| {
+            if root.read != ProjectAccessMode::Allow || root.unavailable.is_some() {
+                return false;
+            }
+            if root.write != ProjectAccessMode::Allow {
+                root.write = ProjectAccessMode::Deny;
+            }
+            if root.write != ProjectAccessMode::Allow
+                || root.delete != ProjectAccessMode::Allow
+                || root.path == PROFILE_FILES_ROOT
+            {
+                root.delete = ProjectAccessMode::Deny;
+            }
+            true
+        });
         self
     }
 
@@ -599,6 +627,24 @@ impl ConversationFiles<'_> {
     /// rest. Reading the conversation's attachments is the always-on
     /// `attachments` source, which that switch does not take away.
     pub(super) fn ensure_tool_allowed(&self, request: &AiFileToolRequest) -> Result<(), AppError> {
+        if self.is_profile_command {
+            let changes_profile_files = match request {
+                AiFileToolRequest::WriteFile {
+                    path, create_only, ..
+                } => !create_only && self.is_profile_files_path(path),
+                AiFileToolRequest::EditFile { path, .. } => self.is_profile_files_path(path),
+                AiFileToolRequest::MovePath { from, to } => {
+                    self.is_profile_files_path(from) || self.is_profile_files_path(to)
+                }
+                AiFileToolRequest::DeletePath { path } => self.is_profile_files_path(path),
+                _ => false,
+            };
+            if changes_profile_files {
+                return Err(AppError::invalid_input(
+                    "A profile command may only create new files in the profile files",
+                ));
+            }
+        }
         if request.reads_attachments() {
             return Ok(());
         }

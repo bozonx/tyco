@@ -1,8 +1,10 @@
 import {
+  ACTION_TEXT_PLACEHOLDER,
   substituteVariables,
   type CommandConfig,
   type CommandRunSource,
   type VariableValues,
+  type ProfileCommandOperationConfig,
 } from '@tyco/shared'
 
 import { commandLabel } from '../commands/command-runtime'
@@ -10,10 +12,20 @@ import {
   TEXT_INPUT_SCHEMA,
   type JsonSchema,
   type OperationDefinition,
+  type HostOperationCall,
   type OperationResult,
 } from '../operations/operation-types'
 import type { ToolCatalogSettings } from '@tyco/shared'
 
+import {
+  PROFILE_COMMAND_OPERATION_ID,
+  profileCommandOperationConfigOf,
+} from '../profile-commands/profile-command-config'
+import {
+  AI_COMMAND_MAX_DEPTH,
+  COMMANDS_SOURCE,
+  toolStateIn,
+} from '../chat-tools/tool-catalog'
 import type { ChatToolProvider } from '../chat-tools/chat-tool-registry'
 import {
   AI_COMMAND_OPERATION_ID,
@@ -25,6 +37,7 @@ import {
   QuietRunToolError,
   type AiCommandAgentTool,
   type AiCommandRunnerDependencies,
+  type AiCommandRunOptions,
 } from './ai-command-runner'
 
 export interface AiCommandOperationDependencies extends AiCommandRunnerDependencies {
@@ -36,7 +49,8 @@ export interface AiCommandOperationDependencies extends AiCommandRunnerDependenc
    */
   commandInputSchema: (
     command: CommandConfig,
-    source: CommandRunSource
+    source: CommandRunSource,
+    isQuiet?: boolean
   ) => JsonSchema | undefined
   /** Runs a command for the agent on its input and reports nothing */
   runCommand: (
@@ -62,6 +76,23 @@ export interface AiCommandOperationDependencies extends AiCommandRunnerDependenc
   toolCatalog?: () => ToolCatalogSettings | undefined
 }
 
+export interface ProfileCommandOperationDependencies {
+  getUnavailableReasonKey: (
+    config: ProfileCommandOperationConfig
+  ) => string | undefined
+  prepare: (
+    config: ProfileCommandOperationConfig,
+    call: HostOperationCall
+  ) => Promise<
+    | {
+        profile: NonNullable<AiCommandRunOptions['profile']>
+        providers: readonly ChatToolProvider[]
+        getCurrentScope: NonNullable<AiCommandRunOptions['getCurrentScope']>
+      }
+    | undefined
+  >
+}
+
 /** A toast shows the start of a long answer of a command without output */
 const NOTICE_MAX_CHARS = 280
 
@@ -74,12 +105,7 @@ const notice = (content: string): string => {
 
 const cancelled: OperationResult = { ok: false, cancelled: true }
 
-/**
- * How many AI commands may run one inside another: the innermost one runs no
- * commands, so a chain of agents cannot multiply the calls of the LLM without
- * end
- */
-export const AI_COMMAND_MAX_DEPTH = 3
+export { AI_COMMAND_MAX_DEPTH } from '../chat-tools/tool-catalog'
 
 /**
  * The tool of AI commands: an LLM agent that follows the prompt of the command
@@ -89,7 +115,8 @@ export const AI_COMMAND_MAX_DEPTH = 3
  * to do with the answer
  */
 export function createAiCommandOperation(
-  deps: AiCommandOperationDependencies
+  deps: AiCommandOperationDependencies,
+  profileDeps?: ProfileCommandOperationDependencies
 ): OperationDefinition {
   const run = createAiCommandRunner(deps)
 
@@ -106,7 +133,11 @@ export function createAiCommandOperation(
       if (chain.includes(id)) return []
       const command = commands.find((item) => item.id === id)
       if (!command?.isEnabled) return []
-      const inputSchema = deps.commandInputSchema(command, source)
+      const inputSchema = deps.commandInputSchema(
+        command,
+        source,
+        profileDeps ? isQuiet : undefined
+      )
       if (!inputSchema) return []
       const label = commandLabel(command)
       const about = command.description.trim()
@@ -147,19 +178,35 @@ export function createAiCommandOperation(
   }
 
   return {
-    id: AI_COMMAND_OPERATION_ID,
+    id: profileDeps ? PROFILE_COMMAND_OPERATION_ID : AI_COMMAND_OPERATION_ID,
     voiceSelectionRole: 'attach',
-    labelKey: 'operations.aiTask',
-    descriptionKey: 'operations.aiTaskDescription',
+    labelKey: profileDeps ? 'operations.profileTask' : 'operations.aiTask',
+    descriptionKey: profileDeps
+      ? 'operations.profileTaskDescription'
+      : 'operations.aiTaskDescription',
     icon: 'mdi:robot-outline',
     description:
       'Follows the instructions of the command with an LLM agent that may run the commands it is allowed to',
     defaultOutputAction: 'insertIntoWindow',
     inputSchema: { ...TEXT_INPUT_SCHEMA, required: [] },
-    getUnavailableReasonKey: deps.getUnavailableReasonKey,
+    getUnavailableReasonKey: (config) =>
+      profileDeps
+        ? config &&
+          profileDeps.getUnavailableReasonKey(
+            profileCommandOperationConfigOf(config)
+          )
+        : deps.getUnavailableReasonKey(),
     run: async (call) => {
       const text = typeof call.input.text === 'string' ? call.input.text : ''
-      const saved = aiCommandOperationConfigOf(call.config)
+      const profileConfig = profileDeps
+        ? profileCommandOperationConfigOf(call.config)
+        : undefined
+      const reason =
+        profileConfig && profileDeps?.getUnavailableReasonKey(profileConfig)
+      if (reason) return { ok: false, messageKey: reason }
+      const saved = profileConfig
+        ? { prompt: profileConfig.prompt, tools: profileConfig.extraTools }
+        : aiCommandOperationConfigOf(call.config)
       if (!saved.prompt.trim())
         return { ok: false, messageKey: 'commands.errorNoPrompt' }
       const prompt = substituteVariables(
@@ -186,14 +233,41 @@ export function createAiCommandOperation(
           messageKey: 'toast.variablesNotSet',
           message: prompt.missing.join(', '),
         }
-      const config = { ...saved, prompt: prompt.value }
+      const config = {
+        ...saved,
+        prompt: profileConfig
+          ? prompt.value.replace(/{{TEXT}}|{{SELECTION}}/g, (placeholder) =>
+              placeholder === ACTION_TEXT_PLACEHOLDER
+                ? text
+                : (call.context?.selectionText ?? '')
+            )
+          : prompt.value,
+      }
       const chain = [
         ...(call.callerCommandIds ?? []),
         ...(call.command ? [call.command.id] : []),
       ]
       try {
+        const prepared =
+          profileConfig && (await profileDeps?.prepare(profileConfig, call))
+        if (profileConfig && !prepared)
+          return { ok: false, messageKey: 'operations.profileTaskUnavailable' }
+        if (call.signal.aborted) return cancelled
+        const commandIds = prepared
+          ? deps
+              .commands()
+              .filter(
+                (command) =>
+                  toolStateIn(prepared.profile.scope, {
+                    source: COMMANDS_SOURCE,
+                    name: command.id,
+                    risk: 'external',
+                  }) === 'allow'
+              )
+              .map((command) => command.id)
+          : whitelistedCommandIds(config.tools)
         const tools = agentTools(
-          whitelistedCommandIds(config.tools),
+          commandIds,
           chain,
           call.signal,
           call.source,
@@ -224,6 +298,7 @@ export function createAiCommandOperation(
               }
             },
           }),
+          ...prepared,
           ...(call.onProgress ? { onStep: call.onProgress } : {}),
         })
         if (call.signal.aborted) return cancelled

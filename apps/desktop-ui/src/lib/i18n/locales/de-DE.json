@@ -1550,6 +1550,9 @@
   "operations": {
     "aiTask": "KI-Befehl",
     "aiTaskDescription": "Verarbeitet Text nach Ihrer Anweisung in einem Schritt und kann andere Befehle ausführen",
+    "profileTask": "KI-Profilbefehl",
+    "profileTaskDescription": "Führt eine KI-Aufgabe mit den Berechtigungen des ausgewählten Profils aus",
+    "profileTaskUnavailable": "Das Profil des Befehls ist nicht verfügbar. Prüfe, ob es existiert und sein Arbeitsbereich verbunden ist.",
     "askInCurrentChat": "In aktuellen Chat",
     "askInCurrentChatDescription": "Öffnet den aktuellen Chat mit dem angehängten Text",
     "askInNewChat": "In neuen Chat",

@@ -1550,6 +1550,9 @@
   "operations": {
     "aiTask": "Comandă AI",
     "aiTaskDescription": "Procesează textul după instrucțiunea ta într-un singur pas și poate rula alte comenzi",
+    "profileTask": "Comandă IA a profilului",
+    "profileTaskDescription": "Execută o sarcină IA cu permisiunile profilului selectat",
+    "profileTaskUnavailable": "Profilul comenzii nu este disponibil. Verifică dacă există și dacă spațiul său de lucru este conectat.",
     "askInCurrentChat": "În chatul curent",
     "askInCurrentChatDescription": "Deschide chatul curent cu textul atașat",
     "askInNewChat": "Într-un chat nou",

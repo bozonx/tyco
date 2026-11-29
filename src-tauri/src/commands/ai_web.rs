@@ -1,6 +1,6 @@
 //! The web search and fetch tools of the chats and AI commands.
 
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Manager, State, WebviewWindow};
 
 use crate::{
     errors::AppError,
@@ -11,7 +11,25 @@ use crate::{
     state::AppState,
 };
 
-/// The profile of a profile chat, read for this call.
+/// The background executor only handles command tool contexts.
+pub(super) fn ensure_background_context(
+    window: &WebviewWindow,
+    context: &ToolCallContext,
+) -> Result<(), AppError> {
+    if window.label() == crate::services::runtime::QUIET_WINDOW_LABEL
+        && !matches!(
+            context,
+            ToolCallContext::AiCommand { .. } | ToolCallContext::ProfileCommand { .. }
+        )
+    {
+        return Err(AppError::invalid_input(
+            "A background tool call must belong to a command",
+        ));
+    }
+    Ok(())
+}
+
+/// The profile of a chat or a profile command, read for this call.
 pub(super) fn profile_of_context(
     app: &AppHandle,
     context: &ToolCallContext,
@@ -34,11 +52,13 @@ pub(super) fn profile_of_context(
 #[tauri::command]
 pub async fn run_ai_web_tool(
     app: AppHandle,
+    window: WebviewWindow,
     runs: State<'_, WebRuns>,
     context: ToolCallContext,
     request: AiWebToolRequest,
     run_id: Option<String>,
 ) -> Result<AiWebToolOutput, AppError> {
+    ensure_background_context(&window, &context)?;
     let config = app.state::<AppState>().user_config();
     let profile = profile_of_context(&app, &context)?;
     permissions::ensure_web_tool_allowed(&context, request.tool_name(), &config, profile.as_ref())?;

@@ -1,6 +1,16 @@
 {
   "mainWorkspaceId": "data-personal",
   "input": {
+    "commands": [
+      {
+        "operationId": "core.profileTask",
+        "operationConfig": { "profileId": "writer", "vaultId": "data-personal" }
+      },
+      {
+        "operationId": "plugin.operation",
+        "operationConfig": { "profileId": "writer", "vaultId": "data-personal" }
+      }
+    ],
     "actionPages": [
       {
         "slots": {
@@ -42,6 +52,16 @@
     }
   },
   "expected": {
+    "commands": [
+      {
+        "operationId": "core.profileTask",
+        "operationConfig": { "profileId": "writer" }
+      },
+      {
+        "operationId": "plugin.operation",
+        "operationConfig": { "profileId": "writer", "vaultId": "data-personal" }
+      }
+    ],
     "actionPages": [
       {
         "slots": {

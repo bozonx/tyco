@@ -2,6 +2,7 @@ import { isRecord } from '@tyco/shared/value-guards'
 import type {
   AiCommandOperationConfig,
   ToolCatalogSettings,
+  ProfileMemoryMode,
 } from '@tyco/shared'
 
 import {
@@ -56,6 +57,12 @@ export interface AiCommandRunnerDependencies {
 }
 
 export interface AiCommandRunOptions {
+  profile?: {
+    scope: Extract<ToolScope, { kind: 'profileCommand' }>
+    instructions: string
+    memoryMode: ProfileMemoryMode
+    modelId?: string
+  }
   isQuiet?: boolean
   signal: AbortSignal
   /** The AI command that runs, whose whitelist Rust checks its calls by */
@@ -183,22 +190,32 @@ export function createAiCommandRunner(deps: AiCommandRunnerDependencies) {
     const limited = (provider: ChatToolProvider): ChatToolProvider => ({
       ...provider,
       tools: async (context) =>
-        (await provider.tools(context)).map((tool) => {
-          labels.set(tool.name, tool.label ?? tool.name)
-          return {
-            ...tool,
-            execute: (input, executeOptions) =>
-              reserveCall()
-                ? tool.execute(input, executeOptions)
-                : Promise.resolve(CALL_LIMIT_NOTICE),
-          }
-        }),
+        (await provider.tools(context))
+          .filter(
+            (tool) =>
+              !options.isQuiet ||
+              !options.profile ||
+              !tool.capabilities?.some(
+                (capability) =>
+                  capability === 'editor' || capability === 'browser'
+              )
+          )
+          .map((tool) => {
+            labels.set(tool.name, tool.label ?? tool.name)
+            return {
+              ...tool,
+              execute: (input, executeOptions) =>
+                reserveCall()
+                  ? tool.execute(input, executeOptions)
+                  : Promise.resolve(CALL_LIMIT_NOTICE),
+            }
+          }),
     })
 
     // the whitelist grants every tool on it: an AI command never asks, in a
     // visible run as in a quiet one
     const policy = createChatToolPolicy({ canAsk: false })
-    const scope: ToolScope = {
+    const scope: ToolScope = options.profile?.scope ?? {
       kind: 'aiCommand',
       isQuiet: options.isQuiet,
       commandId: options.commandId ?? '',
@@ -210,13 +227,15 @@ export function createAiCommandRunner(deps: AiCommandRunnerDependencies) {
       ...(options.providers ?? []).map(limited),
     ]
     const toolSet =
-      config.tools.length && (definitions.length || options.providers?.length)
+      (options.profile || config.tools.length) &&
+      (definitions.length || options.providers?.length)
         ? await createChatToolRegistry({
             providers: () => providers,
             policy,
           }).resolve({
-            profileId: null,
-            modelId: '',
+            profileId: options.profile?.scope.profileId ?? null,
+            modelId: options.profile?.modelId ?? '',
+            memoryMode: options.profile?.memoryMode,
             scope,
             getCurrentScope: options.getCurrentScope,
             callContext: toolCallContextOf(scope),
@@ -225,14 +244,23 @@ export function createAiCommandRunner(deps: AiCommandRunnerDependencies) {
 
     const system = [
       (await deps.instructions()).trim(),
+      options.profile?.instructions,
+      options.profile && toolSet?.instructions,
       `Command instructions:\n\n${config.prompt.trim()}`,
-    ].join('\n\n')
+    ]
+      .filter(Boolean)
+      .join('\n\n')
 
     let reportedCalls = 0
     const state = await runChatToolLoop(
       {
         stream: (prompt, streamOptions) =>
-          deps.stream('aiTask', prompt, streamOptions),
+          deps.stream('aiTask', prompt, {
+            ...streamOptions,
+            ...(options.profile?.modelId
+              ? { modelId: options.profile.modelId }
+              : {}),
+          }),
         // nothing asks: a call the whitelist does not grant is denied
         requestApproval: () => Promise.resolve('deny'),
         policy,

@@ -48,7 +48,7 @@ import {
 } from './plugin-chat-tools'
 import type { SystemContext } from '../system-context/system-context'
 import { createSystemToolProvider } from './system-tools'
-import type { ToolScope } from './tool-catalog'
+import { toolCallContextOf, type ToolScope } from './tool-catalog'
 import { createWebToolProvider } from './web-tools'
 
 interface FileToolArgs {
@@ -90,7 +90,7 @@ export interface DesktopChatToolsInvoke {
   (
     command: 'add_ai_profile_memory_fact',
     args: {
-      profileId: string
+      context: ToolCallContext
       chatId?: string | null
       file: string
       fact: string
@@ -101,7 +101,7 @@ export interface DesktopChatToolsInvoke {
   (
     command: 'replace_ai_profile_memory',
     args: {
-      profileId: string
+      context: ToolCallContext
       chatId?: string | null
       file: string
       oldText: string
@@ -112,7 +112,7 @@ export interface DesktopChatToolsInvoke {
   (
     command: 'rewrite_ai_profile_memory',
     args: {
-      profileId: string
+      context: ToolCallContext
       chatId?: string | null
       file: string
       content: string
@@ -227,7 +227,7 @@ export function createDesktopHttpToolProvider(
     settingsOf: (context) => {
       const config = deps.getUserConfig()
       const scope = context.scope
-      if (scope.kind === 'profile')
+      if (scope.kind === 'profile' || scope.kind === 'profileCommand')
         return mergedHttpSettings(
           deps.getProfileHttp?.(scope.profileId),
           deviceHttpSettings(config?.tools, 'profiles', scope.profileId)
@@ -258,6 +258,7 @@ export function createDesktopHttpToolProvider(
 
 export interface DesktopChatToolsDependencies {
   profileId: string | null
+  profileCommandScope?: Extract<ToolScope, { kind: 'profileCommand' }>
   invoke: DesktopChatToolsInvoke
   canUseTools: () => boolean
   getMemoryMode?: () => ProfileMemoryMode | undefined
@@ -300,11 +301,15 @@ export interface DesktopChatToolsDependencies {
   getProfileHttp?: () => HttpSettings | undefined
 }
 
-/**
- * Wires desktop file tools, memory tools, and debug tools into a per-chat tool
- * session.
- */
-export function createDesktopChatTools(deps: DesktopChatToolsDependencies) {
+type DesktopChatToolProviderDependencies = Omit<
+  DesktopChatToolsDependencies,
+  'profileId' | 'canUseTools' | 'getMaxStepCount'
+>
+
+/** The desktop tool sources used by chats and profile commands. */
+export function createDesktopChatToolProviders(
+  deps: DesktopChatToolProviderDependencies
+) {
   const extractText = deps.extractDocumentText ?? readDocumentText
   const checkDebug = deps.isDebugEnabled ?? isDebugChatToolsEnabled
   const debugToolProvider = createDebugChatToolProvider()
@@ -339,6 +344,10 @@ export function createDesktopChatTools(deps: DesktopChatToolsDependencies) {
       sensitiveFileRules(deps.getToolCatalog?.()?.sensitiveFiles),
     warn: deps.warn,
   })
+  const memoryContext = (profileId: string): ToolCallContext =>
+    deps.profileCommandScope
+      ? toolCallContextOf(deps.profileCommandScope)
+      : { kind: 'profile', profileId }
   const memoryToolProvider = createMemoryToolProvider({
     readMemory: (id, file, chatId) =>
       deps.invoke('read_ai_profile_memory', { profileId: id, chatId, file }),
@@ -348,7 +357,7 @@ export function createDesktopChatTools(deps: DesktopChatToolsDependencies) {
       deps.invoke('search_ai_profile_memory', { profileId: id, query }),
     addFact: (id, file, fact, chatId, placement) =>
       deps.invoke('add_ai_profile_memory_fact', {
-        profileId: id,
+        context: memoryContext(id),
         chatId,
         file,
         fact,
@@ -357,7 +366,7 @@ export function createDesktopChatTools(deps: DesktopChatToolsDependencies) {
       }),
     replaceMemory: (id, file, oldText, newText, chatId, forget) =>
       deps.invoke('replace_ai_profile_memory', {
-        profileId: id,
+        context: memoryContext(id),
         chatId,
         file,
         oldText,
@@ -366,7 +375,7 @@ export function createDesktopChatTools(deps: DesktopChatToolsDependencies) {
       }),
     rewriteMemory: (id, file, content, chatId) =>
       deps.invoke('rewrite_ai_profile_memory', {
-        profileId: id,
+        context: memoryContext(id),
         chatId,
         file,
         content,
@@ -404,18 +413,23 @@ export function createDesktopChatTools(deps: DesktopChatToolsDependencies) {
     ? createPluginChatToolProvider(deps.pluginTools)
     : undefined
 
+  return () => [
+    replyBlocksToolProvider,
+    fileToolProvider,
+    memoryToolProvider,
+    webToolProvider,
+    ...(httpToolProvider ? [httpToolProvider] : []),
+    ...(systemToolProvider ? [systemToolProvider] : []),
+    ...(commandToolProvider ? [commandToolProvider] : []),
+    ...(pluginToolProvider ? [pluginToolProvider] : []),
+    ...(checkDebug() ? [debugToolProvider] : []),
+  ]
+}
+
+/** Connects the desktop tool sources to the approvals and state of one chat. */
+export function createDesktopChatTools(deps: DesktopChatToolsDependencies) {
   const session = createChatToolsSession({
-    providers: () => [
-      replyBlocksToolProvider,
-      fileToolProvider,
-      memoryToolProvider,
-      webToolProvider,
-      ...(httpToolProvider ? [httpToolProvider] : []),
-      ...(systemToolProvider ? [systemToolProvider] : []),
-      ...(commandToolProvider ? [commandToolProvider] : []),
-      ...(pluginToolProvider ? [pluginToolProvider] : []),
-      ...(checkDebug() ? [debugToolProvider] : []),
-    ],
+    providers: createDesktopChatToolProviders(deps),
     getMaxStepCount: deps.getMaxStepCount,
     alwaysAllow: deps.alwaysAllow,
     onPermissionsChange: deps.onPermissionsChange,

@@ -1550,6 +1550,9 @@
   "operations": {
     "aiTask": "Yapay zekâ komutu",
     "aiTaskDescription": "Metni talimatınıza göre tek adımda işler ve başka komutlar çalıştırabilir",
+    "profileTask": "Profil yapay zekâ komutu",
+    "profileTaskDescription": "Seçilen profilin izinleriyle bir yapay zekâ görevi çalıştırır",
+    "profileTaskUnavailable": "Komutun profili kullanılamıyor. Profilin var olduğunu ve çalışma alanının bağlı olduğunu kontrol edin.",
     "askInCurrentChat": "Geçerli sohbete",
     "askInCurrentChatDescription": "Geçerli sohbeti metin ekli olarak açar",
     "askInNewChat": "Yeni sohbete",

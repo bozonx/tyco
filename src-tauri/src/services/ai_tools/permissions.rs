@@ -36,13 +36,20 @@ pub enum ToolCallContext {
     Profile { profile_id: String },
     /// An AI command, by its whitelist.
     AiCommand { command_id: String },
+    /// A command running with the non-interactive permissions of a profile.
+    ProfileCommand {
+        profile_id: String,
+        command_id: String,
+    },
 }
 
 impl ToolCallContext {
     /// The profile of a profile chat.
     pub fn profile_id(&self) -> Option<&str> {
         match self {
-            Self::Profile { profile_id } => Some(profile_id),
+            Self::Profile { profile_id } | Self::ProfileCommand { profile_id, .. } => {
+                Some(profile_id)
+            }
             _ => None,
         }
     }
@@ -134,6 +141,75 @@ pub fn ai_command_tools(config: &Value, command_id: &str) -> Vec<ToolRef> {
         .collect()
 }
 
+/// Resolve the saved command for this context. The profile reference must
+/// match exactly, including the workspace.
+pub fn profile_command_config<'a>(
+    config: &'a Value,
+    command_id: &str,
+    profile_ref: &str,
+) -> Result<&'a Value, AppError> {
+    config["commands"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|command| {
+            command["id"].as_str() == Some(command_id)
+                && command["operationId"] == "core.profileTask"
+                && command["isEnabled"].as_bool() != Some(false)
+        })
+        .map(|command| &command["operationConfig"])
+        .filter(|saved| {
+            let (workspace, profile) = crate::services::ai_workspace::split_ref(profile_ref);
+            let saved_workspace = saved.get("vaultId").map_or(Some(""), Value::as_str);
+            !profile.is_empty()
+                && saved["profileId"].as_str().map(str::trim) == Some(profile)
+                && saved_workspace.map(str::trim) == Some(workspace)
+        })
+        .ok_or_else(|| refused("The profile command is unavailable for this profile"))
+}
+
+pub fn is_profile_command_tool_allowed(
+    config: &Value,
+    command_id: &str,
+    profile_ref: &str,
+    profile: &AiProfile,
+    source: &str,
+    tool: &str,
+    default_allow: bool,
+) -> Result<bool, AppError> {
+    let saved = profile_command_config(config, command_id, profile_ref)?;
+    if !is_tool_available(config, CORE_SOURCE_KIND, source, tool) {
+        return Ok(false);
+    }
+    let extra_tools: Vec<_> = saved["extraTools"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|value| value.get("toolName").is_none_or(Value::is_string))
+        .filter_map(|value| ToolRef::deserialize(value).ok())
+        .filter(|item| {
+            item.source_kind != CORE_SOURCE_KIND
+                || !matches!(item.source_id.as_str(), "files" | "memory" | "attachments")
+        })
+        .collect();
+    let state = profile.tools.as_ref().and_then(|settings| {
+        settings
+            .tools
+            .get(&tool_key(CORE_SOURCE_KIND, source, tool))
+    });
+    Ok(whitelist_has(&extra_tools, CORE_SOURCE_KIND, source, tool)
+        || (is_core_source_enabled(profile, source)
+            && state.map_or(default_allow, |state| *state == ToolState::Allow)))
+}
+
+pub fn ensure_memory_write_context(context: &ToolCallContext) -> Result<&str, AppError> {
+    if let ToolCallContext::Profile { profile_id } = context {
+        Ok(profile_id)
+    } else {
+        Err(refused("Only a profile chat can change profile memory"))
+    }
+}
+
 fn refused(message: impl Into<String>) -> AppError {
     AppError::InvalidInput(message.into())
 }
@@ -154,6 +230,24 @@ pub fn ensure_web_tool_allowed(
             ToolCallContext::AskAi => user_config::is_ask_ai_web_search_enabled(config),
             ToolCallContext::Profile { .. } => profile
                 .is_some_and(|profile| is_core_tool_enabled(profile, WEB_SOURCE_ID, tool_name)),
+            ToolCallContext::ProfileCommand {
+                profile_id,
+                command_id,
+            } => {
+                if let Some(profile) = profile {
+                    is_profile_command_tool_allowed(
+                        config,
+                        command_id,
+                        profile_id,
+                        profile,
+                        WEB_SOURCE_ID,
+                        tool_name,
+                        matches!(tool_name, "web_search" | "web_fetch"),
+                    )?
+                } else {
+                    false
+                }
+            }
             ToolCallContext::AiCommand { command_id } => whitelist_has(
                 &ai_command_tools(config, command_id),
                 CORE_SOURCE_KIND,
@@ -366,6 +460,58 @@ mod tests {
         assert!(ensure_web_tool_allowed(&command("none"), "web_search", &config, None).is_err());
         assert!(ensure_web_tool_allowed(&command("script"), "web_search", &config, None).is_err());
         assert!(ensure_web_tool_allowed(&command("missing"), "web_search", &config, None).is_err());
+    }
+
+    #[test]
+    fn profile_command_web_access_matches_the_shared_cases() {
+        let fixtures: Value = serde_json::from_str(include_str!(
+            "../../../../packages/shared/fixtures/profile-command-access.json"
+        ))
+        .unwrap();
+        let context = ToolCallContext::ProfileCommand {
+            profile_id: "work:p1".into(),
+            command_id: "review".into(),
+        };
+        for entry in fixtures["web"].as_array().unwrap() {
+            let name = entry["name"].as_str().unwrap();
+            let key = tool_key("core", "web", name);
+            let states = entry["state"]
+                .as_str()
+                .map(|_| {
+                    (
+                        key.as_str(),
+                        ToolState::deserialize(&entry["state"]).unwrap(),
+                    )
+                })
+                .into_iter()
+                .collect::<Vec<_>>();
+            let sources = [("core:web", entry["sourceOff"] != true)];
+            let profile = profile(Some(settings(&sources, &states)));
+            let refs = if entry["extra"] == true {
+                json!([{ "sourceKind": "core", "sourceId": "web" }])
+            } else if entry["invalidExtra"] == true {
+                json!([{ "sourceKind": "core", "sourceId": "web", "toolName": null }])
+            } else {
+                json!([])
+            };
+            let config = json!({
+                "tools": { "tools": { key: { "isEnabled": entry["globalOff"] != true } } },
+                "commands": [{ "id": "review", "operationId": "core.profileTask",
+                    "operationConfig": { "profileId": "p1", "vaultId": "work", "extraTools": refs } }]
+            });
+            assert_eq!(
+                ensure_web_tool_allowed(&context, name, &config, Some(&profile)).is_ok(),
+                entry["expected"] == true,
+                "{entry}"
+            );
+            assert!(profile_command_config(&config, "review", "p1").is_err());
+            assert!(profile_command_config(&config, "missing", "work:p1").is_err());
+        }
+        assert!(ensure_memory_write_context(&context).is_err());
+        assert_eq!(
+            ensure_memory_write_context(&profile_context()).unwrap(),
+            "p1"
+        );
     }
 
     #[test]

@@ -696,6 +696,16 @@
             "default": []
           }
         },
+        "if": {
+          "properties": { "operationId": { "const": "core.profileTask" } }
+        },
+        "then": {
+          "properties": {
+            "operationConfig": {
+              "$ref": "#/$defs/profileCommandOperationConfig"
+            }
+          }
+        },
         "required": [
           "id",
           "name",
@@ -1493,6 +1503,37 @@
     "dialog"
   ],
   "$defs": {
+    "profileCommandOperationConfig": {
+      "properties": {
+        "profileId": { "type": "string", "pattern": "^[^:]*$", "default": "" },
+        "vaultId": { "type": "string", "default": ":" },
+        "prompt": { "type": "string", "default": "" },
+        "modelId": { "type": "string" },
+        "extraTools": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["sourceKind", "sourceId"],
+            "properties": {
+              "sourceKind": { "enum": ["core", "plugin", "mcp", "commands"] },
+              "sourceId": { "type": "string", "minLength": 1 },
+              "toolName": { "type": "string", "minLength": 1 }
+            },
+            "not": {
+              "properties": {
+                "sourceKind": { "enum": ["core"] },
+                "sourceId": { "enum": ["files", "memory", "attachments"] }
+              },
+              "type": "object",
+              "required": ["sourceKind", "sourceId"]
+            }
+          },
+          "default": []
+        }
+      },
+      "required": ["profileId", "prompt", "extraTools"],
+      "type": "object"
+    },
     "scriptOperationConfig": {
       "type": "object",
       "properties": {

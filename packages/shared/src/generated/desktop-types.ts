@@ -1,6 +1,6 @@
 // Generated from src-tauri by scripts/generate-desktop-commands.mjs.
 // Do not edit: run pnpm generate:desktop.
-// Source hash: ac68c07a8622b976813070bc045329f67337f119f262eafce320e7ad8b289170
+// Source hash: 2c670ec1a0a655fee8ff2f3c2b9a9f3aaa4e57e1edd0bcc99d9aa89c52867dcf
 import type { PluginManifest } from '@tyco/plugin-sdk'
 import type { ChatMessagePart } from '../desktop/chat'
 import type { UserConfig } from '../user-config'
@@ -1458,6 +1458,7 @@ export type ToolCallContext =
   | { kind: 'askAi' }
   | { kind: 'profile'; profileId: string }
   | { kind: 'aiCommand'; commandId: string }
+  | { kind: 'profileCommand'; profileId: string; commandId: string }
 
 /** Whether a tool source is switched on. */
 export type ToolSourceSettings = { isEnabled: boolean }

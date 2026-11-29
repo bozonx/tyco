@@ -1,6 +1,8 @@
 import type { CommandConfig, ProfileToolSettings } from '@tyco/shared'
 import { describe, expect, it } from 'vitest'
 
+import { createCommand } from '../commands/command-config'
+
 import {
   COMMANDS_SOURCE,
   FILES_SOURCE,
@@ -316,5 +318,40 @@ describe('tool catalog', () => {
     expect(riskOf('loop')).toBe('read')
     expect(riskOf('empty')).toBe('read')
     expect(highestRisk(['read', 'destructive', 'write'])).toBe('destructive')
+  })
+
+  it('rates nested profile commands by their available tools and stops on cycles', () => {
+    const run = (id: string) => createCommand('core.profileTask', id)
+    const first = run('first')
+    const second = run('second')
+    const lookup = {
+      commands: [first, second],
+      whitelistOf: () => undefined,
+      profileToolsOf: (item: CommandConfig) =>
+        item.id === first.id
+          ? [
+              {
+                source: COMMANDS_SOURCE,
+                name: second.id,
+                risk: 'external' as const,
+              },
+            ]
+          : [
+              {
+                source: COMMANDS_SOURCE,
+                name: first.id,
+                risk: 'external' as const,
+              },
+              {
+                source: FILES_SOURCE,
+                name: 'write_file',
+                risk: 'write' as const,
+              },
+            ],
+    }
+    expect(commandRisk(first, lookup)).toBe('write')
+    expect(
+      commandRisk(first, { ...lookup, profileToolsOf: () => undefined })
+    ).toBe('external')
   })
 })

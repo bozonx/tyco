@@ -126,6 +126,8 @@ function defaultOperationConfig(operationId: string): Record<string, unknown> {
       return { url: '', method: 'POST', headers: {}, payloadTemplate: '' }
     case 'core.aiTask':
       return { prompt: '', tools: [] }
+    case 'core.profileTask':
+      return { profileId: '', prompt: '', extraTools: [] }
     default:
       // a plugin tool falls back to the plugin settings for empty fields
       return {}

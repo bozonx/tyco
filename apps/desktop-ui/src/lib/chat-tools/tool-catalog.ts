@@ -401,9 +401,16 @@ export interface CommandRiskLookup {
   commands: readonly CommandConfig[]
   /** The whitelist of an AI command; undefined for another command */
   whitelistOf: (command: CommandConfig) => readonly ToolRef[] | undefined
+  /** The tools available to a profile command on this device. */
+  profileToolsOf?: (
+    command: CommandConfig
+  ) => readonly CatalogTool[] | undefined
   /** The risk of a plugin or MCP reference; `external` when unknown */
   externalRefRisk?: (ref: ToolRef) => ToolRisk | undefined
 }
+
+/** The depth limit shared by AI commands and their risk calculation. */
+export const AI_COMMAND_MAX_DEPTH = 3
 
 /**
  * The risk of a command an AI calls: `external`, since Tyco cannot know what it
@@ -414,20 +421,46 @@ export function commandRisk(
   lookup: CommandRiskLookup,
   seen: ReadonlySet<string> = new Set()
 ): ToolRisk {
+  const chain = new Set([...seen, command.id])
+  const nestedRisk = (id: string | undefined) => {
+    if (!id || chain.has(id) || chain.size >= AI_COMMAND_MAX_DEPTH)
+      return 'read'
+    const inner = lookup.commands.find((item) => item.id === id)
+    return inner && inner.isEnabled !== false
+      ? commandRisk(inner, lookup, chain)
+      : 'read'
+  }
+  if (command.operationId === 'core.profileTask') {
+    const tools = lookup.profileToolsOf?.(command)
+    return tools
+      ? highestRisk(
+          tools.map((tool) =>
+            tool.source.kind === 'commands' ? nestedRisk(tool.name) : tool.risk
+          )
+        )
+      : 'external'
+  }
   const whitelist = lookup.whitelistOf(command)
   if (!whitelist) return 'external'
-  const chain = new Set([...seen, command.id])
   return highestRisk(
     whitelist.map((ref) => {
       if (ref.sourceKind === 'core')
         return CORE_TOOL_RISKS[ref.sourceId] ?? 'external'
-      if (ref.sourceKind === 'commands') {
-        if (!ref.toolName || chain.has(ref.toolName)) return 'read'
-        const inner = lookup.commands.find((item) => item.id === ref.toolName)
-        return inner ? commandRisk(inner, lookup, chain) : 'read'
-      }
+      if (ref.sourceKind === 'commands') return nestedRisk(ref.toolName)
       return lookup.externalRefRisk?.(ref) ?? 'external'
     })
+  )
+}
+
+const PROFILE_COMMAND_RESERVED_SOURCES = new Set<string>([
+  CORE_SOURCE_IDS.files,
+  CORE_SOURCE_IDS.memory,
+  CORE_SOURCE_IDS.attachments,
+])
+
+export function canGrantProfileCommandTool(source: ToolSourceRef): boolean {
+  return (
+    source.kind !== 'core' || !PROFILE_COMMAND_RESERVED_SOURCES.has(source.id)
   )
 }
 
@@ -449,6 +482,15 @@ export type ToolScope =
       isQuiet?: boolean
       tools: readonly ToolRef[]
       catalog: ToolCatalogSettings | undefined
+    }
+  | {
+      kind: 'profileCommand'
+      profileId: string
+      commandId: string
+      settings: ProfileToolSettings | undefined
+      catalog: ToolCatalogSettings | undefined
+      extraTools: readonly ToolRef[]
+      isAvailable?: boolean
     }
 
 export function isQuietTool(source: ToolSourceRef, name?: string): boolean {
@@ -478,6 +520,23 @@ export function toolStateIn(scope: ToolScope, tool: CatalogTool): ToolState {
     case 'profile':
       if (isAlwaysOnSource(tool.source)) return tool.defaultPolicy ?? 'allow'
       return effectiveToolState(scope.catalog, scope.settings, tool)
+    case 'profileCommand':
+      if (scope.isAvailable === false || !isToolAvailable(scope.catalog, tool))
+        return 'off'
+      if (
+        tool.source.kind === 'core' &&
+        (tool.source.id === CORE_SOURCE_IDS.attachments ||
+          tool.source.id === CORE_SOURCE_IDS.replyBlocks)
+      )
+        return 'off'
+      if (
+        canGrantProfileCommandTool(tool.source) &&
+        whitelistHas(scope.extraTools, tool.source, tool.name)
+      )
+        return 'allow'
+      return toolStateIn({ ...scope, kind: 'profile' }, tool) === 'allow'
+        ? 'allow'
+        : 'off'
     case 'aiCommand':
       if (!isToolAvailable(scope.catalog, tool)) return 'off'
       if (scope.isQuiet && !isQuietTool(tool.source, tool.name)) return 'off'
@@ -492,6 +551,12 @@ export function toolCallContextOf(scope: ToolScope): ToolCallContext {
       return { kind: 'askAi' }
     case 'profile':
       return { kind: 'profile', profileId: scope.profileId }
+    case 'profileCommand':
+      return {
+        kind: 'profileCommand',
+        profileId: scope.profileId,
+        commandId: scope.commandId,
+      }
     case 'aiCommand':
       return { kind: 'aiCommand', commandId: scope.commandId }
   }

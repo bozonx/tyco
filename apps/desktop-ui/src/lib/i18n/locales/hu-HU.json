@@ -1550,6 +1550,9 @@
   "operations": {
     "aiTask": "MI-parancs",
     "aiTaskDescription": "Egy lépésben feldolgozza a szöveget az utasítása szerint, és más parancsokat is futtathat",
+    "profileTask": "Profil MI-parancsa",
+    "profileTaskDescription": "MI-feladatot futtat a kiválasztott profil jogosultságaival",
+    "profileTaskUnavailable": "A parancshoz tartozó profil nem érhető el. Ellenőrizd, hogy létezik-e, és csatlakozik-e a munkaterülete.",
     "askInCurrentChat": "Az aktuális csevegésbe",
     "askInCurrentChatDescription": "Megnyitja az aktuális csevegést a csatolt szöveggel",
     "askInNewChat": "Új csevegésbe",

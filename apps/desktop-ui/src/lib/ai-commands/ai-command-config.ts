@@ -32,7 +32,7 @@ export function maxStepsOf(value: unknown): number | undefined {
 }
 
 /** A whitelist entry as stored, or undefined for one that is not */
-function toolRefOf(value: unknown): ToolRef | undefined {
+export function toolRefOf(value: unknown): ToolRef | undefined {
   if (!isRecord(value)) return undefined
   const { sourceKind, sourceId, toolName } = value
   if (

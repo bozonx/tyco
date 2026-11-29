@@ -1550,6 +1550,9 @@
   "operations": {
     "aiTask": "Comando IA",
     "aiTaskDescription": "Elabora il testo secondo la tua istruzione in un solo passaggio e può eseguire altri comandi",
+    "profileTask": "Comando IA del profilo",
+    "profileTaskDescription": "Esegue un’attività IA con le autorizzazioni del profilo selezionato",
+    "profileTaskUnavailable": "Il profilo del comando non è disponibile. Verifica che esista e che il suo spazio di lavoro sia connesso.",
     "askInCurrentChat": "Nella chat corrente",
     "askInCurrentChatDescription": "Apre la chat corrente con il testo allegato",
     "askInNewChat": "In una nuova chat",

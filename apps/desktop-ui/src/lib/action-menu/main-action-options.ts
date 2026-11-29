@@ -115,7 +115,11 @@ export function commandGroup(
   operations: OperationLookup
 ): MainActionGroup {
   if (command.operationId === 'core.translate') return { kind: 'translation' }
-  if (command.operationId === 'core.aiTask') return { kind: 'aiCommands' }
+  if (
+    command.operationId === 'core.aiTask' ||
+    command.operationId === 'core.profileTask'
+  )
+    return { kind: 'aiCommands' }
   if (command.operationId === 'core.transformation')
     return { kind: 'transformation' }
   if (command.operationId === 'core.styling') return { kind: 'styling' }

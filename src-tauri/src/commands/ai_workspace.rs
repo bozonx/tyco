@@ -455,7 +455,7 @@ pub async fn search_ai_profile_memory(
 #[tauri::command]
 pub async fn add_ai_profile_memory_fact(
     app: AppHandle,
-    profile_id: String,
+    context: crate::services::ai_tools::permissions::ToolCallContext,
     chat_id: Option<String>,
     file: String,
     fact: String,
@@ -463,7 +463,9 @@ pub async fn add_ai_profile_memory_fact(
     description: Option<String>,
 ) -> Result<ProfileMemoryChange, AppError> {
     run_blocking(move || {
-        let (workspace_id, profile_id) = ai_workspace::split_ref(&profile_id);
+        let profile_ref =
+            crate::services::ai_tools::permissions::ensure_memory_write_context(&context)?;
+        let (workspace_id, profile_id) = ai_workspace::split_ref(profile_ref);
         ai_workspace::with_workspace(&app, workspace_id, |dir| {
             ai_workspace::add_profile_memory_fact(
                 dir,
@@ -487,7 +489,7 @@ pub async fn add_ai_profile_memory_fact(
 #[tauri::command]
 pub async fn replace_ai_profile_memory(
     app: AppHandle,
-    profile_id: String,
+    context: crate::services::ai_tools::permissions::ToolCallContext,
     chat_id: Option<String>,
     file: String,
     old_text: String,
@@ -495,7 +497,9 @@ pub async fn replace_ai_profile_memory(
     forget: Option<bool>,
 ) -> Result<ProfileMemoryChange, AppError> {
     run_blocking(move || {
-        let (workspace_id, profile_id) = ai_workspace::split_ref(&profile_id);
+        let profile_ref =
+            crate::services::ai_tools::permissions::ensure_memory_write_context(&context)?;
+        let (workspace_id, profile_id) = ai_workspace::split_ref(profile_ref);
         ai_workspace::with_workspace(&app, workspace_id, |dir| {
             ai_workspace::change_profile_memory_text(
                 dir,
@@ -516,13 +520,15 @@ pub async fn replace_ai_profile_memory(
 #[tauri::command]
 pub async fn rewrite_ai_profile_memory(
     app: AppHandle,
-    profile_id: String,
+    context: crate::services::ai_tools::permissions::ToolCallContext,
     chat_id: Option<String>,
     file: String,
     content: String,
 ) -> Result<ProfileMemoryChange, AppError> {
     run_blocking(move || {
-        let (workspace_id, profile_id) = ai_workspace::split_ref(&profile_id);
+        let profile_ref =
+            crate::services::ai_tools::permissions::ensure_memory_write_context(&context)?;
+        let (workspace_id, profile_id) = ai_workspace::split_ref(profile_ref);
         ai_workspace::with_workspace(&app, workspace_id, |dir| {
             ai_workspace::rewrite_profile_memory(
                 dir,

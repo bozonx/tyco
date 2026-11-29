@@ -221,25 +221,33 @@ const PROJECT_WORK_RULES = [
 /** What the model is told about the folders it reaches */
 export function formatFileRoots(
   roots: readonly AiFileRoot[],
-  sensitiveAccess: SensitiveFileAccess = 'ask'
+  sensitiveAccess: SensitiveFileAccess = 'ask',
+  isProfileCommand = false
 ): string {
   const hasProfileFiles = roots.some((root) => root.path === PROFILE_FILES_ROOT)
   const hasProjects = roots.some((root) => root.name)
   const lines = roots.map((root) => {
     if (root.path === 'attachments')
       return `- attachments/ — the files the user attached to this conversation, by their names. Read-only, and they go when the chat is deleted; write a copy elsewhere to change or keep one.`
+    if (isProfileCommand && root.path === PROFILE_FILES_ROOT)
+      return "- workspace/ — the profile's own folder. Read files and create new ones with write_file and createOnly: true."
     if (!root.name)
       return `- ${root.path}/ — the profile's own folder. It outlives this chat and is reachable from every chat of the profile; you manage it, the user rarely looks inside.`
     const about = root.description ? ` (${root.description})` : ''
     const instructions = root.instructionFile
       ? `; instructions in ${root.instructionFile}`
       : ''
+    if (isProfileCommand) {
+      const access = root.write === 'allow' ? 'read and write' : 'read-only'
+      const deletion = root.delete === 'allow' ? '; deletion allowed' : ''
+      return `- ${root.path}/ — the user's project "${root.name}"${about}; ${access}${deletion}${instructions}.`
+    }
     return `- ${root.path}/ — the user's project "${root.name}"${about}; reading ${ACCESS_TEXT[root.read]}, changing ${ACCESS_TEXT[root.write]}${instructions}.`
   })
   return [
     'You can work with files through the file tools. Every path starts with one of these folders:',
     ...lines,
-    ...(hasProfileFiles
+    ...(hasProfileFiles && !isProfileCommand
       ? [
           'Where things go:',
           '- Your answer in the chat is text, not a file: show code, notes or a draft in the answer unless a file is asked for.',

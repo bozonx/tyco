@@ -1,0 +1,77 @@
+{
+  "web": [
+    { "name": "web_search", "expected": true },
+    { "name": "web_fetch", "expected": true },
+    { "name": "web_search", "state": "ask", "expected": false },
+    { "name": "web_fetch", "state": "off", "expected": false },
+    { "name": "web_search", "state": "allow", "expected": true },
+    {
+      "name": "web_search",
+      "sourceOff": true,
+      "state": "allow",
+      "expected": false
+    },
+    {
+      "name": "web_search",
+      "sourceOff": true,
+      "extra": true,
+      "expected": true
+    },
+    { "name": "web_fetch", "state": "ask", "extra": true, "expected": true },
+    {
+      "name": "web_fetch",
+      "state": "ask",
+      "extra": true,
+      "globalOff": true,
+      "expected": false
+    },
+    {
+      "name": "web_fetch",
+      "state": "off",
+      "invalidExtra": true,
+      "expected": false
+    }
+  ],
+  "files": [
+    {
+      "read": "allow",
+      "write": "ask",
+      "delete": "ask",
+      "expected": ["allow", "deny", "deny"]
+    },
+    {
+      "read": "allow",
+      "write": "allow",
+      "delete": "allow",
+      "expected": ["allow", "allow", "allow"]
+    },
+    {
+      "read": "allow",
+      "write": "deny",
+      "delete": "allow",
+      "extra": true,
+      "expected": ["allow", "deny", "deny"]
+    },
+    {
+      "read": "ask",
+      "write": "allow",
+      "delete": "allow",
+      "extra": true,
+      "expected": []
+    },
+    { "read": "deny", "write": "ask", "delete": "ask", "expected": [] }
+  ],
+  "profileFiles": [
+    { "operation": "readFile", "expected": true },
+    { "operation": "writeFile", "createOnly": true, "expected": true },
+    { "operation": "writeFile", "createOnly": false, "expected": false },
+    { "operation": "editFile", "expected": false },
+    { "operation": "deletePath", "expected": false },
+    { "operation": "movePath", "expected": false }
+  ],
+  "sensitiveFiles": [
+    { "access": "allow", "expected": true },
+    { "access": "ask", "expected": false },
+    { "access": "deny", "expected": false }
+  ]
+}

@@ -283,6 +283,11 @@ impl ConversationFiles<'_> {
         Ok(())
     }
 
+    pub(super) fn is_profile_files_path(&self, path: &str) -> bool {
+        self.locate(path)
+            .is_ok_and(|(root, _)| root.path == PROFILE_FILES_ROOT)
+    }
+
     fn find_root(&self, path: &str) -> Result<&AiFileRoot, AppError> {
         self.roots
             .iter()

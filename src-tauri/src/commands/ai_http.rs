@@ -1,7 +1,7 @@
 //! The `http_request` tool of profile chats and AI commands: prepare a
 //! request for its approval card, then send exactly that by its handle.
 
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Manager, State, WebviewWindow};
 
 use crate::{
     errors::AppError,
@@ -13,7 +13,7 @@ use crate::{
     state::AppState,
 };
 
-use super::ai_web::profile_of_context;
+use super::ai_web::{ensure_background_context, profile_of_context};
 
 /// The policy of `context`, read anew: the config and the profile as they
 /// are now.
@@ -35,11 +35,13 @@ async fn secret_ids(app: &AppHandle) -> Result<Vec<String>, AppError> {
 #[tauri::command]
 pub async fn prepare_ai_http_request(
     app: AppHandle,
+    window: WebviewWindow,
     runs: State<'_, HttpRuns>,
     context: ToolCallContext,
     request: HttpToolRequest,
     assumed_class: AddressClass,
 ) -> Result<HttpPreparedInfo, AppError> {
+    ensure_background_context(&window, &context)?;
     let (config, policy) = policy_of(&app, &context)?;
     let ids = secret_ids(&app).await?;
     let has_secret = |id: &str| ids.iter().any(|known| known == id);
@@ -57,12 +59,14 @@ pub async fn prepare_ai_http_request(
 #[tauri::command]
 pub async fn run_ai_http_request(
     app: AppHandle,
+    window: WebviewWindow,
     runs: State<'_, HttpRuns>,
     context: ToolCallContext,
     handle: String,
     output_limit_characters: usize,
     run_id: Option<String>,
 ) -> Result<HttpToolOutput, AppError> {
+    ensure_background_context(&window, &context)?;
     let call = runs.take(&handle, &context)?;
     let (config, policy) = policy_of(&app, &context)?;
     let ids = secret_ids(&app).await?;

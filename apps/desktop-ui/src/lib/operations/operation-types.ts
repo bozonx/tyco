@@ -1,4 +1,5 @@
-import type { CommandOutputAction } from '@tyco/shared'
+import type { CommandConfig, CommandOutputAction } from '@tyco/shared'
+import type { CatalogTool } from '../chat-tools/tool-catalog'
 import type { CommandEnvironment } from '../variables/command-variables'
 import type {
   OperationDefinition as SdkOperationDefinition,
@@ -25,9 +26,12 @@ export interface HostOperationCall extends OperationCall {
 
 export interface OperationDefinition extends SdkOperationDefinition {
   run(call: HostOperationCall): Promise<OperationResult>
+  profileCommandTools?(
+    command: CommandConfig
+  ): Promise<readonly CatalogTool[] | undefined>
   configPresets?: Record<string, Record<string, object>>
   inputSchemaFor?(config: Record<string, unknown>): JsonSchema
-  getUnavailableReasonKey?(): string | undefined
+  getUnavailableReasonKey?(config?: Record<string, unknown>): string | undefined
   /** The tool writes its output to the action log when the command asks */
   canLogOutput?: boolean
   /**

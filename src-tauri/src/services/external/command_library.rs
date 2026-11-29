@@ -267,6 +267,7 @@ fn can_take_selection(command: &Value) -> bool {
                 || (!is_get(config)
                     && str_field(config, "payloadTemplate").contains(SELECTION_PLACEHOLDER))
         }
+        "core.profileTask" => str_field(config, "prompt").contains(SELECTION_PLACEHOLDER),
         _ => false,
     }
 }

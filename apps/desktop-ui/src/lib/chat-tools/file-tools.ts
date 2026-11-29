@@ -13,6 +13,10 @@ import type {
 import { isSensitivePath, sensitiveFileRules } from '@tyco/shared'
 import type { JsonSchema } from '@tyco/plugin-sdk'
 
+import {
+  profileCommandFileRoots,
+  profileCommandSensitiveAccess,
+} from '../profile-commands/profile-command-config'
 import { isStricterAccess, stricterAccess } from './chat-tool-policy'
 import { fileRootPathOf, PROFILE_FILES_ROOT } from './file-location'
 import type {
@@ -482,7 +486,9 @@ export function createFileToolProvider(
     const asksForSensitive = (input: unknown) => {
       const rules = sensitiveRules()
       return (
-        rules.access === 'ask' &&
+        (rules.access === 'ask' ||
+          (scope.context.kind === 'profileCommand' &&
+            rules.access === 'deny')) &&
         spec
           .paths(asInput(input))
           .some((path) => isSensitiveFilePath(rules, path))
@@ -592,7 +598,15 @@ export function createFileToolProvider(
       )
 
     const execute = async (input: unknown, options: ChatToolExecuteOptions) => {
-      await recheckAccess(input)
+      if (scope.context.kind === 'profileCommand') {
+        turn.roots = profileCommandFileRoots(await deps.listRoots(scope))
+        if (accessFor(input) !== 'allow')
+          throw new Error(
+            'This file operation requires permission the profile command does not have'
+          )
+      } else {
+        await recheckAccess(input)
+      }
       if (options.signal.aborted) throw options.signal.reason
       const instructions = await instructionsFor(
         input,
@@ -651,7 +665,8 @@ export function createFileToolProvider(
       icon: spec.icon,
       description: spec.description,
       inputSchema: spec.inputSchema,
-      accessFor,
+      // In a command, the file tool explains refusals in its result.
+      ...(scope.context.kind === 'profileCommand' ? {} : { accessFor }),
       ...(source === FILES_SOURCE ? { alwaysAllowTarget } : {}),
       // a file that may hold secrets is allowed in the session by itself
       approvalScope: (input) =>
@@ -692,11 +707,14 @@ export function createFileToolProvider(
     async tools(context) {
       const scope: FileToolScope = {
         context: context.callContext,
-        attachments: context.attachedFiles ?? [],
+        attachments:
+          context.scope.kind === 'profileCommand'
+            ? []
+            : (context.attachedFiles ?? []),
       }
       const { scope: toolScope } = context
       const hasFolders =
-        toolScope.kind === 'profile' &&
+        (toolScope.kind === 'profile' || toolScope.kind === 'profileCommand') &&
         isSourceAvailable(toolScope.catalog, FILES_SOURCE) &&
         isSourceEnabledInProfile(toolScope.settings, FILES_SOURCE)
       if (!hasFolders && !scope.attachments.length) return []
@@ -704,15 +722,31 @@ export function createFileToolProvider(
       try {
         roots = await deps.listRoots(scope)
       } catch (error) {
+        if (toolScope.kind === 'profileCommand') throw error
         deps.warn?.(`The file tools are unavailable: ${String(error)}`)
         return []
       }
+      if (toolScope.kind === 'profileCommand')
+        roots = profileCommandFileRoots(roots)
       turnRoots.set(context, roots)
       const turn = { roots }
-      if (hasFolders)
-        return FILE_TOOLS.map((spec) =>
-          definition(spec, scope, turn, FILES_SOURCE)
-        )
+      if (hasFolders) {
+        const specs =
+          toolScope.kind === 'profileCommand'
+            ? FILE_TOOLS.filter((spec) =>
+                (spec.pathAccess ?? [spec.access]).every((access) =>
+                  roots.some(
+                    (root) =>
+                      root[access] === 'allow' &&
+                      (root.path !== PROFILE_FILES_ROOT ||
+                        access === 'read' ||
+                        spec.name === 'write_file')
+                  )
+                )
+              )
+            : FILE_TOOLS
+        return specs.map((spec) => definition(spec, scope, turn, FILES_SOURCE))
+      }
       // the user's own files of this conversation: read freely, never changed
       return FILE_TOOLS.filter((spec) => spec.access === 'read').map((spec) =>
         definition(spec, scope, turn, ATTACHMENTS_SOURCE)
@@ -720,7 +754,14 @@ export function createFileToolProvider(
     },
     instructions(context) {
       const roots = turnRoots.get(context)
-      return roots ? formatFileRoots(roots, sensitiveRules().access) : undefined
+      if (!roots?.length) return undefined
+      const isProfileCommand = context.scope.kind === 'profileCommand'
+      const access = sensitiveRules().access
+      return formatFileRoots(
+        roots,
+        isProfileCommand ? profileCommandSensitiveAccess(access) : access,
+        isProfileCommand
+      )
     },
   }
 }

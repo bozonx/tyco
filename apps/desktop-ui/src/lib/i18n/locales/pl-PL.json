@@ -1550,6 +1550,9 @@
   "operations": {
     "aiTask": "Polecenie AI",
     "aiTaskDescription": "Przetwarza tekst według Twojej instrukcji w jednym kroku i może uruchamiać inne polecenia",
+    "profileTask": "Polecenie AI profilu",
+    "profileTaskDescription": "Wykonuje zadanie AI z uprawnieniami wybranego profilu",
+    "profileTaskUnavailable": "Profil polecenia jest niedostępny. Sprawdź, czy istnieje i czy jego obszar roboczy jest połączony.",
     "askInCurrentChat": "Do bieżącego czatu",
     "askInCurrentChatDescription": "Otwiera bieżący czat z załączonym tekstem",
     "askInNewChat": "Do nowego czatu",

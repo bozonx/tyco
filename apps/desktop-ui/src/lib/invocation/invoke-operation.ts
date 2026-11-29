@@ -64,7 +64,7 @@ export function invocationUnavailableReason(
 ): string | undefined {
   const tool = operations.get(invocation.operationId)
   if (!tool) return 'commands.typeMissing'
-  const reason = tool.getUnavailableReasonKey?.()
+  const reason = tool.getUnavailableReasonKey?.(invocation.operationConfig)
   if (reason) return reason
   const environment = operations.environment?.()
   if (environment) {

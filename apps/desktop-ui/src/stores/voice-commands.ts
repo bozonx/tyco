@@ -40,6 +40,7 @@ function historyOperationOfCommand(
     case 'core.correct':
       return 'correction'
     case 'core.aiTask':
+    case 'core.profileTask':
     case 'core.transformation':
     case 'core.styling':
       return 'aiTask'

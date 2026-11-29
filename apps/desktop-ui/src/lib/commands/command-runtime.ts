@@ -241,6 +241,7 @@ export function validateCommand(
   }
   if (
     command.operationId !== 'core.aiTask' &&
+    command.operationId !== 'core.profileTask' &&
     command.isLlmPreTransformEnabled &&
     commandTakesText(command, operations) &&
     !stringOr(command.llmPreTransformPrompt).trim()
@@ -264,6 +265,7 @@ export function validateCommand(
     }
   } else if (
     command.operationId === 'core.aiTask' ||
+    command.operationId === 'core.profileTask' ||
     command.operationId === 'core.transformation' ||
     command.operationId === 'core.styling'
   ) {
@@ -312,6 +314,7 @@ export async function preTransformCommandText(
   if (
     !command.isLlmPreTransformEnabled ||
     command.operationId === 'core.aiTask' ||
+    command.operationId === 'core.profileTask' ||
     !commandTakesText(command, operations)
   ) {
     return { ok: true, text }

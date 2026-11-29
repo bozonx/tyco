@@ -1550,6 +1550,9 @@
   "operations": {
     "aiTask": "AI příkaz",
     "aiTaskDescription": "Zpracuje text podle vašeho pokynu v jednom kroku a může spouštět další příkazy",
+    "profileTask": "Příkaz AI profilu",
+    "profileTaskDescription": "Spustí úlohu AI s oprávněními vybraného profilu",
+    "profileTaskUnavailable": "Profil příkazu není dostupný. Zkontrolujte, zda profil existuje a jeho prostor je připojený.",
     "askInCurrentChat": "Do aktuálního chatu",
     "askInCurrentChatDescription": "Otevře aktuální chat s přiloženým textem",
     "askInNewChat": "Do nového chatu",

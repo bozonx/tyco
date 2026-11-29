@@ -6,6 +6,20 @@
   "permissions": [
     "allow-claim-external-job",
     "allow-finish-external-job",
-    "allow-get-quiet-run-status"
+    "allow-get-quiet-run-status",
+    "allow-get-ai-profile",
+    "allow-read-ai-profile-soul",
+    "allow-list-ai-file-roots",
+    "allow-run-ai-file-tool",
+    "allow-read-ai-file-bytes",
+    "allow-run-ai-web-tool",
+    "allow-cancel-ai-web-tool",
+    "allow-prepare-ai-http-request",
+    "allow-run-ai-http-request",
+    "allow-cancel-ai-http-request",
+    "allow-read-ai-profile-memory",
+    "allow-peek-ai-profile-memory",
+    "allow-search-ai-profile-memory",
+    "allow-list-ai-profile-memory-topics"
   ]
 }

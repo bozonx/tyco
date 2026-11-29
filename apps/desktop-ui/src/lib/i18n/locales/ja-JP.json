@@ -1550,6 +1550,9 @@
   "operations": {
     "aiTask": "AI コマンド",
     "aiTaskDescription": "指示に従ってテキストを 1 ステップで処理し、他のコマンドも実行できます",
+    "profileTask": "プロファイルのAIコマンド",
+    "profileTaskDescription": "選択したプロファイルの権限でAIタスクを実行します",
+    "profileTaskUnavailable": "コマンドのプロファイルを利用できません。プロファイルが存在し、ワークスペースが接続されていることを確認してください。",
     "askInCurrentChat": "現在のチャットへ",
     "askInCurrentChatDescription": "テキストを添付して現在のチャットを開きます",
     "askInNewChat": "新しいチャットへ",

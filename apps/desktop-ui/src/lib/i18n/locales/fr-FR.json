@@ -1550,6 +1550,9 @@
   "operations": {
     "aiTask": "Commande IA",
     "aiTaskDescription": "Traite le texte selon votre instruction en une seule étape et peut lancer d’autres commandes",
+    "profileTask": "Commande IA de profil",
+    "profileTaskDescription": "Exécute une tâche IA avec les autorisations du profil sélectionné",
+    "profileTaskUnavailable": "Le profil de la commande est indisponible. Vérifiez qu’il existe et que son espace de travail est connecté.",
     "askInCurrentChat": "Dans le chat actuel",
     "askInCurrentChatDescription": "Ouvre le chat actuel avec le texte joint",
     "askInNewChat": "Dans un nouveau chat",

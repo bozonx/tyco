@@ -112,6 +112,11 @@ impl ConversationFiles<'_> {
 
     /// What a write or an edit would change, without changing anything.
     pub fn preview(&self, request: AiFileToolRequest) -> Result<AiFileChangePreview, AppError> {
+        if self.is_profile_command {
+            return Err(AppError::invalid_input(
+                "A profile command cannot preview a file change",
+            ));
+        }
         match &request {
             AiFileToolRequest::WriteFile { path, .. }
             | AiFileToolRequest::EditFile { path, .. } => self.ensure_writable(path)?,

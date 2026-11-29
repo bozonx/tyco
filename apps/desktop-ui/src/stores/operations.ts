@@ -18,12 +18,19 @@ import { isSecretUsable } from '../lib/net/secrets'
 import { createTauriFetch } from '../lib/net/tauri-fetch'
 import { tauriNetIpc } from '../lib/net/tauri-net'
 import { createScriptAndWebhookOperations } from '../lib/operations/script-and-webhook-operations'
-import { createAiCommandOperation } from '../lib/ai-commands/ai-command-operation'
+import { createProfileCommandRuntime } from '../lib/profile-commands/profile-command-runtime'
+import { canOperationRunQuietly } from '../lib/operations/quiet-operation'
+import { runWithinCommandLimit } from '../lib/commands/command-run-limit'
+import {
+  createAiCommandOperation,
+  type AiCommandOperationDependencies,
+} from '../lib/ai-commands/ai-command-operation'
 import {
   createDebugChatToolProvider,
   isDebugChatToolsEnabled,
 } from '../lib/chat-tools/debug-chat-tools'
 import {
+  createDesktopChatToolProviders,
   createDesktopHttpToolProvider,
   createDesktopWebToolProvider,
 } from '../lib/chat-tools/desktop-chat-tools'
@@ -211,10 +218,9 @@ export const useOperationsStore = defineStore('tools', () => {
   })
   const systemContext = useSystemContextStore().context
   const systemTools = createSystemToolProvider(systemContext)
-  const pluginTools = createPluginChatToolProvider(
-    usePluginChatToolsStore().dependencies
-  )
-  const aiCommandOperation = createAiCommandOperation({
+  const pluginToolDeps = usePluginChatToolsStore().dependencies
+  const pluginTools = createPluginChatToolProvider(pluginToolDeps)
+  const aiCommandDeps: AiCommandOperationDependencies = {
     stream: (task, prompt, options) =>
       llmStore.client.stream(task, prompt, options),
     // the first command of the window waits for the system to be known
@@ -226,10 +232,11 @@ export const useOperationsStore = defineStore('tools', () => {
     },
     defaultMaxSteps: () => commandAiMaxStepsOf(desktopStore.userConfig),
     commands: () => desktopStore.userConfig?.commands ?? [],
-    commandInputSchema: (command, source) => {
+    commandInputSchema: (command, source, isQuiet) => {
       const tool = registry.get(command.operationId)
       if (
         !tool ||
+        (isQuiet && !canOperationRunQuietly(tool)) ||
         (source === 'chat' && tool.canRunFromChat === false) ||
         invocationUnavailableReason(
           command,
@@ -241,12 +248,25 @@ export const useOperationsStore = defineStore('tools', () => {
         return undefined
       return commandInputSchema(tool, command.operationConfig)
     },
-    runCommand: (command, input, options) =>
-      transformCommand(
-        command,
-        typeof input.text === 'string' ? input.text : '',
-        { ...options, input, output: 'return' }
-      ),
+    runCommand: async (command, input, options) => {
+      const run = await runWithinCommandLimit(
+        desktopStore.userConfig?.commandRunTimeoutSec,
+        options.signal,
+        (signal) =>
+          transformCommand(
+            command,
+            typeof input.text === 'string' ? input.text : '',
+            { ...options, signal, input, output: 'return' }
+          )
+      )
+      return run.isTimedOut
+        ? {
+            ok: false,
+            code: 'TimedOut',
+            message: `The command did not finish within ${run.seconds} s and was stopped`,
+          }
+        : run.value
+    },
     getUnavailableReasonKey: () => getLlmUnavailableReasonKey('aiTask'),
     describeError: (error) => describeError(error, translate),
     variables: () => environment().variables,
@@ -258,6 +278,43 @@ export const useOperationsStore = defineStore('tools', () => {
       ...debugTools,
     ],
     toolCatalog: () => desktopStore.userConfig?.tools,
+  }
+  const profileCommand = createProfileCommandRuntime({
+    loadProfile: (id) => invokeDesktop('get_ai_profile', { id }),
+    readSoul: async (id) =>
+      (await invokeDesktop('read_ai_profile_soul', { id })).content,
+    readCoreMemory: (profileId) =>
+      invokeDesktop('read_ai_profile_memory', {
+        profileId,
+        chatId: null,
+        file: 'core.md',
+      }),
+    listMemoryTopics: (profileId) =>
+      invokeDesktop('list_ai_profile_memory_topics', { profileId }),
+    warn: (message) => clientLogger.warn(message, 'profile'),
+    commands: aiCommandDeps.commands,
+    catalog: () => desktopStore.userConfig?.tools,
+    isWorkspaceAttached: (workspaceId) =>
+      desktopStore.userConfig?.aiVaults.attached.some(
+        (workspace) => workspace.vaultId === workspaceId
+      ) ?? false,
+    modelId: (config) => {
+      const llm = normalizeLlmConfig(desktopStore.userConfig?.llm)
+      const id = config.modelId ?? llm.tasks.aiTask.modelId
+      return llm.models.find((model) => model.id === id)?.id
+    },
+    providers: (scope, profile) =>
+      createDesktopChatToolProviders({
+        profileCommandScope: scope,
+        invoke: invokeDesktop,
+        getChatId: () => null,
+        getProfileHttp: () => profile.http,
+        getToolCatalog: () => desktopStore.userConfig?.tools,
+        getUserConfig: () => desktopStore.userConfig,
+        pluginTools: pluginToolDeps,
+        systemContext,
+        warn: (message) => clientLogger.warn(message, 'tools'),
+      })(),
   })
 
   const registry = createOperationRegistry([
@@ -280,7 +337,11 @@ export const useOperationsStore = defineStore('tools', () => {
         ),
     }),
     ...coreOperations,
-    aiCommandOperation,
+    createAiCommandOperation(aiCommandDeps),
+    {
+      ...createAiCommandOperation(aiCommandDeps, profileCommand.operation),
+      profileCommandTools: profileCommand.toolsOf,
+    },
   ])
   return { ...registry, environment, provideAskInChat }
 })

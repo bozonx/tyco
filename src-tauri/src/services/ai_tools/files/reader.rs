@@ -63,6 +63,9 @@ impl ConversationFiles<'_> {
     /// Reads an existing file of a root, for the webview to extract a
     /// document's text from.
     pub fn read_bytes(&self, path: &str) -> Result<Vec<u8>, AppError> {
+        if self.is_profile_command {
+            super::permissions::ensure_file_tool_allowed(&self.config, "read_file")?;
+        }
         if super::attachments::attachment_part(path).is_some() {
             return self.attachment_bytes(path);
         }

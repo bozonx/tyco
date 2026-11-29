@@ -81,6 +81,7 @@ export const CORE_TOOL_IDS = [
   'core.correct',
   'core.translate',
   'core.aiTask',
+  'core.profileTask',
   'core.transformation',
   'core.styling',
   'core.askInChat',
@@ -150,6 +151,15 @@ export interface AiCommandOperationConfig {
   http?: HttpSettings
 }
 
+/** A command run with the non-interactive permissions of its profile. */
+export interface ProfileCommandOperationConfig {
+  profileId: string
+  vaultId?: string
+  prompt: string
+  modelId?: string
+  extraTools: ToolRef[]
+}
+
 /** `operationConfig` of a `webhook` command */
 export interface WebhookOperationConfig {
   url: string
@@ -204,6 +214,13 @@ export const webhookTakesSelection = (
 export const commandTakesSelection = (
   command: Pick<CommandConfig, 'operationId' | 'operationConfig'>
 ): boolean => {
+  if (command.operationId === 'core.profileTask') {
+    const prompt = command.operationConfig.prompt
+    return (
+      typeof prompt === 'string' &&
+      prompt.includes(ACTION_SELECTION_PLACEHOLDER)
+    )
+  }
   if (command.operationId === 'script') {
     return (
       typeof command.operationConfig.command === 'string' &&

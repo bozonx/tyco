@@ -1550,6 +1550,9 @@
   "operations": {
     "aiTask": "AI naredba",
     "aiTaskDescription": "Obrađuje tekst prema vašoj uputi u jednom koraku i može pokretati druge naredbe",
+    "profileTask": "AI naredba profila",
+    "profileTaskDescription": "Izvršava AI zadatak s dopuštenjima odabranog profila",
+    "profileTaskUnavailable": "Profil naredbe nije dostupan. Provjerite postoji li profil i je li njegov radni prostor povezan.",
     "askInCurrentChat": "U trenutni chat",
     "askInCurrentChatDescription": "Otvara trenutni chat s priloženim tekstom",
     "askInNewChat": "U novi chat",

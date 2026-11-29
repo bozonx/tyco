@@ -26,6 +26,7 @@ const VARIABLE_FIELDS: Readonly<Record<string, readonly string[]>> = {
   script: ['command', 'workingDirectory'],
   webhook: ['url', 'payloadTemplate'],
   'core.aiTask': ['prompt'],
+  'core.profileTask': ['prompt'],
 }
 
 /** The names of the fields of `operationId` that take variables */

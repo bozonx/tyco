@@ -121,7 +121,7 @@ export interface DesktopCommands {
   }
   add_ai_profile_memory_fact: {
     args: {
-      profileId: string
+      context: ToolCallContext
       chatId?: string | null
       file: string
       fact: string
@@ -446,7 +446,7 @@ export interface DesktopCommands {
   rename_dialog: { args: { id: string; title: string }; result: void }
   replace_ai_profile_memory: {
     args: {
-      profileId: string
+      context: ToolCallContext
       chatId?: string | null
       file: string
       oldText: string
@@ -470,7 +470,7 @@ export interface DesktopCommands {
   reveal_quick_window: { args: { activationId: number }; result: void }
   rewrite_ai_profile_memory: {
     args: {
-      profileId: string
+      context: ToolCallContext
       chatId?: string | null
       file: string
       content: string

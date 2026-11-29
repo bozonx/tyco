@@ -70,6 +70,9 @@ fn invalid_field(path: &str) -> AppError {
 }
 
 fn validate(value: &Value, schema: &Value, path: &str) -> Result<(), AppError> {
+    if schema["not"].is_object() && validate(value, &schema["not"], path).is_ok() {
+        return Err(invalid_field(path));
+    }
     if let Some(choices) = schema["anyOf"].as_array() {
         return if choices
             .iter()
@@ -322,6 +325,7 @@ fn operation_config_schema(operation_id: &Value) -> Option<&'static Value> {
     match operation_id.as_str() {
         Some("script") => Some(&SCHEMA["$defs"]["scriptOperationConfig"]),
         Some("webhook") => Some(&SCHEMA["$defs"]["webhookOperationConfig"]),
+        Some("core.profileTask") => Some(&SCHEMA["$defs"]["profileCommandOperationConfig"]),
         _ => None,
     }
 }
@@ -495,6 +499,16 @@ pub fn normalize_profile_references(config: &mut Value, main_workspace_id: &str)
     if main_workspace_id.is_empty() {
         return;
     }
+    for command in config
+        .get_mut("commands")
+        .and_then(Value::as_array_mut)
+        .into_iter()
+        .flatten()
+    {
+        if command["operationId"] == "core.profileTask" {
+            canonicalize(&mut command["operationConfig"], main_workspace_id, false);
+        }
+    }
     for page in config
         .get_mut("actionPages")
         .and_then(Value::as_array_mut)
@@ -634,7 +648,17 @@ fn normalize_with_defaults(config: &mut Value, defaults: &Value) -> bool {
     retain_user_variables(config);
     for command in config["commands"].as_array_mut().into_iter().flatten() {
         if let Some(schema) = operation_config_schema(&command["operationId"]) {
-            command["operationConfig"] = repair(&command["operationConfig"], schema, defaults);
+            let tool_ref = &schema["properties"]["extraTools"]["items"];
+            let config = &mut command["operationConfig"];
+            // A malformed tool name must not be repaired into a whole-source grant.
+            if tool_ref.is_object() {
+                if let Some(extra_tools) =
+                    config.get_mut("extraTools").and_then(Value::as_array_mut)
+                {
+                    extra_tools.retain(|item| validate(item, tool_ref, "").is_ok());
+                }
+            }
+            *config = repair(config, schema, defaults);
         }
     }
     let transformation_ids: HashSet<String> = ids(config, "/transformations/items")
@@ -1104,6 +1128,34 @@ const SHORTCUT_SLOT_KEYS: [&str; 15] = [
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn profile_command_repair_cannot_widen_grants() {
+        let mut config = PORTABLE_DEFAULTS.clone();
+        config["commands"] = json!([{
+            "id": "review",
+            "operationId": "core.profileTask",
+            "operationConfig": {
+                "profileId": "writer",
+                "prompt": "Review",
+                "extraTools": [
+                    { "sourceKind": "core", "sourceId": "files" },
+                    { "sourceKind": "core", "sourceId": "memory" },
+                    { "sourceKind": "core", "sourceId": "attachments" },
+                    { "sourceKind": "core", "sourceId": "web", "toolName": null },
+                    { "sourceKind": "core", "sourceId": "web", "toolName": "web_fetch" }
+                ]
+            }
+        }]);
+        let shape = operation_config_schema(&json!("core.profileTask")).unwrap();
+        assert!(validate(&config["commands"][0]["operationConfig"], shape, "command").is_err());
+        assert!(normalize_with_defaults(&mut config, &PORTABLE_DEFAULTS));
+        assert_eq!(
+            config["commands"][0]["operationConfig"]["extraTools"],
+            json!([{ "sourceKind": "core", "sourceId": "web", "toolName": "web_fetch" }])
+        );
+        validate_user_config(&config).unwrap();
+    }
 
     #[test]
     fn shared_repair_fixtures_match_the_webview() {

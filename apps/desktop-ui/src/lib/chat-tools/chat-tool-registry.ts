@@ -317,7 +317,7 @@ export interface ChatToolRegistryDependencies {
 }
 
 /** What the catalog decides a definition by */
-const catalogToolOf = (tool: ChatToolDefinition) => ({
+export const catalogToolOf = (tool: ChatToolDefinition) => ({
   source: tool.source,
   name: tool.catalogName ?? tool.name,
   risk: tool.risk,
@@ -453,7 +453,11 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
      * data; only where somebody can answer, and not once allowed in the chat
      */
     const leakTargetOf = (tool: ChatToolDefinition, input: unknown) => {
-      if (context.scope.kind === 'aiCommand' || !deps.policy.hasPersonalData())
+      if (
+        context.scope.kind === 'aiCommand' ||
+        context.scope.kind === 'profileCommand' ||
+        !deps.policy.hasPersonalData()
+      )
         return undefined
       const target = tool.leakTarget
         ? tool.leakTarget(input, deps.policy.isKnownUrl)

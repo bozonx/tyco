@@ -4,6 +4,7 @@ const QUIET_CORE_OPERATIONS = new Set([
   'script',
   'webhook',
   'core.aiTask',
+  'core.profileTask',
   'core.correct',
   'core.translate',
   'core.transformation',

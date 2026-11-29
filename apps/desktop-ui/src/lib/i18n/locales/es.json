@@ -1550,6 +1550,9 @@
   "operations": {
     "aiTask": "Comando de IA",
     "aiTaskDescription": "Procesa el texto según tu instrucción en un solo paso y puede ejecutar otros comandos",
+    "profileTask": "Comando de IA del perfil",
+    "profileTaskDescription": "Ejecuta una tarea de IA con los permisos del perfil seleccionado",
+    "profileTaskUnavailable": "El perfil del comando no está disponible. Comprueba que exista y que su espacio de trabajo esté conectado.",
     "askInCurrentChat": "Al chat actual",
     "askInCurrentChatDescription": "Abre el chat actual con el texto adjunto",
     "askInNewChat": "A un nuevo chat",

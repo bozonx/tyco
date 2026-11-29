@@ -20,6 +20,7 @@ interface Schema {
   type?: string
   enum?: unknown[]
   anyOf?: Schema[]
+  not?: Schema
   properties?: Record<string, Schema>
   propertyNames?: Schema
   required?: string[]
@@ -50,6 +51,7 @@ const equal = (a: unknown, b: unknown) =>
   JSON.stringify(a) === JSON.stringify(b)
 
 function valid(value: unknown, shape: Schema): boolean {
+  if (shape.not && valid(value, shape.not)) return false
   if (shape.anyOf) return shape.anyOf.some((choice) => valid(value, choice))
   if (shape.enum && !shape.enum.some((choice) => equal(value, choice)))
     return false
@@ -465,12 +467,19 @@ export function normalizeCommands(value: unknown): UserConfig['commands'] {
         ? schemaValue.$defs.scriptOperationConfig
         : command.operationId === 'webhook'
           ? schemaValue.$defs.webhookOperationConfig
-          : undefined
-    if (toolSchema)
-      command.operationConfig = repair(
-        command.operationConfig,
-        toolSchema as Schema
-      ) as Record<string, unknown>
+          : command.operationId === 'core.profileTask'
+            ? schemaValue.$defs.profileCommandOperationConfig
+            : undefined
+    if (!toolSchema) continue
+    const shape = toolSchema as Schema
+    const config = command.operationConfig
+    const toolRef = shape.properties?.extraTools?.items
+    // A malformed tool name must not be repaired into a whole-source grant.
+    if (toolRef && Array.isArray(config.extraTools))
+      config.extraTools = config.extraTools.filter((item) =>
+        valid(item, toolRef)
+      )
+    command.operationConfig = repair(config, shape) as Record<string, unknown>
   }
   return deduplicate(
     commands.filter((command) => command.operationId !== 'core.translate')
@@ -497,6 +506,12 @@ export function normalizeMainWorkspaceReferences(
       value.vaultId === mainWorkspaceId
     )
       delete value.vaultId
+  }
+  if (Array.isArray(config.commands)) {
+    for (const command of config.commands) {
+      if (isRecord(command) && command.operationId === 'core.profileTask')
+        canonicalize(command.operationConfig)
+    }
   }
   if (Array.isArray(config.actionPages)) {
     for (const page of config.actionPages) {

@@ -59,6 +59,7 @@ fn refused(message: impl Into<String>) -> AppError {
 enum ContextKind {
     Profile,
     Command,
+    ProfileCommand,
 }
 
 /// The access of a context to a destination.
@@ -83,10 +84,16 @@ fn access_of(
     match kind {
         ContextKind::Profile => own.unwrap_or(profile_default),
         // nobody answers in a command: asking means no
-        ContextKind::Command => match own.unwrap_or(command_default) {
-            HttpAccess::AskEach => HttpAccess::Off,
-            other => other,
-        },
+        ContextKind::Command | ContextKind::ProfileCommand => {
+            match own.unwrap_or(if kind == ContextKind::Command {
+                command_default
+            } else {
+                profile_default
+            }) {
+                HttpAccess::AskEach => HttpAccess::Off,
+                other => other,
+            }
+        }
     }
 }
 
@@ -129,6 +136,30 @@ impl HttpContextPolicy {
                 let device = device_settings(config, "profiles", profile_id.trim());
                 Ok(Self {
                     kind: ContextKind::Profile,
+                    settings: HttpSettings::merged(profile.http.as_ref(), device.as_ref()),
+                })
+            }
+            ToolCallContext::ProfileCommand {
+                profile_id,
+                command_id,
+            } => {
+                let profile = profile.ok_or_else(|| refused("The profile is unavailable"))?;
+                if !super::permissions::is_profile_command_tool_allowed(
+                    config,
+                    command_id,
+                    profile_id,
+                    profile,
+                    HTTP_SOURCE_ID,
+                    HTTP_TOOL_NAME,
+                    false,
+                )? {
+                    return Err(refused(
+                        "http_request is not enabled for this profile command",
+                    ));
+                }
+                let device = device_settings(config, "profiles", profile_id);
+                Ok(Self {
+                    kind: ContextKind::ProfileCommand,
                     settings: HttpSettings::merged(profile.http.as_ref(), device.as_ref()),
                 })
             }
@@ -181,8 +212,11 @@ impl HttpContextPolicy {
                 "A credential is never sent over plain HTTP to the internet",
             ));
         }
-        if self.kind == ContextKind::Command
-            && !(is_read_method(method) && is_https && class == AddressClass::Public)
+        if self.kind != ContextKind::Profile
+            && !(self.kind == ContextKind::Command
+                && is_read_method(method)
+                && is_https
+                && class == AddressClass::Public)
             && !self.has_rule(method, origin, class)
         {
             return Err(refused(format!(

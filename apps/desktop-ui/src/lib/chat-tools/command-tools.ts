@@ -16,8 +16,11 @@ import type {
 } from './chat-tool-registry'
 import { adaptCommand } from './registered-operation-adapter'
 import {
+  AI_COMMAND_MAX_DEPTH,
   COMMANDS_SOURCE,
+  type CatalogTool,
   commandRisk,
+  highestRisk,
   isCommandPicked,
   isSourceEnabledInProfile,
 } from './tool-catalog'
@@ -56,7 +59,76 @@ export function createCommandToolProvider(
       if (!isSourceEnabledInProfile(settings, COMMANDS_SOURCE)) return []
 
       const allCommands = deps.commands()
-      const riskLookup = commandRiskLookup(allCommands)
+      type ProfileToolsCache = Map<
+        string,
+        Promise<readonly CatalogTool[] | undefined>
+      >
+      const toolsFetched: ProfileToolsCache = new Map()
+
+      const riskOf = async (
+        root: CommandConfig,
+        commands: readonly CommandConfig[],
+        cache: ProfileToolsCache
+      ) => {
+        const lookup = commandRiskLookup(commands)
+        const byId = new Map(commands.map((command) => [command.id, command]))
+        const seen = new Set<string>()
+        const profileTools = new Map<
+          string,
+          readonly CatalogTool[] | undefined
+        >()
+        let layer: CommandConfig[] = [root]
+        for (
+          let depth = 1;
+          depth <= AI_COMMAND_MAX_DEPTH && layer.length;
+          depth++
+        ) {
+          const branches = await Promise.all(
+            layer.map(async (command) => {
+              if (command.isEnabled === false || seen.has(command.id)) return []
+              seen.add(command.id)
+              const read = deps.operations.get(
+                command.operationId
+              )?.profileCommandTools
+              if (read) {
+                if (!cache.has(command.id)) {
+                  cache.set(
+                    command.id,
+                    read(command).catch((error: unknown) => {
+                      deps.warn?.(String(error))
+                      return undefined
+                    })
+                  )
+                }
+                const tools = await cache.get(command.id)
+                profileTools.set(command.id, tools)
+                return (
+                  tools?.flatMap((tool) =>
+                    tool.source.kind === 'commands' ? [tool.name] : []
+                  ) ?? []
+                )
+              }
+              return (
+                lookup
+                  .whitelistOf(command)
+                  ?.flatMap((ref) =>
+                    ref.sourceKind === 'commands' && ref.toolName
+                      ? [ref.toolName]
+                      : []
+                  ) ?? []
+              )
+            })
+          )
+          layer = branches.flat().flatMap((id) => {
+            const command = byId.get(id)
+            return command ? [command] : []
+          })
+        }
+        return commandRisk(root, {
+          ...lookup,
+          profileToolsOf: ({ id }) => profileTools.get(id),
+        })
+      }
       const env = deps.environment?.()
       const definitions: ChatToolDefinition[] = []
 
@@ -80,7 +152,7 @@ export function createCommandToolProvider(
 
         // Tools that cannot run from chat (e.g. editor paste/copy) are omitted.
         if (tool.canRunFromChat === false) continue
-        if (tool.getUnavailableReasonKey?.()) continue
+        if (tool.getUnavailableReasonKey?.(command.operationConfig)) continue
         // the model gives the input whole, so a structured one needs no parser
         if (
           env &&
@@ -90,8 +162,9 @@ export function createCommandToolProvider(
         )
           continue
 
+        const risk = await riskOf(command, allCommands, toolsFetched)
         const chatTool = await adaptCommand(command, tool, {
-          risk: commandRisk(command, riskLookup),
+          risk,
           run: async (input, signal) => {
             const current = deps
               .commands()
@@ -101,6 +174,17 @@ export function createCommandToolProvider(
               JSON.stringify(current) !== JSON.stringify(command)
             )
               throw new Error('The command changed during this turn')
+            if (risk !== 'external') {
+              const currentRisk = await riskOf(
+                current,
+                deps.commands(),
+                new Map()
+              )
+              if (highestRisk([risk, currentRisk]) !== risk)
+                throw new Error(
+                  'The command permissions changed during this turn'
+                )
+            }
             const run = await runWithinCommandLimit(
               deps.runLimitSec?.(),
               signal,

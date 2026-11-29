@@ -1550,6 +1550,9 @@
   "operations": {
     "aiTask": "AI 指令",
     "aiTaskDescription": "依你的指示一步處理文字，並可執行其他指令",
+    "profileTask": "設定檔 AI 指令",
+    "profileTaskDescription": "使用所選設定檔的權限執行 AI 任務",
+    "profileTaskUnavailable": "指令的設定檔無法使用。請確認設定檔存在且其工作區已連線。",
     "askInCurrentChat": "發送到目前聊天",
     "askInCurrentChatDescription": "開啟目前聊天並附帶該文字",
     "askInNewChat": "發送到新聊天",
