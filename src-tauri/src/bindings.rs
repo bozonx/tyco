@@ -106,7 +106,6 @@ fn visit_command_types(visitor: &mut impl TypeVisitor) {
     visitor.visit::<services::ai_workspace::HttpAccess>();
     visitor.visit::<services::ai_workspace::HttpAccessSettings>();
     visitor.visit::<services::ai_workspace::HttpRule>();
-    visitor.visit::<services::ai_workspace::HttpCredentialGrant>();
     visitor.visit::<services::ai_workspace::HttpSettings>();
     visitor.visit::<services::ai_workspace::AiProfile>();
     visitor.visit::<services::ai_workspace::AiProject>();

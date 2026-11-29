@@ -78,18 +78,23 @@ something new.
   read (GET, HEAD) over HTTPS to the internet asks, and you can allow it for
   the chat or always at that address; a write (POST, PUT, PATCH, DELETE)
   asks every time unless you choose **Always allow** for that method at that
-  address. The profile settings list these rules for removal. Plain HTTP, the
+  address. The **HTTP requests** section of the profile settings switches
+  the tool and lists these rules for removal. Plain HTTP, the
   local network and this computer ask for every call, with "allow once"
   only; in the profile you can switch each of them to the regular approvals
   or off. The local network and this computer are set per device. Link-local
   and cloud metadata addresses are never reached.
-- Credentials for those requests: in the profile or AI command settings you
-  grant a **secret variable** to one exact address (scheme, host, port), in
-  one header (e.g. `Authorization: Bearer …`). The assistant sees the
-  variable's name, never its value, and the value is sent only to that
-  address, over HTTPS (plain HTTP only on this computer or the local network).
-  A value shorter than 4 characters is never sent. The value is hidden in what comes back, but a service could echo it in
-  another form, so grant credentials only to services you trust.
+- Keys and tokens for those requests: give a **secret variable** a
+  **site for AI requests** in Settings → Variables (one exact address:
+  scheme, host, port), then tick it under **Secret variables** in the HTTP
+  settings of a profile or an AI command. The assistant writes it into a
+  header (e.g. `Authorization: Bearer {{var:API_KEY}}`) and TyCo puts the
+  value in. The assistant sees the variable's name, never its value, and the
+  value is sent only to that site, only in a header, over HTTPS (plain HTTP
+  only on this computer or the local network). A value shorter than 4
+  characters is never sent. The value is hidden in what comes back, but a
+  service could echo it in another form, so grant secret variables only to
+  services you trust.
 - Today's date with the day of the week, your time zone and the name of your
   system (for example `Linux (Fedora Linux 44)` or `Windows 11`). Every
   assistant gets these — Ask AI, profiles and AI commands — with no setting.
@@ -149,7 +154,7 @@ model, so add only tools you trust with that text. An AI command has no files
 or memory. With HTTP on its list it reads the internet over HTTPS (GET and
 HEAD); write methods, plain HTTP, the local network and this computer need a
 rule in the command's settings naming the exact address and methods, and a
-credential needs a grant. A call outside them is refused without connecting.
+secret variable must be ticked there and have that address as its site. A call outside them is refused without connecting.
 
 ## When an assistant asks
 

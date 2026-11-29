@@ -75,22 +75,16 @@
         @update="changeSettings({ tools: $event })"
       />
 
-      <SettingsSection
-        v-if="isHttpAvailable"
-        :title="t('chatTools.http.group')"
-        :info="t('chatTools.http.profileSettingsHint')"
-      >
-        <div class="settings-section-content">
-          <HttpToolSettings
-            kind="profile"
-            :shared="profile.http"
-            :device="deviceHttp"
-            :secret-variables="secretVariables"
-            :has-value="hasSecretValue"
-            @update="updateHttp"
-          />
-        </div>
-      </SettingsSection>
+      <SettingsProfileHttpSection
+        :tools="profile.tools"
+        :catalog="desktopStore.userConfig?.tools"
+        :http="profile.http"
+        :device="deviceHttp"
+        :secret-variables="secretVariables"
+        :has-value="hasSecretValue"
+        @update-tools="changeSettings({ tools: $event })"
+        @update-http="updateHttp"
+      />
 
       <SettingsProfileCommandTools
         :commands="commands"
@@ -211,9 +205,9 @@ import FieldRow from '../common/FieldRow.vue'
 import InlineNotice from '../common/InlineNotice.vue'
 import PathDisplay from '../common/PathDisplay.vue'
 import StateMessage from '../common/StateMessage.vue'
-import HttpToolSettings from './HttpToolSettings.vue'
 import SettingsDetailHeader from './SettingsDetailHeader.vue'
 import SettingsProfileCommandTools from './SettingsProfileCommandTools.vue'
+import SettingsProfileHttpSection from './SettingsProfileHttpSection.vue'
 import SettingsProfileMemorySection from './SettingsProfileMemorySection.vue'
 import SettingsProfileProjectAccess from './SettingsProfileProjectAccess.vue'
 import SettingsProfileToolsSection from './SettingsProfileToolsSection.vue'
@@ -227,9 +221,6 @@ const props = defineProps<{
 }>()
 const { navigate, draft } = useSettingsContext()
 const secretsStore = useSecretsStore()
-const isHttpAvailable = computed(() =>
-  isSourceAvailable(desktopStore.userConfig?.tools, HTTP_SOURCE)
-)
 const deviceHttp = computed(() =>
   deviceHttpSettings(draft.value.tools, 'profiles', props.profileId)
 )
@@ -261,9 +252,12 @@ const desktopStore = useDesktopStore()
 const commands = computed(() => desktopStore.userConfig?.commands ?? [])
 
 const pluginToolSources = usePluginToolSources()
-// the projects decide on the file tools: they have no switch of their own
+// the projects decide on the file tools: they have no switch of their own;
+// HTTP requests have a section of their own
 const toolSources = computed(() => [
-  ...CORE_CATALOG.filter((entry) => entry.source !== FILES_SOURCE),
+  ...CORE_CATALOG.filter(
+    (entry) => entry.source !== FILES_SOURCE && entry.source !== HTTP_SOURCE
+  ),
   ...pluginToolSources.value,
 ])
 

@@ -147,25 +147,37 @@ as the model gives it, the response as it comes; never offered in "Ask AI".
   `localNetwork`, `loopback`, each `off`, `askEach` or `regular`). Defaults: a
   profile `regular` for internet HTTPS and `askEach` for the rest; an AI
   command `regular` for internet HTTPS only, and `askEach` counts as `off`
-  there. Local network and loopback, and the rules and grants whose origin is
+  there. Local network and loopback, and the rules whose origin is
   device-local (a private or loopback IP, `localhost`, a single-label name),
   live in `tools.httpLocal.{profiles,commands}.<id>` of the device; the rest
   in `AiProfile.http` or `operationConfig.http` of the command
   (`validate_settings` enforces the split).
+- Secret variables: a secret variable names the only origin it may be sent
+  to, `aiHttpOrigin` (Settings → Variables); a context grants it by id
+  (`HttpSettings.secretVariableIds`, shared part only). The model writes
+  `{{var:NAME}}` in a header value, e.g. `Authorization: Bearer
+{{var:NAME}}`, and is told the granted names with their origins; a
+  variable without an origin is not offered. A variable in the URL, the
+  body or a header name is refused (`misplaced_variable`); one not granted,
+  not secret or for another origin is refused by `secret_for`. A secret is
+  never sent over plain HTTP to the internet.
 - Profile approvals: the tool's policy only switches it (`isPolicyByCall`;
-  the settings show "By rules", default `ask`) and `accessFor` decides
+  the profile shows it as a section of its own, `SettingsProfileHttpSection`,
+  switched "Off" or "By rules" in its header, not in the list of tools;
+  default `ask`) and `accessFor` decides
   (`off` → `deny`, `askEach` → asks every call with "allow once" only via
   `asksEveryCall`, `regular` → `allow` under a matching rule, else `ask`). The
-  key is `http_request:read|write:<method>:<origin>:<credential|none>[:class]`;
+  key is `http_request:read|write:<method>:<origin>:<variables|none>[:class]`
+  (the sorted names of the secret variables, comma-separated);
   a host name is assumed `public`. Rust refuses a call whose resolution
   differs (`Stale` `addressClassChanged`); the chat drops the chat approval of
   the key and keys the host by the reported class from then on. Writes offer
   no chat-wide answer and no "allow all" (`approvalChoices`); "always" writes
   an origin/method rule with its class (`httpRule` target). Writes and calls
-  with a credential `asksAfterUntrustedContent`, except when the only
+  with a secret variable `asksAfterUntrustedContent`, except when the only
   untrusted content came from that origin (`untrustedSource`).
 - Leak target `origin:<origin>`; a rule at the origin gives leak consent.
-  Only a sensitive result (a credential, loopback or private) marks the chat
+  Only a sensitive result (a secret variable, loopback or private) marks the chat
   as holding personal data (`notePersonalData` of the call); a stored result
   without `"isSensitive": false` counts as personal on restore
   (`isPersonalResult`).
@@ -175,9 +187,10 @@ as the model gives it, the response as it comes; never offered in "Ask AI".
   bound to the context (15 minutes); the approval card shows it. A rule given
   for loopback or private stays on the device even for a dotted host name
   (`is_device_local_rule`).
-  `run_ai_http_request` takes the handle, checks the policy and grant again,
-  then reads the secret (`var.<id>`, which may unlock the vault; preparing
-  only reads the stored ids) and sends it in the granted header. The value is
+  `run_ai_http_request` takes the handle, checks the policy, the grants and
+  the origins again, then reads the secrets (`var.<id>`, which may unlock the
+  vault; preparing only reads the stored ids) and puts them into the header
+  values. The card shows the `{{var:NAME}}` and the names. Every value is
   redacted from headers, body and errors before truncation, at the size
   boundary too; a value shorter than 4 characters is refused, since it could
   not be hidden. A run is stopped through its abort handle. A grant never binds the variable for the proxy

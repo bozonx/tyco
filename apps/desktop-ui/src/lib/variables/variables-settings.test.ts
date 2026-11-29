@@ -10,7 +10,9 @@ import {
   newVariableId,
   removeVariable,
   renameVariableIn,
+  setVariableAiHttpOrigin,
   setVariableValue,
+  typedAiHttpOrigin,
   unsetUsedVariables,
   variableUsers,
   variableReferenceIssues,
@@ -284,6 +286,49 @@ describe('variables settings', () => {
         canUseSecrets: true,
       })
     ).toEqual([{ kind: 'secretNotAllowed', name: 'TOKEN' }])
+  })
+})
+
+describe('the site of a secret variable for AI requests', () => {
+  it('reads a typed origin, https assumed', () => {
+    expect(typedAiHttpOrigin(' api.example.com ')).toBe(
+      'https://api.example.com'
+    )
+    expect(typedAiHttpOrigin('http://localhost:3000')).toBe(
+      'http://localhost:3000'
+    )
+    expect(typedAiHttpOrigin('HTTPS://API.example.com/')).toBe(
+      'https://api.example.com'
+    )
+    expect(typedAiHttpOrigin('')).toBeNull()
+    expect(typedAiHttpOrigin('https://api.example.com/v1')).toBeUndefined()
+    expect(typedAiHttpOrigin('ftp://example.com')).toBeUndefined()
+  })
+
+  it('is kept by secret variables only and cleared by null', () => {
+    const target = {
+      variables: [
+        { id: 'tok', name: 'TOKEN', isSecret: true },
+        { id: 'plain', name: 'PLAIN' },
+      ],
+    }
+    setVariableAiHttpOrigin(target, 'tok', 'https://api.example.com')
+    setVariableAiHttpOrigin(target, 'plain', 'https://api.example.com')
+    expect(target.variables).toEqual([
+      {
+        id: 'tok',
+        name: 'TOKEN',
+        isSecret: true,
+        aiHttpOrigin: 'https://api.example.com',
+      },
+      { id: 'plain', name: 'PLAIN' },
+    ])
+    setVariableAiHttpOrigin(target, 'tok', null)
+    expect(target.variables[0]).toEqual({
+      id: 'tok',
+      name: 'TOKEN',
+      isSecret: true,
+    })
   })
 })
 

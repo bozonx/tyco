@@ -31,23 +31,46 @@ describe('HttpToolSettings', () => {
     expect(wrapper.find('[role="status"]').exists()).toBe(true)
   })
 
-  it('warns about a credential for plain HTTP to the internet', () => {
+  it('warns about a secret variable for plain HTTP to the internet', () => {
     const wrapper = mountWith({
-      shared: {
-        ...emptyHttpSettings(),
-        credentials: [
-          {
-            variableId: 'v',
-            origin: 'http://api.example.com',
-            header: 'X-Key',
-          },
-        ],
-      },
-      secretVariables: [{ id: 'v', name: 'KEY' }],
+      shared: { ...emptyHttpSettings(), secretVariableIds: ['v'] },
+      secretVariables: [
+        { id: 'v', name: 'KEY', aiHttpOrigin: 'http://api.example.com' },
+      ],
     })
     expect(wrapper.find('[role="status"]').text()).toContain(
       'http://api.example.com'
     )
+  })
+
+  it('grants a secret variable in the shared part', async () => {
+    const wrapper = mountWith({
+      secretVariables: [
+        { id: 'v', name: 'KEY', aiHttpOrigin: 'https://api.example.com' },
+        { id: 'w', name: 'NO_SITE' },
+      ],
+      hasValue: (id: string) => id === 'v',
+    })
+    expect(wrapper.text()).toContain('https://api.example.com')
+    expect(wrapper.text()).toContain('chatTools.http.noSite')
+    expect(wrapper.text()).toContain('chatTools.http.noValueHere')
+    await wrapper.find('input[type="checkbox"]').setValue(true)
+    expect(wrapper.emitted('update')?.[0]).toEqual([
+      { access: {}, rules: [], secretVariableIds: ['v'] },
+      undefined,
+    ])
+  })
+
+  it('lets a deleted variable be taken off', async () => {
+    const wrapper = mountWith({
+      shared: { ...emptyHttpSettings(), secretVariableIds: ['gone'] },
+    })
+    expect(wrapper.text()).toContain('chatTools.http.missingVariable')
+    const remove = wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('chatTools.http.remove'))!
+    await remove.trigger('click')
+    expect(wrapper.emitted('update')?.[0]).toEqual([undefined, undefined])
   })
 
   it('shows nothing to fix for a complete setup', () => {

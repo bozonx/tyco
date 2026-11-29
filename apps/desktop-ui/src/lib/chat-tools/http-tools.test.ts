@@ -49,10 +49,16 @@ function setup(
       isEncrypted: true,
       headers: [],
       bodyBytes: 0,
+      secretVariables: [],
     })),
     run: vi.fn(async () => OUTPUT),
     settingsOf: () => settings,
-    secretVariableName: (id: string) => (id === 'tok' ? 'TOKEN' : undefined),
+    secretVariableOf: (id: string) =>
+      id === 'tok'
+        ? { name: 'TOKEN', aiHttpOrigin: 'https://api.example.com' }
+        : id === 'nosite'
+          ? { name: 'NO_SITE' }
+          : undefined,
   }
   const policy = createChatToolPolicy({ canAsk: true })
   const context: ChatToolContext = {
@@ -80,7 +86,7 @@ const call = (input: unknown, id = 'c1') => ({
 })
 
 describe('http-tools', () => {
-  it('keys approvals by method kind, origin, credential and class', () => {
+  it('keys approvals by method kind, origin, secret variables and class', () => {
     const key = (input: unknown) => httpApprovalScope(httpCallOf(input)!)
     expect(key({ method: 'GET', url: 'https://api.example.com/a?b' })).toBe(
       'read:https://api.example.com:none'
@@ -92,9 +98,12 @@ describe('http-tools', () => {
       key({
         method: 'POST',
         url: 'https://api.example.com',
-        credential: 'TOKEN',
+        headers: {
+          Authorization: 'Bearer {{var:TOKEN}}',
+          'X-Pair': '{{var:KEY}}:{{var:TOKEN}}',
+        },
       })
-    ).toBe('write:POST:https://api.example.com:TOKEN')
+    ).toBe('write:POST:https://api.example.com:KEY,TOKEN')
     expect(key({ method: 'GET', url: 'http://localhost:3000/' })).toBe(
       'read:http://localhost:3000:none:loopback'
     )
@@ -179,21 +188,15 @@ describe('http-tools', () => {
     expect(approve(set)(call(post) as never)).toBe('approved')
     policy.noteUntrustedContent('origin:https://evil.example')
     expect(approve(set)(call(post, 'c2') as never)).toBe('user-approval')
-    // a read without a credential does not ask for it
+    // a read without a secret variable does not ask for it
     const get = { method: 'GET', url: 'https://api.example.com/items' }
     expect(approve(set)(call(get, 'c3') as never)).toBe('approved')
   })
 
-  it('never asks in an AI command and lists only the names of credentials', async () => {
+  it('never asks in an AI command and tells only the granted variables with a site', async () => {
     const settings: HttpSettings = {
       ...emptyHttpSettings(),
-      credentials: [
-        {
-          variableId: 'tok',
-          origin: 'https://api.example.com',
-          header: 'Authorization',
-        },
-      ],
+      secretVariableIds: ['tok', 'nosite', 'gone'],
     }
     const set = (await setup(settings, {
       kind: 'aiCommand',
@@ -205,6 +208,7 @@ describe('http-tools', () => {
     expect(definition.description).toContain(
       'TOKEN for https://api.example.com'
     )
+    expect(definition.description).not.toContain('NO_SITE')
     expect(
       approve(set)(
         call({ method: 'DELETE', url: 'http://localhost/' }) as never

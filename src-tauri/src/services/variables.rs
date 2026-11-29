@@ -326,6 +326,16 @@ pub fn references(template: &str) -> Vec<&str> {
         .collect()
 }
 
+/// `template` with each reference replaced by `value_of` its name; one
+/// without a value stays as it is.
+pub fn fill_references(template: &str, value_of: impl Fn(&str) -> Option<String>) -> String {
+    REFERENCE
+        .replace_all(template, |captures: &regex::Captures| {
+            value_of(&captures[1]).unwrap_or_else(|| captures[0].to_string())
+        })
+        .into_owned()
+}
+
 /// Missing dependencies and cyclic references, each once.
 #[cfg(test)]
 pub fn missing<'a>(

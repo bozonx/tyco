@@ -10,6 +10,7 @@ import {
   normalizedOrigin,
   splitHttpSettings,
   withHttpRule,
+  withSecretVariable,
 } from './http-access'
 
 describe('http-access', () => {
@@ -73,6 +74,25 @@ describe('http-access', () => {
     ).toBeUndefined()
     expect(isDeviceLocalOrigin('http://nas:5000')).toBe(true)
     expect(isDeviceLocalOrigin('https://api.example.com')).toBe(false)
+  })
+
+  it('grants secret variables in the shared part only', () => {
+    const granted = withSecretVariable(
+      withSecretVariable(undefined, 'a', true),
+      'b',
+      true
+    )
+    expect(granted.secretVariableIds).toEqual(['a', 'b'])
+    expect(withSecretVariable(granted, 'a', false).secretVariableIds).toEqual([
+      'b',
+    ])
+    const { shared, device } = splitHttpSettings(granted)
+    expect(shared.secretVariableIds).toEqual(['a', 'b'])
+    expect(device.secretVariableIds).toEqual([])
+    expect(
+      mergedHttpSettings(shared, { ...device, secretVariableIds: ['c'] })
+        .secretVariableIds
+    ).toEqual(['a', 'b'])
   })
 
   it('merges methods into the rule of the same origin and class', () => {

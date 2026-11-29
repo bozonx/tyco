@@ -4,8 +4,8 @@
 //! of its context, without reading a secret or connecting; the webview shows
 //! the prepared request on the approval card. `execute` takes the same
 //! immutable request by its single-use handle, checks the policy again, reads
-//! the granted secret and sends it through a client pinned to the checked
-//! addresses. See `dev_docs/architecture.md`, "The http_request tool".
+//! the granted secret variables the headers name as `{{var:NAME}}` and sends
+//! them through a client pinned to the checked addresses. See `dev_docs/architecture.md`, "The http_request tool".
 
 use std::collections::{BTreeMap, HashMap};
 use std::net::SocketAddr;
@@ -18,12 +18,11 @@ use serde_json::Value;
 use url::Url;
 
 use super::http_policy::{
-    check_header_name, is_read_method, HttpContextPolicy, FORBIDDEN_HEADERS, METHODS,
+    check_header_name, is_read_method, GrantedSecret, HttpContextPolicy, FORBIDDEN_HEADERS, METHODS,
 };
 use super::permissions::ToolCallContext;
 use crate::errors::AppError;
 use crate::locks::MutexExt;
-use crate::services::ai_workspace::HttpCredentialGrant;
 use crate::services::net::address::{self, AddressClass};
 use crate::services::secrets::{origin_of, SECRET_REF_PREFIX};
 use crate::services::variables;
@@ -70,13 +69,11 @@ const RETURNED_HEADERS: &[&str] = &[
 pub struct HttpToolRequest {
     pub method: String,
     pub url: String,
+    /// A value may hold `{{var:NAME}}` of a secret variable granted here for
+    /// the request's origin; Tyco puts the value in.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub headers: Option<BTreeMap<String, String>>,
-    /// The name of a secret variable granted to the request's origin.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub credential: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional, type = "unknown")]
     pub json: Option<Value>,
@@ -99,16 +96,15 @@ pub struct HttpPreparedInfo {
     pub origin: String,
     pub address_class: AddressClass,
     pub is_encrypted: bool,
-    /// As sent, sensitive values obscured; the credential header shows the
-    /// variable name instead of its value.
+    /// As sent, sensitive values obscured; a header with a secret variable
+    /// shows its `{{var:NAME}}` instead of the value.
     pub headers: Vec<(String, String)>,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub body_preview: Option<String>,
     pub body_bytes: usize,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub credential: Option<String>,
+    /// The secret variables the headers send.
+    pub secret_variables: Vec<String>,
 }
 
 /// The response as the model reads it.
@@ -129,7 +125,7 @@ pub struct HttpToolOutput {
     #[ts(optional)]
     pub content_type: Option<String>,
     pub is_binary: bool,
-    /// The response came with a credential or from this computer or the
+    /// The response came with a secret variable or from this computer or the
     /// local network: it may hold personal data.
     pub is_sensitive: bool,
 }
@@ -145,12 +141,36 @@ struct ValidatedRequest {
     port: u16,
     headers: Vec<(String, String)>,
     body: Option<Vec<u8>>,
-    credential: Option<String>,
+    /// The secret variables the header values name, each once.
+    secret_variables: Vec<String>,
     timeout: Duration,
 }
 
 fn invalid(message: impl Into<String>) -> AppError {
     AppError::InvalidInput(message.into())
+}
+
+/// Variables go only into header values: anywhere else they would be sent
+/// as they are.
+fn misplaced_variable(field: &str) -> AppError {
+    invalid(format!(
+        "Variables go only into header values, not into the {field}"
+    ))
+}
+
+fn has_variable(text: &str) -> bool {
+    !variables::references(text).is_empty()
+}
+
+fn json_has_variable(value: &Value) -> bool {
+    match value {
+        Value::String(text) => has_variable(text),
+        Value::Array(items) => items.iter().any(json_has_variable),
+        Value::Object(items) => items
+            .iter()
+            .any(|(key, value)| has_variable(key) || json_has_variable(value)),
+        _ => false,
+    }
 }
 
 fn has_secret_ref(text: &str) -> bool {
@@ -182,6 +202,9 @@ fn validate(request: &HttpToolRequest) -> Result<ValidatedRequest, AppError> {
     if has_secret_ref(raw_url) {
         return Err(invalid("Secret references are not allowed in a request"));
     }
+    if has_variable(raw_url) {
+        return Err(misplaced_variable("URL"));
+    }
     let mut url = Url::parse(raw_url).map_err(|error| invalid(format!("Invalid URL: {error}")))?;
     if !matches!(url.scheme(), "http" | "https") {
         return Err(invalid("Only http and https URLs are supported"));
@@ -208,11 +231,17 @@ fn validate(request: &HttpToolRequest) -> Result<ValidatedRequest, AppError> {
             if json_has_secret_ref(json) {
                 return Err(invalid("Secret references are not allowed in a request"));
             }
+            if json_has_variable(json) {
+                return Err(misplaced_variable("body"));
+            }
             Some(serde_json::to_vec(json)?)
         }
         (None, Some(body)) => {
             if has_secret_ref(body) {
                 return Err(invalid("Secret references are not allowed in a request"));
+            }
+            if has_variable(body) {
+                return Err(misplaced_variable("body"));
             }
             Some(body.as_bytes().to_vec())
         }
@@ -233,6 +262,7 @@ fn validate(request: &HttpToolRequest) -> Result<ValidatedRequest, AppError> {
         return Err(invalid(format!("At most {MAX_HEADERS} headers")));
     }
     let mut headers = Vec::new();
+    let mut secret_variables: Vec<String> = Vec::new();
     for (name, value) in given {
         let name = name.trim().to_string();
         if FORBIDDEN_HEADERS.contains(&name.to_ascii_lowercase().as_str()) {
@@ -248,6 +278,14 @@ fn validate(request: &HttpToolRequest) -> Result<ValidatedRequest, AppError> {
         if has_secret_ref(&value) {
             return Err(invalid("Secret references are not allowed in a request"));
         }
+        if has_variable(&name) {
+            return Err(misplaced_variable("header names"));
+        }
+        for reference in variables::references(&value) {
+            if !secret_variables.iter().any(|known| known == reference) {
+                secret_variables.push(reference.to_string());
+            }
+        }
         headers.push((name, value));
     }
     let has_content_type = headers
@@ -261,12 +299,6 @@ fn validate(request: &HttpToolRequest) -> Result<ValidatedRequest, AppError> {
     if !(1..=MAX_TIMEOUT_SECONDS).contains(&timeout_seconds) {
         return Err(invalid("timeoutSeconds must be between 1 and 120"));
     }
-    let credential = request
-        .credential
-        .as_deref()
-        .map(str::trim)
-        .filter(|name| !name.is_empty())
-        .map(str::to_string);
 
     Ok(ValidatedRequest {
         method,
@@ -277,7 +309,7 @@ fn validate(request: &HttpToolRequest) -> Result<ValidatedRequest, AppError> {
         port,
         headers,
         body,
-        credential,
+        secret_variables,
         timeout: Duration::from_secs(timeout_seconds),
     })
 }
@@ -289,16 +321,22 @@ pub struct PreparedHttpCall {
     request: ValidatedRequest,
     class: AddressClass,
     addresses: Vec<SocketAddr>,
-    grant: Option<HttpCredentialGrant>,
+    secrets: Vec<GrantedSecret>,
     created: Instant,
 }
 
 impl PreparedHttpCall {
-    /// The secret the call sends, `var.<id>`.
-    pub fn secret_id(&self) -> Option<String> {
-        self.grant
-            .as_ref()
-            .map(|grant| variables::secret_id(&grant.variable_id))
+    /// The secrets the call sends, `var.<id>`, by variable name.
+    pub fn secret_ids(&self) -> Vec<(String, String)> {
+        self.secrets
+            .iter()
+            .map(|secret| {
+                (
+                    secret.name.clone(),
+                    variables::secret_id(&secret.variable_id),
+                )
+            })
+            .collect()
     }
 }
 
@@ -311,27 +349,17 @@ fn check(
     request: &ValidatedRequest,
     class: AddressClass,
     has_secret: &dyn Fn(&str) -> bool,
-) -> Result<Option<HttpCredentialGrant>, AppError> {
-    let grant = request
-        .credential
-        .as_deref()
-        .map(|name| policy.grant_for(config, name, &request.origin))
-        .transpose()?;
-    if let Some(grant) = &grant {
-        if request
-            .headers
-            .iter()
-            .any(|(name, _)| name.eq_ignore_ascii_case(&grant.header))
-        {
-            return Err(invalid(format!(
-                "The header \"{}\" is set by the credential",
-                grant.header
-            )));
-        }
-        if !has_secret(&variables::secret_id(&grant.variable_id)) {
+) -> Result<Vec<GrantedSecret>, AppError> {
+    let secrets = request
+        .secret_variables
+        .iter()
+        .map(|name| policy.secret_for(config, name, &request.origin))
+        .collect::<Result<Vec<_>, _>>()?;
+    for secret in &secrets {
+        if !has_secret(&variables::secret_id(&secret.variable_id)) {
             return Err(AppError::VariableNotSet(format!(
                 "\"{}\" has no value on this device",
-                request.credential.as_deref().unwrap_or_default()
+                secret.name
             )));
         }
     }
@@ -340,9 +368,9 @@ fn check(
         &request.origin,
         request.is_https,
         class,
-        grant.is_some(),
+        !secrets.is_empty(),
     )?;
-    Ok(grant)
+    Ok(secrets)
 }
 
 /// The error of an approval given for another address class: the webview
@@ -387,21 +415,19 @@ fn shown_header_value(name: &str, value: &str) -> String {
 
 fn prepared_info(handle: &str, call: &PreparedHttpCall) -> HttpPreparedInfo {
     let request = &call.request;
-    let mut headers: Vec<(String, String)> = request
+    // a variable shows by its name: the value is put in only when sent
+    let headers: Vec<(String, String)> = request
         .headers
         .iter()
-        .map(|(name, value)| (name.clone(), shown_header_value(name, value)))
+        .map(|(name, value)| {
+            let shown = if has_variable(value) {
+                value.clone()
+            } else {
+                shown_header_value(name, value)
+            };
+            (name.clone(), shown)
+        })
         .collect();
-    if let Some(grant) = &call.grant {
-        headers.push((
-            grant.header.clone(),
-            format!(
-                "{}{{{{{}}}}}",
-                grant.prefix.as_deref().unwrap_or_default(),
-                request.credential.as_deref().unwrap_or_default()
-            ),
-        ));
-    }
     let body_preview = request.body.as_ref().map(|body| {
         let text = String::from_utf8_lossy(body);
         let mut preview: String = text.chars().take(BODY_PREVIEW_CHARACTERS).collect();
@@ -420,7 +446,7 @@ fn prepared_info(handle: &str, call: &PreparedHttpCall) -> HttpPreparedInfo {
         headers,
         body_preview,
         body_bytes: request.body.as_ref().map_or(0, Vec::len),
-        credential: request.credential.clone(),
+        secret_variables: request.secret_variables.clone(),
     }
 }
 
@@ -469,13 +495,13 @@ impl HttpRuns {
         if class != assumed {
             return Err(class_changed(assumed, class));
         }
-        let grant = check(policy, config, &request, class, has_secret)?;
+        let secrets = check(policy, config, &request, class, has_secret)?;
         let call = PreparedHttpCall {
             context,
             request,
             class,
             addresses,
-            grant,
+            secrets,
             created: Instant::now(),
         };
         let handle = crate::services::random_id::new_uuid();
@@ -546,51 +572,67 @@ impl HttpRuns {
     }
 }
 
-/// Checks a prepared call again right before it is sent: a rule or grant
-/// revoked since takes effect.
+/// Checks a prepared call again right before it is sent: a rule, a grant or
+/// a site changed since takes effect.
 pub fn recheck(
     call: &PreparedHttpCall,
     policy: &HttpContextPolicy,
     config: &Value,
     has_secret: &dyn Fn(&str) -> bool,
 ) -> Result<(), AppError> {
-    let grant = check(policy, config, &call.request, call.class, has_secret)?;
-    if grant != call.grant {
+    let secrets = check(policy, config, &call.request, call.class, has_secret)?;
+    if secrets != call.secrets {
         return Err(AppError::Stale(
-            "The credential grant changed; prepare the request again".into(),
+            "The granted variables changed; prepare the request again".into(),
         ));
     }
     Ok(())
 }
 
-/// Hides every exact occurrence of the secret, also as a URL would encode it.
-fn redact(text: &str, secret: Option<&str>) -> String {
-    let Some(secret) = secret.filter(|secret| secret.len() >= MIN_REDACTED_LEN) else {
-        return text.to_string();
-    };
-    let encoded: String = url::form_urlencoded::byte_serialize(secret.as_bytes()).collect();
-    let mut text = text.replace(secret, REDACTED);
-    if encoded != secret {
-        text = text.replace(&encoded, REDACTED);
+/// The secrets a text is searched for, longest first, so that a secret
+/// holding another is hidden whole.
+fn searched<'a>(secrets: &[&'a str]) -> Vec<&'a str> {
+    let mut items: Vec<&str> = secrets
+        .iter()
+        .copied()
+        .filter(|secret| secret.len() >= MIN_REDACTED_LEN)
+        .collect();
+    items.sort_by_key(|secret| std::cmp::Reverse(secret.len()));
+    items
+}
+
+/// Hides every exact occurrence of the secrets, also as a URL would encode
+/// them.
+fn redact(text: &str, secrets: &[&str]) -> String {
+    let mut text = text.to_string();
+    for secret in searched(secrets) {
+        let encoded: String = url::form_urlencoded::byte_serialize(secret.as_bytes()).collect();
+        text = text.replace(secret, REDACTED);
+        if encoded != secret {
+            text = text.replace(&encoded, REDACTED);
+        }
     }
     text
 }
 
-/// Drops a start of the secret the text ends with: a body cut at the size
-/// cap may end in the middle of it.
-fn trim_secret_start(text: &mut String, secret: Option<&str>) {
-    let Some(secret) = secret.filter(|secret| secret.len() >= MIN_REDACTED_LEN) else {
-        return;
-    };
-    for length in (1..secret.len()).rev() {
-        if !secret.is_char_boundary(length) {
-            continue;
+/// Drops a start of a secret the text ends with: a body cut at the size cap
+/// may end in the middle of it.
+fn trim_secret_start(text: &mut String, secrets: &[&str]) {
+    let mut longest = 0;
+    for secret in searched(secrets) {
+        for length in (1..secret.len()).rev() {
+            if length > longest
+                && secret.is_char_boundary(length)
+                && text.ends_with(&secret[..length])
+            {
+                longest = length;
+                break;
+            }
         }
-        if text.ends_with(&secret[..length]) {
-            text.truncate(text.len() - length);
-            text.push_str(REDACTED);
-            return;
-        }
+    }
+    if longest > 0 {
+        text.truncate(text.len() - longest);
+        text.push_str(REDACTED);
     }
 }
 
@@ -621,7 +663,7 @@ fn cut_to_chars(text: &str, limit: usize) -> (String, bool) {
 
 /// An error that may cross IPC: no URL (its query may hold data), no
 /// secret.
-fn sanitized_error(error: &reqwest::Error, origin: &str, secret: Option<&str>) -> AppError {
+fn sanitized_error(error: &reqwest::Error, origin: &str, secrets: &[&str]) -> AppError {
     let message = if error.is_timeout() {
         "The request timed out".to_string()
     } else if error.is_connect() {
@@ -639,18 +681,18 @@ fn sanitized_error(error: &reqwest::Error, origin: &str, secret: Option<&str>) -
             format!("The request failed: {detail}")
         }
     };
-    AppError::Failed(redact(&message, secret))
+    AppError::Failed(redact(&message, secrets))
 }
 
 /// The `Location` of a redirect as the model may see it.
-fn sanitized_location(base: &Url, value: &str, secret: Option<&str>) -> String {
+fn sanitized_location(base: &Url, value: &str, secrets: &[&str]) -> String {
     match base.join(value) {
         Ok(mut url) => {
             let _ = url.set_username("");
             let _ = url.set_password(None);
-            redact(url.as_str(), secret)
+            redact(url.as_str(), secrets)
         }
-        Err(_) => redact(value, secret),
+        Err(_) => redact(value, secrets),
     }
 }
 
@@ -663,37 +705,77 @@ fn keeps_method(status: u16, method: &str) -> bool {
     }
 }
 
-/// Sends a prepared call with the value of its granted secret.
+/// The header values with the secret variables put in.
+fn filled_headers(
+    request: &ValidatedRequest,
+    values: &BTreeMap<String, String>,
+) -> Result<Vec<(String, reqwest::header::HeaderValue)>, AppError> {
+    request
+        .headers
+        .iter()
+        .map(|(name, template)| {
+            let text = if has_variable(template) {
+                variables::fill_references(template, |name| values.get(name).cloned())
+            } else {
+                template.clone()
+            };
+            let mut value = reqwest::header::HeaderValue::from_str(&text).map_err(|_| {
+                invalid(format!(
+                    "A variable cannot be sent in the header \"{name}\""
+                ))
+            })?;
+            if has_variable(template) {
+                value.set_sensitive(true);
+            }
+            Ok((name.clone(), value))
+        })
+        .collect()
+}
+
+/// Sends a prepared call with the values of its secret variables, by name.
 pub async fn send(
     call: PreparedHttpCall,
-    secret: Option<String>,
+    secrets: BTreeMap<String, String>,
     output_limit_characters: usize,
 ) -> Result<HttpToolOutput, AppError> {
     let timeout = call.request.timeout;
-    tokio::time::timeout(timeout, send_within(call, secret, output_limit_characters))
+    tokio::time::timeout(timeout, send_within(call, secrets, output_limit_characters))
         .await
         .map_err(|_| AppError::Failed("The request timed out".into()))?
 }
 
 async fn send_within(
     call: PreparedHttpCall,
-    secret: Option<String>,
+    values: BTreeMap<String, String>,
     output_limit_characters: usize,
 ) -> Result<HttpToolOutput, AppError> {
     let request = &call.request;
-    let secret = secret.as_deref();
-    if call.grant.is_some() && secret.is_none_or(str::is_empty) {
-        return Err(AppError::VariableNotSet(
-            "The granted variable has no value on this device".into(),
-        ));
+    for secret in &call.secrets {
+        match values.get(&secret.name).map(String::as_str) {
+            None | Some("") => {
+                return Err(AppError::VariableNotSet(format!(
+                    "\"{}\" has no value on this device",
+                    secret.name
+                )))
+            }
+            // a value this short could not be told apart in the response,
+            // so it could not be hidden there: it is not sent at all
+            Some(value) if value.len() < MIN_REDACTED_LEN => {
+                return Err(AppError::InvalidInput(format!(
+                    "The value of \"{}\" is shorter than {MIN_REDACTED_LEN} characters and is not sent",
+                    secret.name
+                )))
+            }
+            Some(_) => {}
+        }
     }
-    // a value this short could not be told apart in the response, so it
-    // could not be hidden there: it is not sent at all
-    if call.grant.is_some() && secret.is_some_and(|value| value.len() < MIN_REDACTED_LEN) {
-        return Err(AppError::InvalidInput(format!(
-            "The granted value is shorter than {MIN_REDACTED_LEN} characters and is not sent"
-        )));
-    }
+    let secrets: Vec<&str> = call
+        .secrets
+        .iter()
+        .filter_map(|secret| values.get(&secret.name).map(String::as_str))
+        .collect();
+    let secrets = secrets.as_slice();
+    let headers = filled_headers(request, &values)?;
     let host = request.host.trim_start_matches('[').trim_end_matches(']');
     // pinned to the checked addresses against DNS rebinding; no ambient
     // proxy; the hostname stays for routing and TLS verification
@@ -712,15 +794,8 @@ async fn send_within(
     let mut hops = 0;
     let response = loop {
         let mut builder = client.request(method.clone(), url.clone());
-        for (name, value) in &request.headers {
-            builder = builder.header(name, value);
-        }
-        if let (Some(grant), Some(secret)) = (&call.grant, secret) {
-            let value = format!("{}{secret}", grant.prefix.as_deref().unwrap_or_default());
-            let mut value = reqwest::header::HeaderValue::from_str(&value)
-                .map_err(|_| invalid("The credential cannot be sent in a header"))?;
-            value.set_sensitive(true);
-            builder = builder.header(grant.header.as_str(), value);
+        for (name, value) in &headers {
+            builder = builder.header(name, value.clone());
         }
         if let Some(body) = &request.body {
             builder = builder.body(body.clone());
@@ -728,7 +803,7 @@ async fn send_within(
         let response = builder
             .send()
             .await
-            .map_err(|error| sanitized_error(&error, &request.origin, secret))?;
+            .map_err(|error| sanitized_error(&error, &request.origin, secrets))?;
         let status = response.status().as_u16();
         let location = response
             .headers()
@@ -745,14 +820,14 @@ async fn send_within(
         hops += 1;
         url = next;
     };
-    read_response(response, &url, &call, secret, output_limit_characters).await
+    read_response(response, &url, &call, secrets, output_limit_characters).await
 }
 
 async fn read_response(
     response: reqwest::Response,
     url: &Url,
     call: &PreparedHttpCall,
-    secret: Option<&str>,
+    secrets: &[&str],
     output_limit_characters: usize,
 ) -> Result<HttpToolOutput, AppError> {
     let status = response.status();
@@ -764,9 +839,9 @@ async fn read_response(
         }
         let value = String::from_utf8_lossy(value.as_bytes()).to_string();
         let value = if name == "location" {
-            sanitized_location(url, &value, secret)
+            sanitized_location(url, &value, secrets)
         } else {
-            redact(&value, secret)
+            redact(&value, secrets)
         };
         // redacted first, then cut: the output frame has room for short ones
         let (value, _) = cut_to_chars(&value, MAX_HEADER_OUTPUT_CHARACTERS);
@@ -786,7 +861,8 @@ async fn read_response(
     let mut is_cut = false;
     let mut stream = response.bytes_stream();
     while let Some(chunk) = stream.next().await {
-        let chunk = chunk.map_err(|error| sanitized_error(&error, &call.request.origin, secret))?;
+        let chunk =
+            chunk.map_err(|error| sanitized_error(&error, &call.request.origin, secrets))?;
         let room = MAX_RESPONSE_BYTES - bytes.len();
         if chunk.len() > room {
             bytes.extend_from_slice(&chunk[..room]);
@@ -812,9 +888,9 @@ async fn read_response(
     let limit = output_limit_characters.clamp(1, MAX_OUTPUT_CHARACTERS);
     let (body, is_truncated) = match text {
         Some(text) => {
-            let mut text = redact(&text, secret);
+            let mut text = redact(&text, secrets);
             if is_cut {
-                trim_secret_start(&mut text, secret);
+                trim_secret_start(&mut text, secrets);
             }
             let (body, is_longer) = cut_to_chars(&text, limit);
             (Some(body), is_cut || is_longer)
@@ -830,7 +906,7 @@ async fn read_response(
         is_truncated,
         body_bytes: bytes.len() as u64,
         content_type,
-        is_sensitive: call.grant.is_some()
+        is_sensitive: !call.secrets.is_empty()
             || matches!(call.class, AddressClass::Loopback | AddressClass::Private),
     })
 }

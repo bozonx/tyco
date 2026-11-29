@@ -10,13 +10,19 @@
       </Badge>
       <Badge v-if="!request.isEncrypted" tone="warning">
         {{
-          request.credential
-            ? t('chatTools.http.unencryptedCredential')
+          request.secretVariables.length
+            ? t('chatTools.http.unencryptedSecret')
             : t('chatTools.http.unencrypted')
         }}
       </Badge>
-      <Badge v-if="request.credential" tone="muted">
-        {{ t('chatTools.http.credential', { name: request.credential }) }}
+      <Badge
+        v-for="name in request.secretVariables"
+        :key="name"
+        tone="muted"
+        :title="t('chatTools.http.secretVariableSent')"
+      >
+        <AppIcon icon="mdi:lock-outline" size="sm" aria-hidden="true" />
+        {{ name }}
       </Badge>
     </div>
     <template v-if="request.headers.length">
@@ -36,6 +42,7 @@
 import { computed } from 'vue'
 
 import { useI18n } from '../../composables/use-i18n'
+import AppIcon from '../common/AppIcon.vue'
 import Badge from '../common/Badge.vue'
 import type { AddressClass, HttpPreparedInfo } from '@tyco/shared'
 

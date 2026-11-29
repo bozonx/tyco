@@ -86,6 +86,33 @@ describe('AiCommandOperationFields', () => {
     desktop.dispose()
   })
 
+  it('offers HTTP requests among the tools', () => {
+    const desktop = installFakeDesktop()
+    const command = createCommand('core.aiTask', 'agent')
+    const wrapper = mount(AiCommandOperationFields, {
+      props: {
+        command: {
+          ...command,
+          operationConfig: { ...command.operationConfig, tools: [] },
+        },
+        warnings: [],
+      },
+      global: { stubs: { AiCommandAddToolModal: true, ConfirmModal: true } },
+    })
+
+    const groups = wrapper
+      .findComponent({ name: 'AiCommandAddToolModal' })
+      .props('candidateGroups') as { id: string; items: { ref: ToolRef }[] }[]
+    expect(
+      groups.find((group) => group.id === 'http')?.items.map((item) => item.ref)
+    ).toEqual([
+      { sourceKind: 'core', sourceId: 'http', toolName: 'http_request' },
+    ])
+
+    wrapper.unmount()
+    desktop.dispose()
+  })
+
   it('displays added tools and requests confirmation on removal', async () => {
     const desktop = installFakeDesktop()
     const command = createCommand('core.aiTask', 'agent')

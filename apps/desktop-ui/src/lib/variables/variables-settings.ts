@@ -12,6 +12,7 @@ import {
   type VariableNameIssue,
 } from '@tyco/shared'
 
+import { normalizedOrigin } from '../chat-tools/http-access'
 import { renameVariable, variableUsage } from './command-variables'
 
 type VariablesConfig = Pick<
@@ -125,6 +126,37 @@ export function setVariableValue(
 ): void {
   const { [id]: _previous, ...rest } = config.variableValues
   config.variableValues = value.trim() ? { ...rest, [id]: value } : rest
+}
+
+/**
+ * The origin typed for an AI request, `https://` assumed when no scheme is
+ * given; an empty text clears it (`null`), one that is not an origin gives
+ * undefined
+ */
+export function typedAiHttpOrigin(text: string): string | null | undefined {
+  const trimmed = text.trim()
+  if (!trimmed) return null
+  return normalizedOrigin(
+    trimmed.includes('://') ? trimmed : `https://${trimmed}`
+  )
+}
+
+/**
+ * Sets the only origin an AI request may send the secret variable `id` to, or
+ * clears it with `null`
+ */
+export function setVariableAiHttpOrigin(
+  config: Pick<UserConfig, 'variables'>,
+  id: string,
+  origin: string | null
+): void {
+  config.variables = config.variables.map((variable) => {
+    if (variable.id !== id) return variable
+    const { aiHttpOrigin: _previous, ...rest } = variable
+    return origin && variable.isSecret
+      ? { ...rest, aiHttpOrigin: origin }
+      : rest
+  })
 }
 
 /**

@@ -6,7 +6,7 @@
 
 Связано: `dev_docs/architecture.md` («Terms: AI workspace and profile files»,
 «Operations, commands and tools», «Tool sources and permissions»), `dev_docs/chat-files.md`, «The http_request tool» в `architecture.md`
-(гранты учётных данных профиля и команды).
+(секретные переменные, выданные профилю и команде).
 
 ## 1. Идея
 
@@ -57,7 +57,8 @@
   настраиваются. Правила чувствительных файлов (`tools.sensitiveFiles`) —
   те же.
 - `AiProfile.tools`: источники, отдельные инструменты, `pickedCommandIds`.
-- Гранты учётных данных профиля (когда появится `http_request`).
+- Секретные переменные, выданные профилю для `http_request`
+  (`AiProfile.http.secretVariableIds`).
 - Глобальный каталог инструментов (Settings → Tools) выше всего: выключенное
   там не включается ни профилем, ни командой.
 

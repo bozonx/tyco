@@ -210,7 +210,7 @@ to it.
 
 A variable gives a command, or the base URL of an `openaiCompatible` provider,
 a value that differs between devices: a folder, a local server. Its declaration
-is the user's (`variables: [{ id, name, isSecret }]`), its value the
+is the user's (`variables: [{ id, name, isSecret, aiHttpOrigin }]`), its value the
 device's (`variableValues: { "<variable id>": "<value>" }`, `x-scope: device`):
 a device refers to the shared entity, and the value of a variable that is gone
 is dropped. A name matches `^[A-Z][A-Z0-9_]*$`, is unique without case and
@@ -223,7 +223,9 @@ the device under `var.<variable id>`, never in `variableValues`; the webview
 never sees it. It goes only into the URL, the headers and the body of a
 webhook and the command of a script, its value is literal, and no other
 variable may refer to it; anywhere else the run stops and names the variable
-(`canTakeSecretVariables`, `Place::Script`). In the webview it stands for its
+(`canTakeSecretVariables`, `Place::Script`). `aiHttpOrigin`, a normalized
+origin, is the only place the `http_request` tool of an AI may send it to, in
+a header (`architecture.md`, "The http_request tool"). In the webview it stands for its
 reference `tyco-secret:var.<id>`:
 
 - in a header the reference stays as it is, and the proxy fills it in;
@@ -339,8 +341,8 @@ section (`appearance.uiScalePercent`), never in a user entity.
 The device fields are `hotkeys`, `windowInsertion`, `externalAccess`,
 `appearance.uiScalePercent`, `aiVaults.attached`, `aiVaults.profileTabOrder`, `stt.microphoneId`,
 `stt.microphoneLabel`, `stt.listenAppId`, `stt.listenAppLabel`, `stt.providers.sherpaOnnx`,
-`tools.httpLocal` (the local network and loopback access, rules and
-credential grants of `http_request`, by profile reference and command id;
+`tools.httpLocal` (the local network and loopback access and rules of
+`http_request`, by profile reference and command id;
 see `architecture.md`, "The http_request tool"), `isInDevelopment` and
 `variableValues`. An unknown field goes back
 to the file it was read from, so a device field of a newer build never reaches
@@ -543,7 +545,7 @@ modification times change; an earlier `chats/index.json` is not read.
 A profile of an AI workspace keeps `profile.json`, `SOUL.md`, its chats in `chats/`
 (laid out as the app's own `chats/`) and its files in `workspace/`. `profile.json`
 may hold `http`, the shared part of the `http_request` settings (internet
-access, rules and grants of non-local origins); the local part stays in
+access, rules of non-local origins, granted secret variables); the local part stays in
 `tools.httpLocal` of each device. Profile and
 project folders are named by ids made once, `profile-<8 hex>` and
 `project-<8 hex>`, never from the name and never changed: two devices that

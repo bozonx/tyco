@@ -1,6 +1,6 @@
 // Generated from src-tauri by scripts/generate-desktop-commands.mjs.
 // Do not edit: run pnpm generate:desktop.
-// Source hash: 84c9dfac3a7a8ae7d0545340c4a14b79b1712197cb38d1c6ecf65b5efba711bc
+// Source hash: a854fd2ea6957fe0651c39db293452cb67717976ac35c5fffb7403c0331fcb4a
 import type { PluginManifest } from '@tyco/plugin-sdk'
 import type { ChatMessagePart } from '../desktop/chat'
 import type { UserConfig } from '../user-config'
@@ -909,17 +909,6 @@ export type HttpAccessSettings = {
   loopback?: HttpAccess
 }
 
-/** A secret variable granted to an exact origin, sent in one header. */
-export type HttpCredentialGrant = {
-  /** The stable id of the variable; its value is the secret `var.<id>`. */
-  variableId: string
-  /** `scheme://host[:port]`. */
-  origin: string
-  header: string
-  /** Put before the value, e.g. `Bearer `. */
-  prefix?: string
-}
-
 /** What the approval card shows of a prepared request. */
 export type HttpPreparedInfo = {
   /** The single-use handle `execute` takes. */
@@ -930,13 +919,14 @@ export type HttpPreparedInfo = {
   addressClass: AddressClass
   isEncrypted: boolean
   /**
-   * As sent, sensitive values obscured; the credential header shows the
-   * variable name instead of its value.
+   * As sent, sensitive values obscured; a header with a secret variable shows
+   * its `{{var:NAME}}` instead of the value.
    */
   headers: Array<[string, string]>
   bodyPreview?: string
   bodyBytes: number
-  credential?: string
+  /** The secret variables the headers send. */
+  secretVariables: Array<string>
 }
 
 /**
@@ -959,7 +949,12 @@ export type HttpRule = {
 export type HttpSettings = {
   access: HttpAccessSettings
   rules: Array<HttpRule>
-  credentials: Array<HttpCredentialGrant>
+  /**
+   * The secret variables the model may put into a header as `{{var:NAME}}`,
+   * each only at the `aiHttpOrigin` of the variable. Kept in the shared part
+   * only.
+   */
+  secretVariableIds: Array<string>
 }
 
 /** The response as the model reads it. */
@@ -975,7 +970,7 @@ export type HttpToolOutput = {
   contentType?: string
   isBinary: boolean
   /**
-   * The response came with a credential or from this computer or the local
+   * The response came with a secret variable or from this computer or the local
    * network: it may hold personal data.
    */
   isSensitive: boolean
@@ -985,9 +980,11 @@ export type HttpToolOutput = {
 export type HttpToolRequest = {
   method: string
   url: string
+  /**
+   * A value may hold `{{var:NAME}}` of a secret variable granted here for the
+   * request's origin; Tyco puts the value in.
+   */
   headers?: { [key in string]: string }
-  /** The name of a secret variable granted to the request's origin. */
-  credential?: string
   json?: unknown
   body?: string
   timeoutSeconds?: number

@@ -276,7 +276,7 @@ const available = <T extends CatalogTool>(tools: readonly T[]) =>
 /** What the agent may be allowed to call, by source */
 const candidateGroups = computed<ToolCandidateGroup[]>(() => {
   const lookup = commandRiskLookup(commands.value)
-  const coreGroup = (id: 'web' | 'system'): ToolCandidateGroup => {
+  const coreGroup = (id: 'web' | 'http' | 'system'): ToolCandidateGroup => {
     const entry = CORE_CATALOG.find((item) => item.source.id === id)!
     return {
       id,
@@ -293,6 +293,7 @@ const candidateGroups = computed<ToolCandidateGroup[]>(() => {
   }
   return [
     coreGroup('web'),
+    coreGroup('http'),
     coreGroup('system'),
     {
       id: 'commands',

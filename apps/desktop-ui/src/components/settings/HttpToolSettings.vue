@@ -82,81 +82,70 @@
     <FieldRow
       vertical
       density="compact"
-      :label="t('chatTools.http.credentials')"
-      :info="t('chatTools.http.credentialsHint')"
+      :label="t('chatTools.http.secretVariables')"
+      :info="
+        t('chatTools.http.secretVariablesHint', {
+          example: variablePlaceholder('NAME'),
+        })
+      "
     >
-      <p v-if="!merged.credentials.length" class="http-settings-empty">
-        {{ t('chatTools.http.noCredentials') }}
+      <p v-if="!secretVariables.length" class="http-settings-empty">
+        {{ t('chatTools.http.noSecretVariables') }}
       </p>
       <ul v-else class="http-settings-list">
-        <li
-          v-for="(grant, index) in merged.credentials"
-          :key="`${grant.variableId}:${grant.origin}`"
-        >
-          <span class="http-settings-mono">
-            {{ variableName(grant.variableId) }}
+        <li v-for="variable in secretVariables" :key="variable.id">
+          <FieldCheckbox
+            :model-value="isGranted(variable.id)"
+            :label="variable.name"
+            @update:model-value="setGranted(variable.id, $event)"
+          />
+          <span
+            v-if="variable.aiHttpOrigin"
+            class="http-settings-mono http-settings-grow http-settings-muted"
+            :title="variable.aiHttpOrigin"
+          >
+            {{ variable.aiHttpOrigin }}
           </span>
-          <span class="http-settings-mono http-settings-grow">
-            {{ grant.origin }} · {{ grant.header }}: {{ grant.prefix ?? '' }}…
+          <span v-else class="http-settings-grow">
+            <Badge tone="warning">{{ t('chatTools.http.noSite') }}</Badge>
           </span>
-          <Badge v-if="!hasValue(grant.variableId)" tone="warning">
+          <Badge v-if="!hasValue(variable.id)" tone="warning">
             {{ t('chatTools.http.noValueHere') }}
           </Badge>
+          <IconButton
+            v-if="settingsContext"
+            size="xs"
+            variant="ghost"
+            icon="mdi:pencil-outline"
+            type="button"
+            :label="t('chatTools.http.editVariable')"
+            :title="t('chatTools.http.editVariable')"
+            @click="settingsContext.editVariable(variable.id)"
+          />
+        </li>
+      </ul>
+      <ul v-if="missingVariableIds.length" class="http-settings-list">
+        <li v-for="variableId in missingVariableIds" :key="variableId">
+          <span class="http-settings-grow http-settings-muted">
+            {{ t('chatTools.http.missingVariable') }}
+          </span>
           <Button
             size="xs"
             variant="ghost"
             icon="mdi:close"
             type="button"
-            @click="removeGrant(index)"
+            @click="setGranted(variableId, false)"
           >
             {{ t('chatTools.http.remove') }}
           </Button>
         </li>
       </ul>
-      <p v-if="!secretVariables.length" class="http-settings-empty">
-        {{ t('chatTools.http.noSecretVariables') }}
-      </p>
-      <div v-else class="http-settings-add">
-        <FieldSelect
-          :model-value="pickedVariableId"
-          size="sm"
-          :aria-label="t('chatTools.http.variable')"
-          :options="variableOptions"
-          @update:model-value="grantVariableId = $event"
-        />
-        <FieldInput
-          v-model="grantOrigin"
-          size="sm"
-          :aria-label="t('chatTools.http.origin')"
-          placeholder="https://api.example.com"
-        />
-        <FieldInput
-          v-model="grantHeader"
-          size="sm"
-          :aria-label="t('chatTools.http.header')"
-        />
-        <FieldInput
-          v-model="grantPrefix"
-          size="sm"
-          :aria-label="t('chatTools.http.prefix')"
-        />
-        <Button
-          size="sm"
-          variant="neutral"
-          icon="mdi:plus"
-          type="button"
-          :disabled="!newGrant"
-          @click="addGrant"
-        >
-          {{ t('chatTools.http.addCredential') }}
-        </Button>
-      </div>
     </FieldRow>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, inject, ref } from 'vue'
 
 import { useI18n } from '../../composables/use-i18n'
 import {
@@ -169,23 +158,25 @@ import {
   httpAccessSetting,
   isEmptyHttpSettings,
   isHttpMethod,
-  isSameGrant,
   mergedHttpSettings,
   normalizedOrigin,
   splitHttpSettings,
   withHttpRule,
+  withSecretVariable,
   withoutHttpRule,
 } from '../../lib/chat-tools/http-access'
+import { SETTINGS_CONTEXT_KEY } from '../../lib/settings/settings-context'
 import Badge from '../common/Badge.vue'
 import Button from '../common/Button.vue'
+import FieldCheckbox from '../common/FieldCheckbox.vue'
 import FieldInput from '../common/FieldInput.vue'
 import FieldRow from '../common/FieldRow.vue'
-import FieldSelect from '../common/FieldSelect.vue'
+import IconButton from '../common/IconButton.vue'
 import SegmentedControl from '../common/SegmentedControl.vue'
+import { variablePlaceholder } from '@tyco/shared'
 import type {
   AddressClass,
   HttpAccess,
-  HttpCredentialGrant,
   HttpRule,
   HttpSettings,
 } from '@tyco/shared'
@@ -196,8 +187,12 @@ const props = defineProps<{
   shared: HttpSettings | undefined
   /** Kept on this device: the local destinations */
   device: HttpSettings | undefined
-  /** The secret variables a grant may name */
-  secretVariables: readonly { id: string; name: string }[]
+  /** The secret variables that may be granted, with their sites */
+  secretVariables: readonly {
+    id: string
+    name: string
+    aiHttpOrigin?: string
+  }[]
   /** Whether this device has a value for a variable */
   hasValue: (variableId: string) => boolean
 }>()
@@ -205,6 +200,8 @@ const emit = defineEmits<{
   update: [shared: HttpSettings | undefined, device: HttpSettings | undefined]
 }>()
 const { t } = useI18n()
+// opens a variable to edit; absent outside the settings
+const settingsContext = inject(SETTINGS_CONTEXT_KEY, null)
 
 const ACCESS_LABEL_KEYS: Record<HttpAccessKey, string> = {
   internetHttps: 'chatTools.http.accessInternetHttps',
@@ -226,8 +223,8 @@ const accessKeyOfOrigin = (origin: string, addressClass?: AddressClass) => {
 
 /**
  * What is set up but cannot work, shown before anything runs: an access a
- * command turned on without a rule for it, a rule or grant whose access is off,
- * a credential that could only go unencrypted to the internet
+ * command turned on without a rule for it, a rule or granted variable whose
+ * access is off, a variable that could only go unencrypted to the internet
  */
 const warnings = computed(() => {
   const settings = merged.value
@@ -250,14 +247,16 @@ const warnings = computed(() => {
   for (const rule of settings.rules)
     if (accessOf(accessKeyOfOrigin(rule.origin, rule.addressClass)) === 'off')
       found.push(t('chatTools.http.warnAccessOff', { origin: rule.origin }))
-  for (const grant of settings.credentials) {
-    const key = accessKeyOfOrigin(grant.origin)
+  for (const variable of props.secretVariables) {
+    const origin = variable.aiHttpOrigin
+    if (!origin || !settings.secretVariableIds.includes(variable.id)) continue
+    const key = accessKeyOfOrigin(origin)
     if (key === 'internetHttp')
       found.push(
-        t('chatTools.http.warnPlainCredential', { origin: grant.origin })
+        t('chatTools.http.warnPlainSecret', { name: variable.name, origin })
       )
     else if (accessOf(key) === 'off')
-      found.push(t('chatTools.http.warnAccessOff', { origin: grant.origin }))
+      found.push(t('chatTools.http.warnAccessOff', { origin }))
   }
   return [...new Set(found)]
 })
@@ -313,54 +312,16 @@ const addRule = () => {
   ruleOrigin.value = ''
 }
 
-const variableName = (id: string) =>
-  props.secretVariables.find((variable) => variable.id === id)?.name ??
-  t('chatTools.http.missingVariable')
-const variableOptions = computed(() =>
-  props.secretVariables.map((variable) => ({
-    id: variable.id,
-    name: variable.name,
-  }))
+const isGranted = (variableId: string) =>
+  merged.value.secretVariableIds.includes(variableId)
+const setGranted = (variableId: string, isOn: boolean) =>
+  emitSplit(withSecretVariable(merged.value, variableId, isOn))
+/** Granted variables deleted since: shown so that they can be taken off */
+const missingVariableIds = computed(() =>
+  merged.value.secretVariableIds.filter(
+    (id) => !props.secretVariables.some((variable) => variable.id === id)
+  )
 )
-
-const grantVariableId = ref<string | number | undefined>()
-/** The variable picked, or the first one once the variables are there */
-const pickedVariableId = computed(
-  () => grantVariableId.value ?? props.secretVariables[0]?.id
-)
-const grantOrigin = ref('')
-const grantHeader = ref('Authorization')
-const grantPrefix = ref('Bearer ')
-const newGrant = computed((): HttpCredentialGrant | undefined => {
-  const origin = normalizedOrigin(grantOrigin.value)
-  const variableId = String(pickedVariableId.value ?? '')
-  const header = grantHeader.value.trim()
-  if (!origin || !variableId || !/^[A-Za-z0-9!#$%&'*+.^_`|~-]+$/.test(header))
-    return undefined
-  return {
-    variableId,
-    origin,
-    header,
-    ...(grantPrefix.value ? { prefix: grantPrefix.value } : {}),
-  }
-})
-const addGrant = () => {
-  const grant = newGrant.value
-  if (!grant) return
-  emitSplit({
-    ...merged.value,
-    credentials: [
-      ...merged.value.credentials.filter((item) => !isSameGrant(item, grant)),
-      grant,
-    ],
-  })
-  grantOrigin.value = ''
-}
-const removeGrant = (index: number) =>
-  emitSplit({
-    ...merged.value,
-    credentials: merged.value.credentials.filter((_, at) => at !== index),
-  })
 </script>
 
 <style scoped>
@@ -398,6 +359,9 @@ const removeGrant = (index: number) =>
 .http-settings-mono {
   font-family: var(--font-mono, monospace);
   font-size: var(--text-caption);
+}
+.http-settings-muted {
+  color: var(--app-text-muted);
 }
 .http-settings-empty {
   margin: 0;

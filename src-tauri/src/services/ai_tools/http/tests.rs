@@ -9,28 +9,47 @@ fn request(method: &str, url: &str) -> HttpToolRequest {
         method: method.into(),
         url: url.into(),
         headers: None,
-        credential: None,
         json: None,
         body: None,
         timeout_seconds: None,
     }
 }
 
-/// A command allowed to reach this computer, with a rule and a grant there.
+/// A command allowed to reach this computer, with a rule there and the
+/// secret variables `TOKEN` and `KEY` granted for it.
 fn config(port: u16) -> Value {
     let origin = format!("http://127.0.0.1:{port}");
     json!({
-        "variables": [{ "id": "tok", "name": "TOKEN", "isSecret": true }],
+        "variables": [
+            { "id": "tok", "name": "TOKEN", "isSecret": true, "aiHttpOrigin": origin },
+            { "id": "key", "name": "KEY", "isSecret": true, "aiHttpOrigin": origin }
+        ],
         "tools": { "httpLocal": { "commands": { "cmd": {
             "access": { "loopback": "regular" },
-            "rules": [{ "origin": origin, "methods": ["GET", "POST"] }],
-            "credentials": [{ "variableId": "tok", "origin": origin,
-                              "header": "Authorization", "prefix": "Bearer " }]
+            "rules": [{ "origin": origin, "methods": ["GET", "POST"] }]
         } } } },
         "commands": [{ "id": "cmd", "operationId": "core.aiTask", "operationConfig": {
-            "tools": [{ "sourceKind": "core", "sourceId": "http", "toolName": "http_request" }]
+            "tools": [{ "sourceKind": "core", "sourceId": "http", "toolName": "http_request" }],
+            "http": { "secretVariableIds": ["tok", "key"] }
         } }]
     })
+}
+
+/// A call sending `TOKEN` as a bearer token.
+fn with_token(mut call: HttpToolRequest) -> HttpToolRequest {
+    call.headers = Some(BTreeMap::from([(
+        "Authorization".into(),
+        "Bearer {{var:TOKEN}}".into(),
+    )]));
+    call
+}
+
+/// The values of the variables by name.
+fn values(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
+    pairs
+        .iter()
+        .map(|(name, value)| (name.to_string(), value.to_string()))
+        .collect()
 }
 
 fn command() -> ToolCallContext {
@@ -130,25 +149,49 @@ fn rejects_secret_references_in_raw_fields() {
 }
 
 #[test]
-fn a_credential_needs_its_grant_its_value_and_no_conflicting_header() {
+fn variables_go_only_into_header_values() {
+    let mut url = request("GET", "https://api.example.com/?key={{var:TOKEN}}");
+    assert!(validate(&url).is_err());
+    url.url = "https://api.example.com/".into();
+    url.headers = Some(BTreeMap::from([("X-{{var:TOKEN}}".into(), "a".into())]));
+    assert!(validate(&url).is_err());
+    let mut json_body = request("POST", "https://api.example.com");
+    json_body.json = Some(json!({ "key": "{{var:TOKEN}}" }));
+    assert!(validate(&json_body).is_err());
+    let mut body = request("POST", "https://api.example.com");
+    body.body = Some("key={{var:TOKEN}}".into());
+    assert!(validate(&body).is_err());
+    let mut header = request("GET", "https://api.example.com");
+    header.headers = Some(BTreeMap::from([
+        ("Authorization".into(), "Bearer {{var:TOKEN}}".into()),
+        ("X-Pair".into(), "{{var:KEY}}:{{var:TOKEN}}".into()),
+    ]));
+    assert_eq!(
+        validate(&header).unwrap().secret_variables,
+        ["TOKEN", "KEY"]
+    );
+}
+
+#[test]
+fn a_secret_variable_needs_its_grant_its_site_and_its_value() {
     let config = config(8080);
-    let policy = policy(&config);
-    let mut call = request("GET", "http://127.0.0.1:8080/me");
-    call.credential = Some("TOKEN".into());
+    let granted = policy(&config);
+    let call = with_token(request("GET", "http://127.0.0.1:8080/me"));
     let validated = validate(&call).unwrap();
-    let grant = check(
-        &policy,
+    let secrets = check(
+        &granted,
         &config,
         &validated,
         AddressClass::Loopback,
         &has_all,
     )
     .unwrap();
-    assert_eq!(grant.unwrap().header, "Authorization");
+    assert_eq!(secrets.len(), 1);
+    assert_eq!(secrets[0].variable_id, "tok");
     // no value on this device
     assert!(matches!(
         check(
-            &policy,
+            &granted,
             &config,
             &validated,
             AddressClass::Loopback,
@@ -156,18 +199,18 @@ fn a_credential_needs_its_grant_its_value_and_no_conflicting_header() {
         ),
         Err(AppError::VariableNotSet(_))
     ));
-    // another origin has no grant
+    // another origin is not the site of the variable
     let mut other = call.clone();
     other.url = "http://127.0.0.1:9090/me".into();
     let other = validate(&other).unwrap();
-    assert!(check(&policy, &config, &other, AddressClass::Loopback, &has_all).is_err());
-    // a caller header the grant sets
-    call.headers = Some(BTreeMap::from([("authorization".into(), "x".into())]));
-    let conflicting = validate(&call).unwrap();
+    assert!(check(&granted, &config, &other, AddressClass::Loopback, &has_all).is_err());
+    // not granted to this command
+    let mut ungranted = config.clone();
+    ungranted["commands"][0]["operationConfig"]["http"]["secretVariableIds"] = json!(["key"]);
     assert!(check(
-        &policy,
-        &config,
-        &conflicting,
+        &policy(&ungranted),
+        &ungranted,
+        &validated,
         AddressClass::Loopback,
         &has_all
     )
@@ -175,17 +218,17 @@ fn a_credential_needs_its_grant_its_value_and_no_conflicting_header() {
 }
 
 #[test]
-fn the_card_obscures_sensitive_values_and_names_the_credential() {
+fn the_card_obscures_sensitive_values_and_names_the_variables() {
     let config = config(8080);
     let mut call = request("POST", "http://127.0.0.1:8080/items");
-    call.credential = Some("TOKEN".into());
     call.headers = Some(BTreeMap::from([
+        ("Authorization".into(), "Bearer {{var:TOKEN}}".into()),
         ("X-Api-Key".into(), "raw".into()),
         ("Accept".into(), "*/*".into()),
     ]));
     call.json = Some(json!({ "name": "n" }));
     let validated = validate(&call).unwrap();
-    let grant = check(
+    let secrets = check(
         &policy(&config),
         &config,
         &validated,
@@ -198,7 +241,7 @@ fn the_card_obscures_sensitive_values_and_names_the_credential() {
         request: validated,
         class: AddressClass::Loopback,
         addresses: vec![],
-        grant,
+        secrets,
         created: Instant::now(),
     };
     let info = prepared_info("h", &prepared);
@@ -209,7 +252,8 @@ fn the_card_obscures_sensitive_values_and_names_the_credential() {
     assert!(info.headers.contains(&("Accept".into(), "*/*".into())));
     assert!(info
         .headers
-        .contains(&("Authorization".into(), "Bearer {{TOKEN}}".into())));
+        .contains(&("Authorization".into(), "Bearer {{var:TOKEN}}".into())));
+    assert_eq!(info.secret_variables, ["TOKEN"]);
     assert_eq!(info.body_preview.as_deref(), Some("{\"name\":\"n\"}"));
 }
 
@@ -291,12 +335,11 @@ async fn a_blocked_address_is_refused_before_any_connection() {
 }
 
 #[test]
-fn a_revoked_grant_is_refused_at_execution() {
+fn a_revoked_grant_or_a_changed_site_is_refused_at_execution() {
     let config = config(8080);
-    let mut call = request("GET", "http://127.0.0.1:8080/");
-    call.credential = Some("TOKEN".into());
+    let call = with_token(request("GET", "http://127.0.0.1:8080/"));
     let validated = validate(&call).unwrap();
-    let grant = check(
+    let secrets = check(
         &policy(&config),
         &config,
         &validated,
@@ -309,31 +352,36 @@ fn a_revoked_grant_is_refused_at_execution() {
         request: validated,
         class: AddressClass::Loopback,
         addresses: vec![],
-        grant,
+        secrets,
         created: Instant::now(),
     };
     assert!(recheck(&prepared, &policy(&config), &config, &has_all).is_ok());
     let mut revoked = config.clone();
-    revoked["tools"]["httpLocal"]["commands"]["cmd"]["credentials"] = json!([]);
+    revoked["commands"][0]["operationConfig"]["http"]["secretVariableIds"] = json!([]);
     assert!(recheck(&prepared, &policy(&revoked), &revoked, &has_all).is_err());
-    let mut prefix = config.clone();
-    prefix["tools"]["httpLocal"]["commands"]["cmd"]["credentials"][0]["prefix"] = json!("Token ");
-    assert!(recheck(&prepared, &policy(&prefix), &prefix, &has_all).is_err());
+    let mut moved = config.clone();
+    moved["variables"][0]["aiHttpOrigin"] = json!("https://elsewhere.example.com");
+    assert!(recheck(&prepared, &policy(&moved), &moved, &has_all).is_err());
 }
 
 #[test]
-fn redacts_the_secret_also_at_a_size_boundary() {
-    let secret = Some("s3cr3t-value");
+fn redacts_the_secrets_also_at_a_size_boundary() {
+    let secrets = ["s3cr3t-value", "other-key"];
     assert_eq!(
-        redact("token s3cr3t-value and s3cr3t-value", secret),
-        "token [REDACTED] and [REDACTED]"
+        redact("token s3cr3t-value and s3cr3t-value, other-key", &secrets),
+        "token [REDACTED] and [REDACTED], [REDACTED]"
     );
-    assert_eq!(redact("short ab", Some("ab")), "short ab");
+    assert_eq!(redact("short ab", &["ab"]), "short ab");
+    // a secret holding another is hidden whole
+    assert_eq!(
+        redact("x abcd-long y", &["abcd", "abcd-long"]),
+        "x [REDACTED] y"
+    );
     let mut cut = String::from("data s3cr3t-");
-    trim_secret_start(&mut cut, secret);
+    trim_secret_start(&mut cut, &secrets);
     assert_eq!(cut, "data [REDACTED]");
     let mut whole = String::from("no secret here");
-    trim_secret_start(&mut whole, secret);
+    trim_secret_start(&mut whole, &secrets);
     assert_eq!(whole, "no secret here");
 }
 
@@ -425,7 +473,7 @@ async fn prepare_local(
 }
 
 #[tokio::test]
-async fn integration_http_sends_the_credential_and_redacts_it() {
+async fn integration_http_sends_the_secret_variables_and_redacts_them() {
     let (port, count, requests) = serve(|_| {
         response(
             "200 OK",
@@ -439,14 +487,21 @@ async fn integration_http_sends_the_credential_and_redacts_it() {
     })
     .await;
     let runs = HttpRuns::default();
-    let mut call = request("GET", &format!("http://127.0.0.1:{port}/me"));
-    call.credential = Some("TOKEN".into());
+    let mut call = with_token(request("GET", &format!("http://127.0.0.1:{port}/me")));
+    call.headers
+        .as_mut()
+        .unwrap()
+        .insert("X-Key".into(), "{{var:KEY}}".into());
     let prepared = prepare_local(&runs, port, call).await.unwrap();
     // preparing connects nowhere
     assert_eq!(count.load(Ordering::SeqCst), 0);
-    let output = send(prepared, Some("top-secret-1".into()), 1000)
-        .await
-        .unwrap();
+    let output = send(
+        prepared,
+        values(&[("TOKEN", "top-secret-1"), ("KEY", "second-key")]),
+        1000,
+    )
+    .await
+    .unwrap();
     assert_eq!(count.load(Ordering::SeqCst), 1);
     assert_eq!(output.status, 200);
     assert_eq!(output.body.as_deref(), Some(r#"{"echo":"[REDACTED]"}"#));
@@ -461,16 +516,18 @@ async fn integration_http_sends_the_credential_and_redacts_it() {
     );
     let sent = requests.locked()[0].to_ascii_lowercase();
     assert!(sent.contains("authorization: bearer top-secret-1"));
+    assert!(sent.contains("x-key: second-key"));
 }
 
 #[tokio::test]
 async fn integration_http_refuses_a_value_too_short_to_hide() {
     let (port, count, _) = serve(|_| response("200 OK", &[], b"")).await;
     let runs = HttpRuns::default();
-    let mut call = request("GET", &format!("http://127.0.0.1:{port}/"));
-    call.credential = Some("TOKEN".into());
+    let call = with_token(request("GET", &format!("http://127.0.0.1:{port}/")));
     let prepared = prepare_local(&runs, port, call).await.unwrap();
-    assert!(send(prepared, Some("abc".into()), 100).await.is_err());
+    assert!(send(prepared, values(&[("TOKEN", "abc")]), 100)
+        .await
+        .is_err());
     assert_eq!(count.load(Ordering::SeqCst), 0);
 }
 
@@ -498,7 +555,7 @@ async fn integration_http_follows_same_origin_redirects_only() {
         prepare_local(&runs, port, request("GET", &format!("{base}/old")))
             .await
             .unwrap(),
-        None,
+        BTreeMap::new(),
         1000,
     )
     .await
@@ -512,9 +569,13 @@ async fn integration_http_follows_same_origin_redirects_only() {
     // a POST that a 302 would turn into a GET is returned as it is
     let mut post = request("POST", &format!("{base}/post"));
     post.body = Some("x".into());
-    let output = send(prepare_local(&runs, port, post).await.unwrap(), None, 1000)
-        .await
-        .unwrap();
+    let output = send(
+        prepare_local(&runs, port, post).await.unwrap(),
+        BTreeMap::new(),
+        1000,
+    )
+    .await
+    .unwrap();
     assert_eq!(output.status, 302);
     assert_eq!(output.headers.get("location"), Some(&format!("{base}/new")));
 
@@ -524,7 +585,7 @@ async fn integration_http_follows_same_origin_redirects_only() {
         prepare_local(&runs, port, request("GET", &format!("{base}/away")))
             .await
             .unwrap(),
-        None,
+        BTreeMap::new(),
         1000,
     )
     .await
@@ -551,7 +612,7 @@ async fn integration_http_caps_the_response_and_cuts_the_output() {
         )
         .await
         .unwrap(),
-        None,
+        BTreeMap::new(),
         100,
     )
     .await
@@ -585,7 +646,7 @@ async fn integration_http_reports_an_error_status_and_a_binary_body() {
         prepare_local(&runs, port, request("GET", &format!("{base}/missing")))
             .await
             .unwrap(),
-        None,
+        BTreeMap::new(),
         1000,
     )
     .await
@@ -596,7 +657,7 @@ async fn integration_http_reports_an_error_status_and_a_binary_body() {
         prepare_local(&runs, port, request("GET", &format!("{base}/img")))
             .await
             .unwrap(),
-        None,
+        BTreeMap::new(),
         1000,
     )
     .await
@@ -621,7 +682,7 @@ async fn integration_http_times_out_and_cancels() {
     slow.timeout_seconds = Some(1);
     let prepared = prepare_local(&runs, port, slow).await.unwrap();
     let started = Instant::now();
-    let error = send(prepared, None, 100).await.unwrap_err();
+    let error = send(prepared, BTreeMap::new(), 100).await.unwrap_err();
     assert!(error.to_string().contains("timed out"));
     assert!(started.elapsed() < Duration::from_secs(5));
 
@@ -638,7 +699,7 @@ async fn integration_http_times_out_and_cancels() {
         cancelling.cancel("r1");
     });
     let error = runs
-        .run(Some("r1"), send(prepared, None, 100))
+        .run(Some("r1"), send(prepared, BTreeMap::new(), 100))
         .await
         .unwrap_err();
     assert!(error.to_string().contains("cancelled"));

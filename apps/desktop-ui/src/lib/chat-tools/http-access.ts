@@ -1,16 +1,15 @@
 import type {
   AddressClass,
   HttpAccess,
-  HttpCredentialGrant,
   HttpRule,
   HttpSettings,
   ToolCatalogSettings,
 } from '@tyco/shared'
 
 /**
- * The network access, rules and credential grants of `http_request`, as the
- * webview decides approvals by them. Rust mirrors the defaults and checks every
- * call again in `services/ai_tools/http_policy.rs`. See
+ * The network access, rules and granted secret variables of `http_request`, as
+ * the webview decides approvals by them. Rust mirrors the defaults and checks
+ * every call again in `services/ai_tools/http_policy.rs`. See
  * `dev_docs/architecture.md`, "The http_request tool"
  */
 
@@ -65,7 +64,7 @@ const DEFAULTS: Record<HttpContextKind, Record<HttpAccessKey, HttpAccess>> = {
 export const emptyHttpSettings = (): HttpSettings => ({
   access: {},
   rules: [],
-  credentials: [],
+  secretVariableIds: [],
 })
 
 /** The access key of a destination; undefined for a blocked one */
@@ -286,10 +285,8 @@ export function mergedHttpSettings(
       ...(device?.access.loopback ? { loopback: device.access.loopback } : {}),
     },
     rules: [...(shared?.rules ?? []), ...(device?.rules ?? [])],
-    credentials: [
-      ...(shared?.credentials ?? []),
-      ...(device?.credentials ?? []),
-    ],
+    // the variables are granted in the shared part only
+    secretVariableIds: [...(shared?.secretVariableIds ?? [])],
   }
 }
 
@@ -307,15 +304,12 @@ export function splitHttpSettings(settings: HttpSettings): {
   shared: HttpSettings
   device: HttpSettings
 } {
-  const isLocal = (origin: string) => isDeviceLocalOrigin(origin)
   const { localNetwork, loopback, ...access } = settings.access
   return {
     shared: {
       access,
       rules: settings.rules.filter((rule) => !isDeviceLocalRule(rule)),
-      credentials: settings.credentials.filter(
-        (grant) => !isLocal(grant.origin)
-      ),
+      secretVariableIds: settings.secretVariableIds,
     },
     device: {
       access: {
@@ -323,9 +317,7 @@ export function splitHttpSettings(settings: HttpSettings): {
         ...(loopback ? { loopback } : {}),
       },
       rules: settings.rules.filter((rule) => isDeviceLocalRule(rule)),
-      credentials: settings.credentials.filter((grant) =>
-        isLocal(grant.origin)
-      ),
+      secretVariableIds: [],
     },
   }
 }
@@ -335,7 +327,7 @@ export const isEmptyHttpSettings = (settings: HttpSettings | undefined) =>
   !settings ||
   (Object.keys(settings.access).length === 0 &&
     settings.rules.length === 0 &&
-    settings.credentials.length === 0)
+    settings.secretVariableIds.length === 0)
 
 /** The settings with a rule allowing `methods` at `origin` of its class */
 export function withHttpRule(
@@ -369,6 +361,16 @@ export const withoutHttpRule = (
   rules: settings.rules.filter((_, at) => at !== index),
 })
 
-/** Whether a grant names the same variable and origin */
-export const isSameGrant = (a: HttpCredentialGrant, b: HttpCredentialGrant) =>
-  a.variableId === b.variableId && a.origin === b.origin
+/** The settings with the secret variable `variableId` granted or not */
+export function withSecretVariable(
+  settings: HttpSettings | undefined,
+  variableId: string,
+  isGranted: boolean
+): HttpSettings {
+  const current = settings ?? emptyHttpSettings()
+  const others = current.secretVariableIds.filter((id) => id !== variableId)
+  return {
+    ...current,
+    secretVariableIds: isGranted ? [...others, variableId] : others,
+  }
+}

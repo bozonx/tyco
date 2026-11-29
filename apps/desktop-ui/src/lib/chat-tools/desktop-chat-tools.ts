@@ -247,11 +247,13 @@ export function createDesktopHttpToolProvider(
       }
       return undefined
     },
-    secretVariableName: (variableId) => {
+    secretVariableOf: (variableId) => {
       const variable = deps
         .getUserConfig()
         ?.variables.find((item) => item.id === variableId)
-      return variable?.isSecret ? variable.name : undefined
+      return variable?.isSecret
+        ? { name: variable.name, aiHttpOrigin: variable.aiHttpOrigin }
+        : undefined
     },
   })
 }

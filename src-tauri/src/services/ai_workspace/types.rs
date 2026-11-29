@@ -136,21 +136,6 @@ pub struct HttpRule {
     pub address_class: Option<crate::services::net::address::AddressClass>,
 }
 
-/// A secret variable granted to an exact origin, sent in one header.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, ts_rs::TS)]
-#[serde(rename_all = "camelCase")]
-pub struct HttpCredentialGrant {
-    /// The stable id of the variable; its value is the secret `var.<id>`.
-    pub variable_id: String,
-    /// `scheme://host[:port]`.
-    pub origin: String,
-    pub header: String,
-    /// Put before the value, e.g. `Bearer `.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub prefix: Option<String>,
-}
-
 /// What `http_request` may reach in a profile or an AI command.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
@@ -159,13 +144,16 @@ pub struct HttpSettings {
     pub access: HttpAccessSettings,
     #[serde(default)]
     pub rules: Vec<HttpRule>,
+    /// The secret variables the model may put into a header as
+    /// `{{var:NAME}}`, each only at the `aiHttpOrigin` of the variable. Kept
+    /// in the shared part only.
     #[serde(default)]
-    pub credentials: Vec<HttpCredentialGrant>,
+    pub secret_variable_ids: Vec<String>,
 }
 
 impl HttpSettings {
     /// The shared settings with the device's on top: the device decides the
-    /// local destinations, both add rules and grants.
+    /// local destinations, both add rules; the variables are shared.
     pub fn merged(shared: Option<&Self>, device: Option<&Self>) -> Self {
         let mut merged = shared.cloned().unwrap_or_default();
         merged.access.local_network = None;
@@ -174,9 +162,6 @@ impl HttpSettings {
             merged.access.local_network = device.access.local_network;
             merged.access.loopback = device.access.loopback;
             merged.rules.extend(device.rules.iter().cloned());
-            merged
-                .credentials
-                .extend(device.credentials.iter().cloned());
         }
         merged
     }

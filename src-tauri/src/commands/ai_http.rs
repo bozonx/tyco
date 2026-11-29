@@ -73,19 +73,23 @@ pub async fn run_ai_http_request(
     http::recheck(&call, &policy, &config, &|id| {
         ids.iter().any(|known| known == id)
     })?;
-    // the value is read only now, after every check; this may unlock the vault
-    let secret = match call.secret_id() {
-        Some(id) => {
-            with_store(&app, move |store: &SecretStore| {
-                store.snapshot().get(&id).map(|entry| entry.value.clone())
-            })
-            .await?
-        }
-        None => None,
+    // the values are read only now, after every check; this may unlock the
+    // vault
+    let ids = call.secret_ids();
+    let secrets = if ids.is_empty() {
+        Default::default()
+    } else {
+        with_store(&app, move |store: &SecretStore| {
+            let snapshot = store.snapshot();
+            ids.into_iter()
+                .filter_map(|(name, id)| snapshot.get(&id).map(|entry| (name, entry.value.clone())))
+                .collect::<std::collections::BTreeMap<_, _>>()
+        })
+        .await?
     };
     runs.run(
         run_id.as_deref(),
-        http::send(call, secret, output_limit_characters),
+        http::send(call, secrets, output_limit_characters),
     )
     .await
 }

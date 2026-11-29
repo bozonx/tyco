@@ -21,6 +21,13 @@ export interface VariableConfig {
    * command of a script; no other variable may refer to it
    */
   isSecret?: boolean
+  /**
+   * Of a secret variable: the only origin (`scheme://host[:port]`) where the
+   * `http_request` tool of an AI may send the value, in a header, and only from
+   * a profile or an AI command that grants the variable. Unset, no AI request
+   * sends it. See `dev_docs/architecture.md`, "The http_request tool"
+   */
+  aiHttpOrigin?: string
 }
 
 /** What a variable name looks like */

@@ -1,6 +1,6 @@
 //! What the `http_request` tool may reach where a call comes from: its
 //! network access by address class and scheme, the origin rules of an AI
-//! command and the credential grants. Pure over the config and the profile,
+//! command and the secret variables it may send. Pure over the config and the profile,
 //! read anew for every call, so that a revoked rule or grant takes effect.
 //! See `dev_docs/architecture.md`, "The http_request tool".
 
@@ -12,9 +12,7 @@ use super::permissions::{
 };
 use crate::errors::AppError;
 use crate::models::user_config;
-use crate::services::ai_workspace::{
-    AiProfile, HttpAccess, HttpCredentialGrant, HttpRule, HttpSettings,
-};
+use crate::services::ai_workspace::{AiProfile, HttpAccess, HttpRule, HttpSettings};
 use crate::services::net::address::{is_device_local_host, AddressClass};
 use crate::services::secrets::origin_of;
 use crate::services::variables;
@@ -25,7 +23,7 @@ pub const HTTP_TOOL_NAME: &str = "http_request";
 
 /// The methods the tool sends.
 pub const METHODS: &[&str] = &["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"];
-/// Headers a caller or a grant never sets: the client's own, and those that
+/// Headers a caller never sets: the client's own, and those that
 /// would reach a cookie jar, a browser session or a proxy, none of which
 /// there is.
 pub const FORBIDDEN_HEADERS: &[&str] = &[
@@ -43,7 +41,6 @@ pub const FORBIDDEN_HEADERS: &[&str] = &[
 ];
 const MAX_RULES: usize = 200;
 const MAX_HEADER_NAME_LEN: usize = 128;
-const MAX_PREFIX_LEN: usize = 64;
 
 /// Whether a method only reads.
 pub fn is_read_method(method: &str) -> bool {
@@ -234,13 +231,13 @@ impl HttpContextPolicy {
             .any(|rule| rule_matches(rule, method, origin, class))
     }
 
-    /// The grant of the secret variable `name` to `origin`.
-    pub fn grant_for(
+    /// The secret variable `name`, granted here and given for `origin`.
+    pub fn secret_for(
         &self,
         config: &Value,
         name: &str,
         origin: &str,
-    ) -> Result<HttpCredentialGrant, AppError> {
+    ) -> Result<GrantedSecret, AppError> {
         let variable = config["variables"]
             .as_array()
             .into_iter()
@@ -248,16 +245,45 @@ impl HttpContextPolicy {
             .find(|variable| variable["name"].as_str() == Some(name))
             .ok_or_else(|| refused(format!("There is no variable \"{name}\"")))?;
         if !variables::is_secret(variable) {
-            return Err(refused(format!("\"{name}\" is not a secret variable")));
+            return Err(refused(format!(
+                "\"{name}\" is not a secret variable; only secret variables go into a request"
+            )));
         }
         let id = variable["id"].as_str().unwrap_or_default();
-        self.settings
-            .credentials
+        if !self
+            .settings
+            .secret_variable_ids
             .iter()
-            .find(|grant| grant.variable_id == id && grant.origin == origin)
-            .cloned()
-            .ok_or_else(|| refused(format!("\"{name}\" is not granted to {origin}")))
+            .any(|item| item == id)
+        {
+            return Err(refused(format!("\"{name}\" is not granted here")));
+        }
+        match variable[AI_HTTP_ORIGIN].as_str() {
+            Some(own) if own == origin => Ok(GrantedSecret {
+                name: name.to_string(),
+                variable_id: id.to_string(),
+            }),
+            Some(own) => Err(refused(format!(
+                "\"{name}\" may be sent only to {own}, not to {origin}"
+            ))),
+            None => Err(refused(format!(
+                "\"{name}\" has no site where AI requests may send it"
+            ))),
+        }
     }
+}
+
+/// The field of a secret variable that names the only origin `http_request`
+/// may send its value to.
+pub const AI_HTTP_ORIGIN: &str = "aiHttpOrigin";
+
+/// A secret variable a call sends: checked for its context and origin.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GrantedSecret {
+    /// As the request names it in `{{var:NAME}}`.
+    pub name: String,
+    /// The stable id; its value is the secret `var.<id>`.
+    pub variable_id: String,
 }
 
 fn rule_matches(rule: &HttpRule, method: &str, origin: &str, class: AddressClass) -> bool {
@@ -315,7 +341,7 @@ pub fn is_device_local_rule(rule: &HttpRule) -> bool {
         )
 }
 
-/// Whether a header name is one a caller or a grant may set.
+/// Whether a header name is one a caller may set.
 pub fn check_header_name(name: &str) -> Result<(), AppError> {
     let lower = name.to_ascii_lowercase();
     if name.is_empty()
@@ -338,10 +364,22 @@ pub fn check_header_name(name: &str) -> Result<(), AppError> {
 /// device, which holds the local destinations only, from the shared part,
 /// which holds none of them.
 pub fn validate_settings(settings: &HttpSettings, is_device: bool) -> Result<(), AppError> {
-    if settings.rules.len() > MAX_RULES || settings.credentials.len() > MAX_RULES {
+    if settings.rules.len() > MAX_RULES || settings.secret_variable_ids.len() > MAX_RULES {
         return Err(AppError::InvalidInput(
-            "Too many HTTP rules or grants".into(),
+            "Too many HTTP rules or variables".into(),
         ));
+    }
+    if is_device && !settings.secret_variable_ids.is_empty() {
+        return Err(AppError::InvalidInput(
+            "The granted variables are a shared setting".into(),
+        ));
+    }
+    if settings
+        .secret_variable_ids
+        .iter()
+        .any(|id| id.trim().is_empty())
+    {
+        return Err(AppError::InvalidInput("A grant names no variable".into()));
     }
     if !is_device && (settings.access.local_network.is_some() || settings.access.loopback.is_some())
     {
@@ -384,29 +422,28 @@ pub fn validate_settings(settings: &HttpSettings, is_device: bool) -> Result<(),
             ));
         }
     }
-    for grant in &settings.credentials {
-        if checked_origin(&grant.origin)? != grant.origin {
-            return Err(AppError::InvalidInput(format!(
-                "The origin \"{}\" is not normalized",
-                grant.origin
-            )));
-        }
-        check_locality(&grant.origin, is_device_local_origin(&grant.origin))?;
-        if grant.variable_id.trim().is_empty() {
-            return Err(AppError::InvalidInput("A grant names no variable".into()));
-        }
-        check_header_name(&grant.header)?;
-        let prefix = grant.prefix.as_deref().unwrap_or_default();
-        if prefix.len() > MAX_PREFIX_LEN || prefix.chars().any(char::is_control) {
-            return Err(AppError::InvalidInput("Invalid credential prefix".into()));
-        }
-    }
     Ok(())
 }
 
-/// Checks the HTTP settings of a config: those of the AI commands and the
-/// device part, `tools.httpLocal`.
+/// Checks the HTTP settings of a config: the sites of the secret variables,
+/// those of the AI commands and the device part, `tools.httpLocal`.
 pub fn validate_config(config: &Value) -> Result<(), AppError> {
+    for variable in config["variables"].as_array().into_iter().flatten() {
+        let Some(value) = variable.get(AI_HTTP_ORIGIN) else {
+            continue;
+        };
+        let origin = value.as_str().unwrap_or_default();
+        if !variables::is_secret(variable) {
+            return Err(AppError::InvalidInput(
+                "Only a secret variable has a site for AI requests".into(),
+            ));
+        }
+        if checked_origin(origin)? != origin {
+            return Err(AppError::InvalidInput(format!(
+                "The origin \"{origin}\" is not normalized"
+            )));
+        }
+    }
     for command in config["commands"].as_array().into_iter().flatten() {
         let Some(value) = command.pointer("/operationConfig/http") else {
             continue;
@@ -613,37 +650,59 @@ mod tests {
     }
 
     #[test]
-    fn a_grant_is_found_by_name_and_exact_origin() {
-        let config = command_config(
-            json!({ "credentials": [
-                { "variableId": "tok", "origin": "https://api.example.com", "header": "Authorization", "prefix": "Bearer " },
-                { "variableId": "tok", "origin": "https://other.example.com", "header": "X-Key" },
-                { "variableId": "plain", "origin": "https://api.example.com", "header": "X-Plain" }
-            ] }),
+    fn a_secret_is_sent_only_where_granted_and_only_to_its_site() {
+        let mut config = command_config(
+            json!({ "secretVariableIds": ["tok", "plain", "nosite"] }),
             json!({}),
         );
+        config["variables"] = json!([
+            { "id": "tok", "name": "EXAMPLE_TOKEN", "isSecret": true,
+              "aiHttpOrigin": "https://api.example.com" },
+            { "id": "other", "name": "OTHER_TOKEN", "isSecret": true,
+              "aiHttpOrigin": "https://api.example.com" },
+            { "id": "nosite", "name": "NO_SITE", "isSecret": true },
+            { "id": "plain", "name": "PLAIN" }
+        ]);
         let policy = HttpContextPolicy::of(&command(), &config, None).unwrap();
-        let grant = policy
-            .grant_for(&config, "EXAMPLE_TOKEN", "https://api.example.com")
-            .unwrap();
-        assert_eq!(grant.header, "Authorization");
-        let other = policy
-            .grant_for(&config, "EXAMPLE_TOKEN", "https://other.example.com")
-            .unwrap();
-        assert_eq!(other.header, "X-Key");
-        assert!(policy
-            .grant_for(&config, "EXAMPLE_TOKEN", "https://api.example.com:8443")
-            .is_err());
-        assert!(policy
-            .grant_for(&config, "EXAMPLE_TOKEN", "http://api.example.com")
-            .is_err());
+        let origin = "https://api.example.com";
+        let secret = policy.secret_for(&config, "EXAMPLE_TOKEN", origin).unwrap();
+        assert_eq!(secret.variable_id, "tok");
+        assert_eq!(secret.name, "EXAMPLE_TOKEN");
+        // another origin, port or scheme
+        for other in [
+            "https://other.example.com",
+            "https://api.example.com:8443",
+            "http://api.example.com",
+        ] {
+            assert!(policy.secret_for(&config, "EXAMPLE_TOKEN", other).is_err());
+        }
+        // not granted in this command
+        assert!(policy.secret_for(&config, "OTHER_TOKEN", origin).is_err());
+        // no site given
+        assert!(policy.secret_for(&config, "NO_SITE", origin).is_err());
         // only secret variables are eligible
-        assert!(policy
-            .grant_for(&config, "PLAIN", "https://api.example.com")
-            .is_err());
-        assert!(policy
-            .grant_for(&config, "MISSING", "https://api.example.com")
-            .is_err());
+        assert!(policy.secret_for(&config, "PLAIN", origin).is_err());
+        assert!(policy.secret_for(&config, "MISSING", origin).is_err());
+    }
+
+    #[test]
+    fn granted_variables_are_shared_and_sites_are_checked() {
+        let granted = HttpSettings {
+            secret_variable_ids: vec!["tok".into()],
+            ..Default::default()
+        };
+        assert!(validate_settings(&granted, false).is_ok());
+        assert!(validate_settings(&granted, true).is_err());
+        let site = |variable: Value| validate_config(&json!({ "variables": [variable] }));
+        assert!(site(json!({ "id": "a", "name": "A", "isSecret": true,
+                             "aiHttpOrigin": "https://api.example.com" }))
+        .is_ok());
+        assert!(site(json!({ "id": "a", "name": "A", "isSecret": true,
+                             "aiHttpOrigin": "https://api.example.com/v1" }))
+        .is_err());
+        assert!(site(json!({ "id": "a", "name": "A",
+                             "aiHttpOrigin": "https://api.example.com" }))
+        .is_err());
     }
 
     #[test]
