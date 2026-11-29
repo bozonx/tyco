@@ -207,7 +207,7 @@
     },
     "system": {
       "group": "Sustav",
-      "groupHint": "Vraća točno lokalno vrijeme s pomakom od UTC-a, vremensku zonu, operacijski sustav, arhitekturu procesora te na Linuxu poslužitelj prikaza i radno okruženje.",
+      "groupHint": "Sistemska uputa za AI sadrži lokalni datum i dan u tjednu, vremensku zonu i naziv operacijskog sustava ako je poznat.\n\nNa zahtjev alat vraća\n• Lokalni datum i vrijeme do sekunde uz pomak od UTC-a\n• Vremensku zonu\n• Operacijski sustav\n• Arhitekturu procesora\n• Poslužitelj prikaza (Linux)\n• Radno okruženje (Linux)",
       "infoLabel": "Podaci o sustavu"
     },
     "commands": {

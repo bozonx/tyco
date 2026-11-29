@@ -102,26 +102,26 @@ describe('settings navigation', () => {
         ],
       ],
       [
-        'nav.settings',
-        ['general', 'global-actions', 'editor', 'history', 'accessibility'],
-      ],
-      [
         'settings.aiCategory',
         [
+          'ai-profiles',
           'llm',
           'stt',
           'chat',
           'translations',
           'dialog',
           'correction',
-          'ai-profiles',
         ],
       ],
       ['settings.automationCategory', ['commands', 'variables', 'tools']],
+      [
+        'nav.settings',
+        ['general', 'global-actions', 'editor', 'history', 'accessibility'],
+      ],
       ['settings.pluginsTab', ['plugins', 'plugin:case']],
     ])
     const [allPlugins, plugin] = groups.at(-1)!.items
-    expect(groups[2].items.find((item) => item.id === 'stt')?.name).toBe(
+    expect(groups[1].items.find((item) => item.id === 'stt')?.name).toBe(
       'settings.sttNavTab'
     )
     expect(groups[0].items.find((item) => item.id === 'styling')?.name).toBe(

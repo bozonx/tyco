@@ -207,7 +207,7 @@
     },
     "system": {
       "group": "Système",
-      "groupHint": "Renvoie l’heure locale exacte avec son décalage UTC, le fuseau horaire, le système d’exploitation, l’architecture du processeur et, sous Linux, le serveur d’affichage et l’environnement de bureau.",
+      "groupHint": "L’instruction système de l’IA contient la date locale et le jour de la semaine, le fuseau horaire et le nom du système d’exploitation s’il est connu.\n\nLorsqu’il est appelé, l’outil renvoie\n• Date et heure locales à la seconde près, avec le décalage UTC\n• Fuseau horaire\n• Système d’exploitation\n• Architecture du processeur\n• Serveur d’affichage (Linux)\n• Environnement de bureau (Linux)",
       "infoLabel": "Infos système"
     },
     "commands": {

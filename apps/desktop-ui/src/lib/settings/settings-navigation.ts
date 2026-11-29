@@ -48,6 +48,57 @@ export const SETTINGS_NAVIGATION_GROUPS = [
     ],
   },
   {
+    id: 'ai',
+    labelKey: 'settings.aiCategory',
+    sections: [
+      {
+        id: 'ai-profiles',
+        labelKey: 'settings.aiProfilesTab',
+        icon: 'mdi:account-group-outline',
+      },
+      { id: 'llm', labelKey: 'settings.llmTab', icon: 'mdi:cube-outline' },
+      {
+        id: 'stt',
+        labelKey: 'settings.sttTab',
+        navigationLabelKey: 'settings.sttNavTab',
+        icon: 'mdi:microphone-outline',
+      },
+      { id: 'chat', labelKey: 'settings.chat', icon: 'mdi:chat-outline' },
+      {
+        id: 'translations',
+        labelKey: 'settings.translationsTab',
+        icon: 'mdi:translate',
+      },
+      {
+        id: 'dialog',
+        labelKey: 'settings.dialogTab',
+        icon: 'mdi:account-voice',
+      },
+      {
+        id: 'correction',
+        labelKey: 'settings.correctionTab',
+        icon: 'mdi:spellcheck',
+      },
+    ],
+  },
+  {
+    id: 'automation',
+    labelKey: 'settings.automationCategory',
+    sections: [
+      {
+        id: 'commands',
+        labelKey: 'settings.commandsTab',
+        icon: 'mdi:console-line',
+      },
+      {
+        id: 'variables',
+        labelKey: 'settings.variablesTab',
+        icon: 'mdi:variable',
+      },
+      { id: 'tools', labelKey: 'settings.toolsTab', icon: 'mdi:tools' },
+    ],
+  },
+  {
     id: 'general',
     labelKey: 'nav.settings',
     isTitle: true,
@@ -73,57 +124,6 @@ export const SETTINGS_NAVIGATION_GROUPS = [
         labelKey: 'settings.sectionAccessibility',
         icon: 'mdi:human',
       },
-    ],
-  },
-  {
-    id: 'ai',
-    labelKey: 'settings.aiCategory',
-    sections: [
-      { id: 'llm', labelKey: 'settings.llmTab', icon: 'mdi:cube-outline' },
-      {
-        id: 'stt',
-        labelKey: 'settings.sttTab',
-        navigationLabelKey: 'settings.sttNavTab',
-        icon: 'mdi:microphone-outline',
-      },
-      { id: 'chat', labelKey: 'settings.chat', icon: 'mdi:chat-outline' },
-      {
-        id: 'translations',
-        labelKey: 'settings.translationsTab',
-        icon: 'mdi:translate',
-      },
-      {
-        id: 'dialog',
-        labelKey: 'settings.dialogTab',
-        icon: 'mdi:account-voice',
-      },
-      {
-        id: 'correction',
-        labelKey: 'settings.correctionTab',
-        icon: 'mdi:spellcheck',
-      },
-      {
-        id: 'ai-profiles',
-        labelKey: 'settings.aiProfilesTab',
-        icon: 'mdi:account-group-outline',
-      },
-    ],
-  },
-  {
-    id: 'automation',
-    labelKey: 'settings.automationCategory',
-    sections: [
-      {
-        id: 'commands',
-        labelKey: 'settings.commandsTab',
-        icon: 'mdi:console-line',
-      },
-      {
-        id: 'variables',
-        labelKey: 'settings.variablesTab',
-        icon: 'mdi:variable',
-      },
-      { id: 'tools', labelKey: 'settings.toolsTab', icon: 'mdi:tools' },
     ],
   },
   {

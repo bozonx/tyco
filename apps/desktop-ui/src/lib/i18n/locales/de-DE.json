@@ -207,7 +207,7 @@
     },
     "system": {
       "group": "System",
-      "groupHint": "Genaue Ortszeit mit UTC-Abweichung, Zeitzone, Betriebssystem, Prozessorarchitektur sowie unter Linux der Displayserver und die Desktop-Umgebung.",
+      "groupHint": "Die Systemanweisung für die KI enthält das lokale Datum mit Wochentag, die Zeitzone und, sofern bekannt, den Namen des Betriebssystems.\n\nDas Werkzeug liefert auf Anfrage\n• Lokales Datum und sekundengenaue Uhrzeit mit UTC-Abweichung\n• Zeitzone\n• Betriebssystem\n• Prozessorarchitektur\n• Displayserver (Linux)\n• Desktop-Umgebung (Linux)",
       "infoLabel": "Systeminfo"
     },
     "commands": {

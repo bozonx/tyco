@@ -207,7 +207,7 @@
     },
     "system": {
       "group": "Sistema",
-      "groupHint": "Restituisce l’ora locale esatta con lo scarto da UTC, il fuso orario, il sistema operativo, l’architettura del processore e, su Linux, il server grafico e l’ambiente desktop.",
+      "groupHint": "L’istruzione di sistema dell’IA include la data locale e il giorno della settimana, il fuso orario e il nome del sistema operativo, se noto.\n\nQuando viene richiamato, lo strumento restituisce\n• Data e ora locali al secondo con lo scarto da UTC\n• Fuso orario\n• Sistema operativo\n• Architettura del processore\n• Server grafico (Linux)\n• Ambiente desktop (Linux)",
       "infoLabel": "Info di sistema"
     },
     "commands": {

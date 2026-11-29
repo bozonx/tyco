@@ -207,7 +207,7 @@
     },
     "system": {
       "group": "System",
-      "groupHint": "Zwraca dokładny czas lokalny z przesunięciem względem UTC, strefę czasową, system operacyjny, architekturę procesora oraz w Linuksie serwer wyświetlania i środowisko graficzne.",
+      "groupHint": "Instrukcja systemowa dla AI zawiera lokalną datę i dzień tygodnia, strefę czasową oraz nazwę systemu operacyjnego, jeśli jest znana.\n\nPo wywołaniu narzędzie zwraca\n• Lokalną datę i czas z dokładnością do sekundy oraz przesunięciem względem UTC\n• Strefę czasową\n• System operacyjny\n• Architekturę procesora\n• Serwer wyświetlania (Linux)\n• Środowisko graficzne (Linux)",
       "infoLabel": "Informacje o systemie"
     },
     "commands": {

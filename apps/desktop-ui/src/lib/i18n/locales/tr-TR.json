@@ -207,7 +207,7 @@
     },
     "system": {
       "group": "Sistem",
-      "groupHint": "UTC farkıyla birlikte tam yerel saati, saat dilimini, işletim sistemini, işlemci mimarisini ve Linux’ta görüntü sunucusuyla masaüstü ortamını döndürür.",
+      "groupHint": "Yapay zekânın sistem istemi yerel tarihi ve haftanın gününü, saat dilimini ve biliniyorsa işletim sisteminin adını içerir.\n\nAraç çağrıldığında şunları döndürür\n• UTC farkıyla birlikte saniye hassasiyetinde yerel tarih ve saat\n• Saat dilimi\n• İşletim sistemi\n• İşlemci mimarisi\n• Görüntü sunucusu (Linux)\n• Masaüstü ortamı (Linux)",
       "infoLabel": "Sistem bilgisi"
     },
     "commands": {

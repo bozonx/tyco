@@ -207,7 +207,7 @@
     },
     "system": {
       "group": "System",
-      "groupHint": "Returns the exact local time with its UTC offset, time zone, operating system, processor architecture and, on Linux, the display server and desktop environment.",
+      "groupHint": "The AI’s system prompt includes the local date and day of the week, the time zone, and the operating system name when available.\n\nWhen called, this tool returns\n• Local date and time to the second, with the UTC offset\n• Time zone\n• Operating system\n• Processor architecture\n• Display server (Linux)\n• Desktop environment (Linux)",
       "infoLabel": "System info"
     },
     "commands": {

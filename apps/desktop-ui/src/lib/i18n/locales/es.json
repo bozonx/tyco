@@ -207,7 +207,7 @@
     },
     "system": {
       "group": "Sistema",
-      "groupHint": "Devuelve la hora local exacta con su desfase respecto a UTC, la zona horaria, el sistema operativo, la arquitectura del procesador y, en Linux, el servidor gráfico y el entorno de escritorio.",
+      "groupHint": "La instrucción de sistema de la IA incluye la fecha local con el día de la semana, la zona horaria y el nombre del sistema operativo cuando se conoce.\n\nAl invocar la herramienta, esta devuelve\n• Fecha y hora locales con precisión de segundos y desfase respecto a UTC\n• Zona horaria\n• Sistema operativo\n• Arquitectura del procesador\n• Servidor gráfico (Linux)\n• Entorno de escritorio (Linux)",
       "infoLabel": "Información del sistema"
     },
     "commands": {

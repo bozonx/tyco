@@ -207,7 +207,7 @@
     },
     "system": {
       "group": "Rendszer",
-      "groupHint": "A pontos helyi idő UTC-eltéréssel, az időzóna, az operációs rendszer, a processzorarchitektúra, valamint Linuxon a megjelenítőszerver és az asztali környezet.",
+      "groupHint": "A mesterséges intelligencia rendszerutasítása tartalmazza a helyi dátumot és a hét napját, az időzónát és az operációs rendszer nevét, ha ismert.\n\nMeghívásakor az eszköz a következőket adja vissza\n• Helyi dátum és idő másodperc pontossággal, UTC-eltéréssel\n• Időzóna\n• Operációs rendszer\n• Processzorarchitektúra\n• Megjelenítőszerver (Linux)\n• Asztali környezet (Linux)",
       "infoLabel": "Rendszerinformáció"
     },
     "commands": {

@@ -207,7 +207,7 @@
     },
     "system": {
       "group": "Systém",
-      "groupHint": "Přesný místní čas s posunem vůči UTC, časové pásmo, operační systém, architektura procesoru a v Linuxu také zobrazovací server a prostředí plochy.",
+      "groupHint": "Systémová instrukce pro AI obsahuje místní datum a den v týdnu, časové pásmo a název operačního systému, pokud je znám.\n\nNástroj na vyžádání vrací\n• Místní datum a čas na sekundu přesně s posunem vůči UTC\n• Časové pásmo\n• Operační systém\n• Architekturu procesoru\n• Zobrazovací server (Linux)\n• Prostředí plochy (Linux)",
       "infoLabel": "Informace o systému"
     },
     "commands": {

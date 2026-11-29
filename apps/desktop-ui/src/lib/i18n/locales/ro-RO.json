@@ -207,7 +207,7 @@
     },
     "system": {
       "group": "Sistem",
-      "groupHint": "Returnează ora locală exactă cu decalajul față de UTC, fusul orar, sistemul de operare, arhitectura procesorului și, pe Linux, serverul de afișare și mediul desktop.",
+      "groupHint": "Instrucțiunea de sistem a IA include data locală și ziua săptămânii, fusul orar și numele sistemului de operare, dacă este cunoscut.\n\nCând este apelat, instrumentul returnează\n• Data și ora locală la secundă, cu decalajul față de UTC\n• Fusul orar\n• Sistemul de operare\n• Arhitectura procesorului\n• Serverul de afișare (Linux)\n• Mediul desktop (Linux)",
       "infoLabel": "Informații despre sistem"
     },
     "commands": {
