@@ -29,6 +29,7 @@
       :disabled="isCreatingProject"
       @pick="pickNewProjectFolder"
     />
+    <slot />
   </SettingsCreateEntityModal>
 </template>
 

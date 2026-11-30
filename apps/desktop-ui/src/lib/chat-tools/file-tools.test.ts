@@ -90,6 +90,44 @@ const execute = (tool: ChatToolDefinition | undefined, input: unknown) =>
   })
 
 describe('file-tools', () => {
+  it('resolves project-relative paths before checking permissions and invoking Rust', async () => {
+    const { provider, deps } = setup({ getProjectId: () => 'book' })
+    deps.run.mockImplementation(async (_, request) => {
+      if (request.operation === 'listDir')
+        return {
+          operation: 'listDir',
+          path: request.path ?? '',
+          entries: [],
+          isTruncated: false,
+        }
+      throw new Error('Unexpected file tool request')
+    })
+    const tools = await toolsOf(provider)
+    expect(tools.get('write_file')?.accessFor?.({ path: 'chapter.md' })).toBe(
+      'ask'
+    )
+    expect(
+      tools
+        .get('write_file')
+        ?.accessFor?.({ path: 'projects/notes/chapter.md' })
+    ).toBe('deny')
+    await execute(tools.get('list_files'), {})
+    expect(deps.run).toHaveBeenLastCalledWith(
+      SCOPE,
+      expect.objectContaining({ path: 'projects/book' })
+    )
+    await execute(tools.get('list_files'), { path: './chapters' })
+    expect(deps.run).toHaveBeenLastCalledWith(
+      SCOPE,
+      expect.objectContaining({ path: 'projects/book/./chapters' })
+    )
+    await execute(tools.get('list_files'), { path: 'workspace' })
+    expect(deps.run).toHaveBeenLastCalledWith(
+      SCOPE,
+      expect.objectContaining({ path: 'workspace' })
+    )
+  })
+
   it('finds the root of a path and the stricter of two modes', () => {
     expect(fileRootOf(roots, 'projects/book/ch1.md')?.path).toBe(
       'projects/book'

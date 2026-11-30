@@ -59,6 +59,7 @@ fn project(id: &str, created_at: u64) -> AiProject {
         updated_at: created_at,
         revision: None,
         is_inside_synced_folder: None,
+        is_folder_unavailable: None,
         last_used_at: None,
     }
 }
@@ -84,6 +85,34 @@ fn creating_a_project_from_a_profile_grants_write_and_asks_before_delete() {
         .project_permissions
         .is_empty());
     assert_eq!(list_projects(root, &paths()).unwrap()[0].last_used_at, None);
+}
+
+#[test]
+fn legacy_disconnections_are_read_as_absent_but_rejected_in_a_save() {
+    let workspace = TestDir::new("legacy_project_disconnection");
+    let root = workspace.as_ref();
+    let mut writer = profile("writer", 1);
+    create_profile(root, writer.clone(), "").unwrap();
+    writer.project_permissions.insert(
+        "closed".into(),
+        ProjectPermission {
+            read: ProjectAccessMode::Deny,
+            write: ProjectAccessMode::Deny,
+            delete: ProjectAccessMode::Deny,
+        },
+    );
+    assert!(save_profile(root, writer.clone(), None).is_err());
+    fs::write(
+        root.join("profiles/writer/profile.json"),
+        serde_json::to_vec(&writer).unwrap(),
+    )
+    .unwrap();
+    let stored = get_profile(root, "writer").unwrap();
+    assert!(stored.project_permissions.is_empty());
+    assert!(list_profiles(root).unwrap()[0]
+        .project_permissions
+        .is_empty());
+    save_profile(root, stored.clone(), stored.revision.as_deref()).unwrap();
 }
 
 #[cfg(unix)]

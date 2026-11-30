@@ -85,6 +85,7 @@ function createChatStoreSetup(profileId: string | null) {
       editor: editorInputStore,
       input: chatInputStore,
       getProfile: (id) => aiProfilesStore.getProfile(id),
+      getProject: (id) => aiProfilesStore.getProject(id),
       refreshProfile: (id) => aiProfilesStore.refreshProfile(id),
       readSoul: (id) => aiProfilesStore.readSoul(id),
       updateProfileModel: (id, modelId) =>

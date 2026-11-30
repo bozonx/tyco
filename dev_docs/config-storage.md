@@ -746,6 +746,12 @@ drop it. A project without a folder on this device is listed as such, and its
 file tools fail with `projectUnavailable`, which the model gets as the result
 of the tool. The model sees `projects/<id>/` whatever the folder is.
 
+Each profile's `projectPermissions` map holds its explicit project
+connections. A missing entry gives no access. On read, older all-deny entries
+are omitted and disappear from the profile file the next time it is saved.
+Creating a project in settings connects only the selected profiles. Creating
+one from a profile's chat connects that profile with the write level.
+
 Project activity is stored separately in the device directory as
 `project-activity.json`, keyed by workspace marker ID and project ID.
 The timestamp is updated in memory after a successful agent file mutation,

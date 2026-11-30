@@ -181,6 +181,15 @@ fn validate_profile(profile: &AiProfile) -> Result<(), AppError> {
             "Maximum output tokens must be positive".into(),
         ));
     }
+    if profile
+        .project_permissions
+        .values()
+        .any(super::ProjectPermission::is_disconnected)
+    {
+        return Err(AppError::invalid_input(
+            "Disconnect a project by removing its permission entry",
+        ));
+    }
     if let Some(http) = &profile.http {
         crate::services::ai_tools::http_policy::validate_settings(http, false)?;
     }
@@ -200,9 +209,12 @@ pub fn list_profiles(workspace_root: &Path) -> Result<Vec<AiProfile>, AppError> 
     let mut profiles: Vec<AiProfile> =
         read_entries(&workspace_root.join("profiles"), PROFILE_FILE)?
             .into_iter()
-            .map(|(profile, revision)| AiProfile {
-                revision: Some(revision),
-                ..profile
+            .map(|(mut profile, revision): (AiProfile, _)| {
+                profile
+                    .project_permissions
+                    .retain(|_, access| !access.is_disconnected());
+                profile.revision = Some(revision);
+                profile
             })
             .collect();
     profiles.sort_by_key(|a| a.created_at);
@@ -213,12 +225,15 @@ pub fn list_profiles(workspace_root: &Path) -> Result<Vec<AiProfile>, AppError> 
 pub fn get_profile(workspace_root: &Path, id: &str) -> Result<AiProfile, AppError> {
     let dir = existing_profile_dir(workspace_root, id)?;
     let raw = fs::read_to_string(dir.join(PROFILE_FILE))?;
-    let profile: AiProfile = serde_json::from_str(&raw)?;
+    let mut profile: AiProfile = serde_json::from_str(&raw)?;
     if profile.id != id {
         return Err(AppError::InvalidInput(
             "Profile id does not match its folder".into(),
         ));
     }
+    profile
+        .project_permissions
+        .retain(|_, access| !access.is_disconnected());
     Ok(AiProfile {
         revision: Some(crate::services::storage::watcher::content_hash(
             raw.as_bytes(),
@@ -561,6 +576,7 @@ fn project_file_content(project: &AiProject) -> Result<String, AppError> {
         target_path: None,
         revision: None,
         is_inside_synced_folder: None,
+        is_folder_unavailable: None,
         last_used_at: None,
         ..project.clone()
     };

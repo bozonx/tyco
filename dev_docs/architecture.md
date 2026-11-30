@@ -257,14 +257,13 @@ it runs. The settings set a whole source at once (`withSourceState`, shown by
 `sourceState`, `mixed` when its tools differ) or one tool. The file source has
 no profile switch: the project permissions decide.
 
-Project permissions (`AiProfile.projectPermissions`) hold `read`, `write` and
-`delete` per project (deleting never freer than writing;
-`normalizedProjectPermission`, `ProjectPermission::effective_delete`). A
-project the profile stores nothing for has the default access, reading
-without asking and changes with confirmation (`DEFAULT_PROJECT_ACCESS_LEVEL`,
-`ProjectPermission::project_default`), so a new project is reached at once;
-no access is stored as `deny` for all three (`NO_PROJECT_ACCESS`). Only the
-projects of the AI workspace that holds the profile count.
+Project permissions (`AiProfile.projectPermissions`) explicitly connect a
+profile to projects in its own AI workspace. An entry holds `read`, `write`
+and `delete`. The supported levels are `read`, `readWrite`, `write` and
+`full`. Deleting is never freer than writing. Removing the entry disconnects
+the project, and the native file-tool boundary omits its root and refuses
+paths into it. Older entries with three `deny` values are read as absent.
+Profile saves reject new entries of that form.
 
 **Where the call comes from** (`ToolScope` in the webview, `ToolCallContext`
 over IPC):

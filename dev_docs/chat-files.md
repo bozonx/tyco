@@ -88,6 +88,14 @@ alike (`sync_chat_images`).
 | Copy to profile    | A copy goes to the profile files and is permanent from then on (`save_chat_file_to_profile_files`).                                  |
 | Export             | The user saves a copy wherever they choose.                                                                                          |
 
+A profile chat can store a workspace-local `projectId`. While that project
+exists and the profile is connected to it, the prompt names the project and
+its `projects/<id>/` path. The file tools resolve bare paths against that
+root before approval and execution. Explicit `workspace/`, `attachments/`
+and `projects/<id>/` paths keep their meaning. When the project is deleted
+or disconnected, the chat retains its link and shows it as unavailable.
+Subsequent turns use ordinary profile chat paths and instructions.
+
 ## Tools
 
 The file tools get their roots from the conversation, resolved in Rust
@@ -98,9 +106,9 @@ The file tools get their roots from the conversation, resolved in Rust
 - profile: `attachments/`, plus the profile files (`workspace/`: reading and
   creating new files with `createOnly` without asking, any other write, an
   edit, a move and a delete with confirmation, since the webview cannot tell a
-  new file from an existing one before the call) and every project of the AI
-  workspace that holds the profile by its `read`, `write` and `delete`
-  permissions, the default access where the profile stores none. A profile
+  new file from an existing one before the call) and projects explicitly
+  connected to that profile by its `read`, `write` and `delete` permissions.
+  A profile
   has no switch for the file tools: only the catalog switches one off
   everywhere;
 - AI command: no files at all;

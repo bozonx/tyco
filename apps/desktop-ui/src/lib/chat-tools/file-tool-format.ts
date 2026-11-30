@@ -222,7 +222,8 @@ const PROJECT_WORK_RULES = [
 export function formatFileRoots(
   roots: readonly AiFileRoot[],
   sensitiveAccess: SensitiveFileAccess = 'ask',
-  isProfileCommand = false
+  isProfileCommand = false,
+  projectRoot?: string
 ): string {
   const hasProfileFiles = roots.some((root) => root.path === PROFILE_FILES_ROOT)
   const hasProjects = roots.some((root) => root.name)
@@ -245,7 +246,9 @@ export function formatFileRoots(
     return `- ${root.path}/ — the user's project "${root.name}"${about}; reading ${ACCESS_TEXT[root.read]}, changing ${ACCESS_TEXT[root.write]}${instructions}.`
   })
   return [
-    'You can work with files through the file tools. Every path starts with one of these folders:',
+    projectRoot
+      ? `Relative file paths start in ${projectRoot}/. You can also name one of these folders explicitly:`
+      : 'You can work with files through the file tools. Every path starts with one of these folders:',
     ...lines,
     ...(hasProfileFiles && !isProfileCommand
       ? [

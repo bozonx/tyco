@@ -9,7 +9,6 @@ export type AlwaysAllowProfilePatch = Partial<
 >
 import {
   effectiveProjectPermission,
-  projectAccessLevelOf,
   withAlwaysAllowedOperations,
 } from './project-access'
 
@@ -37,7 +36,7 @@ export function alwaysAllowedProfilePatch(
     profile.projectPermissions,
     target.projectId
   )
-  if (!projectAccessLevelOf(current)) return undefined
+  if (!current) return undefined
   return {
     projectPermissions: {
       ...profile.projectPermissions,

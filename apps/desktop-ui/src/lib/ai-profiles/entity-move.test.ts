@@ -27,7 +27,7 @@ describe('entity move', () => {
     ).toEqual([''])
   })
 
-  it('lists the access a move takes away: by default every project', () => {
+  it('lists the explicit connections a move takes away', () => {
     const projects = [
       { id: 'project-a', name: 'A' },
       { id: 'project-b', name: 'B' },
@@ -37,7 +37,7 @@ describe('entity move', () => {
       id: 'profile-x',
       name: 'X',
       projectPermissions: {
-        'project-a': { read: 'deny', write: 'deny', delete: 'deny' },
+        'project-b': { read: 'allow', write: 'ask', delete: 'ask' },
       } as const,
     }
     expect(projectsLostByProfile(profile, projects)).toEqual(['B'])

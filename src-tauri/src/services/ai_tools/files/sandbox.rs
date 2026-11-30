@@ -10,7 +10,7 @@ use super::{
 };
 use crate::errors::AppError;
 use crate::services::ai_tools::sensitive_files::SensitiveFileAccess;
-use crate::services::ai_workspace::{self, ProjectAccessMode, ProjectPermission};
+use crate::services::ai_workspace::{self, ProjectAccessMode};
 
 /// A path resolved inside one of the roots.
 pub(in crate::services::ai_tools) struct Resolved<'a> {
@@ -188,7 +188,7 @@ impl<'a> ConversationFiles<'a> {
     }
 
     /// The attachments and the profile's roots as they are on disk now: its
-    /// files and the projects it has access to, by default all of them.
+    /// files and the projects explicitly connected to it.
     pub fn load(
         workspace_root: &Path,
         paths: &ai_workspace::ProjectPaths,
@@ -198,11 +198,9 @@ impl<'a> ConversationFiles<'a> {
         let profile = ai_workspace::get_profile(workspace_root, profile_id)?;
         let mut roots = vec![profile_files_root(workspace_root, profile_id)?];
         for project in ai_workspace::list_projects(workspace_root, paths)? {
-            let permission = profile
-                .project_permissions
-                .get(&project.id)
-                .cloned()
-                .unwrap_or_else(ProjectPermission::project_default);
+            let Some(permission) = profile.project_permissions.get(&project.id) else {
+                continue;
+            };
             if permission.read == ProjectAccessMode::Deny
                 && permission.write == ProjectAccessMode::Deny
             {

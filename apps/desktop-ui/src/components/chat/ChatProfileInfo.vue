@@ -30,7 +30,7 @@
           size="xs"
           variant="ghost"
           icon="mdi:plus"
-          @click="isCreatingProject = true"
+          @click="openCreateProject"
         >
           {{ t('settings.createProject') }}
         </Button>
@@ -50,14 +50,17 @@
             variant="ghost"
             icon="mdi:message-plus-outline"
             :disabled="isGenerating"
-            :label="t('chat.newChat')"
+            :label="t('chat.newProjectChat')"
             @click="emit('start-project-chat', project.id)"
           />
           <IconButton
             size="xs"
             variant="ghost"
             icon="mdi:folder-open-outline"
-            :disabled="project.isExternal && !project.targetPath?.trim()"
+            :disabled="
+              project.isExternal &&
+              (project.isFolderUnavailable || !project.targetPath?.trim())
+            "
             :label="t('settings.projectFolderOpen')"
             @click="openFolder(project.id)"
           />
@@ -73,7 +76,14 @@
       <SettingsCreateProjectModal
         v-model:open="isCreatingProject"
         :create="createProject"
-      />
+      >
+        <FieldCheckbox
+          :model-value="linkCurrentChat"
+          @update:model-value="linkCurrentChat = $event"
+          :label="t('chat.linkCurrentProject')"
+          :disabled="isGenerating"
+        />
+      </SettingsCreateProjectModal>
     </div>
 
     <div class="profile-info-memory">
@@ -111,7 +121,14 @@
 </template>
 
 <script setup lang="ts">
-import { type DeepReadonly, computed, onScopeDispose, ref, watch } from 'vue'
+import {
+  type DeepReadonly,
+  computed,
+  onMounted,
+  onScopeDispose,
+  ref,
+  watch,
+} from 'vue'
 
 import { useI18n } from '../../composables/use-i18n'
 import {
@@ -129,6 +146,7 @@ import { useAiProfilesStore } from '../../stores/ai-profiles'
 import { useMenuModalsStore } from '../../stores/menu-modals'
 import AppIcon from '../common/AppIcon.vue'
 import Button from '../common/Button.vue'
+import FieldCheckbox from '../common/FieldCheckbox.vue'
 import IconButton from '../common/IconButton.vue'
 import MemoryChangeList from '../memory/MemoryChangeList.vue'
 import SettingsCreateProjectModal from '../settings/SettingsCreateProjectModal.vue'
@@ -137,8 +155,12 @@ import type { AiProfile } from '@tyco/shared'
 const props = defineProps<{
   profile: DeepReadonly<AiProfile>
   isGenerating?: boolean
+  chatId?: string
 }>()
-const emit = defineEmits<{ 'start-project-chat': [id: string] }>()
+const emit = defineEmits<{
+  'start-project-chat': [id: string]
+  'link-project': [id: string, chatId: string | undefined]
+}>()
 
 const { t } = useI18n()
 const { toastError } = useToast()
@@ -150,17 +172,43 @@ const workspace = computed(() => profileSummary.workspaceName(props.profile.id))
 
 const menuModalsStore = useMenuModalsStore()
 
-const isCreatingProject = ref(false)
-const projects = computed(() =>
-  aiProfilesStore.projects.filter(
-    (project) =>
-      workspaceOfRef(project.id) === workspaceOfRef(props.profile.id) &&
-      effectiveProjectAccessLevel(props.profile.projectPermissions, project.id)
-  )
+onMounted(() => void aiProfilesStore.loadAll())
+watch(
+  () => props.isGenerating,
+  (isGenerating, wasGenerating) => {
+    if (wasGenerating && !isGenerating) void aiProfilesStore.loadAll()
+  }
 )
 
-const createProject = (data: ProjectForm) =>
-  aiProfilesStore.createProfileProject(props.profile.id, data)
+const isCreatingProject = ref(false)
+const projects = computed(() =>
+  aiProfilesStore.projects
+    .filter(
+      (project) =>
+        workspaceOfRef(project.id) === workspaceOfRef(props.profile.id) &&
+        effectiveProjectAccessLevel(
+          props.profile.projectPermissions,
+          project.id
+        )
+    )
+    .sort((first, second) => (second.lastUsedAt ?? 0) - (first.lastUsedAt ?? 0))
+)
+
+const linkCurrentChat = ref(false)
+function openCreateProject() {
+  linkCurrentChat.value = false
+  isCreatingProject.value = true
+}
+async function createProject(data: ProjectForm) {
+  const chatId = props.chatId
+  const shouldLink = linkCurrentChat.value && !props.isGenerating
+  const project = await aiProfilesStore.createProfileProject(
+    props.profile.id,
+    data
+  )
+  if (shouldLink) emit('link-project', project.id, chatId)
+  return project
+}
 
 function openSettings(tab: string) {
   menuModalsStore.closeAll()
@@ -170,6 +218,7 @@ function openSettings(tab: string) {
 async function openFolder(projectId: string) {
   try {
     await aiProfilesStore.openProjectFolder(projectId)
+    await aiProfilesStore.loadAll()
   } catch (error) {
     toastError(error)
   }

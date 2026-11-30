@@ -39,6 +39,8 @@
       v-if="profile && activeSection === 'info'"
       :profile="profile"
       :is-generating="chatStore.isGenerating"
+      :chat-id="chatStore.currentChatParams.id"
+      @link-project="chatStore.linkCurrentProject"
       @start-project-chat="startProjectChat"
     />
     <template v-else>

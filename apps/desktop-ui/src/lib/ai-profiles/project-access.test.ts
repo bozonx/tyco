@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  NO_PROJECT_ACCESS,
   effectiveProjectAccessLevel,
   effectiveProjectPermission,
   normalizedProjectPermission,
@@ -104,22 +103,17 @@ describe('project access levels', () => {
       site: projectPermissionFor('full'),
     })
     expect(withProjectAccess(connected, 'docs', undefined)).toEqual({
-      docs: NO_PROJECT_ACCESS,
       site: projectPermissionFor('full'),
     })
     expect(start).toEqual({ docs: projectPermissionFor('read') })
   })
 
-  it('gives every project the default access until it is changed', () => {
-    expect(effectiveProjectAccessLevel({}, 'docs')).toBe('readWrite')
-    expect(effectiveProjectPermission(undefined, 'docs')).toEqual({
-      read: 'allow',
-      write: 'ask',
-      delete: 'ask',
-    })
-    const denied = withProjectAccess({}, 'docs', undefined)
-    expect(effectiveProjectAccessLevel(denied, 'docs')).toBeUndefined()
-    // the default level is stored as nothing, so it follows the default
-    expect(withProjectAccess(denied, 'docs', 'readWrite')).toEqual({})
+  it('requires an explicit entry and stores the readWrite level', () => {
+    expect(effectiveProjectAccessLevel({}, 'docs')).toBeUndefined()
+    expect(effectiveProjectPermission(undefined, 'docs')).toBeUndefined()
+    expect(effectiveProjectPermission({}, 'constructor')).toBeUndefined()
+    const connected = withProjectAccess({}, 'docs', 'readWrite')
+    expect(connected).toEqual({ docs: projectPermissionFor('readWrite') })
+    expect(effectiveProjectAccessLevel(connected, 'docs')).toBe('readWrite')
   })
 })

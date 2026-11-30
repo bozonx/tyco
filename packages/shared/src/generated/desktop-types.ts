@@ -1,6 +1,6 @@
 // Generated from src-tauri by scripts/generate-desktop-commands.mjs.
 // Do not edit: run pnpm generate:desktop.
-// Source hash: bcfcd32cc230023b539567af0bcdf4f90ad7abc220b5152a17277fe10c1cd39f
+// Source hash: ca98428aced3ea6e90348f476b754063d9b453ebc58588c534660dcfa9df8961
 import type { PluginManifest } from '@tyco/plugin-sdk'
 import type { ChatMessagePart } from '../desktop/chat'
 import type { UserConfig } from '../user-config'
@@ -292,6 +292,8 @@ export type AiProject = {
    * workspace and is synced with it; never stored in the file.
    */
   isInsideSyncedFolder?: boolean
+  /** The project folder cannot be opened on this device. */
+  isFolderUnavailable?: boolean
   /** Last use on this device, in Unix milliseconds. */
   lastUsedAt?: number
 }

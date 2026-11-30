@@ -19,15 +19,10 @@ pub struct ProjectPermission {
 }
 
 impl ProjectPermission {
-    /// What a profile has in a project it stores no permission for: reading
-    /// without asking, changes with confirmation. Keep in sync with
-    /// `DEFAULT_PROJECT_ACCESS_LEVEL` in `lib/ai-profiles/project-access.ts`.
-    pub fn project_default() -> Self {
-        Self {
-            read: ProjectAccessMode::Allow,
-            write: ProjectAccessMode::Ask,
-            delete: ProjectAccessMode::Ask,
-        }
+    pub fn is_disconnected(&self) -> bool {
+        self.read == ProjectAccessMode::Deny
+            && self.write == ProjectAccessMode::Deny
+            && self.delete == ProjectAccessMode::Deny
     }
 
     /// The access to deleting, kept no freer than writing.
@@ -363,6 +358,10 @@ pub struct AiProject {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub is_inside_synced_folder: Option<bool>,
+    /// The project folder cannot be opened on this device.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub is_folder_unavailable: Option<bool>,
     /// Last use on this device, in Unix milliseconds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]

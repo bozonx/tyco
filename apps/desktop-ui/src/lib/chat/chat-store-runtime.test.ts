@@ -125,6 +125,16 @@ describe('chat-store-runtime', () => {
 
   it('records activity on starting and sending in a project chat and saves the link', async () => {
     const deps = runtimeDependencies('space:writer')
+    const profile = deps.getProfile('space:writer')!
+    profile.projectPermissions['space:notes'] = {
+      read: 'allow',
+      write: 'allow',
+      delete: 'ask',
+    }
+    deps.getProject = (id) =>
+      id === 'space:notes'
+        ? { id, name: 'Notes', isExternal: false, createdAt: 1, updatedAt: 1 }
+        : undefined
     const invoke = vi.fn(async (command: string) =>
       command === 'list_ai_file_roots' ? [] : undefined
     )
@@ -144,8 +154,41 @@ describe('chat-store-runtime', () => {
       expect(deps.history.saveChat).toHaveBeenCalledWith(
         expect.objectContaining({ projectId: 'notes' })
       )
+      expect(deps.llmActions.sendChatMessage).toHaveBeenLastCalledWith(
+        expect.anything(),
+        expect.anything(),
+        expect.stringContaining('projects/notes/'),
+        expect.anything()
+      )
+      delete profile.projectPermissions['space:notes']
+      invoke.mockClear()
+      await runtime.sendMessage('Follow up')
+      expect(runtime.currentChatParams.value.projectId).toBe('notes')
+      expect(invoke).not.toHaveBeenCalledWith(
+        'touch_ai_project',
+        expect.anything()
+      )
+      expect(deps.llmActions.sendChatMessage).toHaveBeenLastCalledWith(
+        expect.anything(),
+        expect.anything(),
+        expect.not.stringContaining('projects/notes/'),
+        expect.anything()
+      )
       await runtime.startNewChat()
       expect(runtime.currentChatParams.value.projectId).toBeUndefined()
+      profile.projectPermissions['space:notes'] = {
+        read: 'allow',
+        write: 'allow',
+        delete: 'ask',
+      }
+      await runtime.sendMessage('Ordinary chat')
+      const chatId = runtime.currentChatParams.value.id
+      await runtime.linkCurrentProject('space:notes', 'previous-chat')
+      expect(runtime.currentChatParams.value.projectId).toBeUndefined()
+      await runtime.linkCurrentProject('space:notes', chatId)
+      expect(deps.history.saveChat).toHaveBeenLastCalledWith(
+        expect.objectContaining({ id: chatId, projectId: 'notes' })
+      )
     } finally {
       runtime.dispose()
     }

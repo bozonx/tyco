@@ -156,7 +156,7 @@ describe('SettingsProfileDetailTab.vue', () => {
     expect(context.navigate).toHaveBeenCalledWith('ai-profile:created')
   })
 
-  it('gives every project the default access and changes it', async () => {
+  it('shows explicit connections and removes the permission on disconnect', async () => {
     store.projects.push(
       {
         id: 'docs',
@@ -182,10 +182,11 @@ describe('SettingsProfileDetailTab.vue', () => {
     const list = wrapper.findComponent({ name: 'SettingsAccessList' })
     expect(list.props('entries')).toEqual([
       expect.objectContaining({ id: 'docs', level: 'read' }),
-      expect.objectContaining({ id: 'site', level: 'readWrite' }),
     ])
-    expect(list.props('candidates')).toEqual([])
-    await list.vm.$emit('change', 'site', undefined)
+    expect(list.props('candidates')).toEqual([
+      expect.objectContaining({ id: 'site' }),
+    ])
+    await list.vm.$emit('change', 'docs', undefined)
     expect(store.updateProfile).not.toHaveBeenCalled()
     expect(wrapper.find('.confirm').text()).toContain(
       'settings.disconnectProfileProjectConfirm'
@@ -194,12 +195,7 @@ describe('SettingsProfileDetailTab.vue', () => {
     await flushPromises()
     expect(store.updateProfile).toHaveBeenLastCalledWith(
       'writer',
-      {
-        projectPermissions: {
-          docs: { read: 'allow', write: 'deny', delete: 'deny' },
-          site: { read: 'deny', write: 'deny', delete: 'deny' },
-        },
-      },
+      { projectPermissions: {} },
       undefined
     )
     await list.vm.$emit('open', 'docs')

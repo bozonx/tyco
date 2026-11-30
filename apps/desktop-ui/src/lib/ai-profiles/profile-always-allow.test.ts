@@ -36,12 +36,12 @@ describe('alwaysAllowedProfilePatchOf', () => {
     })
   })
 
-  it('raises the default access of a project the profile sets nothing for', () => {
+  it('cannot grant access to an unconnected project', () => {
     expect(
       alwaysAllowedProfilePatchOf(profile, [
         { kind: 'project', projectId: 'other', operations: ['write'] },
-      ])?.projectPermissions?.other
-    ).toEqual({ read: 'allow', write: 'allow', delete: 'ask' })
+      ])
+    ).toBeUndefined()
   })
 
   it('changes nothing for a project the profile has no access to', () => {

@@ -869,11 +869,11 @@ fn profile(tools: Option<ProfileToolSettings>) -> AiProfile {
                 },
             ),
             (
-                "closed".into(),
+                "other".into(),
                 ProjectPermission {
-                    read: Deny,
-                    write: Deny,
-                    delete: Deny,
+                    read: Allow,
+                    write: Ask,
+                    delete: Ask,
                 },
             ),
         ]),
@@ -897,12 +897,13 @@ fn project(id: &str, created_at: u64) -> AiProject {
         updated_at: created_at,
         revision: None,
         is_inside_synced_folder: None,
+        is_folder_unavailable: None,
         last_used_at: None,
     }
 }
 
 #[test]
-fn a_profile_reaches_its_workspace_and_the_projects_it_was_not_denied() {
+fn a_profile_reaches_its_files_and_explicitly_connected_projects() {
     let workspace = TestDir::new("ai_files_profile");
     let device = crate::services::storage::device::DeviceStore::in_memory(Default::default());
     let paths = ai_workspace::ProjectPaths {
@@ -929,8 +930,7 @@ fn a_profile_reaches_its_workspace_and_the_projects_it_was_not_denied() {
             )
         })
         .collect();
-    // deleting is never freer than writing; a project the profile sets
-    // nothing for has the default access
+    // Deleting is never freer than writing. The unconnected project is absent.
     assert_eq!(
         roots,
         [
@@ -951,6 +951,12 @@ fn a_profile_reaches_its_workspace_and_the_projects_it_was_not_denied() {
         serde_json::json!({"operation": "readFile", "path": "projects/book/project.json"}),
     ));
     assert!(error.contains("not available"), "{error}");
+
+    assert!(run(
+        &files,
+        serde_json::json!({"operation": "listDir", "path": "projects/closed"}),
+    )
+    .is_err());
 
     // the file of instructions for agents at the top of a project is named
     fs::write(files.roots()[1].dir.join("AGENTS.md"), "Be brief\n").unwrap();

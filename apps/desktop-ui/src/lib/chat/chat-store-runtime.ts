@@ -1,6 +1,7 @@
 import {
   APP_CONFIG,
   type AiProfile,
+  type AiProject,
   type ChatAttachment,
   type ChatSummary,
   type ChatsChangedEvent,
@@ -13,6 +14,7 @@ import {
 import { computed, unref, watch, type Ref } from 'vue'
 
 import { LlmInstructionKind } from '../../types'
+import { effectiveProjectPermission } from '../ai-profiles/project-access'
 import { joinRef, splitRef, workspaceOfRef } from '../ai-profiles/profile-ref'
 import { changedChatFiles } from './chat-storage-changes'
 import { createDesktopChatTools } from '../chat-tools/desktop-chat-tools'
@@ -75,6 +77,7 @@ export interface ChatStoreRuntimeDependencies {
   editor: ChatControllerDependencies['editor']
   input: ChatControllerDependencies['input']
   getProfile: (id: string) => AiProfile | undefined
+  getProject?: (id: string) => AiProject | undefined
   refreshProfile: (id: string) => Promise<AiProfile | undefined>
   readSoul: (id: string) => Promise<string>
   updateProfileModel: (id: string, modelId: string) => Promise<unknown>
@@ -165,6 +168,21 @@ export function createChatStoreRuntime(deps: ChatStoreRuntimeDependencies) {
   const profile = computed(() =>
     profileId ? deps.getProfile(profileId) : undefined
   )
+  function connectedProject(
+    projectId: string | undefined,
+    owner = profile.value
+  ) {
+    if (!profileId || !projectId) return undefined
+    const ref = joinRef(workspaceOfRef(profileId), projectId)
+    if (!effectiveProjectPermission(owner?.projectPermissions, ref))
+      return undefined
+    return deps.getProject?.(ref)
+  }
+  const projectInstruction = (project: AiProject | undefined) =>
+    project
+      ? `The conversation is working in project ${JSON.stringify(project.name)} at projects/${splitRef(project.id).id}/. Relative file tool paths start in this project.`
+      : undefined
+
   // memory that grew near its limit is compacted once the answer is done, on
   // the model of the chat
   const runModel = deps.runModel
@@ -220,7 +238,9 @@ export function createChatStoreRuntime(deps: ChatStoreRuntimeDependencies) {
     })
   )
 
+  let turnProject: AiProject | undefined
   const chatTools = createDesktopChatTools({
+    getProjectId: () => turnProject && splitRef(turnProject.id).id,
     profileId,
     invoke: deps.invoke,
     canUseTools: () => selectedModel.value?.canUseTools ?? false,
@@ -281,7 +301,7 @@ export function createChatStoreRuntime(deps: ChatStoreRuntimeDependencies) {
 
   /** What differs between "Ask AI" and a profile chat */
   interface ChatScope {
-    instructions: () => string
+    instructions: (project?: AiProject) => string
     rules: () => string | undefined
     /** The call settings of one turn besides the model and the stream */
     turnOptions: (
@@ -324,11 +344,12 @@ export function createChatStoreRuntime(deps: ChatStoreRuntimeDependencies) {
   /** The profile as the current turn read it, see `prepareTurn` */
   let turnProfile: AiProfile | undefined
   const createProfileScope = (id: string): ChatScope => ({
-    instructions: () =>
+    instructions: (project) =>
       [
         APP_CONFIG.aiInstructions[LlmInstructionKind.CHAT].trim(),
         deps.systemContext?.text(),
         fullInstructions.value,
+        projectInstruction(project),
       ]
         .filter(Boolean)
         .join('\n\n'),
@@ -367,14 +388,16 @@ export function createChatStoreRuntime(deps: ChatStoreRuntimeDependencies) {
   })
 
   const scope = profileId ? createProfileScope(profileId) : createAskAiScope()
-  const getChatInstructions = scope.instructions
+  const getChatInstructions = () => scope.instructions(turnProject)
   const getChatRules = scope.rules
 
   const requestBudgetCharacters = () => {
     const picked = selectedModel.value
     if (!picked) return 0
     return chatRequestBudgetCharacters(picked, {
-      instructions: getChatInstructions(),
+      instructions: scope.instructions(
+        connectedProject(model.currentChatParams.value.projectId)
+      ),
       rules: getChatRules(),
       rulePrefix: APP_CONFIG.rulePrefix,
     })
@@ -399,7 +422,12 @@ export function createChatStoreRuntime(deps: ChatStoreRuntimeDependencies) {
       ? {
           prepareTurn: async () => {
             turnProfile = undefined
+            turnProject = undefined
             turnProfile = await refreshProfile()
+            turnProject = connectedProject(
+              model.currentChatParams.value.projectId,
+              turnProfile ?? profile.value
+            )
           },
         }
       : {}),
@@ -409,7 +437,8 @@ export function createChatStoreRuntime(deps: ChatStoreRuntimeDependencies) {
       _instructions,
       { toolOutputBudgetCharacters, ...options }
     ) => {
-      const projectId = model.currentChatParams.value.projectId
+      const project = turnProject
+      const projectId = project ? splitRef(project.id).id : undefined
       const turnOptions = await scope.turnOptions(
         options.modelId,
         toolOutputBudgetCharacters
@@ -420,7 +449,7 @@ export function createChatStoreRuntime(deps: ChatStoreRuntimeDependencies) {
       return deps.llmActions.sendChatMessage(
         message,
         prevMessages,
-        scope.instructions(),
+        scope.instructions(project),
         { ...options, ...turnOptions, loadImage }
       )
     },
@@ -649,10 +678,28 @@ export function createChatStoreRuntime(deps: ChatStoreRuntimeDependencies) {
     async startProjectChat(projectRef: string) {
       if (disposed || !profileId || model.isGenerating.value) return
       const { workspaceId, id } = splitRef(projectRef)
-      if (workspaceOfRef(profileId) !== workspaceId) return
+      if (workspaceOfRef(profileId) !== workspaceId || !connectedProject(id))
+        return
       await controller.startNewChat(id)
       if (!disposed && model.currentChatParams.value.projectId === id)
         recordProjectActivity(id)
+    },
+    async linkCurrentProject(projectRef: string, chatId: string | undefined) {
+      if (
+        disposed ||
+        !profileId ||
+        model.isGenerating.value ||
+        model.currentChatParams.value.id !== chatId
+      )
+        return
+      const { workspaceId, id } = splitRef(projectRef)
+      if (workspaceOfRef(profileId) !== workspaceId || !connectedProject(id))
+        return
+      model.currentChatParams.value = {
+        ...model.currentChatParams.value,
+        projectId: id,
+      }
+      await model.persistCurrentChat()
     },
     /** The chat reopened in a profile is its last one, or a new one */
     async openLastOrNewChat() {

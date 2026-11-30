@@ -278,6 +278,7 @@ export interface DesktopChatToolsDependencies {
   canUseTools: () => boolean
   getMemoryMode?: () => ProfileMemoryMode | undefined
   getChatId?: () => string | null | undefined
+  getProjectId?: () => string | undefined
   /** Hears each change the model made to the profile's memory */
   onMemoryChange?: (profileId: string, change: ProfileMemoryChange) => void
   /** The originals attached to the conversation, for the file tools */
@@ -355,6 +356,7 @@ export function createDesktopChatToolProviders(
         mediaType
       ),
     getConversationId: deps.getChatId,
+    getProjectId: deps.getProjectId,
     getSensitiveFiles: () =>
       sensitiveFileRules(deps.getToolCatalog?.()?.sensitiveFiles),
     warn: deps.warn,

@@ -38,12 +38,11 @@ something new.
   hold, so it has no switch of its own. For privacy, ask the assistant to
   forget, delete the memory file, or turn the memory off in the profile: the
   profile keeps its instructions, files and projects but remembers nothing.
-- The projects of the workspace that holds the profile, each with its own
-  permission. A new
-  project starts at **Ask before changes**: the assistant reads it without
-  asking and asks before changing anything. Reading a connected project never
-  asks. In the profile settings you can change the level of a project or take
-  the access away:
+- The projects explicitly connected to the profile. In the profile settings
+  you can connect or disconnect a project and choose its access level. In a
+  project chat, relative file paths start inside that project. If the project
+  is removed or disconnected, the chat continues with the profile's usual
+  file access.
 
   | Level                       | Read | Write | Delete |
   | --------------------------- | ---- | ----- | ------ |

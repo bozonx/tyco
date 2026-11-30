@@ -1,5 +1,14 @@
 <template>
   <div ref="dropZoneRef" class="ai-chat">
+    <div v-if="project" class="chat-project">
+      <Badge :tone="project.isAvailable ? 'neutral' : 'warning'">
+        {{
+          project.isAvailable
+            ? project.name
+            : t('chat.projectUnavailable', { name: project.name })
+        }}
+      </Badge>
+    </div>
     <ContentSearchBar
       v-if="contentSearch.isOpen.value"
       v-model="contentSearch.query.value"
@@ -18,9 +27,6 @@
     />
     <div ref="scroller" class="chat-messages" @scroll="handleScroll">
       <div class="chat-column">
-        <Badge v-if="projectName" class="self-start">
-          {{ projectName }}
-        </Badge>
         <StateMessage
           v-if="chatStore.messages.length === 0"
           class="chat-empty"
@@ -159,6 +165,7 @@ import { useI18n } from '../../composables/use-i18n'
 import { useInlineVoiceStep } from '../../composables/use-inline-voice-step'
 import useToast from '../../composables/use-toast'
 import { joinRef, workspaceOfRef } from '../../lib/ai-profiles/profile-ref'
+import { effectiveProjectPermission } from '../../lib/ai-profiles/project-access'
 import { formatChatToMarkdown } from '../../lib/chat/chat-export'
 import { appNavigation } from '../../navigation'
 import { useAiProfilesStore } from '../../stores/ai-profiles'
@@ -180,12 +187,18 @@ import type { ChatMessage } from '@tyco/shared'
 
 const { chat: chatStore, input: chatInputStore } = useChatScope()
 const aiProfilesStore = useAiProfilesStore()
-const projectName = computed(() => {
+const project = computed(() => {
   const { projectId } = chatStore.currentChatParams
   if (!chatStore.profileId || !projectId) return undefined
-  return aiProfilesStore.getProject(
-    joinRef(workspaceOfRef(chatStore.profileId), projectId)
-  )?.name
+  const ref = joinRef(workspaceOfRef(chatStore.profileId), projectId)
+  const project = aiProfilesStore.getProject(ref)
+  const profile = aiProfilesStore.getProfile(chatStore.profileId)
+  return {
+    name: project?.name ?? projectId,
+    isAvailable: Boolean(
+      project && effectiveProjectPermission(profile?.projectPermissions, ref)
+    ),
+  }
 })
 const secretsStore = useSecretsStore()
 const menuModalsStore = useMenuModalsStore()
@@ -335,6 +348,12 @@ onMounted(() => {
   flex-direction: column;
   height: 100%;
   min-height: 0;
+}
+.chat-project {
+  width: min(100%, 52rem);
+  margin: 0 auto;
+  padding: var(--space-xs) var(--space-lg);
+  overflow-wrap: anywhere;
 }
 .chat-messages {
   flex: 1;

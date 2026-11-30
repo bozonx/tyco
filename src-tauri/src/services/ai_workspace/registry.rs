@@ -530,7 +530,7 @@ pub fn list_all_projects(app: &AppHandle) -> Result<Vec<super::AiProject>, AppEr
         let paths = super::ProjectPaths {
             device: &device,
             workspace_id: &workspace.id,
-            protected_roots: Vec::new(),
+            protected_roots: synced_roots.clone(),
         };
         let lock = super::locking::workspace_lock(&workspace.root);
         use crate::locks::MutexExt;
@@ -544,6 +544,10 @@ pub fn list_all_projects(app: &AppHandle) -> Result<Vec<super::AiProject>, AppEr
                             .get(&workspace.id)
                             .and_then(|projects| projects.get(&project.id))
                             .copied();
+                        project.is_folder_unavailable = (project.is_external
+                            && super::project_files_dir_checked(&workspace.root, &paths, &project)
+                                .is_err())
+                        .then_some(true);
                         mark_synced(project, &synced_roots)
                     })
                     .map(|project| project_to_ref(&workspace_id, project)),
@@ -602,6 +606,7 @@ mod tests {
             updated_at: 1,
             revision: None,
             is_inside_synced_folder: None,
+            is_folder_unavailable: None,
             last_used_at: None,
         };
         let roots = [PathBuf::from("/data"), PathBuf::from("/work/workspace")];

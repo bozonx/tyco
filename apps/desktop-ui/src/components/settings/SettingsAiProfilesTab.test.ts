@@ -430,7 +430,7 @@ describe('SettingsAiProfilesTab.vue', () => {
     store.profiles.push(
       profile({
         projectPermissions: {
-          beta: { read: 'deny', write: 'deny', delete: 'deny' },
+          alpha: { read: 'allow', write: 'ask', delete: 'ask' },
         },
       })
     )

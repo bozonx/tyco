@@ -61,7 +61,6 @@ import { computed } from 'vue'
 
 import { useI18n } from '../../composables/use-i18n'
 import {
-  DEFAULT_PROJECT_ACCESS_LEVEL,
   PROJECT_ACCESS_LABEL_KEYS,
   PROJECT_ACCESS_LEVELS,
   type ProjectAccessLevel,
@@ -124,7 +123,7 @@ const addItems = computed<DropdownMenuItem[]>(() =>
   props.candidates.map((candidate) => ({
     label: candidate.label,
     icon: candidate.icon,
-    action: () => emit('change', candidate.id, DEFAULT_PROJECT_ACCESS_LEVEL),
+    action: () => emit('change', candidate.id, 'readWrite'),
   }))
 )
 </script>

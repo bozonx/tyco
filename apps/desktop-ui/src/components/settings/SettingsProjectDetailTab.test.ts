@@ -148,7 +148,7 @@ describe('SettingsProjectDetailTab.vue', () => {
     await wrapper.get('input').setValue('Docs')
     await wrapper
       .findComponent({ name: 'FieldCheckbox' })
-      .vm.$emit('update:modelValue', false)
+      .vm.$emit('update:modelValue', true)
     await wrapper.get('form').trigger('submit')
     await flushPromises()
     expect(
@@ -287,15 +287,14 @@ describe('SettingsProjectDetailTab.vue', () => {
       .filter((item) => item.props('title') === 'Writer')
     expect(items).toHaveLength(1)
     expect(items[0]!.text()).toContain('settings.accessLevelReadWrite')
-    // a profile that sets nothing for the project has the default access
-    expect(wrapper.text()).toContain('Reader')
+    expect(wrapper.text()).not.toContain('Reader')
     expect(wrapper.findComponent({ name: 'FieldSelect' }).exists()).toBe(false)
     items[0]!.vm.$emit('open')
     expect(store.setProjectAccess).not.toHaveBeenCalled()
     expect(context.navigate).toHaveBeenCalledWith('ai-profile:writer')
   })
 
-  it('gives every profile the default access to a new project, unless unchecked', async () => {
+  it('connects only selected profiles to a new project', async () => {
     store.profiles.push(profile({}), {
       ...profile({}),
       id: 'reader',
@@ -305,20 +304,19 @@ describe('SettingsProjectDetailTab.vue', () => {
     await wrapper.get('input').setValue('Docs')
     const checkboxes = wrapper.findAllComponents({ name: 'FieldCheckbox' })
     expect(checkboxes.map((item) => item.props('modelValue'))).toEqual([
-      true,
-      true,
+      false,
+      false,
     ])
-    await checkboxes[1]!.vm.$emit('update:modelValue', false)
-    expect(checkboxes[1]!.props('modelValue')).toBe(false)
+    await checkboxes[1]!.vm.$emit('update:modelValue', true)
+    expect(checkboxes[1]!.props('modelValue')).toBe(true)
     expect(store.setProjectAccess).not.toHaveBeenCalled()
     await button(wrapper, 'settings.saveProject').trigger('click')
     await flushPromises()
-    // the default needs nothing stored: only the unchecked profile changes
     expect(store.setProjectAccess).toHaveBeenCalledOnce()
     expect(store.setProjectAccess).toHaveBeenCalledWith(
       'reader',
       'created',
-      undefined
+      'readWrite'
     )
     expect(context.navigate).toHaveBeenCalledWith('ai-project:created')
   })

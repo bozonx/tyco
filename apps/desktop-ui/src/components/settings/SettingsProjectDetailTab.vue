@@ -162,8 +162,12 @@
               >
                 <FieldCheckbox
                   :aria-label="p.name"
-                  :model-value="!pendingDenied.has(p.id)"
-                  @update:model-value="togglePendingAccess(p.id, $event)"
+                  :model-value="pendingProfiles.includes(p.id)"
+                  @update:model-value="
+                    pendingProfiles = $event
+                      ? [...pendingProfiles, p.id]
+                      : pendingProfiles.filter((id) => id !== p.id)
+                  "
                 />
               </SettingsEntityItem>
             </div>
@@ -233,7 +237,6 @@ import useToast from '../../composables/use-toast'
 import type { ConvertProjectOptions } from '../../lib/ai-profiles/ai-projects-model'
 import { splitRef, workspaceOfRef } from '../../lib/ai-profiles/profile-ref'
 import {
-  DEFAULT_PROJECT_ACCESS_LEVEL,
   PROJECT_ACCESS_LABEL_KEYS,
   type ProjectAccessLevel,
   effectiveProjectAccessLevel,
@@ -260,7 +263,6 @@ import SettingsDetailHeader from './SettingsDetailHeader.vue'
 import SettingsEntityItem from './SettingsEntityItem.vue'
 import SettingsProjectConvertDialog from './SettingsProjectConvertDialog.vue'
 import SettingsSection from './SettingsSection.vue'
-import type { ProjectPermission } from '@tyco/shared'
 
 const props = defineProps<{ projectId: string }>()
 const formId = useId()
@@ -363,34 +365,15 @@ const ACCESS_LEVEL_TONES: Record<
   custom: 'neutral',
 }
 
-/**
- * The profiles a new project gives no access on creation; the others have the
- * default access, as in every project of their workspace
- */
-const pendingDenied = ref<ReadonlySet<string>>(new Set())
-
-function accessLevelOf(profile: {
-  id: string
-  projectPermissions: Record<string, ProjectPermission>
-}): ProjectAccessLevel | undefined {
-  return isNew.value
-    ? pendingDenied.value.has(profile.id)
-      ? undefined
-      : DEFAULT_PROJECT_ACCESS_LEVEL
-    : effectiveProjectAccessLevel(profile.projectPermissions, props.projectId)
-}
-
-function togglePendingAccess(profileId: string, enabled: boolean) {
-  const denied = new Set(pendingDenied.value)
-  if (enabled) denied.delete(profileId)
-  else denied.add(profileId)
-  pendingDenied.value = denied
-}
+const pendingProfiles = ref<string[]>([])
 
 /** The profiles with access, as the profiles set it */
 const accessEntries = computed(() =>
   profiles.value.flatMap((profile) => {
-    const level = accessLevelOf(profile)
+    const level = effectiveProjectAccessLevel(
+      profile.projectPermissions,
+      props.projectId
+    )
     if (!level) return []
     return [
       {
@@ -473,14 +456,14 @@ async function handleCreate() {
     const created = await aiProfilesStore.createProject(editor.fields())
     // the project is there either way: a failed grant is reported, not undone
     const grants = await Promise.allSettled(
-      [...pendingDenied.value].map((profileId) =>
-        aiProfilesStore.setProjectAccess(profileId, created.id, undefined)
+      pendingProfiles.value.map((profileId) =>
+        aiProfilesStore.setProjectAccess(profileId, created.id, 'readWrite')
       )
     )
     for (const grant of grants) {
       if (grant.status === 'rejected') toastError(grant.reason)
     }
-    pendingDenied.value = new Set()
+    pendingProfiles.value = []
     navigate(projectTab(created.id))
   })
 }

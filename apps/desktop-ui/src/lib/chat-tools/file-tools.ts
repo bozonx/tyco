@@ -83,6 +83,7 @@ export interface FileToolsDependencies {
    * calls without one share a key
    */
   getConversationId?: () => string | null | undefined
+  getProjectId?: () => string | undefined
   /**
    * What the tools do with files that may hold secrets; the defaults when
    * absent
@@ -473,7 +474,10 @@ export function createFileToolProvider(
   deps: FileToolsDependencies
 ): ChatToolProvider {
   // the roots a turn's tools were made with, for its instructions
-  const turnRoots = new WeakMap<ChatToolContext, AiFileRoot[]>()
+  const turnFiles = new WeakMap<
+    ChatToolContext,
+    { roots: AiFileRoot[]; projectRoot?: string }
+  >()
   const readVersions = createFileReadVersions()
   const conversationId = () => deps.getConversationId?.() ?? ''
   const sensitiveRules = () =>
@@ -519,9 +523,31 @@ export function createFileToolProvider(
     spec: FileToolSpec,
     scope: FileToolScope,
     /** The roots of the turn, updated when a call finds them changed */
-    turn: { roots: readonly AiFileRoot[] },
+    turn: { roots: readonly AiFileRoot[]; projectRoot?: string },
     source: ToolSourceRef
   ): ChatToolDefinition {
+    const inputOf = (input: unknown): Input => {
+      const value = asInput(input)
+      if (!turn.projectRoot) return value
+      const resolved = { ...value }
+      for (const key of ['path', 'from', 'to']) {
+        if (
+          typeof value[key] !== 'string' &&
+          !(
+            key === 'path' &&
+            (spec.name === 'list_files' || spec.name === 'search_files')
+          )
+        )
+          continue
+        const path = text(value[key])
+        if (!fileRootPathOf(path) && !/^(?:[\\/]|[A-Za-z]:)/.test(path)) {
+          resolved[key] = path
+            ? `${turn.projectRoot}/${path}`
+            : turn.projectRoot
+        }
+      }
+      return resolved
+    }
     /**
      * The roots of a call with the access each needs; an empty path reaches all
      * that can be read. A root is undefined for a path outside of them all
@@ -550,7 +576,7 @@ export function createFileToolProvider(
           (scope.context.kind === 'profileCommand' &&
             rules.access === 'deny')) &&
         spec
-          .paths(asInput(input))
+          .paths(inputOf(input))
           .some((path) => isSensitiveFilePath(rules, path))
       )
     }
@@ -558,14 +584,14 @@ export function createFileToolProvider(
     // the permissions of the roots of a call decide; the tool's policy may
     // ask for more
     const accessFor = (input: unknown): ProjectAccessMode => {
-      const targets = targetsOf(asInput(input))
+      const targets = targetsOf(inputOf(input))
       // a path outside every root fails in Rust, with a reason for the model
       if (targets.some((target) => !target.root)) return 'allow'
       const access = stricterAccess(
         ...targets.map(({ root, access }) =>
           root!.path === PROFILE_FILES_ROOT &&
           access !== 'read' &&
-          !(spec.name === 'write_file' && asInput(input).createOnly === true)
+          !(spec.name === 'write_file' && inputOf(input).createOnly === true)
             ? stricterAccess(root![access], 'ask')
             : root![access]
         )
@@ -582,7 +608,7 @@ export function createFileToolProvider(
     ): ChatToolAlwaysAllowTarget | undefined => {
       // a file that may hold secrets asks whatever the project allows
       if (spec.access === 'read' || asksForSensitive(input)) return undefined
-      const targets = targetsOf(asInput(input))
+      const targets = targetsOf(inputOf(input))
       if (targets.some((target) => !target.root)) return undefined
       const inProjects = targets.filter((target) =>
         target.root!.path.startsWith(PROJECT_ROOT_PREFIX)
@@ -651,7 +677,7 @@ export function createFileToolProvider(
         conversationId(),
         turn.roots,
         spec
-          .paths(asInput(input))
+          .paths(inputOf(input))
           .map((path) => ({ path, isFolder: spec.takesFolders === true })),
         Math.floor(limitCharacters / 2),
         readInstructionText
@@ -679,7 +705,7 @@ export function createFileToolProvider(
             options.outputLimitCharacters - instructions.text.length - 2
           )
         : options.outputLimitCharacters
-      const request = withReadVersion(spec.request(asInput(input), outputLimit))
+      const request = withReadVersion(spec.request(inputOf(input), outputLimit))
       const preview = previews.get(options.toolCallId)
       previews.delete(options.toolCallId)
       const output = preview
@@ -734,7 +760,7 @@ export function createFileToolProvider(
       // a file that may hold secrets is allowed in the session by itself
       approvalScope: (input) =>
         spec
-          .paths(asInput(input))
+          .paths(inputOf(input))
           .map((path) =>
             isEmptyPath(path)
               ? '*'
@@ -754,7 +780,7 @@ export function createFileToolProvider(
             ) => {
               const change = await deps.preview(
                 scope,
-                withReadVersion(spec.request(asInput(input), 0))
+                withReadVersion(spec.request(inputOf(input), 0))
               )
               if (toolCallId) previews.set(toolCallId, change)
               return { kind: 'file-change' as const, ...change }
@@ -791,8 +817,17 @@ export function createFileToolProvider(
       }
       if (toolScope.kind === 'profileCommand')
         roots = profileCommandFileRoots(roots)
-      turnRoots.set(context, roots)
-      const turn = { roots }
+      const projectId =
+        hasFolders && toolScope.kind === 'profile'
+          ? deps.getProjectId?.()
+          : undefined
+      const path = projectId ? `${PROJECT_ROOT_PREFIX}${projectId}` : undefined
+      const turn = {
+        roots,
+        projectRoot:
+          path && roots.some((root) => root.path === path) ? path : undefined,
+      }
+      turnFiles.set(context, turn)
       if (hasFolders) {
         const specs =
           toolScope.kind === 'profileCommand'
@@ -808,14 +843,15 @@ export function createFileToolProvider(
       )
     },
     instructions(context) {
-      const roots = turnRoots.get(context)
-      if (!roots?.length) return undefined
+      const turn = turnFiles.get(context)
+      if (!turn?.roots?.length) return undefined
       const isProfileCommand = context.scope.kind === 'profileCommand'
       const access = sensitiveRules().access
       return formatFileRoots(
-        roots,
+        turn.roots,
         isProfileCommand ? profileCommandSensitiveAccess(access) : access,
-        isProfileCommand
+        isProfileCommand,
+        turn.projectRoot
       )
     },
   }

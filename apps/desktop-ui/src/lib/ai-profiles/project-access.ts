@@ -27,13 +27,6 @@ export const PROJECT_ACCESS_LABEL_KEYS: Record<ProjectAccessLevel, string> = {
   custom: 'settings.accessLevelCustom',
 }
 
-/**
- * The level a profile has in every project of its workspace until the user
- * changes it: reading without asking, changes with confirmation
- */
-export const DEFAULT_PROJECT_ACCESS_LEVEL: SelectableProjectAccessLevel =
-  'readWrite'
-
 const PERMISSIONS: Record<SelectableProjectAccessLevel, ProjectPermission> = {
   read: { read: 'allow', write: 'deny', delete: 'deny' },
   readWrite: { read: 'allow', write: 'ask', delete: 'ask' },
@@ -46,25 +39,19 @@ export const projectPermissionFor = (
   level: SelectableProjectAccessLevel
 ): ProjectPermission => ({ ...PERMISSIONS[level] })
 
-/** What a profile stores for a project it has no access to */
-export const NO_PROJECT_ACCESS: ProjectPermission = {
-  read: 'deny',
-  write: 'deny',
-  delete: 'deny',
-}
-
-/**
- * The permission a profile has in a project: the stored one, or the default
- * level when the profile stores none
- */
+/** Returns the stored access of a connected project. */
 export function effectiveProjectPermission(
   permissions: Readonly<Record<string, ProjectPermission>> | undefined,
   projectId: string
-): ProjectPermission {
-  return (
-    permissions?.[projectId] ??
-    projectPermissionFor(DEFAULT_PROJECT_ACCESS_LEVEL)
-  )
+): ProjectPermission | undefined {
+  const permission =
+    permissions && Object.hasOwn(permissions, projectId)
+      ? permissions[projectId]
+      : undefined
+  return permission &&
+    (permission.read !== 'deny' || permission.write !== 'deny')
+    ? permission
+    : undefined
 }
 
 /** The level a profile has in a project; undefined when it has no access */
@@ -106,10 +93,7 @@ export function projectAccessLevelOf(
   return level ?? 'custom'
 }
 
-/**
- * The permissions with one project at `level`, or without access to it. The
- * default level is stored as no entry, so it follows the default
- */
+/** Sets the access of one project or removes its connection. */
 export function withProjectAccess(
   permissions: Readonly<Record<string, ProjectPermission>>,
   projectId: string,
@@ -118,11 +102,7 @@ export function withProjectAccess(
   // a custom permission stays as it is
   if (level === 'custom') return { ...permissions }
   const { [projectId]: _removed, ...rest } = permissions
-  if (!level) return { ...rest, [projectId]: { ...NO_PROJECT_ACCESS } }
-  const permission = projectPermissionFor(level)
-  return level === DEFAULT_PROJECT_ACCESS_LEVEL
-    ? rest
-    : { ...rest, [projectId]: permission }
+  return level ? { ...rest, [projectId]: projectPermissionFor(level) } : rest
 }
 
 const raise = (mode: ProjectAccessMode, isRaised: boolean) =>

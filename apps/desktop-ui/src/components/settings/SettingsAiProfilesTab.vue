@@ -90,7 +90,7 @@
             size="sm"
             variant="primary"
             icon="mdi:plus"
-            @click="showCreateProjectModal = true"
+            @click="openCreateProject()"
           >
             {{ t('settings.newProject') }}
           </Button>
@@ -192,7 +192,26 @@
       v-model:open="showCreateProjectModal"
       :create="createProject"
       @created="navigate(projectTab($event.id))"
-    />
+    >
+      <FieldRow
+        v-if="profiles.some(inActiveWorkspace)"
+        vertical
+        :separator="false"
+        :label="t('settings.projectProfileAccess')"
+      >
+        <FieldCheckbox
+          v-for="profile in profiles.filter(inActiveWorkspace)"
+          :key="profile.id"
+          :label="profile.name"
+          :model-value="projectProfileIds.includes(profile.id)"
+          @update:model-value="
+            projectProfileIds = $event
+              ? [...projectProfileIds, profile.id]
+              : projectProfileIds.filter((id) => id !== profile.id)
+          "
+        />
+      </FieldRow>
+    </SettingsCreateProjectModal>
 
     <SettingsMoveToWorkspaceModal
       :kind="entityToMove?.kind ?? 'profile'"
@@ -289,6 +308,8 @@ import Badge from '../common/Badge.vue'
 import Button from '../common/Button.vue'
 import ConfirmModal from '../common/ConfirmModal.vue'
 import DropdownMenu, { type DropdownMenuItem } from '../common/DropdownMenu.vue'
+import FieldCheckbox from '../common/FieldCheckbox.vue'
+import FieldRow from '../common/FieldRow.vue'
 import InlineNotice from '../common/InlineNotice.vue'
 import SegmentedControl from '../common/SegmentedControl.vue'
 import StateMessage from '../common/StateMessage.vue'
@@ -681,11 +702,32 @@ async function handleCreateProfile(name: string) {
 }
 
 const showCreateProjectModal = ref(false)
-const createProject = (data: ProjectForm) =>
-  aiProfilesStore.createProject({
+const projectProfileIds = ref<string[]>([])
+function openCreateProject() {
+  projectProfileIds.value = []
+  showCreateProjectModal.value = true
+}
+
+const createProject = async (data: ProjectForm) => {
+  const selected = projectProfileIds.value.filter((id) =>
+    profiles.value.some(
+      (profile) => profile.id === id && inActiveWorkspace(profile)
+    )
+  )
+  const created = await aiProfilesStore.createProject({
     ...data,
     workspaceId: targetWorkspaceId.value,
   })
+  const grants = await Promise.allSettled(
+    selected.map((id) =>
+      aiProfilesStore.setProjectAccess(id, created.id, 'readWrite')
+    )
+  )
+  for (const grant of grants) {
+    if (grant.status === 'rejected') toastError(grant.reason)
+  }
+  return created
+}
 </script>
 
 <style scoped>
