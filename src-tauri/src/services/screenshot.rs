@@ -128,7 +128,7 @@ pub(crate) fn capture(
 
 /// Publishes `capture` while `request` is current; `None` when it is stale, in
 /// which case neither windows nor images are touched. A captured image is
-/// owned by `OWNER` before `show` runs. Cancellation and failure restore the
+/// held by `owner` before `show` runs. Cancellation and failure restore the
 /// previous window and keep the previous screenshot.
 pub(crate) fn finish(
     coordinator: &ActivationCoordinator,
@@ -136,31 +136,37 @@ pub(crate) fn finish(
     capture: Capture,
     windows: &impl ScreenshotWindows,
     images: &ChatImages,
+    owner: &str,
     show: impl FnOnce(ChatImage) -> Result<(), AppError>,
 ) -> Result<Option<Outcome>, AppError> {
     let mut outcome = None;
     coordinator.publish(request, || {
         let result = match capture {
-            Ok(Some((image, bytes))) => store(images, &image, bytes)
+            Ok(Some((image, bytes))) => store(images, owner, &image, bytes)
                 .and_then(|()| show(image.clone()))
                 .map(|()| Outcome::Captured(image)),
             Ok(None) => Ok(Outcome::Cancelled),
             Err(error) => Ok(Outcome::Failed(error)),
         };
-        let result = result.unwrap_or_else(Outcome::Failed);
-        if !matches!(result, Outcome::Captured(_)) {
-            windows.restore()?;
-        }
-        outcome = Some(result);
+        outcome = Some(result.unwrap_or_else(Outcome::Failed));
         Ok(())
     })?;
+    // Closing the window during restore can invalidate the capture coordinator.
+    if matches!(outcome, Some(Outcome::Cancelled | Outcome::Failed(_))) {
+        windows.restore()?;
+    }
     Ok(outcome)
 }
 
-fn store(images: &ChatImages, image: &ChatImage, bytes: Vec<u8>) -> Result<(), AppError> {
+fn store(
+    images: &ChatImages,
+    owner: &str,
+    image: &ChatImage,
+    bytes: Vec<u8>,
+) -> Result<(), AppError> {
     let mut images = images.lock();
     images.remember(image.clone(), bytes)?;
-    images.hold(OWNER, &image.id);
+    images.hold(owner, &image.id);
     Ok(())
 }
 
@@ -496,6 +502,7 @@ mod tests {
             Ok(Some(stale)),
             &windows,
             &images,
+            OWNER,
             |_| panic!("a stale capture must not be shown"),
         )
         .unwrap();
@@ -518,6 +525,7 @@ mod tests {
             Ok(Some(captured)),
             &windows,
             &images,
+            OWNER,
             |image| {
                 assert!(has_image(&images, &image.id));
                 Ok(())
@@ -545,9 +553,15 @@ mod tests {
             let coordinator = ActivationCoordinator::default();
             let windows = Windows::default();
             let request = begin(&coordinator, &windows).unwrap();
-            let outcome = finish(&coordinator, &request, capture, &windows, &images, |_| {
-                panic!("nothing was captured")
-            })
+            let outcome = finish(
+                &coordinator,
+                &request,
+                capture,
+                &windows,
+                &images,
+                OWNER,
+                |_| panic!("nothing was captured"),
+            )
             .unwrap();
             assert!(matches!(
                 outcome,
@@ -572,6 +586,7 @@ mod tests {
             Ok(Some(captured)),
             &windows,
             &images,
+            OWNER,
             |_| Err(AppError::Failed("show".into())),
         )
         .unwrap();

@@ -1,5 +1,6 @@
 {
   "action": {
+    "screenshotToCurrentChat": "Скриншотты ағымдағы чатқа қосу",
     "askInCurrentChat": "Ағымдағы чатқа",
     "askInNewChat": "Жаңа чатқа",
     "chatPromptsMenu": "Промпттер",

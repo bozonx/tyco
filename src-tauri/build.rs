@@ -50,6 +50,7 @@ fn main() {
             "open_transferred_chat",
             "add_screenshot",
             "capture_chat_screenshot",
+            "capture_screenshot_to_chat",
             "remove_screenshot",
             "confirm_screenshot_crop",
             "cancel_screenshot_crop",

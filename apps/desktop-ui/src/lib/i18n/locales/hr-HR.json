@@ -1,5 +1,6 @@
 {
   "action": {
+    "screenshotToCurrentChat": "Snimka zaslona u trenutni chat",
     "askInCurrentChat": "U trenutni chat",
     "askInNewChat": "U novi chat",
     "chatPromptsMenu": "Upiti",

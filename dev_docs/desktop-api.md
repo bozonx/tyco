@@ -79,6 +79,11 @@ A screenshot activation carries its requested AI profile in
 `screenshotProfileId`. The profile is published with the captured images only
 when that activation succeeds.
 
+The action menu can capture an area into the current chat with
+`capture_screenshot_to_chat`. A successful capture opens the same chat as
+the text action and passes the screenshot in `app://open-main-chat`. The
+main window appends it to the draft and focuses the composer.
+
 The revision advances under the state mutex for every update. Initial reads,
 events and settings write responses pass through the same revision gate. A delayed
 response cannot replace a newer event. UI navigation also rejects older snapshots.

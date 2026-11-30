@@ -1,6 +1,6 @@
 // Generated from src-tauri by scripts/generate-desktop-commands.mjs.
 // Do not edit: run pnpm generate:desktop.
-// Source hash: ca98428aced3ea6e90348f476b754063d9b453ebc58588c534660dcfa9df8961
+// Source hash: bb79ae5f6076def9f83b0cc8c3c2d5f90288282ee8f2aa0f5e1ac7c401796370
 import type { PluginManifest } from '@tyco/plugin-sdk'
 import type { ChatMessagePart } from '../desktop/chat'
 import type { UserConfig } from '../user-config'
@@ -1061,6 +1061,7 @@ export type OpenMainChatEvent = {
   profileId?: string
   chatId?: string
   newChat?: boolean
+  screenshot?: ChatImage
 }
 
 /** A tool as the webview registry describes it, see `set_operation_catalog`. */
@@ -1614,10 +1615,7 @@ export type WindowGeometry = {
   height: number
 }
 
-/**
- * Where the window is placed. Its size never depends on it: every activation
- * uses `WINDOW_SIZE`, so the window is never resized while it is shown.
- */
+/** How the quick window is placed. Its base size is independent of the profile. */
 export type WindowProfile = 'panel' | 'sheet'
 
 /** A file of a workspace that changed. */

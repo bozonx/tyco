@@ -17,6 +17,9 @@ pub struct OpenMainChatEvent {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub new_chat: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub screenshot: Option<ChatImage>,
 }
 
 /// A chat history changed: every window reloads its list, and a window

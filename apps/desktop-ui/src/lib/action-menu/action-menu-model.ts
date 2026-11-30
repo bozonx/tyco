@@ -76,6 +76,7 @@ export interface ActionMenuDependencies extends InvocationRunnerDependencies {
       | 'voiceScreenshotQuickAiRequest',
     profileId?: string
   ) => Promise<void>
+  screenshotToCurrentChat?: () => Promise<void>
   openQuickInput?: (text: string) => Promise<void>
   openVoiceInput?: (text: string) => Promise<void>
   canListen?: () => boolean
@@ -578,6 +579,14 @@ export function createActionMenuModel(deps: ActionMenuDependencies) {
               text,
               { source: 'menu' }
             )
+          },
+        },
+        {
+          id: 'screenshotToCurrentChat',
+          labelKey: 'action.screenshotToCurrentChat',
+          icon: 'mdi:monitor-screenshot',
+          action: async () => {
+            await deps.screenshotToCurrentChat?.()
           },
         },
         {

@@ -160,6 +160,7 @@ export interface DesktopCommands {
     args: { importId: string }
     result: ChatImage | null
   }
+  capture_screenshot_to_chat: { args: { activationId: number }; result: void }
   check_dialog_recordings: {
     args: { dialogId: string; files: Array<string> }
     result: Array<boolean>
@@ -699,6 +700,7 @@ export const BINARY_DESKTOP_COMMANDS = [
 /** The commands that act for an activation and name it by `activationId` */
 export const ACTIVATION_DESKTOP_COMMANDS = [
   'add_screenshot',
+  'capture_screenshot_to_chat',
   'hide_quick_window_on_blur',
   'hide_window',
   'open_in_browser_and_hide',

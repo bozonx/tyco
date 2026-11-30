@@ -1,5 +1,6 @@
 {
   "action": {
+    "screenshotToCurrentChat": "現在のチャットにスクリーンショットを追加",
     "askInCurrentChat": "現在のチャットへ",
     "askInNewChat": "新しいチャットへ",
     "chatPromptsMenu": "プロンプト",

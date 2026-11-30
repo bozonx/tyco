@@ -139,6 +139,19 @@ pub async fn capture_chat_screenshot(
         .await?
 }
 
+/// Captures an area and adds it to the current chat's draft.
+#[tauri::command]
+pub async fn capture_screenshot_to_chat(
+    app: AppHandle,
+    activation_id: u64,
+) -> Result<(), AppError> {
+    let services = app.state::<crate::services::background::BackgroundServices>();
+    let handle = app.clone();
+    services
+        .run_blocking(move || runtime::screenshot::capture_to_current_chat(&handle, activation_id))
+        .await?
+}
+
 #[tauri::command]
 pub fn confirm_screenshot_crop(
     app: AppHandle,

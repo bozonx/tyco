@@ -49,6 +49,7 @@ const OPENS_DIALOG = new Set<StandardActionId>([
   'quickAiRequest',
   'voiceQuickAiRequest',
   'screenshotQuickAiRequest',
+  'screenshotToCurrentChat',
   'voiceScreenshotQuickAiRequest',
   'voiceCommands',
 ])

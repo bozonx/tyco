@@ -44,6 +44,9 @@ export const useActionMenuStore = defineStore('actionMenu', () => {
         ...(profileId ? { profileId } : {}),
       })
     },
+    screenshotToCurrentChat: async () => {
+      await useIpcStore().callOrNotify('capture_screenshot_to_chat')
+    },
     openQuickInput: async (text) => {
       await useIpcStore().callOrNotify('activate_mode', {
         mode: 'quickInput',

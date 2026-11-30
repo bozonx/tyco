@@ -405,6 +405,52 @@ describe('application workflow integration', () => {
     }
   })
 
+  it('appends successive captures to the current chat without sending its draft', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    vi.spyOn(appNavigation, 'push').mockResolvedValue()
+    const chat = useChatStore()
+    const input = useChatInputStore()
+    const sendChatInput = vi.fn(async () => {})
+    const f = fixture({
+      startChat: chat.startChat,
+      openCurrentChat: chat.openCurrentChat,
+      addImage: chat.addImage,
+      setChatInput: input.setValue,
+      sendChatInput,
+      focusChatInput: input.requestFocus,
+      afterRender: nextTick,
+    })
+    const first = {
+      id: 'first',
+      mediaType: 'image/webp' as const,
+      width: 100,
+      height: 100,
+      size: 100,
+    }
+    const second = { ...first, id: 'second' }
+
+    try {
+      await chat.startChat({ id: 'current-chat' })
+      input.setValue('Draft question')
+      await f.controller.start()
+      for (const screenshot of [first, second]) {
+        await f.deliver(DESKTOP_EVENTS.OPEN_MAIN_CHAT, {
+          screenshot,
+          newChat: false,
+          autoSend: false,
+        })
+      }
+      expect(chat.currentChatParams.id).toBe('current-chat')
+      expect(chat.pendingImages).toEqual([first, second])
+      expect(input.value).toBe('Draft question')
+      expect(sendChatInput).not.toHaveBeenCalled()
+    } finally {
+      f.controller.stop()
+      disposePinia(pinia)
+    }
+  })
+
   it('applies transferred text to the real editor selection and resets only navigation on close', async () => {
     const pinia = createPinia()
     setActivePinia(pinia)

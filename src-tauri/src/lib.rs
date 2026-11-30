@@ -422,6 +422,7 @@ pub fn run() {
             commands::window::open_transferred_chat,
             commands::window::add_screenshot,
             commands::window::capture_chat_screenshot,
+            commands::window::capture_screenshot_to_chat,
             commands::window::remove_screenshot,
             commands::window::confirm_screenshot_crop,
             commands::window::cancel_screenshot_crop,

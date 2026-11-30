@@ -294,6 +294,7 @@ pub(super) fn activate(app: &AppHandle, mut activation: Activation) -> Result<()
                         capture,
                         &Windows(app),
                         &app.state::<ChatImages>(),
+                        OWNER,
                         |image| {
                             activation.screenshots = vec![image.clone()];
                             activation.screenshot = Some(image);
@@ -347,6 +348,7 @@ pub fn add(app: &AppHandle, activation_id: u64) -> Result<Option<ChatImage>, App
             capture,
             &Windows(app),
             &app.state::<ChatImages>(),
+            OWNER,
             |image| {
                 let state = app.state::<AppState>();
                 state.update_snapshot(|s| {
@@ -378,15 +380,40 @@ pub fn capture_for_chat(
     window_label: &str,
     import_id: &str,
 ) -> Result<Option<ChatImage>, AppError> {
+    let owner = crate::services::chat_images::import_owner(window_label, import_id)?;
+    capture_chat_image(app, ChatCapture::Composer { owner })
+}
+
+pub fn capture_to_current_chat(app: &AppHandle, activation_id: u64) -> Result<(), AppError> {
+    capture_chat_image(app, ChatCapture::CurrentChat { activation_id }).map(|_| ())
+}
+
+enum ChatCapture {
+    Composer { owner: String },
+    CurrentChat { activation_id: u64 },
+}
+
+fn capture_chat_image(
+    app: &AppHandle,
+    destination: ChatCapture,
+) -> Result<Option<ChatImage>, AppError> {
     let mode = ScreenshotCaptureMode::Area;
     let screen = platform::screenshot::screen()?;
-    let owner = crate::services::chat_images::import_owner(window_label, import_id)?;
+    let activation_id = match &destination {
+        ChatCapture::Composer { .. } => None,
+        ChatCapture::CurrentChat { activation_id } => Some(*activation_id),
+    };
     let (sender, receiver) = std::sync::mpsc::sync_channel(1);
     on_main_thread(app, move |app| {
         if app.state::<AppState>().is_quitting() {
             return Err(AppError::ServiceUnavailable(
                 "Application is stopping".into(),
             ));
+        }
+        if activation_id
+            .is_some_and(|id| app.state::<AppState>().snapshot().activation.activation_id != id)
+        {
+            return Err(stale());
         }
         let request = orchestration::begin(&app.state::<ActivationCoordinator>(), &Windows(app))?;
         sender
@@ -406,20 +433,44 @@ pub fn capture_for_chat(
     );
     let (sender, receiver) = std::sync::mpsc::sync_channel(1);
     on_main_thread(app, move |app| {
+        let windows = Windows(app);
+        let images = app.state::<ChatImages>();
+        let owner = match &destination {
+            ChatCapture::Composer { owner } => owner.clone(),
+            ChatCapture::CurrentChat { activation_id } => {
+                format!("main/undo/chat-screenshot-{activation_id}")
+            }
+        };
         let outcome = orchestration::finish(
             &app.state::<ActivationCoordinator>(),
             &request,
             capture,
-            &Windows(app),
-            &app.state::<ChatImages>(),
-            |image| {
-                let images = app.state::<ChatImages>();
-                images.lock().hold(&owner, &image.id);
-                Windows(app).restore()
+            &windows,
+            &images,
+            &owner,
+            |image| match &destination {
+                ChatCapture::Composer { .. } => windows.restore(),
+                ChatCapture::CurrentChat { .. } => {
+                    images.lock().hold_undo(&owner, &image.id);
+                    Ok(())
+                }
             },
         )?;
         let output = match outcome {
-            Some(Outcome::Captured(image)) => Ok(Some(image)),
+            Some(Outcome::Captured(image)) => {
+                if let Some(activation_id) = activation_id {
+                    // Showing the main window invalidates pending captures.
+                    // Publish the event after finish has released the coordinator lock.
+                    let result = open_chat_with_screenshot(app, activation_id, image.clone());
+                    if result.is_err() {
+                        images.lock().release_owner(&owner);
+                        windows.restore()?;
+                    }
+                    result.map(|()| Some(image))
+                } else {
+                    Ok(Some(image))
+                }
+            }
             Some(Outcome::Cancelled) => Ok(None),
             Some(Outcome::Failed(error)) => Err(error),
             None => Err(stale()),
@@ -431,6 +482,27 @@ pub fn capture_for_chat(
     receiver
         .recv()
         .map_err(|e| AppError::Failed(e.to_string()))?
+}
+
+fn open_chat_with_screenshot(
+    app: &AppHandle,
+    activation_id: u64,
+    image: ChatImage,
+) -> Result<(), AppError> {
+    super::window_visibility::show_main_with::<crate::events::OpenMainChat>(
+        app,
+        crate::models::ActivationMode::Chat,
+        crate::models::OpenMainChatEvent {
+            attachment: None,
+            question: None,
+            auto_send: false,
+            profile_id: None,
+            chat_id: None,
+            new_chat: Some(false),
+            screenshot: Some(image),
+        },
+        activation_id,
+    )
 }
 
 pub fn confirm_crop(app: &AppHandle, selection_id: u64, crop: CropRect) -> Result<(), AppError> {

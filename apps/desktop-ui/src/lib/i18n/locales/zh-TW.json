@@ -1,5 +1,6 @@
 {
   "action": {
+    "screenshotToCurrentChat": "將截圖加入目前聊天",
     "askInCurrentChat": "發送到目前聊天",
     "askInNewChat": "發送到新聊天",
     "chatPromptsMenu": "提示詞",

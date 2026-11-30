@@ -83,6 +83,7 @@ mod desktop_contract_tests {
             profile_id: None,
             chat_id: None,
             new_chat: None,
+            screenshot: None,
         };
         assert_eq!(
             serde_json::to_value(payload).unwrap(),

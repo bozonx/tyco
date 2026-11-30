@@ -301,6 +301,7 @@ export function useAppRuntime() {
         setChatInput: input.setValue,
         sendChatInput: store.sendInput,
         focusChatInput: input.requestFocus,
+        addImage: store.addImage,
         addAttachment: store.addAttachment,
       }
     },
@@ -312,6 +313,7 @@ export function useAppRuntime() {
     setChatInput: chatInputStore.setValue,
     sendChatInput: chatStore.sendInput,
     focusChatInput: chatInputStore.requestFocus,
+    addImage: chatStore.addImage,
     addAttachment: chatStore.addAttachment,
     applyEditorTransfer: editorNavigation.applyEditorTransfer,
     goToEditor: appNavigation.goToEditor,

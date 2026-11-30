@@ -1,5 +1,6 @@
 {
   "action": {
+    "screenshotToCurrentChat": "ეკრანის ანაბეჭდი მიმდინარე ჩატში",
     "askInCurrentChat": "მიმდინარე ჩატში",
     "askInNewChat": "ახალ ჩატში",
     "chatPromptsMenu": "პრომპტები",

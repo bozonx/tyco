@@ -120,6 +120,7 @@ describe('SettingsMainActionsTab.vue', () => {
     expect(texts).toContain('action.correction')
     expect(texts).toContain('settings.hotkeyActions.selectionCorrection')
     expect(texts).toContain('action.askInCurrentChat')
+    expect(texts).toContain('action.screenshotToCurrentChat…')
     expect(texts).toContain('action.askInNewChat')
     expect(texts).toContain('action.askInCurrentChat: Assistant')
     expect(texts).toContain('action.askInNewChat: Assistant')

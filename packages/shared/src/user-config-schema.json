@@ -403,6 +403,7 @@
                         "directCorrection",
                         "translationMenu",
                         "askInCurrentChat",
+                        "screenshotToCurrentChat",
                         "askInNewChat",
                         "quickAiRequest",
                         "voiceQuickAiRequest",
@@ -563,6 +564,7 @@
                       "screenshotQuickAiRequest",
                       "voiceScreenshotQuickAiRequest",
                       "askInCurrentChat",
+                      "screenshotToCurrentChat",
                       "askInNewChat",
                       "correction",
                       "directCorrection"

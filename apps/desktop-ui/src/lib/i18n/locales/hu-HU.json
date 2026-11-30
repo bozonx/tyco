@@ -1,5 +1,6 @@
 {
   "action": {
+    "screenshotToCurrentChat": "Képernyőkép az aktuális csevegésbe",
     "askInCurrentChat": "Az aktuális csevegésbe",
     "askInNewChat": "Új csevegésbe",
     "chatPromptsMenu": "Promptok",

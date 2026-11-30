@@ -2,6 +2,7 @@ import {
   DESKTOP_EVENTS,
   type DesktopEventPayloads,
   type ChatAttachment,
+  type ChatImage,
   type ChatParams,
   type DesktopListen,
 } from '@tyco/shared'
@@ -55,6 +56,7 @@ export interface AppWindowControllerDependencies {
     setChatInput: (text: string) => void
     sendChatInput: () => Promise<unknown>
     focusChatInput: () => void
+    addImage?: (image: ChatImage) => void
     addAttachment?: (attachment: ChatAttachment) => void
   }
   startChat: (params: ChatParams) => Promise<void>
@@ -65,6 +67,7 @@ export interface AppWindowControllerDependencies {
   setChatInput: (text: string) => void
   sendChatInput: () => Promise<unknown>
   focusChatInput: () => void
+  addImage?: (image: ChatImage) => void
   addAttachment?: (attachment: ChatAttachment) => void
   applyEditorTransfer: (text?: string, sourceText?: string) => unknown
   goToEditor: () => Promise<void>
@@ -94,6 +97,7 @@ export function createAppWindowController(
         setChatInput: deps.setChatInput,
         sendChatInput: deps.sendChatInput,
         focusChatInput: deps.focusChatInput,
+        addImage: deps.addImage,
         addAttachment: deps.addAttachment,
       }
     )
@@ -112,7 +116,8 @@ export function createAppWindowController(
     const isCurrent = beginChatRequest()
     const chat = await goToChatOf(payload.profileId)
     if (!isCurrent()) return
-    const { attachment, question, autoSend, newChat, chatId } = payload
+    const { attachment, question, autoSend, newChat, chatId, screenshot } =
+      payload
     const trimmedText = attachment?.text?.trim()
     const trimmedQuestion = question?.trim()
     const targetAttachment =
@@ -148,7 +153,13 @@ export function createAppWindowController(
     }
     if (!isCurrent()) return
     await deps.afterRender()
-    if (!isCurrent() || !trimmedQuestion) return
+    if (!isCurrent()) return
+    if (screenshot) {
+      chat.addImage?.(screenshot)
+      chat.focusChatInput()
+      return
+    }
+    if (!trimmedQuestion) return
     chat.setChatInput(trimmedQuestion)
     if (autoSend) await chat.sendChatInput()
     else chat.focusChatInput()

@@ -1,5 +1,6 @@
 {
   "action": {
+    "screenshotToCurrentChat": "Zrzut ekranu do bieżącego czatu",
     "askInCurrentChat": "Do bieżącego czatu",
     "askInNewChat": "Do nowego czatu",
     "chatPromptsMenu": "Prompty",

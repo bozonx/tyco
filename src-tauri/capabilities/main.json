@@ -33,6 +33,7 @@
     "allow-pick-plugin-package",
     "allow-install-plugin-package",
     "allow-capture-chat-screenshot",
+    "allow-capture-screenshot-to-chat",
     "allow-save-ai-profile-memory",
     "allow-save-chat-file-to-profile-files",
     "allow-export-chat-file",

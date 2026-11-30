@@ -78,6 +78,7 @@ pub fn open_main_chat(
             profile_id,
             chat_id,
             new_chat,
+            screenshot: None,
         },
         activation_id,
     )

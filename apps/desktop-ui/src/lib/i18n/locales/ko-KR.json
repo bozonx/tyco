@@ -1,5 +1,6 @@
 {
   "action": {
+    "screenshotToCurrentChat": "현재 채팅에 스크린샷 추가",
     "askInCurrentChat": "현재 채팅으로",
     "askInNewChat": "새 채팅으로",
     "chatPromptsMenu": "프롬프트",

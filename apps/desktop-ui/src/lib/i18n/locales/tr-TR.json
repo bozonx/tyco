@@ -1,5 +1,6 @@
 {
   "action": {
+    "screenshotToCurrentChat": "Geçerli sohbete ekran görüntüsü ekle",
     "askInCurrentChat": "Geçerli sohbete",
     "askInNewChat": "Yeni sohbete",
     "chatPromptsMenu": "İstemler",

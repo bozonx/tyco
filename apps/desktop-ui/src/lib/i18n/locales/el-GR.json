@@ -1,5 +1,6 @@
 {
   "action": {
+    "screenshotToCurrentChat": "Στιγμιότυπο οθόνης στην τρέχουσα συνομιλία",
     "askInCurrentChat": "Στην τρέχουσα συνομιλία",
     "askInNewChat": "Σε νέα συνομιλία",
     "chatPromptsMenu": "Προτροπές",

@@ -31,6 +31,7 @@ export const STANDARD_ACTION_IDS = [
   'screenshotQuickAiRequest',
   'voiceScreenshotQuickAiRequest',
   'askInCurrentChat',
+  'screenshotToCurrentChat',
   'askInNewChat',
 ] as const
 
