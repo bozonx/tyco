@@ -41,6 +41,7 @@
     "branchCreated": "Chat nou creat",
     "branchTitle": "{title} (ramură)",
     "closeImage": "Închide imaginea",
+    "copyImage": "Copiază imaginea",
     "collapseSidebar": "Restrânge bara laterală",
     "configureModels": "Configurează modelele",
     "contextBudgetHigh": "Mesajul împreună cu contextul ocupă {percent}% din limita modelului",
@@ -703,6 +704,7 @@
     "unknown": "Cererea către AI a eșuat"
   },
   "menu": {
+    "repeatGlobalHotkey": "Apasă din nou comanda rapidă globală {hotkey} pentru a efectua acțiunea principală.",
     "otherActions": "Alte acțiuni",
     "actions": "Acțiuni",
     "aiPromptRun": "Trimite",
@@ -831,7 +833,7 @@
     "addConnection": "Adaugă conexiune",
     "addFavorite": "Adaugă favorit",
     "addModel": "Adaugă model",
-    "aiCategory": "IA",
+    "aiCategory": "Funcții IA",
     "aiCommands": "Comenzi AI",
     "aiProfilesHint": "Asistenți separați, cu propria instrucțiune, model, instrumente și chaturi. Fiecare profil este o filă în bara de sus.",
     "aiProfilesTab": "Profiluri AI",

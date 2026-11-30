@@ -25,6 +25,7 @@
       <ShortcutButton
         :size="compact ? 'sm' : 'md'"
         :keys="primaryKeys"
+        :title="finishHotkeyHint"
         variant="primary"
         :loading="isFinishing"
         :disabled="isFinishing"
@@ -49,6 +50,7 @@
       <ShortcutButton
         :size="compact ? 'sm' : 'md'"
         :keys="primaryKeys"
+        :title="finishHotkeyHint"
         variant="primary"
         :loading="isFinishing"
         :disabled="isFinishing"
@@ -78,6 +80,7 @@
         <ShortcutButton
           :size="compact ? 'sm' : 'md'"
           :keys="primaryKeys"
+          :title="finishHotkeyHint"
           variant="primary"
           :loading="isFinishing"
           :disabled="isFinishing"
@@ -102,7 +105,7 @@
           variant="primary"
           :loading="isFinishing && !hasNoTarget"
           :disabled="isFinishing || hasNoTarget"
-          :title="isExternal ? insertTarget.title.value : undefined"
+          :title="insertTitle"
           @click="() => finish('insert')"
         >
           {{
@@ -172,10 +175,20 @@ const notice = computed(() => {
   }
   return undefined
 })
-const primaryKeys = computed(() =>
+const primaryKeys = ['Space', 'Enter']
+const finishHotkeyHint = computed(() =>
   props.finishHotkey
-    ? ['Space', 'Enter', props.finishHotkey]
-    : ['Space', 'Enter']
+    ? t('menu.repeatGlobalHotkey', { hotkey: props.finishHotkey })
+    : undefined
+)
+const insertTitle = computed(
+  () =>
+    [
+      isExternal.value ? insertTarget.title.value : undefined,
+      hasNoTarget.value ? undefined : finishHotkeyHint.value,
+    ]
+      .filter(Boolean)
+      .join('\n') || undefined
 )
 const secondaryKeys = ['Shift', 'Space']
 </script>

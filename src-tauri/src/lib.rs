@@ -394,6 +394,7 @@ pub fn run() {
             commands::storage::open_storage_location,
             commands::storage::relocate_user_data,
             commands::system::copy_text,
+            commands::system::copy_image,
             commands::system::exit_app,
             commands::system::get_system_info,
             commands::system::open_in_browser,

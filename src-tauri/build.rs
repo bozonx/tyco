@@ -79,6 +79,7 @@ fn main() {
             "convert_ai_project",
             "inspect_ai_project_transfer",
             "copy_text",
+            "copy_image",
             "create_ai_profile",
             "create_ai_project",
             "delete_ai_profile",

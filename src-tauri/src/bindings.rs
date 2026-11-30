@@ -64,6 +64,7 @@ fn visit_command_types(visitor: &mut impl TypeVisitor) {
     visitor.visit::<crate::ipc::SessionStatePatch>();
     visitor.visit::<commands::action_logs::ClientLogLevel>();
     visitor.visit::<commands::chat_images::ChatImageMeta>();
+    visitor.visit::<commands::system::ClipboardImageMeta>();
     visitor.visit::<commands::chat_images::ChatFileMeta>();
     visitor.visit::<commands::net::SocketFrameMeta>();
     visitor.visit::<commands::plugins::PluginPackagePreview>();

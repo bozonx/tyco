@@ -202,7 +202,7 @@ export function createChatGenerationModel(
 
     try {
       result = await deps.sendChatMessage(
-        images.length ? userMessage : promptText,
+        images.length || attachments.length ? userMessage : promptText,
         prevMessages,
         devInstructions,
         {

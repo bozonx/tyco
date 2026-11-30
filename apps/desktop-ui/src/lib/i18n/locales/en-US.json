@@ -41,6 +41,7 @@
     "branchCreated": "New chat created",
     "branchTitle": "{title} (branch)",
     "closeImage": "Close image",
+    "copyImage": "Copy image",
     "collapseSidebar": "Collapse sidebar",
     "configureModels": "Configure models",
     "contextBudgetHigh": "The message with its context takes {percent}% of the model limit",
@@ -703,6 +704,7 @@
     "unknown": "The AI request failed"
   },
   "menu": {
+    "repeatGlobalHotkey": "Press the global shortcut {hotkey} again to perform the primary action.",
     "otherActions": "Other actions",
     "actions": "Actions",
     "aiPromptRun": "Send",
@@ -831,7 +833,7 @@
     "addConnection": "Add connection",
     "addFavorite": "Add favorite",
     "addModel": "Add model",
-    "aiCategory": "AI",
+    "aiCategory": "AI capabilities",
     "aiCommands": "AI commands",
     "aiProfilesHint": "Separate assistants with their own instruction, model, tools and chats. Each profile is a tab in the top bar.",
     "aiProfilesTab": "AI Profiles",

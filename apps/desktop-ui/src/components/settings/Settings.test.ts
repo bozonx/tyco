@@ -301,17 +301,17 @@ describe('Settings.vue', () => {
         'languages',
         'favorites',
       ],
-      ['general', 'global-actions', 'editor', 'history', 'accessibility'],
       [
+        'ai-profiles',
         'llm',
         'stt',
         'chat',
         'translations',
         'dialog',
         'correction',
-        'ai-profiles',
       ],
       ['commands', 'variables', 'tools'],
+      ['general', 'global-actions', 'editor', 'history', 'accessibility'],
       ['plugins', 'plugin:PluginA', 'plugin:PluginB'],
     ])
   })

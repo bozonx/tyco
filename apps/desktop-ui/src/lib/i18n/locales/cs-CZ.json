@@ -41,6 +41,7 @@
     "branchCreated": "Nový chat vytvořen",
     "branchTitle": "{title} (větev)",
     "closeImage": "Zavřít obrázek",
+    "copyImage": "Zkopírovat obrázek",
     "collapseSidebar": "Sbalit postranní panel",
     "configureModels": "Nastavit modely",
     "contextBudgetHigh": "Zpráva s kontextem zabírá {percent} % limitu modelu",
@@ -703,6 +704,7 @@
     "unknown": "Požadavek na AI selhal"
   },
   "menu": {
+    "repeatGlobalHotkey": "Hlavní akci spustíte také opětovným stisknutím globální zkratky {hotkey}.",
     "otherActions": "Další akce",
     "actions": "Akce",
     "aiPromptRun": "Odeslat",
@@ -831,7 +833,7 @@
     "addConnection": "Přidat připojení",
     "addFavorite": "Přidat do oblíbených",
     "addModel": "Přidat model",
-    "aiCategory": "AI",
+    "aiCategory": "Funkce AI",
     "aiCommands": "AI příkazy",
     "aiProfilesHint": "Samostatní asistenti s vlastní instrukcí, modelem, nástroji a chaty. Každý profil je karta v horní liště.",
     "aiProfilesTab": "Profily AI",

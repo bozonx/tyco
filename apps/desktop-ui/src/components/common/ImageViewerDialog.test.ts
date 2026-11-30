@@ -1,7 +1,8 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { installFakeDesktop } from '../../test/install-fake-desktop'
 import ImageViewerDialog from './ImageViewerDialog.vue'
 
 vi.mock('../../composables/use-i18n', () => ({
@@ -50,6 +51,43 @@ describe('ImageViewerDialog', () => {
     expect(closeBtn.getAttribute('aria-label')).toBe('chat.closeImage')
     closeBtn.click()
     expect(wrapper.emitted('close')).toHaveLength(1)
+  })
+
+  it('copies the loaded image pixels without closing the viewer', async () => {
+    const desktop = installFakeDesktop()
+    const copy = vi.fn()
+    desktop.backend.handle('copy_image', copy)
+    const pixels = new Uint8ClampedArray([18, 52, 86, 255])
+    const drawImage = vi.fn()
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      drawImage,
+      getImageData: () => ({ data: pixels }),
+    } as unknown as CanvasRenderingContext2D)
+    const wrapper = mountViewer({ open: true, src: 'blob:test' })
+    try {
+      await nextTick()
+      const image =
+        document.querySelector<HTMLImageElement>('.image-viewer-img')!
+      const button =
+        document.querySelector<HTMLButtonElement>('.image-viewer-copy')!
+      expect(button.disabled).toBe(true)
+      Object.defineProperties(image, {
+        naturalWidth: { value: 1 },
+        naturalHeight: { value: 1 },
+      })
+      image.dispatchEvent(new Event('load'))
+      await nextTick()
+      button.click()
+      await flushPromises()
+      expect(drawImage).toHaveBeenCalledWith(image, 0, 0)
+      expect(copy).toHaveBeenCalledWith(
+        expect.objectContaining({ bytes: new Uint8Array(pixels) })
+      )
+      expect(wrapper.emitted('close')).toBeUndefined()
+    } finally {
+      wrapper.unmount()
+      desktop.dispose()
+    }
   })
 
   it('zooms on wheel and pans on pointer drag without closing', async () => {

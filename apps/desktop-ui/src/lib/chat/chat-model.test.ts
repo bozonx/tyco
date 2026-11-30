@@ -730,8 +730,33 @@ describe('file and image context policies', () => {
     }
     await store.sendMessage('', [attachment])
     expect(store.messages.value[0].attachments).toEqual([attachment])
-    expect(deps.sendChatMessage).toHaveBeenCalled()
+    expect(deps.sendChatMessage).toHaveBeenCalledWith(
+      { role: 'user', content: '', attachments: [attachment] },
+      [],
+      expect.anything(),
+      expect.anything()
+    )
   })
+  it('keeps distinct file-only turns after a failed request', async () => {
+    const sendChatMessage = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Offline'))
+      .mockResolvedValueOnce(chatAnswer('Answer'))
+    const store = createChatModel(createDeps({ sendChatMessage }))
+    const first = { text: 'first', name: 'first.txt' }
+    const second = { text: 'second', name: 'second.txt' }
+
+    await store.sendMessage('', [first])
+    await store.sendMessage('', [second])
+
+    expect(
+      store.messages.value.filter((message) => message.role === 'user')
+    ).toEqual([
+      { role: 'user', content: '', attachments: [first] },
+      { role: 'user', content: '', attachments: [second] },
+    ])
+  })
+
   it('allows text models when old image turns exceed the actual context budget', async () => {
     const deps = createDeps({
       getChatModel: () => ({

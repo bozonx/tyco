@@ -41,6 +41,7 @@
     "branchCreated": "Nouveau chat créé",
     "branchTitle": "{title} (branche)",
     "closeImage": "Fermer l’image",
+    "copyImage": "Copier l’image",
     "collapseSidebar": "Réduire la barre latérale",
     "configureModels": "Configurer les modèles",
     "contextBudgetHigh": "Le message et son contexte occupent {percent} % de la limite du modèle",
@@ -703,6 +704,7 @@
     "unknown": "La requête à l’IA a échoué"
   },
   "menu": {
+    "repeatGlobalHotkey": "Appuyez de nouveau sur le raccourci global {hotkey} pour effectuer l’action principale.",
     "otherActions": "Autres actions",
     "actions": "Actions",
     "aiPromptRun": "Envoyer",
@@ -831,7 +833,7 @@
     "addConnection": "Ajouter une connexion",
     "addFavorite": "Ajouter un favori",
     "addModel": "Ajouter un modèle",
-    "aiCategory": "IA",
+    "aiCategory": "Fonctionnalités IA",
     "aiCommands": "Commandes IA",
     "aiProfilesHint": "Des assistants distincts, chacun avec sa propre instruction, son modèle, ses outils et ses chats. Chaque profil est un onglet dans la barre supérieure.",
     "aiProfilesTab": "Profils IA",

@@ -52,16 +52,24 @@
         :aria-label="label ?? title ?? translate('common.more')"
         @keydown="onMenuKeydown"
       >
-        <MenuItem
-          v-for="(item, index) in items"
-          :key="index"
-          class="dropdown-item"
-          :label="item.label"
-          :icon="item.icon"
-          :danger="item.danger"
-          :disabled="item.disabled"
-          @click="selectItem(item, $event)"
-        />
+        <template v-for="(item, index) in items" :key="index">
+          <div
+            v-if="item.separatorBefore"
+            class="dropdown-divider"
+            role="separator"
+          />
+          <MenuItem
+            class="dropdown-item"
+            :label="item.label"
+            :icon="item.icon"
+            :danger="item.danger"
+            :role="item.selected === undefined ? undefined : 'menuitemradio'"
+            :aria-checked="item.selected"
+            :class="{ 'is-selected': item.selected }"
+            :disabled="item.disabled"
+            @click="selectItem(item, $event)"
+          />
+        </template>
       </MenuSurface>
     </Teleport>
   </div>
@@ -90,6 +98,8 @@ export interface DropdownMenuItem {
   icon?: string
   danger?: boolean
   disabled?: boolean
+  selected?: boolean
+  separatorBefore?: boolean
   action: () => void | Promise<void>
 }
 
@@ -188,5 +198,12 @@ const selectItem = async (item: DropdownMenuItem, event?: MouseEvent) => {
 .dropdown-panel {
   max-width: min(20rem, calc(100vw - 1rem));
   max-height: min(18rem, calc(100dvh - 1rem));
+}
+.dropdown-divider {
+  border-top: 1px solid var(--app-border-subtle);
+  margin: var(--space-xs) 0;
+}
+.dropdown-item.is-selected {
+  box-shadow: inset 0 0 0 1px var(--app-border-strong);
 }
 </style>

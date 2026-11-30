@@ -41,6 +41,7 @@
     "branchCreated": "新しいチャットを作成しました",
     "branchTitle": "{title} (ブランチ)",
     "closeImage": "画像を閉じる",
+    "copyImage": "画像をコピー",
     "collapseSidebar": "サイドバーを折りたたむ",
     "configureModels": "モデルを設定",
     "contextBudgetHigh": "メッセージとコンテキストがモデルの上限の {percent}% を占めています",
@@ -703,6 +704,7 @@
     "unknown": "AIリクエストに失敗しました"
   },
   "menu": {
+    "repeatGlobalHotkey": "グローバルショートカット {hotkey} をもう一度押すと、主操作を実行できます。",
     "otherActions": "その他のアクション",
     "actions": "アクション",
     "aiPromptRun": "送信",
@@ -831,7 +833,7 @@
     "addConnection": "接続を追加",
     "addFavorite": "お気に入りを追加",
     "addModel": "モデルを追加",
-    "aiCategory": "AI",
+    "aiCategory": "AI機能",
     "aiCommands": "AI コマンド",
     "aiProfilesHint": "独自の指示、モデル、ツール、ワークスペースを備えた個別のアシスタント。チャットサイドバーのプロファイルセレクターから切り替えます。",
     "aiProfilesTab": "AIプロファイル",

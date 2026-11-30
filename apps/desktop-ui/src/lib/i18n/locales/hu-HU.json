@@ -41,6 +41,7 @@
     "branchCreated": "Új csevegés létrehozva",
     "branchTitle": "{title} (elágazás)",
     "closeImage": "Kép bezárása",
+    "copyImage": "Kép másolása",
     "collapseSidebar": "Oldalsáv összecsukása",
     "configureModels": "Modellek beállítása",
     "contextBudgetHigh": "Az üzenet a kontextusával együtt a modell korlátjának {percent}%-át foglalja el",
@@ -703,6 +704,7 @@
     "unknown": "Az MI-kérés sikertelen"
   },
   "menu": {
+    "repeatGlobalHotkey": "Az elsődleges művelethez nyomja meg újra a(z) {hotkey} globális gyorsbillentyűt.",
     "otherActions": "Más műveletek",
     "actions": "Műveletek",
     "aiPromptRun": "Küldés",
@@ -831,7 +833,7 @@
     "addConnection": "Kapcsolat hozzáadása",
     "addFavorite": "Kedvenc hozzáadása",
     "addModel": "Modell hozzáadása",
-    "aiCategory": "MI",
+    "aiCategory": "MI-funkciók",
     "aiCommands": "MI-parancsok",
     "aiProfilesHint": "Különálló asszisztensek saját utasítással, modellel, eszközökkel és csevegésekkel. Minden profil egy lap a felső sávon.",
     "aiProfilesTab": "MI-profilok",

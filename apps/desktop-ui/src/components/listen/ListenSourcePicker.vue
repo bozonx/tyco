@@ -71,35 +71,39 @@ const sourceLabel = computed(() => {
 const items = computed<DropdownMenuItem[]>(() => {
   const list: DropdownMenuItem[] = [
     {
-      label: t('listen.switchToVoice'),
-      icon: 'mdi:microphone',
-      action: () => emit('switch-mode'),
-    },
-    {
       label: t('listen.systemMix'),
       icon: 'mdi:volume-high',
+      selected: props.source.kind === 'systemMix',
       action: () => emit('select', SYSTEM_MIX_SOURCE),
     },
     {
       label: t('listen.microphoneAndSystemMix'),
       icon: 'mdi:account-voice',
+      selected: props.source.kind === 'microphoneAndSystemMix',
       action: () => emit('select', MICROPHONE_AND_SYSTEM_MIX_SOURCE),
     },
   ]
-  if (!desktopStore.desktopState.canListenToApps) return list
-  if (!apps.value.length)
+  if (desktopStore.desktopState.canListenToApps && !apps.value.length)
     list.push({
       label: t('listen.noPlayingApps'),
       disabled: true,
       action: () => undefined,
     })
-  for (const app of apps.value)
+  for (const app of desktopStore.desktopState.canListenToApps ? apps.value : [])
     list.push({
       label: `${app.label}  ${levelBars(app.level)}`,
       icon: 'mdi:application-outline',
+      selected:
+        props.source.kind === 'application' && props.source.appId === app.id,
       action: () =>
         emit('select', { kind: 'application', appId: app.id }, app.label),
     })
+  list.push({
+    label: t('listen.switchToVoice'),
+    icon: 'mdi:microphone',
+    separatorBefore: true,
+    action: () => emit('switch-mode'),
+  })
   return list
 })
 

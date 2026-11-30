@@ -41,6 +41,7 @@
     "branchCreated": "Novi chat je stvoren",
     "branchTitle": "{title} (grana)",
     "closeImage": "Zatvori sliku",
+    "copyImage": "Kopiraj sliku",
     "collapseSidebar": "Sažmi bočnu traku",
     "configureModels": "Konfiguriraj modele",
     "contextBudgetHigh": "Poruka s kontekstom zauzima {percent} % ograničenja modela",
@@ -703,6 +704,7 @@
     "unknown": "AI zahtjev nije uspio"
   },
   "menu": {
+    "repeatGlobalHotkey": "Ponovno pritisnite globalni prečac {hotkey} za izvršavanje glavne radnje.",
     "otherActions": "Druge radnje",
     "actions": "Radnje",
     "aiPromptRun": "Pošalji",
@@ -831,7 +833,7 @@
     "addConnection": "Dodaj vezu",
     "addFavorite": "Dodaj omiljeno",
     "addModel": "Dodaj model",
-    "aiCategory": "AI",
+    "aiCategory": "Mogućnosti umjetne inteligencije",
     "aiCommands": "AI naredbe",
     "aiProfilesHint": "Zasebni asistenti s vlastitom uputom, modelom, alatima i chatovima. Svaki profil je kartica na gornjoj traci.",
     "aiProfilesTab": "AI profili",

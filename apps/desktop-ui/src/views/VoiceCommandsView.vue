@@ -241,8 +241,9 @@
           </ShortcutButton>
           <ShortcutButton
             v-if="isListening"
-            :keys="withHotkey(['Space', 'Enter'])"
+            :keys="['Space', 'Enter']"
             variant="primary"
+            :title="finishHotkeyHint"
             :disabled="!canSubmitLive || voice.stage === 'finishing'"
             @click="void voice.finish('run')"
           >
@@ -254,12 +255,11 @@
           </ShortcutButton>
           <ShortcutButton
             v-else-if="voice.command"
-            :keys="
-              withHotkey([
-                resolveSubmitKey(desktopStore.userConfig?.editor?.submitKey),
-              ])
-            "
+            :keys="[
+              resolveSubmitKey(desktopStore.userConfig?.editor?.submitKey),
+            ]"
             variant="primary"
+            :title="finishHotkeyHint"
             :disabled="!voice.canRun"
             @click="void voice.run()"
           >
@@ -657,8 +657,11 @@ const finishHotkey = useVoiceFinishSignal(
     if (voice.stage === 'recording') void voice.finish('run')
   }
 )
-const withHotkey = (keys: string[]) =>
-  finishHotkey.value ? [...keys, finishHotkey.value] : keys
+const finishHotkeyHint = computed(() =>
+  finishHotkey.value
+    ? t('menu.repeatGlobalHotkey', { hotkey: finishHotkey.value })
+    : undefined
+)
 
 const onKeyDown = (event: KeyboardEvent) => {
   // Enter that confirms an IME composition belongs to the text

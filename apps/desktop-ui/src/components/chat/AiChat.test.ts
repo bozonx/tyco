@@ -85,6 +85,8 @@ describe('AiChat.vue', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.input.value = 'Next question'
+    mocks.chatState.pendingImages = []
+    mocks.chatState.attachedContext = []
     mocks.chatState.messages = [
       { role: 'user', content: 'Question' },
       { role: 'assistant', content: 'Answer' },
@@ -156,6 +158,25 @@ describe('AiChat.vue', () => {
     expect(mocks.chatState.sendInput).toHaveBeenCalledOnce()
     wrapper.unmount()
   })
+
+  it.each(['pendingImages', 'attachedContext'] as const)(
+    'sends with %s and a blank composer',
+    async (field) => {
+      mocks.input.value = '  '
+      mocks.chatState[field] = [
+        field === 'pendingImages'
+          ? { id: 'image' }
+          : { text: 'file', name: 'note.txt' },
+      ]
+      const wrapper = mountChat()
+      const composer = wrapper.getComponent({ name: 'ChatComposer' })
+      expect(composer.props('canSend')).toBe(true)
+      composer.vm.$emit('send')
+      await flushPromises()
+      expect(mocks.chatState.sendInput).toHaveBeenCalledOnce()
+      wrapper.unmount()
+    }
+  )
 
   it('rejects an empty submission from the composer', async () => {
     mocks.input.value = '  '

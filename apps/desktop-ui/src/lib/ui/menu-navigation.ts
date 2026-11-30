@@ -17,7 +17,7 @@ export function menuButtons(
 ): HTMLButtonElement[] {
   return [
     ...(container?.querySelectorAll<HTMLButtonElement>(
-      '[role="menuitem"]:not(:disabled)'
+      ':is([role="menuitem"], [role="menuitemradio"]):not(:disabled)'
     ) ?? []),
   ]
 }

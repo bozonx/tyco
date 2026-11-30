@@ -282,6 +282,50 @@ pub fn write_text(text: &str, transient: bool) -> Result<(), AppError> {
     Ok(())
 }
 
+/// Publishes a top-down BITMAPV5HEADER followed by BGRA pixels.
+pub(in crate::services::platform) fn write_image(
+    width: u32,
+    height: u32,
+    mut pixels: Vec<u8>,
+) -> Result<(), AppError> {
+    const CF_DIBV5: u32 = 17;
+    const HEADER_BYTES: usize = 124;
+    const BI_BITFIELDS: u32 = 3;
+    const LCS_SRGB: u32 = 0x7352_4742;
+    const LCS_GM_IMAGES: u32 = 4;
+
+    let mut header = [0; HEADER_BYTES];
+    for (offset, value) in [
+        (0, HEADER_BYTES as u32),
+        (4, width),
+        (8, (-(height as i32)) as u32),
+        (16, BI_BITFIELDS),
+        (20, pixels.len() as u32),
+        (40, 0x00ff_0000),
+        (44, 0x0000_ff00),
+        (48, 0x0000_00ff),
+        (52, 0xff00_0000),
+        (56, LCS_SRGB),
+        (108, LCS_GM_IMAGES),
+    ] {
+        header[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
+    }
+    header[12..14].copy_from_slice(&1u16.to_le_bytes());
+    header[14..16].copy_from_slice(&32u16.to_le_bytes());
+    for pixel in pixels.chunks_exact_mut(4) {
+        pixel.swap(0, 2);
+    }
+    let mut dib = Vec::with_capacity(header.len() + pixels.len());
+    dib.extend_from_slice(&header);
+    dib.append(&mut pixels);
+
+    let _clipboard = WindowsClipboardLock::open()?;
+    if unsafe { EmptyClipboard() } == 0 {
+        return Err(std::io::Error::last_os_error().into());
+    }
+    set_bytes(CF_DIBV5, &dib)
+}
+
 /// Whether the clipboard offers the registered format `name`; needs no lock.
 pub fn has_format(name: &str) -> bool {
     let format = registered_format(name);

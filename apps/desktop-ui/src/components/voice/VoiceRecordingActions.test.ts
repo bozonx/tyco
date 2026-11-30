@@ -72,11 +72,13 @@ describe('VoiceRecordingActions', () => {
     expect(intents).toEqual(['next'])
   })
 
-  it('adds the hotkey that opened the input to the primary button', () => {
+  it('shows the global hotkey only in the primary button tooltip', () => {
     for (const finishBehavior of ['insertIntoTarget', 'submitToChat']) {
-      expect(
-        primaryKeys(mountActions({ finishBehavior, finishHotkey: 'Ctrl+V' }))
-      ).toEqual(['Space', 'Enter', 'Ctrl+V'])
+      const wrapper = mountActions({ finishBehavior, finishHotkey: 'Ctrl+V' })
+      expect(primaryKeys(wrapper)).toEqual(['Space', 'Enter'])
+      expect(wrapper.get('.shortcut.is-primary').attributes('title')).toContain(
+        'Ctrl+V'
+      )
       expect(primaryKeys(mountActions({ finishBehavior }))).toEqual([
         'Space',
         'Enter',

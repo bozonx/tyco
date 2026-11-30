@@ -68,39 +68,45 @@
         <div v-else class="shortcut-empty-slot" aria-hidden="true" />
       </template>
     </div>
-    <div class="voice-bar-footer">
-      <div class="voice-bar-wave">
-        <AudioWaveform
-          layout="inline"
-          :level="audioLevel"
-          :peak="audioPeak"
-          :duration-ms="recordingDurationMs"
-          :is-transcribing="isTranscribing"
-          :is-correcting="isCorrecting"
-          :is-styling="isStyling"
-          :auto-stop-deadline-ms="autoStopDeadlineMs"
+    <template #footer="{ isCollapsed }">
+      <div class="voice-bar-footer">
+        <div class="voice-bar-wave">
+          <AudioWaveform
+            layout="inline"
+            :level="audioLevel"
+            :peak="audioPeak"
+            :duration-ms="recordingDurationMs"
+            :is-transcribing="isTranscribing"
+            :is-correcting="isCorrecting"
+            :is-styling="isStyling"
+            :auto-stop-deadline-ms="autoStopDeadlineMs"
+          />
+        </div>
+        <CompactTranscript
+          v-if="isCollapsed"
+          :text="liveTranscriptText(transcript)"
+        />
+        <SttLanguagePicker
+          placement="top"
+          align="right"
+          :disabled="isFinishing"
+          :has-text="hasText"
+          @change="emit('language-change')"
+        />
+        <VoiceRecordingActions
+          class="voice-bar-actions"
+          compact
+          :chat="chat"
+          :cancel-shortcut="cancelShortcut"
+          :finish-behavior="finishBehavior"
+          :has-text="hasText"
+          :finish-hotkey="finishHotkey"
+          :is-finishing="isFinishing"
+          :finish="finish"
+          :cancel="cancel"
         />
       </div>
-      <SttLanguagePicker
-        placement="top"
-        align="right"
-        :disabled="isFinishing"
-        :has-text="hasText"
-        @change="emit('language-change')"
-      />
-      <VoiceRecordingActions
-        class="voice-bar-actions"
-        compact
-        :chat="chat"
-        :cancel-shortcut="cancelShortcut"
-        :finish-behavior="finishBehavior"
-        :has-text="hasText"
-        :finish-hotkey="finishHotkey"
-        :is-finishing="isFinishing"
-        :finish="finish"
-        :cancel="cancel"
-      />
-    </div>
+    </template>
   </RecordingBarFrame>
 </template>
 <script setup lang="ts">
@@ -113,6 +119,7 @@ import OverlayEscButton from '../overlay/OverlayEscButton.vue'
 import ShortcutButton from '../overlay/ShortcutButton.vue'
 import OverlayDragHandle from '../quick/OverlayDragHandle.vue'
 import AudioWaveform from './AudioWaveform.vue'
+import CompactTranscript from './CompactTranscript.vue'
 import LiveTranscript from './LiveTranscript.vue'
 import MicrophoneSourcePicker from './MicrophoneSourcePicker.vue'
 import RecordingBarFrame from './RecordingBarFrame.vue'

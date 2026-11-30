@@ -1,4 +1,4 @@
-//! Puts text into the system clipboard through the platform's command line
+//! Puts text and images into the system clipboard through the platform's command line
 //! tools, so that no clipboard owner has to stay alive in this process.
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]
@@ -28,6 +28,60 @@ pub fn copy_for_user(text: &str) -> Result<(), AppError> {
     write_text(text, Retention::History)
 }
 
+/// Copies the displayed image at its original pixel size.
+pub fn copy_image_for_user(width: u32, height: u32, pixels: Vec<u8>) -> Result<(), AppError> {
+    if !crate::services::chat_images::within_capture_limits(width, height)
+        || pixels.len() as u64 != u64::from(width) * u64::from(height) * 4
+    {
+        return Err(AppError::invalid_input(
+            "Invalid clipboard image dimensions",
+        ));
+    }
+
+    let operation = session().begin();
+    write_image(width, height, pixels)?;
+    operation.discard_owed();
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+fn write_image(width: u32, height: u32, pixels: Vec<u8>) -> Result<(), AppError> {
+    use super::linux::clipboard_restore::Backend;
+
+    let mut bytes = Vec::new();
+    let mut encoder = png::Encoder::new(&mut bytes, width, height);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    encoder
+        .write_header()
+        .and_then(|mut writer| writer.write_image_data(&pixels))
+        .map_err(|error| AppError::Failed(format!("Could not encode clipboard image: {error}")))?;
+
+    let wayland = ("wl-copy", &["--type", "image/png"][..]);
+    let x11 = (
+        "xclip",
+        &["-selection", "clipboard", "-target", "image/png"][..],
+    );
+    match Backend::current() {
+        Some(Backend::WlClipboard) => write_to_clipboard_command(wayland.0, wayland.1, &bytes),
+        Some(Backend::Xclip) => write_to_clipboard_command(x11.0, x11.1, &bytes),
+        None => write_to_clipboard_command(wayland.0, wayland.1, &bytes)
+            .or_else(|_| write_to_clipboard_command(x11.0, x11.1, &bytes)),
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn write_image(width: u32, height: u32, pixels: Vec<u8>) -> Result<(), AppError> {
+    super::windows::clipboard::write_image(width, height, pixels)
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "windows")))]
+fn write_image(_width: u32, _height: u32, _pixels: Vec<u8>) -> Result<(), AppError> {
+    Err(AppError::ServiceUnavailable(
+        "Image clipboard unavailable".into(),
+    ))
+}
+
 /// Puts text Tyco moves through the clipboard there, kept out of clipboard
 /// managers where the platform allows. Captures and pastes call it while
 /// they hold a clipboard operation, see `session`.
@@ -39,7 +93,7 @@ fn write_text(text: &str, retention: Retention) -> Result<(), AppError> {
     #[cfg(target_os = "macos")]
     {
         let _ = retention;
-        write_to_clipboard_command("pbcopy", &[], text)
+        write_to_clipboard_command("pbcopy", &[], text.as_bytes())
     }
 
     #[cfg(target_os = "windows")]
@@ -92,7 +146,7 @@ fn copy_to_clipboard_linux(text: &str, retention: Retention) -> Result<(), AppEr
     let mut last_error: Option<AppError> = None;
 
     for (binary, args) in clipboard_commands {
-        match write_to_clipboard_command(binary, args, text) {
+        match write_to_clipboard_command(binary, args, text.as_bytes()) {
             Ok(()) => return Ok(()),
             Err(AppError::Io(error)) if error.kind() == std::io::ErrorKind::NotFound => continue,
             Err(error) => last_error = Some(error),
@@ -133,10 +187,10 @@ pub fn missing_clipboard_tools() -> Vec<&'static str> {
 pub(super) const CLIPBOARD_WRITE_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]
-fn write_to_clipboard_command(binary: &str, args: &[&str], text: &str) -> Result<(), AppError> {
+fn write_to_clipboard_command(binary: &str, args: &[&str], bytes: &[u8]) -> Result<(), AppError> {
     let status = super::process::status(
         super::process::command(binary, args),
-        Some(text.as_bytes()),
+        Some(bytes),
         CLIPBOARD_WRITE_TIMEOUT,
     )?;
     if !status.success() {

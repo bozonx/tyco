@@ -1,7 +1,7 @@
 <template>
   <button
     type="button"
-    role="menuitem"
+    :role="role ?? 'menuitem'"
     tabindex="-1"
     class="menu-item"
     :class="{ 'is-danger': danger, 'is-accent': accent, 'is-open': active }"
@@ -37,6 +37,7 @@ import AppIcon from './AppIcon.vue'
 
 defineProps<{
   label: string
+  role?: 'menuitemradio'
   icon?: string
   disabled?: boolean
   danger?: boolean

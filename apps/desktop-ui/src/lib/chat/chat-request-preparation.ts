@@ -63,6 +63,9 @@ export function prepareGenerationRequest(
   const failed = lastFailedTurn.value
   const retrying = Boolean(
     failed?.message === message &&
+    (Boolean(message.trim()) ||
+      JSON.stringify(failed.attachments || []) ===
+        JSON.stringify(attachments)) &&
     JSON.stringify(failed.images || []) === JSON.stringify(images) &&
     messages.value.at(-1)?.role === 'user' &&
     messages.value.at(-1)?.content === message

@@ -1,6 +1,6 @@
 // Generated from src-tauri by scripts/generate-desktop-commands.mjs.
 // Do not edit: run pnpm generate:desktop.
-// Source hash: bb79ae5f6076def9f83b0cc8c3c2d5f90288282ee8f2aa0f5e1ac7c401796370
+// Source hash: d32df5c17ff52614f77b051104a0dd63fa89850cebda5a04d7da500ebaf12b0d
 import type { PluginManifest } from '@tyco/plugin-sdk'
 import type { ChatMessagePart } from '../desktop/chat'
 import type { UserConfig } from '../user-config'
@@ -490,6 +490,8 @@ export type ChatsChangedEvent = {
 }
 
 export type ClientLogLevel = 'error' | 'warn' | 'info' | 'debug'
+
+export type ClipboardImageMeta = { width: number; height: number }
 
 /** Effective input for one configured command, computed by its tool registry. */
 export type CommandInputDescription = {

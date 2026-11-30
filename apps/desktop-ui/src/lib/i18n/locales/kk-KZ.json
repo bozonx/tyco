@@ -41,6 +41,7 @@
     "branchCreated": "Жаңа чат жасалды",
     "branchTitle": "{title} (тармақ)",
     "closeImage": "Суретті жабу",
+    "copyImage": "Кескінді көшіру",
     "collapseSidebar": "Бүйір панельді жию",
     "configureModels": "Модельдерді баптау",
     "contextBudgetHigh": "Хабарлама контекстімен бірге модель лимитінің {percent}% алып жатыр",
@@ -703,6 +704,7 @@
     "unknown": "ЖИ сұрауы сәтсіз аяқталды"
   },
   "menu": {
+    "repeatGlobalHotkey": "Негізгі әрекетті орындау үшін {hotkey} жаһандық пернелер тіркесімін қайта басыңыз.",
     "otherActions": "Басқа әрекеттер",
     "actions": "Әрекеттер",
     "aiPromptRun": "Жіберу",
@@ -831,7 +833,7 @@
     "addConnection": "Қосылым қосу",
     "addFavorite": "Сүйікті қосу",
     "addModel": "Модель қосу",
-    "aiCategory": "ЖИ",
+    "aiCategory": "ЖИ мүмкіндіктері",
     "aiCommands": "ЖИ командалары",
     "aiProfilesHint": "Өз нұсқаулығы, моделі, құралдары және чаттары бар бөлек көмекшілер. Әр профиль — жоғарғы жолақтағы қойынды.",
     "aiProfilesTab": "ЖИ профильдері",

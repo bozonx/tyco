@@ -1,10 +1,13 @@
 //! What the webview asks of the system rather than of a window.
 
+use serde::Deserialize;
 use tauri::{AppHandle, Manager};
+use ts_rs::TS;
 
 use super::run_blocking;
 use crate::errors::AppError;
-use crate::services::platform::clipboard::copy_for_user;
+use crate::ipc::BinaryRequest;
+use crate::services::platform::clipboard::{copy_for_user, copy_image_for_user};
 use crate::services::platform::open_web_page;
 use crate::services::platform::system_info::{self, SystemInfo};
 use crate::services::status_overlay::{self, StatusOverlayRequest};
@@ -20,6 +23,20 @@ pub fn get_system_info() -> SystemInfo {
 #[tauri::command]
 pub async fn copy_text(text: String) -> Result<(), AppError> {
     run_blocking(move || copy_for_user(&text)).await?
+}
+
+#[derive(Deserialize, TS)]
+pub struct ClipboardImageMeta {
+    pub width: u32,
+    pub height: u32,
+}
+
+#[tauri::command]
+pub async fn copy_image(request: BinaryRequest<ClipboardImageMeta>) -> Result<(), AppError> {
+    run_blocking(move || {
+        copy_image_for_user(request.meta.width, request.meta.height, request.bytes)
+    })
+    .await?
 }
 
 /// Starts the app again, e.g. to look for a data folder that was missing.

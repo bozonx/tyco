@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { i18n } from '../../lib/i18n'
 import { createListenModel } from '../../lib/listen/listen-model'
+import type { LiveTranscriptState } from '../../lib/stt/live-transcript'
 import {
   loadFakeDesktop,
   type TestDesktop,
@@ -44,8 +45,11 @@ describe('ListenRecordingBar', () => {
   })
 
   it('uses volume icon and audio placeholder instead of microphone prompts', async () => {
+    let onText!: (state: LiveTranscriptState) => void
     const model = createListenModel({
-      startDictation: vi.fn(async () => undefined),
+      startDictation: async (handlers) => {
+        onText = handlers.onText!
+      },
       finishDictation: vi.fn(async () => ''),
       cancelDictation: vi.fn(async () => undefined),
       switchSource: vi.fn(async () => undefined),
@@ -99,6 +103,13 @@ describe('ListenRecordingBar', () => {
       i18n.global.t('listen.waitingFor', { app: 'Firefox' })
     )
     expect(wrapper.text()).toContain(i18n.global.t('listen.waitingPlaceholder'))
+
+    await wrapper.get('.recording-collapse-button').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('.listen-bar').classes()).toContain('is-collapsed')
+    onText({ committed: 'one two three', draft: 'four five' })
+    await flushPromises()
+    expect(wrapper.get('.compact-transcript').text()).toBe('three four five')
 
     wrapper.unmount()
   })

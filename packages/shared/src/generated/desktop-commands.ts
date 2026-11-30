@@ -25,6 +25,7 @@ import type {
   ChatSummary,
   ChatTransfer,
   ClientLogLevel,
+  ClipboardImageMeta,
   CommandRunPayload,
   CommandRunRecord,
   CropRect,
@@ -187,6 +188,7 @@ export interface DesktopCommands {
     }
     result: ProjectConversion
   }
+  copy_image: { args: BinaryArgs<ClipboardImageMeta>; result: void }
   copy_text: { args: { text: string }; result: void }
   create_ai_profile: {
     args: { profile: AiProfile; soul: string }
@@ -692,6 +694,7 @@ export type DesktopCommandResult<K extends DesktopCommandName> =
 
 /** The commands whose argument is `BinaryArgs` */
 export const BINARY_DESKTOP_COMMANDS = [
+  'copy_image',
   'send_socket_binary',
   'store_chat_file',
   'store_chat_image',

@@ -111,7 +111,7 @@ test('reports a provider error and recovers on retry', async ({
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
-test('attaches a text file from the clipboard and sends its content', async ({
+test('sends a text file from the clipboard without a message', async ({
   page,
   desktop,
 }) => {
@@ -148,16 +148,87 @@ test('attaches a text file from the clipboard and sends its content', async ({
   await expect(
     page.getByText('launch.txt', { exact: true }).first()
   ).toBeVisible()
-  await page.getByRole('textbox').last().fill('What is the launch code?')
   await page.getByRole('button', { name: 'Send message', exact: true }).click()
   await llm.start()
   expect(llm.requests[0]!.body).toContain('The launch code is ORCHID.')
+  expect(llm.requests[0]!.body).toContain('attachments/launch.txt')
   await llm.chunk('The code is ORCHID.')
   await llm.finish()
   await expect(
     page.getByRole('paragraph').filter({ hasText: 'The code is ORCHID.' })
   ).toBeVisible()
-  await expect.poll(() => JSON.stringify(desktop.chats)).toContain('launch.txt')
+  await expect
+    .poll(() => desktop.chats[0]?.messages[0])
+    .toMatchObject({
+      role: 'user',
+      content: '',
+      attachments: [{ name: 'launch.txt' }],
+    })
+})
+
+test('copies an image from the viewer and sends it with no text', async ({
+  page,
+  desktop,
+}) => {
+  const llm = installLlm(desktop)
+  const model = desktop.userConfig.llm.models[0]!
+  model.canUseTools = true
+  model.canUseImages = true
+  model.contextWindowTokens = 32_000
+  const fixture = 'UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAdQmkrUqv+BiOh/AAA='
+  const bytes = Uint8Array.from(Buffer.from(fixture, 'base64'))
+  desktop.handle('store_chat_image', ({ meta }) => ({
+    id: 'a'.repeat(64),
+    name: meta.name ?? undefined,
+    mediaType: 'image/webp',
+    width: 1,
+    height: 1,
+    size: bytes.length,
+  }))
+  desktop.handle('read_chat_image', () => bytes.buffer)
+  desktop.handle('copy_image', () => undefined)
+  await page.goto('/')
+  await page
+    .getByRole('banner')
+    .getByRole('button', { name: 'Ask AI', exact: true })
+    .click()
+  const input = page.getByRole('textbox', { name: 'Enter text...' })
+  await input.evaluate((element, encoded) => {
+    const image = Uint8Array.from(atob(encoded), (char) => char.charCodeAt(0))
+    const clipboardData = new DataTransfer()
+    clipboardData.items.add(
+      new File([image], 'capture.webp', { type: 'image/webp' })
+    )
+    element.dispatchEvent(
+      new ClipboardEvent('paste', {
+        clipboardData,
+        bubbles: true,
+        cancelable: true,
+      })
+    )
+  }, fixture)
+
+  await page.getByRole('button', { name: 'capture.webp' }).click()
+  const viewer = page.getByRole('dialog', { name: 'capture.webp' })
+  await viewer.getByRole('button', { name: 'Copy image' }).click()
+  await expect(viewer.getByRole('button', { name: 'Copied' })).toBeVisible()
+  expect(desktop.callsOf('copy_image')).toEqual([
+    { meta: { width: 1, height: 1 }, bytes: new Uint8Array([18, 52, 86, 255]) },
+  ])
+  await viewer.getByRole('button', { name: 'Close image' }).click()
+
+  await page.getByRole('button', { name: 'Send message', exact: true }).click()
+  await llm.start()
+  expect(llm.requests[0]!.body).toContain(`data:image/webp;base64,${fixture}`)
+  await llm.chunk('The image came through.')
+  await llm.finish()
+  await expect
+    .poll(() => desktop.chats[0]?.messages[0])
+    .toMatchObject({
+      role: 'user',
+      content: '',
+      images: [{ name: 'capture.webp' }],
+    })
 })
 
 for (const decision of ['Allow', 'Deny'] as const) {

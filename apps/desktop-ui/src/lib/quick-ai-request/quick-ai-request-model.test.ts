@@ -162,8 +162,10 @@ describe('QuickAiRequestModel', () => {
     })
     // the selection goes into the question as the main chat sends it
     const [question] = sentMessages(deps)
-    expect(question.content).toContain('Selected original text')
-    expect(question.content).toMatch(/Make it shorter$/)
+    expect(question).toMatchObject({
+      content: 'Make it shorter',
+      attachments: [{ text: 'Selected original text', source: 'selection' }],
+    })
     expect(model.turns.value).toEqual([
       expect.objectContaining({
         prompt: 'Make it shorter',
@@ -303,8 +305,10 @@ describe('QuickAiRequestModel', () => {
     // the question without an answer gave way; the context went with the new one
     const resent = sentMessages(deps, 1)
     expect(resent).toHaveLength(1)
-    expect(resent[0].content).toContain('Selected original text')
-    expect(resent[0].content).toMatch(/Again$/)
+    expect(resent[0]).toMatchObject({
+      content: 'Again',
+      attachments: [{ text: 'Selected original text', source: 'selection' }],
+    })
     expect(model.turns.value.map((turn) => turn.prompt)).toEqual(['Again'])
   })
 

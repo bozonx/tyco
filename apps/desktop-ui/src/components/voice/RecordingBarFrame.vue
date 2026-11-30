@@ -21,6 +21,7 @@
       @click="toggleCollapsed"
     />
     <slot />
+    <slot name="footer" :is-collapsed="isCollapsed" />
   </div>
 </template>
 
@@ -112,7 +113,11 @@ async function toggleCollapsed() {
   ) {
   display: none;
 }
+.is-collapsed :deep(.waveform-status:not(.is-warning) .waveform-status-label) {
+  display: none;
+}
 .is-collapsed :deep(.voice-bar-footer) {
+  gap: var(--space-xs);
   flex: 1;
   min-width: 0;
   margin-top: 0;

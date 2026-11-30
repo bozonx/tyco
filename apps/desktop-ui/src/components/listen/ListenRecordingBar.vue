@@ -90,43 +90,54 @@
       :placeholder="transcriptPlaceholder"
       :is-finishing="isFinishing"
     />
-    <div class="voice-bar-footer">
-      <div v-if="!isStopped" class="voice-bar-wave">
-        <AudioWaveform
-          layout="inline"
-          icon="mdi:volume-high"
-          :level="audioLevel"
-          :peak="audioPeak"
-          :duration-ms="recordingDurationMs"
-          :is-transcribing="isFinishing"
-          :auto-stop-deadline-ms="
-            isStopped ? undefined : model.autoStopWarning.value?.deadlineMs
-          "
-        />
-      </div>
+    <template #footer="{ isCollapsed }">
+      <div class="voice-bar-footer">
+        <div v-if="!isStopped" class="voice-bar-wave">
+          <AudioWaveform
+            layout="inline"
+            icon="mdi:volume-high"
+            :level="audioLevel"
+            :peak="audioPeak"
+            :duration-ms="recordingDurationMs"
+            :is-transcribing="isFinishing"
+            :auto-stop-deadline-ms="
+              isStopped ? undefined : model.autoStopWarning.value?.deadlineMs
+            "
+          />
+        </div>
 
-      <StoppedRecordingActions
-        v-if="isStopped"
-        class="listen-bar-actions"
-        :capabilities="{
-          canRetry: model.canRetry.value,
-          canOpenSettings: model.canOpenSettings.value,
-        }"
-        @retry="void model.retry()"
-        @open-settings="emit('open-settings')"
-      />
-      <div v-else class="listen-bar-actions">
-        <ShortcutButton
-          size="sm"
-          :keys="stopKeys"
-          variant="primary"
-          :loading="isFinishing"
-          @click="void model.stop()"
-        >
-          {{ isFinishing ? t('common.inProgress') : t('menu.finish') }}
-        </ShortcutButton>
+        <CompactTranscript
+          v-if="isCollapsed && !isStopped"
+          :text="liveTranscriptText(model.transcript.value)"
+        />
+        <StoppedRecordingActions
+          v-if="isStopped"
+          class="listen-bar-actions"
+          :capabilities="{
+            canRetry: model.canRetry.value,
+            canOpenSettings: model.canOpenSettings.value,
+          }"
+          @retry="void model.retry()"
+          @open-settings="emit('open-settings')"
+        />
+        <div v-else class="listen-bar-actions">
+          <ShortcutButton
+            size="sm"
+            :keys="['Space', 'Enter']"
+            :title="
+              stopHotkey
+                ? t('menu.repeatGlobalHotkey', { hotkey: stopHotkey })
+                : undefined
+            "
+            variant="primary"
+            :loading="isFinishing"
+            @click="void model.stop()"
+          >
+            {{ isFinishing ? t('common.inProgress') : t('menu.finish') }}
+          </ShortcutButton>
+        </div>
       </div>
-    </div>
+    </template>
   </RecordingBarFrame>
 </template>
 
@@ -147,6 +158,7 @@ import OverlayEscButton from '../overlay/OverlayEscButton.vue'
 import ShortcutButton from '../overlay/ShortcutButton.vue'
 import OverlayDragHandle from '../quick/OverlayDragHandle.vue'
 import AudioWaveform from '../voice/AudioWaveform.vue'
+import CompactTranscript from '../voice/CompactTranscript.vue'
 import LiveTranscript from '../voice/LiveTranscript.vue'
 import RecordingBarFrame from '../voice/RecordingBarFrame.vue'
 import RecordingStoppedNotice from '../voice/RecordingStoppedNotice.vue'
@@ -198,9 +210,6 @@ const isStopped = computed(() =>
   ['empty', 'failed'].includes(props.model.phase.value)
 )
 const isFinishing = computed(() => props.model.phase.value === 'finishing')
-const stopKeys = computed(() =>
-  props.stopHotkey ? ['Space', 'Enter', props.stopHotkey] : ['Space', 'Enter']
-)
 
 const isWaitingForApp = computed(
   () =>

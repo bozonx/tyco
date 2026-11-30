@@ -28,16 +28,32 @@
         :class="{ 'is-light-surface': lightSurface }"
         :style="imageStyle"
         draggable="false"
+        @load="isImageReady = true"
+        @error="isImageReady = false"
       />
-      <IconButton
-        autofocus
-        size="md"
-        variant="neutral"
-        class="image-viewer-close"
-        :label="t('chat.closeImage')"
-        icon="mdi:close"
-        @click="emit('close')"
-      />
+      <div class="image-viewer-actions">
+        <span v-if="copyError" class="image-viewer-copy-error" role="alert">
+          {{ copyError }}
+        </span>
+        <IconButton
+          size="md"
+          variant="neutral"
+          class="image-viewer-copy"
+          :label="t(isCopied ? 'common.copied' : 'chat.copyImage')"
+          :icon="isCopied ? 'mdi:check' : 'mdi:content-copy'"
+          :disabled="!isImageReady || isCopying"
+          @click="copyImage"
+        />
+        <IconButton
+          autofocus
+          class="image-viewer-close"
+          size="md"
+          variant="neutral"
+          :label="t('chat.closeImage')"
+          icon="mdi:close"
+          @click="emit('close')"
+        />
+      </div>
     </div>
   </BaseDialog>
 </template>
@@ -46,6 +62,8 @@
 import { computed, ref, watch } from 'vue'
 
 import { useI18n } from '../../composables/use-i18n'
+import { copyImageToClipboard } from '../../lib/desktop/image-clipboard'
+import { describeError } from '../../lib/errors/describe-error'
 import { createImageViewerModel } from '../../lib/ui/image-viewer-model'
 import BaseDialog from './BaseDialog.vue'
 import IconButton from './IconButton.vue'
@@ -62,6 +80,10 @@ const props = defineProps<{
 const emit = defineEmits<{ close: [] }>()
 
 const { t } = useI18n()
+const isImageReady = ref(false)
+const isCopying = ref(false)
+const isCopied = ref(false)
+const copyError = ref('')
 const stageRef = ref<HTMLElement | null>(null)
 const imgRef = ref<HTMLImageElement | null>(null)
 
@@ -86,6 +108,28 @@ const imageStyle = computed(() => ({
   transform: `translate3d(${viewState.value.offsetX}px, ${viewState.value.offsetY}px, 0) scale(${viewState.value.scale})`,
 }))
 
+async function copyImage() {
+  if (!imgRef.value || !isImageReady.value || isCopying.value) return
+  isCopying.value = true
+  isCopied.value = false
+  copyError.value = ''
+  const source = props.src
+  try {
+    await copyImageToClipboard(imgRef.value)
+    if (props.open && props.src === source) isCopied.value = true
+  } catch (error) {
+    if (props.open && props.src === source)
+      copyError.value = describeError(error, t)
+  } finally {
+    isCopying.value = false
+  }
+}
+
+watch(
+  () => props.src,
+  () => (isImageReady.value = false)
+)
+
 function resetInteraction() {
   activePointerId = null
   didDrag = false
@@ -95,6 +139,8 @@ function resetInteraction() {
 watch(
   [() => props.open, () => props.src],
   ([open]) => {
+    isCopied.value = false
+    copyError.value = ''
     if (open) {
       resetInteraction()
       viewState.value = model.reset()
@@ -248,11 +294,24 @@ function handleDoubleClick(event: MouseEvent) {
   cursor: grabbing;
 }
 
-.image-viewer-close {
+.image-viewer-actions {
+  display: flex;
+  gap: var(--space-xs);
   position: absolute;
   top: var(--space-lg);
   right: var(--space-lg);
   z-index: 1;
+}
+
+.image-viewer-copy-error {
+  align-self: center;
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-md);
+  background: var(--app-surface-raised);
+  color: var(--color-error);
+}
+
+.image-viewer-actions :deep(button) {
   --btn-color: var(--app-surface-raised);
   border-color: var(--app-border-strong);
   border-radius: 9999px;

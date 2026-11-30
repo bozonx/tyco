@@ -41,6 +41,7 @@
     "branchCreated": "Nuevo chat creado",
     "branchTitle": "{title} (rama)",
     "closeImage": "Cerrar imagen",
+    "copyImage": "Copiar imagen",
     "collapseSidebar": "Contraer la barra lateral",
     "configureModels": "Configurar modelos",
     "contextBudgetHigh": "El mensaje con su contexto ocupa el {percent}% del límite del modelo",
@@ -703,6 +704,7 @@
     "unknown": "La solicitud a la IA falló"
   },
   "menu": {
+    "repeatGlobalHotkey": "Vuelve a pulsar el atajo global {hotkey} para realizar la acción principal.",
     "otherActions": "Otras acciones",
     "actions": "Acciones",
     "aiPromptRun": "Enviar",
@@ -831,7 +833,7 @@
     "addConnection": "Agregar conexión",
     "addFavorite": "Añadir favorito",
     "addModel": "Agregar modelo",
-    "aiCategory": "IA",
+    "aiCategory": "Funciones de IA",
     "aiCommands": "Comandos de IA",
     "aiProfilesHint": "Asistentes separados con su propia instrucción, modelo, herramientas y chats. Cada perfil es una pestaña en la barra superior.",
     "aiProfilesTab": "Perfiles de IA",

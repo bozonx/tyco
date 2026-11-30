@@ -41,6 +41,7 @@
     "branchCreated": "Neuer Chat erstellt",
     "branchTitle": "{title} (Abzweigung)",
     "closeImage": "Bild schließen",
+    "copyImage": "Bild kopieren",
     "collapseSidebar": "Seitenleiste einklappen",
     "configureModels": "Modelle einrichten",
     "contextBudgetHigh": "Die Nachricht mit ihrem Kontext belegt {percent}% des Modelllimits",
@@ -703,6 +704,7 @@
     "unknown": "Die KI-Anfrage ist fehlgeschlagen"
   },
   "menu": {
+    "repeatGlobalHotkey": "Drücken Sie die globale Tastenkombination {hotkey} erneut, um die Hauptaktion auszuführen.",
     "otherActions": "Andere Aktionen",
     "actions": "Aktionen",
     "aiPromptRun": "Senden",
@@ -831,7 +833,7 @@
     "addConnection": "Verbindung hinzufügen",
     "addFavorite": "Favorit hinzufügen",
     "addModel": "Modell hinzufügen",
-    "aiCategory": "KI",
+    "aiCategory": "KI-Funktionen",
     "aiCommands": "KI-Befehle",
     "aiProfilesHint": "Getrennte Assistenten mit eigener Anweisung, eigenem Modell, eigenen Werkzeugen und Chats. Jedes Profil ist ein Tab in der oberen Leiste.",
     "aiProfilesTab": "KI-Profile",

@@ -255,3 +255,31 @@ test.describe('command configuration', () => {
     ).toEqual([])
   })
 })
+
+for (const mode of [ActivationMode.VOICE, ActivationMode.LISTEN]) {
+  test.describe(`collapsed ${mode} recording`, () => {
+    test.use({ startMode: mode, viewport: { width: 520, height: 260 } })
+
+    test('keeps the latest words visible on a single line', async ({
+      page,
+      desktop,
+    }) => {
+      installQuickWindow(desktop)
+      const voice = installVoice(desktop)
+      await page.goto('/')
+      await voice.partial('One two three four five')
+      await page.getByRole('button', { name: 'Collapse recording bar' }).click()
+
+      const preview = page.locator('.compact-transcript')
+      await expect(preview).toBeVisible()
+      await expect(preview).toHaveText('three four five')
+      await voice.partial('One two three four five six')
+      await expect(preview).toHaveText('four five six')
+      await expect(preview).toHaveCSS('white-space', 'nowrap')
+      const close = page.locator('.voice-bar-close, .listen-bar-close')
+      await expect(close).toBeInViewport()
+      await page.getByRole('button', { name: 'Expand recording bar' }).click()
+      await expect(preview).toHaveCount(0)
+    })
+  })
+}

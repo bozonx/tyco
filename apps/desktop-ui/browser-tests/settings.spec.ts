@@ -10,6 +10,9 @@ const themeOption = (page: Page, label: string) =>
     .getByRole('radiogroup', { name: 'Theme' })
     .getByText(label, { exact: true })
 
+const generalTab = (page: Page) =>
+  page.getByRole('button', { name: 'General', exact: true })
+
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
   await page
@@ -21,6 +24,7 @@ test.beforeEach(async ({ page }) => {
 test('opens the command chooser with focus on Close and only command names', async ({
   page,
 }) => {
+  await expect(page.getByText('AI capabilities', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Commands', exact: true }).click()
   await page.getByRole('button', { name: 'Create a command' }).click()
 
@@ -84,8 +88,9 @@ test('closes the interface language picker with mouse and keyboard', async ({
 }) => {
   const picker = page.getByRole('combobox', { name: 'Interface language' })
   const list = page.getByRole('listbox', { name: 'Interface language' })
-  const outside = page.getByRole('button', { name: 'General', exact: true })
+  const outside = generalTab(page)
 
+  await outside.click()
   await picker.click()
   await expect(list).toBeVisible()
   await outside.click()
@@ -119,6 +124,7 @@ test('closes the interface language picker with mouse and keyboard', async ({
 })
 
 test('saves a changed setting and applies it', async ({ page, desktop }) => {
+  await generalTab(page).click()
   await themeOption(page, 'Dark').click()
 
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
@@ -130,6 +136,7 @@ test('saves a changed setting and applies it', async ({ page, desktop }) => {
     .getByRole('banner')
     .getByRole('button', { name: 'Settings' })
     .click()
+  await generalTab(page).click()
   await expect(
     page.getByRole('radio', { name: 'Dark', exact: true })
   ).toBeChecked()
@@ -140,6 +147,7 @@ test('reports a failed save', async ({ page, desktop }) => {
     throw new FakeDesktopError({ code: 'ioError', message: 'Disk is full' })
   })
 
+  await generalTab(page).click()
   await themeOption(page, 'Dark').click()
 
   await expect(page.getByText('Settings could not be saved')).toBeVisible()
@@ -160,6 +168,7 @@ test('retries a failed save and keeps the saved value after reload', async ({
     desktop.userConfig = structuredClone(userConfig)
     return { ...desktop.snapshot(), revision: 2 }
   })
+  await generalTab(page).click()
   await themeOption(page, 'Dark').click()
   await expect(page.getByText('Settings could not be saved')).toBeVisible()
   canSave = true

@@ -41,6 +41,7 @@
     "branchCreated": "Yeni sohbet oluşturuldu",
     "branchTitle": "{title} (dal)",
     "closeImage": "Görseli kapat",
+    "copyImage": "Görseli kopyala",
     "collapseSidebar": "Kenar çubuğunu daralt",
     "configureModels": "Modelleri yapılandır",
     "contextBudgetHigh": "Bağlamıyla birlikte mesaj, model sınırının %{percent} kadarını kullanıyor",
@@ -703,6 +704,7 @@
     "unknown": "Yapay zekâ isteği başarısız oldu"
   },
   "menu": {
+    "repeatGlobalHotkey": "Birincil işlemi yapmak için {hotkey} genel kısayoluna tekrar basın.",
     "otherActions": "Diğer işlemler",
     "actions": "Eylemler",
     "aiPromptRun": "Gönder",
@@ -831,7 +833,7 @@
     "addConnection": "Bağlantı ekle",
     "addFavorite": "Favori ekle",
     "addModel": "Model ekle",
-    "aiCategory": "Yapay Zekâ",
+    "aiCategory": "Yapay zekâ özellikleri",
     "aiCommands": "Yapay zekâ komutları",
     "aiProfilesHint": "Kendi talimatı, modeli, araçları ve sohbetleri olan ayrı asistanlar. Her profil üst çubukta bir sekmedir.",
     "aiProfilesTab": "Yapay Zekâ Profilleri",

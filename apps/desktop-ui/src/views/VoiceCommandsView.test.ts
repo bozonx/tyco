@@ -195,19 +195,19 @@ describe('separate voice command overlay', () => {
     expect(mocks.cancel).toHaveBeenCalled()
     wrapper.unmount()
   })
-  it('shows the hotkey that opened the overlay on its Run button', async () => {
+  it('shows the global hotkey in the Run tooltip', async () => {
     hotkeys.shortcutLabel.mockImplementation((mode) =>
       mode === 'voiceCommands' ? 'Ctrl+Alt+K' : ''
     )
     const wrapper = mountView()
     await flushPromises()
     expect(hotkeys.load).toHaveBeenCalled()
-    const keys = wrapper.find('.shortcut.is-primary').findAll('kbd')
-    expect(keys.map((key) => key.text())).toEqual([
+    const button = wrapper.get('.shortcut.is-primary')
+    expect(button.findAll('kbd').map((key) => key.text())).toEqual([
       'Space',
       'Enter',
-      'Ctrl+Alt+K',
     ])
+    expect(button.attributes('title')).toContain('Ctrl+Alt+K')
     hotkeys.shortcutLabel.mockImplementation(() => '')
     wrapper.unmount()
   })

@@ -41,6 +41,7 @@
     "branchCreated": "Utworzono nowy czat",
     "branchTitle": "{title} (gałąź)",
     "closeImage": "Zamknij obraz",
+    "copyImage": "Kopiuj obraz",
     "collapseSidebar": "Zwiń panel boczny",
     "configureModels": "Skonfiguruj modele",
     "contextBudgetHigh": "Wiadomość wraz z kontekstem zajmuje {percent}% limitu modelu",
@@ -703,6 +704,7 @@
     "unknown": "Zapytanie do AI nie powiodło się"
   },
   "menu": {
+    "repeatGlobalHotkey": "Naciśnij ponownie globalny skrót {hotkey}, aby wykonać główną akcję.",
     "otherActions": "Inne działania",
     "actions": "Akcje",
     "aiPromptRun": "Wyślij",
@@ -831,7 +833,7 @@
     "addConnection": "Dodaj połączenie",
     "addFavorite": "Dodaj do ulubionych",
     "addModel": "Dodaj model",
-    "aiCategory": "AI",
+    "aiCategory": "Funkcje AI",
     "aiCommands": "Polecenia AI",
     "aiProfilesHint": "Oddzielni asystenci z własną instrukcją, modelem, narzędziami i czatami. Każdy profil to karta na górnym pasku.",
     "aiProfilesTab": "Profile AI",
