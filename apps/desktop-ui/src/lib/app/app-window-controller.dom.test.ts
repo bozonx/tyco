@@ -151,6 +151,50 @@ describe('application window events', () => {
     f.controller.stop()
   })
 
+  it('adds text and screenshots to the open profile chat', async () => {
+    const profileChat = {
+      startChat: vi.fn(async () => {}),
+      openLastChat: vi.fn(async () => {}),
+      openCurrentChat: vi.fn(async () => {}),
+      openChat: vi.fn(async () => {}),
+      setChatInput: vi.fn(),
+      sendChatInput: vi.fn(async () => {}),
+      focusChatInput: vi.fn(),
+      addImage: vi.fn(),
+    }
+    const f = fixture({
+      currentChatProfileId: () => 'assistant',
+      goToProfileChat: vi.fn(async () => {}),
+      profileChat: vi.fn(() => profileChat),
+    })
+    const attachment = { text: 'Context', source: 'selection' as const }
+    const screenshot = {
+      id: 'capture',
+      mediaType: 'image/webp' as const,
+      width: 100,
+      height: 100,
+      size: 100,
+    }
+    await f.controller.start()
+    await f.deliver(DESKTOP_EVENTS.OPEN_MAIN_CHAT, {
+      attachment,
+      newChat: false,
+      autoSend: false,
+    })
+    await f.deliver(DESKTOP_EVENTS.OPEN_MAIN_CHAT, {
+      screenshot,
+      newChat: false,
+      autoSend: false,
+    })
+    expect(f.deps.goToProfileChat).toHaveBeenCalledWith('assistant')
+    expect(f.deps.goToChat).not.toHaveBeenCalled()
+    expect(profileChat.openCurrentChat).toHaveBeenNthCalledWith(1, attachment)
+    expect(profileChat.openCurrentChat).toHaveBeenNthCalledWith(2, undefined)
+    expect(profileChat.addImage).toHaveBeenCalledWith(screenshot)
+    expect(profileChat.sendChatInput).not.toHaveBeenCalled()
+    f.controller.stop()
+  })
+
   it('starts a transferred chat and leaves its question unsent', async () => {
     const f = fixture()
     await f.controller.start()

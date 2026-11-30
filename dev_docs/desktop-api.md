@@ -83,6 +83,8 @@ The action menu can capture an area into the current chat with
 `capture_screenshot_to_chat`. A successful capture opens the same chat as
 the text action and passes the screenshot in `app://open-main-chat`. The
 main window appends it to the draft and focuses the composer.
+For a current-chat event without a profile or chat ID, the main window uses
+the open profile chat when one is on screen and falls back to Ask AI.
 
 The revision advances under the state mutex for every update. Initial reads,
 events and settings write responses pass through the same revision gate. A delayed

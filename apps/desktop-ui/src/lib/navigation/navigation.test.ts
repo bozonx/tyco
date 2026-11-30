@@ -37,6 +37,15 @@ describe('createAppNavigation', () => {
       query: { profile: 'editor' },
     })
   })
+  it('uses a profile as the current chat target only on the chat page', () => {
+    const { router, navigation } = setup('writer')
+    expect(navigation.currentChatProfileId()).toBe('writer')
+    router.currentRoute.value = {
+      path: APP_ROUTES.CONFIG.path,
+      query: { profile: 'writer' },
+    }
+    expect(navigation.currentChatProfileId()).toBeNull()
+  })
   it('keeps the settings tab in the address only on the settings page', async () => {
     const { router, navigation } = setup('writer')
     await navigation.rememberConfigTab('llm')

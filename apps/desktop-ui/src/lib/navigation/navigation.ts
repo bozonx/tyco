@@ -5,6 +5,7 @@ export interface NavigationApi {
   push: (path: AppRoutePath) => Promise<void>
   currentPath: () => AppRoutePath
   currentProfileId: () => string | null
+  currentChatProfileId: () => string | null
   isCurrent: (path: AppRoutePath) => boolean
   goToEditor: () => Promise<void>
   goToHistory: () => Promise<void>
@@ -57,6 +58,10 @@ export function createAppNavigation(router: {
     readonly value: { path: string; query: Record<string, unknown> }
   }
 }): NavigationApi {
+  const currentProfileId = () => {
+    const profile = router.currentRoute.value.query.profile
+    return typeof profile === 'string' && profile ? profile : null
+  }
   return {
     async push(path: AppRoutePath) {
       await router.push(path)
@@ -64,10 +69,11 @@ export function createAppNavigation(router: {
     currentPath() {
       return router.currentRoute.value.path as AppRoutePath
     },
-    currentProfileId() {
-      const profile = router.currentRoute.value.query.profile
-      return typeof profile === 'string' && profile ? profile : null
-    },
+    currentProfileId,
+    currentChatProfileId: () =>
+      router.currentRoute.value.path === APP_ROUTES.CHAT.path
+        ? currentProfileId()
+        : null,
     isCurrent(path: AppRoutePath) {
       return router.currentRoute.value.path === path
     },

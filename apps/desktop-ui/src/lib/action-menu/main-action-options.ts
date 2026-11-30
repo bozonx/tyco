@@ -85,8 +85,6 @@ export function standardActionGroup(id: StandardActionId): MainActionGroup {
     id === 'voiceQuickAiRequest' ||
     id === 'screenshotQuickAiRequest' ||
     id === 'voiceScreenshotQuickAiRequest' ||
-    id === 'askInCurrentChat' ||
-    id === 'screenshotToCurrentChat' ||
     id === 'askInNewChat' ||
     (id as string) === 'askInChat'
   ) {

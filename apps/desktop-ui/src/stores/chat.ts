@@ -161,7 +161,13 @@ function createChatStoreSetup(profileId: string | null) {
     if (!profileId)
       onScopeDispose(
         useOperationsStore().provideAskInChat({
-          askInCurrentChat: (text) => runtime.attachToCurrentChat(text),
+          askInCurrentChat: (text) => {
+            const currentProfileId = appNavigation.currentChatProfileId()
+            const chat = currentProfileId
+              ? useProfileChatStore(currentProfileId)
+              : runtime
+            return chat.attachToCurrentChat(text)
+          },
           askInNewChat: (text) => runtime.attachToNewChat(text),
           askInChat: (text) => runtime.attachToCurrentChat(text),
         })

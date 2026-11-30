@@ -89,6 +89,7 @@ export function parseOpenMainChatEvent(value: unknown): OpenMainChatEvent {
           'profileId',
           'chatId',
           'newChat',
+          'screenshot',
         ].includes(key)
     )
   )
@@ -101,6 +102,20 @@ export function parseOpenMainChatEvent(value: unknown): OpenMainChatEvent {
     throw new Error('Invalid chat submit flag')
   if (value.newChat != null && typeof value.newChat !== 'boolean')
     throw new Error('Invalid new chat flag')
+  if (value.screenshot != null) {
+    const image = value.screenshot
+    if (
+      !record(image) ||
+      typeof image.id !== 'string' ||
+      image.mediaType !== 'image/webp' ||
+      ![image.width, image.height, image.size].every(
+        (field) =>
+          typeof field === 'number' && Number.isSafeInteger(field) && field > 0
+      ) ||
+      (image.name !== undefined && typeof image.name !== 'string')
+    )
+      throw new Error('Invalid chat screenshot')
+  }
   if (value.attachment != null) {
     const attachment = value.attachment
     if (!record(attachment) || typeof attachment.text !== 'string')

@@ -179,7 +179,11 @@ export function useAppRuntime() {
     },
     applyViewState: (params) => desktopStore.applyViewState(params),
     closeAllModals: () => menuModalsStore.cancelAndCloseAll(),
-    navigateTo: (path) => appNavigation.push(path),
+    navigateTo: async (path) => {
+      // A chat activation can hand a draft to the profile already on screen.
+      if (path !== APP_ROUTES.CHAT.path || !appNavigation.isCurrent(path))
+        await appNavigation.push(path)
+    },
     openStartPage: isQuickWindow ? undefined : startPage.open,
     // the quick window has no routes of its own: it renders by the mode
     ownsMode: (mode) => isQuickWindow || !isQuickWindowMode(mode),
@@ -289,6 +293,7 @@ export function useAppRuntime() {
     endVisibleWork: (requestId) => useVisibleWorkStore().end(requestId),
     closeModals: menuModalsStore.closeAll,
     goToChat: appNavigation.goToChat,
+    currentChatProfileId: appNavigation.currentChatProfileId,
     goToProfileChat: appNavigation.goToProfileChat,
     profileChat: (profileId: string) => {
       const store = useProfileChatStore(profileId)

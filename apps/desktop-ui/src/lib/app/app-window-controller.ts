@@ -47,6 +47,7 @@ export interface AppWindowControllerDependencies {
   endVisibleWork: (requestId: number) => Promise<void>
   closeModals: () => void
   goToChat: () => Promise<void>
+  currentChatProfileId?: () => string | null
   goToProfileChat?: (profileId: string) => Promise<void>
   profileChat?: (profileId: string) => {
     startChat: (params: ChatParams) => Promise<void>
@@ -114,7 +115,12 @@ export function createAppWindowController(
     payload: EventPayload<typeof DESKTOP_EVENTS.OPEN_MAIN_CHAT>
   ) {
     const isCurrent = beginChatRequest()
-    const chat = await goToChatOf(payload.profileId)
+    const profileId =
+      payload.profileId ??
+      (payload.newChat === false && !payload.chatId
+        ? deps.currentChatProfileId?.()
+        : undefined)
+    const chat = await goToChatOf(profileId)
     if (!isCurrent()) return
     const { attachment, question, autoSend, newChat, chatId, screenshot } =
       payload

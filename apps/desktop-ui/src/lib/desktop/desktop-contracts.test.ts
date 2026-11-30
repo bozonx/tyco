@@ -27,6 +27,19 @@ describe('desktop wire contracts', () => {
       parseOpenMainChatEvent({ autoSend: false, chatId: 'c1' }).chatId
     ).toBe('c1')
   })
+  it('accepts a screenshot for the current chat', () => {
+    const screenshot = {
+      id: 'capture',
+      mediaType: 'image/webp',
+      width: 100,
+      height: 100,
+      size: 100,
+    }
+    expect(
+      parseOpenMainChatEvent({ autoSend: false, newChat: false, screenshot })
+        .screenshot
+    ).toEqual(screenshot)
+  })
   it('rejects legacy and malformed event payloads', () => {
     for (const payload of [
       { text: 'Wrong field' },
@@ -34,6 +47,7 @@ describe('desktop wire contracts', () => {
       { newChat: 'yes' },
       { attachment: { text: 1 } },
       { attachment: { text: 'x', source: 'unknown' } },
+      { screenshot: { id: 'capture' } },
     ])
       expect(() => parseOpenMainChatEvent(payload)).toThrow()
   })
