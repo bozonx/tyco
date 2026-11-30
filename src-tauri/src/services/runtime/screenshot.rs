@@ -78,7 +78,7 @@ impl ScreenshotWindows for Windows<'_> {
                 if label == QUICK_WINDOW_LABEL {
                     platform::disable_panel_keyboard(&window)?;
                 }
-                window.hide()?;
+                super::window_geometry::hide(&window)?;
             }
         }
         Ok(())

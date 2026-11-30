@@ -15,11 +15,15 @@ use tauri::{App, AppHandle, Manager};
 /// put a development build's into the user's data directory. The subtitles
 /// window waits until it is first shown.
 pub fn create_windows(app: &App) -> Result<(), AppError> {
+    super::window_geometry::setup(app.handle())?;
     for config in &app.config().app.windows {
         if config.label == super::subtitles_window::SUBTITLES_WINDOW_LABEL {
             continue;
         }
         let window = window_builder(app.handle(), config)?.build()?;
+        if config.label == MAIN_WINDOW_LABEL {
+            super::window_geometry::restore(&window);
+        }
         crate::services::platform::allow_clipboard_read(&window)?;
     }
     Ok(())

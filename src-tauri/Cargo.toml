@@ -57,6 +57,7 @@ url = "2"
 ts-rs = { version = "12", features = ["no-serde-warnings"] }
 zbus = "5"
 tauri-plugin-dialog = "2.7.2"
+tauri-plugin-window-state = "2.4.1"
 ignore = "0.4.33"
 grep-searcher = "0.1.17"
 grep-regex = "0.1.14"

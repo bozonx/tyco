@@ -26,7 +26,7 @@ pub(super) fn hide_inactive_window(app: &AppHandle, active_label: &str) -> Resul
         let _ = crate::services::platform::set_window_opacity(&window, 0.0);
     }
 
-    window.hide()?;
+    super::window_geometry::hide(&window)?;
     Ok(())
 }
 
@@ -143,7 +143,7 @@ fn show_application_mode_on_main_thread(
     // the background, hiding it before showing it again unmaps its surface so
     // the compositor places the remapped window on the current desktop.
     if state.snapshot().window.is_window_shown && !super::target_focus::has_focused_window(app) {
-        let _ = window.hide();
+        let _ = super::window_geometry::hide(&window);
     }
 
     window.set_decorations(true)?;
@@ -274,7 +274,7 @@ fn hide_on_main_thread(app: &AppHandle) -> Result<(), AppError> {
         snapshot.window.is_window_shown = false;
     });
 
-    window.hide()?;
+    super::window_geometry::hide(&window)?;
     emit_state(app, &state)
 }
 

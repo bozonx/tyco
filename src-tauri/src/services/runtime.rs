@@ -8,6 +8,7 @@ mod target_focus;
 mod target_paste;
 mod tray;
 mod warmup;
+mod window_geometry;
 mod window_visibility;
 
 pub use lifecycle::{create_windows, manage_state, request_exit, request_restart, setup, shutdown};
@@ -276,7 +277,6 @@ fn activate_on_main_thread(
         .ok_or_else(|| AppError::ServiceUnavailable(format!("Window {window_label} not found")))?;
     let state = app.state::<AppState>();
 
-    let (width, height) = WINDOW_SIZE;
     if is_quick_window {
         // Keep the quick window transparent until the webview draws the new
         // activation, so the compositor does not flash the previous buffer.
@@ -285,6 +285,7 @@ fn activate_on_main_thread(
         super::platform::select_panel_monitor(&window, monitor_point, layer)?;
         // a layer surface takes its size from `apply_panel_surface`
         if layer.is_none() {
+            let (width, height) = WINDOW_SIZE;
             window.set_size(tauri::LogicalSize::new(width, height))?;
             window.set_decorations(false)?;
         }
@@ -293,12 +294,10 @@ fn activate_on_main_thread(
         super::platform::apply_panel_surface(&window, activation.mode.profile(), layer)?;
     } else {
         super::platform::set_window_opacity(&window, 1.0)?;
-        window.set_size(tauri::LogicalSize::new(width, height))?;
         window.set_decorations(true)?;
         window.set_resizable(true)?;
-        window.center()?;
         if state.snapshot().window.is_window_shown && !has_focused_window(app) {
-            let _ = window.hide();
+            let _ = window_geometry::hide(&window);
         }
     }
 

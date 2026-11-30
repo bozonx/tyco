@@ -110,8 +110,7 @@ impl ActivationMode {
     }
 }
 
-/// Where the window is placed. Its size never depends on it: every activation
-/// uses `WINDOW_SIZE`, so the window is never resized while it is shown.
+/// How the quick window is placed. Its base size is independent of the profile.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "lowercase")]
 pub enum WindowProfile {
