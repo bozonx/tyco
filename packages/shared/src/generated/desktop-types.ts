@@ -1,6 +1,6 @@
 // Generated from src-tauri by scripts/generate-desktop-commands.mjs.
 // Do not edit: run pnpm generate:desktop.
-// Source hash: 394c13ef9f96f44e65915c8b45f627337643e85896eb3a90218a4804c6ca3961
+// Source hash: 83d748e209cda9f46be0d4fa2fb8aa2b85f5847887d8f551edf7789efe9c43a7
 import type { PluginManifest } from '@tyco/plugin-sdk'
 import type { ChatMessagePart } from '../desktop/chat'
 import type { UserConfig } from '../user-config'
@@ -810,6 +810,7 @@ export type EditorHistoryOperation =
  * request whose answer was inserted or copied.
  */
 export type EditorHistoryOrigin =
+  | 'editor'
   | 'quickInput'
   | 'voice'
   | 'quickAiRequest'

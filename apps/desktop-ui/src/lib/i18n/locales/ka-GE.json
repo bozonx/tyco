@@ -595,6 +595,7 @@
     "kindBeforeTranslate": "თარგმნამდე",
     "kindCorrection": "შესწორება",
     "kindDraft": "დაუსრულებელი შეყვანა",
+    "kindEditor": "რედაქტორი",
     "kindOutput": "გაგზავნილი",
     "kindQuickAiRequestOutput": "სწრაფი მოთხოვნის პასუხი",
     "kindSource": "საწყისი ტექსტი",

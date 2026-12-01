@@ -595,6 +595,7 @@
     "kindBeforeTranslate": "Çeviriden önce",
     "kindCorrection": "Düzeltme",
     "kindDraft": "Tamamlanmamış giriş",
+    "kindEditor": "Editör",
     "kindOutput": "Gönderildi",
     "kindQuickAiRequestOutput": "Hızlı istek yanıtı",
     "kindSource": "Orijinal metin",

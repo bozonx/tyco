@@ -595,6 +595,7 @@
     "kindBeforeTranslate": "Fordítás előtt",
     "kindCorrection": "Javítás",
     "kindDraft": "Befejezetlen bevitel",
+    "kindEditor": "Szerkesztő",
     "kindOutput": "Elküldve",
     "kindQuickAiRequestOutput": "Gyors kérés válasza",
     "kindSource": "Eredeti szöveg",

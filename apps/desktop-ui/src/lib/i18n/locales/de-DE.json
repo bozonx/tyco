@@ -595,6 +595,7 @@
     "kindBeforeTranslate": "Vor der Übersetzung",
     "kindCorrection": "Korrektur",
     "kindDraft": "Unfertige Eingabe",
+    "kindEditor": "Editor",
     "kindOutput": "Gesendet",
     "kindQuickAiRequestOutput": "Antwort einer Schnellanfrage",
     "kindSource": "Originaltext",

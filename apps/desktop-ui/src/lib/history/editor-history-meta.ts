@@ -73,6 +73,8 @@ export function getEditorHistoryMeta(
   }
 
   if (item.kind === 'draft') {
+    if (item.origin === 'editor')
+      return { icon: 'mdi:pencil-outline', labelKey: 'history.kindEditor' }
     return item.instruction?.inputKind === 'voice'
       ? { icon: 'mdi:microphone', labelKey: 'commands.badgeVoice' }
       : { icon: 'mdi:pencil-outline', labelKey: 'history.kindDraft' }
@@ -170,6 +172,7 @@ export function getEditorHistoryNote(
     return undefined
 
   if (item.kind === 'draft') {
+    if (item.origin === 'editor') return undefined
     return {
       labelKey: 'history.interrupted',
       tone: 'error',

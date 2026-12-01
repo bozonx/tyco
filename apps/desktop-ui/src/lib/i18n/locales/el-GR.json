@@ -595,6 +595,7 @@
     "kindBeforeTranslate": "Πριν από τη μετάφραση",
     "kindCorrection": "Διόρθωση",
     "kindDraft": "Ημιτελής εισαγωγή",
+    "kindEditor": "Επεξεργαστής",
     "kindOutput": "Στάλθηκε",
     "kindQuickAiRequestOutput": "Απάντηση γρήγορου αιτήματος",
     "kindSource": "Αρχικό κείμενο",

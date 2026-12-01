@@ -41,6 +41,8 @@ pub enum EditorHistoryOperation {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub enum EditorHistoryOrigin {
+    /// Text typed or edited in the main editor.
+    Editor,
     QuickInput,
     Voice,
     QuickAiRequest,

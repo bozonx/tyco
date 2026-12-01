@@ -94,6 +94,8 @@ export function createEditorHistoryModel(historyApi: HistoryApi) {
     }
   }
 
+  const sourceListeners = new Set<(text: string) => void>()
+
   /** The text is about to be replaced by the result of an AI operation. */
   const saveSource = (
     text: string,
@@ -101,8 +103,9 @@ export function createEditorHistoryModel(historyApi: HistoryApi) {
     origin?: EditorHistoryOrigin,
     instruction?: EditorHistoryInstruction,
     profileId?: string
-  ) =>
-    saveEditorHistory({
+  ) => {
+    for (const listener of sourceListeners) listener(text)
+    return saveEditorHistory({
       text,
       kind: 'source',
       operation,
@@ -110,6 +113,18 @@ export function createEditorHistoryModel(historyApi: HistoryApi) {
       ...(instruction && { instruction }),
       ...(profileId && { profileId }),
     })
+  }
+
+  /**
+   * Calls `listener` with every text saved as an AI operation source; returns
+   * an unsubscribe.
+   */
+  const onSource = (listener: (text: string) => void) => {
+    sourceListeners.add(listener)
+    return () => {
+      sourceListeners.delete(listener)
+    }
+  }
 
   /** Remembers what the AI made of the `source` entry `id`. */
   const saveSourceResult = async (
@@ -164,6 +179,7 @@ export function createEditorHistoryModel(historyApi: HistoryApi) {
     saveOutput,
     onOutput,
     saveSource,
+    onSource,
     saveSourceResult,
     saveSourceFailure,
     removeFromEditorHistory,

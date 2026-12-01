@@ -595,6 +595,7 @@
     "kindBeforeTranslate": "Antes da tradução",
     "kindCorrection": "Correção",
     "kindDraft": "Entrada não concluída",
+    "kindEditor": "Editor",
     "kindOutput": "Enviado",
     "kindQuickAiRequestOutput": "Resposta de uma solicitação rápida",
     "kindSource": "Texto original",

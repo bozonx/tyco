@@ -3,7 +3,14 @@ import { computed, ref, watch } from 'vue'
 
 import type { EditSource } from '../editor/edit-source'
 
-export function createEditorInputModel() {
+export interface EditorInputHistorySession {
+  update: (text: string) => void
+  checkpoint: () => void
+  end: () => void
+  abandon: () => void
+}
+
+export function createEditorInputModel(history?: EditorInputHistorySession) {
   const value = ref<string>('')
   const focusRequestCount = ref<number>(0)
   const selectAllRequestCount = ref<number>(0)
@@ -49,17 +56,41 @@ export function createEditorInputModel() {
   const actionText = (): string =>
     hasSelection.value ? selectedText.value : value.value
 
-  const setValue = (newText: string, source: EditSource = 'plain'): void => {
+  const assignValue = (newText: string, source: EditSource = 'plain'): void => {
     lastEditSource.value = source
     value.value = newText
   }
 
-  /** Puts a text from elsewhere into the editor instead of the current one. */
+  const setValue = (newText: string, source: EditSource = 'plain'): void => {
+    assignValue(newText, source)
+    history?.update(newText)
+  }
+
+  /**
+   * User replaced or cleared the entire document in one editor action (e.g.
+   * Ctrl+A + Paste/Backspace): seals the previous draft before tracking the new
+   * text.
+   */
+  const replaceUserValue = (
+    newText: string,
+    source: EditSource = 'plain'
+  ): void => {
+    if (newText !== value.value) history?.end()
+    assignValue(newText, source)
+    if (newText.trim()) history?.update(newText)
+  }
+
+  /**
+   * Puts a text from elsewhere into the editor instead of the current one.
+   * Seals any unsaved edits first; the incoming text is not tracked as a draft
+   * until the user actually edits it.
+   */
   const replaceValue = (
     newText: string,
     source: EditSource = 'plain'
   ): void => {
-    setValue(newText, source)
+    if (newText !== value.value) history?.end()
+    assignValue(newText, source)
     setSelection('', 0, 0)
   }
 
@@ -71,8 +102,8 @@ export function createEditorInputModel() {
     const afterSelection = value.value.substring(selectionEnd.value)
     const newValue = beforeSelection + newText + afterSelection
 
-    lastEditSource.value = source
-    value.value = newValue
+    assignValue(newValue, source)
+    history?.update(newValue)
 
     const newEnd = selectionStart.value + newText.length
     setSelection(newText, selectionStart.value, newEnd)
@@ -130,11 +161,30 @@ export function createEditorInputModel() {
   }
 
   const clear = (): void => {
+    if (value.value.trim()) history?.end()
     lastEditSource.value = 'clear'
     value.value = ''
     // the editor does not echo store edits back, so the old selection would
     // survive an empty document and leak into the next AI action
     setSelection('', 0, 0)
+  }
+
+  const checkpointHistory = (): void => {
+    history?.checkpoint()
+  }
+
+  const endHistory = (): void => {
+    history?.end()
+  }
+
+  /** Called when a text leaves the app (copied or inserted into a window). */
+  const handleOutput = (text: string): void => {
+    if (text.trim() && text.trim() === value.value.trim()) history?.end()
+  }
+
+  /** Called when a text is saved as the source of an AI operation. */
+  const handleSource = (text: string): void => {
+    if (text.trim() && text.trim() === value.value.trim()) history?.abandon()
   }
 
   const requestFocus = (): void => {
@@ -167,6 +217,7 @@ export function createEditorInputModel() {
     hasSelection,
     actionText,
     setValue,
+    replaceUserValue,
     replaceValue,
     requestFocus,
     requestSelectAll,
@@ -178,5 +229,9 @@ export function createEditorInputModel() {
     captureResultSource,
     requestSearch,
     clear,
+    checkpointHistory,
+    endHistory,
+    handleOutput,
+    handleSource,
   }
 }

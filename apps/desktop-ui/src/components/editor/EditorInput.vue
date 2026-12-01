@@ -221,6 +221,7 @@ onMounted(() => {
       onOpenActions: openInsertMenu,
       onContextMenu: openContextMenu,
       onDocChange: (value) => editorInputStore.setValue(value),
+      onDocReplace: (value) => editorInputStore.replaceUserValue(value),
       onSelectionChange: (text, start, end) =>
         editorInputStore.setSelection(text, start, end),
     }),
@@ -230,6 +231,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  editorInputStore.checkpointHistory()
   view?.destroy()
   view = null
 })

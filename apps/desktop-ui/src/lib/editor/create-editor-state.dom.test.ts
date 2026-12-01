@@ -1,3 +1,4 @@
+import { Transaction } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -136,6 +137,65 @@ describe('open actions shortcut', () => {
     press(view, { key: 'Enter', code: 'Enter', ctrlKey: true, keyCode: 13 })
 
     expect(onOpenActions).toHaveBeenCalledTimes(1)
+    view.destroy()
+  })
+})
+
+describe('whole-document replacement detection', () => {
+  it('calls onDocReplace when user pastes or deletes the whole document', () => {
+    const onDocChange = vi.fn()
+    const onDocReplace = vi.fn()
+    const view = new EditorView({
+      parent: document.body,
+      state: createEditorState({
+        doc: 'original text',
+        onDocChange,
+        onDocReplace,
+      }),
+    })
+
+    // Replace entire document via paste
+    view.dispatch({
+      changes: { from: 0, to: 13, insert: 'pasted text' },
+      annotations: Transaction.userEvent.of('input.paste'),
+    })
+    expect(onDocReplace).toHaveBeenCalledWith('pasted text')
+    expect(onDocChange).not.toHaveBeenCalled()
+
+    // Clear entire document via delete
+    view.dispatch({
+      changes: { from: 0, to: 11, insert: '' },
+      annotations: Transaction.userEvent.of('delete.backward'),
+    })
+    expect(onDocReplace).toHaveBeenLastCalledWith('')
+    expect(onDocReplace).toHaveBeenCalledTimes(2)
+    view.destroy()
+  })
+
+  it('calls onDocChange for partial edits, single-char deletions, and formatting', () => {
+    const onDocChange = vi.fn()
+    const onDocReplace = vi.fn()
+    const view = new EditorView({
+      parent: document.body,
+      state: createEditorState({
+        doc: 'hello world',
+        onDocChange,
+        onDocReplace,
+      }),
+    })
+
+    // Partial append
+    view.dispatch({
+      changes: { from: 11, to: 11, insert: '!' },
+      annotations: Transaction.userEvent.of('input.type'),
+    })
+    // Formatting entire doc (e.g. unwrap bold or HTML->Markdown step 2)
+    view.dispatch({
+      changes: { from: 0, to: 12, insert: '**hello world!**' },
+      annotations: Transaction.userEvent.of('input.format'),
+    })
+    expect(onDocReplace).not.toHaveBeenCalled()
+    expect(onDocChange).toHaveBeenCalledTimes(2)
     view.destroy()
   })
 })

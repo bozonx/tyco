@@ -155,6 +155,12 @@ export function createInputHistorySession(deps: {
     current.ended = true
     checkpoint()
   }
+  /** Drops the current draft without writing it (e.g. superseded by a source). */
+  const abandon = () => {
+    stopTimer()
+    records.delete(current)
+    current = createRecord()
+  }
   const dispose = () => {
     if (disposed) return
     disposed = true
@@ -166,5 +172,5 @@ export function createInputHistorySession(deps: {
     clearTimeout(retryTimer)
     retryTimer = undefined
   }
-  return { update, flush, checkpoint, complete, end, dispose, stop }
+  return { update, flush, checkpoint, complete, end, abandon, dispose, stop }
 }

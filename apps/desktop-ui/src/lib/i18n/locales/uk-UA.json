@@ -595,6 +595,7 @@
     "kindBeforeTranslate": "До перекладу",
     "kindCorrection": "Виправлення",
     "kindDraft": "Незавершене введення",
+    "kindEditor": "Редактор",
     "kindOutput": "Надіслано",
     "kindQuickAiRequestOutput": "Відповідь швидкого запиту",
     "kindSource": "Вихідний текст",

@@ -595,6 +595,7 @@
     "kindBeforeTranslate": "Prije prijevoda",
     "kindCorrection": "Ispravak",
     "kindDraft": "Nedovršeni unos",
+    "kindEditor": "Uređivač",
     "kindOutput": "Poslano",
     "kindQuickAiRequestOutput": "Odgovor brzog upita",
     "kindSource": "Izvorni tekst",

@@ -595,6 +595,7 @@
     "kindBeforeTranslate": "До перевода",
     "kindCorrection": "Коррекция",
     "kindDraft": "Незавершённый ввод",
+    "kindEditor": "Редактор",
     "kindOutput": "Отправлено",
     "kindQuickAiRequestOutput": "Ответ быстрого запроса",
     "kindSource": "Исходный текст",

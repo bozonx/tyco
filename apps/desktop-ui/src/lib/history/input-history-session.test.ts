@@ -185,3 +185,24 @@ it('returns the submitted source identity when an older input also needs recover
   await expect(session.flush()).resolves.toBe('new-source-id')
   session.dispose()
 })
+
+it('abandons the current draft without writing it and starts fresh next time', async () => {
+  const { save, session } = setup()
+  session.update('Superseded by AI source')
+  session.abandon()
+  await vi.advanceTimersByTimeAsync(5000)
+  await session.flush()
+  expect(save).not.toHaveBeenCalled()
+
+  session.update('Fresh draft')
+  await session.flush()
+  expect(save).toHaveBeenCalledOnce()
+  expect(save).toHaveBeenCalledWith(
+    expect.objectContaining({
+      id: undefined,
+      text: 'Fresh draft',
+      kind: 'draft',
+    })
+  )
+  session.dispose()
+})

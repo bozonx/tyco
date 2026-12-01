@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
-import { createEditorInputModel } from './editor-input-model'
+import {
+  createEditorInputModel,
+  type EditorInputHistorySession,
+} from './editor-input-model'
 
 function createStore() {
   return { store: createEditorInputModel() }
@@ -237,5 +240,81 @@ describe('conditional editor edits', () => {
     const { store } = createStore()
     expect(store.applyResult('external result', 'external source')).toBe(true)
     expect(store.value.value).toBe('external result')
+  })
+})
+
+describe('editor history session integration', () => {
+  function createWithHistory() {
+    const history: EditorInputHistorySession = {
+      update: vi.fn(),
+      checkpoint: vi.fn(),
+      end: vi.fn(),
+      abandon: vi.fn(),
+    }
+    return { history, store: createEditorInputModel(history) }
+  }
+
+  it('tracks user edits and seals them before external replacement without tracking the loaded text', () => {
+    const { history, store } = createWithHistory()
+
+    store.setValue('typed draft')
+    expect(history.update).toHaveBeenCalledWith('typed draft')
+
+    store.replaceValue('from history')
+    expect(history.end).toHaveBeenCalledOnce()
+    expect(history.update).toHaveBeenCalledTimes(1)
+
+    // Loading another entry without editing does not track the previous loaded one
+    store.replaceValue('another from history')
+    expect(history.end).toHaveBeenCalledTimes(2)
+    expect(history.update).toHaveBeenCalledTimes(1)
+  })
+
+  it('seals previous draft and tracks new text on whole-document user replacement', () => {
+    const { history, store } = createWithHistory()
+
+    store.setValue('first draft')
+    store.replaceUserValue('pasted replacement')
+
+    expect(history.end).toHaveBeenCalledOnce()
+    expect(history.update).toHaveBeenNthCalledWith(1, 'first draft')
+    expect(history.update).toHaveBeenNthCalledWith(2, 'pasted replacement')
+
+    store.replaceUserValue('')
+    expect(history.end).toHaveBeenCalledTimes(2)
+    expect(history.update).toHaveBeenCalledTimes(2)
+  })
+
+  it('seals non-empty text on clear and forwards checkpoints', () => {
+    const { history, store } = createWithHistory()
+
+    store.setValue('before clear')
+    store.checkpointHistory()
+    expect(history.checkpoint).toHaveBeenCalledOnce()
+
+    store.clear()
+    expect(history.end).toHaveBeenCalledOnce()
+
+    // Clearing an already empty editor does not seal again
+    store.clear()
+    expect(history.end).toHaveBeenCalledOnce()
+  })
+
+  it('ends on full-document output and abandons on full-document AI source', () => {
+    const { history, store } = createWithHistory()
+
+    store.setValue('hello world')
+
+    // Partial selection output/source keeps the full-document draft open
+    store.handleOutput('hello')
+    store.handleSource('hello')
+    expect(history.end).not.toHaveBeenCalled()
+    expect(history.abandon).not.toHaveBeenCalled()
+
+    store.handleOutput('  hello world  ')
+    expect(history.end).toHaveBeenCalledOnce()
+
+    store.handleSource('hello world')
+    expect(history.abandon).toHaveBeenCalledOnce()
   })
 })

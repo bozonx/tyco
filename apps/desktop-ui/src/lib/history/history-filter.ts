@@ -36,6 +36,7 @@ type FilteredItem = Pick<
 
 /** Text the user typed, dictated or had the computer sound transcribed */
 const INPUT_ORIGINS: ReadonlySet<EditorHistoryOrigin> = new Set([
+  'editor',
   'quickInput',
   'voice',
   'listen',

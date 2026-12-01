@@ -595,6 +595,7 @@
     "kindBeforeTranslate": "번역 전",
     "kindCorrection": "교정",
     "kindDraft": "완료되지 않은 입력",
+    "kindEditor": "편집기",
     "kindOutput": "전송됨",
     "kindQuickAiRequestOutput": "빠른 요청 답변",
     "kindSource": "원본 텍스트",

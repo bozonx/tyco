@@ -71,6 +71,7 @@ describe('history filter', () => {
   it('groups typed, dictated and transcribed text as input', () => {
     const withListen = [
       ...items,
+      item('editorDraft', { origin: 'editor', kind: 'draft' }),
       item('heard', { origin: 'listen', kind: 'transcript' }),
     ]
     expect(ids(filterEditorHistory(withListen, 'input'))).toEqual([
@@ -78,6 +79,7 @@ describe('history filter', () => {
       'sent',
       'dictated',
       'applied',
+      'editorDraft',
       'heard',
     ])
   })
@@ -131,6 +133,7 @@ describe('history filter', () => {
 
   it('opens on the filter of an origin', () => {
     expect(historyFilterOfOrigin('quietRun')).toBe('commands')
+    expect(historyFilterOfOrigin('editor')).toBe('input')
     expect(historyFilterOfOrigin('voice')).toBe('input')
     expect(historyFilterOfOrigin('plugin')).toBe('plugins')
     expect(historyFilterOfOrigin('quickAiRequest')).toBe('all')

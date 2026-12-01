@@ -595,6 +595,7 @@
     "kindBeforeTranslate": "翻訳前",
     "kindCorrection": "校正",
     "kindDraft": "未完了の入力",
+    "kindEditor": "エディター",
     "kindOutput": "送信済み",
     "kindQuickAiRequestOutput": "クイックリクエストの回答",
     "kindSource": "元のテキスト",

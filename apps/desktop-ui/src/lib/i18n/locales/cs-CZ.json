@@ -595,6 +595,7 @@
     "kindBeforeTranslate": "Před překladem",
     "kindCorrection": "Oprava",
     "kindDraft": "Nedokončený vstup",
+    "kindEditor": "Editor",
     "kindOutput": "Odesláno",
     "kindQuickAiRequestOutput": "Odpověď rychlého dotazu",
     "kindSource": "Původní text",

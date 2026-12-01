@@ -595,6 +595,7 @@
     "kindBeforeTranslate": "Înainte de traducere",
     "kindCorrection": "Corectare",
     "kindDraft": "Introducere neterminată",
+    "kindEditor": "Editor",
     "kindOutput": "Trimis",
     "kindQuickAiRequestOutput": "Răspunsul unei cereri rapide",
     "kindSource": "Text original",

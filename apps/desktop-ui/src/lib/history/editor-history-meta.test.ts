@@ -14,6 +14,10 @@ describe('getEditorHistoryMeta', () => {
     expect(getEditorHistoryMeta({ kind: 'draft' }).labelKey).toBe(
       'history.kindDraft'
     )
+    expect(getEditorHistoryMeta({ kind: 'draft', origin: 'editor' })).toEqual({
+      icon: 'mdi:pencil-outline',
+      labelKey: 'history.kindEditor',
+    })
   })
 
   it('names the operation that produced a result', () => {
@@ -130,12 +134,15 @@ describe('getEditorHistoryNote', () => {
     ).toBeUndefined()
   })
 
-  it('marks drafts as interrupted in red', () => {
+  it('marks drafts as interrupted in red except editor drafts', () => {
     expect(getEditorHistoryNote({ kind: 'draft' })).toEqual({
       labelKey: 'history.interrupted',
       tone: 'error',
       icon: 'mdi:alert-circle-outline',
     })
+    expect(
+      getEditorHistoryNote({ kind: 'draft', origin: 'editor' })
+    ).toBeUndefined()
   })
 
   it('tells why an AI request produced nothing', () => {

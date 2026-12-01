@@ -595,6 +595,7 @@
     "kindBeforeTranslate": "翻譯前",
     "kindCorrection": "校對",
     "kindDraft": "未完成的輸入",
+    "kindEditor": "編輯器",
     "kindOutput": "已發送",
     "kindQuickAiRequestOutput": "快速請求的回答",
     "kindSource": "原始文字",

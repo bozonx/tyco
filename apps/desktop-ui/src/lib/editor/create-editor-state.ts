@@ -2,8 +2,9 @@ import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { languages } from '@codemirror/language-data'
 import { syntaxHighlighting } from '@codemirror/language'
-import type { Extension } from '@codemirror/state'
+import type { Extension, Transaction } from '@codemirror/state'
 import { Annotation, Compartment, EditorState } from '@codemirror/state'
+import type { ViewUpdate } from '@codemirror/view'
 import {
   EditorView,
   dropCursor,
@@ -40,8 +41,46 @@ export const placeholderCompartment = new Compartment()
 interface EditorCallbacks {
   /** User changed text */
   onDocChange?: (value: string) => void
+  /** User replaced or cleared the whole document in one action */
+  onDocReplace?: (value: string) => void
   /** User changed selection or cursor position */
   onSelectionChange?: (text: string, start: number, end: number) => void
+}
+
+const isUserContentReplacementEvent = (tr: Transaction): boolean =>
+  (tr.isUserEvent('input') &&
+    !tr.isUserEvent('input.format') &&
+    !tr.isUserEvent('input.task')) ||
+  tr.isUserEvent('delete')
+
+/**
+ * Whether a user edit replaced or cleared all non-whitespace content of the
+ * previous document in a single step (e.g. Ctrl+A + Paste/Cut/Backspace).
+ * Single-character deletions are excluded so backspacing a word char-by-char
+ * does not save the last remaining character as a separate draft.
+ */
+export const isWholeDocumentReplacement = (update: ViewUpdate): boolean => {
+  if (!update.docChanged) return false
+  if (
+    update.transactions.some(
+      (tr) => tr.isUserEvent('undo') || tr.isUserEvent('redo')
+    )
+  )
+    return false
+  if (!update.transactions.some(isUserContentReplacementEvent)) return false
+
+  const oldDoc = update.startState.doc.toString()
+  const trimmed = oldDoc.trim()
+  if (trimmed.length < 2) return false
+  if (update.state.doc.toString().trim() === trimmed) return false
+
+  const firstNonWs = oldDoc.search(/\S/)
+  const lastNonWs = firstNonWs + trimmed.length
+  let coversAll = false
+  update.changes.iterChangedRanges((fromA, toA) => {
+    if (fromA <= firstNonWs && toA >= lastNonWs) coversAll = true
+  })
+  return coversAll
 }
 
 export interface CreateEditorStateOptions
@@ -123,7 +162,12 @@ export const createEditorExtensions = (
     if (update.transactions.some((tr) => tr.annotation(fromStore))) return
 
     if (update.docChanged) {
-      options.onDocChange?.(update.state.doc.toString())
+      const next = update.state.doc.toString()
+      if (isWholeDocumentReplacement(update) && options.onDocReplace) {
+        options.onDocReplace(next)
+      } else {
+        options.onDocChange?.(next)
+      }
     }
 
     if (update.docChanged || update.selectionSet) {

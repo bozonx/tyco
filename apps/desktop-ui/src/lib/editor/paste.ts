@@ -48,7 +48,7 @@ export const insertFormattedText = (
   view.dispatch({
     changes: { from, to, insert: markdown },
     selection: { anchor: from + markdown.length },
-    annotations: Transaction.userEvent.of(EDIT_USER_EVENT.paste),
+    annotations: Transaction.userEvent.of('input.format'),
     scrollIntoView: true,
   })
 }
