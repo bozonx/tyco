@@ -154,10 +154,13 @@ impl From<&Chat> for IndexedChat {
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct ChatIndex {
+    version: u32,
     files: Vec<IndexedFile>,
     /// The chat of each file of `files`, in the same order.
     chats: Vec<IndexedChat>,
 }
+
+const CHAT_INDEX_VERSION: u32 = 1;
 
 /// The chat files of a folder as they are now.
 fn chat_files(chats_dir: &Path) -> Result<Vec<(IndexedFile, PathBuf)>, AppError> {
@@ -191,7 +194,7 @@ fn chat_files(chats_dir: &Path) -> Result<Vec<(IndexedFile, PathBuf)>, AppError>
 fn read_index(path: &Path) -> Option<ChatIndex> {
     let raw = fs::read(path).ok()?;
     let index: ChatIndex = serde_json::from_slice(&raw).ok()?;
-    (index.files.len() == index.chats.len()).then_some(index)
+    (index.version == CHAT_INDEX_VERSION && index.files.len() == index.chats.len()).then_some(index)
 }
 
 pub fn list_chats(dirs: &ChatDirs) -> Result<Vec<ChatSummary>, AppError> {
@@ -249,7 +252,10 @@ fn load_chat_index(dirs: &ChatDirs) -> Result<Vec<IndexedChat>, AppError> {
     }
     let known: HashMap<&IndexedFile, &IndexedChat> =
         stored.files.iter().zip(&stored.chats).collect();
-    let mut index = ChatIndex::default();
+    let mut index = ChatIndex {
+        version: CHAT_INDEX_VERSION,
+        ..ChatIndex::default()
+    };
     for (file, path) in files {
         if let Some(summary) = known.get(&file) {
             index.chats.push((*summary).clone());

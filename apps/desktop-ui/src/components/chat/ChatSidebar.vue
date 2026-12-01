@@ -14,7 +14,7 @@
       <IconButton
         size="sm"
         variant="ghost"
-        :active="activeSection === 'chats' && isSearchOpen"
+        :active="effectiveSection === 'chats' && isSearchOpen"
         @click="toggleSearch"
         :label="t('chat.searchChats')"
         icon="mdi:magnify"
@@ -28,20 +28,33 @@
       />
     </div>
 
-    <SegmentedControl
-      v-if="profile"
-      v-model="activeSection"
-      :label="profile.name"
-      :options="sectionOptions"
-      size="sm"
-    />
-    <ChatProfileInfo
-      v-if="profile && activeSection === 'info'"
+    <div v-if="profile" class="sidebar-sections">
+      <div class="sidebar-sections-tabs">
+        <SegmentedControl
+          v-model="activeSection"
+          :label="profile.name"
+          :options="sectionOptions"
+          size="sm"
+        />
+      </div>
+      <IconButton
+        size="xs"
+        variant="ghost"
+        icon="mdi:cog-outline"
+        :label="t('nav.settings')"
+        @click="openProfileSettings"
+      />
+    </div>
+    <ChatProfileProjects
+      v-if="profile && activeSection === 'projects'"
       :profile="profile"
       :is-generating="chatStore.isGenerating"
-      :chat-id="chatStore.currentChatParams.id"
-      @link-project="chatStore.linkCurrentProject"
+      :project-id="chatStore.currentChatParams.projectId"
       @start-project-chat="startProjectChat"
+    />
+    <ChatProfileMemory
+      v-else-if="profile && activeSection === 'memory'"
+      :profile="profile"
     />
     <template v-else>
       <InlineNotice
@@ -114,7 +127,7 @@
                   :class="{
                     'is-active': chatStore.currentChatParams?.id === item.id,
                   }"
-                  :title="item.title"
+                  :title="chatRowTitle(item)"
                   @pointerdown="preventMouseFocus"
                   @click="openChat(item.id)"
                 >
@@ -123,9 +136,17 @@
                     size="sm"
                     class="shrink-0"
                   />
-                  <span class="truncate">{{
-                    item.title || t('common.empty')
-                  }}</span>
+                  <span class="chat-list-label">
+                    <span class="truncate">{{
+                      item.title || t('common.empty')
+                    }}</span>
+                    <span
+                      v-if="item.projectId"
+                      class="chat-list-project truncate"
+                    >
+                      {{ projectLabel(item.projectId) }}
+                    </span>
+                  </span>
                 </button>
                 <DropdownMenu
                   size="xs"
@@ -264,6 +285,7 @@
 </template>
 
 <script setup lang="ts">
+import { storeToRefs } from 'pinia'
 import {
   type DeepReadonly,
   computed,
@@ -278,6 +300,8 @@ import { useCopyValue } from '../../composables/use-copy-value'
 import { useI18n } from '../../composables/use-i18n'
 import { useNow } from '../../composables/use-now'
 import useToast from '../../composables/use-toast'
+import { joinRef, workspaceOfRef } from '../../lib/ai-profiles/profile-ref'
+import { effectiveProjectPermission } from '../../lib/ai-profiles/project-access'
 import { formatChatToMarkdown } from '../../lib/chat/chat-export'
 import {
   filterChatHistory,
@@ -285,9 +309,13 @@ import {
 } from '../../lib/chat/chat-history-list'
 import { isChatHistoryOnDisk } from '../../lib/chat/chat-history-settings'
 import { clientLogger } from '../../lib/logger'
+import { profileTab } from '../../lib/settings/settings-navigation'
 import { preventMouseFocus } from '../../lib/ui/focus'
+import { appNavigation } from '../../navigation'
 import { useAiProfilesStore } from '../../stores/ai-profiles'
+import { useChatLayoutStore } from '../../stores/chat-layout'
 import { useDesktopStore } from '../../stores/desktop'
+import { useMenuModalsStore } from '../../stores/menu-modals'
 import AppIcon from '../common/AppIcon.vue'
 import Button from '../common/Button.vue'
 import ConfirmModal from '../common/ConfirmModal.vue'
@@ -297,14 +325,15 @@ import InlineNotice from '../common/InlineNotice.vue'
 import SearchInput from '../common/SearchInput.vue'
 import SegmentedControl from '../common/SegmentedControl.vue'
 import StateMessage from '../common/StateMessage.vue'
-import ChatProfileInfo from './ChatProfileInfo.vue'
+import ChatProfileMemory from './ChatProfileMemory.vue'
+import ChatProfileProjects from './ChatProfileProjects.vue'
 import type { AiProfile, Chat, ChatSummary } from '@tyco/shared'
 
 /** The storage refuses longer titles, see `rename_chat` */
 const MAX_CHAT_TITLE_LENGTH = 120
 const CHAT_SEARCH_DEBOUNCE_MS = 200
 
-defineProps<{ profile?: DeepReadonly<AiProfile> }>()
+const props = defineProps<{ profile?: DeepReadonly<AiProfile> }>()
 
 const emit = defineEmits<{ (e: 'collapse'): void; (e: 'navigate'): void }>()
 const { t } = useI18n()
@@ -315,26 +344,38 @@ const { chat: chatStore } = useChatScope()
 const history = chatStore.history
 const desktopStore = useDesktopStore()
 const aiProfilesStore = useAiProfilesStore()
+const menuModalsStore = useMenuModalsStore()
+const { sidebarSection: activeSection } = storeToRefs(useChatLayoutStore())
 
 void history.loadChatHistory().catch((error) => {
   clientLogger.warn(`Could not load the chats: ${String(error)}`, 'chat')
   toastKey('history.operationFailed', 'error')
 })
 
-const activeSection = ref<'chats' | 'info'>('chats')
+const effectiveSection = computed(() =>
+  props.profile ? activeSection.value : 'chats'
+)
 const sectionOptions = computed(() => [
   { id: 'chats' as const, name: t('chat.sidebarChats') },
-  { id: 'info' as const, name: t('chat.sidebarInfo') },
+  { id: 'projects' as const, name: t('settings.projectsTitle') },
+  { id: 'memory' as const, name: t('chat.sidebarMemory') },
 ])
+
+function openProfileSettings() {
+  if (!props.profile) return
+  menuModalsStore.closeAll()
+  void appNavigation.goToConfig(profileTab(props.profile.id))
+}
 
 const isSearchOpen = ref(false)
 const searchInputRef = ref<{ focus(): void } | null>(null)
 const query = ref('')
 
 async function toggleSearch() {
-  const wasOnInfo = activeSection.value === 'info'
-  activeSection.value = 'chats'
-  isSearchOpen.value = wasOnInfo || !isSearchOpen.value
+  const wasOnOtherSection =
+    Boolean(props.profile) && activeSection.value !== 'chats'
+  if (props.profile) activeSection.value = 'chats'
+  isSearchOpen.value = wasOnOtherSection || !isSearchOpen.value
   if (isSearchOpen.value) {
     await nextTick()
     searchInputRef.value?.focus?.()
@@ -442,6 +483,21 @@ watch(
   }
 )
 
+function projectLabel(projectId: string) {
+  const ref = joinRef(workspaceOfRef(props.profile?.id ?? ''), projectId)
+  const project = aiProfilesStore.getProject(ref)
+  const name = project?.name ?? projectId
+  return project &&
+    effectiveProjectPermission(props.profile?.projectPermissions, ref)
+    ? name
+    : t('chat.projectUnavailable', { name })
+}
+
+function chatRowTitle(item: ChatSummary) {
+  const title = item.title || t('common.empty')
+  return item.projectId ? `${title} · ${projectLabel(item.projectId)}` : title
+}
+
 function getRowMenuItems(item: ChatSummary): DropdownMenuItem[] {
   return [
     {
@@ -494,7 +550,7 @@ async function copyChatMarkdown(id: string) {
 }
 
 async function startChat() {
-  activeSection.value = 'chats'
+  if (props.profile) activeSection.value = 'chats'
   await chatStore.startNewChat()
   emit('navigate')
 }
@@ -579,6 +635,18 @@ onUnmounted(() => {
 .sidebar-header {
   display: flex;
   gap: var(--space-xs);
+}
+.sidebar-sections {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+.sidebar-sections-tabs {
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 .sidebar-footer {
   display: flex;
@@ -705,6 +773,14 @@ onUnmounted(() => {
   color: var(--color-base-content);
   background: var(--app-active);
   font-weight: 500;
+}
+.chat-list-label {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.chat-list-project {
+  font-size: var(--text-caption);
 }
 .row-menu {
   position: absolute;

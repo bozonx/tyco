@@ -253,11 +253,15 @@ export class FakeDesktopBackend {
     })
 
     this.handle('list_chats', () =>
-      this.chats.map(({ id, title, lastMessageAt }) => ({
-        id,
-        title,
-        lastMessageAt,
-      }))
+      this.chats.map(
+        ({ id, title, lastMessageAt, projectId, isQuickRequest }) => ({
+          id,
+          title,
+          lastMessageAt,
+          ...(projectId ? { projectId } : {}),
+          ...(isQuickRequest !== undefined ? { isQuickRequest } : {}),
+        })
+      )
     )
     this.handle('get_chat', ({ id }) =>
       structuredClone(this.chats.find((chat) => chat.id === id) ?? null)

@@ -684,23 +684,6 @@ export function createChatStoreRuntime(deps: ChatStoreRuntimeDependencies) {
       if (!disposed && model.currentChatParams.value.projectId === id)
         recordProjectActivity(id)
     },
-    async linkCurrentProject(projectRef: string, chatId: string | undefined) {
-      if (
-        disposed ||
-        !profileId ||
-        model.isGenerating.value ||
-        model.currentChatParams.value.id !== chatId
-      )
-        return
-      const { workspaceId, id } = splitRef(projectRef)
-      if (workspaceOfRef(profileId) !== workspaceId || !connectedProject(id))
-        return
-      model.currentChatParams.value = {
-        ...model.currentChatParams.value,
-        projectId: id,
-      }
-      await model.persistCurrentChat()
-    },
     /** The chat reopened in a profile is its last one, or a new one */
     async openLastOrNewChat() {
       if (disposed) return

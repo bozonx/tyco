@@ -178,6 +178,9 @@ pub struct ChatSummary {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub is_quick_request: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub project_id: Option<String>,
 }
 
 /// How many questions of a quick request its summary keeps.
@@ -212,6 +215,7 @@ impl From<&Chat> for ChatSummary {
             title: chat.title.clone(),
             last_message_at_ms: chat.last_message_at_ms,
             is_quick_request: chat.is_quick_request,
+            project_id: chat.project_id.clone(),
         }
     }
 }

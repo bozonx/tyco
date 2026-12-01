@@ -7,6 +7,7 @@ import {
   type TestDesktop,
 } from '../../test/install-fake-desktop'
 import { createChatRemoval } from '../../lib/chat/chat-removal'
+import { useAiProfilesStore } from '../../stores/ai-profiles'
 import ChatSidebar from './ChatSidebar.vue'
 
 const mocks = vi.hoisted(() => ({
@@ -14,8 +15,13 @@ const mocks = vi.hoisted(() => ({
     id: string
     title: string
     lastMessageAt: number
+    projectId?: string
   }>,
-  currentChatParams: { id: null as string | null, title: '' },
+  currentChatParams: {
+    id: null as string | null,
+    title: '',
+    projectId: undefined as string | undefined,
+  },
   isGenerating: false,
   messages: [] as any[],
   startNewChat: vi.fn(),
@@ -55,6 +61,10 @@ vi.mock('../../composables/use-toast', () => ({
 vi.mock('../../composables/use-chat-scope', () => ({
   useChatScope: () => ({ chat: mocks.chat }),
 }))
+
+const { goToConfig } = vi.hoisted(() => ({ goToConfig: vi.fn() }))
+
+vi.mock('../../navigation', () => ({ appNavigation: { goToConfig } }))
 
 /** The chat store as the sidebar reads it, with a real undo of removals */
 function createChatMock() {
@@ -110,35 +120,132 @@ describe('ChatSidebar.vue', () => {
     mocks.chatHistory.length = 0
     mocks.currentChatParams.id = null
     mocks.currentChatParams.title = ''
+    mocks.currentChatParams.projectId = undefined
     mocks.chat = createChatMock()
   })
 
-  it('switches between the chat list and profile information', async () => {
+  it('shows the chat project in the list and switches between projects, memory and chats tabs', async () => {
+    desktop.backend.handle('list_ai_projects', () => [
+      {
+        id: 'space:notes',
+        name: 'Notes',
+        isExternal: false,
+        createdAt: 1,
+        updatedAt: 1,
+      },
+    ])
+    await useAiProfilesStore().loadAll()
+    mocks.chatHistory.push({
+      id: 'c1',
+      title: 'Project chat',
+      lastMessageAt: Date.now(),
+      projectId: 'notes',
+    })
+    mocks.currentChatParams.id = 'c1'
+    mocks.currentChatParams.projectId = 'notes'
     const profile = {
-      id: 'writer',
+      id: 'space:writer',
+      name: 'Writer',
+      memoryMode: 'auto' as const,
+      projectPermissions: {
+        'space:notes': {
+          read: 'allow' as const,
+          write: 'deny' as const,
+          delete: 'deny' as const,
+        },
+      },
+      createdAt: 1,
+      updatedAt: 1,
+    }
+    const wrapper = mount(ChatSidebar, {
+      props: { profile },
+      global: { plugins: [desktop.pinia] },
+    })
+
+    expect(wrapper.get('.chat-list-project').text()).toBe('Notes')
+    await wrapper.get('input[value="projects"]').setValue(true)
+    expect(wrapper.find('.regular-chats-scroll').exists()).toBe(false)
+    expect(
+      wrapper.getComponent({ name: 'ChatProfileProjects' }).props('profile')
+    ).toEqual(profile)
+    expect(wrapper.findComponent({ name: 'ChatProfileMemory' }).exists()).toBe(
+      false
+    )
+    expect(
+      wrapper.get('.is-current-project[aria-current="true"]').text()
+    ).toContain('Notes')
+
+    await wrapper.get('input[value="memory"]').setValue(true)
+    expect(
+      wrapper.findComponent({ name: 'ChatProfileProjects' }).exists()
+    ).toBe(false)
+    expect(
+      wrapper.getComponent({ name: 'ChatProfileMemory' }).props('profile')
+    ).toEqual(profile)
+
+    await wrapper
+      .get('.sidebar-sections button[aria-label="nav.settings"]')
+      .trigger('click')
+    expect(goToConfig).toHaveBeenCalledWith('ai-profile:space:writer')
+
+    await wrapper.get('input[value="chats"]').setValue(true)
+    expect(wrapper.find('.regular-chats-scroll').exists()).toBe(true)
+    expect(
+      wrapper.findComponent({ name: 'ChatProfileProjects' }).exists()
+    ).toBe(false)
+    expect(wrapper.findComponent({ name: 'ChatProfileMemory' }).exists()).toBe(
+      false
+    )
+    wrapper.unmount()
+  })
+
+  it('keeps the selected sidebar tab across profile switches and leaves Ask AI without tabs', async () => {
+    const firstProfile = {
+      id: 'space:writer',
       name: 'Writer',
       memoryMode: 'auto' as const,
       projectPermissions: {},
       createdAt: 1,
       updatedAt: 1,
     }
-    const wrapper = mount(ChatSidebar, {
-      props: { profile },
-      global: { plugins: [desktop.pinia], stubs: { ChatProfileInfo: true } },
+    const secondProfile = {
+      id: 'space:editor',
+      name: 'Editor',
+      memoryMode: 'auto' as const,
+      projectPermissions: {},
+      createdAt: 1,
+      updatedAt: 1,
+    }
+
+    const first = mount(ChatSidebar, {
+      props: { profile: firstProfile },
+      global: { plugins: [desktop.pinia] },
     })
+    await first.get('input[value="memory"]').setValue(true)
+    expect(first.findComponent({ name: 'ChatProfileMemory' }).exists()).toBe(
+      true
+    )
+    first.unmount()
 
-    expect(wrapper.find('.regular-chats-scroll').exists()).toBe(true)
-    await wrapper.get('input[value="info"]').setValue(true)
-    expect(wrapper.find('.regular-chats-scroll').exists()).toBe(false)
-    expect(
-      wrapper.getComponent({ name: 'ChatProfileInfo' }).props('profile')
-    ).toEqual(profile)
-
-    await wrapper.get('input[value="chats"]').setValue(true)
-    expect(wrapper.find('.regular-chats-scroll').exists()).toBe(true)
-    expect(wrapper.findComponent({ name: 'ChatProfileInfo' }).exists()).toBe(
+    const askAi = mount(ChatSidebar, { global: { plugins: [desktop.pinia] } })
+    expect(askAi.find('.sidebar-sections').exists()).toBe(false)
+    expect(askAi.find('.regular-chats-scroll').exists()).toBe(true)
+    expect(askAi.findComponent({ name: 'ChatProfileMemory' }).exists()).toBe(
       false
     )
+    await askAi.get('button[title="chat.searchChats"]').trigger('click')
+    expect(askAi.find('.sidebar-search').exists()).toBe(true)
+    askAi.unmount()
+
+    const second = mount(ChatSidebar, {
+      props: { profile: secondProfile },
+      global: { plugins: [desktop.pinia] },
+    })
+    expect(second.findComponent({ name: 'ChatProfileMemory' }).exists()).toBe(
+      true
+    )
+    expect(second.find('.regular-chats-scroll').exists()).toBe(false)
+    second.unmount()
   })
 
   it('does not display warning banner or disabled hint when history is enabled', () => {

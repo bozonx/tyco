@@ -1,6 +1,6 @@
 // Generated from src-tauri by scripts/generate-desktop-commands.mjs.
 // Do not edit: run pnpm generate:desktop.
-// Source hash: d32df5c17ff52614f77b051104a0dd63fa89850cebda5a04d7da500ebaf12b0d
+// Source hash: 394c13ef9f96f44e65915c8b45f627337643e85896eb3a90218a4804c6ca3961
 import type { PluginManifest } from '@tyco/plugin-sdk'
 import type { ChatMessagePart } from '../desktop/chat'
 import type { UserConfig } from '../user-config'
@@ -455,6 +455,7 @@ export type ChatSummary = {
   /** Unix time in milliseconds. */
   lastMessageAt: number
   isQuickRequest?: boolean
+  projectId?: string
 }
 
 /** The tool permissions a chat keeps for itself. */

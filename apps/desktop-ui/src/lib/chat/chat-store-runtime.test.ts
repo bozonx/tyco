@@ -176,19 +176,6 @@ describe('chat-store-runtime', () => {
       )
       await runtime.startNewChat()
       expect(runtime.currentChatParams.value.projectId).toBeUndefined()
-      profile.projectPermissions['space:notes'] = {
-        read: 'allow',
-        write: 'allow',
-        delete: 'ask',
-      }
-      await runtime.sendMessage('Ordinary chat')
-      const chatId = runtime.currentChatParams.value.id
-      await runtime.linkCurrentProject('space:notes', 'previous-chat')
-      expect(runtime.currentChatParams.value.projectId).toBeUndefined()
-      await runtime.linkCurrentProject('space:notes', chatId)
-      expect(deps.history.saveChat).toHaveBeenLastCalledWith(
-        expect.objectContaining({ id: chatId, projectId: 'notes' })
-      )
     } finally {
       runtime.dispose()
     }

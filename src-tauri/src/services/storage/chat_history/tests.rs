@@ -1020,6 +1020,35 @@ fn the_policy_reads_whether_quick_requests_are_saved() {
 }
 
 #[test]
+fn an_old_index_is_rebuilt_with_the_project_link() {
+    let dir = TestDir::new("project-chat-index");
+    let dirs = dirs(&dir);
+    let mut chat = dated("c", 10);
+    chat.project_id = Some("notes".into());
+    write_json(&dirs.chats.join("c.json"), &chat).unwrap();
+
+    let files: Vec<_> = chat_files(&dirs.chats)
+        .unwrap()
+        .into_iter()
+        .map(|(file, _)| file)
+        .collect();
+    fs::create_dir_all(dirs.index.parent().unwrap()).unwrap();
+    write_json(
+        &dirs.index,
+        &json!({
+            "files": files,
+            "chats": [{"id": "c", "title": "chat", "lastMessageAt": 10}],
+        }),
+    )
+    .unwrap();
+
+    for _ in 0..2 {
+        let listed = list_chats(&dirs).unwrap();
+        assert_eq!(listed[0].project_id.as_deref(), Some("notes"));
+    }
+}
+
+#[test]
 fn the_list_carries_no_recent_prompts_while_the_index_keeps_them() {
     let dir = TestDir::new("quick-prompts-index");
     let dirs = dirs(&dir);

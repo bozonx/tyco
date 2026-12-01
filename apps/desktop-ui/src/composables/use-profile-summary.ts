@@ -8,12 +8,6 @@ import { usePluginChatToolsStore } from '../stores/plugin-chat-tools'
 import { useI18n } from './use-i18n'
 import type { AiProfile, ProfileMemoryMode } from '@tyco/shared'
 
-export const MEMORY_MODE_ICONS: Record<ProfileMemoryMode, string> = {
-  auto: 'mdi:brain',
-  'read-only': 'mdi:eye-outline',
-  off: 'mdi:database-off-outline',
-}
-
 const MEMORY_MODE_KEYS: Record<ProfileMemoryMode, string> = {
   auto: 'settings.profileMemoryModeAuto',
   'read-only': 'settings.profileMemoryModeReadOnly',
@@ -75,10 +69,5 @@ export function useProfileSummary() {
       .join('\n')
   }
 
-  return {
-    workspaceName,
-    capabilitiesText,
-    tooltip,
-    memoryModeKey: MEMORY_MODE_KEYS,
-  }
+  return { workspaceName, capabilitiesText, tooltip }
 }

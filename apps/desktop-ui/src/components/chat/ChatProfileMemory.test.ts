@@ -6,7 +6,7 @@ import {
   installFakeDesktop,
   type TestDesktop,
 } from '../../test/install-fake-desktop'
-import ChatProfileInfo from './ChatProfileInfo.vue'
+import ChatProfileMemory from './ChatProfileMemory.vue'
 
 vi.mock('../../composables/use-i18n', () => ({
   useI18n: () => ({ locale: { value: 'en-US' }, t: (key: string) => key }),
@@ -38,7 +38,7 @@ const profile = (patch: Partial<AiProfile> = {}): AiProfile => ({
   ...patch,
 })
 
-describe('ChatProfileInfo', () => {
+describe('ChatProfileMemory', () => {
   let desktop: TestDesktop
 
   beforeEach(() => {
@@ -51,45 +51,51 @@ describe('ChatProfileInfo', () => {
     document.body.innerHTML = ''
   })
 
-  function mountInfo(patch: Partial<AiProfile> = {}) {
-    return mount(ChatProfileInfo, {
+  function mountMemory(patch: Partial<AiProfile> = {}) {
+    return mount(ChatProfileMemory, {
       props: { profile: profile(patch) },
       attachTo: document.body,
       global: { plugins: [desktop.pinia], stubs: { AppIcon: true } },
     })
   }
 
-  const info = () => document.querySelector<HTMLElement>('.profile-info')!
+  const memory = () => document.querySelector<HTMLElement>('.profile-memory')!
 
   it('shows the latest memory changes, each opening its file', async () => {
     desktop.backend.handle('list_ai_profile_memory_changes', () => [
       change({ file: 'tools.md', added: ['- Uses pnpm'] }),
     ])
-    const wrapper = mountInfo()
+    const wrapper = mountMemory()
     await flushPromises()
 
     expect(desktop.backend.callsOf('list_ai_profile_memory_changes')).toEqual([
       { profileId: 'doc', limit: 5 },
     ])
-    expect(info().textContent).toContain('Uses pnpm')
-    info().querySelector<HTMLElement>('.memory-change-file')!.click()
+    expect(memory().textContent).toContain('Uses pnpm')
+    memory().querySelector<HTMLElement>('.memory-change-file')!.click()
     expect(goToProfileMemory).toHaveBeenNthCalledWith(1, 'doc', 'tools.md')
 
-    const open = [...info().querySelectorAll('button')].find(
-      (button) => button.textContent?.trim() === 'nav.openProfileMemory'
-    )!
-    open.click()
+    await wrapper.get('.profile-memory-link').trigger('click')
     expect(goToProfileMemory).toHaveBeenNthCalledWith(2, 'doc', undefined)
+    await wrapper
+      .get('[aria-label="nav.settings · chat.sidebarMemory"]')
+      .trigger('click')
+    expect(goToProfileMemory).toHaveBeenNthCalledWith(3, 'doc', undefined)
+    expect(wrapper.find('.profile-memory-indicator').exists()).toBe(false)
+    await wrapper.setProps({ profile: profile({ memoryMode: 'read-only' }) })
+    expect(
+      wrapper.get('.profile-memory-indicator').attributes('aria-label')
+    ).toBe('settings.profileMemoryModeReadOnly')
     wrapper.unmount()
   })
 
   it('reads no changes of a memory that is off', async () => {
-    const wrapper = mountInfo({ memoryMode: 'off' })
+    const wrapper = mountMemory({ memoryMode: 'off' })
     await flushPromises()
     expect(desktop.backend.callsOf('list_ai_profile_memory_changes')).toEqual(
       []
     )
-    expect(info().querySelector('.profile-info-changes')).toBeNull()
+    expect(memory().querySelector('.profile-memory-changes')).toBeNull()
     wrapper.unmount()
   })
 })

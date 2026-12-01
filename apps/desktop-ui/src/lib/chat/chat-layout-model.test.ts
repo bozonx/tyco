@@ -13,4 +13,15 @@ describe('createChatLayoutModel', () => {
     model.openSidebar()
     expect(model.isSidebarOpen.value).toBe(true)
   })
+
+  it('starts on the chats sidebar section and preserves updates', () => {
+    const model = createChatLayoutModel()
+    expect(model.sidebarSection.value).toBe('chats')
+
+    model.sidebarSection.value = 'projects'
+    expect(model.sidebarSection.value).toBe('projects')
+
+    model.sidebarSection.value = 'memory'
+    expect(model.sidebarSection.value).toBe('memory')
+  })
 })
