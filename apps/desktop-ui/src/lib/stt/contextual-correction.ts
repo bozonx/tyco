@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { joinWords } from '../text/word-spacing'
+
 export const CONTEXTUAL_CORRECTION_SCHEMA = z.strictObject({
   edits: z
     .array(
@@ -89,6 +91,7 @@ export function createContextualCorrectionModel(
   let finishing = false
   let lastRequestedRevision = -1
   let lastRequestedSnapshot = ''
+  let lastError: unknown
   let pending: Promise<void> | undefined
   let controller: AbortController | undefined
   let protectedRanges: Array<{ from: number; to: number }> = []
@@ -167,6 +170,7 @@ export function createContextualCorrectionModel(
     })
     const operation = (async () => {
       try {
+        lastError = undefined
         const response = await Promise.race([
           deps.request(snapshot, current.signal),
           aborted,
@@ -174,6 +178,7 @@ export function createContextualCorrectionModel(
         if (cancelled || current.signal.aborted) return
         apply(CONTEXTUAL_CORRECTION_SCHEMA.parse(response), snapshot)
       } catch (error) {
+        lastError = error
         if (!cancelled) deps.onError(error)
       } finally {
         clearTimeout(timeout)
@@ -227,8 +232,8 @@ export function createContextualCorrectionModel(
           text.endsWith(source.slice(commonLen))
         ) {
           text = text.slice(0, text.length - removedFromSource) + rawAdded
-        } else {
-          text += rawAdded
+        } else if (rawAdded.trim()) {
+          text = joinWords(text, rawAdded)
         }
       }
     }
@@ -264,12 +269,20 @@ export function createContextualCorrectionModel(
       update(raw)
       if (pending) {
         if (signal) {
-          await Promise.race([
-            pending,
-            new Promise<void>((resolve) => {
-              signal.addEventListener('abort', () => resolve(), { once: true })
-            }),
-          ])
+          if (!signal.aborted) {
+            let onAbort: (() => void) | undefined
+            try {
+              await Promise.race([
+                pending,
+                new Promise<void>((resolve) => {
+                  onAbort = () => resolve()
+                  signal.addEventListener('abort', onAbort, { once: true })
+                }),
+              ])
+            } finally {
+              if (onAbort) signal.removeEventListener('abort', onAbort)
+            }
+          }
         } else {
           await pending
         }
@@ -285,6 +298,9 @@ export function createContextualCorrectionModel(
       cancelled = true
       revision += 1
       controller?.abort()
+    },
+    get lastError() {
+      return lastError
     },
     get source() {
       return source

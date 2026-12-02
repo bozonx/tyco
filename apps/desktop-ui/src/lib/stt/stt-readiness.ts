@@ -2,6 +2,7 @@ import { sttSecretId, type SttProvider } from '@tyco/shared'
 
 import { isSecretUsable, type SecretsStatus } from '../net/secrets'
 import { DictationError } from './dictation-error'
+import { isKeyRequiredForSttProvider } from './stt-client'
 
 /** How the user knows the providers that take a key */
 const STT_PROVIDER_LABELS: Record<SttProvider, string> = {
@@ -16,6 +17,7 @@ export function assertSttKeyAvailable(
   provider: SttProvider,
   translate: (key: string, params?: Record<string, string | number>) => string
 ): void {
+  if (!isKeyRequiredForSttProvider(provider)) return
   const id = sttSecretId(provider)
   if (isSecretUsable(secrets, id)) return
   const hasSaved = Object.hasOwn(secrets, id)

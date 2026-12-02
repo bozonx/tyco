@@ -72,13 +72,18 @@ const FRIENDLY_NAME_KEY: PROPERTYKEY = PROPERTYKEY {
 
 /// Probe activation and initialization instead of guessing from the OS build.
 pub(super) fn has_process_loopback() -> bool {
-    static AVAILABLE: OnceLock<Mutex<bool>> = OnceLock::new();
-    let mut available = AVAILABLE.get_or_init(|| Mutex::new(false)).locked();
-    if *available {
-        return true;
+    static CACHE: OnceLock<Mutex<Option<(Instant, bool)>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(|| Mutex::new(None));
+    {
+        let guard = cache.locked();
+        if let Some((checked_at, available)) = *guard {
+            if available || checked_at.elapsed() < Duration::from_secs(30) {
+                return available;
+            }
+        }
     }
     // A negative probe may only mean the audio service is temporarily down.
-    *available = thread::spawn(|| {
+    let available = thread::spawn(|| {
         let Ok(_com) = ComScope::enter() else {
             return false;
         };
@@ -91,7 +96,8 @@ pub(super) fn has_process_loopback() -> bool {
     })
     .join()
     .unwrap_or(false);
-    *available
+    *cache.locked() = Some((Instant::now(), available));
+    available
 }
 
 fn com_error(error: windows::core::Error) -> AppError {
@@ -166,7 +172,22 @@ fn process_image(pid: u32, buffer: &mut [u16]) -> Option<String> {
 }
 
 pub(super) fn has_device_loopback() -> bool {
-    thread::spawn(|| {
+    static CACHE: OnceLock<Mutex<Option<(Instant, bool)>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(|| Mutex::new(None));
+    {
+        let guard = cache.locked();
+        if let Some((checked_at, available)) = *guard {
+            let ttl = if available {
+                Duration::from_secs(30)
+            } else {
+                Duration::from_secs(5)
+            };
+            if checked_at.elapsed() < ttl {
+                return available;
+            }
+        }
+    }
+    let available = thread::spawn(|| {
         let Ok(_com) = ComScope::enter() else {
             return false;
         };
@@ -175,7 +196,9 @@ pub(super) fn has_device_loopback() -> bool {
             .is_ok()
     })
     .join()
-    .unwrap_or(false)
+    .unwrap_or(false);
+    *cache.locked() = Some((Instant::now(), available));
+    available
 }
 
 #[implement(IActivateAudioInterfaceCompletionHandler)]
@@ -209,7 +232,9 @@ fn activate_process_loopback(
             },
         },
     };
-    let variant = PROPVARIANT {
+    // SAFETY: `ManuallyDrop` prevents `PROPVARIANT::drop` from calling
+    // `PropVariantClear` -> `CoTaskMemFree` on the stack pointer `&raw mut params`.
+    let variant = std::mem::ManuallyDrop::new(PROPVARIANT {
         Anonymous: PROPVARIANT_0 {
             Anonymous: std::mem::ManuallyDrop::new(PROPVARIANT_0_0 {
                 vt: VT_BLOB,
@@ -224,7 +249,7 @@ fn activate_process_loopback(
                 },
             }),
         },
-    };
+    });
     let (done, finished) = mpsc::sync_channel(1);
     let handler: IActivateAudioInterfaceCompletionHandler = ActivationHandler {
         done: Mutex::new(Some(done)),
@@ -235,7 +260,7 @@ fn activate_process_loopback(
         ActivateAudioInterfaceAsync(
             VIRTUAL_AUDIO_DEVICE_PROCESS_LOOPBACK,
             &IAudioClient::IID,
-            Some(&variant),
+            Some(&*variant),
             &handler,
         )
     }
@@ -798,6 +823,28 @@ fn run_capture(
     }
 }
 
+fn reopen_system_excluding_self(quit: &AtomicBool) -> Result<WasapiStream, AppError> {
+    let mut last_error = None;
+    for attempt in 0..5 {
+        if attempt > 0 {
+            if quit.load(Ordering::SeqCst) {
+                break;
+            }
+            thread::sleep(Duration::from_millis(200));
+        }
+        match activate_process_loopback(
+            std::process::id(),
+            PROCESS_LOOPBACK_MODE_EXCLUDE_TARGET_PROCESS_TREE,
+        )
+        .and_then(WasapiStream::loopback)
+        {
+            Ok(stream) => return Ok(stream),
+            Err(error) => last_error = Some(error),
+        }
+    }
+    Err(last_error.unwrap_or_else(|| AppError::ServiceUnavailable("System loopback lost".into())))
+}
+
 /// Captures system playback while excluding TyCo's own process tree so the
 /// app's own sounds/playback are not captured back into the dialog. Falls back
 /// to default-output device loopback if process loopback activation fails.
@@ -811,7 +858,7 @@ fn run_system_excluding_self(
         PROCESS_LOOPBACK_MODE_EXCLUDE_TARGET_PROCESS_TREE,
     )
     .and_then(WasapiStream::loopback);
-    let stream = match stream {
+    let mut stream = match stream {
         Ok(stream) => stream,
         Err(error) => {
             log::warn!(
@@ -830,8 +877,21 @@ fn run_system_excluding_self(
         if let Err(error) = stream.read(WAIT_INTERVAL_MS, |frames| {
             converter.deliver(context, frames)
         }) {
-            *context.stream_error.locked() = Some(error.to_string());
-            return;
+            log::warn!("Process-excluding system loopback read failed, reopening: {error}");
+            match reopen_system_excluding_self(quit) {
+                Ok(next) => {
+                    converter = FrameConverter::new(
+                        next.sample_rate_hz,
+                        TARGET_SAMPLE_RATE_HZ,
+                        usize::from(next.channels),
+                    );
+                    stream = next;
+                }
+                Err(_) => {
+                    *context.stream_error.locked() = Some(error.to_string());
+                    return;
+                }
+            }
         }
     }
 }
@@ -885,9 +945,9 @@ fn run_application_capture(app_id: &str, context: &StreamContext, quit: &AtomicB
                             mixer.add_stream(root);
                         }
                         Err(error) => {
-                            *context.stream_error.locked() =
-                                Some(format!("Could not record {app_id}: {error}"));
-                            return;
+                            log::warn!(
+                                "Could not activate process loopback for {app_id} (pid {root}): {error}"
+                            );
                         }
                     }
                 }
@@ -913,7 +973,13 @@ fn run_application_capture(app_id: &str, context: &StreamContext, quit: &AtomicB
             if let Err(error) = stream.read(0, |frames| {
                 let mono: Vec<f32> = frames
                     .chunks(usize::from(LOOPBACK_CHANNELS))
-                    .map(|frame| frame.iter().sum::<f32>() / frame.len() as f32)
+                    .map(|frame| {
+                        frame
+                            .iter()
+                            .map(|&s| crate::services::voice::audio_processing::sanitize_sample(s))
+                            .sum::<f32>()
+                            / frame.len() as f32
+                    })
                     .collect();
                 mixer.push(pid, &mono);
             }) {
@@ -1020,7 +1086,7 @@ fn playing_apps(sessions: &[ActiveSession], processes: &[ProcessEntry]) -> Vec<A
             .iter_mut()
             .find(|app| app.id.eq_ignore_ascii_case(&root.exe_name))
         {
-            Some(app) => app.level = app.level.max(session.peak),
+            Some(app) => app.level = app.level.max(session.peak.clamp(0.0, 1.0)),
             None => apps.push(AudioApp {
                 id: root.exe_name.clone(),
                 label: app_label(&root.exe_name),
@@ -1034,9 +1100,9 @@ fn playing_apps(sessions: &[ActiveSession], processes: &[ProcessEntry]) -> Vec<A
 }
 
 /// Reports the applications that play sound, with their levels, until the
-/// returned handle is dropped.
+/// returned handle is dropped or `on_change` returns `false`.
 pub(super) fn watch_apps(
-    on_change: Box<dyn Fn(Vec<AudioApp>) + Send>,
+    on_change: Box<dyn Fn(Vec<AudioApp>) -> bool + Send>,
 ) -> Result<AppsWatch, AppError> {
     let quit = Arc::new(AtomicBool::new(false));
     let thread_quit = Arc::clone(&quit);
@@ -1064,7 +1130,9 @@ pub(super) fn watch_apps(
                 };
                 let apps = playing_apps(&sessions, &process_snapshot());
                 if last.as_ref() != Some(&apps) {
-                    on_change(apps.clone());
+                    if !on_change(apps.clone()) {
+                        break;
+                    }
                     last = Some(apps);
                 }
                 thread::sleep(APPS_EMIT_INTERVAL);

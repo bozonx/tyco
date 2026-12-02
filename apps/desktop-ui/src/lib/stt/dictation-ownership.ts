@@ -35,7 +35,11 @@ export function createDictationOwnership(dictation: LiveDictation) {
       finish() {
         return enqueue(async () => {
           if (captureOwner !== owner || desiredOwner !== owner) return ''
-          return dictation.finish()
+          try {
+            return await dictation.finish()
+          } finally {
+            if (captureOwner === owner) captureOwner = undefined
+          }
         })
       },
       switchSource(source) {
@@ -46,6 +50,16 @@ export function createDictationOwnership(dictation: LiveDictation) {
       },
       cancel() {
         if (desiredOwner === owner) desiredOwner = undefined
+        // Preempt an in-flight start or finish immediately instead of queuing behind a 10s flush.
+        if (captureOwner === owner) {
+          captureOwner = undefined
+          const cancelling = dictation.cancel()
+          operation = Promise.all([operation, cancelling]).then(
+            () => undefined,
+            () => undefined
+          )
+          return cancelling
+        }
         return enqueue(async () => {
           if (captureOwner !== owner) return
           await dictation.cancel()
@@ -57,6 +71,15 @@ export function createDictationOwnership(dictation: LiveDictation) {
 
   function cancelActive(): Promise<void> {
     desiredOwner = undefined
+    if (captureOwner !== undefined) {
+      captureOwner = undefined
+      const cancelling = dictation.cancel()
+      operation = Promise.all([operation, cancelling]).then(
+        () => undefined,
+        () => undefined
+      )
+      return cancelling
+    }
     return enqueue(async () => {
       if (captureOwner !== undefined) {
         await dictation.cancel()

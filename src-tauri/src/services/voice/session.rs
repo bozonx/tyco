@@ -128,7 +128,7 @@ impl VoiceSessionState {
         guard
             .session
             .as_ref()
-            .filter(|session| session.id == id)
+            .filter(|session| session.id == id && !session.is_dialog)
             .map(|session| Arc::clone(&session.switch))
     }
 

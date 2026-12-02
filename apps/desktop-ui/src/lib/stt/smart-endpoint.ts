@@ -39,9 +39,8 @@ export function createSmartEndpoint(
       const duration = (sampleCount / sampleRate) * 1000
       const rms = sampleCount > 0 ? Math.sqrt(energy / sampleCount) : 0
       const threshold = Math.max(MIN_SPEECH_RMS, noiseFloor * SPEECH_OVER_NOISE)
-      const isSpeech =
-        sampleCount > 0 && (options.isContinuous || rms >= threshold)
-      if (sampleCount > 0 && !options.isContinuous) {
+      const isSpeech = sampleCount > 0 && rms >= threshold
+      if (sampleCount > 0) {
         if (rms < noiseFloor) {
           const coeff = 1 - Math.exp(-duration / NOISE_FALL_MS)
           noiseFloor += coeff * (rms - noiseFloor)
@@ -51,7 +50,8 @@ export function createSmartEndpoint(
           noiseFloor += coeff * (rms - noiseFloor)
         }
       }
-      if (!active && !isSpeech) return { start: false, end: false, skip: true }
+      if (!active && !options.isContinuous && !isSpeech)
+        return { start: false, end: false, skip: true }
       const start = !active
       active = true
       durationMs += duration

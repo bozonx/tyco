@@ -187,9 +187,9 @@ pub(crate) fn can_capture_apps() -> bool {
 pub(crate) type AudioAppsWatch = Box<dyn Any + Send>;
 
 /// Calls `on_change` with the applications that play sound, now and on each
-/// change, until the returned watch is dropped.
+/// change, until the returned watch is dropped or `on_change` returns `false`.
 pub(crate) fn watch_audio_apps(
-    on_change: Box<dyn Fn(Vec<AudioApp>) + Send>,
+    on_change: Box<dyn Fn(Vec<AudioApp>) -> bool + Send>,
 ) -> Result<AudioAppsWatch, AppError> {
     #[cfg(target_os = "linux")]
     return pipewire::watch_apps(on_change).map(|watch| Box::new(watch) as AudioAppsWatch);

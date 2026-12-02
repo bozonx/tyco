@@ -105,6 +105,7 @@ import { liveTranscriptText } from '../../lib/stt/live-transcript'
 import type { VoiceFinishIntent } from '../../lib/stt/voice-finish-intent'
 import { createVoiceRecognition } from '../../lib/stt/voice-recognition'
 import { stylingSlotList } from '../../lib/styling/styling-library'
+import { joinWords } from '../../lib/text/word-spacing'
 import { createKeyPressTracker } from '../../lib/ui/key-press-tracker'
 import { isTextEntryTarget } from '../../lib/ui/text-entry-target'
 import {
@@ -311,13 +312,11 @@ const model = createVoiceRecognition({
       onText: (state) =>
         handlers.onText({
           ...state,
-          committed: [microphoneTranscript, state.committed]
-            .filter(Boolean)
-            .join(' '),
+          committed: joinWords(microphoneTranscript, state.committed),
         }),
     }),
   finishDictation: async () =>
-    [microphoneTranscript, await finishDictation()].filter(Boolean).join(' '),
+    joinWords(microphoneTranscript, await finishDictation()),
   cancelDictation,
   shouldFormatRecognizedText: () =>
     shouldFormatRecognizedText(dictationTarget.value),
@@ -444,6 +443,7 @@ async function switchToListen() {
 }
 
 function handleLanguageChange() {
+  microphoneTranscript = ''
   if (startError.value) {
     retryAfterError()
     return
@@ -515,7 +515,29 @@ useDismissibleLayer({
   isOpen: ownsActivation,
   elements: () => [],
   canDismissOutside: false,
+  keydown: (event) => {
+    if (event.key !== 'Escape') return
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    if (event.shiftKey) {
+      microphoneTranscript = ''
+      void cancel()
+      return
+    }
+    if (hasBack.value) {
+      microphoneTranscript = ''
+      void handleBack()
+      return
+    }
+    if (startError.value) {
+      dismissStartError()
+      return
+    }
+    microphoneTranscript = ''
+    void cancel()
+  },
   dismiss: () => {
+    microphoneTranscript = ''
     if (hasBack.value) {
       void handleBack()
       return
@@ -533,10 +555,17 @@ useDismissibleLayer({
 const keyPresses = createKeyPressTracker()
 /**
  * The inline bar shares the screen with the editor or the chat input: keys
- * typed there, and Enter that confirms an IME composition, are the text's
+ * typed there, buttons/menus, and Enter that confirms an IME composition,
+ * belong to those controls rather than finishing dictation.
  */
 const isTypingKey = (event: KeyboardEvent) =>
-  event.isComposing || event.keyCode === 229 || isTextEntryTarget(event.target)
+  event.isComposing ||
+  event.keyCode === 229 ||
+  isTextEntryTarget(event.target) ||
+  (event.target instanceof Element &&
+    Boolean(
+      event.target.closest('button, [role="menu"], [role="menuitem"], a')
+    ))
 const trackKeyDown = (event: KeyboardEvent) => {
   if (!isTypingKey(event)) keyPresses.press(event.code)
 }
@@ -618,7 +647,9 @@ function handleKeyUp(event: KeyboardEvent) {
 
 function handleKeyDown(event: KeyboardEvent) {
   if (event.key === 'Escape' || event.code === 'Escape') {
+    if (!ownsActivation() || event.defaultPrevented) return
     event.preventDefault()
+    microphoneTranscript = ''
     if (event.shiftKey) {
       void cancel()
       return

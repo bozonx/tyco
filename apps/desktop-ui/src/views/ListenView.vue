@@ -52,6 +52,7 @@ import {
 } from '../lib/listen/listen-model'
 import { clientLogger } from '../lib/logger'
 import { describeDictationError } from '../lib/stt/dictation-error'
+import { liveTranscriptText } from '../lib/stt/live-transcript'
 import { createKeyPressTracker } from '../lib/ui/key-press-tracker'
 import { isTextEntryTarget } from '../lib/ui/text-entry-target'
 import { stoppedRecordingActions } from '../lib/voice/stopped-recording-actions'
@@ -126,6 +127,10 @@ const model = createListenModel({
         : 'toast.recordingLimitReached',
       'warn'
     )
+    if (liveTranscriptText(model.transcript.value).trim()) {
+      void model.stop()
+      return 'handled'
+    }
     if (hasBack.value) {
       void handleBack()
     } else {
@@ -141,10 +146,7 @@ const model = createListenModel({
 
 const isChangingMode = ref(false)
 const isBar = computed(
-  () =>
-    isChangingMode.value ||
-    model.phase.value === 'recording' ||
-    model.phase.value !== 'result'
+  () => isChangingMode.value || model.phase.value !== 'result'
 )
 watch(
   () =>

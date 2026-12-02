@@ -1,3 +1,4 @@
+import { bytesToBase64 } from '../net/base64'
 import { createSmartEndpoint } from './smart-endpoint'
 import { createRotatingSttStream } from './rotating-stt-stream'
 import { AiError } from '@bozonx/ai-kit'
@@ -17,20 +18,7 @@ export const DEFAULT_STT_FALLBACK_INSTRUCTION =
   "You are an expert real-time speech-to-text dictation engine. Transcribe the user's speech accurately into written text.\n- Correct slip-ups, stutters, and filler words.\n- Intelligently format code, variable names, and CLI commands.\n- Transcribe technical and programming terms accurately in English.\n- Insert proper punctuation and natural capitalization.\n- Output ONLY the transcribed text without any conversational preamble or notes."
 
 export function uint8ArrayToBase64(bytes: Uint8Array): string {
-  const nodeBuffer = (
-    globalThis as unknown as {
-      Buffer?: { from(data: Uint8Array): { toString(enc: string): string } }
-    }
-  ).Buffer
-  if (nodeBuffer) {
-    return nodeBuffer.from(bytes).toString('base64')
-  }
-  let binary = ''
-  const len = bytes.byteLength
-  for (let i = 0; i < len; i++) {
-    binary += String.fromCharCode(bytes[i])
-  }
-  return btoa(binary)
+  return bytesToBase64(bytes)
 }
 
 interface GeminiServerContent {
@@ -55,7 +43,7 @@ export function parseGeminiLiveMessage(raw: string): GeminiLiveMessage {
     throw new AiError(
       'provider_unavailable',
       'Gemini Live sent a message that is not JSON',
-      { provider: 'geminiLive' }
+      { provider: 'gemini-live' }
     )
   }
 }
@@ -98,7 +86,7 @@ const createGeminiConnection =
         throw new AiError(
           'provider_unavailable',
           'Batch transcription is not supported by Gemini Live; use streaming dictation',
-          { provider: 'geminiLive' }
+          { provider: 'gemini-live' }
         )
       },
 
@@ -172,18 +160,30 @@ const createGeminiConnection =
 
         let resolveSetup: () => void = () => {}
         let rejectSetup: (error: unknown) => void = () => {}
+        let setupTimer: ReturnType<typeof setTimeout> | undefined
         const setupCompletePromise = new Promise<void>((resolve, reject) => {
-          resolveSetup = resolve
-          rejectSetup = reject
+          resolveSetup = () => {
+            clearTimeout(setupTimer)
+            resolve()
+          }
+          rejectSetup = (error: unknown) => {
+            clearTimeout(setupTimer)
+            reject(error)
+          }
         })
 
         void setupCompletePromise.catch(() => undefined)
 
         let resolveAudioComplete: () => void = () => {}
+        let audioCompletedCleanly = false
         const audioComplete = new Promise<IteratorResult<string>>((resolve) => {
-          resolveAudioComplete = () => resolve({ done: true, value: undefined })
+          resolveAudioComplete = () => {
+            audioCompletedCleanly = true
+            resolve({ done: true, value: undefined })
+          }
         })
         let audioEnded = false
+        let hasPostEndContent = false
         let closed = false
         let drainTimer: ReturnType<typeof setTimeout> | undefined
         const scheduleDrain = (ms = 1500) => {
@@ -215,6 +215,15 @@ const createGeminiConnection =
         void (async () => {
           try {
             session.send(JSON.stringify(setupPayload))
+            setupTimer = setTimeout(() => {
+              rejectSetup(
+                new AiError(
+                  'provider_unavailable',
+                  'Gemini Live timed out waiting for setupComplete',
+                  { provider: 'gemini-live' }
+                )
+              )
+            }, 15_000)
             await setupCompletePromise
             let prefix = new Uint8Array(0)
             const sendAudio = (data: Uint8Array) =>
@@ -260,11 +269,12 @@ const createGeminiConnection =
               if (manualEndpointing) {
                 if (endpoint.active) sendActivity('activityEnd')
                 if (pendingTurns === 0) resolveAudioComplete()
-                else scheduleDrain()
+                else scheduleDrain(8_000)
               } else {
                 session.send(
                   JSON.stringify({ realtimeInput: { audioStreamEnd: true } })
                 )
+                scheduleDrain(1_500)
               }
             }
           } catch (error) {
@@ -285,14 +295,29 @@ const createGeminiConnection =
                   failure,
                   audioComplete,
                 ])
-                if (next.done) break
+                if (next.done) {
+                  if (
+                    !audioCompletedCleanly &&
+                    !request.signal.aborted &&
+                    audioEnded &&
+                    !hasPostEndContent &&
+                    pendingTurns > 0
+                  ) {
+                    throw new AiError(
+                      'provider_unavailable',
+                      'Gemini Live closed without confirming the final transcription',
+                      { provider: 'gemini-live' }
+                    )
+                  }
+                  break
+                }
                 const raw = next.value
                 const message = parseGeminiLiveMessage(raw)
                 if (message.error) {
                   const error = new AiError(
                     'provider_unavailable',
                     message.error.message ?? 'Gemini Live returned an error',
-                    { provider: 'geminiLive' }
+                    { provider: 'gemini-live' }
                   )
                   rejectSetup(error)
                   throw error
@@ -310,7 +335,10 @@ const createGeminiConnection =
 
                 const content = message.serverContent
                 if (!content) continue
-                if (audioEnded) scheduleDrain()
+                if (audioEnded) {
+                  hasPostEndContent = true
+                  scheduleDrain()
+                }
                 if (content.turnComplete && manualEndpointing)
                   pendingTurns = Math.max(0, pendingTurns - 1)
                 const isLastTurn =
@@ -323,6 +351,7 @@ const createGeminiConnection =
 
                 if (content.interrupted) {
                   accumulatedTurnText = ''
+                  yield { type: 'partial' as const, text: '', startMs }
                   continue
                 }
 
@@ -388,6 +417,7 @@ const createGeminiConnection =
               }
             } finally {
               closed = true
+              clearTimeout(setupTimer)
               clearTimeout(drainTimer)
               request.signal.removeEventListener('abort', onAbort)
               rejectSetup(new Error('Session closed'))

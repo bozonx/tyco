@@ -27,8 +27,14 @@ const DEEPGRAM_REGIONAL_LANGUAGES: ReadonlySet<string> = new Set([
 ])
 
 export function dictationLanguageFor(setting?: string): string | undefined {
-  if (!setting || setting === DICTATION_LANGUAGE_AUTO) return undefined
-  const [rawLanguage, rawRegion] = setting.trim().split('-')
+  const trimmed = setting?.trim()
+  if (
+    !trimmed ||
+    trimmed.toLowerCase() === DICTATION_LANGUAGE_AUTO ||
+    trimmed.toLowerCase() === 'multi'
+  )
+    return undefined
+  const [rawLanguage, rawRegion] = trimmed.split('-')
   const language = rawLanguage?.toLowerCase()
   if (!language) return undefined
   if (rawRegion) {

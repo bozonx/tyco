@@ -158,6 +158,11 @@ export const useDialogStore = defineStore('dialog', () => {
   }
   /** Whether the running dialog records the microphone too */
   const hasMicrophone = ref(config.value.source === 'microphoneAndSystem')
+  /**
+   * Whether the active capture actually opened a microphone channel (false on
+   * mono fallback)
+   */
+  const hasMicrophoneCapture = ref(true)
   /** The file the running session is recorded to; none: not recorded */
   const recording = ref<DialogRecordingState>()
   /** Whether the next session run will be recorded to an audio file */
@@ -571,6 +576,7 @@ export const useDialogStore = defineStore('dialog', () => {
               }),
           })
         }
+        hasMicrophoneCapture.value = session.hasMicrophoneCapture
         if (session.hasMicrophoneCapture) {
           void capture
             .setMicrophoneMuted?.(!hasMicrophone.value)
@@ -582,6 +588,7 @@ export const useDialogStore = defineStore('dialog', () => {
         levels.me = 0
         levels.remote = 0
         recording.value = undefined
+        hasMicrophoneCapture.value = true
       }
       if (next === 'idle' || next === 'failed') {
         void dialogHistory.end().then(() => refreshRecordingExists())
@@ -882,7 +889,7 @@ export const useDialogStore = defineStore('dialog', () => {
 
   /** The subtitles have nothing to show once stopped: the window comes back */
   async function stopAndExpand() {
-    await Promise.all([session.stop(), hideSubtitles()])
+    await Promise.all([stop(), hideSubtitles()])
   }
 
   function retryTranslation(id: string) {
@@ -1210,6 +1217,7 @@ export const useDialogStore = defineStore('dialog', () => {
     isActive,
     isSubtitlesShown,
     hasMicrophone,
+    hasMicrophoneCapture,
     toggleMicrophone,
     recording,
     isRecordEnabled,

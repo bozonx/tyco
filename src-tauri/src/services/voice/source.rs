@@ -81,6 +81,10 @@ const GAP_TOLERANCE_MS: u64 = 300;
 /// What stays unfilled of a gap: samples a stream delivers late still fit.
 const GAP_SLACK_MS: u64 = 100;
 
+/// Cap silence filled in one poll so waking from system sleep never allocates
+/// an unbounded buffer in a single step.
+const MAX_GAP_STEP_MS: u64 = 5_000;
+
 /// The samples of silence that keep a playback source in step with real time.
 ///
 /// A sink monitor or an application stream delivers nothing while nothing
@@ -90,11 +94,12 @@ const GAP_SLACK_MS: u64 = 100;
 pub fn silence_gap(expected_samples: u64, delivered_samples: u64, sample_rate_hz: u32) -> usize {
     let tolerance = u64::from(sample_rate_hz) * GAP_TOLERANCE_MS / 1_000;
     let slack = u64::from(sample_rate_hz) * GAP_SLACK_MS / 1_000;
+    let max_step = u64::from(sample_rate_hz) * MAX_GAP_STEP_MS / 1_000;
     let behind = expected_samples.saturating_sub(delivered_samples);
     if behind <= tolerance {
         return 0;
     }
-    usize::try_from(behind - slack).unwrap_or(usize::MAX)
+    usize::try_from((behind - slack).min(max_step)).unwrap_or(usize::MAX)
 }
 
 #[cfg(test)]

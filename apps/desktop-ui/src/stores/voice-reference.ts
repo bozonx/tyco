@@ -27,6 +27,8 @@ export const useVoiceReferenceStore = defineStore('voiceReference', () => {
           text: nextOrigin.text,
           activationId: nextOrigin.activationId,
         }
+      } else {
+        reference.value = null
       }
     },
     /** The reference text for `activationId`, if voice input was started for it */

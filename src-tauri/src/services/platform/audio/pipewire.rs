@@ -263,7 +263,7 @@ fn take_samples(stream: &pw::stream::Stream, samples: &mut Vec<f32>) {
     let offset = chunk.offset() as usize;
     let size = chunk.size() as usize;
     if let Some(bytes) = data.data() {
-        let end = (offset + size).min(bytes.len());
+        let end = offset.saturating_add(size).min(bytes.len());
         let start = offset.min(end);
         samples.extend(
             bytes[start..end]
@@ -642,23 +642,30 @@ fn read_microphones() -> Result<MicrophoneList, AppError> {
         })
         .register();
 
-    let done_count = Rc::new(std::cell::Cell::new(0));
+    let pending_seq = Rc::new(std::cell::Cell::new(
+        None::<pw::spa::utils::result::AsyncSeq>,
+    ));
+    let done_count = Rc::new(std::cell::Cell::new(0u8));
+    let done_seq = Rc::clone(&pending_seq);
     let done_loop = main_loop.downgrade();
     let sync_core = core.downgrade();
     let error_loop = main_loop.downgrade();
     let error_failed = Rc::clone(&failed);
     let _core_listener = core
         .add_listener_local()
-        .done(move |_, _| {
+        .done(move |id, seq| {
+            if id != pw::core::PW_ID_CORE || done_seq.get() != Some(seq) {
+                return;
+            }
             done_count.set(done_count.get() + 1);
-            let next = (done_count.get() == 1)
+            let next_seq = (done_count.get() == 1)
                 .then(|| sync_core.upgrade())
                 .flatten()
-                .is_some_and(|core| core.sync(0).is_ok());
-            if !next {
-                if let Some(main_loop) = done_loop.upgrade() {
-                    main_loop.quit();
-                }
+                .and_then(|core| core.sync(0).ok());
+            if let Some(next_seq) = next_seq {
+                done_seq.set(Some(next_seq));
+            } else if let Some(main_loop) = done_loop.upgrade() {
+                main_loop.quit();
             }
         })
         .error(move |id, _, res, message| {
@@ -684,7 +691,7 @@ fn read_microphones() -> Result<MicrophoneList, AppError> {
         .update_timer(Some(Duration::from_secs(2)), None)
         .into_result()
         .map_err(|error| AppError::Failed(format!("PipeWire timer: {error}")))?;
-    core.sync(0).map_err(pipewire_error)?;
+    pending_seq.set(Some(core.sync(0).map_err(pipewire_error)?));
     main_loop.run();
 
     if let Some(message) = failed.borrow_mut().take() {
@@ -928,18 +935,16 @@ impl AppCapture {
 
     fn add(self: &Rc<Self>, id: u32, serial: &str) {
         let Ok(stream) = stream_of_target(&self.core, "tyco-listen-app", serial, &[]) else {
-            self.output
-                .fail(format!("Could not create a capture stream for node {id}"));
+            log::warn!("Could not create a capture stream for PipeWire node {id}");
             return;
         };
         let weak = Rc::downgrade(self);
-        let error_output = self.output.clone();
         let mut samples = Vec::new();
         let listener = stream
             .add_local_listener::<()>()
             .state_changed(move |_, _, _, state| {
                 if let pw::stream::StreamState::Error(message) = state {
-                    error_output.fail(format!("PipeWire application capture failed: {message}"));
+                    log::warn!("PipeWire application stream {id} failed: {message}");
                 }
             })
             .process(move |stream, _| {
@@ -955,13 +960,11 @@ impl AppCapture {
             })
             .register();
         let Ok(listener) = listener else {
-            self.output
-                .fail(format!("Could not observe capture stream {id}"));
+            log::warn!("Could not observe PipeWire capture stream {id}");
             return;
         };
         if let Err(error) = connect_capture(&stream, TARGET_SAMPLE_RATE_HZ) {
-            self.output
-                .fail(format!("Could not record node {id}: {error}"));
+            log::warn!("Could not connect to PipeWire node {id}: {error}");
             return;
         }
         self.mixer.borrow_mut().add_stream(id);
@@ -1041,16 +1044,28 @@ fn group_apps<'a>(
 /// The peak meter of one playing node.
 struct Meter {
     peak: Rc<std::cell::Cell<f32>>,
-    _stream: Option<CaptureStreamEntry>,
+    _stream: CaptureStreamEntry,
 }
 
 /// Reports the applications that play sound, with their levels, until the
-/// returned handle is dropped.
+/// returned handle is dropped or `on_change` returns `false`.
 pub(super) fn watch_apps(
-    on_change: Box<dyn Fn(Vec<AudioApp>) + Send>,
+    on_change: Box<dyn Fn(Vec<AudioApp>) -> bool + Send>,
 ) -> Result<LoopThread, AppError> {
     spawn_loop("tyco-pw-apps", move |main_loop, core, ready| {
         let (directory, graph) = follow_graph(core)?;
+        let error_loop = main_loop.downgrade();
+        let core_listener = core
+            .add_listener_local()
+            .error(move |id, _seq, res, message| {
+                if id == 0 && res != -libc::ENOENT && res != -libc::ENODEV {
+                    log::warn!("PipeWire apps watch connection failed: {message}");
+                    if let Some(main_loop) = error_loop.upgrade() {
+                        main_loop.quit();
+                    }
+                }
+            })
+            .register();
         let meters: Rc<RefCell<HashMap<u32, Meter>>> = Rc::default();
         let reconcile_meters = Rc::clone(&meters);
         let weak_directory = Rc::downgrade(&directory);
@@ -1063,17 +1078,13 @@ pub(super) fn watch_apps(
             let mut meters = reconcile_meters.borrow_mut();
             meters.retain(|id, _| playing.iter().any(|(node, ..)| node == id));
             for (id, serial, _, _) in playing {
-                let needs_stream = meters.get(&id).is_none_or(|meter| meter._stream.is_none());
-                if needs_stream {
+                if let std::collections::hash_map::Entry::Vacant(entry) = meters.entry(id) {
                     let peak = Rc::new(std::cell::Cell::new(0.0_f32));
                     if let Some(stream) = peak_stream(&meter_core, &serial, Rc::clone(&peak)) {
-                        meters.insert(
-                            id,
-                            Meter {
-                                _stream: Some(stream),
-                                peak,
-                            },
-                        );
+                        entry.insert(Meter {
+                            _stream: stream,
+                            peak,
+                        });
                     }
                 }
             }
@@ -1081,6 +1092,7 @@ pub(super) fn watch_apps(
 
         let timer_directory = Rc::clone(&directory);
         let timer_meters = Rc::clone(&meters);
+        let timer_loop = main_loop.downgrade();
         let last: RefCell<Option<Vec<AudioApp>>> = RefCell::new(None);
         let timer = main_loop.loop_().add_timer(move |_| {
             let playing = timer_directory.playing_nodes();
@@ -1100,17 +1112,22 @@ pub(super) fn watch_apps(
                 },
             ));
             if last.borrow().as_ref() != Some(&apps) {
-                on_change(apps.clone());
+                if !on_change(apps.clone()) {
+                    if let Some(main_loop) = timer_loop.upgrade() {
+                        main_loop.quit();
+                    }
+                    return;
+                }
                 *last.borrow_mut() = Some(apps);
             }
         });
         timer
-            .update_timer(Some(Duration::from_millis(1)), Some(APPS_EMIT_INTERVAL))
+            .update_timer(Some(Duration::from_millis(50)), Some(APPS_EMIT_INTERVAL))
             .into_result()
             .map_err(|error| AppError::Failed(format!("PipeWire timer: {error}")))?;
         ready();
         main_loop.run();
-        drop((timer, meters, directory, graph));
+        drop((timer, core_listener, meters, directory, graph));
         Ok(())
     })
 }
@@ -1319,7 +1336,11 @@ mod live_tests {
         let stop = Arc::new(AtomicBool::new(false));
         let listed = Arc::new(Mutex::new(Vec::new()));
         let seen = Arc::clone(&listed);
-        let watch = watch_apps(Box::new(move |apps| *seen.locked() = apps)).unwrap();
+        let watch = watch_apps(Box::new(move |apps| {
+            *seen.locked() = apps;
+            true
+        }))
+        .unwrap();
 
         let mix = open_playback(&CaptureSource::SystemMix, &stop).unwrap();
         let app = open_playback(

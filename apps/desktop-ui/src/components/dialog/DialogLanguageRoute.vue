@@ -79,7 +79,7 @@
             (value) => dialog.updateConfig({ isTranslationOnly: value })
           "
         />
-        <template v-if="!isGeminiLive">
+        <template v-if="isDeepgram">
           <hr class="dialog-route-separator" />
           <label class="dialog-route-field is-secondary">
             <span>{{ t('dialog.ownLanguage') }}</span>

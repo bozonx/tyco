@@ -12,7 +12,7 @@
         />
       </FieldRow>
       <FieldRow
-        v-if="!sttNeedsKey"
+        v-if="userConfig.stt.provider === 'sherpaOnnx'"
         :label="t('settings.sttServerUrl')"
         :error="sttServerUrlError"
         device-scoped
@@ -55,9 +55,9 @@
         <FieldInput
           :model-value="
             userConfig.stt.providers.geminiLive?.modelId ??
-            'gemini-3.5-transcribe-live'
+            DEFAULT_GEMINI_LIVE_MODEL
           "
-          placeholder="gemini-3.5-transcribe-live"
+          :placeholder="DEFAULT_GEMINI_LIVE_MODEL"
           @update:model-value="setGeminiLiveModelName"
         />
       </FieldRow>
@@ -180,6 +180,7 @@ import {
 import { tauriNetIpc } from '../../lib/net/tauri-net'
 import { createSecretKeyEditor } from '../../lib/settings/secret-key-editor'
 import { DICTATION_LANGUAGE_AUTO } from '../../lib/stt/dictation-language'
+import { DEFAULT_GEMINI_LIVE_MODEL } from '../../lib/stt/gemini-live-provider'
 import {
   buildMicrophoneOptions,
   createMicrophoneTester,
@@ -219,10 +220,10 @@ const sttKeyDraft = ref('')
 const currentSttModel = computed(() => activeSttModel(userConfig.value.stt))
 
 const inputDevices = ref<AudioInputDevice[]>([])
-const isLoadingDevices = ref(false)
 const hasLoadedDevices = ref(false)
 const isTestingMic = ref(false)
 const micTestError = ref<string>()
+let micTestRun = 0
 const { audioLevel, audioPeak } = useVoiceRecordingMeter(
   () => isTestingMic.value
 )
@@ -271,29 +272,29 @@ const micTester = createMicrophoneTester({
 })
 
 async function refreshInputDevices() {
-  isLoadingDevices.value = true
   try {
     inputDevices.value = await listInputDevices(tauriNetIpc)
     hasLoadedDevices.value = true
   } catch {
     // Keep existing list if enumeration fails in a test/browser shell.
-  } finally {
-    isLoadingDevices.value = false
   }
 }
 
 async function startMicTest(deviceId = selectedMicrophoneId.value) {
+  const run = ++micTestRun
   micTestError.value = undefined
   try {
     isTestingMic.value = true
     await micTester.start(deviceId || undefined)
   } catch (error) {
+    if (run !== micTestRun) return
     isTestingMic.value = false
     micTestError.value = error instanceof Error ? error.message : String(error)
   }
 }
 
 async function stopMicTest() {
+  micTestRun += 1
   isTestingMic.value = false
   await micTester.stop()
 }
@@ -392,7 +393,7 @@ const setSttModelName = (value: string) => {
 const ensureGeminiLiveConfig = () => {
   if (!userConfig.value.stt.providers.geminiLive) {
     userConfig.value.stt.providers.geminiLive = {
-      modelId: 'gemini-3.5-transcribe-live',
+      modelId: DEFAULT_GEMINI_LIVE_MODEL,
     }
   }
   return userConfig.value.stt.providers.geminiLive
@@ -430,10 +431,19 @@ const setSttLanguage = (value: string | number | undefined) => {
 }
 
 const sttLanguageOptions = computed(() => {
-  return [
+  const current = userConfig.value.stt.providers.deepgram.language?.trim()
+  const base = [
     { id: DICTATION_LANGUAGE_AUTO, name: t('language.auto') },
     ...buildLanguageOptions([], false, t, COMMON_LANGUAGE_OPTIONS),
   ]
+  if (
+    current &&
+    current !== 'multi' &&
+    !base.some((option) => option.id === current)
+  ) {
+    base.push({ id: current, name: current })
+  }
+  return base
 })
 
 watch(

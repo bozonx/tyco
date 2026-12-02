@@ -85,11 +85,13 @@ export function createAudioWaveformModel() {
       )
       const prevHeight = heights[i] || MIN_BAR_HEIGHT_PX
 
-      // Fast attack, smooth decay
-      const smoothedHeight =
+      // Fast attack, smooth decay (normalized to 60 Hz so 144 Hz matches)
+      const frames = gapMs / FRAME_MS
+      const factor =
         targetHeight > prevHeight
-          ? prevHeight + (targetHeight - prevHeight) * 0.55
-          : prevHeight + (targetHeight - prevHeight) * 0.2
+          ? 1 - Math.pow(1 - 0.55, frames)
+          : 1 - Math.pow(1 - 0.2, frames)
+      const smoothedHeight = prevHeight + (targetHeight - prevHeight) * factor
 
       newHeights.push(Math.round(smoothedHeight * 10) / 10)
 

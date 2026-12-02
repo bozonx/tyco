@@ -166,7 +166,10 @@ impl<W: Write> OggOpusWriter<W> {
         while self.pending.len() - offset >= frame_len * 2 {
             let frame: Vec<i16> = self.pending[offset..offset + frame_len].to_vec();
             offset += frame_len;
-            self.encode_frame(&frame, self.frame_samples, false)?;
+            if let Err(error) = self.encode_frame(&frame, self.frame_samples, false) {
+                self.pending.drain(..offset - frame_len);
+                return Err(error);
+            }
         }
         self.pending.drain(..offset);
         Ok(())
@@ -370,7 +373,11 @@ impl RecordingSink {
         }
         // Register in `WRITING` before creating the file on disk so concurrent
         // history deletions or orphan sweeps cannot race with the new file.
-        recordings::begin_writing(&dialog_id, &name);
+        let shared_root = destination
+            .parent()
+            .and_then(Path::parent)
+            .unwrap_or_else(|| Path::new(""));
+        recordings::begin_writing_in(shared_root, &dialog_id, &name);
         let writer = match OggOpusWriter::create(&path, sample_rate_hz, channels) {
             Ok(writer) => writer,
             Err(error) => {

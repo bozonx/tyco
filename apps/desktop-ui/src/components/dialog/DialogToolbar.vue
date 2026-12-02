@@ -69,6 +69,7 @@
         :tone="!dialog.hasMicrophone ? 'muted' : undefined"
         :icon="dialog.hasMicrophone ? 'mdi:microphone' : 'mdi:microphone-off'"
         :aria-pressed="dialog.hasMicrophone"
+        :disabled="dialog.status === 'running' && !dialog.hasMicrophoneCapture"
         :title="micToggleTitle"
         @click="dialog.toggleMicrophone()"
       >

@@ -279,6 +279,7 @@ export function createDialogSession(
   const delays = deps.reconnectDelaysMs ?? RECONNECT_DELAYS_MS
   let status: DialogSessionStatus = 'idle'
   let controller: AbortController | undefined
+  let sleepController: AbortController | undefined
   let isMicrophoneMuted = false
   let hasMicrophoneCapture = false
   let meConnection: AbortController | undefined
@@ -420,9 +421,12 @@ export function createDialogSession(
         deps.onChannelStatus(side, 'failed')
         const channelError =
           failure ?? new Error('The speech recognition session keeps closing')
+        const unmutedSides = activeSides.filter(
+          (activeSide) => !(activeSide === 'me' && isMicrophoneMuted)
+        )
         const allFailed =
-          activeSides.length > 0 &&
-          activeSides.every((activeSide) => failedSides.has(activeSide))
+          unmutedSides.length > 0 &&
+          unmutedSides.every((activeSide) => failedSides.has(activeSide))
         if (allFailed) {
           void finish(channelError)
           return
@@ -431,7 +435,11 @@ export function createDialogSession(
         return
       }
       deps.onChannelStatus(side, 'reconnecting')
-      await sleep(delays[Math.min(failures - 1, delays.length - 1)], signal)
+      await sleep(
+        delays[Math.min(failures - 1, delays.length - 1)],
+        sleepController?.signal ?? signal
+      )
+      if (pipe.isEnded || signal.aborted) return
     }
   }
 
@@ -441,6 +449,7 @@ export function createDialogSession(
     const run = (async () => {
       try {
         setStatus('stopping')
+        sleepController?.abort()
         const wake = meWake
         meWake = undefined
         wake?.()
@@ -462,6 +471,8 @@ export function createDialogSession(
         clearTimeout(timer)
         controller?.abort()
         controller = undefined
+        sleepController?.abort()
+        sleepController = undefined
         clearTimeout(meMuteTimer)
         meMuteTimer = undefined
         hasMicrophoneCapture = false
@@ -505,6 +516,7 @@ export function createDialogSession(
       setStatus('starting')
       const current = new AbortController()
       controller = current
+      sleepController = new AbortController()
       const captureStart = deps.capture.start(
         { kind: 'dialog', isMicrophoneEnabled },
         isMicrophoneMuted

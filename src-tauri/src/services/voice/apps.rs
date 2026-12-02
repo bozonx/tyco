@@ -124,7 +124,7 @@ pub fn watch<S: EventSink>(watches: &AudioAppsWatches, sink: S) -> Result<u64, A
         ));
     }
     let watch = audio::watch_audio_apps(Box::new(move |apps| {
-        sink.send_event(&AudioAppsEvent::Apps { apps });
+        sink.send_event(&AudioAppsEvent::Apps { apps })
     }))?;
     watches.insert(watch).map_err(|late_watch| {
         drop(late_watch);

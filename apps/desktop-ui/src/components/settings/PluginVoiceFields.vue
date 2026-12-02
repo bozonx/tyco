@@ -26,7 +26,7 @@
             :model-value="item.config.phrases.join('\n')"
             :placeholder="defaultPhrases(item.tool)"
             @update:model-value="
-              update(item.tool, { phrases: $event.split('\n') })
+              update(item.tool, { phrases: $event ? $event.split('\n') : [] })
             "
           />
         </FieldRow>
@@ -64,7 +64,7 @@ import FieldRow from '../common/FieldRow.vue'
 import FieldSwitch from '../common/FieldSwitch.vue'
 import FieldTextArea from '../common/FieldTextArea.vue'
 import InlineNotice from '../common/InlineNotice.vue'
-import type { PluginVoiceConfig } from '@tyco/shared'
+import { type PluginVoiceConfig, builtinTranslateCommand } from '@tyco/shared'
 
 const props = defineProps<{ pluginId: string }>()
 
@@ -82,18 +82,17 @@ const defaultPhrases = (tool: RegisteredOperation) =>
     ? grammarVariants(t(tool.voicePhrasesKey)).join('\n')
     : ''
 
-/** Everything spoken by voice with the draft settings */
-const voiceRoutes = computed(() =>
-  compileVoiceRoutes(
-    [...draft.value.commands, ...pluginVoiceCommands(draft.value)],
-    operationsStore,
-    true
-  )
-)
 const catalog = computed(() => [
+  ...(draft.value.translation?.isVoiceCommandEnabled !== false
+    ? [builtinTranslateCommand()]
+    : []),
   ...draft.value.commands,
   ...pluginVoiceCommands(draft.value),
 ])
+/** Everything spoken by voice with the draft settings */
+const voiceRoutes = computed(() =>
+  compileVoiceRoutes(catalog.value, operationsStore, true)
+)
 
 /** The operations of the plugin called by voice without a command */
 const voiceTools = computed(() =>

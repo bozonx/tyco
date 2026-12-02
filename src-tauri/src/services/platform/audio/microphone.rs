@@ -64,7 +64,14 @@ pub(super) fn open_microphone(
         Some(id) => host
             .input_devices()
             .map_err(|error| AppError::ServiceUnavailable(error.to_string()))?
-            .find(|device| device.name().ok().as_deref() == Some(id))
+            .find(|device| {
+                device
+                    .name()
+                    .ok()
+                    .map(|name| name.trim().to_owned())
+                    .as_deref()
+                    == Some(id)
+            })
             .ok_or_else(|| {
                 AppError::ServiceUnavailable(format!(
                     "The selected microphone is not connected: {id}"
@@ -100,6 +107,22 @@ pub(super) fn open_input_device(
             ),
         }
     }
+    if READABLE_FORMATS.contains(&default_config.sample_format()) {
+        return open_with(device, default_config, stop_flag);
+    }
+    if let Ok(configs) = device.supported_input_configs() {
+        if let Some(fallback) = configs
+            .filter(|range| {
+                range.channels() > 0 && READABLE_FORMATS.contains(&range.sample_format())
+            })
+            .min_by_key(|range| range.channels())
+        {
+            let rate = fallback
+                .min_sample_rate()
+                .max(fallback.max_sample_rate().min(default_config.sample_rate()));
+            return open_with(device, fallback.with_sample_rate(rate), stop_flag);
+        }
+    }
     open_with(device, default_config, stop_flag)
 }
 
@@ -109,6 +132,11 @@ fn open_with(
     stop_flag: &Arc<AtomicBool>,
 ) -> Result<OpenedCapture<cpal::Stream>, AppError> {
     let device_sample_rate_hz = supported_config.sample_rate().0;
+    if device_sample_rate_hz == 0 {
+        return Err(AppError::ServiceUnavailable(
+            "The input device reports a zero sample rate".into(),
+        ));
+    }
     let output_sample_rate_hz = device_sample_rate_hz.min(TARGET_SAMPLE_RATE_HZ);
     let context = StreamContext::new(stop_flag, device_sample_rate_hz, output_sample_rate_hz);
     let config = supported_config.config();

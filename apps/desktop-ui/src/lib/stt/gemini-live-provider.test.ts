@@ -597,6 +597,7 @@ describe('gemini-live-provider', () => {
 
     expect(collected).toEqual([
       { type: 'partial', text: 'Interrupted draft', startMs: 0 },
+      { type: 'partial', text: '', startMs: 0 },
       { type: 'partial', text: 'Fresh start', startMs: 0 },
       {
         type: 'final',

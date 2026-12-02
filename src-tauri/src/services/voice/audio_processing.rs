@@ -118,7 +118,7 @@ pub(crate) fn apply_fade_out_pcm16(
     }
 }
 
-/// Lowers the sample rate for speech recognition. A fourth-order low-pass
+/// Lowers the sample rate for speech recognition. A sixth-order low-pass
 /// first removes what the new rate cannot hold: left in, sibilants above it
 /// would fold back into the speech band as noise. Output samples are then
 /// linearly interpolated at the exact fractional phase to avoid phase jitter

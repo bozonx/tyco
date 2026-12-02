@@ -1,5 +1,6 @@
 import { isRecord } from '@tyco/shared/value-guards'
 
+import { i18n } from '../i18n'
 import { messages } from '../i18n/messages'
 import { operationCallConfig, operationInputSchema } from './operation-input'
 import type {
@@ -10,7 +11,7 @@ import type {
   OperationDefinition,
 } from './operation-types'
 
-type Locale = (typeof messages)[keyof typeof messages]
+type Locale = Record<string, unknown>
 
 /** A message of the locale by its dotted key, if it is there */
 export function localeMessage(locale: Locale, key: string): unknown {
@@ -63,10 +64,17 @@ export function parameterVariants(
 /** The values the parameter can take */
 export const parameterValues = (
   parameter: OperationCommandParameter
-): string[] =>
-  parameter.options?.length
-    ? parameter.options.map((opt) => opt.value)
-    : Object.keys(parameterVariants(messages['en-US'], parameter))
+): string[] => {
+  if (parameter.options?.length)
+    return parameter.options.map((opt) => opt.value)
+  const runtimeLocale = i18n.global.getLocaleMessage('en-US') as
+    Record<string, unknown> | undefined
+  const locale =
+    runtimeLocale && Object.keys(runtimeLocale).length > 0
+      ? runtimeLocale
+      : messages['en-US']
+  return Object.keys(parameterVariants(locale, parameter))
+}
 
 const isSet = (value: unknown) =>
   typeof value === 'string' ? Boolean(value.trim()) : value !== undefined

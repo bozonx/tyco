@@ -118,6 +118,7 @@ function onOpenChange(open: boolean) {
   const run = ++generation
   if (!open) {
     stopWatching()
+    apps.value = []
     return
   }
   if (watch || !desktopStore.desktopState.canListenToApps) return

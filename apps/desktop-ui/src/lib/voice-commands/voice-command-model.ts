@@ -204,6 +204,15 @@ export function createVoiceCommandModel(deps: VoiceCommandDependencies) {
       }
     }
     if (pinnedCommandId.value) {
+      const choice = resolution.value.parameterChoices?.find(
+        (item) => item.commandId === pinnedCommandId.value
+      )
+      if (choice) {
+        return {
+          ...choice,
+          parameters: { ...choice.parameters, ...pinnedParameters.value },
+        }
+      }
       return {
         commandId: pinnedCommandId.value,
         text: activeTranscriptText.value,
@@ -487,21 +496,26 @@ export function createVoiceCommandModel(deps: VoiceCommandDependencies) {
           parameters: { ...match.parameters, ...pinnedParameters.value },
         }
       }
-    } else {
-      const targetCommandId = pinnedCommandId.value ?? expected?.commandId
-      if (targetCommandId) {
-        candidate = {
-          commandId: targetCommandId,
-          text,
-          parameters: {
-            ...(expected?.parameters ?? {}),
-            ...pinnedParameters.value,
-          },
-          consumedWordCount: 0,
-          textOffset: 0,
-          commandOffset: 0,
-        }
-      }
+    } else if (pinnedCommandId.value) {
+      const choice = result.parameterChoices?.find(
+        (item) => item.commandId === pinnedCommandId.value
+      )
+      candidate = choice
+        ? {
+            ...choice,
+            parameters: { ...choice.parameters, ...pinnedParameters.value },
+          }
+        : {
+            commandId: pinnedCommandId.value,
+            text,
+            parameters: {
+              ...(expected?.parameters ?? {}),
+              ...pinnedParameters.value,
+            },
+            consumedWordCount: 0,
+            textOffset: 0,
+            commandOffset: 0,
+          }
     }
 
     if (candidate) {

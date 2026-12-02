@@ -57,6 +57,7 @@ interface PendingSegment {
   segment: DialogSegment
   /** How many lines of the user came before it: a reply ends a batch */
   ownLinesBefore: number
+  isRetry?: boolean
 }
 
 /**
@@ -81,23 +82,29 @@ export function createDialogTranslationQueue(
   }
 
   /** The next segments that read as one: no reply or long pause in between */
-  const takeBatch = (): DialogSegment[] => {
-    const batch = [pending.shift()!]
+  const takeBatch = (): { segments: DialogSegment[]; isRetry: boolean } => {
+    const first = pending.shift()!
+    const batch = [first]
     while (pending.length > 0 && batch.length < batchSize) {
       const previous = batch[batch.length - 1]
       const next = pending[0]
       const isTogether =
+        !first.isRetry &&
+        !next.isRetry &&
         next.ownLinesBefore === previous.ownLinesBefore &&
         next.segment.startMs - previous.segment.endMs <= DIALOG_TURN_PAUSE_MS
       if (!isTogether) break
       batch.push(pending.shift()!)
     }
-    return batch.map((item) => item.segment)
+    return {
+      segments: batch.map((item) => item.segment),
+      isRetry: Boolean(first.isRetry),
+    }
   }
 
   const run = async (signal: AbortSignal) => {
     while (pending.length > 0 && !signal.aborted) {
-      const segments = takeBatch()
+      const { segments, isRetry } = takeBatch()
       const targetLanguage = deps.targetLanguage().trim()
       if (!targetLanguage) {
         for (const segment of segments)
@@ -105,8 +112,12 @@ export function createDialogTranslationQueue(
         continue
       }
       const text = segments.map((segment) => segment.text).join(' ')
-      const context = history.slice(-contextSize)
-      remember({ side: 'remote', text })
+      const context = history
+        .filter(
+          (line) => !(isRetry && line.side === 'remote' && line.text === text)
+        )
+        .slice(-contextSize)
+      if (!isRetry) remember({ side: 'remote', text })
       try {
         const translation = await deps.translate({
           text,
@@ -143,9 +154,9 @@ export function createDialogTranslationQueue(
     running = current
   }
 
-  const queue = (segment: DialogSegment) => {
+  const queue = (segment: DialogSegment, isRetry = false) => {
     deps.onUpdate(segment.id, { translationState: 'pending' })
-    pending.push({ segment, ownLinesBefore: ownLines })
+    pending.push({ segment, ownLinesBefore: ownLines, isRetry })
     ensureRunning()
   }
 
@@ -165,7 +176,7 @@ export function createDialogTranslationQueue(
       if (!deps.targetLanguage().trim()) return
       // a retried segment stands alone: what came after it is said already
       ownLines += 1
-      queue(segment)
+      queue(segment, true)
       ownLines += 1
     },
     seedContext(lines) {

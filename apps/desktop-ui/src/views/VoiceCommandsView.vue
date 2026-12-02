@@ -53,8 +53,11 @@
             <div
               class="voice-bar-transcript"
               :class="{ 'is-editable': canEditText }"
+              :role="canEditText ? 'button' : undefined"
+              :tabindex="canEditText ? 0 : undefined"
               :title="canEditText ? t('voiceCommands.editTextHint') : undefined"
               @click="editText"
+              @keydown.enter.prevent="canEditText && editText()"
             >
               <LiveTranscript
                 class="voice-live-compact"
@@ -95,9 +98,12 @@
                 :key="parameter.name"
               >
                 <span class="voice-pipeline-sep" aria-hidden="true">›</span>
-                <div
+                <button
                   v-if="voice.selected?.parameters[parameter.name]"
+                  type="button"
                   class="voice-pipeline-chip voice-param-chip is-set"
+                  :title="parameterDisplayLabel(parameter, t)"
+                  @click="voice.clearParameter(parameter.name)"
                 >
                   <span class="voice-pipeline-label">{{
                     parameterValueDisplayLabel(
@@ -106,7 +112,7 @@
                       t
                     )
                   }}</span>
-                </div>
+                </button>
                 <FieldSelect
                   v-else
                   size="sm"
@@ -682,6 +688,16 @@ const onKeyDown = (event: KeyboardEvent) => {
   // Escape belongs to `ActionOverlayLayout`, which calls `close`
   if (voice.stage === 'recording') {
     if (event.ctrlKey || event.metaKey || event.altKey) return
+    const target = event.target
+    if (
+      target instanceof Element &&
+      (target.closest(
+        'input, textarea, [contenteditable="true"], [role="textbox"]'
+      ) ||
+        target.closest('button, [role="menu"], [role="menuitem"], a'))
+    ) {
+      return
+    }
     if (event.code === 'Space' && event.shiftKey) {
       event.preventDefault()
       editText()
@@ -731,6 +747,8 @@ const onKeyDown = (event: KeyboardEvent) => {
   }
 }
 
+const mountedActivationId = desktopStore.desktopState.activationId
+
 onMounted(() => {
   window.addEventListener('keydown', onKeyDown)
   void voice.start()
@@ -742,8 +760,11 @@ onUnmounted(() => {
     runningPendingOwner = undefined
   }
   releaseHold()
-  voice.setContext(undefined)
-  void voice.cancel()
+  // Only clear shared store context if a newer keyed remount has not taken over.
+  if (desktopStore.desktopState.activationId === mountedActivationId) {
+    voice.setContext(undefined)
+    void voice.cancel()
+  }
 })
 </script>
 

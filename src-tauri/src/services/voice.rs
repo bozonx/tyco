@@ -9,7 +9,7 @@
 //! channels, the microphone and the computer sound.
 
 pub mod apps;
-mod audio_processing;
+pub(crate) mod audio_processing;
 mod debug_dump;
 mod echo_gate;
 mod limiter;
@@ -57,7 +57,7 @@ const PLAYBACK_FADE_IN_MS: u32 = 10;
 const CHUNK_MS: usize = 100;
 const POLL_INTERVAL: Duration = Duration::from_millis(20);
 const LEVEL_INTERVAL: Duration = Duration::from_millis(40);
-const SETUP_TIMEOUT: Duration = Duration::from_secs(10);
+const SETUP_TIMEOUT: Duration = Duration::from_secs(15);
 /// Generous: a Bluetooth headset switching profiles pauses for seconds.
 const CALLBACK_TIMEOUT: Duration = Duration::from_secs(10);
 /// After a stream error the samples must go on soon: some backends recover
@@ -234,19 +234,16 @@ pub async fn switch_capture_source(
             "A capture switches only between playback sources".into(),
         ));
     }
-    let receiver = {
-        let _operation = state.lock_capture_operation().await;
-        let slot = state
-            .switch_slot(session_id)
-            .ok_or_else(|| AppError::Stale("The capture to switch is no longer running".into()))?;
-        let (reply, receiver) = std_mpsc::sync_channel(1);
-        *slot.locked() = Some(SourceSwitch {
-            deadline: Instant::now() + Duration::from_secs(10),
-            source: capture_source,
-            reply,
-        });
-        receiver
-    };
+    let _operation = state.lock_capture_operation().await;
+    let slot = state
+        .switch_slot(session_id)
+        .ok_or_else(|| AppError::Stale("The capture to switch is no longer running".into()))?;
+    let (reply, receiver) = std_mpsc::sync_channel(1);
+    *slot.locked() = Some(SourceSwitch {
+        deadline: Instant::now() + SWITCH_TIMEOUT,
+        source: capture_source,
+        reply,
+    });
     tokio::task::spawn_blocking(move || {
         receiver
             .recv_timeout(SWITCH_TIMEOUT)
@@ -474,7 +471,7 @@ where
             stop_flag.store(true, Ordering::SeqCst);
             drop(thread);
             Err(AppError::Failed(format!(
-                "The microphone did not start in time: {error}"
+                "The audio capture did not start in time: {error}"
             )))
         }
     }
@@ -520,12 +517,23 @@ fn run_capture_thread<A: AudioSource, L: AudioLevelSink, S: EventSink>(
         .transpose()?;
     let mut dump = CaptureDump::from_env(output_sample_rate_hz, channel_count);
 
-    setup_tx
+    if control.setup_cancelled.load(Ordering::SeqCst) {
+        drop(recording);
+        drop(stream);
+        return Ok(());
+    }
+    if setup_tx
         .send(Ok(CaptureFormat {
             sample_rate_hz: output_sample_rate_hz,
             channels: channel_count,
         }))
-        .map_err(|error| AppError::Failed(error.to_string()))?;
+        .is_err()
+        || control.setup_cancelled.load(Ordering::SeqCst)
+    {
+        drop(recording);
+        drop(stream);
+        return Ok(());
+    }
 
     let mut active_source = capture_source;
     let channels = usize::from(channel_count);
@@ -536,6 +544,7 @@ fn run_capture_thread<A: AudioSource, L: AudioLevelSink, S: EventSink>(
     let mut delivered_samples: u64 = 0;
     let mut last_level = started;
     let mut last_callback = last_level;
+    let mut recoverable_error_since: Option<Instant> = None;
     let mut callback_count = context.callback_count.load(Ordering::Relaxed);
     let mut reported_status = SourceStatus::default();
     let mut has_reported_status = !active_source.is_playback();
@@ -557,35 +566,43 @@ fn run_capture_thread<A: AudioSource, L: AudioLevelSink, S: EventSink>(
             reply,
         }) = requested
         {
-            match source.open(&next_source, stop_flag) {
-                Ok(opened) if Instant::now() >= deadline => {
-                    drop(opened);
-                    let _ = reply.send(Err(AppError::Stale("Source switch expired".into())));
-                }
-                Ok(opened)
-                    if opened.output_sample_rate_hz == output_sample_rate_hz
-                        && opened.context.channel_count.max(1) == channel_count =>
-                {
-                    // Stop the old stream first so its final tail is complete, then
-                    // atomically replace the new stream's overlap buffer with that tail.
-                    drop(std::mem::replace(&mut stream, opened.stream));
-                    active_source = next_source;
-                    let old = std::mem::replace(&mut context, opened.context);
-                    let tail = std::mem::take(&mut *old.pending_samples.locked());
-                    *context.pending_samples.locked() = tail;
-                    measured_pending = 0;
-                    callback_count = context.callback_count.load(Ordering::Relaxed);
-                    last_callback = clock.now();
-                    reported_status = SourceStatus::default();
-                    has_reported_status = false;
-                    let _ = reply.send(Ok(()));
-                }
-                Ok(_) => {
-                    let error = AppError::Failed("The new source records at another rate".into());
-                    let _ = reply.send(Err(error));
-                }
-                Err(error) => {
-                    let _ = reply.send(Err(error));
+            if !active_source.is_playback() || active_source.is_dialog() {
+                let _ = reply.send(Err(AppError::InvalidInput(
+                    "Only a playback capture can switch sources".into(),
+                )));
+            } else {
+                match source.open(&next_source, stop_flag) {
+                    Ok(opened) if Instant::now() >= deadline => {
+                        drop(opened);
+                        let _ = reply.send(Err(AppError::Stale("Source switch expired".into())));
+                    }
+                    Ok(opened)
+                        if opened.output_sample_rate_hz == output_sample_rate_hz
+                            && opened.context.channel_count.max(1) == channel_count =>
+                    {
+                        // Stop the old stream first so its final tail is complete, then
+                        // atomically replace the new stream's overlap buffer with that tail.
+                        drop(std::mem::replace(&mut stream, opened.stream));
+                        active_source = next_source;
+                        let old = std::mem::replace(&mut context, opened.context);
+                        let tail = std::mem::take(&mut *old.pending_samples.locked());
+                        *context.pending_samples.locked() = tail;
+                        measured_pending = 0;
+                        callback_count = context.callback_count.load(Ordering::Relaxed);
+                        last_callback = clock.now();
+                        recoverable_error_since = None;
+                        reported_status = SourceStatus::default();
+                        has_reported_status = false;
+                        let _ = reply.send(Ok(()));
+                    }
+                    Ok(_) => {
+                        let error =
+                            AppError::Failed("The new source records at another rate".into());
+                        let _ = reply.send(Err(error));
+                    }
+                    Err(error) => {
+                        let _ = reply.send(Err(error));
+                    }
                 }
             }
         }
@@ -594,14 +611,19 @@ fn run_capture_thread<A: AudioSource, L: AudioLevelSink, S: EventSink>(
         if received != callback_count {
             callback_count = received;
             last_callback = clock.now();
+            recoverable_error_since = None;
             if let Some(message) = context.recoverable_error.locked().take() {
                 log::info!("Voice capture recovered from: {message}");
             }
         } else if !stop_flag.load(Ordering::SeqCst) {
-            let silent_for = clock.now().saturating_duration_since(last_callback);
+            let now = clock.now();
+            let silent_for = now.saturating_duration_since(last_callback);
             let recoverable_error = context.recoverable_error.locked().clone();
             let is_failed = match recoverable_error {
-                Some(_) => silent_for >= STREAM_ERROR_GRACE,
+                Some(_) => {
+                    let since = *recoverable_error_since.get_or_insert(now);
+                    now.saturating_duration_since(since) >= STREAM_ERROR_GRACE
+                }
                 // a playback source has no callbacks while nothing plays
                 None => !context.fills_gaps && silent_for >= CALLBACK_TIMEOUT,
             };
@@ -953,7 +975,10 @@ impl FrameConverter {
             *level = (level.0.max(rms), level.1.max(peak));
         }
         if let Ok(mut pending) = pending.lock() {
-            pending.extend_from_slice(&self.converted);
+            const MAX_PENDING_SAMPLES: usize = TARGET_SAMPLE_RATE_HZ as usize * 30 * 2;
+            if pending.len() + self.converted.len() <= MAX_PENDING_SAMPLES {
+                pending.extend_from_slice(&self.converted);
+            }
         }
     }
 }

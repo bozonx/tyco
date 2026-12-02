@@ -20,18 +20,36 @@ pub(crate) fn app_root(processes: &[ProcessEntry], pid: u32) -> Option<&ProcessE
     }
     // Executables in the same installation directory share an application: walk up to
     // the topmost one, guarding against a loop of reused ids
-    for _ in 0..processes.len() {
+    let mut visited = Vec::new();
+    while !visited.contains(&current.pid) {
+        visited.push(current.pid);
         let parent = processes.iter().find(|process| {
             process.pid == current.parent_pid
                 && process.pid != current.pid
                 && same_application(&process.exe_name, &current.exe_name)
         });
         match parent {
-            Some(parent) => current = parent,
+            Some(parent) => {
+                if let Some(cycle_start) = visited.iter().position(|&p| p == parent.pid) {
+                    // Canonicalize a PID-reuse cycle to its lowest PID so all members
+                    // resolve to one deterministic root instead of duplicating streams.
+                    let canonical_pid = visited[cycle_start..].iter().copied().min()?;
+                    return processes
+                        .iter()
+                        .find(|process| process.pid == canonical_pid);
+                }
+                current = parent;
+            }
             None => break,
         }
     }
     Some(current)
+}
+
+fn is_shared_system_dir(dir: &str) -> bool {
+    dir.ends_with("\\windows\\system32")
+        || dir.ends_with("\\windows\\syswow64")
+        || dir.ends_with("\\windows")
 }
 
 fn same_application(left: &str, right: &str) -> bool {
@@ -45,7 +63,10 @@ fn same_application(left: &str, right: &str) -> bool {
         path.rsplit_once('\\')
             .map(|(directory, _)| directory.to_ascii_lowercase())
     };
-    matches!((directory(left), directory(right)), (Some(left), Some(right)) if left == right && !left.ends_with("\\windows\\system32"))
+    matches!(
+        (directory(left), directory(right)),
+        (Some(left), Some(right)) if left == right && !is_shared_system_dir(&left)
+    )
 }
 
 /// The roots of the trees of the application `app_id`, an executable name.

@@ -126,6 +126,7 @@
       </div>
       <VoiceRecognitionMenu
         v-if="isInlineVoice"
+        :key="menuModalsStore.currentStepId"
         variant="bar"
         chat
         v-bind="voiceParams"

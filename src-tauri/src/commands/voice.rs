@@ -10,9 +10,7 @@ use crate::services::voice::{AudioInputDevice, CaptureSource, VoiceCaptureInfo};
 /// Lists the microphones available on this machine.
 #[tauri::command]
 pub async fn list_input_devices() -> Result<Vec<AudioInputDevice>, AppError> {
-    tokio::task::spawn_blocking(voice::list_input_devices)
-        .await
-        .map_err(|error| AppError::Failed(format!("input device list task failed: {error}")))?
+    crate::services::background::run_blocking(voice::list_input_devices).await?
 }
 
 /// Starts recording `source`, the microphone by default; PCM16 chunks, then

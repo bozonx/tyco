@@ -201,7 +201,7 @@ export function createListenModel(deps: ListenModelDependencies) {
         onError: (error) => {
           if (run !== generation || phase.value !== 'recording') return
           // what was heard before the failure is not lost
-          if (liveTranscriptText(transcript.value)) {
+          if (liveTranscriptText(transcript.value).trim()) {
             errorCause.value = error
             errorText.value = deps.describeError(error)
             void stop()

@@ -56,8 +56,10 @@ export async function createRotatingSttStream(
     timer = setTimeout(() => {
       rotate = true
     }, maxConnectionMs)
+    const connectSignal =
+      first !== undefined ? AbortSignal.timeout(20_000) : request.connectSignal
     try {
-      return await open({ ...request, audio }, () => {
+      return await open({ ...request, audio, connectSignal }, () => {
         rotate = true
       })
     } catch (error) {

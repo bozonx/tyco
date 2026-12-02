@@ -1,4 +1,5 @@
 import { type CommandConfig, commandTakesSelection } from '@tyco/shared'
+import { i18n } from '../i18n'
 import { messages } from '../i18n/messages'
 import {
   commandTakesText,
@@ -251,12 +252,9 @@ function resolveFrom(
               skipped: m.skipped,
             })
           } else if (phrase.length > 0 && tail.length > valueWords.length) {
-            // Skip filler/hesitation words before the spoken parameter value
-            for (
-              let skip = 1;
-              skip <= tail.length - valueWords.length;
-              skip++
-            ) {
+            // Skip at most 2 filler/hesitation words before the spoken parameter value
+            const maxSkip = Math.min(2, tail.length - valueWords.length)
+            for (let skip = 1; skip <= maxSkip; skip++) {
               if (startsWith(tail.slice(skip), valueWords)) {
                 next.push({
                   offset: m.offset + skip + valueWords.length,
@@ -367,10 +365,9 @@ function resolveFrom(
       })
     }
   }
-  const longest = Math.max(
-    0,
-    ...candidates.map((item) => item.consumedWordCount)
-  )
+  const matchedWords = (item: VoiceCandidate) =>
+    item.consumedWordCount - (item.skippedWordCount ?? 0)
+  const longest = Math.max(0, ...candidates.map(matchedWords))
   if (
     parameterError &&
     parameterErrorDepth >= longest &&
@@ -386,7 +383,7 @@ function resolveFrom(
   if (incompleteDepth > longest)
     return { kind: 'incomplete', candidates: [], parameterChoices }
   const longestCandidates = candidates.filter(
-    (item) => item.consumedWordCount === longest
+    (item) => matchedWords(item) === longest
   )
   const minSkipped = Math.min(
     ...longestCandidates.map((item) => item.skippedWordCount ?? 0)
@@ -547,7 +544,15 @@ function commandRoutes(
       parameters: [],
     }))
   const routes: VoiceRoute[] = []
-  for (const [localeId, locale] of Object.entries(messages)) {
+  for (const localeId of Object.keys(messages) as Array<
+    keyof typeof messages
+  >) {
+    const runtimeLocale = i18n.global.getLocaleMessage(localeId) as
+      Record<string, unknown> | undefined
+    const locale =
+      runtimeLocale && Object.keys(runtimeLocale).length > 0
+        ? runtimeLocale
+        : messages[localeId]
     const defaults = tool?.voicePhrasesKey
       ? localeMessage(locale, tool.voicePhrasesKey)
       : undefined

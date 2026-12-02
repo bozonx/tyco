@@ -1484,6 +1484,8 @@
         "isHeadphonesNoticeAcknowledged": { "type": "boolean" },
         "isRecordingMixedDown": { "type": "boolean", "default": false },
         "isRecordingProcessed": { "type": "boolean", "default": true },
+        "selectionIncludeMe": { "type": "boolean", "default": true },
+        "selectionUseTranslation": { "type": "boolean", "default": false },
         "isHistoryOpen": { "type": "boolean", "default": false }
       },
       "required": [

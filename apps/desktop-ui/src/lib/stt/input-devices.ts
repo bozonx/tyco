@@ -1,6 +1,6 @@
 import type { AudioInputDevice, VoiceCaptureEvent } from '@tyco/shared'
 
-import { errorMessage, isArrayBuffer, type NetIpc } from '../net/net-ipc'
+import { isArrayBuffer, type NetIpc } from '../net/net-ipc'
 import type { ControlOption } from '../ui/control-option'
 
 /** Lists input devices (microphones) available on this machine. */
@@ -82,15 +82,18 @@ export function createMicrophoneTester(
     async start(microphoneId) {
       await stop()
       const run = ++generation
+      let ended = false
       const trimmed = microphoneId?.trim()
       const started = await deps.ipc.invoke('start_voice_capture', {
         onAudio: deps.ipc.createChannel((message: unknown) => {
           if (run !== generation || isArrayBuffer(message)) return
           const event = message as VoiceCaptureEvent
           if (event.type === 'end' || event.type === 'superseded') {
+            ended = true
             sessionId = undefined
             deps.onStopped()
           } else if (event.type === 'error') {
+            ended = true
             sessionId = undefined
             deps.onError(event.message)
             deps.onStopped()
@@ -105,14 +108,8 @@ export function createMicrophoneTester(
           .catch(() => undefined)
         return
       }
-      sessionId = started.sessionId
+      if (!ended) sessionId = started.sessionId
     },
-    stop: async () => {
-      try {
-        await stop()
-      } catch (error) {
-        deps.onError(errorMessage(error))
-      }
-    },
+    stop,
   }
 }

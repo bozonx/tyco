@@ -207,6 +207,9 @@ struct Upsampler {
     /// Where the next output sample lies after `previous`, in input samples.
     position: f64,
     previous: f32,
+    /// True after the unity-rate fast path already emitted `previous`, so
+    /// leaving the fast path advances by `step` instead of duplicating it.
+    previous_emitted: bool,
 }
 
 impl Upsampler {
@@ -218,6 +221,7 @@ impl Upsampler {
             step: base_step,
             position: 0.0,
             previous: 0.0,
+            previous_emitted: false,
         }
     }
 
@@ -230,8 +234,13 @@ impl Upsampler {
             output.extend_from_slice(input);
             if let Some(&last) = input.last() {
                 self.previous = last;
+                self.previous_emitted = true;
             }
             return;
+        }
+        if self.previous_emitted {
+            self.position = self.step;
+            self.previous_emitted = false;
         }
         for &raw in input {
             let sample = sanitize_sample(raw);
@@ -374,7 +383,7 @@ impl Mix {
         self.mixer.push(MICROPHONE, &self.mic_scratch);
 
         // Compensate hardware clock drift only while both streams are actively
-        // delivering audio so silence pauses never skew the rate.
+        // delivering audio so silence pauses never skew or latch the rate.
         if has_playback && has_mic {
             if let Some(offset) = self.mixer.cursor_offset(MICROPHONE, PLAYBACK) {
                 self.drift_ema += 0.05 * (offset as f64 - self.drift_ema);
@@ -387,6 +396,9 @@ impl Mix {
                     self.upsampler.set_drift_ratio(1.0);
                 }
             }
+        } else {
+            self.drift_ema = 0.0;
+            self.upsampler.set_drift_ratio(1.0);
         }
 
         // the microphone's errors are the mixed stream's own; playback's

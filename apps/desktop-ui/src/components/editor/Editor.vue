@@ -42,6 +42,7 @@
 
     <div v-if="isInlineVoice" class="editor-voice-bar">
       <VoiceRecognitionMenu
+        :key="menuModalsStore.currentStepId"
         variant="bar"
         v-bind="voiceParams"
         @cancelled="menuModalsStore.closeAll()"

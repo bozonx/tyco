@@ -46,30 +46,41 @@ const items = computed(() => [
   {
     label: t('settings.microphoneSystemDefault'),
     icon: 'mdi:microphone',
+    selected: !props.microphoneId,
     action: () => emit('select', ''),
   },
   ...devices.value.map((device) => ({
     label: device.label,
     icon: 'mdi:microphone',
+    selected: props.microphoneId === device.id,
     action: () => emit('select', device.id),
   })),
   {
     label: t('listen.switchToListen'),
     icon: 'mdi:volume-high',
+    separatorBefore: true,
     disabled: !desktop.desktopState.canListen,
     action: () => emit('switch'),
   },
 ])
+let loadGeneration = 0
 async function loadDevices(open: boolean) {
+  const run = ++loadGeneration
   if (!open) return
   try {
-    devices.value = await listInputDevices(tauriNetIpc)
+    const listed = await listInputDevices(tauriNetIpc)
+    if (run === loadGeneration) devices.value = listed
   } catch {
-    devices.value = []
+    if (run === loadGeneration) devices.value = []
   }
 }
 function handleModeSwitch(event: KeyboardEvent) {
-  if (props.disabled || !isModeSwitchKey(event)) return
+  if (
+    props.disabled ||
+    !desktop.desktopState.canListen ||
+    !isModeSwitchKey(event)
+  )
+    return
   event.preventDefault()
   emit('switch')
 }

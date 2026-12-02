@@ -1,5 +1,7 @@
 import type { SttConfig, SttProvider } from '@tyco/shared'
 
+import { DEFAULT_GEMINI_LIVE_MODEL } from './gemini-live-provider'
+
 /** What dictation runs on: the chosen provider with its settings */
 export interface SttModel {
   provider: SttProvider
@@ -26,7 +28,8 @@ export function activeSttModel(config: SttConfig): SttModel {
     return {
       provider: 'geminiLive',
       modelId:
-        config.providers.geminiLive?.modelId || 'gemini-3.5-transcribe-live',
+        config.providers.geminiLive?.modelId?.trim() ||
+        DEFAULT_GEMINI_LIVE_MODEL,
     }
   return {
     provider: 'deepgram',

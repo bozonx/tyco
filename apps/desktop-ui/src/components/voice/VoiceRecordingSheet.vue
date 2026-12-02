@@ -1,5 +1,8 @@
 <template>
-  <ActionOverlayLayout :title="title" :on-esc="cancel">
+  <ActionOverlayLayout
+    :title="title"
+    :on-esc="hasBack && onBack ? onBack : cancel"
+  >
     <template #header-extra>
       <SttLanguagePicker
         placement="bottom"

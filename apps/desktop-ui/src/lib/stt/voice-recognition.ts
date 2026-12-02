@@ -301,6 +301,7 @@ export function createVoiceRecognition(deps: VoiceRecognitionDependencies) {
     const generation = sessionGeneration
     let signal = voiceSession.signal
     const isCurrent = () => generation === sessionGeneration && !signal?.aborted
+    let keptStartError = false
     isFinishing.value = true
     voiceSession.stopTimer()
     contextual?.markFinishing()
@@ -312,7 +313,7 @@ export function createVoiceRecognition(deps: VoiceRecognitionDependencies) {
       signal = voiceSession.signal
       if (!isCurrent()) return
       if (!hasSession || signal?.aborted) {
-        notifyCancelled()
+        if (!keptStartError) notifyCancelled()
         return
       }
       hasSession = false
@@ -321,6 +322,7 @@ export function createVoiceRecognition(deps: VoiceRecognitionDependencies) {
       // the provider's last words arrive after the microphone is off
       const recognizedText = await finishDictation()
       if (!isCurrent()) return
+      transcript.value = { committed: transcript.value.committed, draft: '' }
       finishingText = recognizedText
       isTranscribing.value = false
 
@@ -473,7 +475,14 @@ export function createVoiceRecognition(deps: VoiceRecognitionDependencies) {
             return
           }
           // a reply that arrived after the user cancelled it is not used
-          if (!controller.signal.aborted && processedText.trim()) {
+          const contextualFailed = Boolean(
+            !isStyled && correctContextually?.lastError !== undefined
+          )
+          if (
+            !controller.signal.aborted &&
+            !contextualFailed &&
+            processedText.trim()
+          ) {
             resultText = processedText
             correctedText = processedText
             finishingText = processedText
@@ -482,10 +491,11 @@ export function createVoiceRecognition(deps: VoiceRecognitionDependencies) {
             })
           } else {
             postProcessFailed = true
-            await saveFailure(sourceId, undefined, {
-              isTimedOut,
-              isCancelled: controller.signal.aborted,
-            })
+            await saveFailure(
+              sourceId,
+              contextualFailed ? correctContextually?.lastError : undefined,
+              { isTimedOut, isCancelled: controller.signal.aborted }
+            )
           }
         } catch (error) {
           postProcessFailed = true
@@ -551,7 +561,10 @@ export function createVoiceRecognition(deps: VoiceRecognitionDependencies) {
           error,
           message || t('toast.voiceRecognitionFailed')
         )
-        if (outcome === 'keep') return
+        if (outcome === 'keep') {
+          keptStartError = true
+          return
+        }
         if (outcome !== 'handled') {
           if (message) toastText(message, 'error')
           else toastKey('toast.voiceRecognitionFailed', 'error')
@@ -564,10 +577,13 @@ export function createVoiceRecognition(deps: VoiceRecognitionDependencies) {
         isStarted.value = false
         isTranscribing.value = false
         isFinishing.value = false
-        if (signal?.aborted) notifyCancelled()
+        if (signal?.aborted && !keptStartError && !hasKeptStartError)
+          notifyCancelled()
       }
     }
   }
+
+  let hasKeptStartError = false
 
   /**
    * The microphone or the provider failed mid-dictation; the text so far is
@@ -582,12 +598,16 @@ export function createVoiceRecognition(deps: VoiceRecognitionDependencies) {
     if (!hasText.value) {
       hasSession = false
       const message = describeVoiceError(error)
-      voiceSession.abort()
       const outcome = deps.onStartError?.(
         error,
         message || t('toast.voiceRecognitionFailed')
       )
-      if (outcome === 'keep') return
+      if (outcome === 'keep') {
+        hasKeptStartError = true
+        voiceSession.abort()
+        return
+      }
+      voiceSession.abort()
       if (outcome !== 'handled') {
         if (message) toastText(message, 'error')
         else toastKey('toast.voiceRecognitionFailed', 'error')
@@ -607,6 +627,7 @@ export function createVoiceRecognition(deps: VoiceRecognitionDependencies) {
   }
 
   async function startSession(preserveHistory = false) {
+    if (cancelling) await cancelling
     // a session that broke keeps its text until it is finished or cancelled:
     // starting over, e.g. when the window is shown again, would drop it
     if (
@@ -618,6 +639,7 @@ export function createVoiceRecognition(deps: VoiceRecognitionDependencies) {
       starting
     )
       return
+    hasKeptStartError = false
     if (!preserveHistory) {
       historySession?.end()
       historySession?.update('')
@@ -688,7 +710,10 @@ export function createVoiceRecognition(deps: VoiceRecognitionDependencies) {
           error,
           message || t('toast.voiceRecognitionFailed')
         )
-        if (outcome === 'keep') return
+        if (outcome === 'keep') {
+          hasKeptStartError = true
+          return
+        }
         if (outcome !== 'handled') {
           if (message) toastText(message, 'error')
           else toastKey('toast.voiceRecognitionFailed', 'error')

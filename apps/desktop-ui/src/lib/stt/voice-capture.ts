@@ -60,6 +60,7 @@ export function createVoiceCaptureControl(ipc: NetIpc): VoiceCaptureControl {
   // the microphone is shared by the windows: a stop names the capture it ends,
   // so a late one leaves a capture started since, here or in another window
   let sessionId: number | undefined
+  let startGeneration = 0
 
   return {
     async start(
@@ -70,8 +71,10 @@ export function createVoiceCaptureControl(ipc: NetIpc): VoiceCaptureControl {
       dialogId,
       isMicrophoneMuted
     ) {
+      const run = ++startGeneration
       let overflowed = false
       let superseded = false
+      let ended = false
       let captureSessionId: number | undefined
       const queue = createAsyncQueue<AudioChunk>({
         maxBytes: 4 * 1024 * 1024,
@@ -86,7 +89,9 @@ export function createVoiceCaptureControl(ipc: NetIpc): VoiceCaptureControl {
         },
       })
       const clearSessionId = () => {
-        if (sessionId === captureSessionId) sessionId = undefined
+        ended = true
+        if (captureSessionId !== undefined && sessionId === captureSessionId)
+          sessionId = undefined
       }
       const onMessage = (message: unknown) => {
         if (isArrayBuffer(message)) {
@@ -126,9 +131,18 @@ export function createVoiceCaptureControl(ipc: NetIpc): VoiceCaptureControl {
           ...(isMicrophoneMuted !== undefined && { isMicrophoneMuted }),
         })
         captureSessionId = started.sessionId
-        sessionId = captureSessionId
-        if (overflowed && !isRecorded)
-          await ipc.invoke('stop_voice_capture', { sessionId })
+        if (run !== startGeneration) {
+          // stop() or a newer start() ran while start_voice_capture was in flight.
+          await ipc
+            .invoke('stop_voice_capture', { sessionId: captureSessionId })
+            .catch(() => undefined)
+        } else if (overflowed && !isRecorded) {
+          await ipc
+            .invoke('stop_voice_capture', { sessionId: captureSessionId })
+            .catch(() => undefined)
+        } else if (!ended) {
+          sessionId = captureSessionId
+        }
         const { sampleRate } = started
         return {
           sampleRate,
@@ -175,6 +189,7 @@ export function createVoiceCaptureControl(ipc: NetIpc): VoiceCaptureControl {
     },
 
     async stop() {
+      startGeneration += 1
       try {
         // nothing started here: there is nothing of ours to stop
         if (sessionId === undefined) return

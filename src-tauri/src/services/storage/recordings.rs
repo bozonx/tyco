@@ -33,17 +33,36 @@ use crate::errors::AppError;
 use crate::locks::MutexExt;
 use crate::services::atomic_file::create_private_dir;
 
-/// The recordings being written, by `(dialog_id, file_name)`: whether their
-/// dialog or file was discarded meanwhile. The file cannot be removed while it
-/// is open (Windows refuses, Linux would let it be published again), so the
-/// writer removes it when it closes.
-static WRITING: Mutex<BTreeMap<(String, String), bool>> = Mutex::new(BTreeMap::new());
+/// The recordings being written, by `(shared_root, dialog_id, file_name)`:
+/// whether their dialog or file was discarded meanwhile. Scoping by
+/// `shared_root` keeps persistent and session stores from colliding. The file
+/// cannot be removed while it is open (Windows refuses, Linux would let it be
+/// published again), so the writer removes it when it closes.
+static WRITING: Mutex<BTreeMap<(PathBuf, String, String), bool>> = Mutex::new(BTreeMap::new());
 
-/// The recording `(dialog_id, name)` starts being written, see `finish_writing`.
+fn store_root_of(path: &Path) -> PathBuf {
+    path.parent()
+        .and_then(Path::parent)
+        .map(Path::to_path_buf)
+        .unwrap_or_default()
+}
+
+/// The recording `(dialog_id, name)` starts being written for `shared_root`,
+/// see `finish_writing`.
+pub fn begin_writing_in(shared_root: &Path, dialog_id: &str, name: &str) {
+    WRITING.locked().insert(
+        (
+            shared_root.to_path_buf(),
+            dialog_id.to_owned(),
+            name.to_owned(),
+        ),
+        false,
+    );
+}
+
+#[cfg(test)]
 pub fn begin_writing(dialog_id: &str, name: &str) {
-    WRITING
-        .locked()
-        .insert((dialog_id.to_owned(), name.to_owned()), false);
+    begin_writing_in(Path::new(""), dialog_id, name);
 }
 
 /// Publishes or removes the closed file without holding the `WRITING` mutex
@@ -56,7 +75,11 @@ pub fn finish_writing(
     shared_path: &Path,
     has_audio: bool,
 ) -> Result<(), AppError> {
-    let key = (dialog_id.to_owned(), name.to_owned());
+    let key = (
+        store_root_of(shared_path),
+        dialog_id.to_owned(),
+        name.to_owned(),
+    );
     let should_discard = {
         let writing = WRITING.locked();
         writing.get(&key).copied().unwrap_or(false) || !has_audio
@@ -83,7 +106,7 @@ pub fn finish_writing(
 pub fn end_writing(dialog_id: &str, name: &str) -> bool {
     WRITING
         .locked()
-        .remove(&(dialog_id.to_owned(), name.to_owned()))
+        .remove(&(PathBuf::new(), dialog_id.to_owned(), name.to_owned()))
         .unwrap_or(false)
 }
 
@@ -91,7 +114,7 @@ pub(super) fn is_dialog_writing(dialog_id: &str) -> bool {
     WRITING
         .locked()
         .keys()
-        .any(|(active_dialog_id, _)| active_dialog_id == dialog_id)
+        .any(|(_, active_dialog_id, _)| active_dialog_id == dialog_id)
 }
 
 /// Whether any recording is currently being written or published.
@@ -387,7 +410,10 @@ pub fn playable_file_in_any(
     let name = checked_name(name)?;
     if WRITING
         .locked()
-        .contains_key(&(dialog_id.to_owned(), name.to_owned()))
+        .keys()
+        .any(|(_, active_dialog_id, active_name)| {
+            active_dialog_id == dialog_id && active_name == name
+        })
     {
         return Err(AppError::NotFound("The recording is being written".into()));
     }
@@ -438,6 +464,7 @@ pub fn shared_folder(dirs: &RecordingDirs, dialog_id: Option<&str>) -> Result<Pa
         }
         None => dirs.shared.clone(),
     };
+    ensure_write_allowed(&target)?;
     create_private_dir(&target)?;
     Ok(target)
 }
@@ -471,13 +498,19 @@ pub fn show(app: &AppHandle, dialog_id: &str, name: &str) -> Result<(), AppError
     )?)
 }
 
+/// Upper bound on whole-file recording reads over IPC (matches `media_protocol.rs`).
+const MAX_READ_BYTES: u64 = 64 * 1024 * 1024;
+
 /// The bytes of a finished recording `(dialog_id, name)`.
 pub fn read_file(app: &AppHandle, dialog_id: &str, name: &str) -> Result<Vec<u8>, AppError> {
-    Ok(fs::read(playable_file_in_any(
-        &RecordingDirs::search_dirs(app),
-        dialog_id,
-        name,
-    )?)?)
+    let path = playable_file_in_any(&RecordingDirs::search_dirs(app), dialog_id, name)?;
+    let size = fs::metadata(&path)?.len();
+    if size > MAX_READ_BYTES {
+        return Err(AppError::Failed(
+            "The recording file is too large to load into memory".into(),
+        ));
+    }
+    Ok(fs::read(path)?)
 }
 
 /// Removes a single recording `(dialog_id, name)` wherever it is, and cleans up
@@ -487,15 +520,19 @@ fn remove_file(dirs: &RecordingDirs, dialog_id: &str, name: &str) -> Result<(), 
     let shared_path = shared_dir.join(name);
     ensure_write_allowed(&shared_path)?;
 
-    let key = (dialog_id.to_owned(), name.to_owned());
     let is_writing = {
         let mut writing = WRITING.locked();
-        if let Some(discard) = writing.get_mut(&key) {
-            *discard = true;
-            true
-        } else {
-            false
+        let mut matched = false;
+        for ((root, active_dialog_id, active_name), discard) in writing.iter_mut() {
+            if (root.as_os_str().is_empty() || root == &dirs.shared)
+                && active_dialog_id == dialog_id
+                && active_name == name
+            {
+                *discard = true;
+                matched = true;
+            }
         }
+        matched
     };
 
     remove_file_if_present(&shared_path)?;
@@ -524,8 +561,10 @@ pub fn remove_dialog(dirs: &RecordingDirs, dialog_id: &str) -> Result<(), AppErr
     let writing_names: HashSet<String> = {
         let mut writing = WRITING.locked();
         let mut names = HashSet::new();
-        for ((active_dialog_id, name), discard) in writing.iter_mut() {
-            if active_dialog_id == dialog_id {
+        for ((root, active_dialog_id, name), discard) in writing.iter_mut() {
+            if (root.as_os_str().is_empty() || root == &dirs.shared)
+                && active_dialog_id == dialog_id
+            {
                 *discard = true;
                 names.insert(name.clone());
             }
@@ -556,9 +595,11 @@ pub fn clear(dirs: &RecordingDirs) -> Result<(), AppError> {
     let writing_keys: HashSet<(String, String)> = {
         let mut writing = WRITING.locked();
         let mut keys = HashSet::new();
-        for (key, discard) in writing.iter_mut() {
-            *discard = true;
-            keys.insert(key.clone());
+        for ((root, active_dialog_id, name), discard) in writing.iter_mut() {
+            if root.as_os_str().is_empty() || root == &dirs.shared {
+                *discard = true;
+                keys.insert((active_dialog_id.clone(), name.clone()));
+            }
         }
         keys
     };

@@ -131,14 +131,19 @@ fn spawn_listen_probe(app: AppHandle) -> Result<(), AppError> {
                     });
                     super::publish_state(&app, &state);
                 }
-                if stop.wait(std::time::Duration::from_secs(5)) {
+                let poll_interval = if can_listen {
+                    std::time::Duration::from_secs(30)
+                } else {
+                    std::time::Duration::from_secs(5)
+                };
+                if stop.wait(poll_interval) {
                     break;
                 }
             }
         })
 }
 
-const SHUTDOWN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(3);
+const SHUTDOWN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// Drain services off the UI thread so queued window operations can complete.
 pub fn request_exit(app: &AppHandle) {

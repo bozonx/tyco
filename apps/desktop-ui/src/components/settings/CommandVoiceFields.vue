@@ -19,7 +19,9 @@
         <FieldTextArea
           :model-value="command.phrases.join('\n')"
           :placeholder="phrasesPlaceholder"
-          @update:model-value="emit('update', { phrases: $event.split('\n') })"
+          @update:model-value="
+            emit('update', { phrases: $event ? $event.split('\n') : [] })
+          "
         />
       </FieldRow>
       <InlineNotice
@@ -61,7 +63,11 @@ import FieldRow from '../common/FieldRow.vue'
 import FieldSwitch from '../common/FieldSwitch.vue'
 import FieldTextArea from '../common/FieldTextArea.vue'
 import InlineNotice from '../common/InlineNotice.vue'
-import type { CommandConfig, UserConfig } from '@tyco/shared'
+import {
+  type CommandConfig,
+  type UserConfig,
+  builtinTranslateCommand,
+} from '@tyco/shared'
 
 const props = defineProps<{ command: CommandConfig; userConfig?: UserConfig }>()
 const emit = defineEmits<{ update: [patch: Partial<CommandConfig>] }>()
@@ -70,17 +76,21 @@ const desktopStore = useDesktopStore()
 const operationsStore = useOperationsStore()
 const pluginVoiceCommands = usePluginVoiceCommands()
 /** The commands spoken beside this one, the voice calls of plugins included */
-const voiceCatalog = computed(() => [
-  ...(
-    props.userConfig?.commands ??
-    desktopStore.userConfig.commands ??
-    []
-  ).filter((item) => item.id !== props.command.id),
-  ...pluginVoiceCommands(props.userConfig),
-  props.command,
-])
+const voiceCatalog = computed(() => {
+  const effectiveConfig = props.userConfig ?? desktopStore.userConfig
+  return [
+    ...(effectiveConfig.translation?.isVoiceCommandEnabled !== false
+      ? [builtinTranslateCommand()]
+      : []),
+    ...(effectiveConfig.commands ?? []).filter(
+      (item) => item.id !== props.command.id
+    ),
+    ...pluginVoiceCommands(props.userConfig),
+    props.command,
+  ]
+})
 const voiceRoutes = computed(() =>
-  compileVoiceRoutes(voiceCatalog.value, operationsStore)
+  compileVoiceRoutes(voiceCatalog.value, operationsStore, true)
 )
 /**
  * A command whose phrase names a parameter shows the phrases of its tool, the

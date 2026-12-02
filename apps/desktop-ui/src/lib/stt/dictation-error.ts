@@ -92,14 +92,18 @@ export function isRetryableDictationError(error: unknown): boolean {
 }
 
 const AUTH_ERROR_RE =
-  /\b(?:401|403|unauthorized|forbidden|authentication)\b|invalid.{0,20}(?:api.?key|token|credentials)/i
-const LOCAL_REFUSED_RE = /connection refused|econnrefused/i
+  /\b(?:401|403|unauthorized|forbidden|authentication|api_key_invalid)\b|invalid.{0,20}(?:api.?key|token|credentials)|api.?key.{0,20}(?:not valid|invalid)/i
+const LOCAL_REFUSED_RE =
+  /connection refused|econnrefused|os error 10061|actively refused/i
+const FINAL_TIMEOUT_RE =
+  /timed out waiting for the final speech recognition result/i
 const CONNECTION_ERROR_RE =
   /failed to lookup address|dns error|enotfound|etimedout|econnreset|ehostunreach|network is unreachable|timed out|socket closed before opening|connection closed without a close frame|closed with 1006|without confirming the final transcription|tls|certificate|broken pipe|unexpected eof|fetch failed|network error/i
 
 function classifyProviderError(message: string): DictationErrorKind {
   if (AUTH_ERROR_RE.test(message)) return 'auth'
   if (LOCAL_REFUSED_RE.test(message)) return 'localServerUnavailable'
+  if (FINAL_TIMEOUT_RE.test(message)) return 'timeout'
   if (CONNECTION_ERROR_RE.test(message)) return 'connection'
   return 'provider'
 }
