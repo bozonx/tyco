@@ -611,13 +611,22 @@ export const useDialogStore = defineStore('dialog', () => {
    * tokens and recording writes silence on channel 0.
    */
   async function toggleMicrophone() {
+    if (status.value === 'running' && !session.hasMicrophoneCapture) {
+      // Capture fell back to system-only (mono) because no microphone was
+      // available; keep the UI honest instead of pretending the mic is live.
+      hasMicrophone.value = false
+      return
+    }
     const nextActive = !hasMicrophone.value
     hasMicrophone.value = nextActive
     void updateConfig({ source: nextActive ? 'microphoneAndSystem' : 'system' })
     if (status.value === 'running') {
       session.setMicrophoneMuted(!nextActive)
-      await useIpcStore().call('set_capture_microphone_muted', {
-        isMuted: !nextActive,
+      await capture.setMicrophoneMuted?.(!nextActive).catch((error) => {
+        clientLogger.warn(
+          `Could not update microphone mute state: ${String(error)}`,
+          'dialog'
+        )
       })
       if (!nextActive) {
         levels.me = 0

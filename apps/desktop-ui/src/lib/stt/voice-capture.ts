@@ -49,6 +49,8 @@ export interface VoiceCaptureControl {
   ) => Promise<VoiceCapture>
   /** Records another playback source in the running capture */
   switchSource: (source: CaptureSource) => Promise<void>
+  /** Mutes or unmutes the microphone channel of the running capture */
+  setMicrophoneMuted?: (isMuted: boolean) => Promise<void>
   /** Resolves once the microphone is off; `audio` then drains and ends */
   stop: () => Promise<void>
 }
@@ -76,12 +78,16 @@ export function createVoiceCaptureControl(ipc: NetIpc): VoiceCaptureControl {
         sizeOf: (chunk) => chunk.data.byteLength,
         onOverflow: () => {
           overflowed = true
-          if (captureSessionId !== undefined)
+          // Do not kill an active call recording just because the STT consumer fell behind.
+          if (!isRecorded && captureSessionId !== undefined)
             void ipc
               .invoke('stop_voice_capture', { sessionId: captureSessionId })
               .catch(() => undefined)
         },
       })
+      const clearSessionId = () => {
+        if (sessionId === captureSessionId) sessionId = undefined
+      }
       const onMessage = (message: unknown) => {
         if (isArrayBuffer(message)) {
           queue.push({ data: new Uint8Array(message) })
@@ -93,15 +99,20 @@ export function createVoiceCaptureControl(ipc: NetIpc): VoiceCaptureControl {
           handlers.onSourceLost?.(event.source)
         else if (event.type === 'recordingFailed')
           handlers.onRecordingFailed?.(event.message)
-        else if (event.type === 'end') queue.end()
-        else if (event.type === 'superseded') {
+        else if (event.type === 'end') {
+          clearSessionId()
+          queue.end()
+        } else if (event.type === 'superseded') {
           // the audio before it is complete: it ends as usual
           superseded = true
+          clearSessionId()
           queue.end()
-        } else if (event.type === 'error')
+        } else if (event.type === 'error') {
+          clearSessionId()
           queue.fail(
             new DictationError('microphoneLost', event.message, event.message)
           )
+        }
       }
 
       try {
@@ -116,7 +127,8 @@ export function createVoiceCaptureControl(ipc: NetIpc): VoiceCaptureControl {
         })
         captureSessionId = started.sessionId
         sessionId = captureSessionId
-        if (overflowed) await ipc.invoke('stop_voice_capture', { sessionId })
+        if (overflowed && !isRecorded)
+          await ipc.invoke('stop_voice_capture', { sessionId })
         const { sampleRate } = started
         return {
           sampleRate,
@@ -153,11 +165,22 @@ export function createVoiceCaptureControl(ipc: NetIpc): VoiceCaptureControl {
       }
     },
 
+    async setMicrophoneMuted(isMuted) {
+      if (sessionId === undefined) return
+      try {
+        await ipc.invoke('set_capture_microphone_muted', { sessionId, isMuted })
+      } catch (error) {
+        throw new Error(errorMessage(error), { cause: error })
+      }
+    },
+
     async stop() {
       try {
         // nothing started here: there is nothing of ours to stop
         if (sessionId === undefined) return
-        await ipc.invoke('stop_voice_capture', { sessionId })
+        const id = sessionId
+        sessionId = undefined
+        await ipc.invoke('stop_voice_capture', { sessionId: id })
       } catch (error) {
         throw new Error(errorMessage(error), { cause: error })
       }

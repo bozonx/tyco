@@ -7,6 +7,8 @@
 //! without pumping between syllables.
 use std::collections::VecDeque;
 
+use super::audio_processing::sanitize_sample;
+
 /// The highest sample that leaves the limiter: about -1 dBFS.
 const CEILING: f32 = 0.9;
 /// How far the limiter looks ahead, and so how late its samples are.
@@ -47,23 +49,34 @@ impl PeakLimiter {
 
     pub(crate) fn process(&mut self, input: &[f32]) -> Vec<f32> {
         let mut output = Vec::with_capacity(input.len());
-        for &sample in input {
+        self.process_into(input, &mut output);
+        output
+    }
+
+    pub(crate) fn process_into(&mut self, input: &[f32], output: &mut Vec<f32>) {
+        output.reserve(input.len());
+        for &raw in input {
+            let sample = sanitize_sample(raw);
             self.delay.push_back(sample);
             self.needed.push_back(needed_gain(sample));
             if self.delay.len() > self.lookahead {
                 output.push(self.next());
             }
         }
-        output
     }
 
     /// The samples still in the delay line: the capture is over.
     pub(crate) fn finish(&mut self) -> Vec<f32> {
         let mut output = Vec::with_capacity(self.delay.len());
+        self.finish_into(&mut output);
+        output
+    }
+
+    pub(crate) fn finish_into(&mut self, output: &mut Vec<f32>) {
+        output.reserve(self.delay.len());
         while !self.delay.is_empty() {
             output.push(self.next());
         }
-        output
     }
 
     fn next(&mut self) -> f32 {

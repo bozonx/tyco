@@ -26,8 +26,10 @@ fn run_capture<A: AudioSource, L: AudioLevelSink, S: EventSink>(
 ) -> Result<(), AppError> {
     let switch = SourceSwitchSlot::default();
     let is_mic_muted = AtomicBool::new(false);
+    let setup_cancelled = AtomicBool::new(false);
     let control = CaptureControl {
         stop_flag,
+        setup_cancelled: &setup_cancelled,
         superseded,
         switch: &switch,
         is_microphone_muted: &is_mic_muted,
@@ -96,7 +98,7 @@ impl EventSink for Trace {
 }
 
 struct TestStream {
-    pending_pcm_samples: Arc<Mutex<Vec<i16>>>,
+    pending_samples: Arc<Mutex<Vec<f32>>>,
     trace: Trace,
 }
 
@@ -104,7 +106,7 @@ impl Drop for TestStream {
     fn drop(&mut self) {
         self.trace.push("drop-stream");
         // Simulate the last callback completing when the stream shuts down.
-        self.pending_pcm_samples.lock().unwrap().push(7);
+        self.pending_samples.lock().unwrap().push(7.0 / 32768.0);
     }
 }
 
@@ -128,15 +130,15 @@ impl AudioSource for TestSource {
             return Err(AppError::Failed("device unavailable".into()));
         }
         stop_flag.store(self.stop_on_open, Ordering::SeqCst);
-        let pending_pcm_samples = Arc::new(Mutex::new(vec![1; 1600]));
+        let pending_samples = Arc::new(Mutex::new(vec![1.0 / 32768.0; 1600]));
         Ok(OpenedCapture {
             stream: TestStream {
-                pending_pcm_samples: Arc::clone(&pending_pcm_samples),
+                pending_samples: Arc::clone(&pending_samples),
                 trace: self.trace.clone(),
             },
             output_sample_rate_hz: TARGET_SAMPLE_RATE_HZ,
             context: StreamContext {
-                pending_pcm_samples,
+                pending_samples,
                 stream_error: Arc::new(Mutex::new(self.stream_error.clone())),
                 recoverable_error: Arc::new(Mutex::new(None)),
                 current_level: Arc::new(Mutex::new((0.5, 0.75))),
@@ -147,7 +149,7 @@ impl AudioSource for TestSource {
                 fills_gaps: false,
                 channel_count: 1,
                 status: Arc::default(),
-                unprocessed_pcm_samples: None,
+                unprocessed_samples: None,
             },
         })
     }
@@ -338,7 +340,7 @@ fn recurring_callbacks_keep_capture_alive_even_when_samples_are_silent() {
         ) -> Result<OpenedCapture<TestStream>, AppError> {
             let mut opened = TestSource::default().open(source, stop)?;
             opened.context.callback_count = Arc::clone(&self.0);
-            opened.context.pending_pcm_samples.locked().fill(0);
+            opened.context.pending_samples.locked().fill(0.0);
             Ok(opened)
         }
     }
@@ -427,7 +429,7 @@ fn device_setup_errors_are_returned_without_a_tauri_runtime() {
         CaptureSessionOptions {
             id: 1,
             setup_timeout: Duration::from_secs(1),
-            is_microphone_muted: false,
+            is_microphone_muted: Arc::new(AtomicBool::new(false)),
             recording: None,
         },
     )
@@ -468,7 +470,7 @@ fn setup_timeout_signals_stop_without_joining_a_blocked_device() {
         CaptureSessionOptions {
             id: 1,
             setup_timeout: Duration::ZERO,
-            is_microphone_muted: false,
+            is_microphone_muted: Arc::new(AtomicBool::new(false)),
             recording: None,
         },
     )
@@ -493,7 +495,7 @@ async fn new_capture_replaces_the_old_one_and_a_stale_stop_leaves_it_running() {
         trace.clone(),
         &state,
         None,
-        false,
+        Arc::new(AtomicBool::new(false)),
         trace.clone(),
     )
     .await
@@ -508,7 +510,7 @@ async fn new_capture_replaces_the_old_one_and_a_stale_stop_leaves_it_running() {
         trace.clone(),
         &state,
         None,
-        false,
+        Arc::new(AtomicBool::new(false)),
         trace.clone(),
     )
     .await
@@ -545,14 +547,14 @@ async fn new_capture_replaces_the_old_one_and_a_stale_stop_leaves_it_running() {
 fn flushes_only_full_chunks_until_forced() {
     let sink = RecordingSink::default();
     let context = pending_context(vec![1_i16, 2, 3]);
-    let pending_pcm_samples = &context.pending_pcm_samples;
+    let pending_samples = &context.pending_samples;
 
     assert!(flush_pending(&context, &sink, 4, None, None, false, 1).is_some());
     assert!(sink.chunks.lock().unwrap().is_empty());
 
     assert!(flush_pending(&context, &sink, 1, None, None, false, 1).is_some());
     assert_eq!(sink.chunks.lock().unwrap().len(), 1);
-    assert!(pending_pcm_samples.lock().unwrap().is_empty());
+    assert!(pending_samples.lock().unwrap().is_empty());
 
     // nothing left: no empty frame goes out
     assert!(flush_pending(&context, &sink, 1, None, None, false, 1).is_some());
@@ -583,7 +585,10 @@ fn pending_context(samples: Vec<i16>) -> StreamContext {
         TARGET_SAMPLE_RATE_HZ,
         TARGET_SAMPLE_RATE_HZ,
     );
-    *context.pending_pcm_samples.locked() = samples;
+    *context.pending_samples.locked() = samples
+        .into_iter()
+        .map(|s| f32::from(s) / 32768.0)
+        .collect();
     context
 }
 
@@ -616,7 +621,7 @@ async fn a_running_capture_is_told_when_a_new_one_takes_the_microphone() {
         Trace::default(),
         &state,
         None,
-        false,
+        Arc::new(AtomicBool::new(false)),
         first_sink.clone(),
     )
     .await
@@ -630,7 +635,7 @@ async fn a_running_capture_is_told_when_a_new_one_takes_the_microphone() {
         Trace::default(),
         &state,
         None,
-        false,
+        Arc::new(AtomicBool::new(false)),
         Trace::default(),
     )
     .await
@@ -785,9 +790,9 @@ impl AudioSource for PlaybackSource {
         context.status.locked().is_lost = self.lose_first && opens == 0;
         if self.overlap_samples {
             context
-                .pending_pcm_samples
+                .pending_samples
                 .locked()
-                .extend(std::iter::repeat_n(opens as i16 + 1, 100));
+                .extend(std::iter::repeat_n((opens as f32 + 1.0) / 32768.0, 100));
         }
         Ok(OpenedCapture {
             stream: (),
@@ -855,6 +860,7 @@ fn silence_keeps_a_silent_playback_source_in_step_with_real_time() {
         &sink,
         &CaptureControl {
             stop_flag: &stop,
+            setup_cancelled: &AtomicBool::new(false),
             superseded: &AtomicBool::new(false),
             switch: &switch,
             is_microphone_muted: &AtomicBool::new(false),
@@ -909,6 +915,7 @@ fn a_switch_of_the_source_keeps_one_stream_and_reports_the_wait() {
         &sink,
         &CaptureControl {
             stop_flag: &stop,
+            setup_cancelled: &AtomicBool::new(false),
             superseded: &AtomicBool::new(false),
             switch: &switch,
             is_microphone_muted: &AtomicBool::new(false),
@@ -959,6 +966,7 @@ fn a_lost_application_waits_without_expanding_the_recorded_source() {
         &sink,
         &CaptureControl {
             stop_flag: &stop,
+            setup_cancelled: &AtomicBool::new(false),
             superseded: &AtomicBool::new(false),
             switch: &switch,
             is_microphone_muted: &AtomicBool::new(false),
@@ -1020,6 +1028,7 @@ fn a_source_switch_discards_audio_recorded_twice_during_setup() {
         &sink,
         &CaptureControl {
             stop_flag: &stop,
+            setup_cancelled: &AtomicBool::new(false),
             superseded: &AtomicBool::new(false),
             switch: &switch,
             is_microphone_muted: &AtomicBool::new(false),
@@ -1058,7 +1067,7 @@ async fn a_running_dialog_is_not_taken_over_by_dictation() {
         trace.clone(),
         &state,
         None,
-        false,
+        Arc::new(AtomicBool::new(false)),
         trace.clone(),
     )
     .await
@@ -1069,7 +1078,7 @@ async fn a_running_dialog_is_not_taken_over_by_dictation() {
         Trace::default(),
         &state,
         None,
-        false,
+        Arc::new(AtomicBool::new(false)),
         Trace::default(),
     )
     .await
@@ -1103,7 +1112,7 @@ async fn a_dialog_takes_the_sound_over_from_dictation() {
         trace.clone(),
         &state,
         None,
-        false,
+        Arc::new(AtomicBool::new(false)),
         trace.clone(),
     )
     .await
@@ -1119,7 +1128,7 @@ async fn a_dialog_takes_the_sound_over_from_dictation() {
         trace.clone(),
         &state,
         None,
-        false,
+        Arc::new(AtomicBool::new(false)),
         trace.clone(),
     )
     .await
@@ -1147,9 +1156,9 @@ fn a_stereo_capture_reports_its_channels_and_their_levels() {
             context.channel_count = 2;
             // the microphone loud, the computer silent
             context
-                .pending_pcm_samples
+                .pending_samples
                 .locked()
-                .extend([16_000, 0].repeat(1_600));
+                .extend([16_000.0 / 32768.0, 0.0].repeat(1_600));
             Ok(OpenedCapture {
                 stream: (),
                 context,
@@ -1175,6 +1184,7 @@ fn a_stereo_capture_reports_its_channels_and_their_levels() {
     let switch = SourceSwitchSlot::default();
     let control = CaptureControl {
         stop_flag: &stop,
+        setup_cancelled: &AtomicBool::new(false),
         superseded: &AtomicBool::new(false),
         switch: &switch,
         is_microphone_muted: &AtomicBool::new(false),
@@ -1216,11 +1226,12 @@ fn record_dialog(is_processed: bool) -> (u64, usize) {
                 StreamContext::new(stop_flag, TARGET_SAMPLE_RATE_HZ, TARGET_SAMPLE_RATE_HZ);
             context.channel_count = 2;
             context
-                .pending_pcm_samples
+                .pending_samples
                 .locked()
-                .extend([1_000, 2_000].repeat(1_600));
-            context.unprocessed_pcm_samples =
-                Some(Arc::new(Mutex::new([3_000, 4_000].repeat(800))));
+                .extend([1_000.0 / 32768.0, 2_000.0 / 32768.0].repeat(1_600));
+            context.unprocessed_samples = Some(Arc::new(Mutex::new(
+                [3_000.0 / 32768.0, 4_000.0 / 32768.0].repeat(800),
+            )));
             Ok(OpenedCapture {
                 stream: (),
                 context,
@@ -1256,8 +1267,10 @@ fn record_dialog(is_processed: bool) -> (u64, usize) {
     let (tx, _rx) = std_mpsc::sync_channel(1);
     let switch = SourceSwitchSlot::default();
     let is_mic_muted = AtomicBool::new(false);
+    let setup_cancelled = AtomicBool::new(false);
     let control = CaptureControl {
         stop_flag: &stop,
+        setup_cancelled: &setup_cancelled,
         superseded: &AtomicBool::new(false),
         switch: &switch,
         is_microphone_muted: &is_mic_muted,
@@ -1320,7 +1333,7 @@ async fn microphone_muting_updates_session_state() {
         trace.clone(),
         &state,
         None,
-        false,
+        Arc::new(AtomicBool::new(false)),
         trace.clone(),
     )
     .await

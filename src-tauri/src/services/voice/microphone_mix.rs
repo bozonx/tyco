@@ -18,7 +18,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
-use super::audio_processing::{compute_audio_level, float_to_pcm16};
+use super::audio_processing::{compute_audio_level_f32, sanitize_sample, Biquad};
 use super::echo_gate::EchoGate;
 use super::limiter::PeakLimiter;
 use super::mixer::StreamMixer;
@@ -149,39 +149,52 @@ impl LoudnessNormalizer {
     }
 
     pub(crate) fn process(&mut self, samples: &mut [f32]) {
+        self.process_with_hold(samples, false);
+    }
+
+    /// Normalizes `samples`; when `hold_level` is true (e.g. while `EchoGate`
+    /// is suppressing echo), the speech level and noise floor are frozen so
+    /// attenuated echo is not amplified back up.
+    pub(crate) fn process_with_hold(&mut self, samples: &mut [f32], hold_level: bool) {
         for sample in samples {
-            self.power += self.power_coefficient * (*sample * *sample - self.power);
-            let rms = self.power.sqrt();
-            if rms < self.noise_floor {
-                self.noise_floor += self.noise_fall_coefficient * (rms - self.noise_floor);
-            } else {
-                self.noise_floor = (self.noise_floor * self.noise_rise_factor).min(rms);
-            }
-            // while it is not speech the level, and with it the gain, holds
-            if rms
-                > self
-                    .profile
-                    .gate_rms
-                    .max(self.noise_floor * SPEECH_OVER_NOISE)
-            {
-                let rate = if rms > self.speech_level {
-                    self.rise_coefficient
+            let clean = sanitize_sample(*sample);
+            if !hold_level {
+                self.power += self.power_coefficient * (clean * clean - self.power);
+                let rms = self.power.max(0.0).sqrt();
+                if rms < self.noise_floor {
+                    self.noise_floor += self.noise_fall_coefficient * (rms - self.noise_floor);
                 } else {
-                    self.fall_coefficient
-                };
-                self.speech_level += rate * (rms - self.speech_level);
+                    self.noise_floor = (self.noise_floor * self.noise_rise_factor).min(rms);
+                }
+                // while it is not speech the level, and with it the gain, holds
+                if rms
+                    > self
+                        .profile
+                        .gate_rms
+                        .max(self.noise_floor * SPEECH_OVER_NOISE)
+                {
+                    let rate = if rms > self.speech_level {
+                        self.rise_coefficient
+                    } else {
+                        self.fall_coefficient
+                    };
+                    self.speech_level += rate * (rms - self.speech_level);
+                }
             }
             let wanted = (TARGET_RMS / self.speech_level).clamp(MIN_GAIN, self.profile.max_gain);
             self.gain += self.gain_coefficient * (wanted - self.gain);
-            *sample *= self.gain;
+            *sample = clean * self.gain;
         }
     }
 }
 
-/// Raises a lower microphone rate to the rate of playback by linear
-/// interpolation: a headset in call mode may record at 8 kHz.
+/// Resamples a microphone stream to match the playback clock by linear
+/// interpolation: handles both lower microphone rates (e.g. 8 kHz HFP headset)
+/// and small ±0.5% clock-drift adjustments between independent hardware clocks.
 struct Upsampler {
-    /// Input samples per output sample, at most 1.
+    /// Base input samples per output sample, at most 1.
+    base_step: f64,
+    /// Current effective step including clock-drift adjustment.
     step: f64,
     /// Where the next output sample lies after `previous`, in input samples.
     position: f64,
@@ -190,19 +203,30 @@ struct Upsampler {
 
 impl Upsampler {
     fn new(input_sample_rate_hz: u32, output_sample_rate_hz: u32) -> Self {
+        let base_step =
+            (f64::from(input_sample_rate_hz) / f64::from(output_sample_rate_hz)).min(1.0);
         Self {
-            step: (f64::from(input_sample_rate_hz) / f64::from(output_sample_rate_hz)).min(1.0),
+            base_step,
+            step: base_step,
             position: 0.0,
             previous: 0.0,
         }
     }
 
+    fn set_drift_ratio(&mut self, ratio: f64) {
+        self.step = self.base_step * ratio.clamp(0.995, 1.005);
+    }
+
     fn push(&mut self, input: &[f32], output: &mut Vec<f32>) {
-        if self.step >= 1.0 {
+        if (self.step - 1.0).abs() < 1e-9 && self.position == 0.0 {
             output.extend_from_slice(input);
+            if let Some(&last) = input.last() {
+                self.previous = last;
+            }
             return;
         }
-        for &sample in input {
+        for &raw in input {
+            let sample = sanitize_sample(raw);
             while self.position < 1.0 {
                 let share = self.position as f32;
                 output.push(self.previous + (sample - self.previous) * share);
@@ -214,22 +238,24 @@ impl Upsampler {
     }
 }
 
-fn take_samples(pending: &Mutex<Vec<i16>>) -> Vec<f32> {
+fn take_samples(pending: &Mutex<Vec<f32>>) -> Vec<f32> {
     std::mem::take(&mut *pending.locked())
-        .into_iter()
-        .map(|sample| f32::from(sample) / 32768.0)
-        .collect()
 }
 
 /// The parts of the mixed stream's `StreamContext` the mixing writes to.
 struct MixOutput {
-    pending: Arc<Mutex<Vec<i16>>>,
-    /// `MixLayout::Separate` only: the two channels before the echo gate
-    /// and the limiters, for a call recording that is not processed.
-    unprocessed: Option<Arc<Mutex<Vec<i16>>>>,
+    pending: Arc<Mutex<Vec<f32>>>,
+    /// `MixLayout::Separate` only, when an unprocessed recording was requested:
+    /// the two channels before the echo gate and the limiters.
+    unprocessed: Option<Arc<Mutex<Vec<f32>>>>,
     level: Arc<Mutex<(f32, f32)>>,
     stream_error: Arc<Mutex<Option<String>>>,
 }
+
+/// Deadband before clock-drift compensation nudges the microphone rate (30 ms).
+const DRIFT_DEADBAND_MS: f64 = 30.0;
+/// Maximum clock-drift adjustment (±0.5% = ±5000 ppm, inaudible).
+const MAX_DRIFT_ADJUST: f64 = 0.005;
 
 /// Moves what both sources recorded to the mixed stream.
 struct Mix {
@@ -238,6 +264,12 @@ struct Mix {
     output: MixOutput,
     mixer: StreamMixer,
     upsampler: Upsampler,
+    /// Anti-imaging low-pass when upsampling a low-rate (e.g. 8 kHz) mic.
+    anti_imaging: Option<Biquad>,
+    /// Smoothed signed frame offset `mic - playback` for clock-drift tracking.
+    drift_ema: f64,
+    rate_hz: u32,
+    is_microphone_muted: Arc<AtomicBool>,
     /// The microphone, then playback: before the sum, or after the echo
     /// gate of separate channels.
     loudness: (LoudnessNormalizer, LoudnessNormalizer),
@@ -246,6 +278,8 @@ struct Mix {
     echo_gate: Option<EchoGate>,
     /// One per channel of the output.
     limiters: Vec<PeakLimiter>,
+    /// Reusable scratch buffer for resampled microphone frames.
+    mic_scratch: Vec<f32>,
 }
 
 impl Mix {
@@ -254,6 +288,7 @@ impl Mix {
         playback: StreamContext,
         output: MixOutput,
         layout: MixLayout,
+        is_microphone_muted: Arc<AtomicBool>,
     ) -> Self {
         let rate = playback.output_sample_rate_hz;
         let max_lag = u64::from(rate) * MAX_LAG_MS / 1_000;
@@ -269,8 +304,19 @@ impl Mix {
                 mixer.add_stream_to_lane(PLAYBACK, 1);
             }
         }
+        let anti_imaging = (microphone.output_sample_rate_hz < rate).then(|| {
+            Biquad::low_pass(
+                f64::from(rate),
+                f64::from(microphone.output_sample_rate_hz) * 0.45,
+                std::f64::consts::FRAC_1_SQRT_2,
+            )
+        });
         Self {
             upsampler: Upsampler::new(microphone.output_sample_rate_hz, rate),
+            anti_imaging,
+            drift_ema: 0.0,
+            rate_hz: rate,
+            is_microphone_muted,
             microphone,
             playback,
             output,
@@ -284,6 +330,7 @@ impl Mix {
             limiters: (0..layout.channel_count())
                 .map(|_| PeakLimiter::new(rate))
                 .collect(),
+            mic_scratch: Vec::new(),
         }
     }
 
@@ -294,19 +341,45 @@ impl Mix {
         // present, which is where the microphone's batch of the same
         // moment begins
         let is_summed = self.layout == MixLayout::Summed;
-        let mut playback = take_samples(&self.playback.pending_pcm_samples);
+        let mut playback = take_samples(&self.playback.pending_samples);
+        let has_playback = !playback.is_empty();
         if is_summed {
             self.loudness.1.process(&mut playback);
         }
         self.mixer.push(PLAYBACK, &playback);
 
-        let recorded = take_samples(&self.microphone.pending_pcm_samples);
-        let mut microphone = Vec::with_capacity(recorded.len() * 2);
-        self.upsampler.push(&recorded, &mut microphone);
-        if is_summed {
-            self.loudness.0.process(&mut microphone);
+        let recorded = take_samples(&self.microphone.pending_samples);
+        let has_mic = !recorded.is_empty();
+        self.mic_scratch.clear();
+        self.upsampler.push(&recorded, &mut self.mic_scratch);
+        if let Some(filter) = self.anti_imaging.as_mut() {
+            for sample in &mut self.mic_scratch {
+                *sample = filter.process(*sample);
+            }
         }
-        self.mixer.push(MICROPHONE, &microphone);
+        let is_muted = self.is_microphone_muted.load(Ordering::Relaxed);
+        if is_muted {
+            self.mic_scratch.fill(0.0);
+        } else if is_summed {
+            self.loudness.0.process(&mut self.mic_scratch);
+        }
+        self.mixer.push(MICROPHONE, &self.mic_scratch);
+
+        // Compensate hardware clock drift only while both streams are actively
+        // delivering audio so silence pauses never skew the rate.
+        if has_playback && has_mic {
+            if let Some(offset) = self.mixer.cursor_offset(MICROPHONE, PLAYBACK) {
+                self.drift_ema += 0.05 * (offset as f64 - self.drift_ema);
+                let deadband = f64::from(self.rate_hz) * DRIFT_DEADBAND_MS / 1_000.0;
+                if self.drift_ema.abs() > deadband {
+                    let adjust = (self.drift_ema / (f64::from(self.rate_hz) * 10.0))
+                        .clamp(-MAX_DRIFT_ADJUST, MAX_DRIFT_ADJUST);
+                    self.upsampler.set_drift_ratio(1.0 + adjust);
+                } else {
+                    self.upsampler.set_drift_ratio(1.0);
+                }
+            }
+        }
 
         // the microphone's errors are the mixed stream's own; playback's
         // are handed over
@@ -320,9 +393,7 @@ impl Mix {
             self.mixer.drain()
         };
         if let Some(unprocessed) = &self.output.unprocessed {
-            unprocessed
-                .locked()
-                .extend(mixed.iter().copied().map(float_to_pcm16));
+            unprocessed.locked().extend_from_slice(&mixed);
         }
         let mixed = match self.echo_gate.as_mut() {
             None => limit(&mut self.limiters[0], &mixed, is_final),
@@ -339,7 +410,8 @@ impl Mix {
                     microphone.extend(microphone_tail);
                     playback.extend(playback_tail);
                 }
-                self.loudness.0.process(&mut microphone);
+                let suppress = is_muted || gate.is_suppressing();
+                self.loudness.0.process_with_hold(&mut microphone, suppress);
                 self.loudness.1.process(&mut playback);
                 let microphone = limit(&mut self.limiters[0], &microphone, is_final);
                 let playback = limit(&mut self.limiters[1], &playback, is_final);
@@ -353,13 +425,12 @@ impl Mix {
         if mixed.is_empty() {
             return;
         }
-        let samples: Vec<i16> = mixed.iter().copied().map(float_to_pcm16).collect();
         {
-            let (rms, peak) = compute_audio_level(&samples);
+            let (rms, peak) = compute_audio_level_f32(&mixed);
             let mut level = self.output.level.locked();
             *level = (level.0.max(rms), level.1.max(peak));
         }
-        self.output.pending.locked().extend_from_slice(&samples);
+        self.output.pending.locked().extend_from_slice(&mixed);
     }
 }
 
@@ -398,6 +469,8 @@ pub(crate) fn mix_captures<M, P>(
     playback: OpenedCapture<P>,
     stop_flag: &Arc<AtomicBool>,
     layout: MixLayout,
+    want_unprocessed: bool,
+    is_microphone_muted: Arc<AtomicBool>,
 ) -> Result<OpenedCapture<MixedStream<M, P>>, AppError> {
     let rate = playback.output_sample_rate_hz;
     if microphone.output_sample_rate_hz > rate {
@@ -406,7 +479,7 @@ pub(crate) fn mix_captures<M, P>(
         ));
     }
     let context = StreamContext {
-        pending_pcm_samples: Arc::default(),
+        pending_samples: Arc::default(),
         stream_error: Arc::clone(&microphone.context.stream_error),
         recoverable_error: Arc::clone(&microphone.context.recoverable_error),
         current_level: Arc::default(),
@@ -417,15 +490,21 @@ pub(crate) fn mix_captures<M, P>(
         fills_gaps: false,
         channel_count: layout.channel_count(),
         status: Arc::clone(&playback.context.status),
-        unprocessed_pcm_samples: (layout == MixLayout::Separate).then(Arc::default),
+        unprocessed_samples: (layout == MixLayout::Separate && want_unprocessed).then(Arc::default),
     };
     let output = MixOutput {
-        pending: Arc::clone(&context.pending_pcm_samples),
-        unprocessed: context.unprocessed_pcm_samples.clone(),
+        pending: Arc::clone(&context.pending_samples),
+        unprocessed: context.unprocessed_samples.clone(),
         level: Arc::clone(&context.current_level),
         stream_error: Arc::clone(&context.stream_error),
     };
-    let mut mix = Mix::new(microphone.context, playback.context, output, layout);
+    let mut mix = Mix::new(
+        microphone.context,
+        playback.context,
+        output,
+        layout,
+        is_microphone_muted,
+    );
     let quit = Arc::new(AtomicBool::new(false));
     let thread_quit = Arc::clone(&quit);
     let pump = thread::Builder::new()
@@ -546,7 +625,7 @@ mod tests {
         mix.step(true);
         let mixed = std::mem::take(&mut *pending.locked());
         assert_eq!(mixed.len(), 1_600);
-        assert!(mixed.iter().all(|&sample| sample <= float_to_pcm16(0.9)));
+        assert!(mixed.iter().all(|&sample| sample <= 0.9001));
     }
 
     #[test]
@@ -557,30 +636,34 @@ mod tests {
         record(&mix.playback, &[0; 16_000]);
         mix.step(true);
         let frames = std::mem::take(&mut *pending.locked());
+        let expected = 300.0 / 32768.0;
         assert!(frames
             .as_chunks::<2>()
             .0
             .iter()
-            .all(|frame| frame[0] == 300));
+            .all(|frame| (frame[0] - expected).abs() < 1e-5));
     }
 
     #[test]
     fn separate_channels_raise_a_quiet_call() {
         let (mut mix, pending, _) = mix_as(MixLayout::Separate);
         // a call played at about -48 dBFS while the user is silent
-        let quiet: Vec<i16> = syllables(0.006, 8.0)
-            .into_iter()
-            .map(float_to_pcm16)
-            .collect();
-        record(&mix.playback, &quiet);
-        record(&mix.microphone, &vec![0; quiet.len()]);
+        let quiet = syllables(0.006, 8.0);
+        mix.playback
+            .pending_samples
+            .locked()
+            .extend_from_slice(&quiet);
+        mix.microphone
+            .pending_samples
+            .locked()
+            .extend(std::iter::repeat_n(0.0, quiet.len()));
         mix.step(true);
         let frames = std::mem::take(&mut *pending.locked());
         let playback: Vec<f32> = frames
             .as_chunks::<2>()
             .0
             .iter()
-            .map(|frame| f32::from(frame[1]) / 32768.0)
+            .map(|frame| frame[1])
             .collect();
         let settled = rms(&playback[playback.len() - RATE as usize..]);
         assert!(settled > TARGET_RMS * 0.4, "{settled}");
@@ -611,8 +694,9 @@ mod tests {
         mix.step(true);
         let mixed = std::mem::take(&mut *pending.locked());
         assert_eq!(mixed.len(), 9_600);
-        assert!(mixed[..8_000].iter().all(|&sample| sample < 1_500));
-        assert!(mixed[8_000..].iter().all(|&sample| sample > 1_500));
+        let threshold = 1_500.0 / 32768.0;
+        assert!(mixed[..8_000].iter().all(|&sample| sample < threshold));
+        assert!(mixed[8_000..].iter().all(|&sample| sample > threshold));
     }
 
     #[test]
@@ -649,7 +733,7 @@ mod tests {
         StreamContext::new(&Arc::default(), rate, rate)
     }
 
-    type Samples = Arc<Mutex<Vec<i16>>>;
+    type Samples = Arc<Mutex<Vec<f32>>>;
     type Error = Arc<Mutex<Option<String>>>;
 
     fn mix() -> (Mix, Samples, Error) {
@@ -657,7 +741,7 @@ mod tests {
     }
 
     fn mix_as(layout: MixLayout) -> (Mix, Samples, Error) {
-        let pending: Arc<Mutex<Vec<i16>>> = Arc::default();
+        let pending: Arc<Mutex<Vec<f32>>> = Arc::default();
         let stream_error: Arc<Mutex<Option<String>>> = Arc::default();
         let output = MixOutput {
             pending: Arc::clone(&pending),
@@ -666,7 +750,13 @@ mod tests {
             stream_error: Arc::clone(&stream_error),
         };
         (
-            Mix::new(context(RATE), context(RATE), output, layout),
+            Mix::new(
+                context(RATE),
+                context(RATE),
+                output,
+                layout,
+                Arc::new(AtomicBool::new(false)),
+            ),
             pending,
             stream_error,
         )
@@ -674,9 +764,9 @@ mod tests {
 
     fn record(context: &StreamContext, samples: &[i16]) {
         context
-            .pending_pcm_samples
+            .pending_samples
             .locked()
-            .extend_from_slice(samples);
+            .extend(samples.iter().map(|&s| f32::from(s) / 32768.0));
     }
 
     #[test]
@@ -689,7 +779,11 @@ mod tests {
         let lookahead = PeakLimiter::new(RATE).lookahead();
         assert_eq!(mixed.len(), 1_600 - lookahead);
         // both start at unity gain: the sum of the two
-        assert!((i32::from(mixed[0]) - 4_000).abs() < 50, "{}", mixed[0]);
+        assert!(
+            (mixed[0] - 4_000.0 / 32768.0).abs() < 50.0 / 32768.0,
+            "{}",
+            mixed[0]
+        );
     }
 
     #[test]
@@ -729,10 +823,20 @@ mod tests {
             context: context(RATE),
             output_sample_rate_hz: RATE,
         };
-        let microphone_pending = Arc::clone(&microphone.context.pending_pcm_samples);
-        let opened = mix_captures(microphone, playback, &stop, MixLayout::Summed).unwrap();
-        microphone_pending.locked().extend_from_slice(&[500; 100]);
-        let output = Arc::clone(&opened.context.pending_pcm_samples);
+        let microphone_pending = Arc::clone(&microphone.context.pending_samples);
+        let opened = mix_captures(
+            microphone,
+            playback,
+            &stop,
+            MixLayout::Summed,
+            false,
+            Arc::new(AtomicBool::new(false)),
+        )
+        .unwrap();
+        microphone_pending
+            .locked()
+            .extend_from_slice(&[500.0 / 32768.0; 100]);
+        let output = Arc::clone(&opened.context.pending_samples);
         drop(opened.stream);
         assert_eq!(output.locked().len(), 100);
     }
@@ -749,7 +853,15 @@ mod tests {
             context: context(RATE),
             output_sample_rate_hz: RATE,
         };
-        assert!(mix_captures(microphone, playback, &Arc::default(), MixLayout::Summed).is_err());
+        assert!(mix_captures(
+            microphone,
+            playback,
+            &Arc::default(),
+            MixLayout::Summed,
+            false,
+            Arc::new(AtomicBool::new(false)),
+        )
+        .is_err());
     }
 
     #[test]
@@ -765,7 +877,7 @@ mod tests {
             .as_chunks::<2>()
             .0
             .iter()
-            .all(|frame| frame[0] > 0 && frame[1] < 0));
+            .all(|frame| frame[0] > 0.0 && frame[1] < 0.0));
     }
 
     #[test]
@@ -779,11 +891,10 @@ mod tests {
         mix.step(true);
         let raw = std::mem::take(&mut *unprocessed.locked());
         assert_eq!(raw.len(), 3_200);
-        assert!(raw
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .all(|frame| frame[0].abs_diff(4_000) <= 1 && frame[1].abs_diff(8_000) <= 1));
+        assert!(raw.as_chunks::<2>().0.iter().all(|frame| {
+            (frame[0] - 4_000.0 / 32768.0).abs() < 1e-4
+                && (frame[1] - 8_000.0 / 32768.0).abs() < 1e-4
+        }));
         assert_eq!(pending.locked().len(), raw.len());
     }
 
@@ -797,14 +908,16 @@ mod tests {
         mix.step(true);
         let frames = std::mem::take(&mut *pending.locked());
         assert_eq!(frames.len(), 2 * 9_600);
-        let playback: Vec<i16> = frames
+        let playback: Vec<f32> = frames
             .as_chunks::<2>()
             .0
             .iter()
             .map(|frame| frame[1])
             .collect();
-        assert!(playback[..8_000].iter().all(|&sample| sample == 0));
-        assert!(playback[8_000..].iter().all(|&sample| sample > 1_500));
+        assert!(playback[..8_000].iter().all(|&sample| sample == 0.0));
+        assert!(playback[8_000..]
+            .iter()
+            .all(|&sample| sample > 1_500.0 / 32768.0));
     }
 
     #[test]
@@ -819,8 +932,25 @@ mod tests {
             context: context(RATE),
             output_sample_rate_hz: RATE,
         };
-        let opened =
-            mix_captures(microphone, playback, &Arc::default(), MixLayout::Separate).unwrap();
+        let opened = mix_captures(
+            microphone,
+            playback,
+            &Arc::default(),
+            MixLayout::Separate,
+            false,
+            Arc::new(AtomicBool::new(false)),
+        )
+        .unwrap();
         assert_eq!(opened.context.channel_count, 2);
+        assert!(opened.context.unprocessed_samples.is_none());
+    }
+
+    #[test]
+    fn nan_samples_do_not_poison_normalizer_or_mix() {
+        let mut normalizer = LoudnessNormalizer::new(RATE, LoudnessProfile::MICROPHONE);
+        let mut samples = vec![f32::NAN, f32::INFINITY, f32::NEG_INFINITY, 0.2, 0.2, 0.2];
+        normalizer.process(&mut samples);
+        assert!(samples.iter().all(|s| s.is_finite()));
+        assert!(samples[5] > 0.0);
     }
 }

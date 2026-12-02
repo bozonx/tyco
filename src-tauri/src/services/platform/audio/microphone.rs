@@ -53,22 +53,23 @@ pub(super) fn list_input_devices() -> Result<Vec<AudioInputDevice>, AppError> {
 }
 
 /// Opens `device_id` when given and present, otherwise the default input device.
+/// A chosen microphone that is missing fails rather than silently falling back.
 pub(super) fn open_microphone(
     device_id: Option<&str>,
     stop_flag: &Arc<AtomicBool>,
 ) -> Result<OpenedCapture<cpal::Stream>, AppError> {
     let host = cpal::default_host();
     let requested = device_id.map(str::trim).filter(|id| !id.is_empty());
-    let selected = requested.and_then(|id| {
-        host.input_devices()
-            .ok()?
+    let device = match requested {
+        Some(id) => host
+            .input_devices()
+            .map_err(|error| AppError::ServiceUnavailable(error.to_string()))?
             .find(|device| device.name().ok().as_deref() == Some(id))
-    });
-    if let (Some(id), None) = (requested, selected.as_ref()) {
-        log::warn!("Configured microphone \"{id}\" not found; falling back to default");
-    }
-    let device = match selected {
-        Some(device) => device,
+            .ok_or_else(|| {
+                AppError::ServiceUnavailable(format!(
+                    "The selected microphone is not connected: {id}"
+                ))
+            })?,
         None => host
             .default_input_device()
             .ok_or_else(|| AppError::ServiceUnavailable("No default input device found".into()))?,

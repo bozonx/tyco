@@ -35,6 +35,27 @@ export function createDataUrl(bytes: ArrayBuffer, mimeType: string): string {
   return `data:${mimeType};base64,${btoa(parts.join(''))}`
 }
 
+/**
+ * Encodes `bytes` as a `data:` URL asynchronously via `FileReader` when
+ * available in the browser, avoiding huge intermediate JS string copies and
+ * main-thread stalls on multi-hour recordings; falls back to `btoa` in Node.
+ */
+async function createDataUrlAsync(
+  bytes: ArrayBuffer,
+  mimeType: string
+): Promise<string> {
+  if (typeof FileReader !== 'undefined' && typeof Blob !== 'undefined') {
+    return new Promise<string>((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(String(reader.result ?? ''))
+      reader.onerror = () =>
+        reject(reader.error ?? new Error('Could not encode recording'))
+      reader.readAsDataURL(new Blob([bytes], { type: mimeType }))
+    })
+  }
+  return createDataUrl(bytes, mimeType)
+}
+
 export async function loadRecordingMediaSource(
   dialogId: string,
   file: string,
@@ -44,7 +65,7 @@ export async function loadRecordingMediaSource(
   const mediaUrl = createRecordingMediaUrl(dialogId, file, convert)
   if (readRecording && mediaUrl.startsWith('tyco-media:')) {
     const bytes = await readRecording(dialogId, file)
-    return { url: createDataUrl(bytes, RECORDING_MIME_TYPE) }
+    return { url: await createDataUrlAsync(bytes, RECORDING_MIME_TYPE) }
   }
   return { url: mediaUrl }
 }

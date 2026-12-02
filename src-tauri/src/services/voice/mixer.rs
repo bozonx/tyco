@@ -77,6 +77,17 @@ impl StreamMixer {
         self.cursors.remove(&id);
     }
 
+    /// Signed frame offset `cursor(a) - cursor(b)` when both streams are
+    /// registered and active past `base`. Used for clock-drift compensation.
+    pub fn cursor_offset(&self, a: u32, b: u32) -> Option<i64> {
+        let ca = self.cursors.get(&a)?;
+        let cb = self.cursors.get(&b)?;
+        if ca.position < self.base || cb.position < self.base {
+            return None;
+        }
+        Some(ca.position as i64 - cb.position as i64)
+    }
+
     #[cfg(test)]
     pub fn stream_count(&self) -> usize {
         self.cursors.len()

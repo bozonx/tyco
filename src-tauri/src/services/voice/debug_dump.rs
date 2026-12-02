@@ -16,9 +16,14 @@ static NEXT_DUMP: AtomicU64 = AtomicU64::new(1);
 
 /// Writes interleaved PCM16 as a WAV file.
 pub(crate) struct WavDump<W: Write + Seek> {
-    writer: W,
+    writer: Option<W>,
     data_bytes: u32,
+    bytes_since_patch: u32,
 }
+
+/// Patch the WAV header roughly once per second of 16 kHz mono audio (and on
+/// drop/finish) instead of seeking and flushing on every 100 ms capture chunk.
+const PATCH_INTERVAL_BYTES: u32 = 32_000;
 
 impl WavDump<BufWriter<File>> {
     /// A dump in the folder `TYCO_DUMP_STT_AUDIO` names, if it is set.
@@ -71,8 +76,9 @@ impl<W: Write + Seek> WavDump<W> {
         writer.write_all(&header)?;
         writer.flush()?;
         Ok(Self {
-            writer,
+            writer: Some(writer),
             data_bytes: 0,
+            bytes_since_patch: 0,
         })
     }
 
@@ -81,30 +87,49 @@ impl<W: Write + Seek> WavDump<W> {
         if bytes.is_empty() {
             return Ok(());
         }
-        self.writer.write_all(bytes)?;
-        self.data_bytes = self
-            .data_bytes
-            .saturating_add(u32::try_from(bytes.len()).unwrap_or(u32::MAX));
-        self.patch_sizes()
+        if let Some(writer) = self.writer.as_mut() {
+            writer.write_all(bytes)?;
+        }
+        let len = u32::try_from(bytes.len()).unwrap_or(u32::MAX);
+        self.data_bytes = self.data_bytes.saturating_add(len);
+        self.bytes_since_patch = self.bytes_since_patch.saturating_add(len);
+        if self.bytes_since_patch >= PATCH_INTERVAL_BYTES {
+            self.patch_sizes()?;
+            self.bytes_since_patch = 0;
+        }
+        Ok(())
     }
 
     fn patch_sizes(&mut self) -> io::Result<()> {
-        let end = self.writer.stream_position()?;
-        self.writer.seek(SeekFrom::Start(4))?;
-        self.writer.write_all(
+        let Some(writer) = self.writer.as_mut() else {
+            return Ok(());
+        };
+        let end = writer.stream_position()?;
+        writer.seek(SeekFrom::Start(4))?;
+        writer.write_all(
             &(HEADER_BYTES - 8)
                 .saturating_add(self.data_bytes)
                 .to_le_bytes(),
         )?;
-        self.writer.seek(SeekFrom::Start(40))?;
-        self.writer.write_all(&self.data_bytes.to_le_bytes())?;
-        self.writer.seek(SeekFrom::Start(end))?;
-        self.writer.flush()
+        writer.seek(SeekFrom::Start(40))?;
+        writer.write_all(&self.data_bytes.to_le_bytes())?;
+        writer.seek(SeekFrom::Start(end))?;
+        writer.flush()
     }
 
     #[cfg(test)]
-    fn into_inner(self) -> W {
-        self.writer
+    fn into_inner(mut self) -> W {
+        let _ = self.patch_sizes();
+        self.bytes_since_patch = 0;
+        self.writer.take().unwrap()
+    }
+}
+
+impl<W: Write + Seek> Drop for WavDump<W> {
+    fn drop(&mut self) {
+        if self.bytes_since_patch > 0 {
+            let _ = self.patch_sizes();
+        }
     }
 }
 

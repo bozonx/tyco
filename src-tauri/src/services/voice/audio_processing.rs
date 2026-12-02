@@ -1,32 +1,44 @@
 //! Pure conversion and metering of microphone samples.
 use cpal::Sample;
 
-/// One second-order section of an IIR filter (RBJ cookbook, direct form I).
+/// Replaces `NaN` and `±Inf` from misbehaving audio drivers with silence so
+/// IIR filters, normalizers and limiters can never be poisoned.
+#[inline]
+pub(crate) fn sanitize_sample(sample: f32) -> f32 {
+    if sample.is_finite() {
+        sample
+    } else {
+        0.0
+    }
+}
+
+/// One second-order section of an IIR filter (RBJ cookbook, direct form I)
+/// using `f64` coefficients and state for numerical stability at high rates.
 #[derive(Clone, Copy)]
-struct Biquad {
-    b0: f32,
-    b1: f32,
-    b2: f32,
-    a1: f32,
-    a2: f32,
-    x1: f32,
-    x2: f32,
-    y1: f32,
-    y2: f32,
+pub(super) struct Biquad {
+    b0: f64,
+    b1: f64,
+    b2: f64,
+    a1: f64,
+    a2: f64,
+    x1: f64,
+    x2: f64,
+    y1: f64,
+    y2: f64,
 }
 
 impl Biquad {
-    fn low_pass(sample_rate_hz: f64, cutoff_hz: f64, q: f64) -> Self {
+    pub(super) fn low_pass(sample_rate_hz: f64, cutoff_hz: f64, q: f64) -> Self {
         let omega = std::f64::consts::TAU * cutoff_hz / sample_rate_hz;
         let alpha = omega.sin() / (2.0 * q);
         let cos = omega.cos();
         let a0 = 1.0 + alpha;
         Self {
-            b0: ((1.0 - cos) / 2.0 / a0) as f32,
-            b1: ((1.0 - cos) / a0) as f32,
-            b2: ((1.0 - cos) / 2.0 / a0) as f32,
-            a1: (-2.0 * cos / a0) as f32,
-            a2: ((1.0 - alpha) / a0) as f32,
+            b0: (1.0 - cos) / 2.0 / a0,
+            b1: (1.0 - cos) / a0,
+            b2: (1.0 - cos) / 2.0 / a0,
+            a1: -2.0 * cos / a0,
+            a2: (1.0 - alpha) / a0,
             x1: 0.0,
             x2: 0.0,
             y1: 0.0,
@@ -34,7 +46,8 @@ impl Biquad {
         }
     }
 
-    fn process(&mut self, x: f32) -> f32 {
+    pub(super) fn process(&mut self, x: f32) -> f32 {
+        let x = f64::from(sanitize_sample(x));
         let y = self.b0 * x + self.b1 * self.x1 + self.b2 * self.x2
             - self.a1 * self.y1
             - self.a2 * self.y2;
@@ -42,15 +55,15 @@ impl Biquad {
         self.x1 = x;
         self.y2 = self.y1;
         self.y1 = y;
-        y
+        y as f32
     }
 }
 
-/// Q of the two sections of a fourth-order Butterworth low-pass
-const BUTTERWORTH_Q: [f64; 2] = [0.541_196_1, 1.306_563];
-/// Where the low-pass sets in, as a share of the output rate: just under its
-/// Nyquist rate, which is half of it
-const CUTOFF_SHARE: f64 = 0.43;
+/// Q of the three sections of a sixth-order Butterworth low-pass.
+const BUTTERWORTH_Q: [f64; 3] = [0.517_638_1, std::f64::consts::FRAC_1_SQRT_2, 1.931_851_7];
+/// Where the low-pass sets in, as a share of the output rate: comfortably
+/// below Nyquist so aliased sibilants are strongly damped.
+const CUTOFF_SHARE: f64 = 0.40;
 
 /// Ramps the beginning of a stream from silence to unity gain so that an
 /// input device waking from power-saving mode (a DC pop or startup transient
@@ -107,14 +120,16 @@ pub(crate) fn apply_fade_out_pcm16(
 
 /// Lowers the sample rate for speech recognition. A fourth-order low-pass
 /// first removes what the new rate cannot hold: left in, sibilants above it
-/// would fold back into the speech band as noise. Each window of the filtered
-/// input then becomes one output sample.
+/// would fold back into the speech band as noise. Output samples are then
+/// linearly interpolated at the exact fractional phase to avoid phase jitter
+/// on non-integer ratios such as 44.1 kHz -> 16 kHz.
 pub(super) struct Downsampler {
     /// Input samples per output sample, at least 1.
     step: f64,
-    phase: f64,
-    sample_sum: f32,
-    sample_count: u32,
+    /// Distance in input samples from the current input to the next output.
+    next_pos: f64,
+    prev_filtered: f32,
+    has_prev: bool,
     /// Empty when the rate stays as it is
     low_pass: Vec<Biquad>,
 }
@@ -133,27 +148,45 @@ impl Downsampler {
         };
         Self {
             step,
-            phase: 0.0,
-            sample_sum: 0.0,
-            sample_count: 0,
+            next_pos: 0.0,
+            prev_filtered: 0.0,
+            has_prev: false,
             low_pass,
         }
     }
 
-    pub(super) fn push(&mut self, sample: f32, output: &mut Vec<i16>) {
+    pub(super) fn push_f32(&mut self, sample: f32, output: &mut Vec<f32>) {
+        let sample = sanitize_sample(sample);
+        if self.step <= 1.0 {
+            output.push(sample);
+            return;
+        }
         let filtered = self
             .low_pass
             .iter_mut()
             .fold(sample, |value, section| section.process(value));
-        self.sample_sum += filtered;
-        self.sample_count += 1;
-        self.phase += 1.0;
-        if self.phase >= self.step {
-            output.push(float_to_pcm16(self.sample_sum / self.sample_count as f32));
-            self.phase -= self.step;
-            self.sample_sum = 0.0;
-            self.sample_count = 0;
+        if self.has_prev {
+            self.next_pos -= 1.0;
         }
+        while self.next_pos <= 0.0 {
+            let interpolated = if !self.has_prev {
+                filtered
+            } else {
+                let frac = (1.0 + self.next_pos).clamp(0.0, 1.0) as f32;
+                self.prev_filtered + (filtered - self.prev_filtered) * frac
+            };
+            output.push(interpolated);
+            self.next_pos += self.step;
+        }
+        self.prev_filtered = filtered;
+        self.has_prev = true;
+    }
+
+    #[cfg(test)]
+    pub(super) fn push(&mut self, sample: f32, output: &mut Vec<i16>) {
+        let mut float_out = Vec::with_capacity(1);
+        self.push_f32(sample, &mut float_out);
+        output.extend(float_out.into_iter().map(float_to_pcm16));
     }
 }
 
@@ -164,13 +197,13 @@ where
 {
     frame
         .iter()
-        .map(|sample| f32::from_sample(*sample))
+        .map(|sample| sanitize_sample(f32::from_sample(*sample)))
         .sum::<f32>()
         / frame.len() as f32
 }
 
 pub(super) fn float_to_pcm16(sample: f32) -> i16 {
-    let clamped = sample.clamp(-1.0, 1.0);
+    let clamped = sanitize_sample(sample).clamp(-1.0, 1.0);
     let value = if clamped < 0.0 {
         clamped * 32768.0
     } else {
@@ -186,6 +219,24 @@ pub(super) fn pcm16_to_le_bytes(samples: &[i16]) -> Vec<u8> {
         .collect()
 }
 
+pub(crate) fn compute_audio_level_f32(samples: &[f32]) -> (f32, f32) {
+    if samples.is_empty() {
+        return (0.0, 0.0);
+    }
+    let mut sum_sq = 0.0_f32;
+    let mut peak = 0.0_f32;
+    for &sample in samples {
+        let norm = sanitize_sample(sample).abs();
+        if norm > peak {
+            peak = norm;
+        }
+        sum_sq += norm * norm;
+    }
+    let rms = (sum_sq / samples.len() as f32).sqrt();
+    (rms.clamp(0.0, 1.0), peak.clamp(0.0, 1.0))
+}
+
+#[cfg(test)]
 pub fn compute_audio_level(samples: &[i16]) -> (f32, f32) {
     if samples.is_empty() {
         return (0.0, 0.0);

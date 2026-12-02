@@ -20,13 +20,15 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, SyncSender, TrySendError};
 use std::sync::{Arc, Mutex};
 use std::thread;
+use std::time::{Duration, Instant};
 
 use ogg::writing::{PacketWriteEndInfo, PacketWriter};
 
 use crate::errors::AppError;
 use crate::locks::MutexExt;
 use crate::services::storage::recordings::{self, NewRecording};
-use crate::services::voice::audio_processing::apply_fade_out_pcm16;
+use crate::services::voice::audio_processing::{apply_fade_out_pcm16, float_to_pcm16};
+use crate::services::voice::limiter::PeakLimiter;
 
 /// What Opus counts its time in, whatever it encodes.
 const GRANULE_RATE_HZ: u32 = 48_000;
@@ -44,6 +46,8 @@ const MONO_BITRATE_BPS: i32 = 24_000;
 const QUEUE_CHUNKS: usize = 100;
 /// The longest gap of a stalled disk that is filled with silence.
 const MAX_GAP_SECONDS: usize = 60;
+/// Maximum time `close()` waits for a stalled disk/encoder before reporting failure.
+const CLOSE_TIMEOUT: Duration = Duration::from_secs(3);
 const VENDOR: &str = "TyCo";
 
 fn encoding_error(error: opus::Error) -> io::Error {
@@ -241,12 +245,29 @@ pub struct RecordingRequest {
 
 /// Two interleaved channels as one: their sum, which keeps each side as loud
 /// as it was; the rare moment both speak loudly is clipped.
+#[cfg(test)]
 fn mix_down(interleaved: &[i16]) -> Vec<i16> {
     interleaved
         .as_chunks::<2>()
         .0
         .iter()
         .map(|&[left, right]| left.saturating_add(right))
+        .collect()
+}
+
+/// Sums two interleaved channels in `f32` and runs a lookahead limiter so
+/// simultaneous speech stays under full scale without hard digital clipping.
+fn mix_down_limited(interleaved: &[i16], limiter: &mut PeakLimiter) -> Vec<i16> {
+    let summed: Vec<f32> = interleaved
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|&[left, right]| (f32::from(left) + f32::from(right)) / 32768.0)
+        .collect();
+    limiter
+        .process(&summed)
+        .into_iter()
+        .map(float_to_pcm16)
         .collect()
 }
 
@@ -271,8 +292,8 @@ pub struct RecordingSink {
     failure: Arc<Mutex<Option<String>>>,
     is_failed: Arc<AtomicBool>,
     is_failure_reported: bool,
-    /// Stereo input written as mono.
-    is_mixed_down: bool,
+    /// Stereo input written as mono, softly limited to avoid clipping.
+    mix_down_limiter: Option<PeakLimiter>,
     is_processed: bool,
 }
 
@@ -327,7 +348,10 @@ impl RecordingSink {
                     fail(error);
                 }
             })
-            .map_err(|error| AppError::Failed(format!("Cannot start the recording: {error}")))?;
+            .map_err(|error| {
+                let _ = std::fs::remove_file(&file_path);
+                AppError::Failed(format!("Cannot start the recording: {error}"))
+            })?;
         log::info!("Recording the dialog to {}", path.display());
         recordings::begin_writing(&dialog_id, &name);
         Ok(Self {
@@ -343,7 +367,7 @@ impl RecordingSink {
             failure,
             is_failed,
             is_failure_reported: false,
-            is_mixed_down,
+            mix_down_limiter: is_mixed_down.then(|| PeakLimiter::new(sample_rate_hz)),
             is_processed,
         })
     }
@@ -361,8 +385,11 @@ impl RecordingSink {
             return;
         }
         let mixed;
-        let samples = if self.is_mixed_down {
-            mixed = mix_down(samples);
+        let samples = if let Some(limiter) = self.mix_down_limiter.as_mut() {
+            mixed = mix_down_limited(samples, limiter);
+            if mixed.is_empty() {
+                return;
+            }
             mixed.as_slice()
         } else {
             samples
@@ -439,12 +466,36 @@ impl RecordingSink {
     /// history, also one that failed midway: it holds the beginning of the
     /// call.
     fn close(&mut self) {
+        if let Some(limiter) = self.mix_down_limiter.as_mut() {
+            let tail: Vec<i16> = limiter.finish().into_iter().map(float_to_pcm16).collect();
+            if !tail.is_empty() && !self.is_failed.load(Ordering::SeqCst) {
+                if let Some(sender) = &self.sender {
+                    let _ = sender.try_send(tail);
+                }
+            }
+        }
         if let Some(sender) = self.sender.take() {
             if self.owed_samples > 0 {
-                let _ = sender.send(vec![0; self.owed_samples]);
+                // Non-blocking try_send prevents hanging capture shutdown on a stalled disk.
+                let _ = sender.try_send(vec![0; self.owed_samples]);
             }
         }
         if let Some(thread) = self.thread.take() {
+            let deadline = Instant::now() + CLOSE_TIMEOUT;
+            while !thread.is_finished() && Instant::now() < deadline {
+                thread::sleep(Duration::from_millis(5));
+            }
+            if !thread.is_finished() {
+                log::warn!(
+                    "The call recording writer for {} did not finish in time",
+                    self.name
+                );
+                let mut failure = self.failure.locked();
+                failure
+                    .get_or_insert_with(|| "The recording writer timed out while closing".into());
+                self.is_failed.store(true, Ordering::SeqCst);
+                return;
+            }
             if thread.join().is_err() {
                 let mut failure = self.failure.locked();
                 failure.get_or_insert_with(|| "The recording writer stopped unexpectedly".into());
@@ -461,6 +512,9 @@ impl RecordingSink {
                     "Could not finalize the call recording {}: {error}",
                     self.name
                 );
+                let mut failure = self.failure.locked();
+                failure.get_or_insert_with(|| error.to_string());
+                self.is_failed.store(true, Ordering::SeqCst);
             }
         }
     }

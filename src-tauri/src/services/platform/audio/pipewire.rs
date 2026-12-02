@@ -9,9 +9,9 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::atomic::AtomicBool;
-use std::sync::{mpsc, Arc, Mutex};
+use std::sync::{mpsc, Arc, Mutex, OnceLock};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use pipewire as pw;
 use pw::properties::properties;
@@ -35,8 +35,30 @@ const PEAK_RATE_HZ: u32 = 25;
 const APPS_EMIT_INTERVAL: Duration = Duration::from_millis(250);
 const OUTPUT_STREAM_CLASS: &str = "Stream/Output/Audio";
 
-/// Probe the server on each request: it may restart or appear after login.
+/// Probe the server, caching the result briefly so back-to-back checks during
+/// capture startup do not spawn multiple PipeWire threads and connections.
 pub(super) fn is_available() -> bool {
+    static CACHE: OnceLock<Mutex<Option<(Instant, bool)>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(|| Mutex::new(None));
+    {
+        let guard = cache.locked();
+        if let Some((checked_at, available)) = *guard {
+            let ttl = if available {
+                Duration::from_secs(5)
+            } else {
+                Duration::from_secs(2)
+            };
+            if checked_at.elapsed() < ttl {
+                return available;
+            }
+        }
+    }
+    let available = probe_available();
+    *cache.locked() = Some((Instant::now(), available));
+    available
+}
+
+fn probe_available() -> bool {
     thread::spawn(|| {
         pw::init();
         let Ok(main_loop) = pw::main_loop::MainLoopRc::new(None) else {
@@ -234,8 +256,12 @@ fn take_samples(stream: &pw::stream::Stream, samples: &mut Vec<f32>) {
     let Some(data) = buffer.datas_mut().first_mut() else {
         return;
     };
-    let offset = data.chunk().offset() as usize;
-    let size = data.chunk().size() as usize;
+    let chunk = data.chunk();
+    if chunk.flags().contains(spa::buffer::ChunkFlags::CORRUPTED) {
+        return;
+    }
+    let offset = chunk.offset() as usize;
+    let size = chunk.size() as usize;
     if let Some(bytes) = data.data() {
         let end = (offset + size).min(bytes.len());
         let start = offset.min(end);
@@ -317,7 +343,7 @@ pub(super) fn open_playback(
 /// The parts of `StreamContext` the loop thread writes to.
 #[derive(Clone)]
 struct Output {
-    pending: Arc<Mutex<Vec<i16>>>,
+    pending: Arc<Mutex<Vec<f32>>>,
     level: Arc<Mutex<(f32, f32)>>,
     callback_count: Arc<std::sync::atomic::AtomicU64>,
     stream_error: Arc<Mutex<Option<String>>>,
@@ -328,7 +354,7 @@ struct Output {
 impl Output {
     fn of(context: &StreamContext, converter: FrameConverter) -> Self {
         Self {
-            pending: Arc::clone(&context.pending_pcm_samples),
+            pending: Arc::clone(&context.pending_samples),
             level: Arc::clone(&context.current_level),
             callback_count: Arc::clone(&context.callback_count),
             stream_error: Arc::clone(&context.stream_error),
@@ -338,21 +364,12 @@ impl Output {
     }
 
     fn deliver(&self, samples: &[f32]) {
-        let context = StreamContext {
-            pending_pcm_samples: Arc::clone(&self.pending),
-            stream_error: Arc::clone(&self.stream_error),
-            recoverable_error: Arc::default(),
-            current_level: Arc::clone(&self.level),
-            callback_count: Arc::clone(&self.callback_count),
-            stop_flag: Arc::default(),
-            device_sample_rate_hz: TARGET_SAMPLE_RATE_HZ,
-            output_sample_rate_hz: TARGET_SAMPLE_RATE_HZ,
-            fills_gaps: true,
-            channel_count: 1,
-            status: Arc::clone(&self.status),
-            unprocessed_pcm_samples: None,
-        };
-        self.converter.locked().deliver(&context, samples);
+        self.converter.locked().deliver_to(
+            &self.pending,
+            &self.level,
+            &self.callback_count,
+            samples,
+        );
     }
 
     fn fail(&self, message: String) {
@@ -402,10 +419,16 @@ fn capture_system_mix(
     let mut samples = Vec::new();
     let listener = stream
         .add_local_listener::<()>()
-        .state_changed(move |_, _, _, state| {
-            if let pw::stream::StreamState::Error(message) = state {
+        .state_changed(move |_, _, old, state| match state {
+            pw::stream::StreamState::Error(message) => {
                 error_output.fail(format!("PipeWire capture failed: {message}"));
             }
+            pw::stream::StreamState::Unconnected
+                if !matches!(old, pw::stream::StreamState::Unconnected) =>
+            {
+                error_output.fail("PipeWire system audio capture disconnected".into());
+            }
+            _ => {}
         })
         .process(move |stream, _| {
             take_samples(stream, &mut samples);
@@ -1036,13 +1059,19 @@ pub(super) fn watch_apps(
             let mut meters = reconcile_meters.borrow_mut();
             meters.retain(|id, _| playing.iter().any(|(node, ..)| node == id));
             for (id, serial, _, _) in playing {
-                meters.entry(id).or_insert_with(|| {
+                let needs_stream = meters.get(&id).is_none_or(|meter| meter._stream.is_none());
+                if needs_stream {
                     let peak = Rc::new(std::cell::Cell::new(0.0_f32));
-                    Meter {
-                        _stream: peak_stream(&meter_core, &serial, Rc::clone(&peak)),
-                        peak,
+                    if let Some(stream) = peak_stream(&meter_core, &serial, Rc::clone(&peak)) {
+                        meters.insert(
+                            id,
+                            Meter {
+                                _stream: Some(stream),
+                                peak,
+                            },
+                        );
                     }
-                });
+                }
             }
         }));
 
@@ -1297,8 +1326,8 @@ mod live_tests {
         )
         .unwrap();
         std::thread::sleep(Duration::from_millis(1_000));
-        let mix_samples = mix.context.pending_pcm_samples.locked().len();
-        let app_samples = app.context.pending_pcm_samples.locked().len();
+        let mix_samples = mix.context.pending_samples.locked().len();
+        let app_samples = app.context.pending_samples.locked().len();
         let app_level = listed
             .locked()
             .iter()
@@ -1326,7 +1355,7 @@ mod core_error_tests {
     fn disappearing_objects_do_not_end_capture_but_connection_failures_do() {
         let context = StreamContext::new(&Arc::new(AtomicBool::new(false)), 16000, 16000);
         let output = Output {
-            pending: Arc::clone(&context.pending_pcm_samples),
+            pending: Arc::clone(&context.pending_samples),
             level: Arc::clone(&context.current_level),
             callback_count: Arc::clone(&context.callback_count),
             stream_error: Arc::clone(&context.stream_error),

@@ -121,6 +121,9 @@ impl Drop for ComScope {
 /// Every running process, for the trees of the applications.
 fn process_snapshot() -> Vec<ProcessEntry> {
     let mut processes = Vec::new();
+    // Reuse a single path buffer across all processes instead of allocating
+    // 64 KiB per process every poll cycle.
+    let mut path_buffer = vec![0u16; 32768];
     // SAFETY: the snapshot handle is closed below; the entry size is set
     unsafe {
         let Ok(snapshot) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else {
@@ -135,7 +138,7 @@ fn process_snapshot() -> Vec<ProcessEntry> {
             processes.push(ProcessEntry {
                 pid: entry.th32ProcessID,
                 parent_pid: entry.th32ParentProcessID,
-                exe_name: process_image(entry.th32ProcessID).unwrap_or_default(),
+                exe_name: process_image(entry.th32ProcessID, &mut path_buffer).unwrap_or_default(),
             });
             found = Process32NextW(snapshot, &mut entry).is_ok();
         }
@@ -145,11 +148,10 @@ fn process_snapshot() -> Vec<ProcessEntry> {
 }
 
 /// Resolve an executable without falling back to an ambiguous basename.
-fn process_image(pid: u32) -> Option<String> {
+fn process_image(pid: u32, buffer: &mut [u16]) -> Option<String> {
     // SAFETY: the process handle is closed after the query; the buffer stays valid.
     unsafe {
         let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
-        let mut buffer = vec![0u16; 32768];
         let mut length = buffer.len() as u32;
         let result = QueryFullProcessImageNameW(
             handle,
@@ -257,27 +259,45 @@ struct WasapiStream {
     client: IAudioClient,
     capture: IAudioCaptureClient,
     event: HANDLE,
+    sample_rate_hz: u32,
+    channels: u16,
+    scratch: Vec<f32>,
 }
 
 impl WasapiStream {
     /// Records what `client` plays: a render endpoint or a process tree.
     fn loopback(client: IAudioClient) -> Result<Self, AppError> {
-        Self::start(client, AUDCLNT_STREAMFLAGS_LOOPBACK)
+        Self::start(
+            client,
+            AUDCLNT_STREAMFLAGS_LOOPBACK,
+            LOOPBACK_RATE_HZ,
+            LOOPBACK_CHANNELS,
+        )
     }
 
     /// Records a capture endpoint: a microphone, resampled by the audio
     /// engine at its better quality.
-    fn input(client: IAudioClient) -> Result<Self, AppError> {
-        Self::start(client, AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY)
+    fn input(client: IAudioClient, sample_rate_hz: u32, channels: u16) -> Result<Self, AppError> {
+        Self::start(
+            client,
+            AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY,
+            sample_rate_hz,
+            channels,
+        )
     }
 
-    fn start(client: IAudioClient, mode_flags: u32) -> Result<Self, AppError> {
-        let block_align = LOOPBACK_CHANNELS * 4;
+    fn start(
+        client: IAudioClient,
+        mode_flags: u32,
+        sample_rate_hz: u32,
+        channels: u16,
+    ) -> Result<Self, AppError> {
+        let block_align = channels * 4;
         let format = WAVEFORMATEX {
             wFormatTag: WAVE_FORMAT_IEEE_FLOAT,
-            nChannels: LOOPBACK_CHANNELS,
-            nSamplesPerSec: LOOPBACK_RATE_HZ,
-            nAvgBytesPerSec: LOOPBACK_RATE_HZ * u32::from(block_align),
+            nChannels: channels,
+            nSamplesPerSec: sample_rate_hz,
+            nAvgBytesPerSec: sample_rate_hz * u32::from(block_align),
             nBlockAlign: block_align,
             wBitsPerSample: 32,
             cbSize: 0,
@@ -303,6 +323,9 @@ impl WasapiStream {
                 capture,
                 client,
                 event,
+                sample_rate_hz,
+                channels,
+                scratch: Vec::new(),
             };
             stream
                 .client
@@ -314,7 +337,7 @@ impl WasapiStream {
     }
 
     /// Waits for the next buffer and hands its frames to `deliver`.
-    fn read(&self, wait_ms: u32, mut deliver: impl FnMut(&[f32])) -> Result<(), AppError> {
+    fn read(&mut self, wait_ms: u32, mut deliver: impl FnMut(&[f32])) -> Result<(), AppError> {
         // SAFETY: the buffer is read within GetBuffer and ReleaseBuffer
         unsafe {
             if WaitForSingleObject(self.event, wait_ms) != WAIT_OBJECT_0 {
@@ -331,12 +354,23 @@ impl WasapiStream {
                 self.capture
                     .GetBuffer(&mut data, &mut frames, &mut flags, None, None)
                     .map_err(com_error)?;
-                let samples = frames as usize * usize::from(LOOPBACK_CHANNELS);
+                let samples = frames as usize * usize::from(self.channels);
                 // AUDCLNT_BUFFERFLAGS_SILENT: the data is to be read as silence
                 if flags & 0x2 != 0 || data.is_null() {
-                    deliver(&vec![0.0; samples]);
-                } else {
+                    self.scratch.clear();
+                    self.scratch.resize(samples, 0.0);
+                    deliver(&self.scratch);
+                } else if data.cast::<f32>().is_aligned() {
                     deliver(std::slice::from_raw_parts(data.cast::<f32>(), samples));
+                } else {
+                    let bytes = std::slice::from_raw_parts(data.cast::<u8>(), samples * 4);
+                    self.scratch.clear();
+                    self.scratch.extend(
+                        bytes.chunks_exact(4).map(|chunk| {
+                            f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]])
+                        }),
+                    );
+                    deliver(&self.scratch);
                 }
                 self.capture.ReleaseBuffer(frames).map_err(com_error)?;
             }
@@ -589,13 +623,56 @@ fn current_default_id(endpoint: &Endpoint) -> Option<Result<String, AppError>> {
 }
 
 fn device_stream(device: &IMMDevice, is_input: bool) -> Result<WasapiStream, AppError> {
-    // SAFETY: plain COM calls on this capture thread.
-    let client = unsafe { device.Activate::<IAudioClient>(CLSCTX_ALL, None) }.map_err(com_error)?;
     if is_input {
-        WasapiStream::input(client)
+        // Prefer mono at the target speech rate so Windows avoids upmixing a
+        // mono mic to 48 kHz stereo only for us to downmix/downsample back.
+        let speech_client =
+            // SAFETY: plain COM calls on this capture thread.
+            unsafe { device.Activate::<IAudioClient>(CLSCTX_ALL, None) }.map_err(com_error)?;
+        if let Ok(stream) = WasapiStream::input(speech_client, TARGET_SAMPLE_RATE_HZ, 1) {
+            return Ok(stream);
+        }
+        let fallback_client =
+            // SAFETY: plain COM calls on this capture thread.
+            unsafe { device.Activate::<IAudioClient>(CLSCTX_ALL, None) }.map_err(com_error)?;
+        WasapiStream::input(fallback_client, LOOPBACK_RATE_HZ, LOOPBACK_CHANNELS)
     } else {
+        // SAFETY: plain COM calls on this capture thread.
+        let client =
+            unsafe { device.Activate::<IAudioClient>(CLSCTX_ALL, None) }.map_err(com_error)?;
         WasapiStream::loopback(client)
     }
+}
+
+fn new_converter(endpoint: &Endpoint, stream: &WasapiStream) -> FrameConverter {
+    let channels = usize::from(stream.channels);
+    if endpoint.is_input() {
+        FrameConverter::microphone(stream.sample_rate_hz, TARGET_SAMPLE_RATE_HZ, channels)
+    } else {
+        FrameConverter::new(stream.sample_rate_hz, TARGET_SAMPLE_RATE_HZ, channels)
+    }
+}
+
+/// Retries reopening `endpoint` briefly on transient device transitions (such
+/// as Bluetooth A2DP/HFP profile switches or wake from sleep).
+fn reopen_endpoint(
+    endpoint: &Endpoint,
+    quit: &AtomicBool,
+) -> Result<(String, WasapiStream), AppError> {
+    let mut last_error = None;
+    for attempt in 0..5 {
+        if attempt > 0 {
+            if quit.load(Ordering::SeqCst) {
+                break;
+            }
+            thread::sleep(Duration::from_millis(200));
+        }
+        match open_endpoint(endpoint) {
+            Ok(opened) => return Ok(opened),
+            Err(error) => last_error = Some(error),
+        }
+    }
+    Err(last_error.unwrap_or_else(|| AppError::ServiceUnavailable("Audio endpoint lost".into())))
 }
 
 /// Records `endpoint`. A default one is reopened when the default changes
@@ -617,19 +694,15 @@ fn run_device_capture(
         }
     };
     let _ = setup_tx.send(Ok(()));
-    let channels = usize::from(LOOPBACK_CHANNELS);
-    let mut converter = if endpoint.is_input() {
-        FrameConverter::microphone(LOOPBACK_RATE_HZ, TARGET_SAMPLE_RATE_HZ, channels)
-    } else {
-        FrameConverter::new(LOOPBACK_RATE_HZ, TARGET_SAMPLE_RATE_HZ, channels)
-    };
+    let mut converter = new_converter(&endpoint, &stream);
     let mut checked = Instant::now();
     while !quit.load(Ordering::SeqCst) {
         if checked.elapsed() >= APP_CHECK_INTERVAL {
             checked = Instant::now();
             match current_default_id(&endpoint) {
-                Some(Ok(next_id)) if next_id != id => match open_endpoint(&endpoint) {
+                Some(Ok(next_id)) if next_id != id => match reopen_endpoint(&endpoint, quit) {
                     Ok((next_id, next)) => {
+                        converter = new_converter(&endpoint, &next);
                         stream = next;
                         id = next_id;
                     }
@@ -648,11 +721,11 @@ fn run_device_capture(
         if let Err(error) = stream.read(WAIT_INTERVAL_MS, |frames| {
             converter.deliver(context, frames)
         }) {
-            // An endpoint can disappear before the next default-device poll.
-            // Try the current default, or the chosen microphone once more,
-            // immediately before reporting a failure.
-            match open_endpoint(&endpoint) {
+            // An endpoint can disappear before the next default-device poll or
+            // during a Bluetooth profile switch; retry briefly before failing.
+            match reopen_endpoint(&endpoint, quit) {
                 Ok((next_id, next)) => {
+                    converter = new_converter(&endpoint, &next);
                     id = next_id;
                     stream = next;
                 }
@@ -674,7 +747,7 @@ impl SharedContext {
     fn of(context: &StreamContext) -> Self {
         Self {
             context: StreamContext {
-                pending_pcm_samples: Arc::clone(&context.pending_pcm_samples),
+                pending_samples: Arc::clone(&context.pending_samples),
                 stream_error: Arc::clone(&context.stream_error),
                 recoverable_error: Arc::clone(&context.recoverable_error),
                 current_level: Arc::clone(&context.current_level),
@@ -685,7 +758,7 @@ impl SharedContext {
                 fills_gaps: context.fills_gaps,
                 channel_count: context.channel_count,
                 status: Arc::clone(&context.status),
-                unprocessed_pcm_samples: context.unprocessed_pcm_samples.clone(),
+                unprocessed_samples: context.unprocessed_samples.clone(),
             },
         }
     }
@@ -785,7 +858,8 @@ fn run_application_capture(app_id: &str, context: &StreamContext, quit: &AtomicB
                 }
             }
         }
-        for (pid, stream) in &recordings {
+        let mut failed_pids = Vec::new();
+        for (&pid, stream) in &mut recordings {
             // Poll every tree without a per-tree wait, so a silent instance
             // cannot make another instance overrun its 200 ms capture buffer.
             if let Err(error) = stream.read(0, |frames| {
@@ -793,12 +867,18 @@ fn run_application_capture(app_id: &str, context: &StreamContext, quit: &AtomicB
                     .chunks(usize::from(LOOPBACK_CHANNELS))
                     .map(|frame| frame.iter().sum::<f32>() / frame.len() as f32)
                     .collect();
-                mixer.push(*pid, &mono);
+                mixer.push(pid, &mono);
             }) {
-                *context.stream_error.locked() =
-                    Some(format!("The capture of {app_id} failed: {error}"));
-                return;
+                // Drop and re-activate on the next poll (e.g. after a device
+                // switch or when one process of the app exits).
+                log::warn!("Process loopback stream for {app_id} (pid {pid}) failed, will re-check: {error}");
+                failed_pids.push(pid);
             }
+        }
+        for pid in failed_pids {
+            recordings.remove(&pid);
+            mixer.remove_stream(pid);
+            last_check = None;
         }
         converter.deliver(context, &mixer.drain());
         thread::sleep(Duration::from_millis(10));

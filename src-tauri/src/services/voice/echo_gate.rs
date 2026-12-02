@@ -10,19 +10,24 @@
 //! Real echo cancellation (WebRTC AEC3) is a later step.
 use std::collections::VecDeque;
 
+use super::audio_processing::sanitize_sample;
+
 /// The span the decision is made for.
 const BLOCK_MS: u32 = 20;
-/// How much of the envelope the comparison looks at: half a second.
-const HISTORY_BLOCKS: usize = 25;
+/// How much of the envelope the comparison looks at: 700 ms (covers up to
+/// 240 ms of acoustic/Bluetooth echo delay plus enough history for correlation).
+const HISTORY_BLOCKS: usize = 35;
 /// Fewer blocks say nothing about the envelope yet.
 const MIN_HISTORY_BLOCKS: usize = 8;
-/// How far the microphone may lag behind playback: the speakers, the room
-/// and the two captures, up to 100 ms.
-const MAX_ECHO_DELAY_BLOCKS: usize = 5;
+/// How far the microphone may lag behind playback: speakers, room, Bluetooth
+/// and capture buffering, up to 240 ms.
+const MAX_ECHO_DELAY_BLOCKS: usize = 12;
 /// Below about -40 dBFS playback is silence or noise: nothing to echo.
 const SPEECH_RMS: f32 = 0.01;
-/// An echo is at least about 6 dB quieter than what is played.
-const ECHO_RATIO: f32 = 0.5;
+/// An echo can be almost as loud as digital playback when laptop speakers are
+/// near the mic or system volume is high; correlation still separates it from
+/// independent user speech.
+const ECHO_RATIO: f32 = 0.85;
 /// How closely the microphone must follow playback to be its echo.
 const MIN_CORRELATION: f32 = 0.6;
 /// The tail of a word keeps the gate shut a little longer: 100 ms.
@@ -98,8 +103,10 @@ impl EchoGate {
     /// Takes samples of both channels at the same moments, as many of each;
     /// hands out what is decided, `(microphone, playback)`.
     pub(crate) fn process(&mut self, microphone: &[f32], playback: &[f32]) -> (Vec<f32>, Vec<f32>) {
-        self.microphone.extend_from_slice(microphone);
-        self.playback.extend_from_slice(playback);
+        self.microphone
+            .extend(microphone.iter().copied().map(sanitize_sample));
+        self.playback
+            .extend(playback.iter().copied().map(sanitize_sample));
         let blocks = self.microphone.len().min(self.playback.len()) / self.block_samples;
         let count = blocks * self.block_samples;
         let mut microphone: Vec<f32> = self.microphone.drain(..count).collect();
@@ -114,6 +121,12 @@ impl EchoGate {
             self.apply(&mut microphone[range], target);
         }
         (microphone, playback)
+    }
+
+    /// Whether the gate is currently attenuating echo (so downstream loudness
+    /// normalization holds its gain instead of boosting the suppressed echo).
+    pub(crate) fn is_suppressing(&self) -> bool {
+        self.hold_blocks > 0 || self.gain < 0.9
     }
 
     /// What waits for a whole block, as it is: the capture is over.
@@ -215,14 +228,14 @@ impl EchoGate {
     }
 
     /// Whether the microphone's envelope repeats playback's, at some delay.
-    fn follows_playback(&self) -> bool {
-        let microphone: Vec<f32> = self.microphone_envelope.iter().copied().collect();
-        let playback: Vec<f32> = self.playback_envelope.iter().copied().collect();
+    fn follows_playback(&mut self) -> bool {
+        let microphone = self.microphone_envelope.make_contiguous();
+        let playback = self.playback_envelope.make_contiguous();
         if microphone.len() < MIN_HISTORY_BLOCKS {
             return false;
         }
         (0..=MAX_ECHO_DELAY_BLOCKS)
-            .filter(|&delay| microphone.len() - delay >= MIN_HISTORY_BLOCKS)
+            .filter(|&delay| microphone.len().saturating_sub(delay) >= MIN_HISTORY_BLOCKS)
             .any(|delay| {
                 // the microphone at `delay` blocks after playback
                 correlation(&microphone[delay..], &playback[..playback.len() - delay])

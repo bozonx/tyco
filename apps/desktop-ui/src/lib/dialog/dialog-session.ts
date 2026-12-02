@@ -96,6 +96,8 @@ export interface DialogSessionDependencies {
 export interface DialogSession {
   readonly status: DialogSessionStatus
   readonly isMicrophoneMuted: boolean
+  /** Whether the running capture actually opened a microphone channel (2ch) */
+  readonly hasMicrophoneCapture: boolean
   /** Resolves once the sound is recorded; the providers connect meanwhile */
   start: (options: {
     isMicrophoneEnabled: boolean
@@ -164,8 +166,14 @@ export interface ChannelPipe {
   /** Audio read or dropped so far, in bytes: the channel's clock */
   readonly positionBytes: number
   readonly isEnded: boolean
-  /** One connection's audio; ends when the pipe does or `signal` aborts */
-  reader: (signal: AbortSignal) => AsyncIterable<AudioChunk>
+  /**
+   * One connection's audio; ends when the pipe does, `signal` aborts, or
+   * `closeSignal` closes
+   */
+  reader: (
+    signal: AbortSignal,
+    closeSignal?: AbortSignal
+  ) => AsyncIterable<AudioChunk>
 }
 
 export function createChannelPipe(
@@ -215,14 +223,15 @@ export function createChannelPipe(
     get isEnded() {
       return isEnded
     },
-    reader(signal) {
+    reader(signal, closeSignal) {
       return {
         async *[Symbol.asyncIterator]() {
           const onAbort = () => notify()
           signal.addEventListener('abort', onAbort)
+          closeSignal?.addEventListener('abort', onAbort)
           try {
             for (;;) {
-              if (signal.aborted) return
+              if (signal.aborted || closeSignal?.aborted) return
               const next = queue.shift()
               if (next) {
                 queuedBytes -= next.byteLength
@@ -237,6 +246,7 @@ export function createChannelPipe(
             }
           } finally {
             signal.removeEventListener('abort', onAbort)
+            closeSignal?.removeEventListener('abort', onAbort)
           }
         },
       }
@@ -258,7 +268,10 @@ export function createDialogSession(
   let status: DialogSessionStatus = 'idle'
   let controller: AbortController | undefined
   let isMicrophoneMuted = false
+  let hasMicrophoneCapture = false
   let meConnection: AbortController | undefined
+  let meAudioEnd: AbortController | undefined
+  let meMuteTimer: ReturnType<typeof setTimeout> | undefined
   let meWake: (() => void) | undefined
   let pipes: ChannelPipe[] = []
   let channels: Promise<void>[] = []
@@ -274,8 +287,16 @@ export function createDialogSession(
   const setMicrophoneMuted = (muted: boolean) => {
     if (isMicrophoneMuted === muted) return
     isMicrophoneMuted = muted
+    clearTimeout(meMuteTimer)
+    meMuteTimer = undefined
     if (muted) {
-      meConnection?.abort()
+      // End the audio stream gracefully so the provider can flush the final
+      // words before closing; force-abort only if it fails to finish in time.
+      meAudioEnd?.abort()
+      const conn = meConnection
+      if (conn) {
+        meMuteTimer = setTimeout(() => conn.abort(), 2000)
+      }
     } else {
       const wake = meWake
       meWake = undefined
@@ -312,8 +333,10 @@ export function createDialogSession(
       deps.onChannelStatus(side, 'connecting')
 
       const connection = new AbortController()
+      const audioEnd = new AbortController()
       if (side === 'me') {
         meConnection = connection
+        meAudioEnd = audioEnd
       }
       const abortConnection = () => connection.abort()
       signal.addEventListener('abort', abortConnection)
@@ -322,7 +345,7 @@ export function createDialogSession(
       try {
         const parts = deps.transcribe({
           side,
-          audio: pipe.reader(connection.signal),
+          audio: pipe.reader(connection.signal, audioEnd.signal),
           sampleRate,
           signal: connection.signal,
         })
@@ -340,7 +363,10 @@ export function createDialogSession(
         signal.removeEventListener('abort', abortConnection)
         connection.abort()
         if (side === 'me' && meConnection === connection) {
+          clearTimeout(meMuteTimer)
+          meMuteTimer = undefined
           meConnection = undefined
+          meAudioEnd = undefined
         }
       }
       deps.onDraftLost(side)
@@ -389,6 +415,9 @@ export function createDialogSession(
     clearTimeout(timer)
     controller?.abort()
     controller = undefined
+    clearTimeout(meMuteTimer)
+    meMuteTimer = undefined
+    hasMicrophoneCapture = false
     pipes = []
     channels = []
     if (error !== undefined) {
@@ -403,6 +432,9 @@ export function createDialogSession(
     },
     get isMicrophoneMuted() {
       return isMicrophoneMuted
+    },
+    get hasMicrophoneCapture() {
+      return hasMicrophoneCapture
     },
 
     async start({
@@ -433,6 +465,7 @@ export function createDialogSession(
         return
       }
       const sides = dialogSides(capture.channels)
+      hasMicrophoneCapture = capture.channels >= 2
       const maxBufferedBytes =
         (capture.sampleRate * SAMPLE_BYTES * MAX_BUFFERED_MS) / 1000
       const bytesPerMs = (capture.sampleRate * SAMPLE_BYTES) / 1000

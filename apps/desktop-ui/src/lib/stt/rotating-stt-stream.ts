@@ -21,6 +21,8 @@ export async function createRotatingSttStream(
   let carry: AudioChunk | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
 
+  const bytesPerSecond =
+    request.sampleRate * 2 * ((request as { channels?: number }).channels ?? 1)
   const openConnection = async (
     first?: IteratorResult<{ data: Uint8Array }>
   ) => {
@@ -43,7 +45,7 @@ export async function createRotatingSttStream(
           totalBytes += next.value.data.byteLength
           yield next.value
           if (
-            ((totalBytes - beganAtBytes) * 1000) / (request.sampleRate * 2) >=
+            ((totalBytes - beganAtBytes) * 1000) / bytesPerSecond >=
             maxConnectionMs
           )
             rotate = true
@@ -96,7 +98,7 @@ export async function createRotatingSttStream(
                 startMs: draft.startMs + offsetMs,
                 endMs: Math.max(
                   draft.startMs + offsetMs,
-                  (totalBytes * 1000) / (request.sampleRate * 2)
+                  (totalBytes * 1000) / bytesPerSecond
                 ),
               },
             }
@@ -108,7 +110,7 @@ export async function createRotatingSttStream(
             : await input.next()
           carry = undefined
           if (first.done) return
-          offsetMs = (totalBytes * 1000) / (request.sampleRate * 2)
+          offsetMs = (totalBytes * 1000) / bytesPerSecond
           connection = await openConnection(first)
         }
       } finally {

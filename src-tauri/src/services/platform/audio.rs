@@ -24,6 +24,8 @@ pub(crate) type CaptureStream = Box<dyn Any>;
 
 pub(crate) struct SystemAudioSource {
     pub microphone_id: Option<String>,
+    pub is_microphone_muted: Arc<AtomicBool>,
+    pub want_unprocessed: bool,
 }
 
 impl AudioSource for SystemAudioSource {
@@ -39,8 +41,15 @@ impl AudioSource for SystemAudioSource {
             CaptureSource::MicrophoneAndSystemMix => {
                 let microphone = open_microphone(self.microphone_id.as_deref(), stop_flag)?;
                 let playback = open_playback(&CaptureSource::SystemMix, stop_flag)?;
-                microphone_mix::mix_captures(microphone, playback, stop_flag, MixLayout::Summed)
-                    .map(boxed)
+                microphone_mix::mix_captures(
+                    microphone,
+                    playback,
+                    stop_flag,
+                    MixLayout::Summed,
+                    false,
+                    Arc::clone(&self.is_microphone_muted),
+                )
+                .map(boxed)
             }
             CaptureSource::Dialog {
                 is_microphone_enabled: false,
@@ -50,8 +59,15 @@ impl AudioSource for SystemAudioSource {
             } => {
                 let microphone = open_microphone(self.microphone_id.as_deref(), stop_flag)?;
                 let playback = open_playback(&CaptureSource::SystemMix, stop_flag)?;
-                microphone_mix::mix_captures(microphone, playback, stop_flag, MixLayout::Separate)
-                    .map(boxed)
+                microphone_mix::mix_captures(
+                    microphone,
+                    playback,
+                    stop_flag,
+                    MixLayout::Separate,
+                    self.want_unprocessed,
+                    Arc::clone(&self.is_microphone_muted),
+                )
+                .map(boxed)
             }
             playback => open_playback(playback, stop_flag),
         }
