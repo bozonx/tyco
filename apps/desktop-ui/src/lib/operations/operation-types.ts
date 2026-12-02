@@ -12,6 +12,8 @@ export * from '@tyco/plugin-sdk'
 export interface OperationResult extends SdkOperationResult {
   /** Machine-readable failure reported to the command executor. */
   code?: string
+  /** Whether the operation failed because a request timed out. */
+  timedOut?: boolean
 }
 
 /** A call of a tool of the app: what the host knows beyond the plugin SDK */

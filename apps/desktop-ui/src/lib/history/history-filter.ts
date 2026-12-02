@@ -98,9 +98,11 @@ export function isProblemHistoryItem(
   >
 ): boolean {
   if (isCommandRun(item)) return Boolean(item.failure)
-  return (
-    item.kind === 'draft' || (item.kind === 'source' && !item.isResultApplied)
-  )
+  if (item.kind === 'draft') return item.origin !== 'editor'
+  if (item.kind === 'source') {
+    return Boolean(item.failure) || !item.isResultApplied
+  }
+  return false
 }
 
 const MATCHERS: Record<

@@ -5,7 +5,7 @@
     :tone="tone"
     :label="isCopied() ? (copiedLabel ?? t('common.copied')) : label"
     :icon="isCopied() ? 'mdi:check' : 'mdi:content-copy'"
-    @click="copy(value)"
+    @click="handleCopy"
   />
 </template>
 
@@ -19,7 +19,7 @@ import type {
 } from '../../lib/ui/control-types'
 import IconButton from './IconButton.vue'
 
-defineProps<{
+const props = defineProps<{
   value: string
   label: string
   copiedLabel?: string
@@ -28,6 +28,12 @@ defineProps<{
   tone?: ButtonTone
 }>()
 
+const emit = defineEmits<{ copied: [value: string] }>()
+
 const { t } = useI18n()
 const { copy, isCopied } = useCopyValue()
+
+async function handleCopy() {
+  if (await copy(props.value)) emit('copied', props.value)
+}
 </script>

@@ -247,11 +247,14 @@ export function createVoiceRecognition(deps: VoiceRecognitionDependencies) {
     deps.onCancelled()
   }
 
-  const cancelSession = (notify: boolean): Promise<void> => {
+  const cancelSession = (
+    notify: boolean,
+    preserveHistory = false
+  ): Promise<void> => {
     notifyCancellation ||= notify
     if (cancelling) return cancelling
     isCancelling.value = true
-    historySession?.end()
+    if (!preserveHistory) historySession?.end()
     sessionGeneration += 1
     hasSession = false
     voiceSession.abort()
@@ -422,7 +425,7 @@ export function createVoiceRecognition(deps: VoiceRecognitionDependencies) {
         toastKey('history.operationFailed', 'error')
       }
       if (!isCurrent()) {
-        if (postProcess) void saveCancelled(sourceId)
+        if (postProcess) await saveCancelled(sourceId)
         return
       }
 
@@ -466,7 +469,7 @@ export function createVoiceRecognition(deps: VoiceRecognitionDependencies) {
           )
 
           if (!isCurrent()) {
-            void saveCancelled(sourceId)
+            await saveCancelled(sourceId)
             return
           }
           // a reply that arrived after the user cancelled it is not used
@@ -488,15 +491,23 @@ export function createVoiceRecognition(deps: VoiceRecognitionDependencies) {
           postProcessFailed = true
           // the request has told the failure; keep available contextual text
           if (!isCurrent()) {
-            void saveCancelled(sourceId)
+            await saveCancelled(sourceId)
             return
           }
           if (correctContextually && correctContextually.text.trim()) {
             resultText = correctContextually.text
             correctedText = correctContextually.text
-            await deps.saveSourceResult(sourceId, resultText).catch(() => {
-              toastKey('history.operationFailed', 'error')
-            })
+            if (isStyled) {
+              // Styling itself failed even though contextual text is kept as fallback.
+              await saveFailure(sourceId, error, {
+                isTimedOut,
+                isCancelled: controller.signal.aborted,
+              })
+            } else {
+              await deps.saveSourceResult(sourceId, resultText).catch(() => {
+                toastKey('history.operationFailed', 'error')
+              })
+            }
           } else {
             await saveFailure(sourceId, error, {
               isTimedOut,
@@ -533,6 +544,7 @@ export function createVoiceRecognition(deps: VoiceRecognitionDependencies) {
       deps.onCorrected(resultText, recognizedText, correctedText, intent)
     } catch (error) {
       if (!isCurrent()) return
+      historySession?.end()
       if (!signal?.aborted) {
         const message = describeVoiceError(error)
         const outcome = deps.onStartError?.(
@@ -594,7 +606,7 @@ export function createVoiceRecognition(deps: VoiceRecognitionDependencies) {
     )
   }
 
-  async function startSession() {
+  async function startSession(preserveHistory = false) {
     // a session that broke keeps its text until it is finished or cancelled:
     // starting over, e.g. when the window is shown again, would drop it
     if (
@@ -606,8 +618,10 @@ export function createVoiceRecognition(deps: VoiceRecognitionDependencies) {
       starting
     )
       return
-    historySession?.end()
-    historySession?.update('')
+    if (!preserveHistory) {
+      historySession?.end()
+      historySession?.update('')
+    }
     transcript.value = createLiveTranscriptState()
     lastRawState = createLiveTranscriptState()
     finishingText = ''
@@ -714,12 +728,13 @@ export function createVoiceRecognition(deps: VoiceRecognitionDependencies) {
     })
   }
 
-  async function restartSession() {
+  async function restartSession(options?: { preserveHistory?: boolean }) {
     const restart = ++restartGeneration
+    const preserveHistory = options?.preserveHistory ?? false
     notifyCancellation = false
-    await cancelSession(false)
+    await cancelSession(false, preserveHistory)
     if (disposed || restart !== restartGeneration) return
-    await startSession()
+    await startSession(preserveHistory)
   }
   const finishWithStyle = (rule: string) => {
     const intent: VoiceFinishIntent = deps.shouldInsertStyleDirectly?.()

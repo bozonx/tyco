@@ -254,7 +254,9 @@ export class FakeDesktopBackend {
     this.handle('set_editor_history_item_applied', ({ id, resultText }) => {
       const trimmed = resultText?.trim()
       const item = id
-        ? this.history.find((entry) => entry.id === id && entry.kind === 'source')
+        ? this.history.find(
+            (entry) => entry.id === id && entry.kind === 'source'
+          )
         : trimmed
           ? this.history.find(
               (entry) =>

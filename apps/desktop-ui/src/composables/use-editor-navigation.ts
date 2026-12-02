@@ -1,6 +1,7 @@
 import { appNavigation } from '../navigation'
 import { APP_ROUTES } from '../lib/navigation/routes'
 import { useEditorInputStore } from '../stores/editor-input'
+import { useHistoryStore } from '../stores/history'
 import { MenuModals, useMenuModalsStore } from '../stores/menu-modals'
 import { useIpcStore } from '../stores/ipc'
 import { isQuickWindow } from '../lib/desktop/window'
@@ -9,6 +10,7 @@ import useToast from './use-toast'
 export function useEditorNavigation() {
   const menuModalsStore = useMenuModalsStore()
   const editorInputStore = useEditorInputStore()
+  const historyStore = useHistoryStore()
   const ipcStore = useIpcStore()
   const { toastKey } = useToast()
 
@@ -27,6 +29,11 @@ export function useEditorNavigation() {
             oldText: snapshot.value,
           })
           return
+        }
+        if (resultText.trim()) {
+          void historyStore
+            .markSourceApplied({ resultText })
+            .catch(() => undefined)
         }
         menuModalsStore.closeAll()
         editorInputStore.requestFocus()
@@ -50,11 +57,21 @@ export function useEditorNavigation() {
           return false
         }
       }
+      if (text.trim()) {
+        void historyStore
+          .markSourceApplied({ resultText: text })
+          .catch(() => undefined)
+      }
     }
     return true
   }
 
   function toEditor(text?: string, _sourceText?: string) {
+    if (text?.trim()) {
+      void historyStore
+        .markSourceApplied({ resultText: text })
+        .catch(() => undefined)
+    }
     if (isQuickWindow()) {
       menuModalsStore.closeAll()
       // Intentionally insert into the editor with replacement:

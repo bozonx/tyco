@@ -122,7 +122,8 @@ export function createActionMenuModel(deps: ActionMenuDependencies) {
 
   /**
    * The menu item of a built-in action that runs a core tool as it is: it needs
-   * no command of the library. `leavesApp` records the text before it goes
+   * no command of the library. `leavesApp` records the text once the action
+   * succeeds
    */
   const createBuiltinActionItem = (
     item: Required<Pick<ActionItem, 'id' | 'labelKey' | 'icon'>>,
@@ -136,8 +137,7 @@ export function createActionMenuModel(deps: ActionMenuDependencies) {
         deps.showToast('toast.textNotSelected', 'error')
         return
       }
-      if (leavesApp) await deps.saveOutput(text)
-      await invocationRunner.run(
+      const outcome = await invocationRunner.run(
         { operationId, operationConfig: {}, label: translate(item.labelKey) },
         text,
         {
@@ -145,6 +145,7 @@ export function createActionMenuModel(deps: ActionMenuDependencies) {
           ...(notifySuccess !== undefined ? { notifySuccess } : {}),
         }
       )
+      if (leavesApp && outcome.success) await deps.saveOutput(text)
     },
   })
 

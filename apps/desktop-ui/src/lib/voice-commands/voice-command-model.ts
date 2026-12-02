@@ -53,8 +53,12 @@ export interface VoiceCommandDependencies extends TimerDependencies {
     context: VoiceCommandContext | undefined,
     parameters: Readonly<Record<string, string>>
   ) => Promise<InvocationOutcome>
+  /** Live transcript update while recording, for periodic draft checkpointing */
+  onTranscriptChange?: (text: string) => void
   /** The recognized speech, kept in the history before anything runs */
   saveTranscript?: (text: string) => Promise<unknown>
+  /** Seals any unfinished draft when recording or review is cancelled */
+  endDraft?: () => void
   /**
    * A new recording starts: a transcript saved before belongs to an earlier
    * one, and no command run now may take its history entry
@@ -596,6 +600,7 @@ export function createVoiceCommandModel(deps: VoiceCommandDependencies) {
               voiceSession.markActivity()
             }
             transcript.value = liveTranscriptText(state)
+            deps.onTranscriptChange?.(transcript.value)
           }
         },
         onError: (cause) => {
@@ -696,6 +701,14 @@ export function createVoiceCommandModel(deps: VoiceCommandDependencies) {
   }
 
   const cancel = () => {
+    const unsaved =
+      stage.value === 'recording' || stage.value === 'finishing'
+        ? liveTranscriptText(liveTranscript.value)
+        : inputText.value || transcript.value
+    if (unsaved.trim()) {
+      deps.onTranscriptChange?.(unsaved)
+      deps.endDraft?.()
+    }
     generation += 1
     voiceSession.abort()
     controller?.abort()

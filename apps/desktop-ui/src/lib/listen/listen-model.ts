@@ -232,9 +232,11 @@ export function createListenModel(deps: ListenModelDependencies) {
     phase.value = 'finishing'
     session.stopTimer()
     let text: string
+    let interrupted = Boolean(errorText.value)
     try {
       text = joinWords(carriedText, (await deps.finishDictation()).trim())
     } catch (error) {
+      interrupted = true
       text = liveTranscriptText(transcript.value).trim()
       if (!text) {
         if (run === generation) fail(error)
@@ -251,9 +253,14 @@ export function createListenModel(deps: ListenModelDependencies) {
     carriedText = ''
     resultText.value = text
     phase.value = 'result'
-    // finished: the record is a transcript, not an interrupted input. A failed
-    // write is retried and reported by the session
-    void history?.complete(text, 'transcript').catch(() => undefined)
+    if (interrupted) {
+      history?.update(text)
+      keepInHistory()
+    } else {
+      // finished: the record is a transcript, not an interrupted input. A failed
+      // write is retried and reported by the session
+      void history?.complete(text, 'transcript').catch(() => undefined)
+    }
   }
 
   async function cancel() {

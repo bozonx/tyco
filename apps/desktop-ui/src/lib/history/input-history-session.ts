@@ -14,6 +14,7 @@ export const INPUT_HISTORY_INTERVAL_MS = 5_000
 interface InputRecord {
   id?: string
   text: string
+  peakText: string
   kind: EditorHistoryEntry['kind']
   operation?: EditorHistoryOperation
   instruction?: EditorHistoryInstruction
@@ -42,12 +43,16 @@ export function createInputHistorySession(deps: {
   save: (entry: EditorHistoryEntry) => Promise<string | null>
   /** Where the input is typed or dictated, for the history filter */
   origin?: EditorHistoryOrigin
+  /** Default instruction carried by drafts and completed entries in this session */
+  instruction?: EditorHistoryInstruction
   reportError: (error: unknown) => void
   onDrained?: () => void
 }) {
   const createRecord = (): InputRecord => ({
     text: '',
+    peakText: '',
     kind: 'draft',
+    instruction: deps.instruction,
     savedId: null,
     savedText: '',
     ended: false,
@@ -110,7 +115,9 @@ export function createInputHistorySession(deps: {
               ...(deps.origin && { origin: deps.origin }),
             })
             // null is intentional: history is disabled or the record was deleted.
-            if (id) record.id = id
+            // Drop the stale id so a subsequent checkpoint or finalization can
+            // start a fresh entry instead of targeting a deleted record forever.
+            record.id = id ?? undefined
             record.savedId = id
             record.savedText = text
             record.savedKind = kind
@@ -153,6 +160,9 @@ export function createInputHistorySession(deps: {
     if (disposed) return
     if (current.ended) current = createRecord()
     current.text = text
+    if (text.trim().length >= current.peakText.trim().length) {
+      current.peakText = text
+    }
     records.add(current)
     if (!timer && isDirty(current))
       timer = setTimeout(checkpoint, INPUT_HISTORY_INTERVAL_MS)
@@ -165,9 +175,10 @@ export function createInputHistorySession(deps: {
   ) => {
     stopTimer()
     current.text = text
+    current.peakText = text
     current.kind = kind
     current.operation = operation
-    current.instruction = instruction
+    current.instruction = instruction ?? deps.instruction
     current.ended = true
     records.add(current)
     return write()
@@ -176,6 +187,31 @@ export function createInputHistorySession(deps: {
     current.ended = true
     checkpoint()
   }
+  /**
+   * Called when the user deletes the document down to empty (e.g. holding
+   * Backspace). Restores the longest seen text for this draft before sealing so
+   * char-by-char deletion does not overwrite the saved draft with a fragment.
+   */
+  const handleEmpty = () => {
+    if (current.peakText.trim().length > current.text.trim().length) {
+      current.text = current.peakText
+    }
+    end()
+  }
+  /**
+   * Claims the active draft record so a caller (e.g. `saveOutput` or
+   * `saveSource`) can promote it in place without leaving a duplicate draft.
+   */
+  const claim = async (): Promise<string | undefined> => {
+    stopTimer()
+    const target = current
+    records.delete(target)
+    current = createRecord()
+    await pending.catch(() => null)
+    return target.id
+  }
+  /** Resolves once any in-flight write has settled. */
+  const whenSettled = () => pending.catch(() => null)
   /** Drops the current draft without writing it (e.g. superseded by a source). */
   const abandon = () => {
     stopTimer()
@@ -193,5 +229,17 @@ export function createInputHistorySession(deps: {
     clearTimeout(retryTimer)
     retryTimer = undefined
   }
-  return { update, flush, checkpoint, complete, end, abandon, dispose, stop }
+  return {
+    update,
+    flush,
+    checkpoint,
+    complete,
+    end,
+    handleEmpty,
+    claim,
+    whenSettled,
+    abandon,
+    dispose,
+    stop,
+  }
 }

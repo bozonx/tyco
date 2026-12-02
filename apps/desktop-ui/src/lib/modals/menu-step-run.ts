@@ -23,7 +23,8 @@ export interface MenuStepRunDependencies {
     text: string,
     operation: EditorHistoryOperation,
     origin?: EditorHistoryOrigin,
-    instruction?: EditorHistoryInstruction
+    instruction?: EditorHistoryInstruction,
+    profileId?: string
   ) => Promise<string | null>
   saveSourceResult: (id: string | null, result: string) => Promise<void>
   /** Why the tool produced nothing for the source `id` */
@@ -55,6 +56,7 @@ export interface MenuStepRunRequest {
   operation: EditorHistoryOperation
   origin?: EditorHistoryOrigin
   instruction?: EditorHistoryInstruction
+  profileId?: string
   /** What the pending screen shows while the tool runs */
   pending: Omit<PendingModalParams, 'onCancel'>
   /**
@@ -105,9 +107,11 @@ export function createMenuStepRun(deps: MenuStepRunDependencies) {
       const saveSourceArgs = [
         request.text,
         request.operation,
-        ...(request.origin || request.instruction
-          ? [request.origin, request.instruction]
-          : []),
+        ...(request.profileId
+          ? [request.origin, request.instruction, request.profileId]
+          : request.origin || request.instruction
+            ? [request.origin, request.instruction]
+            : []),
       ] as const
       sourceId = await (
         deps.saveSource as (...args: unknown[]) => Promise<string | null>
@@ -127,11 +131,16 @@ export function createMenuStepRun(deps: MenuStepRunDependencies) {
       if (!result.ok) {
         const message = deps.describeResult(result)
         deps.reportError(message)
-        await saveFailure(historyFailureOf(undefined, message))
+        await saveFailure(
+          historyFailureOf(undefined, message, false, Boolean(result.timedOut))
+        )
         return
       }
       const text = request.read(result)
-      if (text === null) return
+      if (text === null) {
+        await saveFailure({ kind: 'error' })
+        return
+      }
       await deps.saveSourceResult(sourceId, text).catch(deps.reportHistoryError)
       // closed meanwhile: the result is in the history, not on the screen
       if (controller.signal.aborted) return

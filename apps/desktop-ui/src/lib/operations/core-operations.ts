@@ -1,5 +1,6 @@
 import type { CoreOperationId, LlmTask } from '@tyco/shared'
 
+import { LlmError } from '../llm/llm-client'
 import { getLanguageLabelKey } from '../locale/language'
 import {
   languageVoiceVariants,
@@ -114,7 +115,13 @@ function transformTool(
         return meta ? { ok: true, content, meta } : { ok: true, content }
       } catch (error) {
         if (call.signal.aborted) return { ok: false, cancelled: true }
-        return { ok: false, message: deps.describeError(error) }
+        return {
+          ok: false,
+          message: deps.describeError(error),
+          ...(error instanceof LlmError && error.kind === 'timeout'
+            ? { timedOut: true }
+            : {}),
+        }
       }
     },
   }

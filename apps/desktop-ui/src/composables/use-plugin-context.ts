@@ -63,13 +63,13 @@ export default function usePluginContext() {
           }
         ),
       invokeActionOperation: async (operationId, text, signal) => {
-        if (text.trim())
-          await history.saveOutput(text, 'plugin', { pluginId: id })
-        await invocationRunner.run(
+        const outcome = await invocationRunner.run(
           { operationId, operationConfig: {}, label: operationId },
           text,
           { source: 'menu', signal }
         )
+        if (outcome.success && text.trim())
+          await history.saveOutput(text, 'plugin', { pluginId: id })
       },
       getEditorInputValue: () => editor.value,
       getEditorInputSelectedText: () =>

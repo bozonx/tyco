@@ -256,10 +256,14 @@ const editorItems = computed<HistoryListItem[]>(() =>
   ).map((item) => {
     const view = getEditorHistoryView(item)
     const source = t(view.labelKey)
-    const detail =
+    const rawDetail =
       item.origin === 'plugin' && item.pluginId
         ? pluginName(item.pluginId)
-        : item.commandName
+        : item.commandName || item.instruction?.text?.trim()
+    const detail =
+      rawDetail && rawDetail.length > 60
+        ? `${rawDetail.slice(0, 60)}…`
+        : rawDetail
     const label = detail ? `${source} · ${detail}` : source
     const note = getEditorHistoryNote(item)
     const profileName = item.profileId

@@ -5,6 +5,7 @@ import {
 } from './status-overlay-timing'
 import { keepSurroundingWhitespace } from '@tyco/shared'
 import {
+  type EditorHistoryFailure,
   type SelectionAction,
   type SelectionFinishStatus,
   type SelectionRunEvent,
@@ -12,6 +13,7 @@ import {
   type UserConfig,
   parseSelectionAction,
 } from '@tyco/shared'
+import { historyFailureOf } from '../history/history-failure'
 
 /** Why a result went to the clipboard instead of replacing the selection */
 const CLIPBOARD_MESSAGE_KEYS: Partial<Record<SelectionFinishStatus, string>> = {
@@ -39,6 +41,13 @@ export interface SelectionReplaceDependencies {
   finish: (runId: number, text: string | null) => Promise<SelectionFinishStatus>
   showOverlay: (request: StatusOverlayRequest | null) => void
   notify: (summary: string, body: string) => void
+  saveSource?: (action: SelectionAction, text: string) => Promise<string | null>
+  saveSourceResult?: (id: string | null, result: string) => Promise<void>
+  saveSourceFailure?: (
+    id: string | null,
+    failure: EditorHistoryFailure
+  ) => Promise<void>
+  saveOutput?: (result: string) => Promise<void>
   saveResult?: (
     action: SelectionAction,
     text: string,
@@ -134,6 +143,15 @@ export function createSelectionReplace(deps: SelectionReplaceDependencies) {
       delayMs: PENDING_OVERLAY_DELAY_MS,
     })
 
+    const sourceId = deps.saveSource
+      ? await deps.saveSource(action, event.text)
+      : null
+    if (!isCurrent()) {
+      await deps.saveSourceFailure?.(sourceId, { kind: 'cancelled' })
+      if (!disposed) await finishQuietly(event.runId)
+      return
+    }
+
     let result: string
     try {
       result = await deps.run(action, event.text, controller.signal)
@@ -141,39 +159,52 @@ export function createSelectionReplace(deps: SelectionReplaceDependencies) {
       // the backend has given back what a cancelled or replaced run held; a
       // finish of it is told apart as stale
       if (!isCurrent()) {
+        await deps.saveSourceFailure?.(sourceId, { kind: 'cancelled' })
         if (!disposed) await finishQuietly(event.runId)
         return
       }
       active = null
       if (deps.isAborted?.(error)) {
         // cancelled from within the tool: nothing else ends the run
+        await deps.saveSourceFailure?.(sourceId, { kind: 'cancelled' })
         await finishQuietly(event.runId)
         deps.showOverlay(null)
         return
       }
+      const message = deps.describeError(error)
+      await deps.saveSourceFailure?.(sourceId, historyFailureOf(error, message))
       await finishQuietly(event.runId)
-      fail(action, deps.describeError(error))
+      fail(action, message)
       return
     }
     // a request layer may resolve with a partial text on abort
     if (!isCurrent()) {
+      await deps.saveSourceFailure?.(sourceId, { kind: 'cancelled' })
       if (!disposed) await finishQuietly(event.runId)
       return
     }
     active = null
 
     if (!result.trim()) {
+      const emptyMessage = deps.t('selection.emptyResult')
+      await deps.saveSourceFailure?.(sourceId, {
+        kind: 'error',
+        message: emptyMessage,
+      })
       await finishQuietly(event.runId)
-      fail(action, deps.t('selection.emptyResult'))
+      fail(action, emptyMessage)
       return
     }
     if (sameText(result, event.text)) {
+      await deps.saveSourceResult?.(sourceId, event.text)
+      await deps.saveOutput?.(event.text)
       await finishQuietly(event.runId)
       notice(deps.t(`selection.unchanged.${action.kind}`))
       return
     }
 
     const replacement = keepSurroundingWhitespace(event.text, result)
+    await deps.saveSourceResult?.(sourceId, replacement)
     let status: SelectionFinishStatus
     try {
       status = await deps.finish(event.runId, replacement)
@@ -182,7 +213,11 @@ export function createSelectionReplace(deps: SelectionReplaceDependencies) {
       return
     }
     if (disposed || status === 'stale') return
-    void deps.saveResult?.(action, event.text, replacement)
+    if (deps.saveOutput) {
+      void deps.saveOutput(replacement)
+    } else {
+      void deps.saveResult?.(action, event.text, replacement)
+    }
 
     const clipboardMessageKey = CLIPBOARD_MESSAGE_KEYS[status]
     if (clipboardMessageKey) {

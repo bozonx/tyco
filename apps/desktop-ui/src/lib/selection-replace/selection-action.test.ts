@@ -14,6 +14,7 @@ function fixture() {
     history: {
       saveSource: vi.fn(async () => 'source'),
       saveSourceResult: vi.fn(async () => undefined),
+      saveSourceFailure: vi.fn(async () => undefined),
       saveOutput: vi.fn(async () => 'output'),
     },
     t: (key) => key,

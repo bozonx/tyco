@@ -335,7 +335,7 @@ describe('createActionMenuModel', () => {
     expect(deps.openFavoritesModal).toHaveBeenCalled()
   })
 
-  it('saves the text to history before it leaves the app', async () => {
+  it('saves the text to history after it leaves the app', async () => {
     const { store, deps, services } = setup()
     const order: string[] = []
     deps.saveOutput.mockImplementation(async () => {
@@ -357,7 +357,23 @@ describe('createActionMenuModel', () => {
       ?.action('copied')
 
     expect(deps.saveOutput.mock.calls).toEqual([['inserted'], ['copied']])
-    expect(order).toEqual(['save', 'insert', 'save', 'copy'])
+    expect(order).toEqual(['insert', 'save', 'copy', 'save'])
+  })
+
+  it('does not save output to history when insert or copy fails', async () => {
+    const { store, deps, services } = setup()
+    services.insertText.mockRejectedValueOnce(new Error('No target'))
+    services.copyText.mockRejectedValueOnce(new Error('Clipboard unavailable'))
+    const actions = store.getDefaultActions()
+
+    await actions
+      .find((a) => a.labelKey === 'action.insertIntoWindow')
+      ?.action('inserted')
+    await actions
+      .find((a) => a.labelKey === 'action.copyToClipboard')
+      ?.action('copied')
+
+    expect(deps.saveOutput).not.toHaveBeenCalled()
   })
 
   it('warns when text is too short for correction', async () => {

@@ -44,6 +44,7 @@
               :can-insert-into-editor="props.canInsertIntoEditor"
               @insert="emit('applyReplyBlock', block, 'window')"
               @insert-editor="emit('applyReplyBlock', block, 'editor')"
+              @copied="(text) => emit('copyReplyBlock', text)"
             />
           </div>
           <ChatToolCall
@@ -118,6 +119,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   applyReplyBlock: [block: ReplyBlockData, target: 'window' | 'editor']
+  copyReplyBlock: [text: string]
   answerToolApproval: [approvalId: string, decision: ChatToolAnswer]
 }>()
 

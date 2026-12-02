@@ -206,3 +206,45 @@ it('abandons the current draft without writing it and starts fresh next time', a
   )
   session.dispose()
 })
+
+it('clears a stale id when the backend returns null after deletion', async () => {
+  const { save, session } = setup()
+  save
+    .mockResolvedValueOnce('draft-1')
+    .mockResolvedValueOnce(null)
+    .mockResolvedValueOnce('draft-2')
+  session.update('First')
+  await session.flush()
+  session.update('First edited')
+  await session.flush()
+  session.update('First edited again')
+  await session.flush()
+  expect(save.mock.calls[1]?.[0].id).toBe('draft-1')
+  expect(save.mock.calls[2]?.[0].id).toBeUndefined()
+  session.dispose()
+})
+
+it('preserves the longest seen draft text when cleared char-by-char via handleEmpty', async () => {
+  const { save, session } = setup()
+  session.update('Full important draft')
+  session.update('Full')
+  session.update('F')
+  session.handleEmpty()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(save).toHaveBeenCalledOnce()
+  expect(save).toHaveBeenCalledWith(
+    expect.objectContaining({ text: 'Full important draft', kind: 'draft' })
+  )
+  session.dispose()
+})
+
+it('claims the active draft id so output/source can promote it in place', async () => {
+  const { save, session } = setup()
+  save.mockResolvedValueOnce('draft-1')
+  session.update('Editor text')
+  await session.flush()
+  await expect(session.claim()).resolves.toBe('draft-1')
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(save).toHaveBeenCalledOnce()
+  session.dispose()
+})

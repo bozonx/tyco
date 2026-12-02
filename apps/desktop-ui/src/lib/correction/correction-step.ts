@@ -1,3 +1,6 @@
+import type { EditorHistoryFailure } from '@tyco/shared'
+
+import { historyFailureOf } from '../history/history-failure'
 import type {
   BufferedPendingAction,
   InsertMenuParams,
@@ -37,7 +40,15 @@ export interface CorrectionStepDependencies {
     sourceText: string,
     extra: CorrectionStepExtra
   ) => Promise<boolean | void> | boolean | void
-  saveResult: (text: string, result: string) => Promise<void>
+  /** Keeps the text in the history before the model sees it */
+  saveSource?: (text: string) => Promise<string | null>
+  saveSourceResult?: (id: string | null, result: string) => Promise<void>
+  saveSourceFailure?: (
+    id: string | null,
+    failure: EditorHistoryFailure
+  ) => Promise<void>
+  describeError?: (error: unknown) => string
+  saveResult?: (text: string, result: string) => Promise<void>
   /** Reports a failure */
   reportError: (error: unknown) => void
   /** Whether the error means the correction was aborted elsewhere */
@@ -69,7 +80,12 @@ export function createCorrectionStep(deps: CorrectionStepDependencies) {
     const ready = deps.getCachedCorrection?.(text)
     if (ready !== undefined) {
       deps.openStep({ ...base, ...resultParams(text, ready) })
-      await deps.saveResult(text, ready)
+      if (deps.saveSource && deps.saveSourceResult) {
+        const sourceId = await deps.saveSource(text)
+        await deps.saveSourceResult(sourceId, ready)
+      } else {
+        await deps.saveResult?.(text, ready)
+      }
       return
     }
 
@@ -88,6 +104,13 @@ export function createCorrectionStep(deps: CorrectionStepDependencies) {
     })
     controllers.set(controller, owner)
 
+    const sourceId = deps.saveSource ? await deps.saveSource(text) : null
+    if (controller.signal.aborted) {
+      deps.clearPending(owner)
+      await deps.saveSourceFailure?.(sourceId, { kind: 'cancelled' })
+      return
+    }
+
     let result: string
     try {
       result = await deps.correct(text, controller.signal)
@@ -95,7 +118,17 @@ export function createCorrectionStep(deps: CorrectionStepDependencies) {
     } catch (error) {
       // clearing the pending screen drops an action buffered on it
       deps.clearPending(owner)
-      if (controller.signal.aborted || deps.isAborted?.(error)) return
+      const isCancelled =
+        controller.signal.aborted || Boolean(deps.isAborted?.(error))
+      await deps.saveSourceFailure?.(
+        sourceId,
+        historyFailureOf(
+          error,
+          isCancelled ? undefined : deps.describeError?.(error),
+          isCancelled
+        )
+      )
+      if (isCancelled) return
       deps.reportError(error)
       return
     }
@@ -105,8 +138,15 @@ export function createCorrectionStep(deps: CorrectionStepDependencies) {
       : null
     deps.clearPending(owner)
 
-    if (controller.signal.aborted) return
-    await deps.saveResult(text, result)
+    if (controller.signal.aborted) {
+      await deps.saveSourceFailure?.(sourceId, { kind: 'cancelled' })
+      return
+    }
+    if (deps.saveSourceResult) {
+      await deps.saveSourceResult(sourceId, result)
+    } else {
+      await deps.saveResult?.(text, result)
+    }
     if (controller.signal.aborted) return
     if (showResult && buffered && deps.executeBufferedIntent) {
       if (typeof buffered === 'object' && buffered !== null) {

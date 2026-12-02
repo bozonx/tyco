@@ -5,6 +5,8 @@ import {
   isPluginCancellation,
 } from '@tyco/plugin-sdk'
 import { errorMessage } from '@tyco/shared/value-guards'
+
+import { LlmError } from '../llm/llm-client'
 import {
   resolveOperationInput,
   operationCallConfig,
@@ -234,6 +236,9 @@ export function createOperationInvoker(deps: OperationInvokerDependencies) {
         messageKey: 'toast.commandFailed',
         message,
         failure: message,
+        ...(error instanceof LlmError && error.kind === 'timeout'
+          ? { timedOut: true }
+          : {}),
       }
     }
   }

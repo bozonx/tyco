@@ -299,7 +299,7 @@ let isSwitchingSource = false
 async function selectMicrophone(id: string) {
   microphoneTranscript = liveTranscriptText(transcript.value)
   sessionMicrophoneId.value = id
-  await model.restartSession()
+  await model.restartSession({ preserveHistory: true })
   if (!liveTranscriptText(transcript.value).trim())
     transcript.value = { committed: microphoneTranscript, draft: '' }
 }

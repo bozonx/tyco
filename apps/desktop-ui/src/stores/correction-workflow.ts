@@ -38,7 +38,13 @@ export const useCorrectionWorkflowStore = defineStore(
     const correct = async (text: string, signal: AbortSignal) => {
       const result = await invocations.call('core.correct', text, { signal })
       if (result.cancelled) throw new CorrectionAbortedError()
-      if (!result.ok) throw new Error(toolResultMessage(result, translate))
+      if (!result.ok) {
+        const error = Object.assign(
+          new Error(toolResultMessage(result, translate)),
+          result.timedOut ? { timedOut: true } : {}
+        )
+        throw error
+      }
       return result.content ?? ''
     }
 
@@ -54,19 +60,33 @@ export const useCorrectionWorkflowStore = defineStore(
         owner !== undefined && menuModalsStore.isPendingModal(owner),
       consumeBufferedIntent: menuModalsStore.consumeBufferedIntent,
       executeBufferedIntent: runBufferedIntent,
-      saveResult: async (text, result) => {
+      saveSource: async (text) => {
         try {
           // the text of the quick input ends its record as the source: a
           // separate source would take the record's entry from under it
-          const sourceId =
-            text === quickInput.value
-              ? await quickInput.saveSource(text, 'correction')
-              : await historyStore.saveSource(text, 'correction')
+          return text === quickInput.value
+            ? await quickInput.saveSource(text, 'correction')
+            : await historyStore.saveSource(text, 'correction')
+        } catch {
+          toastKey('history.operationFailed', 'error')
+          return null
+        }
+      },
+      saveSourceResult: async (sourceId, result) => {
+        try {
           await historyStore.saveSourceResult(sourceId, result)
         } catch {
           toastKey('history.operationFailed', 'error')
         }
       },
+      saveSourceFailure: async (sourceId, failure) => {
+        try {
+          await historyStore.saveSourceFailure(sourceId, failure)
+        } catch {
+          toastKey('history.operationFailed', 'error')
+        }
+      },
+      describeError: (error) => describeError(error, translate),
       reportError: (error) => {
         toastText(describeError(error, translate), 'error')
       },

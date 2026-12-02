@@ -54,6 +54,9 @@
     </div>
 
     <div class="history-content">
+      <div v-if="item.meta?.noteDetail" class="history-note-detail">
+        {{ item.meta.noteDetail }}
+      </div>
       <div
         :id="textId"
         v-if="item.value"
@@ -354,6 +357,14 @@ const isLong = computed(
 
 .history-meta-note.is-error {
   color: var(--color-error);
+}
+
+.history-note-detail {
+  margin-bottom: var(--space-2xs);
+  font-size: var(--text-caption);
+  line-height: 1.4;
+  color: var(--color-error);
+  word-break: break-word;
 }
 
 .history-item-end {

@@ -110,16 +110,21 @@ export function getEditorHistoryView(
     return { ...meta, text: item.text, isResultApplied: !!item.isResultApplied }
   }
 
+  const hasDistinctOriginal =
+    Boolean(item.text.trim()) && item.text.trim() !== item.result.trim()
+
   return {
     ...meta,
     text: item.result,
-    original: {
-      labelKey:
-        item.operation === 'voiceCorrection'
-          ? 'history.originalTranscript'
-          : 'history.original',
-      text: item.text,
-    },
+    ...(hasDistinctOriginal && {
+      original: {
+        labelKey:
+          item.operation === 'voiceCorrection'
+            ? 'history.originalTranscript'
+            : 'history.original',
+        text: item.text,
+      },
+    }),
     isResultApplied: !!item.isResultApplied,
   }
 }

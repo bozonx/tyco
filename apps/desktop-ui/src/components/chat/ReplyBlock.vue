@@ -60,6 +60,7 @@
         variant="ghost"
         :value="block.text"
         :label="t('chat.copy')"
+        @copied="(text) => emit('copied', text)"
       />
     </div>
   </div>
@@ -95,6 +96,7 @@ const props = withDefaults(
 const emit = defineEmits<{
   (e: 'insert', text: string): void
   (e: 'insertEditor', text: string): void
+  (e: 'copied', text: string): void
 }>()
 
 const { t } = useI18n()

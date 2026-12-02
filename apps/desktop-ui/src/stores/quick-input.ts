@@ -28,7 +28,9 @@ export const useQuickInputStore = defineStore('quickInput', () => {
   // finishes it; a failed or cancelled insertion leaves the text in place
   const stopOutput = history.onOutputClaim(async (text) => {
     if (desktop.desktopState.mode !== 'quickInput') return undefined
-    const matches = Boolean(text.trim() && text.trim() === model.value.value.trim())
+    const matches = Boolean(
+      text.trim() && text.trim() === model.value.value.trim()
+    )
     const id = matches ? await session.claim() : undefined
     if (matches) model.finish()
     else finish()

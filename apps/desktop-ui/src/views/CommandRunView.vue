@@ -126,6 +126,7 @@
               class="command-run-copy"
               :value="state.output"
               :label="t('common.copy')"
+              @copied="(text) => void historyStore.saveOutput(text)"
             />
             <Button
               v-if="
@@ -148,7 +149,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import AppIcon from '../components/common/AppIcon.vue'
 import Button from '../components/common/Button.vue'
@@ -160,11 +161,13 @@ import TextPreview from '../components/common/TextPreview.vue'
 import ActionOverlayLayout from '../components/overlay/ActionOverlayLayout.vue'
 import { useI18n } from '../composables/use-i18n'
 import { useCommandRunStore } from '../stores/command-run'
+import { useHistoryStore } from '../stores/history'
 import { MenuModals, useMenuModalsStore } from '../stores/menu-modals'
 import { useNavPanelStore } from '../stores/nav-panel'
 
 const { t } = useI18n()
 const store = useCommandRunStore()
+const historyStore = useHistoryStore()
 const menuModalsStore = useMenuModalsStore()
 
 useNavPanelStore().resetNavPanelState({ panelVisible: false })
@@ -180,18 +183,30 @@ const title = computed(() =>
 )
 
 const inputText = ref('')
+const inputHistory = historyStore.createInputSession(() => undefined)
+watch(inputText, (text) => {
+  if (state.value.phase !== 'input') return
+  if (text.trim()) inputHistory.update(text)
+  else inputHistory.handleEmpty()
+})
 // each run asks anew
 watch(
   () => state.value.jobId,
   () => {
+    inputHistory.end()
     inputText.value = ''
   }
 )
+onBeforeUnmount(() => {
+  inputHistory.dispose()
+})
 
 const cancel = () => {
+  if (state.value.phase === 'input') inputHistory.end()
   void store.cancel()
 }
 const submit = () => {
+  inputHistory.abandon()
   void store.submitText(inputText.value)
 }
 const onInputKeydown = (event: KeyboardEvent) => {

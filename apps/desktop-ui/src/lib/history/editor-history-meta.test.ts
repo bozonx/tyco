@@ -229,4 +229,23 @@ describe('finished transcripts', () => {
       })
     ).toMatchObject({ labelKey: 'history.requestFailed', detail: 'Offline' })
   })
+
+  it('omits original when source text is empty or identical to the result', () => {
+    expect(
+      getEditorHistoryView({
+        kind: 'source',
+        origin: 'commandRun',
+        text: '',
+        result: 'Command output',
+      }).original
+    ).toBeUndefined()
+    expect(
+      getEditorHistoryView({
+        kind: 'source',
+        operation: 'correction',
+        text: 'Same text',
+        result: 'Same text',
+      }).original
+    ).toBeUndefined()
+  })
 })

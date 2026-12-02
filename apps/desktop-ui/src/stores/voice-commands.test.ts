@@ -141,9 +141,9 @@ describe('useVoiceCommandsStore', () => {
     ])
 
     await store.run()
-    expect(desktop.backend.callsOf('add_editor_history_item')).toContainEqual({
-      entry: { text: 'hello voice', kind: 'output', origin: 'voice' },
-    })
+    expect(desktop.backend.callsOf('set_editor_history_item_applied')).toEqual([
+      { id: expect.any(String), resultText: null },
+    ])
   })
 
   it('stops a voice command at the shared run limit and records timeout failure in history', async () => {

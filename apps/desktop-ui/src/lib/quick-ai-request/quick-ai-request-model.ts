@@ -521,14 +521,17 @@ export function createQuickAiRequestModel(
       .map((message) => message.content)
       .join('\n')
 
+  const chatLink = () =>
+    isStored()
+      ? { chatId, ...(profileId.value && { profileId: profileId.value }) }
+      : undefined
+
   const applyReplyBlock = async (
     block: ReplyBlockData,
     target: 'window' | 'editor'
   ) => {
     // a link to a conversation that is not stored would lead nowhere
-    const chat = isStored()
-      ? { chatId, ...(profileId.value && { profileId: profileId.value }) }
-      : undefined
+    const chat = chatLink()
     if (target === 'window') await deps.insertText(block.text, chat)
     else await deps.toEditor(block.text, sourceText.value, chat)
     deps.closeOverlay()
@@ -650,6 +653,7 @@ export function createQuickAiRequestModel(
       currentChatParams.value = { ...currentChatParams.value, toolPermissions }
     },
     submitPrompt,
+    chatLink,
     applyReplyBlock,
     switchToChat,
   }

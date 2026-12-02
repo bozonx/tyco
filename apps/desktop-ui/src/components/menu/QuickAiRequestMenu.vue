@@ -103,6 +103,14 @@
         :pending-approvals="runtime.pendingApprovals.value"
         :can-insert-into-editor="!editorNavigation.isEditorPage()"
         @apply-reply-block="(block, target) => applyReply(block, target)"
+        @copy-reply-block="
+          (text) =>
+            void historyStore.saveOutput(
+              text,
+              'quickAiRequest',
+              model.chatLink()
+            )
+        "
         @answer-tool-approval="
           (approvalId, decision) =>
             model.answerToolApproval(approvalId, decision)

@@ -155,13 +155,16 @@ export function createQuickInsert(deps: QuickInsertDependencies) {
         return
       }
       if (!result.trim()) throw new Error('Correction returned empty text')
-      // unchanged, the insertion marks the source as sent
-      if (result !== text) await saveSourceResult(sourceId, result)
+      await saveSourceResult(sourceId, result)
       if (active !== run) {
-        await saveFailure(run)
         return
       }
-      await deps.insert(result)
+      try {
+        await deps.insert(result)
+      } catch (error) {
+        if (active === run && !deps.isAborted?.(error)) deps.reportError(error)
+        return
+      }
       // recorded once it left the app; the write does not hold up the insertion
       void saveOutput(result)
     } catch (error) {

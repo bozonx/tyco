@@ -49,6 +49,10 @@ export const useSelectionReplaceStore = defineStore('selectionReplace', () => {
     notify: (summary, body) => {
       void ipcStore.call('show_desktop_notification', { summary, body })
     },
+    saveSource: action.saveSource,
+    saveSourceResult: action.saveSourceResult,
+    saveSourceFailure: action.saveSourceFailure,
+    saveOutput: action.saveOutput,
     saveResult: action.saveResult,
     applyUserConfig: (userConfig) =>
       desktopStore.setExecutionConfig(userConfig),

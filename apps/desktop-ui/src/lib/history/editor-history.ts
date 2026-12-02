@@ -210,7 +210,10 @@ export function createEditorHistoryModel(historyApi: HistoryApi) {
     await track(call('set_editor_history_item_failure', { id, failure }))
   }
 
-  /** Marks a `source` entry as applied (inserted, copied, or returned to editor). */
+  /**
+   * Marks a `source` entry as applied (inserted, copied, or returned to
+   * editor).
+   */
   const markSourceApplied = async (params: {
     id?: string | null
     resultText?: string

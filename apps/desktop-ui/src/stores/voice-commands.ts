@@ -5,8 +5,13 @@ import {
 } from '@tyco/shared'
 import { errorMessage } from '@tyco/shared/value-guards'
 import { defineStore } from 'pinia'
-import { onScopeDispose } from 'vue'
+import { onScopeDispose, watch } from 'vue'
+import { configProfileKey } from '../lib/ai-profiles/profile-ref'
 import { translate } from '../lib/i18n'
+import {
+  PROFILE_COMMAND_OPERATION_ID,
+  profileCommandOperationConfigOf,
+} from '../lib/profile-commands/profile-command-config'
 import { describeDictationError } from '../lib/stt/dictation-error'
 import { useDictationActions } from '../composables/use-dictation-actions'
 import { usePluginVoiceCommands } from '../composables/use-plugin-voice-commands'
@@ -56,30 +61,33 @@ export const useVoiceCommandsStore = defineStore('voiceCommands', () => {
     ]
   }
 
-  /**
-   * The draft entry of the transcript under review: a command run on it turns
-   * it into its source. `saving` is the write still on its way
-   */
-  let transcriptEntry: { text: string; saving: Promise<string | null> } | null =
-    null
+  const draftSession = history.createInputSession(() => undefined, 'voice', {
+    text: '',
+    inputKind: 'voice',
+  })
+  let lastDraftText = ''
 
   const model = createVoiceCommandModel({
     commands: effectiveCommands,
     operations: tools,
     ...useDictationActions(),
     describeError: (cause) => describeDictationError(cause, translate),
+    onTranscriptChange: (text) => {
+      lastDraftText = text
+      draftSession.update(text)
+    },
     saveTranscript: (text) => {
-      const saving = history.saveEditorHistory({
-        text,
-        kind: 'draft',
-        origin: 'voice',
-        instruction: { text: '', inputKind: 'voice' },
-      })
-      transcriptEntry = { text, saving: saving.catch(() => null) }
-      return saving
+      lastDraftText = text
+      draftSession.update(text)
+      return draftSession.flush()
+    },
+    endDraft: () => {
+      draftSession.end()
+      lastDraftText = ''
     },
     forgetTranscript: () => {
-      transcriptEntry = null
+      draftSession.end()
+      lastDraftText = ''
     },
     run: async (command, text, signal, context, parameters) => {
       if (signal.aborted) return { success: false, cancelled: true }
@@ -93,11 +101,17 @@ export const useVoiceCommandsStore = defineStore('voiceCommands', () => {
       const label = commandLabel(current)
       const instruction = { text: label, inputKind: 'voice' as const }
       // the transcript is taken once: a second run is an entry of its own
-      const transcript = transcriptEntry
-      transcriptEntry = null
-      const transcriptId = (await transcript?.saving) ?? null
-      const historyText = text.trim() || transcript?.text || label
+      const transcriptText = lastDraftText
+      lastDraftText = ''
+      const transcriptId = (await draftSession.claim()) ?? null
+      const historyText = text.trim() || transcriptText || label
       const operation = historyOperationOf(current.operationId)
+      const profileId =
+        current.operationId === PROFILE_COMMAND_OPERATION_ID
+          ? configProfileKey(
+              profileCommandOperationConfigOf(current.operationConfig)
+            ) || undefined
+          : undefined
       const sourceId = await history
         .saveEditorHistory({
           ...(transcriptId ? { id: transcriptId } : {}),
@@ -106,6 +120,7 @@ export const useVoiceCommandsStore = defineStore('voiceCommands', () => {
           ...(operation ? { operation } : {}),
           origin: 'voice',
           instruction,
+          ...(profileId ? { profileId } : {}),
         })
         .catch(() => null)
       if (signal.aborted) {
@@ -162,14 +177,9 @@ export const useVoiceCommandsStore = defineStore('voiceCommands', () => {
             await history.saveOutput(outputText, 'voice').catch(() => undefined)
           }
         } else {
-          // nothing came out: the run is done with its source. The text did
-          // not leave the app, so the output listeners are not told
+          // nothing came out: the run is done with its source.
           await history
-            .saveEditorHistory({
-              text: historyText,
-              kind: 'output',
-              origin: 'voice',
-            })
+            .markSourceApplied({ id: sourceId })
             .catch(() => undefined)
         }
       } else if (outcome.cancelled || signal.aborted) {
@@ -194,6 +204,16 @@ export const useVoiceCommandsStore = defineStore('voiceCommands', () => {
       return outcome
     },
   })
-  onScopeDispose(model.dispose)
+  const stopInputWatch = watch(model.inputText, (text) => {
+    if (model.stage.value === 'review' && text.trim()) {
+      lastDraftText = text
+      draftSession.update(text)
+    }
+  })
+  onScopeDispose(() => {
+    stopInputWatch()
+    model.dispose()
+    draftSession.dispose()
+  })
   return model
 })

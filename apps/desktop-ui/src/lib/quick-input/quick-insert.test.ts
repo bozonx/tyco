@@ -269,12 +269,15 @@ describe('quick insertion history', () => {
     })
   })
 
-  it('does not record an unchanged correction as a result', async () => {
+  it('records an unchanged correction as its result and keeps it if insertion fails', async () => {
     const { deps, model } = setupWithHistory()
     deps.correct.mockResolvedValueOnce('Clean text')
+    deps.insert.mockRejectedValueOnce(new Error('Target closed'))
     await model.start('Clean text')
-    expect(deps.saveSourceResult).not.toHaveBeenCalled()
-    expect(deps.insert).toHaveBeenCalledWith('Clean text')
+    expect(deps.saveSourceResult).toHaveBeenCalledWith('source-1', 'Clean text')
+    expect(deps.saveSourceFailure).not.toHaveBeenCalled()
+    expect(deps.saveOutput).not.toHaveBeenCalled()
+    expect(deps.reportError).toHaveBeenCalledOnce()
   })
 
   it('records an unchanged correction for the actions step as its result', async () => {

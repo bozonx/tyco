@@ -57,9 +57,11 @@ export function createHistoryModel(
     },
     ...editor,
     loadEditorHistory: async () => {
-      await Promise.allSettled(
-        [...sessions].map((session) => session.whenSettled())
-      )
+      if (sessions.size > 0) {
+        await Promise.allSettled(
+          [...sessions].map((session) => session.whenSettled())
+        )
+      }
       return editor.loadEditorHistory()
     },
     ...createChatHistoryModel(historyApi, reportError),

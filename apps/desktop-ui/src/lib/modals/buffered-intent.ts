@@ -67,18 +67,21 @@ export function createBufferedIntentRunner(deps: BufferedIntentDependencies) {
         return false
       }
       deps.closeAll()
-      await saveOutput(text)
       const outcome = await deps.insert(text)
-      if (!outcome.ok) deps.reportFailure(outcome)
+      if (!outcome.ok) {
+        deps.reportFailure(outcome)
+        return true
+      }
+      await saveOutput(text)
       return true
     }
     deps.closeAll()
-    await saveOutput(text)
     const outcome = await deps.copy(text)
     if (!outcome.ok) {
       deps.reportFailure(outcome)
       return true
     }
+    await saveOutput(text)
     deps.notifyCopied()
     if (deps.isQuickWindow()) await deps.hideWindow()
     return true

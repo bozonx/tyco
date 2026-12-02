@@ -172,6 +172,24 @@ describe('history filter', () => {
     ).toBe(false)
   })
 
+  it('excludes editor drafts from problems and includes failed applied sources', () => {
+    expect(
+      isProblemHistoryItem({
+        kind: 'draft',
+        origin: 'editor',
+        isResultApplied: false,
+      })
+    ).toBe(false)
+    expect(
+      isProblemHistoryItem({
+        kind: 'source',
+        origin: 'voice',
+        isResultApplied: true,
+        failure: { kind: 'error', message: 'Offline' },
+      })
+    ).toBe(true)
+  })
+
   it('narrows by profile, or to the entries made without one', () => {
     const byProfile = [
       item('work', { profileId: 'work' }),
