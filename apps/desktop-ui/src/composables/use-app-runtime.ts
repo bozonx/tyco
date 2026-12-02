@@ -19,7 +19,7 @@ import { clientLogger } from '../lib/logger'
 import { appNavigation } from '../navigation'
 import { APP_ROUTES, isQuickWindowMode } from '../lib/navigation/routes'
 import { createSettingsShutdown } from '../lib/settings/settings-shutdown'
-import { browserStorage } from '../lib/settings/settings-place'
+import { browserStorage } from '../lib/ui/browser-storage'
 import { useAiProfilesStore } from '../stores/ai-profiles'
 import { useChatStore, useProfileChatStore } from '../stores/chat'
 import { useCloseWindowStore } from '../stores/close-window'
@@ -141,7 +141,7 @@ export function useAppRuntime() {
   const aiProfilesStore = useAiProfilesStore()
   const startPage = createStartPage({
     storage: browserStorage,
-    getConfig: () => desktopStore.userConfig.mainWindow,
+    getConfig: () => desktopStore.savedUserConfig.mainWindow,
     isDialogEnabled: () => Boolean(desktopStore.userConfig.dialog?.isEnabled),
     isInDevelopment: () => Boolean(desktopStore.userConfig.isInDevelopment),
     hasProfile: (profileId) =>
@@ -158,8 +158,11 @@ export function useAppRuntime() {
   // window was put on, e.g. at a start, is not one the user left it on
   if (!isQuickWindow)
     watch(
-      () => mainPageOfRoute(route.path, route.query),
-      (page) => {
+      [
+        () => mainPageOfRoute(route.path, route.query),
+        () => desktopStore.savedUserConfig.mainWindow.startPage,
+      ],
+      ([page]) => {
         if (desktopStore.desktopState.isWindowShown) startPage.remember(page)
       }
     )
@@ -200,7 +203,6 @@ export function useAppRuntime() {
     isQuickWindow,
     getDesktopState: () => desktopStore.desktopState,
     getLocale: () => locale.value,
-    getRoutePath: () => route.path,
     reloadPlugins: pluginRuntime.reloadPlugins,
     syncLocale: syncI18nLocale,
     syncDocumentLanguage: syncDocumentLanguageAttributes,
@@ -230,7 +232,6 @@ export function useAppRuntime() {
           )
       }
     },
-    patchLastMode: (lastMode) => desktopStore.patchSessionState({ lastMode }),
     replaceEditorValue: editorInputStore.replaceValue,
     focusEditor: editorInputStore.requestFocus,
     getEditorValue: () => editorInputStore.value,

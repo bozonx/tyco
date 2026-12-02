@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed, onScopeDispose, watch } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 import { CONFIG_VERSION } from '@tyco/shared'
 
 import { useToastStore } from './toast'
@@ -10,12 +10,22 @@ import { createSettingsSession } from '../lib/settings/settings-session'
 import { usePluginRuntimeStore } from './plugin-runtime'
 import { useDesktopStore } from './desktop'
 import { useThemeStore } from './theme'
+import { browserStorage } from '../lib/ui/browser-storage'
 
 /** Saves a draft kept outside the config; false when it could not be saved */
 export type DraftFlush = () => Promise<boolean>
 
 /** Owns the draft across settings navigation, including failed final saves. */
 export const useSettingsSessionStore = defineStore('settingsSession', () => {
+  const lastTab = ref('')
+  const lastWorkspaceId = ref('')
+  try {
+    const storage = browserStorage()
+    storage?.removeItem('tyco:settings-tab')
+    storage?.removeItem('tyco:settings-workspace')
+  } catch {
+    // Old navigation hints are optional.
+  }
   const desktop = useDesktopStore()
   const { pluginFactories } = usePluginRuntimeStore()
   const theme = useThemeStore()
@@ -77,5 +87,12 @@ export const useSettingsSessionStore = defineStore('settingsSession', () => {
     return session.isSaved() && saved.every(Boolean)
   }
 
-  return { ...session, isConfigNewer, registerDraft, flushAll }
+  return {
+    ...session,
+    isConfigNewer,
+    lastTab,
+    lastWorkspaceId,
+    registerDraft,
+    flushAll,
+  }
 })

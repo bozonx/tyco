@@ -1,6 +1,7 @@
 //! Project activity belongs to the device, keyed by the workspace marker ID.
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, HashSet},
+    io::ErrorKind,
     path::{Path, PathBuf},
     sync::Mutex,
     time::Duration,
@@ -59,12 +60,54 @@ pub(super) fn snapshot(app: &AppHandle) -> Workspaces {
 }
 
 pub fn record(app: &AppHandle, workspace_id: &str, project_id: &str) {
-    let schedule = with_activity(app, |activity| {
-        activity
-            .workspaces
+    update(app, |workspaces| {
+        workspaces
             .entry(workspace_id.into())
             .or_default()
             .insert(project_id.into(), clock::now_ms());
+        true
+    });
+}
+
+pub fn forget(app: &AppHandle, workspace_id: &str, project_id: &str) {
+    forget_matching(app, workspace_id, |id| id == project_id);
+}
+
+pub(super) fn prune_missing(
+    app: &AppHandle,
+    workspace_id: &str,
+    root: &Path,
+    projects: &[super::AiProject],
+) {
+    let listed_ids: HashSet<_> = projects.iter().map(|project| project.id.as_str()).collect();
+    forget_matching(app, workspace_id, |id| {
+        !listed_ids.contains(id)
+            && super::project_dir(root, id).is_ok_and(|path| {
+                matches!(path.symlink_metadata(), Err(error) if error.kind() == ErrorKind::NotFound)
+            })
+    });
+}
+
+fn forget_matching(app: &AppHandle, workspace_id: &str, mut matches: impl FnMut(&str) -> bool) {
+    update(app, |workspaces| {
+        let Some(projects) = workspaces.get_mut(workspace_id) else {
+            return false;
+        };
+        let count = projects.len();
+        projects.retain(|id, _| !matches(id));
+        let removed = projects.len() != count;
+        if projects.is_empty() {
+            workspaces.remove(workspace_id);
+        }
+        removed
+    });
+}
+
+fn update(app: &AppHandle, change: impl FnOnce(&mut Workspaces) -> bool) {
+    let schedule = with_activity(app, |activity| {
+        if !change(&mut activity.workspaces) {
+            return false;
+        }
         activity.dirty = true;
         !std::mem::replace(&mut activity.scheduled, true)
     });
@@ -76,7 +119,7 @@ pub fn record(app: &AppHandle, workspace_id: &str, project_id: &str) {
             });
         }
         Ok(false) => {}
-        Err(error) => log::warn!("Could not record project activity: {error}"),
+        Err(error) => log::warn!("Could not update project activity: {error}"),
     }
 }
 

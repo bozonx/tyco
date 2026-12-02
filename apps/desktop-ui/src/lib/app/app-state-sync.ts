@@ -1,22 +1,19 @@
 import { effectScope, watch } from 'vue'
-import type { DesktopViewState, ActivationMode, UserConfig } from '@tyco/shared'
+import type { DesktopViewState, UserConfig } from '@tyco/shared'
 import {
   createCapturedChatSelection,
   type CapturedChatSelectionDependencies,
 } from '../chat/captured-chat-selection'
 import { createCapturedSelection } from '../editor-input/captured-selection'
-import { MODE_ROUTE_MAP } from '../navigation/routes'
 
 export interface AppStateSyncDependencies {
   isQuickWindow: boolean
   getDesktopState: () => DesktopViewState
   getLocale: () => string
-  getRoutePath: () => string
   reloadPlugins: (config: UserConfig) => Promise<void>
   syncLocale: (uiLanguage?: string) => void
   syncDocumentLanguage: (language: UserConfig['language']) => void
   updateTitle: () => void
-  patchLastMode: (mode: ActivationMode) => Promise<unknown>
   replaceEditorValue: (text: string) => void
   focusEditor: () => void
   getEditorValue: () => string
@@ -71,13 +68,6 @@ export function createAppStateSync(deps: AppStateSyncDependencies) {
         },
         { immediate: true }
       )
-      watch(deps.getRoutePath, (path) => {
-        const mode = Object.entries(MODE_ROUTE_MAP).find(
-          ([, routePath]) => routePath === path
-        )?.[0] as ActivationMode | undefined
-        if (mode && mode !== deps.getDesktopState().sessionState.lastMode)
-          void deps.patchLastMode(mode).catch(deps.reportError)
-      })
       if (!deps.isQuickWindow)
         watch(
           () => {

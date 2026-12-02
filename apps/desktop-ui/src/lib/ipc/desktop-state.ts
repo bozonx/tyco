@@ -37,22 +37,19 @@ export function createDesktopStateModel(deps: DesktopStateDependencies) {
   // the config of the last snapshot: a run with its own config never
   // changes what the settings edit and save over
   const savedUserConfig = ref<UserConfig>(desktopState.value.userConfig)
-  let loaded = !deps.desktopClient.isAvailable()
+  const hasDesktopSnapshot = ref(false)
   let sessionStateWrites: Promise<unknown> = Promise.resolve()
 
   const applyViewState = (incoming: DesktopViewState) => {
     if (incoming.revision < desktopState.value.revision) return false
     desktopState.value = incoming
     savedUserConfig.value = incoming.userConfig
-    loaded = true
+    hasDesktopSnapshot.value = true
     return true
   }
 
-  const applySnapshot = (snapshot: DesktopSnapshot) => {
-    const accepted = applyViewState(desktopSnapshotToView(snapshot))
-    loaded = true
-    return accepted
-  }
+  const applySnapshot = (snapshot: DesktopSnapshot) =>
+    applyViewState(desktopSnapshotToView(snapshot))
 
   const loadDesktopState = async () => {
     if (!deps.desktopClient.isAvailable()) {
@@ -84,7 +81,8 @@ export function createDesktopStateModel(deps: DesktopStateDependencies) {
     userConfig: UserConfig,
     baseConfig: UserConfig = savedUserConfig.value
   ) => {
-    if (!loaded) return notLoaded()
+    if (!hasDesktopSnapshot.value && deps.desktopClient.isAvailable())
+      return notLoaded()
     const response = await deps.call('save_user_config', {
       userConfig,
       baseConfig,
@@ -99,7 +97,8 @@ export function createDesktopStateModel(deps: DesktopStateDependencies) {
     saveUserConfig({ ...savedUserConfig.value, ...patch })
 
   const patchSessionState = (patch: Partial<SessionState>) => {
-    if (!loaded) return Promise.resolve(notLoaded())
+    if (!hasDesktopSnapshot.value && deps.desktopClient.isAvailable())
+      return Promise.resolve(notLoaded())
     const queuedPatch = { ...patch }
     if (patch.recentTranslateLanguages)
       queuedPatch.recentTranslateLanguages = [...patch.recentTranslateLanguages]
@@ -131,6 +130,7 @@ export function createDesktopStateModel(deps: DesktopStateDependencies) {
   }
 
   return {
+    hasDesktopSnapshot: computed(() => hasDesktopSnapshot.value),
     setExecutionConfig,
     canInsertIntoWindow,
     insertTargetAppName,

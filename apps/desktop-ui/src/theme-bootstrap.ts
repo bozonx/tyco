@@ -9,8 +9,9 @@ import {
   readSystemAppearance,
 } from './lib/theme/document-appearance'
 import { DEFAULT_APPEARANCE, resolveAppearance } from '@tyco/shared/appearance'
+import { browserStorage } from './lib/ui/browser-storage'
 
-const settings = readStoredAppearance(window.localStorage) ?? DEFAULT_APPEARANCE
+const settings = readStoredAppearance(browserStorage()) ?? DEFAULT_APPEARANCE
 
 applyAppearanceToDocument(
   document.documentElement,

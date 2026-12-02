@@ -43,7 +43,7 @@ pub fn default_desktop_snapshot(
             screenshot_profile_id: None,
             screenshots: Vec::new(),
             screenshot: None,
-            mode: session_state.last_mode.or(Some(ActivationMode::Editor)),
+            mode: Some(ActivationMode::Editor),
             action_page_index: None,
             custom_action_index: None,
             history_origin: None,

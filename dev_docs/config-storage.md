@@ -410,14 +410,16 @@ builds of different versions do not rewrite the shared file in turns.
 ## Lifetime and locations
 
 `SessionState` is shared across windows and lives only in backend memory. Last
-chat, activation mode and recent menu inputs reset on restart. The model picked
-in a chat or a quick request is kept: "Ask AI" in `llm.tasks.chat.modelId` and
+chat and recent menu inputs reset on restart. The model picked in a chat or a
+quick request is kept: "Ask AI" in `llm.tasks.chat.modelId` and
 `llm.quickRequestModelId`, a profile in `modelId` and
 `quickRequestModelId` of its `profile.json`. The quick request uses the
 “Ask AI” chat model when no applicable quick request model has been picked.
 `editor.diffViewMode` and `translation.viewMode` are persistent user preferences
 in the config. The browser's `localStorage.appearance` is a bootstrap cache to
-avoid a flash before the authoritative config arrives.
+avoid a flash before the authoritative config arrives. The last main page in
+`last` mode and the audio playback rate are also kept in `localStorage`. The
+settings tab and its selected workspace are remembered in memory.
 
 Linux paths below honor XDG overrides. macOS and Windows use the platform paths
 in `services/storage/app_paths.rs`; `TYCO_DEV_HOME` isolates development storage.
@@ -763,8 +765,10 @@ Project activity is stored separately in the device directory as
 `project-activity.json`, keyed by workspace marker ID and project ID.
 The timestamp is updated in memory after a successful agent file mutation,
 when opening a project folder, when opening a new project chat, and when a
-message in a project chat is sent. The app batches disk writes and flushes on
-shutdown. The project listing reads these timestamps without walking project
+message in a project chat is sent. The app batches disk writes and flushes on shutdown. Deleting a project
+also removes its activity timestamp on this device. A successful project listing
+prunes activity for project directories that have disappeared from a connected
+workspace. The project listing reads these timestamps without walking project
 files. The project's chat stores its workspace-local project ID with the
 conversation. The project list sort order lives in the device-scoped config.
 

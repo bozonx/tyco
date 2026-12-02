@@ -155,8 +155,8 @@ plugin as a prop. The navigation tree, tab availability and titles live in
 `lib/settings/settings-navigation.ts`; the actions block, headed like the
 settings title and led by the actions window, comes first, as the settings
 changed most, and the settings block follows it. The settings open on the tab they were left on, and the
-AI profiles tab on its last workspace, kept in `localStorage`
-(`lib/settings/settings-place.ts`); a tab asked for by another page wins. A detail page uses `SettingsDetailHeader`
+AI profiles tab on its last workspace. The settings session store remembers
+both in memory, and a tab asked for by another page wins. A detail page uses `SettingsDetailHeader`
 and saves automatically without any saving/saved indicator (failures show an
 error toast); only creating an entity waits for an explicit button. Never show
 saving spinners, `"Saving…"` / `"Saved"` labels, or success toasts when settings

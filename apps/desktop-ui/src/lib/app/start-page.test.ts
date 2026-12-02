@@ -67,10 +67,33 @@ describe('start page', () => {
   })
 
   it('opens the editor without a kept page or with a broken one', () => {
-    const { startPage, map } = setup()
+    expect(setup().startPage.resolve()).toEqual({ path: '/editor' })
+    const broken = setup()
+    broken.map.set(MAIN_PAGE_STORAGE_KEY, '{not json')
+    expect(broken.startPage.resolve()).toEqual({ path: '/editor' })
+  })
+
+  it('keeps the current page when browser storage is blocked', () => {
+    const { startPage } = setup({
+      storage: () => {
+        throw new Error('Storage unavailable')
+      },
+    })
     expect(startPage.resolve()).toEqual({ path: '/editor' })
-    map.set(MAIN_PAGE_STORAGE_KEY, '{not json')
-    expect(startPage.resolve()).toEqual({ path: '/editor' })
+    startPage.remember({ path: '/history' })
+    expect(startPage.resolve()).toEqual({ path: '/history' })
+  })
+
+  it('restores a stored page and writes only in the last page mode', () => {
+    const { startPage, configure, map } = setup()
+    const storedPage = JSON.stringify({ path: '/history' })
+    map.set(MAIN_PAGE_STORAGE_KEY, storedPage)
+    expect(startPage.resolve()).toEqual({ path: '/history' })
+    configure({ startPage: 'editor' })
+    startPage.remember({ path: '/dialog' })
+    expect(map.get(MAIN_PAGE_STORAGE_KEY)).toBe(storedPage)
+    configure({ startPage: 'last' })
+    expect(startPage.resolve()).toEqual({ path: '/dialog' })
   })
 
   it('opens the page the settings name', () => {

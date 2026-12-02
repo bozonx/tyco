@@ -9,17 +9,14 @@ import {
 function fixture(isQuickWindow = false) {
   const state = ref(structuredClone(DEFAULT_DESKTOP_VIEW_STATE))
   const locale = ref('en-US')
-  const route = ref('/editor')
   const deps: AppStateSyncDependencies = {
     isQuickWindow,
     getDesktopState: () => state.value,
     getLocale: () => locale.value,
-    getRoutePath: () => route.value,
     reloadPlugins: vi.fn(async () => {}),
     syncLocale: vi.fn(),
     syncDocumentLanguage: vi.fn(),
     updateTitle: vi.fn(),
-    patchLastMode: vi.fn(async () => {}),
     replaceEditorValue: vi.fn(),
     getEditorValue: () => '',
     focusEditor: vi.fn(),
@@ -29,7 +26,7 @@ function fixture(isQuickWindow = false) {
   }
   const sync = createAppStateSync(deps)
   sync.start()
-  return { state, locale, route, deps, sync }
+  return { state, locale, deps, sync }
 }
 
 describe('application state synchronization', () => {
@@ -63,18 +60,6 @@ describe('application state synchronization', () => {
     f.locale.value = 'tr-TR'
     await nextTick()
     expect(f.deps.updateTitle).toHaveBeenCalledTimes(2)
-    f.sync.stop()
-  })
-
-  it('persists route modes only when they differ from desktop state', async () => {
-    const f = fixture()
-    f.state.value.sessionState.lastMode = ActivationMode.CHAT
-    f.route.value = '/chat'
-    await nextTick()
-    expect(f.deps.patchLastMode).not.toHaveBeenCalled()
-    f.route.value = '/history'
-    await nextTick()
-    expect(f.deps.patchLastMode).toHaveBeenCalledWith(ActivationMode.HISTORY)
     f.sync.stop()
   })
 
@@ -135,12 +120,10 @@ describe('application state synchronization', () => {
     const f = fixture()
     const error = new Error('Unavailable')
     vi.mocked(f.deps.reloadPlugins).mockRejectedValue(error)
-    vi.mocked(f.deps.patchLastMode).mockRejectedValue(error)
     f.state.value.userConfig.plugins.example = { isEnabled: true, settings: {} }
-    f.route.value = '/history'
     await nextTick()
     await Promise.resolve()
-    expect(f.deps.reportError).toHaveBeenCalledTimes(2)
+    expect(f.deps.reportError).toHaveBeenCalledExactlyOnceWith(error)
     f.sync.stop()
   })
 })

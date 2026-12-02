@@ -12,14 +12,10 @@ export const useThemeStore = defineStore('theme', () => {
   const resolved = ref(controller.applySettings(settings.value))
 
   watchEffect(() => {
-    const userConfig = desktopStore.userConfig
-
-    // Until the config arrives keep what the bootstrap applied from storage.
-    if (!userConfig) {
-      return
-    }
-
-    settings.value = normalizeAppearance(userConfig.appearance)
+    if (!desktopStore.hasDesktopSnapshot) return
+    settings.value = normalizeAppearance(
+      desktopStore.savedUserConfig.appearance
+    )
     resolved.value = controller.setSettings(settings.value)
   })
 

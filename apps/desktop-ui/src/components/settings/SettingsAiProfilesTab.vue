@@ -273,19 +273,6 @@
   </div>
 </template>
 
-<script lang="ts">
-import { ref as moduleRef } from 'vue'
-
-import {
-  browserStorage,
-  readStoredSettingsWorkspace,
-  writeStoredSettingsWorkspace,
-} from '../../lib/settings/settings-place'
-
-/** The workspace last shown, kept on the device for the next opening */
-const lastWorkspaceId = moduleRef(readStoredSettingsWorkspace(browserStorage()))
-</script>
-
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 
@@ -304,6 +291,7 @@ import { workspaceLabel } from '../../lib/ai-profiles/workspace-groups'
 import { commandsForProfile } from '../../lib/profile-commands/profile-command-config'
 import { profileTab, projectTab } from '../../lib/settings/settings-navigation'
 import { useAiProfilesStore } from '../../stores/ai-profiles'
+import { useSettingsSessionStore } from '../../stores/settings-session'
 import Badge from '../common/Badge.vue'
 import Button from '../common/Button.vue'
 import ConfirmModal from '../common/ConfirmModal.vue'
@@ -327,6 +315,7 @@ const { t, locale } = useI18n()
 const { navigate, draft } = useSettingsContext()
 const { toastError, toastKey } = useToast()
 const aiProfilesStore = useAiProfilesStore()
+const session = useSettingsSessionStore()
 
 const profiles = computed(() => aiProfilesStore.profiles)
 const projects = computed(() => aiProfilesStore.projects)
@@ -335,7 +324,7 @@ const projects = computed(() => aiProfilesStore.projects)
 const activeWorkspace = computed<WorkspaceInfo>(
   () =>
     aiProfilesStore.workspaces.find(
-      (workspace) => workspace.workspaceId === lastWorkspaceId.value
+      (workspace) => workspace.workspaceId === session.lastWorkspaceId
     ) ??
     aiProfilesStore.workspaces.find((workspace) => workspace.isMain) ?? {
       workspaceId: '',
@@ -366,8 +355,7 @@ async function moveWorkspace(from: number, to: number) {
     toastKey('settings.saveFailed', 'error')
 }
 function selectWorkspace(workspaceId: string) {
-  lastWorkspaceId.value = workspaceId
-  writeStoredSettingsWorkspace(browserStorage(), workspaceId)
+  session.lastWorkspaceId = workspaceId
 }
 const inActiveWorkspace = (item: { id: string }) =>
   workspaceOfRef(item.id) === activeWorkspace.value.workspaceId

@@ -15,12 +15,12 @@ import {
   readSystemAppearance,
 } from './lib/theme/document-appearance'
 import { installButtonMouseFocusPolicy } from './lib/ui/focus'
+import { browserStorage } from './lib/ui/browser-storage'
 
 registerOfflineIcons()
 
 const syncAppearance = () => {
-  const settings =
-    readStoredAppearance(window.localStorage) ?? DEFAULT_APPEARANCE
+  const settings = readStoredAppearance(browserStorage()) ?? DEFAULT_APPEARANCE
   applyAppearanceToDocument(
     document.documentElement,
     resolveAppearance(settings, readSystemAppearance())

@@ -172,10 +172,15 @@ describe('Settings.vue', () => {
     wrapper.unmount()
   })
 
-  it('opens on the tab it was left on', async () => {
+  it('remembers the tab within the settings session', async () => {
+    localStorage.setItem('tyco:settings-tab', 'chat')
+    localStorage.setItem('tyco:settings-workspace', 'old-workspace')
     const first = mount(Settings, {
       global: { stubs: { NavigationList: false, SettingsChatTab: true } },
     })
+    expect(first.get('.navigation-item.is-active').text()).toBe(
+      'settings.actionWindowNavTab'
+    )
     useRoute().query.tab = 'chat'
     await first.vm.$nextTick()
     first.unmount()
@@ -187,6 +192,8 @@ describe('Settings.vue', () => {
     expect(second.get('.navigation-item.is-active').text()).toBe(
       'settings.chat'
     )
+    expect(localStorage.getItem('tyco:settings-tab')).toBeNull()
+    expect(localStorage.getItem('tyco:settings-workspace')).toBeNull()
     second.unmount()
   })
 

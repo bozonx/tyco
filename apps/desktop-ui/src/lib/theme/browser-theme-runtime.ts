@@ -1,3 +1,4 @@
+import { browserStorage } from '../ui/browser-storage'
 import {
   applyAppearanceToDocument,
   onSystemAppearanceChange,
@@ -8,9 +9,9 @@ import {
 import type { ThemeRuntime } from './theme-controller'
 
 export const browserThemeRuntime: ThemeRuntime = {
-  getStoredAppearance: () => readStoredAppearance(window.localStorage),
+  getStoredAppearance: () => readStoredAppearance(browserStorage()),
   setStoredAppearance: (settings) => {
-    writeStoredAppearance(window.localStorage, settings)
+    writeStoredAppearance(browserStorage(), settings)
   },
   getSystemAppearance: readSystemAppearance,
   onSystemAppearanceChange,

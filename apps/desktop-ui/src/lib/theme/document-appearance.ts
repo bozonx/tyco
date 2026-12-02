@@ -19,10 +19,10 @@ const SYSTEM_QUERIES = {
 } as const satisfies Record<keyof SystemAppearance, string>
 
 export function readStoredAppearance(
-  storage: Storage
+  storage: Storage | undefined
 ): AppearanceSettings | null {
   try {
-    const stored = storage.getItem(APPEARANCE_STORAGE_KEY)
+    const stored = storage?.getItem(APPEARANCE_STORAGE_KEY)
 
     if (stored) {
       return normalizeAppearance(JSON.parse(stored))
@@ -37,11 +37,11 @@ export function readStoredAppearance(
 }
 
 export function writeStoredAppearance(
-  storage: Storage,
+  storage: Storage | undefined,
   settings: AppearanceSettings
 ) {
   try {
-    storage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify(settings))
+    storage?.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify(settings))
   } catch {
     // Persisting is only an optimisation against a flash of the wrong theme.
   }

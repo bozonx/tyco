@@ -5,6 +5,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { installFakeDesktop } from '../test/install-fake-desktop'
 import { browserThemeRuntime } from '../lib/theme/browser-theme-runtime'
+import {
+  readStoredAppearance,
+  writeStoredAppearance,
+} from '../lib/theme/document-appearance'
 import { disposeProfileChatStore, useProfileChatStore } from './chat'
 import { useProfileChatInputStore } from './chat-input'
 import { useGlobalHotkeysStore } from './global-hotkeys'
@@ -18,6 +22,28 @@ afterEach(() => {
 })
 
 describe('store lifecycle', () => {
+  it('keeps the bootstrapped appearance until the desktop snapshot arrives', async () => {
+    const desktop = installFakeDesktop()
+    const cachedAppearance = {
+      ...desktop.backend.userConfig.appearance,
+      uiScalePercent: 175,
+    }
+    writeStoredAppearance(window.localStorage, cachedAppearance)
+    try {
+      const theme = useThemeStore(desktop.pinia)
+      expect(theme.settings).toEqual(cachedAppearance)
+      expect(readStoredAppearance(window.localStorage)).toEqual(
+        cachedAppearance
+      )
+      await desktop.load()
+      expect(theme.settings).toEqual(desktop.backend.userConfig.appearance)
+      expect(readStoredAppearance(window.localStorage)).toEqual(theme.settings)
+    } finally {
+      disposePinia(desktop.pinia)
+      desktop.dispose()
+    }
+  })
+
   it('unsubscribes from system appearance changes on disposal', () => {
     const stop = vi.fn()
     vi.spyOn(browserThemeRuntime, 'onSystemAppearanceChange').mockReturnValue(

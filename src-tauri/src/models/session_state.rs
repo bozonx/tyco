@@ -1,4 +1,3 @@
-use super::ActivationMode;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -6,7 +5,6 @@ use std::collections::HashMap;
 #[serde(rename_all = "camelCase")]
 pub struct SessionState {
     pub last_chat_id: Option<String>,
-    pub last_mode: Option<ActivationMode>,
     /// The chat last opened in each profile, by profile id.
     #[serde(default)]
     pub last_profile_chat_ids: HashMap<String, String>,

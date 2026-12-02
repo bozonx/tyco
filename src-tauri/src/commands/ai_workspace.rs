@@ -346,13 +346,7 @@ pub async fn touch_ai_project(app: AppHandle, id: String) -> Result<(), AppError
 
 #[tauri::command]
 pub async fn delete_ai_project(app: AppHandle, id: String) -> Result<(), AppError> {
-    run_blocking(move || {
-        let (workspace_id, id) = ai_workspace::split_ref(&id);
-        ai_workspace::with_projects(&app, workspace_id, |dir, paths| {
-            ai_workspace::delete_project(dir, paths, id)
-        })
-    })
-    .await?
+    run_blocking(move || ai_workspace::delete_project_on_device(&app, &id)).await?
 }
 
 /// Lists all memory topics and core summary for a profile.

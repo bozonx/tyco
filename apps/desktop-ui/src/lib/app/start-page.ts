@@ -58,6 +58,8 @@ export interface StartPageDependencies {
  * page that is not available now gives the editor.
  */
 export function createStartPage(deps: StartPageDependencies) {
+  let lastPage: MainPage | null | undefined
+
   function readLastPage(): MainPage | null {
     try {
       const raw = deps.storage()?.getItem(MAIN_PAGE_STORAGE_KEY)
@@ -83,7 +85,8 @@ export function createStartPage(deps: StartPageDependencies) {
     const { startPage, startProfileId } = deps.getConfig()
     switch (startPage) {
       case 'last':
-        return readLastPage()
+        if (lastPage === undefined) lastPage = readLastPage()
+        return lastPage
       case 'dialog':
         return { path: APP_ROUTES.DIALOG.path }
       case 'chat':
@@ -111,6 +114,8 @@ export function createStartPage(deps: StartPageDependencies) {
     /** Keeps the page the main window shows for its next opening */
     remember(page: MainPage | null) {
       if (!page) return
+      lastPage = page
+      if (deps.getConfig().startPage !== 'last') return
       try {
         deps.storage()?.setItem(MAIN_PAGE_STORAGE_KEY, JSON.stringify(page))
       } catch {

@@ -1,6 +1,6 @@
 // Generated from src-tauri by scripts/generate-desktop-commands.mjs.
 // Do not edit: run pnpm generate:desktop.
-// Source hash: b50be390bed5e27545800264041e639a31320711c27d4f57fdb30c5822789ae9
+// Source hash: a23a5729edc201d1ad7f1aa12e372b3c5125171acff7413f264199c0acda75c0
 import type { PluginManifest } from '@tyco/plugin-sdk'
 import type { ChatMessagePart } from '../desktop/chat'
 import type { UserConfig } from '../user-config'
@@ -1376,7 +1376,6 @@ export type SelectionRunEvent = {
 
 export type SessionState = {
   lastChatId: string | null
-  lastMode: ActivationMode | null
   /** The chat last opened in each profile, by profile id. */
   lastProfileChatIds: { [key in string]: string }
   /** Languages picked from the full list in the translate menu, newest first. */

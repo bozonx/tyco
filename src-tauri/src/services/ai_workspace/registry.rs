@@ -535,7 +535,13 @@ pub fn list_all_projects(app: &AppHandle) -> Result<Vec<super::AiProject>, AppEr
         let lock = super::locking::workspace_lock(&workspace.root);
         use crate::locks::MutexExt;
         let _io = lock.locked();
-        match super::list_projects(&workspace.root, &paths) {
+        let listed = super::list_projects(&workspace.root, &paths);
+        if let Ok(listed) = &listed {
+            if activity.contains_key(&workspace.id) {
+                super::activity::prune_missing(app, &workspace.id, &workspace.root, listed);
+            }
+        }
+        match listed {
             Ok(listed) => projects.extend(
                 listed
                     .into_iter()

@@ -41,6 +41,11 @@ They are the largest files TyCo keeps; to leave them out of a synchronization,
 exclude that folder in your synchronization program, e.g. `/dialogs/recordings`
 in Syncthing's `.stignore`, or keep it on another disk (see below).
 
+With **While TyCo is running**, new history is kept for the current run.
+Attachments and dialog recordings may use the system’s temporary storage,
+which can be on disk. TyCo removes those files when it exits normally or
+starts again after an unexpected exit.
+
 ## General rules
 
 - Synchronize the whole folder, including its marker (`tyco-user.json` for the

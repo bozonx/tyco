@@ -1,23 +1,17 @@
 import { ref } from 'vue'
 
 import {
-  DEFAULT_PLAYBACK_RATE,
   readStoredPlaybackRate,
   writeStoredPlaybackRate,
 } from '../lib/history/audio-playback-rate'
+import { browserStorage } from '../lib/ui/browser-storage'
 
-const sharedPlaybackRate = ref<number>(
-  typeof window !== 'undefined' && window.localStorage
-    ? readStoredPlaybackRate(window.localStorage)
-    : DEFAULT_PLAYBACK_RATE
-)
+const sharedPlaybackRate = ref<number>(readStoredPlaybackRate(browserStorage()))
 
 export function useAudioPlaybackRate() {
   function setPlaybackRate(rate: number) {
     sharedPlaybackRate.value = rate
-    if (typeof window !== 'undefined' && window.localStorage) {
-      writeStoredPlaybackRate(window.localStorage, rate)
-    }
+    writeStoredPlaybackRate(browserStorage(), rate)
   }
 
   return { playbackRate: sharedPlaybackRate, setPlaybackRate }

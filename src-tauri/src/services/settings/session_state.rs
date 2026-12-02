@@ -3,7 +3,6 @@ use serde_json::Value;
 
 pub const VALID_SESSION_STATE_KEYS: &[&str] = &[
     "lastChatId",
-    "lastMode",
     "lastProfileChatIds",
     "recentTranslateLanguages",
     "recentTranslateSourceLanguages",
@@ -101,18 +100,14 @@ mod tests {
     fn merge_session_state_replaces_only_the_patched_fields() {
         let current = SessionState {
             last_chat_id: Some(String::from("chat")),
-            last_mode: Some(crate::services::activation::ActivationMode::Editor),
             ..SessionState::default()
         };
-        let patch = json!({ "lastMode": "quickInput" });
+        let patch = json!({ "recentTranslateLanguages": ["it"] });
 
         let merged = merge_session_state(&current, patch.as_object().unwrap().clone()).unwrap();
 
         assert_eq!(merged.last_chat_id.as_deref(), Some("chat"));
-        assert_eq!(
-            merged.last_mode,
-            Some(crate::services::activation::ActivationMode::QuickInput)
-        );
+        assert_eq!(merged.recent_translate_languages, ["it"]);
 
         let cleared = merge_session_state(
             &merged,
@@ -148,7 +143,7 @@ mod tests {
 
     #[test]
     fn merge_session_state_rejects_a_mistyped_field() {
-        let patch = json!({ "lastMode": 1 });
+        let patch = json!({ "recentTranslateLanguages": 1 });
         assert!(
             merge_session_state(&SessionState::default(), patch.as_object().unwrap().clone())
                 .is_err()

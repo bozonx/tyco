@@ -110,8 +110,9 @@ hiding the newly active window or pasting into its activation.
 The tray and a start without a mode show the main window with no mode
 (`show_application`). The main window then opens its start page
 (`mainWindow.startPage`, `lib/app/start-page.ts`): the page it was left on,
-kept in `localStorage` while the window is shown, or the page the settings
-name; an unavailable page gives the editor. Closing the main window opens the
+remembered in memory while the window is shown and saved in `localStorage`
+for the next launch in `last` mode, or the page the settings name. An
+unavailable page gives the editor. Closing the main window opens the
 start page too. A cancelled exit shows the window as it is
 (`show_application_as_is`), on the settings that kept it from quitting.
 

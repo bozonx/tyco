@@ -165,6 +165,15 @@ pub fn with_projects<T>(
     })
 }
 
+pub fn delete_project_on_device(app: &AppHandle, reference: &str) -> Result<(), AppError> {
+    let (workspace_id, id) = split_ref(reference);
+    with_projects(app, workspace_id, |dir, paths| {
+        delete_project(dir, paths, id)?;
+        activity::forget(app, paths.workspace_id, id);
+        Ok(())
+    })
+}
+
 /// [`with_projects`] for work that may take long, such as a file tool
 /// searching a large project: `load` runs under the lock of the workspace,
 /// `then` only with the workspace access held, so that it holds up no other

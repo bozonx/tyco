@@ -125,11 +125,6 @@ import {
   settingsTitlesOfConfigPaths,
 } from '../../lib/settings/settings-navigation'
 import { createSettingsOperations } from '../../lib/settings/settings-operations'
-import {
-  browserStorage,
-  readStoredSettingsTab,
-  writeStoredSettingsTab,
-} from '../../lib/settings/settings-place'
 import { deviceVariableValues } from '../../lib/variables/command-variables'
 import { appNavigation } from '../../navigation'
 import { useAiProfilesStore } from '../../stores/ai-profiles'
@@ -205,8 +200,8 @@ onMounted(() => {
 
 const route = useRoute()
 /** The tab the settings were left on, else the first one */
-const openingTab = () =>
-  readStoredSettingsTab(browserStorage()) || DEFAULT_SETTINGS_TAB
+const session = useSettingsSessionStore()
+const openingTab = () => session.lastTab || DEFAULT_SETTINGS_TAB
 // another page may open the settings on a tab of its own
 const requestedTab = route?.query.tab
 const currentTab = ref<string>(
@@ -229,7 +224,6 @@ watch(
   { immediate: true }
 )
 
-const session = useSettingsSessionStore()
 const {
   draft: userConfig,
   isSaving,
@@ -403,13 +397,13 @@ provide(SETTINGS_CONTEXT_KEY, {
     deviceVariableValues(userConfig.value, desktopStore.userData),
 })
 
-// the address keeps the open tab, e.g. for going back to it, and the device
-// keeps it for the next opening of the settings
+// the address keeps the open tab, e.g. for going back to it, and the store
+// keeps it for the next opening of the settings in this session
 watch(
   currentTab,
   (tab) => {
     void appNavigation.rememberConfigTab(tab)
-    if (isAvailable(tab)) writeStoredSettingsTab(browserStorage(), tab)
+    if (isAvailable(tab)) session.lastTab = tab
   },
   { immediate: true }
 )
