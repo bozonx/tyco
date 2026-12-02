@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
+use crate::services::net::address::AddressClass;
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, ts_rs::TS)]
 #[serde(rename_all = "lowercase")]
 pub enum ProjectAccessMode {
@@ -125,19 +127,44 @@ impl HttpAccessSettings {
     }
 }
 
-/// What `http_request` may reach in a profile: the network access and the
-/// secret variables the profile gives out. The device part, `tools.httpLocal`,
+/// What methods an HTTP origin approval covers.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+pub enum HttpOriginAccess {
+    Read,
+    Write,
+}
+
+/// A remembered HTTP approval for one origin: method level and/or secret variables.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+pub struct HttpOriginApproval {
+    pub origin: String,
+    pub address_class: AddressClass,
+    /// Absent when only a secret binding was remembered while the network row is `allow`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub access: Option<HttpOriginAccess>,
+    /// Secret variables (by variable id) allowed for this origin.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub secret_variable_ids: Option<Vec<String>>,
+}
+
+/// What `http_request` may reach in a profile: the network access and an
+/// optional filter of secret variables. The device part, `tools.httpLocal`,
 /// holds the local destinations only.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct HttpSettings {
     #[serde(default)]
     pub access: HttpAccessSettings,
-    /// The secret variables the model may put into a header as
-    /// `{{var:NAME}}`; every such call asks, showing where the value goes.
-    /// Kept in the shared part only.
-    #[serde(default)]
-    pub secret_variable_ids: Vec<String>,
+    /// Optional filter of secret variables the model may put into a header as
+    /// `{{var:NAME}}`. When absent, every secret variable is offered by name
+    /// and bound to an origin upon approval in chat. Kept in the shared part only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub picked_secret_variable_ids: Option<Vec<String>>,
 }
 
 /// A secret variable an AI command gives out, with the only origin its value

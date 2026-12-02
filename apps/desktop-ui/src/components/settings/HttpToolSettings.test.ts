@@ -40,21 +40,42 @@ describe('HttpToolSettings', () => {
     loopback.vm.$emit('update:modelValue', 'allow')
     expect(wrapper.emitted('update')?.[0]).toEqual([
       undefined,
-      { access: { loopback: 'allow' }, secretVariableIds: [] },
+      { access: { loopback: 'allow' } },
     ])
   })
 
-  it('gives a secret variable out in a profile by its checkbox', async () => {
+  it('offers all secret variables in a profile by default and lets the user pick a subset', async () => {
     const wrapper = mountWith({
       kind: 'profile',
-      secretVariables: [{ id: 'v', name: 'KEY' }],
-      hasValue: () => false,
+      secretVariables: [
+        { id: 'v1', name: 'KEY_1' },
+        { id: 'v2', name: 'KEY_2' },
+      ],
+      hasValue: (id: string) => id !== 'v1',
     })
     expect(wrapper.text()).toContain('chatTools.http.noValueHere')
     expect(wrapper.find('input[type="text"]').exists()).toBe(false)
-    await wrapper.find('input[type="checkbox"]').setValue(true)
+    // in "all" mode, no checkboxes are rendered
+    expect(wrapper.find('input[type="checkbox"]').exists()).toBe(false)
+
+    // switch to "selected" mode
+    const pickControl = wrapper.findAllComponents({
+      name: 'SegmentedControl',
+    })[4]
+    pickControl.vm.$emit('update:modelValue', 'some')
     expect(wrapper.emitted('update')?.[0]).toEqual([
-      { access: {}, secretVariableIds: ['v'] },
+      { access: {}, pickedSecretVariableIds: ['v1', 'v2'] },
+      undefined,
+    ])
+
+    await wrapper.setProps({
+      shared: { access: {}, pickedSecretVariableIds: ['v1', 'v2'] },
+    })
+    const checkboxes = wrapper.findAll('input[type="checkbox"]')
+    expect(checkboxes).toHaveLength(2)
+    await checkboxes[0].setValue(false)
+    expect(wrapper.emitted('update')?.[1]).toEqual([
+      { access: {}, pickedSecretVariableIds: ['v2'] },
       undefined,
     ])
   })
@@ -82,7 +103,7 @@ describe('HttpToolSettings', () => {
     ])
   })
 
-  it('warns about a secret variable for plain HTTP to the internet', () => {
+  it('warns about a secret variable over plain HTTP without blocking local or internet origins', () => {
     const wrapper = mountWith({
       shared: {
         access: { internetHttp: 'allow' },
@@ -93,6 +114,9 @@ describe('HttpToolSettings', () => {
       secretVariables: [{ id: 'v', name: 'KEY' }],
     })
     expect(wrapper.find('[role="status"]').text()).toContain(
+      'chatTools.http.warnPlainSecret'
+    )
+    expect(wrapper.find('[role="status"]').text()).toContain(
       'http://api.example.com'
     )
   })
@@ -100,14 +124,17 @@ describe('HttpToolSettings', () => {
   it('lets a deleted variable be taken off', async () => {
     const wrapper = mountWith({
       kind: 'profile',
-      shared: { access: {}, secretVariableIds: ['gone'] },
+      shared: { access: {}, pickedSecretVariableIds: ['gone'] },
     })
     expect(wrapper.text()).toContain('chatTools.http.missingVariable')
     const remove = wrapper
       .findAll('button')
       .find((button) => button.text().includes('chatTools.http.remove'))!
     await remove.trigger('click')
-    expect(wrapper.emitted('update')?.[0]).toEqual([undefined, undefined])
+    expect(wrapper.emitted('update')?.[0]).toEqual([
+      { access: {}, pickedSecretVariableIds: [] },
+      undefined,
+    ])
   })
 
   it('shows nothing to fix for a complete setup', () => {

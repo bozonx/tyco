@@ -1,4 +1,17 @@
-import type { ProjectAccessMode } from '@tyco/shared'
+import type {
+  AddressClass,
+  HttpOriginApproval,
+  ProjectAccessMode,
+} from '@tyco/shared'
+
+import {
+  httpApprovalCoversLeakTarget,
+  isHttpRequestCoveredByApproval,
+  isHttpRequestExplicitlyApproved,
+  mergeHttpOriginApproval,
+  removeHttpOriginApproval,
+  type HttpApprovalRequirement,
+} from './http-origin-approval'
 
 /** What a tool call needs before it runs, in the terms of the AI SDK */
 export type ChatToolApprovalStatus = 'approved' | 'denied' | 'user-approval'
@@ -29,6 +42,8 @@ export interface ChatToolPermissionsState {
   allowed: string[]
   /** The targets allowed to receive data once it held personal data */
   leakAllowed: string[]
+  /** HTTP origins (and secret bindings) allowed for the chat */
+  httpApprovals?: HttpOriginApproval[]
 }
 
 /** The leak targets an answer settles besides the call's approval key */
@@ -37,6 +52,8 @@ export interface ChatToolAnswerTargets {
   leakTarget?: string
   /** The target the call would ask about once allowed freely */
   coveredLeakTarget?: string
+  /** HTTP origin approval to merge into session permissions */
+  httpApproval?: HttpOriginApproval
 }
 
 const ACCESS_ORDER: readonly ProjectAccessMode[] = ['allow', 'ask', 'deny']
@@ -91,6 +108,7 @@ const normalizedUrl = (url: string) => {
 export function createChatToolPolicy(options: ChatToolPolicyOptions) {
   const sessionAllowed = new Set<string>()
   const leakAllowed = new Set<string>()
+  let httpApprovals: HttpOriginApproval[] = []
   const knownUrls = new Set<string>()
   /** Who wrote the untrusted content the chat took in; `*` for unknown */
   const untrustedSources = new Set<string>()
@@ -104,11 +122,12 @@ export function createChatToolPolicy(options: ChatToolPolicyOptions) {
    */
   const decide = (
     approvalKey: string,
-    access: ProjectAccessMode
+    access: ProjectAccessMode,
+    isCoveredBySession?: boolean
   ): ChatToolApprovalStatus => {
     if (access === 'allow') return 'approved'
     if (access === 'deny') return 'denied'
-    if (sessionAllowed.has(approvalKey)) return 'approved'
+    if (isCoveredBySession ?? sessionAllowed.has(approvalKey)) return 'approved'
     return options.canAsk ? 'user-approval' : 'denied'
   }
 
@@ -126,7 +145,12 @@ export function createChatToolPolicy(options: ChatToolPolicyOptions) {
     if (decision === 'deny') return false
     if (decision !== 'allow-session') return true
     if (targets.leakTarget) leakAllowed.add(targets.leakTarget)
-    else {
+    else if (targets.httpApproval) {
+      httpApprovals = mergeHttpOriginApproval(
+        httpApprovals,
+        targets.httpApproval
+      )
+    } else {
       sessionAllowed.add(approvalKey)
       if (targets.coveredLeakTarget) leakAllowed.add(targets.coveredLeakTarget)
     }
@@ -137,6 +161,7 @@ export function createChatToolPolicy(options: ChatToolPolicyOptions) {
   const exportPermissions = (): ChatToolPermissionsState => ({
     allowed: [...sessionAllowed],
     leakAllowed: [...leakAllowed],
+    ...(httpApprovals.length ? { httpApprovals: [...httpApprovals] } : {}),
   })
 
   const noteKnownUrl = (value: string) => {
@@ -153,6 +178,31 @@ export function createChatToolPolicy(options: ChatToolPolicyOptions) {
     answer,
     isAllowedForSession: (approvalKey: string) =>
       sessionAllowed.has(approvalKey),
+    getHttpApprovals: (): readonly HttpOriginApproval[] => httpApprovals,
+    isHttpAllowedForSession: (
+      requirement: HttpApprovalRequirement,
+      isNetworkRowAllowed: boolean
+    ) =>
+      isHttpRequestCoveredByApproval(
+        httpApprovals,
+        requirement,
+        isNetworkRowAllowed
+      ),
+    isHttpExplicitlyApproved: (
+      requirement: HttpApprovalRequirement,
+      isNetworkRowAllowed: boolean
+    ) =>
+      isHttpRequestExplicitlyApproved(
+        httpApprovals,
+        requirement,
+        isNetworkRowAllowed
+      ),
+    forgetHttpApproval: (origin: string, addressClass?: AddressClass) => {
+      const next = removeHttpOriginApproval(httpApprovals, origin, addressClass)
+      if (next.length === httpApprovals.length) return
+      httpApprovals = next
+      options.onPermissionsChange?.(exportPermissions())
+    },
     /** The conversation now holds the user's files, memory or attachments */
     notePersonalData: () => {
       hasPersonalData = true
@@ -183,7 +233,9 @@ export function createChatToolPolicy(options: ChatToolPolicyOptions) {
       const normalized = normalizedUrl(url)
       return normalized !== undefined && knownUrls.has(normalized)
     },
-    isLeakAllowed: (target: string) => leakAllowed.has(target),
+    isLeakAllowed: (target: string) =>
+      leakAllowed.has(target) ||
+      httpApprovalCoversLeakTarget(httpApprovals, target),
     /** What the chat keeps of its permissions */
     exportPermissions,
     /** Gives a reopened chat back its permissions, and only them */
@@ -192,6 +244,7 @@ export function createChatToolPolicy(options: ChatToolPolicyOptions) {
     ) => {
       sessionAllowed.clear()
       leakAllowed.clear()
+      httpApprovals = [...(state?.httpApprovals ?? [])]
       for (const key of state?.allowed ?? []) sessionAllowed.add(key)
       for (const key of state?.leakAllowed ?? []) leakAllowed.add(key)
     },
@@ -199,6 +252,7 @@ export function createChatToolPolicy(options: ChatToolPolicyOptions) {
     reset: () => {
       sessionAllowed.clear()
       leakAllowed.clear()
+      httpApprovals = []
       knownUrls.clear()
       hasPersonalData = false
       untrustedSources.clear()

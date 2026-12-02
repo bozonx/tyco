@@ -1,6 +1,7 @@
 import type {
   AddressClass,
   HttpAccessSettings,
+  HttpOriginApproval,
   HttpPreparedInfo,
   HttpToolOutput,
   HttpToolRequest,
@@ -9,6 +10,7 @@ import type {
 import type { JsonSchema } from '@tyco/plugin-sdk'
 import { variablePlaceholder, variableReferences } from '@tyco/shared'
 
+import type { ChatToolPolicy } from './chat-tool-policy'
 import type {
   ChatToolContext,
   ChatToolDefinition,
@@ -23,16 +25,23 @@ import {
   originOfUrl,
   type HttpContextKind,
 } from './http-access'
+import {
+  findHttpOriginApproval,
+  httpApprovalCoversSecrets,
+  type HttpApprovalRequirement,
+} from './http-origin-approval'
 import { HTTP_REQUEST_TOOL, HTTP_SOURCE } from './tool-catalog'
 
 export const HTTP_TOOL_NAME = 'http_request'
 
 /** A secret variable given out, as the model is told of it */
 export interface HttpGrantedVariable {
+  /** Stable variable id; falls back to `name` in unit tests */
+  id?: string
   name: string
   /**
-   * The only origin it is sent to, in an AI command; a profile chat asks about
-   * every call that sends one, showing where it goes
+   * The only origin it is sent to, in an AI command; in a profile chat, bound
+   * to an origin upon user approval
    */
   origin?: string
 }
@@ -169,19 +178,6 @@ export function httpCallOf(
   }
 }
 
-/**
- * What "allow in this chat" of a call covers:
- * `read|write:<method>:<origin>:<secret variables or none>`, and the address
- * class when it is not the internet
- */
-export function httpApprovalScope(call: HttpCall): string {
-  const kind = isReadMethod(call.method) ? 'read' : `write:${call.method}`
-  const variables = call.secretVariables.join(',') || 'none'
-  const parts = [kind, call.origin, variables]
-  if (call.addressClass !== 'public') parts.push(call.addressClass)
-  return parts.join(':')
-}
-
 /** The response as the model reads it, with a stable shape */
 export function formatHttpOutput(output: HttpToolOutput): string {
   return JSON.stringify(
@@ -234,7 +230,7 @@ const describeTool = (variables: readonly HttpGrantedVariable[]) => {
     ? ` Secret variables granted here; write one as ${variablePlaceholder('NAME')} in a header value, e.g. "Authorization": "Bearer ${variablePlaceholder('NAME')}", never in the URL or body` +
       (hasOrigins
         ? '; each is sent only to its origin'
-        : '; the user allows every call that sends one, over HTTPS only') +
+        : '; the user approves sending each variable to an origin on first use') +
       `: ${variables.map(describeVariable).join('; ')}.`
     : ' No secret variables are granted here.'
   return (
@@ -332,6 +328,28 @@ export function createHttpToolProvider(
         httpCallOf(input, (host) => learnedClasses.get(host))
       const accessOf = (call: HttpCall) =>
         httpAccessOf(kind, settings()?.access, call.isHttps, call.addressClass)
+      const secretVariableIdsOf = (call: HttpCall): string[] | undefined => {
+        if (!call.secretVariables.length) return []
+        const ids: string[] = []
+        for (const name of call.secretVariables) {
+          const variable = variables.find((item) => item.name === name)
+          if (!variable) return undefined
+          ids.push(variable.id ?? variable.name)
+        }
+        return ids
+      }
+      const requirementOf = (
+        call: HttpCall
+      ): HttpApprovalRequirement | undefined => {
+        const secretVariableIds = secretVariableIdsOf(call)
+        if (!secretVariableIds) return undefined
+        return {
+          origin: call.origin,
+          addressClass: call.addressClass,
+          access: isReadMethod(call.method) ? 'read' : 'write',
+          secretVariableIds,
+        }
+      }
 
       const prepare = async (call: HttpCall) => {
         try {
@@ -372,23 +390,82 @@ export function createHttpToolProvider(
             if (!call) return 'ask'
             const access = accessOf(call)
             if (access === 'off') return 'deny'
-            // a secret leaves with the user's say only, wherever it goes, and
-            // never unencrypted
-            if (call.secretVariables.length)
-              return call.isHttps ? 'ask' : 'deny'
+            // a secret asks until bound to this origin in the session
+            if (call.secretVariables.length) return 'ask'
             return access
           },
-          asksEveryCall: (input) => {
+          isAllowedForSession: (input, policy: ChatToolPolicy) => {
+            if (!isProfile) return false
             const call = callOf(input)
-            return Boolean(isProfile && call?.secretVariables.length)
+            if (!call) return false
+            const req = requirementOf(call)
+            if (!req) return false
+            return policy.isHttpAllowedForSession(
+              req,
+              accessOf(call) === 'allow'
+            )
           },
-          approvalChoices: (input) => {
+          isExplicitlyApprovedForSession: (input, policy: ChatToolPolicy) => {
+            if (!isProfile) return false
             const call = callOf(input)
-            const isRead = call ? isReadMethod(call.method) : false
+            if (!call) return false
+            const req = requirementOf(call)
+            if (!req) return false
+            return policy.isHttpExplicitlyApproved(
+              req,
+              accessOf(call) === 'allow'
+            )
+          },
+          sessionHttpApproval: (
+            input,
+            isAfterUntrustedContent: boolean
+          ): HttpOriginApproval | undefined => {
+            if (!isProfile) return undefined
+            const call = callOf(input)
+            if (!call) return undefined
+            const req = requirementOf(call)
+            if (!req) return undefined
+            const needsAccess =
+              accessOf(call) !== 'allow' || isAfterUntrustedContent
             return {
-              canAllowSession: isRead,
-              canAllowBatch: isRead,
-              // comes back with the list of what was allowed from the chat
+              origin: req.origin,
+              addressClass: req.addressClass,
+              ...(needsAccess ? { access: req.access } : {}),
+              ...(req.secretVariableIds.length
+                ? { secretVariableIds: [...req.secretVariableIds] }
+                : {}),
+            }
+          },
+          forgetSessionApproval: (input, policy: ChatToolPolicy) => {
+            const call = callOf(input)
+            if (call) policy.forgetHttpApproval(call.origin)
+          },
+          approvalChoices: (input, policy: ChatToolPolicy) => {
+            const call = callOf(input)
+            if (!call)
+              return {
+                canAllowSession: false,
+                canAllowBatch: false,
+                canAllowAlways: false,
+              }
+            const req = requirementOf(call)
+            const hasSecrets = call.secretVariables.length > 0
+            const existingRule = req
+              ? findHttpOriginApproval(
+                  policy.getHttpApprovals(),
+                  req.origin,
+                  req.addressClass
+                )
+              : undefined
+            const hasUnboundSecret =
+              hasSecrets &&
+              (!req ||
+                !httpApprovalCoversSecrets(existingRule, req.secretVariableIds))
+            const isPlainHttpSecret = hasSecrets && !call.isHttps
+            return {
+              canAllowSession: Boolean(req),
+              canAllowBatch: !hasUnboundSecret && !isPlainHttpSecret,
+              // comes back in Stage 2 with profile chatApprovals
               canAllowAlways: false,
             }
           },
@@ -405,13 +482,13 @@ export function createHttpToolProvider(
           },
           approvalScope: (input) => {
             const call = callOf(input)
-            return call
-              ? httpApprovalScope(call)
-              : `invalid:${text(asInput(input).url)}`
+            return call ? call.origin : `invalid:${text(asInput(input).url)}`
           },
           approvalNoticeKey: (input) => {
             const call = callOf(input)
             if (!call) return undefined
+            if (!call.isHttps && call.secretVariables.length)
+              return 'chatTools.http.noticePlainHttpSecret'
             if (call.addressClass === 'loopback')
               return 'chatTools.http.noticeLoopback'
             if (call.addressClass === 'private')

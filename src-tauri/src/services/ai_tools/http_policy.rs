@@ -100,8 +100,9 @@ fn command_settings(config: &Value, command_id: &str) -> Option<HttpCommandSetti
 /// The secret variables a context gives out.
 #[derive(Debug, Clone)]
 enum SecretGrants {
-    /// A profile chat: by id; the user is asked about every such call.
-    Profile(Vec<String>),
+    /// A profile chat: `None` allows any secret variable by name (bound to an
+    /// origin upon chat approval); `Some(ids)` limits to the picked ids.
+    Profile(Option<Vec<String>>),
     /// An AI command: each for its one origin.
     Command(Vec<HttpSecretGrant>),
     /// A profile command: none, until a call allowed in the chat can be
@@ -147,8 +148,7 @@ impl HttpContextPolicy {
                         profile
                             .http
                             .as_ref()
-                            .map(|http| http.secret_variable_ids.clone())
-                            .unwrap_or_default(),
+                            .and_then(|http| http.picked_secret_variable_ids.clone()),
                     ),
                 })
             }
@@ -205,12 +205,7 @@ impl HttpContextPolicy {
     /// Checks a call to a destination of `class` before it connects. In a
     /// profile chat `Ask` and `Allow` pass: the webview asks, see
     /// `architecture.md`, "Tool sources and permissions".
-    pub fn ensure_allowed(
-        &self,
-        is_https: bool,
-        class: AddressClass,
-        has_credential: bool,
-    ) -> Result<(), AppError> {
+    pub fn ensure_allowed(&self, is_https: bool, class: AddressClass) -> Result<(), AppError> {
         if class == AddressClass::Blocked {
             return Err(refused(
                 "The address is in a blocked range (link-local, metadata, multicast or reserved)",
@@ -229,16 +224,6 @@ impl HttpContextPolicy {
                 )))
             }
             _ => {}
-        }
-        if has_credential && !is_https && class == AddressClass::Public {
-            return Err(refused(
-                "A credential is never sent over plain HTTP to the internet",
-            ));
-        }
-        if has_credential && !is_https && self.kind == ContextKind::Profile {
-            return Err(refused(
-                "A secret variable of a profile is sent over HTTPS only",
-            ));
         }
         Ok(())
     }
@@ -272,8 +257,11 @@ impl HttpContextPolicy {
             SecretGrants::None => Err(refused(
                 "A profile command cannot send the secret variables of its profile",
             )),
-            SecretGrants::Profile(ids) if ids.iter().any(|item| item == id) => Ok(granted),
-            SecretGrants::Profile(_) => Err(refused(format!("\"{name}\" is not granted here"))),
+            SecretGrants::Profile(None) => Ok(granted),
+            SecretGrants::Profile(Some(ids)) if ids.iter().any(|item| item == id) => Ok(granted),
+            SecretGrants::Profile(Some(_)) => {
+                Err(refused(format!("\"{name}\" is not granted here")))
+            }
             SecretGrants::Command(grants) => {
                 let Some(grant) = grants.iter().find(|grant| grant.variable_id == id) else {
                     return Err(refused(format!("\"{name}\" is not granted here")));
@@ -370,20 +358,18 @@ fn validate_access(access: &HttpAccessSettings, is_device: bool) -> Result<(), A
 /// command (`is_device`), before they are saved.
 pub fn validate_settings(settings: &HttpSettings, is_device: bool) -> Result<(), AppError> {
     validate_access(&settings.access, is_device)?;
-    if settings.secret_variable_ids.len() > MAX_VARIABLES {
-        return Err(AppError::InvalidInput("Too many HTTP variables".into()));
-    }
-    if is_device && !settings.secret_variable_ids.is_empty() {
-        return Err(AppError::InvalidInput(
-            "The granted variables are a shared setting".into(),
-        ));
-    }
-    if settings
-        .secret_variable_ids
-        .iter()
-        .any(|id| id.trim().is_empty())
-    {
-        return Err(AppError::InvalidInput("A grant names no variable".into()));
+    if let Some(ids) = &settings.picked_secret_variable_ids {
+        if is_device {
+            return Err(AppError::InvalidInput(
+                "The granted variables are a shared setting".into(),
+            ));
+        }
+        if ids.len() > MAX_VARIABLES {
+            return Err(AppError::InvalidInput("Too many HTTP variables".into()));
+        }
+        if ids.iter().any(|id| id.trim().is_empty()) {
+            return Err(AppError::InvalidInput("A grant names no variable".into()));
+        }
     }
     Ok(())
 }
@@ -537,15 +523,13 @@ mod tests {
     fn a_command_reaches_the_internet_over_https_by_default_only() {
         let policy =
             HttpContextPolicy::of(&command(), &command_config(json!({}), json!({})), None).unwrap();
-        assert!(policy
-            .ensure_allowed(true, AddressClass::Public, false)
-            .is_ok());
+        assert!(policy.ensure_allowed(true, AddressClass::Public).is_ok());
         for (is_https, class) in [
             (false, AddressClass::Public),
             (false, AddressClass::Private),
             (true, AddressClass::Loopback),
         ] {
-            assert!(policy.ensure_allowed(is_https, class, false).is_err());
+            assert!(policy.ensure_allowed(is_https, class).is_err());
         }
     }
 
@@ -556,18 +540,10 @@ mod tests {
             json!({ "access": { "loopback": "allow", "localNetwork": "ask" } }),
         );
         let policy = HttpContextPolicy::of(&command(), &config, None).unwrap();
-        assert!(policy
-            .ensure_allowed(true, AddressClass::Public, false)
-            .is_err());
-        assert!(policy
-            .ensure_allowed(false, AddressClass::Public, false)
-            .is_ok());
-        assert!(policy
-            .ensure_allowed(false, AddressClass::Loopback, false)
-            .is_ok());
-        assert!(policy
-            .ensure_allowed(false, AddressClass::Private, false)
-            .is_err());
+        assert!(policy.ensure_allowed(true, AddressClass::Public).is_err());
+        assert!(policy.ensure_allowed(false, AddressClass::Public).is_ok());
+        assert!(policy.ensure_allowed(false, AddressClass::Loopback).is_ok());
+        assert!(policy.ensure_allowed(false, AddressClass::Private).is_err());
     }
 
     #[test]
@@ -582,12 +558,8 @@ mod tests {
         assert_eq!(policy.access(true, AddressClass::Loopback), HttpAccess::Off);
         assert_eq!(policy.access(true, AddressClass::Blocked), HttpAccess::Off);
         // the webview asks; Rust refuses what is off only
-        assert!(policy
-            .ensure_allowed(true, AddressClass::Public, false)
-            .is_ok());
-        assert!(policy
-            .ensure_allowed(true, AddressClass::Loopback, false)
-            .is_err());
+        assert!(policy.ensure_allowed(true, AddressClass::Public).is_ok());
+        assert!(policy.ensure_allowed(true, AddressClass::Loopback).is_err());
     }
 
     #[test]
@@ -603,18 +575,11 @@ mod tests {
     }
 
     #[test]
-    fn blocked_addresses_and_plain_http_credentials_are_refused() {
+    fn blocked_addresses_are_refused_and_plain_http_follows_network_rows() {
         let config = command_config(json!({ "access": { "internetHttp": "allow" } }), json!({}));
         let policy = HttpContextPolicy::of(&command(), &config, None).unwrap();
-        assert!(policy
-            .ensure_allowed(false, AddressClass::Blocked, false)
-            .is_err());
-        assert!(policy
-            .ensure_allowed(false, AddressClass::Public, false)
-            .is_ok());
-        assert!(policy
-            .ensure_allowed(false, AddressClass::Public, true)
-            .is_err());
+        assert!(policy.ensure_allowed(false, AddressClass::Blocked).is_err());
+        assert!(policy.ensure_allowed(false, AddressClass::Public).is_ok());
     }
 
     #[test]
@@ -622,6 +587,7 @@ mod tests {
         let config = command_config(
             json!({ "secretVariables": [
                 { "variableId": "tok", "origin": "https://api.example.com" },
+                { "variableId": "other", "origin": "http://api.example.com" },
                 { "variableId": "plain", "origin": "https://api.example.com" }
             ] }),
             json!({}),
@@ -638,7 +604,10 @@ mod tests {
         ] {
             assert!(policy.secret_for(&config, "EXAMPLE_TOKEN", other).is_err());
         }
-        // not granted in this command
+        // an http:// grant matches http:// only, never https://
+        assert!(policy
+            .secret_for(&config, "OTHER_TOKEN", "http://api.example.com")
+            .is_ok());
         assert!(policy.secret_for(&config, "OTHER_TOKEN", origin).is_err());
         // only secret variables are eligible
         assert!(policy.secret_for(&config, "PLAIN", origin).is_err());
@@ -646,27 +615,39 @@ mod tests {
     }
 
     #[test]
-    fn a_profile_sends_a_granted_secret_over_https_wherever_the_user_allows() {
+    fn a_profile_offers_all_secrets_by_default_and_filters_when_picked() {
         let config =
             serde_json::from_str::<Value>(&format!(r#"{{ "variables": {VARIABLES} }}"#)).unwrap();
+        let default_profile = profile(None, None);
+        let default_policy =
+            HttpContextPolicy::of(&profile_context(), &config, Some(&default_profile)).unwrap();
+        assert!(default_policy
+            .secret_for(&config, "EXAMPLE_TOKEN", "https://api.example.com")
+            .is_ok());
+        assert!(default_policy
+            .secret_for(&config, "OTHER_TOKEN", "http://localhost:8080")
+            .is_ok());
+        assert!(default_policy
+            .secret_for(&config, "PLAIN", "https://api.example.com")
+            .is_err());
+        assert!(default_policy
+            .ensure_allowed(false, AddressClass::Loopback)
+            .is_ok());
+
         let http = HttpSettings {
-            secret_variable_ids: vec!["tok".into()],
+            picked_secret_variable_ids: Some(vec!["tok".into()]),
             ..Default::default()
         };
-        let profile = profile(Some(http), None);
-        let policy = HttpContextPolicy::of(&profile_context(), &config, Some(&profile)).unwrap();
-        for origin in ["https://api.example.com", "https://other.example.com"] {
-            assert!(policy.secret_for(&config, "EXAMPLE_TOKEN", origin).is_ok());
+        let picked_profile = profile(Some(http), None);
+        let picked_policy =
+            HttpContextPolicy::of(&profile_context(), &config, Some(&picked_profile)).unwrap();
+        for origin in ["https://api.example.com", "http://other.example.com"] {
+            assert!(picked_policy
+                .secret_for(&config, "EXAMPLE_TOKEN", origin)
+                .is_ok());
         }
-        assert!(policy
+        assert!(picked_policy
             .secret_for(&config, "OTHER_TOKEN", "https://api.example.com")
-            .is_err());
-        assert!(policy
-            .ensure_allowed(true, AddressClass::Loopback, true)
-            .is_ok());
-        // plain HTTP never carries a secret of a profile, even locally
-        assert!(policy
-            .ensure_allowed(false, AddressClass::Loopback, true)
             .is_err());
     }
 
@@ -674,20 +655,16 @@ mod tests {
     fn a_profile_command_reaches_what_its_profile_allows_without_asking() {
         let config = profile_command_config(json!([]), json!({}));
         let http = HttpSettings {
-            secret_variable_ids: vec!["tok".into()],
+            picked_secret_variable_ids: Some(vec!["tok".into()]),
             ..access(Some(HttpAccess::Allow), Some(HttpAccess::Ask))
         };
         let profile = profile(Some(http), None);
         let policy = HttpContextPolicy::of(&profile_command(), &config, Some(&profile)).unwrap();
-        assert!(policy
-            .ensure_allowed(true, AddressClass::Public, false)
-            .is_ok());
+        assert!(policy.ensure_allowed(true, AddressClass::Public).is_ok());
         // asking is no in a command; local destinations ask by default
+        assert!(policy.ensure_allowed(false, AddressClass::Public).is_err());
         assert!(policy
-            .ensure_allowed(false, AddressClass::Public, false)
-            .is_err());
-        assert!(policy
-            .ensure_allowed(false, AddressClass::Loopback, false)
+            .ensure_allowed(false, AddressClass::Loopback)
             .is_err());
         // the profile's secrets are not its commands'
         assert!(policy
@@ -774,7 +751,7 @@ mod tests {
             };
             let http = HttpSettings {
                 access: serde_json::from_value(shared).unwrap(),
-                secret_variable_ids: vec!["tok".into()],
+                picked_secret_variable_ids: Some(vec!["tok".into()]),
             };
             let profile = profile(Some(http), Some(tools));
             let policy = HttpContextPolicy::of(&profile_command(), &config, Some(&profile));
@@ -786,7 +763,7 @@ mod tests {
                 _ => (false, AddressClass::Loopback),
             };
             let is_allowed = policy.is_ok_and(|policy| {
-                policy.ensure_allowed(is_https, class, false).is_ok()
+                policy.ensure_allowed(is_https, class).is_ok()
                     && (entry["secret"] != true
                         || policy
                             .secret_for(&config, "EXAMPLE_TOKEN", "https://api.example.com")
@@ -799,7 +776,7 @@ mod tests {
     #[test]
     fn granted_variables_are_shared_and_command_sites_are_checked() {
         let granted = HttpSettings {
-            secret_variable_ids: vec!["tok".into()],
+            picked_secret_variable_ids: Some(vec!["tok".into()]),
             ..Default::default()
         };
         assert!(validate_settings(&granted, false).is_ok());

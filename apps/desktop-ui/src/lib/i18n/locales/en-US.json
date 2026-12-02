@@ -171,7 +171,8 @@
     "toolAllowAlwaysWriteDelete": "Always allow writing and deleting",
     "toolAllowAlwaysDelete": "Always allow deleting",
     "toolAllowSessionHttp": "Allow reading {origin} in this chat",
-    "toolSecretDestination": "The value of {variables} is sent to {origin}"
+    "toolSecretDestination": "The value of {variables} is sent to {origin}",
+    "toolAllowSessionHttpWrite": "Allow requests to {origin} in this chat"
   },
   "chatTools": {
     "files": {
@@ -262,14 +263,15 @@
       "editVariable": "Edit variable",
       "unencryptedSecret": "Secret sent unencrypted",
       "secretVariableSent": "TyCo puts the value in; the assistant does not see it",
-      "warnPlainSecret": "{name} is for {origin}, plain HTTP to the internet: it is never sent there.",
-      "secretVariablesProfileHint": "The assistant may put a checked variable into a request header as {example} and sees only its name. Every request with a variable asks you, shows where the value goes and is sent over HTTPS only.",
+      "warnPlainSecret": "{name} is sent to {origin} over unencrypted HTTP.",
+      "secretVariablesProfileHint": "The assistant may put an available variable into a request header as {example} and sees only its name. The first request sending a variable to an address asks you and shows where the value goes.",
       "secretVariablesCommandHint": "The assistant may put a checked variable into a request header as {example} and sees only its name. Nobody is asked in a command, so TyCo sends the value only to the address given for it.",
       "secretOrigin": "Address the value is sent to",
       "secretOriginMissing": "Enter the address the value is sent to, e.g. https://api.example.com.",
       "secretOriginInvalid": "Enter an address like https://api.example.com, without a path.",
       "accessAskHint": "On; every request asks first",
-      "accessAllowHint": "On; requests run without asking"
+      "accessAllowHint": "On; requests run without asking",
+      "noticePlainHttpSecret": "Secret variables will be sent unencrypted over plain HTTP."
     }
   },
   "commandRun": {
@@ -1512,7 +1514,7 @@
     "profileMemoryCompactConfirmTitle": "Compact the memory?",
     "profileMemoryCompactConfirm": "The model rewrites {file} shorter, removing repetitions and outdated items. The request uses tokens. You see the changes before they are saved and can reject them.",
     "actionWebhookHeadersInfo": "Values may contain variables. For tokens, e.g. Authorization: Bearer …, insert a secret variable: its value stays in the system keychain and goes only to the webhooks that use it.",
-    "actionWebhookSecretOverHttp": "Secret variables are sent over HTTPS only. Use an https:// address, or the webhook will not run.",
+    "actionWebhookSecretOverHttp": "Secret variables will be sent unencrypted over plain HTTP. Use https:// unless this is a trusted local service.",
     "actionWebhookHeaderUseSecretVariable": "This header looks like a credential. Keep its value in a secret variable so that it does not stay in the settings.",
     "profileMemoryCharacters": "{characters} of {limit} characters",
     "profileMemoryUpdatedAt": "changed {time}",

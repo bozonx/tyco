@@ -311,7 +311,11 @@ export async function runChatToolLoop(
     const decisions = await Promise.all(
       requests.map((request) =>
         (!request.leakTarget &&
-          deps.policy.isAllowedForSession(request.approvalKey)) ||
+          (input.tools?.isApprovedForSession?.(
+            request.toolName,
+            request.input
+          ) ??
+            deps.policy.isAllowedForSession(request.approvalKey))) ||
         (request.leakTarget !== undefined &&
           deps.policy.isLeakAllowed(request.leakTarget))
           ? Promise.resolve<ChatToolDecision>('allow-once')
@@ -326,6 +330,7 @@ export async function runChatToolLoop(
         {
           leakTarget: request.leakTarget,
           coveredLeakTarget: request.coveredLeakTarget,
+          httpApproval: request.httpApproval,
         }
       )
       setCallState(request.toolCallId, isApproved ? 'pending' : 'denied')

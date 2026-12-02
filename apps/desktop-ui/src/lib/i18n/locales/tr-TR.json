@@ -171,7 +171,8 @@
     "toolAllowAlwaysDelete": "Silmeye her zaman izin ver",
     "searchInChat": "Sohbette ara",
     "toolAllowSessionHttp": "Bu sohbette {origin} okumaya izin ver",
-    "toolSecretDestination": "{variables} değeri {origin} adresine gönderilecek"
+    "toolSecretDestination": "{variables} değeri {origin} adresine gönderilecek",
+    "toolAllowSessionHttpWrite": "Bu sohbette {origin} isteklerine izin ver"
   },
   "chatTools": {
     "files": {
@@ -262,14 +263,15 @@
       "editVariable": "Değişkeni düzenle",
       "unencryptedSecret": "Gizli bilgi şifresiz",
       "secretVariableSent": "Değeri TyCo yerleştirir; asistan görmez",
-      "warnPlainSecret": "{name}, {origin} içindir; internete şifresiz HTTP: oraya asla gönderilmez.",
-      "secretVariablesProfileHint": "Asistan işaretli bir değişkeni istek başlığına {example} olarak koyabilir ve yalnızca adını görür. Değişken içeren her istek size sorar, değerin nereye gittiğini gösterir ve yalnızca HTTPS üzerinden gönderilir.",
+      "warnPlainSecret": "{name}, şifrelenmemiş HTTP üzerinden {origin} adresine gönderiliyor.",
+      "secretVariablesProfileHint": "Asistan kullanılabilir bir değişkeni istek başlığına {example} olarak ekleyebilir ve yalnızca adını görür. Yeni bir adrese ilk gönderimde onay ister ve hedefi gösterir.",
       "secretVariablesCommandHint": "Asistan işaretli bir değişkeni istek başlığına {example} olarak koyabilir ve yalnızca adını görür. Bir komutta kimseye sorulmaz, bu yüzden TyCo değeri yalnızca onun için verilen adrese gönderir.",
       "secretOrigin": "Değerin gönderildiği adres",
       "secretOriginMissing": "Değerin gönderildiği adresi girin, örneğin https://api.example.com.",
       "secretOriginInvalid": "https://api.example.com gibi, yol içermeyen bir adres girin.",
       "accessAskHint": "Açık; her istek önce sorar",
-      "accessAllowHint": "Açık; istekler sormadan çalışır"
+      "accessAllowHint": "Açık; istekler sormadan çalışır",
+      "noticePlainHttpSecret": "Gizli değişkenler şifrelenmeden HTTP üzerinden gönderilecek."
     }
   },
   "commandRun": {
@@ -1512,7 +1514,7 @@
     "profileMemoryCompactConfirmTitle": "Bellek sıkıştırılsın mı?",
     "profileMemoryCompactConfirm": "Model {file} dosyasını tekrarları ve eskimiş öğeleri çıkararak daha kısa yeniden yazar. İstek token harcar. Kaydetmeden önce değişiklikleri görür ve reddedebilirsiniz.",
     "actionWebhookHeadersInfo": "Değerler değişken içerebilir. Belirteçler için, ör. Authorization: Bearer …, gizli bir değişken ekleyin: değeri sistem anahtarlığında kalır ve yalnızca onu kullanan webhook'lara gönderilir.",
-    "actionWebhookSecretOverHttp": "Gizli değişkenler yalnızca HTTPS üzerinden gönderilir. https:// adresi kullanın, aksi takdirde webhook çalışmaz.",
+    "actionWebhookSecretOverHttp": "Gizli değişkenler şifrelenmeden HTTP üzerinden gönderilecek. Güvenilir bir yerel servis değilse https:// kullanın.",
     "actionWebhookHeaderUseSecretVariable": "Bu başlık kimlik bilgisi gibi görünüyor. Ayarlarda kalmaması için değerini gizli bir değişkende tutun.",
     "profileMemoryCharacters": "{characters} / {limit} karakter",
     "profileMemoryUpdatedAt": "{time} değiştirildi",

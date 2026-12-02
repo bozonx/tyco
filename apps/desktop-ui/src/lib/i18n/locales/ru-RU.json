@@ -171,7 +171,8 @@
     "toolAllowAlwaysDelete": "Всегда разрешать удаление",
     "searchInChat": "Поиск в чате",
     "toolAllowSessionHttp": "Разрешить чтение {origin} в этом чате",
-    "toolSecretDestination": "Значение {variables} будет отправлено на {origin}"
+    "toolSecretDestination": "Значение {variables} будет отправлено на {origin}",
+    "toolAllowSessionHttpWrite": "Разрешить запросы к {origin} в этом чате"
   },
   "chatTools": {
     "files": {
@@ -262,14 +263,15 @@
       "editVariable": "Изменить переменную",
       "unencryptedSecret": "Секрет без шифрования",
       "secretVariableSent": "Значение подставит TyCo, ассистент его не видит",
-      "warnPlainSecret": "{name} указана для {origin} — HTTP без шифрования в интернет: туда она не отправляется.",
-      "secretVariablesProfileHint": "Ассистент может вставить отмеченную переменную в заголовок запроса как {example} и видит только её имя. Каждый запрос с переменной спрашивает вас, показывает, куда уйдёт значение, и отправляется только по HTTPS.",
+      "warnPlainSecret": "{name} будет передана на {origin} по незащищённому HTTP.",
+      "secretVariablesProfileHint": "Ассистент может вставить доступную переменную в заголовок запроса как {example} и видит только её имя. Первый запрос с переменной на новый адрес спросит подтверждение и покажет, куда уйдёт значение.",
       "secretVariablesCommandHint": "Ассистент может вставить отмеченную переменную в заголовок запроса как {example} и видит только её имя. В команде спросить некого, поэтому TyCo отправляет значение только на указанный для неё адрес.",
       "secretOrigin": "Адрес, куда отправляется значение",
       "secretOriginMissing": "Укажите адрес, куда отправляется значение, например https://api.example.com.",
       "secretOriginInvalid": "Укажите адрес вида https://api.example.com, без пути.",
       "accessAskHint": "Включено; каждый запрос сначала спрашивает",
-      "accessAllowHint": "Включено; запросы идут без вопросов"
+      "accessAllowHint": "Включено; запросы идут без вопросов",
+      "noticePlainHttpSecret": "Секретные переменные будут переданы в открытом виде по HTTP."
     }
   },
   "commandRun": {
@@ -1512,7 +1514,7 @@
     "profileMemoryCompactConfirmTitle": "Уплотнить память?",
     "profileMemoryCompactConfirm": "Модель перепишет {file} короче: уберёт повторы и устаревшее. Запрос расходует токены. Перед сохранением вы увидите изменения и сможете отказаться.",
     "actionWebhookHeadersInfo": "Значения могут содержать переменные. Для токенов, например Authorization: Bearer …, вставьте секретную переменную: её значение хранится в системном хранилище ключей и отправляется только в вебхуки, которые её используют.",
-    "actionWebhookSecretOverHttp": "Секретные переменные отправляются только по HTTPS. Используйте адрес https://, иначе вебхук не запустится.",
+    "actionWebhookSecretOverHttp": "Секретные переменные будут переданы по HTTP без шифрования. Используйте https://, если это не доверенный локальный сервис.",
     "actionWebhookHeaderUseSecretVariable": "Похоже, этот заголовок содержит учётные данные. Храните значение в секретной переменной, чтобы оно не оставалось в настройках.",
     "profileMemoryCharacters": "{characters} из {limit} символов",
     "profileMemoryUpdatedAt": "изменён {time}",

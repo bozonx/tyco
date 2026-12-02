@@ -65,11 +65,9 @@ describe('SettingsProfileHttpSection', () => {
     ]
     expect(shared).toEqual({
       access: { internetHttps: 'allow', internetHttp: 'allow' },
-      secretVariableIds: [],
     })
     expect(device).toEqual({
       access: { localNetwork: 'allow', loopback: 'allow' },
-      secretVariableIds: [],
     })
     expect(sourceState(undefined, enabled, HTTP_TOOLS)).toBe('allow')
     wrapper.unmount()
@@ -78,9 +76,7 @@ describe('SettingsProfileHttpSection', () => {
 
   it('selects nothing in the header while the rows differ', () => {
     const desktop = installFakeDesktop()
-    const wrapper = mountWith({
-      http: { access: { internetHttps: 'allow' }, secretVariableIds: [] },
-    })
+    const wrapper = mountWith({ http: { access: { internetHttps: 'allow' } } })
     const control = wrapper.findComponent(SegmentedControl)
     expect((control.props() as { modelValue: string }).modelValue).toBe('mixed')
     wrapper.unmount()
@@ -105,9 +101,13 @@ describe('SettingsProfileHttpSection', () => {
     const wrapper = mountWith()
     wrapper
       .findComponent(HttpToolSettings)
-      .vm.$emit('update', { access: {}, secretVariableIds: ['v'] }, undefined)
+      .vm.$emit(
+        'update',
+        { access: {}, pickedSecretVariableIds: ['v'] },
+        undefined
+      )
     expect(wrapper.emitted('updateHttp')![0]).toEqual([
-      { access: {}, secretVariableIds: ['v'] },
+      { access: {}, pickedSecretVariableIds: ['v'] },
       undefined,
     ])
     wrapper.unmount()

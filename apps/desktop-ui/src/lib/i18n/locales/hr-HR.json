@@ -171,7 +171,8 @@
     "toolAllowAlwaysDelete": "Uvijek dopusti brisanje",
     "searchInChat": "Pretraži u razgovoru",
     "toolAllowSessionHttp": "Dopusti čitanje {origin} u ovom razgovoru",
-    "toolSecretDestination": "Vrijednost {variables} bit će poslana na {origin}"
+    "toolSecretDestination": "Vrijednost {variables} bit će poslana na {origin}",
+    "toolAllowSessionHttpWrite": "Dopusti zahtjeve prema {origin} u ovom razgovoru"
   },
   "chatTools": {
     "files": {
@@ -262,14 +263,15 @@
       "editVariable": "Uredi varijablu",
       "unencryptedSecret": "Tajna bez šifriranja",
       "secretVariableSent": "TyCo umeće vrijednost; asistent je ne vidi",
-      "warnPlainSecret": "{name} je za {origin}, nešifrirani HTTP prema internetu: onamo se nikad ne šalje.",
-      "secretVariablesProfileHint": "Asistent može staviti označenu varijablu u zaglavlje zahtjeva kao {example} i vidi samo njezin naziv. Svaki zahtjev s varijablom pita vas, pokazuje kamo ide vrijednost i šalje se samo preko HTTPS-a.",
+      "warnPlainSecret": "{name} se šalje na {origin} putem nešifriranog HTTP-a.",
+      "secretVariablesProfileHint": "Asistent može umetnuti dostupnu varijablu u zaglavlje zahtjeva kao {example} i vidi samo njezin naziv. Prvi zahtjev na novu adresu zatražit će potvrdu i prikazati odredište.",
       "secretVariablesCommandHint": "Asistent može staviti označenu varijablu u zaglavlje zahtjeva kao {example} i vidi samo njezin naziv. U naredbi se nikoga ne pita, pa TyCo šalje vrijednost samo na adresu navedenu za nju.",
       "secretOrigin": "Adresa na koju se šalje vrijednost",
       "secretOriginMissing": "Unesite adresu na koju se šalje vrijednost, npr. https://api.example.com.",
       "secretOriginInvalid": "Unesite adresu poput https://api.example.com, bez putanje.",
       "accessAskHint": "Uključeno; svaki zahtjev najprije pita",
-      "accessAllowHint": "Uključeno; zahtjevi idu bez pitanja"
+      "accessAllowHint": "Uključeno; zahtjevi idu bez pitanja",
+      "noticePlainHttpSecret": "Tajne varijable bit će poslane nešifrirano putem HTTP-a."
     }
   },
   "commandRun": {
@@ -1512,7 +1514,7 @@
     "profileMemoryCompactConfirmTitle": "Sažeti memoriju?",
     "profileMemoryCompactConfirm": "Model će prepisati {file} kraće, uklanjajući ponavljanja i zastarjelo. Zahtjev troši tokene. Prije spremanja vidjet ćete promjene i moći ih odbiti.",
     "actionWebhookHeadersInfo": "Vrijednosti mogu sadržavati varijable. Za tokene, npr. Authorization: Bearer …, umetnite tajnu varijablu: njezina vrijednost ostaje u sustavskom privjesku ključeva i šalje se samo webhookovima koji je koriste.",
-    "actionWebhookSecretOverHttp": "Tajne varijable šalju se samo preko HTTPS-a. Koristite adresu https://, inače se webhook neće pokrenuti.",
+    "actionWebhookSecretOverHttp": "Tajne varijable bit će poslane nešifrirano putem HTTP-a. Koristite https:// osim za pouzdanu lokalnu uslugu.",
     "actionWebhookHeaderUseSecretVariable": "Ovo zaglavlje izgleda kao vjerodajnice. Držite vrijednost u tajnoj varijabli da ne ostane u postavkama.",
     "profileMemoryCharacters": "{characters} od {limit} znakova",
     "profileMemoryUpdatedAt": "promijenjeno {time}",

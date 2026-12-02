@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   assumedClassOfHost,
   httpAccessOf,
+  isSecretVariablePicked,
   mergedHttpAccess,
   normalizedOrigin,
   sharedHttpAccess,
@@ -10,7 +11,7 @@ import {
   typedHttpOrigin,
   withCommandSecretVariable,
   withEveryHttpAccess,
-  withSecretVariable,
+  withPickedSecretVariables,
 } from './http-access'
 
 describe('http-access', () => {
@@ -62,10 +63,7 @@ describe('http-access', () => {
       internetHttp: 'off',
     })
     expect(shared).toEqual({ internetHttp: 'off' })
-    expect(device).toEqual({
-      access: { loopback: 'allow' },
-      secretVariableIds: [],
-    })
+    expect(device).toEqual({ access: { loopback: 'allow' } })
     expect(splitHttpAccess({ internetHttps: 'allow' }).device).toBeUndefined()
     expect(mergedHttpAccess(shared, device?.access)).toEqual({
       internetHttp: 'off',
@@ -75,16 +73,16 @@ describe('http-access', () => {
     expect(mergedHttpAccess({ loopback: 'allow' }, undefined)).toEqual({})
   })
 
-  it('gives secret variables out: a profile by id, a command for one origin', () => {
-    const granted = withSecretVariable(
-      withSecretVariable(undefined, 'a', true),
-      'b',
-      true
-    )
-    expect(granted.secretVariableIds).toEqual(['a', 'b'])
-    expect(withSecretVariable(granted, 'a', false).secretVariableIds).toEqual([
-      'b',
-    ])
+  it('filters secret variables for a profile and binds origins for a command', () => {
+    // unset means all secret variables are offered
+    expect(isSecretVariablePicked(undefined, 'a')).toBe(true)
+    const picked = withPickedSecretVariables(undefined, ['a', 'b'])
+    expect(picked.pickedSecretVariableIds).toEqual(['a', 'b'])
+    expect(isSecretVariablePicked(picked, 'a')).toBe(true)
+    expect(isSecretVariablePicked(picked, 'c')).toBe(false)
+    const cleared = withPickedSecretVariables(picked, undefined)
+    expect('pickedSecretVariableIds' in cleared).toBe(false)
+    expect(isSecretVariablePicked(cleared, 'c')).toBe(true)
     const command = withCommandSecretVariable(
       withCommandSecretVariable(undefined, 'a', 'https://a.example'),
       'a',

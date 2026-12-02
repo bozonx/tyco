@@ -171,7 +171,8 @@
     "toolAllowAlwaysDelete": "Zawsze zezwalaj na usuwanie",
     "searchInChat": "Szukaj w czacie",
     "toolAllowSessionHttp": "Zezwól na odczyt {origin} w tym czacie",
-    "toolSecretDestination": "Wartość {variables} zostanie wysłana na {origin}"
+    "toolSecretDestination": "Wartość {variables} zostanie wysłana na {origin}",
+    "toolAllowSessionHttpWrite": "Zezwól na żądania do {origin} w tym czacie"
   },
   "chatTools": {
     "files": {
@@ -262,14 +263,15 @@
       "editVariable": "Edytuj zmienną",
       "unencryptedSecret": "Sekret bez szyfrowania",
       "secretVariableSent": "TyCo wstawia wartość; asystent jej nie widzi",
-      "warnPlainSecret": "{name} jest dla {origin}, nieszyfrowanego HTTP do internetu: nigdy nie jest tam wysyłana.",
-      "secretVariablesProfileHint": "Asystent może wstawić zaznaczoną zmienną do nagłówka żądania jako {example} i widzi tylko jej nazwę. Każde żądanie ze zmienną pyta Cię, pokazuje, dokąd trafi wartość, i jest wysyłane tylko przez HTTPS.",
+      "warnPlainSecret": "{name} jest wysyłana do {origin} przez nieszyfrowane HTTP.",
+      "secretVariablesProfileHint": "Asystent może wstawić dostępną zmienną w nagłówku żądania jako {example} i widzi tylko jej nazwę. Pierwsze żądanie wysyłające zmienną na nowy adres poprosi o zgodę i pokaże cel.",
       "secretVariablesCommandHint": "Asystent może wstawić zaznaczoną zmienną do nagłówka żądania jako {example} i widzi tylko jej nazwę. W poleceniu nikt nie jest pytany, więc TyCo wysyła wartość tylko na podany dla niej adres.",
       "secretOrigin": "Adres, na który wysyłana jest wartość",
       "secretOriginMissing": "Podaj adres, na który wysyłana jest wartość, np. https://api.example.com.",
       "secretOriginInvalid": "Podaj adres w rodzaju https://api.example.com, bez ścieżki.",
       "accessAskHint": "Włączone; każde żądanie najpierw pyta",
-      "accessAllowHint": "Włączone; żądania idą bez pytania"
+      "accessAllowHint": "Włączone; żądania idą bez pytania",
+      "noticePlainHttpSecret": "Tajne zmienne zostaną wysłane bez szyfrowania przez HTTP."
     }
   },
   "commandRun": {
@@ -1512,7 +1514,7 @@
     "profileMemoryCompactConfirmTitle": "Skompaktować pamięć?",
     "profileMemoryCompactConfirm": "Model przepisze {file} krócej, usuwając powtórzenia i nieaktualne wpisy. Zapytanie zużywa tokeny. Przed zapisaniem zobaczysz zmiany i możesz je odrzucić.",
     "actionWebhookHeadersInfo": "Wartości mogą zawierać zmienne. Dla tokenów, np. Authorization: Bearer …, wstaw zmienną tajną: jej wartość zostaje w systemowym pęku kluczy i trafia tylko do webhooków, które jej używają.",
-    "actionWebhookSecretOverHttp": "Zmienne tajne są wysyłane tylko przez HTTPS. Użyj adresu https://, w przeciwnym razie webhook się nie uruchomi.",
+    "actionWebhookSecretOverHttp": "Tajne zmienne zostaną wysłane bez szyfrowania przez HTTP. Użyj https://, chyba że to zaufana usługa lokalna.",
     "actionWebhookHeaderUseSecretVariable": "Ten nagłówek wygląda na dane uwierzytelniające. Trzymaj jego wartość w zmiennej tajnej, aby nie zostawała w ustawieniach.",
     "profileMemoryCharacters": "{characters} z {limit} znaków",
     "profileMemoryUpdatedAt": "zmieniono {time}",

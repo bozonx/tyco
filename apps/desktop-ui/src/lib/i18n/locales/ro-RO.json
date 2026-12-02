@@ -171,7 +171,8 @@
     "toolAllowAlwaysDelete": "Permite mereu ștergerea",
     "searchInChat": "Căutare în chat",
     "toolAllowSessionHttp": "Permite citirea {origin} în această conversație",
-    "toolSecretDestination": "Valoarea {variables} va fi trimisă la {origin}"
+    "toolSecretDestination": "Valoarea {variables} va fi trimisă la {origin}",
+    "toolAllowSessionHttpWrite": "Permite cereri către {origin} în acest chat"
   },
   "chatTools": {
     "files": {
@@ -262,14 +263,15 @@
       "editVariable": "Editează variabila",
       "unencryptedSecret": "Secret necriptat",
       "secretVariableSent": "TyCo pune valoarea; asistentul nu o vede",
-      "warnPlainSecret": "{name} este pentru {origin}, HTTP necriptat spre internet: nu este trimisă niciodată acolo.",
-      "secretVariablesProfileHint": "Asistentul poate pune o variabilă bifată într-un antet al cererii ca {example} și îi vede doar numele. Fiecare cerere cu o variabilă te întreabă, arată unde ajunge valoarea și se trimite doar prin HTTPS.",
+      "warnPlainSecret": "{name} este trimisă către {origin} prin HTTP necriptat.",
+      "secretVariablesProfileHint": "Asistentul poate introduce o variabilă disponibilă într-un antet ca {example} și îi vede doar numele. Prima cerere către o adresă nouă cere confirmare și arată destinația.",
       "secretVariablesCommandHint": "Asistentul poate pune o variabilă bifată într-un antet al cererii ca {example} și îi vede doar numele. Într-o comandă nu este întrebat nimeni, așa că TyCo trimite valoarea doar la adresa indicată pentru ea.",
       "secretOrigin": "Adresa la care se trimite valoarea",
       "secretOriginMissing": "Introdu adresa la care se trimite valoarea, de exemplu https://api.example.com.",
       "secretOriginInvalid": "Introdu o adresă precum https://api.example.com, fără cale.",
       "accessAskHint": "Activat; fiecare cerere întreabă întâi",
-      "accessAllowHint": "Activat; cererile rulează fără întrebări"
+      "accessAllowHint": "Activat; cererile rulează fără întrebări",
+      "noticePlainHttpSecret": "Variabilele secrete vor fi trimise necriptat prin HTTP."
     }
   },
   "commandRun": {
@@ -1512,7 +1514,7 @@
     "profileMemoryCompactConfirmTitle": "Compactezi memoria?",
     "profileMemoryCompactConfirm": "Modelul rescrie {file} mai scurt, eliminând repetările și ce e depășit. Cererea consumă tokeni. Vei vedea modificările înainte de salvare și le poți respinge.",
     "actionWebhookHeadersInfo": "Valorile pot conține variabile. Pentru tokenuri, de ex. Authorization: Bearer …, inserați o variabilă secretă: valoarea ei rămâne în portcheiul sistemului și merge doar la webhook-urile care o folosesc.",
-    "actionWebhookSecretOverHttp": "Variabilele secrete sunt trimise doar prin HTTPS. Folosiți o adresă https://, altfel webhookul nu va rula.",
+    "actionWebhookSecretOverHttp": "Variabilele secrete vor fi trimise necriptat prin HTTP. Folosește https:// dacă nu este un serviciu local de încredere.",
     "actionWebhookHeaderUseSecretVariable": "Acest antet pare să conțină date de autentificare. Păstrați valoarea într-o variabilă secretă ca să nu rămână în setări.",
     "profileMemoryCharacters": "{characters} din {limit} caractere",
     "profileMemoryUpdatedAt": "modificat {time}",

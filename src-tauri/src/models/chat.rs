@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+use crate::services::ai_workspace::HttpOriginApproval;
+
 /// What the main window opens its chat with.
 #[derive(Debug, Clone, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -165,6 +167,10 @@ pub struct ChatToolPermissions {
     /// The targets allowed to receive data once the chat held personal data.
     #[serde(default)]
     pub leak_allowed: Vec<String>,
+    /// HTTP origins (and secret bindings) allowed for the chat.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub http_approvals: Option<Vec<HttpOriginApproval>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ts_rs::TS)]

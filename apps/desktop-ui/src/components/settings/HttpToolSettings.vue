@@ -39,51 +39,86 @@
       <p v-if="!secretVariables.length" class="http-settings-empty">
         {{ t('chatTools.http.noSecretVariables') }}
       </p>
-      <ul v-else class="http-settings-list">
-        <li v-for="variable in secretVariables" :key="variable.id">
-          <div class="http-settings-variable">
-            <FieldCheckbox
-              :model-value="isChecked(variable.id)"
-              :label="variable.name"
-              @update:model-value="setChecked(variable.id, $event)"
-            />
-            <span class="http-settings-grow" />
-            <Badge v-if="!hasValue(variable.id)" tone="warning">
-              {{ t('chatTools.http.noValueHere') }}
-            </Badge>
-            <IconButton
-              v-if="settingsContext"
+      <template v-else>
+        <div v-if="kind === 'profile'" class="http-settings-pick-actions">
+          <SegmentedControl
+            size="sm"
+            :label="t('chatTools.http.secretVariables')"
+            :model-value="isPicking ? 'some' : 'all'"
+            :options="pickModeOptions"
+            @update:model-value="setPicking($event === 'some')"
+          />
+          <template v-if="isPicking && secretVariables.length > 1">
+            <Button
               size="xs"
               variant="ghost"
-              icon="mdi:pencil-outline"
               type="button"
-              :label="t('chatTools.http.editVariable')"
-              :title="t('chatTools.http.editVariable')"
-              @click="settingsContext.editVariable(variable.id)"
-            />
-          </div>
-          <div
-            v-if="kind === 'aiCommand' && isChecked(variable.id)"
-            class="http-settings-origin"
-          >
-            <FieldInput
-              :model-value="originDraftOf(variable.id)"
-              size="sm"
-              :aria-label="t('chatTools.http.secretOrigin')"
-              :aria-invalid="Boolean(originIssueOf(variable.id))"
-              placeholder="https://api.example.com"
-              @update:model-value="setOrigin(variable.id, String($event))"
-            />
-            <span
-              v-if="originIssueOf(variable.id)"
-              class="http-settings-issue"
-              role="alert"
+              :disabled="allSelected"
+              @click="selectAll"
             >
-              {{ originIssueOf(variable.id) }}
-            </span>
-          </div>
-        </li>
-      </ul>
+              {{ t('chatTools.commands.selectAll') }}
+            </Button>
+            <Button
+              size="xs"
+              variant="ghost"
+              type="button"
+              :disabled="noneSelected"
+              @click="deselectAll"
+            >
+              {{ t('chatTools.commands.deselectAll') }}
+            </Button>
+          </template>
+        </div>
+        <ul class="http-settings-list">
+          <li v-for="variable in secretVariables" :key="variable.id">
+            <div class="http-settings-variable">
+              <FieldCheckbox
+                v-if="kind === 'aiCommand' || isPicking"
+                :model-value="isChecked(variable.id)"
+                :label="variable.name"
+                @update:model-value="setChecked(variable.id, $event)"
+              />
+              <span v-else class="http-settings-variable-name">
+                {{ variable.name }}
+              </span>
+              <span class="http-settings-grow" />
+              <Badge v-if="!hasValue(variable.id)" tone="warning">
+                {{ t('chatTools.http.noValueHere') }}
+              </Badge>
+              <IconButton
+                v-if="settingsContext"
+                size="xs"
+                variant="ghost"
+                icon="mdi:pencil-outline"
+                type="button"
+                :label="t('chatTools.http.editVariable')"
+                :title="t('chatTools.http.editVariable')"
+                @click="settingsContext.editVariable(variable.id)"
+              />
+            </div>
+            <div
+              v-if="kind === 'aiCommand' && isChecked(variable.id)"
+              class="http-settings-origin"
+            >
+              <FieldInput
+                :model-value="originDraftOf(variable.id)"
+                size="sm"
+                :aria-label="t('chatTools.http.secretOrigin')"
+                :aria-invalid="Boolean(originIssueOf(variable.id))"
+                placeholder="https://api.example.com"
+                @update:model-value="setOrigin(variable.id, String($event))"
+              />
+              <span
+                v-if="originIssueOf(variable.id)"
+                class="http-settings-issue"
+                role="alert"
+              >
+                {{ originIssueOf(variable.id) }}
+              </span>
+            </div>
+          </li>
+        </ul>
+      </template>
       <ul v-if="missingVariableIds.length" class="http-settings-list">
         <li v-for="variableId in missingVariableIds" :key="variableId">
           <div class="http-settings-variable">
@@ -122,11 +157,12 @@ import {
   httpAccessSetting,
   isEmptyHttpCommandSettings,
   isEmptyHttpSettings,
+  isSecretVariablePicked,
   mergedHttpAccess,
   splitHttpAccess,
   typedHttpOrigin,
   withCommandSecretVariable,
-  withSecretVariable,
+  withPickedSecretVariables,
 } from '../../lib/chat-tools/http-access'
 import { SETTINGS_CONTEXT_KEY } from '../../lib/settings/settings-context'
 import Badge from '../common/Badge.vue'
@@ -225,6 +261,56 @@ const accessOptions = computed(() => [
   { id: 'allow', name: t('settings.accessAllow') },
 ])
 
+const pickModeOptions = computed(() => [
+  { id: 'all', name: t('chatTools.commands.pickAll') },
+  { id: 'some', name: t('chatTools.commands.pickSome') },
+])
+
+const isPicking = computed(
+  () =>
+    props.kind === 'profile' &&
+    profileShared.value?.pickedSecretVariableIds !== undefined
+)
+
+const existingPickedIds = () => {
+  const ids = new Set(props.secretVariables.map((variable) => variable.id))
+  return (profileShared.value?.pickedSecretVariableIds ?? []).filter((id) =>
+    ids.has(id)
+  )
+}
+
+const pickSecrets = (variableIds: readonly string[] | undefined) =>
+  saveShared(withPickedSecretVariables(profileShared.value, variableIds))
+
+function setPicking(isOn: boolean) {
+  if (isOn === isPicking.value) return
+  pickSecrets(
+    isOn ? props.secretVariables.map((variable) => variable.id) : undefined
+  )
+}
+
+const allSelected = computed(() =>
+  props.secretVariables.every((variable) =>
+    isSecretVariablePicked(profileShared.value, variable.id)
+  )
+)
+const noneSelected = computed(
+  () =>
+    !props.secretVariables.some((variable) =>
+      isSecretVariablePicked(profileShared.value, variable.id)
+    )
+)
+
+const selectAll = () =>
+  pickSecrets([
+    ...new Set([
+      ...existingPickedIds(),
+      ...props.secretVariables.map((variable) => variable.id),
+    ]),
+  ])
+
+const deselectAll = () => pickSecrets([])
+
 /** The origins typed for the variables of a command, kept while invalid */
 const originDrafts = ref<Record<string, string>>({})
 /** The variables of a command checked before their origin is valid */
@@ -237,7 +323,7 @@ const grantOf = (variableId: string) =>
 
 const isChecked = (variableId: string) =>
   props.kind === 'profile'
-    ? profileShared.value!.secretVariableIds.includes(variableId)
+    ? isSecretVariablePicked(profileShared.value, variableId)
     : Boolean(grantOf(variableId)) || pendingIds.value.has(variableId)
 
 const originDraftOf = (variableId: string) =>
@@ -260,7 +346,9 @@ const withPending = (variableId: string, isPending: boolean) => {
 
 function setChecked(variableId: string, isOn: boolean) {
   if (props.kind === 'profile') {
-    saveShared(withSecretVariable(profileShared.value, variableId, isOn))
+    const current = profileShared.value?.pickedSecretVariableIds ?? []
+    const others = current.filter((id) => id !== variableId)
+    pickSecrets(isOn ? [...others, variableId] : others)
     return
   }
   if (isOn) {
@@ -289,10 +377,10 @@ function setOrigin(variableId: string, value: string) {
   saveShared(withCommandSecretVariable(commandShared.value, variableId, origin))
 }
 
-/** The ids given out: by the profile, or by the command with their origins */
+/** The ids explicitly listed: picked by the profile, or granted by the command */
 const grantedIds = computed(() =>
   props.kind === 'profile'
-    ? profileShared.value!.secretVariableIds
+    ? (profileShared.value?.pickedSecretVariableIds ?? [])
     : commandShared.value!.secretVariables.map((grant) => grant.variableId)
 )
 
@@ -304,8 +392,8 @@ const missingVariableIds = computed(() =>
 )
 
 /**
- * What is set up but cannot work, shown before anything runs: a variable of a
- * command whose site is unencrypted on the internet or whose access is off
+ * Warnings for a command's secret variable origins: plain HTTP sends the secret
+ * unencrypted, and an off network row blocks the request
  */
 const warnings = computed(() => {
   const found: string[] = []
@@ -315,15 +403,13 @@ const warnings = computed(() => {
     )?.name
     if (!name) continue
     const url = new URL(grant.origin)
-    const key = accessKeyOf(
-      url.protocol === 'https:',
-      assumedClassOfHost(url.hostname)
-    )
-    if (key === 'internetHttp')
+    const isHttps = url.protocol === 'https:'
+    const key = accessKeyOf(isHttps, assumedClassOfHost(url.hostname))
+    if (!isHttps)
       found.push(
         t('chatTools.http.warnPlainSecret', { name, origin: grant.origin })
       )
-    else if (!key || httpAccessSetting(props.kind, access.value, key) === 'off')
+    if (!key || httpAccessSetting(props.kind, access.value, key) === 'off')
       found.push(t('chatTools.http.warnAccessOff', { origin: grant.origin }))
   }
   return [...new Set(found)]
@@ -340,6 +426,16 @@ const warnings = computed(() => {
   padding-left: var(--space-lg);
   font-size: var(--text-caption);
   color: var(--color-warning, var(--app-text-muted));
+}
+.http-settings-pick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  margin-bottom: var(--space-xs);
+}
+.http-settings-variable-name {
+  font-size: var(--text-body);
 }
 .http-settings-list {
   display: flex;

@@ -236,15 +236,19 @@ export function createDesktopHttpToolProvider(
       }
       if (scope.kind === 'profile' || scope.kind === 'profileCommand') {
         const shared = deps.getProfileHttp?.(scope.profileId)
+        const allSecrets = (config?.variables ?? []).filter(
+          (item) => item.isSecret
+        )
+        const picked = shared?.pickedSecretVariableIds
+        const granted = picked
+          ? allSecrets.filter((item) => picked.includes(item.id))
+          : allSecrets
         return {
           access: mergedHttpAccess(
             shared?.access,
             deviceHttpAccess(config?.tools, 'profiles', scope.profileId)
           ),
-          variables: (shared?.secretVariableIds ?? []).flatMap((id) => {
-            const name = secretName(id)
-            return name ? [{ name }] : []
-          }),
+          variables: granted.map((item) => ({ id: item.id, name: item.name })),
         }
       }
       if (scope.kind === 'aiCommand') {
@@ -262,7 +266,9 @@ export function createDesktopHttpToolProvider(
           ),
           variables: (shared?.secretVariables ?? []).flatMap((grant) => {
             const name = secretName(grant.variableId)
-            return name ? [{ name, origin: grant.origin }] : []
+            return name
+              ? [{ id: grant.variableId, name, origin: grant.origin }]
+              : []
           }),
         }
       }

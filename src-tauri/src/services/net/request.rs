@@ -140,15 +140,8 @@ fn prepare_with(
     Ok(PreparedRequest { url, headers })
 }
 
-/// The value of the secret `id`, when it may go to `origin`. The value of a
-/// secret variable goes over HTTPS only: the user chose where it goes, and
-/// plain HTTP would show it to anyone on the way.
+/// The value of the secret `id`, when it may go to `origin`.
 fn resolve_secret<'a>(secrets: &'a Secrets, id: &str, origin: &str) -> Result<&'a str, AppError> {
-    if id.starts_with(VARIABLE_SECRET_PREFIX) && !origin.starts_with("https://") {
-        return Err(AppError::invalid_input(
-            "A secret variable is sent over HTTPS only",
-        ));
-    }
     let entry = secrets.get(id).ok_or_else(|| {
         AppError::InvalidInput(if id.starts_with(VARIABLE_SECRET_PREFIX) {
             String::from("A secret variable of the webhook has no value on this device")
@@ -412,18 +405,19 @@ mod tests {
     }
 
     #[test]
-    fn a_secret_variable_goes_over_https_only() {
+    fn a_secret_variable_may_go_over_plain_http_only_to_its_bound_origin() {
         let mut secrets = variable_secrets();
         secrets.get_mut("var.token").unwrap().origins = vec!["http://hooks.example".into()];
-        let error = fill_url_secrets(
+        let filled = fill_url_secrets(
             &format!("http://hooks.example/{MARKER}"),
             &[body_secret(MARKER, "var.token", false)],
             &secrets,
         )
-        .unwrap_err();
-        assert!(error.to_string().contains("HTTPS"), "{error}");
+        .unwrap();
+        assert!(filled.starts_with("http://hooks.example/"));
         let header = [("authorization".into(), "tyco-secret:var.token".into())];
-        assert!(prepare_webhook("http://hooks.example/", &header, &secrets).is_err());
+        assert!(prepare_webhook("http://hooks.example/", &header, &secrets).is_ok());
+        assert!(prepare_webhook("https://hooks.example/", &header, &secrets).is_err());
     }
 
     #[test]

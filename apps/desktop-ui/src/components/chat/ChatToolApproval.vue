@@ -19,7 +19,11 @@
       <span v-if="secretDestination" class="tool-approval-secret" role="note">
         {{ secretDestination }}
       </span>
-      <span v-if="request?.noticeKey" class="tool-approval-hint">
+      <span
+        v-if="request?.noticeKey"
+        :class="isWarningNotice ? 'tool-approval-secret' : 'tool-approval-hint'"
+        :role="isWarningNotice ? 'alert' : undefined"
+      >
         {{ t(request.noticeKey) }}
       </span>
       <span
@@ -97,6 +101,8 @@ import { computed } from 'vue'
 import { useI18n } from '../../composables/use-i18n'
 import type { ChatToolApprovalRequest } from '../../lib/chat-tools/chat-tool-loop'
 import type { ChatToolAnswer } from '../../lib/chat-tools/chat-tool-policy'
+import { isReadMethod } from '../../lib/chat-tools/http-access'
+import { HTTP_TOOL_NAME, httpCallOf } from '../../lib/chat-tools/http-tools'
 import Badge from '../common/Badge.vue'
 import Button from '../common/Button.vue'
 import ToolHintBadges from '../common/ToolHintBadges.vue'
@@ -141,18 +147,43 @@ const canAnswerBatch = computed(
   () => props.batchCount > 1 && props.request?.canAllowBatch !== false
 )
 
+const isWarningNotice = computed(
+  () => props.request?.noticeKey === 'chatTools.http.noticePlainHttpSecret'
+)
+
+/**
+ * Parsed HTTP call as fallback when `prepare_ai_http_request` produced no
+ * preview
+ */
+const fallbackHttpCall = computed(() =>
+  props.request?.toolName === HTTP_TOOL_NAME
+    ? httpCallOf(props.request.input)
+    : undefined
+)
+
+const httpPreview = computed(() =>
+  props.request?.preview?.kind === 'http-request'
+    ? props.request.preview.request
+    : undefined
+)
+
 /** The HTTP origin a remembered decision covers, said on its action */
-const httpOrigin = computed(() => {
-  const preview = props.request?.preview
-  return preview?.kind === 'http-request' ? preview.request.origin : undefined
-})
+const httpOrigin = computed(
+  () => httpPreview.value?.origin ?? fallbackHttpCall.value?.origin
+)
+
+const httpMethod = computed(
+  () => httpPreview.value?.method ?? fallbackHttpCall.value?.method
+)
 
 /** Where the values of the secret variables of a request go, said plainly */
 const secretDestination = computed(() => {
-  const preview = props.request?.preview
-  if (preview?.kind !== 'http-request') return undefined
-  const { secretVariables, origin } = preview.request
-  return secretVariables.length
+  const origin = httpOrigin.value
+  const secretVariables =
+    httpPreview.value?.secretVariables ??
+    fallbackHttpCall.value?.secretVariables ??
+    []
+  return origin && secretVariables.length
     ? t('chat.toolSecretDestination', {
         variables: secretVariables.join(', '),
         origin,
@@ -160,11 +191,14 @@ const secretDestination = computed(() => {
     : undefined
 })
 
-const sessionText = computed(() =>
-  httpOrigin.value
-    ? t('chat.toolAllowSessionHttp', { origin: httpOrigin.value })
-    : t('chat.toolAllowSession')
-)
+const sessionText = computed(() => {
+  if (!httpOrigin.value) return t('chat.toolAllowSession')
+  const isRead = httpMethod.value ? isReadMethod(httpMethod.value) : true
+  return t(
+    isRead ? 'chat.toolAllowSessionHttp' : 'chat.toolAllowSessionHttpWrite',
+    { origin: httpOrigin.value }
+  )
+})
 
 /** Raising deleting in a project, with writing where it asks, is said so */
 const alwaysText = computed(() => {

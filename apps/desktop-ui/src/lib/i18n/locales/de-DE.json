@@ -171,7 +171,8 @@
     "toolAllowAlwaysDelete": "Löschen immer erlauben",
     "searchInChat": "Im Chat suchen",
     "toolAllowSessionHttp": "Lesen von {origin} in diesem Chat erlauben",
-    "toolSecretDestination": "Der Wert von {variables} wird an {origin} gesendet"
+    "toolSecretDestination": "Der Wert von {variables} wird an {origin} gesendet",
+    "toolAllowSessionHttpWrite": "Anfragen an {origin} in diesem Chat erlauben"
   },
   "chatTools": {
     "files": {
@@ -262,14 +263,15 @@
       "editVariable": "Variable bearbeiten",
       "unencryptedSecret": "Geheimnis unverschlüsselt",
       "secretVariableSent": "TyCo setzt den Wert ein; der Assistent sieht ihn nicht",
-      "warnPlainSecret": "{name} gilt für {origin}, unverschlüsseltes HTTP ins Internet: Sie wird dorthin nie gesendet.",
-      "secretVariablesProfileHint": "Der Assistent darf eine angehakte Variable als {example} in einen Anfrage-Header setzen und sieht nur ihren Namen. Jede Anfrage mit einer Variablen fragt Sie, zeigt, wohin der Wert geht, und wird nur über HTTPS gesendet.",
+      "warnPlainSecret": "{name} wird unverschlüsselt über HTTP an {origin} gesendet.",
+      "secretVariablesProfileHint": "Der Assistent kann eine verfügbare Variable als {example} in einen Anfrage-Header einfügen und sieht nur ihren Namen. Die erste Anfrage an eine neue Adresse fragt nach und zeigt, wohin der Wert gesendet wird.",
       "secretVariablesCommandHint": "Der Assistent darf eine angehakte Variable als {example} in einen Anfrage-Header setzen und sieht nur ihren Namen. In einem Befehl wird niemand gefragt, daher sendet TyCo den Wert nur an die dafür angegebene Adresse.",
       "secretOrigin": "Adresse, an die der Wert gesendet wird",
       "secretOriginMissing": "Geben Sie die Adresse ein, an die der Wert gesendet wird, z. B. https://api.example.com.",
       "secretOriginInvalid": "Geben Sie eine Adresse wie https://api.example.com ohne Pfad ein.",
       "accessAskHint": "Ein; jede Anfrage fragt zuerst",
-      "accessAllowHint": "Ein; Anfragen laufen ohne Rückfrage"
+      "accessAllowHint": "Ein; Anfragen laufen ohne Rückfrage",
+      "noticePlainHttpSecret": "Geheime Variablen werden unverschlüsselt über HTTP gesendet."
     }
   },
   "commandRun": {
@@ -1512,7 +1514,7 @@
     "profileMemoryCompactConfirmTitle": "Gedächtnis verdichten?",
     "profileMemoryCompactConfirm": "Das Modell schreibt {file} kürzer neu und entfernt Wiederholungen und Veraltetes. Die Anfrage verbraucht Tokens. Vor dem Speichern sehen Sie die Änderungen und können sie verwerfen.",
     "actionWebhookHeadersInfo": "Werte können Variablen enthalten. Für Tokens, z. B. Authorization: Bearer …, fügen Sie eine geheime Variable ein: Ihr Wert bleibt im Schlüsselbund des Systems und geht nur an die Webhooks, die sie verwenden.",
-    "actionWebhookSecretOverHttp": "Geheime Variablen werden nur über HTTPS gesendet. Verwenden Sie eine https://-Adresse, sonst wird der Webhook nicht ausgeführt.",
+    "actionWebhookSecretOverHttp": "Geheime Variablen werden unverschlüsselt über HTTP gesendet. Verwenden Sie https://, sofern es sich nicht um einen vertrauenswürdigen lokalen Dienst handelt.",
     "actionWebhookHeaderUseSecretVariable": "Dieser Header sieht nach Zugangsdaten aus. Legen Sie den Wert in einer geheimen Variable ab, damit er nicht in den Einstellungen bleibt.",
     "profileMemoryCharacters": "{characters} von {limit} Zeichen",
     "profileMemoryUpdatedAt": "geändert {time}",

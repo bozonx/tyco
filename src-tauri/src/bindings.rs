@@ -106,6 +106,8 @@ fn visit_command_types(visitor: &mut impl TypeVisitor) {
     visitor.visit::<services::net::address::AddressClass>();
     visitor.visit::<services::ai_workspace::HttpAccess>();
     visitor.visit::<services::ai_workspace::HttpAccessSettings>();
+    visitor.visit::<services::ai_workspace::HttpOriginAccess>();
+    visitor.visit::<services::ai_workspace::HttpOriginApproval>();
     visitor.visit::<services::ai_workspace::HttpSecretGrant>();
     visitor.visit::<services::ai_workspace::HttpCommandSettings>();
     visitor.visit::<services::ai_workspace::HttpSettings>();

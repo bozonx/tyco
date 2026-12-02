@@ -6,6 +6,7 @@ import {
 } from '@bozonx/ai-kit'
 import type {
   AiAttachedFile,
+  HttpOriginApproval,
   HttpPreparedInfo,
   ProfileMemoryMode,
   ProjectAccessMode,
@@ -166,13 +167,29 @@ export interface ChatToolDefinition {
    * response: a call to that very source does not ask for its content alone
    */
   untrustedSource?(input: unknown): string | undefined
+  /** Custom session approval check (e.g. structured HTTP origin rules) */
+  isAllowedForSession?(input: unknown, policy: ChatToolPolicy): boolean
   /**
-   * The call asks every time, whatever was allowed: only "allow once" is
-   * offered, e.g. a request to the local network
+   * Whether the user explicitly approved this call/origin in the session (used
+   * to skip `asksAfterUntrustedContent` when an origin was explicitly
+   * approved)
    */
-  asksEveryCall?(input: unknown): boolean
+  isExplicitlyApprovedForSession?(
+    input: unknown,
+    policy: ChatToolPolicy
+  ): boolean
+  /** Structured HTTP origin approval to save on "allow in this chat" */
+  sessionHttpApproval?(
+    input: unknown,
+    isAfterUntrustedContent: boolean
+  ): HttpOriginApproval | undefined
+  /** Drops a custom session approval (e.g. on HTTP addressClassChanged) */
+  forgetSessionApproval?(input: unknown, policy: ChatToolPolicy): void
   /** How a call that asks may be answered; all of it when absent */
-  approvalChoices?(input: unknown): ChatToolApprovalChoices
+  approvalChoices?(
+    input: unknown,
+    policy: ChatToolPolicy
+  ): ChatToolApprovalChoices
   /**
    * Whether a stored result brings personal data into the conversation, read
    * when a chat is reopened; `readsPersonalData` when absent
@@ -271,6 +288,8 @@ export interface ChatToolSet {
   truncatedCallIds: ReadonlySet<string>
   /** What "allow in this session" of a call is remembered by */
   approvalKey(toolName: string, input: unknown): string
+  /** Whether a call is already covered by session permissions */
+  isApprovedForSession?(toolName: string, input: unknown): boolean
   /** What the user is told of a call that asks, and may answer it with */
   approvalInfo(toolName: string, input: unknown): ChatToolApprovalInfo
   /** Added to the system instructions; absent when no provider has any */
@@ -307,6 +326,8 @@ export interface ChatToolApprovalInfo {
   alwaysAllow?: readonly ChatToolAlwaysAllowTarget[]
   /** An i18n key of what the user should know about the call */
   noticeKey?: string
+  /** Structured HTTP origin approval to save on "allow in this chat" */
+  httpApproval?: HttpOriginApproval
   /** False when "allow in this chat" is not offered */
   canAllowSession?: false
   /** False when the call is not answered with the rest of its step */
@@ -415,7 +436,11 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
                 noteKnownUrl: deps.policy.noteKnownUrl,
                 notePersonalData: deps.policy.notePersonalData,
                 noteUntrustedContent: () => deps.policy.noteUntrustedContent(),
-                forgetApproval: () => deps.policy.forgetApproval(approvedKey),
+                forgetApproval: () => {
+                  if (tool.forgetSessionApproval)
+                    tool.forgetSessionApproval(input, deps.policy)
+                  else deps.policy.forgetApproval(approvedKey)
+                },
               }),
               limitCharacters
             )
@@ -485,6 +510,19 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
         ? tool.asksAfterUntrustedContent(input)
         : Boolean(tool.asksAfterUntrustedContent)
 
+    const isAllowedForSessionOf = (tool: ChatToolDefinition, input: unknown) =>
+      tool.isAllowedForSession
+        ? tool.isAllowedForSession(input, deps.policy)
+        : deps.policy.isAllowedForSession(approvalKey(tool.name, input))
+
+    const isExplicitlyApprovedOf = (
+      tool: ChatToolDefinition,
+      input: unknown
+    ) =>
+      tool.isExplicitlyApprovedForSession
+        ? tool.isExplicitlyApprovedForSession(input, deps.policy)
+        : deps.policy.isAllowedForSession(approvalKey(tool.name, input))
+
     const asksForUntrustedContent = (
       tool: ChatToolDefinition,
       input: unknown
@@ -492,11 +530,7 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
       context.scope.kind === 'profile' &&
       asksAfterUntrustedContentOf(tool, input) &&
       deps.policy.hasUntrustedContent(tool.untrustedSource?.(input)) &&
-      !deps.policy.isAllowedForSession(approvalKey(tool.name, input))
-
-    /** Whether the call asks every time; only where somebody can answer */
-    const asksEveryCallOf = (tool: ChatToolDefinition, input: unknown) =>
-      context.scope.kind === 'profile' && Boolean(tool.asksEveryCall?.(input))
+      !isExplicitlyApprovedOf(tool, input)
 
     const toolApproval: ToolApproval = ({ toolCall }) => {
       const tool = definitions.get(toolCall.toolName)
@@ -504,14 +538,13 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
       const input = toolCall.input
       const decision = deps.policy.decide(
         approvalKey(tool.name, input),
-        accessOf(tool, input)
+        accessOf(tool, input),
+        isAllowedForSessionOf(tool, input)
       )
       automaticCalls.delete(toolCall.toolCallId)
       if (decision === 'denied') return decision
       if (tool.givesUntrustedContent)
         deps.policy.noteUntrustedContent(tool.untrustedSource?.(input))
-      if (decision === 'approved' && asksEveryCallOf(tool, input))
-        return 'user-approval'
       if (decision === 'approved' && leakTargetOf(tool, input))
         return canAskIn(context.scope)
           ? 'user-approval'
@@ -564,22 +597,22 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
           source: { kind: 'core', id: '' },
           annotations: {},
         }
-      const asksEveryCall = asksEveryCallOf(tool, input)
       const isAllowed =
-        !asksEveryCall &&
-        deps.policy.decide(key, accessOf(tool, input)) === 'approved'
-      const choices = asksEveryCall
-        ? {
-            canAllowSession: false,
-            canAllowBatch: false,
-            canAllowAlways: false,
-          }
-        : tool.approvalChoices?.(input)
+        deps.policy.decide(
+          key,
+          accessOf(tool, input),
+          isAllowedForSessionOf(tool, input)
+        ) === 'approved'
+      const choices = tool.approvalChoices?.(input, deps.policy)
       const target = leakTargetOf(tool, input)
       const leakTarget = isAllowed ? target : undefined
       const coveredLeakTarget = isAllowed ? undefined : target
       const isAfterUntrustedContent =
         isAllowed && !leakTarget && asksForUntrustedContent(tool, input)
+      const httpApproval = tool.sessionHttpApproval?.(
+        input,
+        isAfterUntrustedContent
+      )
       // "always allow" is a profile's, and pointless for a call already allowed
       const alwaysAllow =
         context.scope.kind === 'profile' &&
@@ -598,6 +631,7 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
         ...(coveredLeakTarget ? { coveredLeakTarget } : {}),
         ...(isAfterUntrustedContent ? { isAfterUntrustedContent } : {}),
         ...(alwaysAllow ? { alwaysAllow } : {}),
+        ...(httpApproval ? { httpApproval } : {}),
         ...(noticeKey ? { noticeKey } : {}),
         ...(choices?.canAllowSession === false
           ? { canAllowSession: false as const }
@@ -608,12 +642,19 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
       }
     }
 
+    const isApprovedForSession = (toolName: string, input: unknown) => {
+      const tool = definitions.get(toolName)
+      if (!tool) return deps.policy.isAllowedForSession(toolName)
+      return isAllowedForSessionOf(tool, input)
+    }
+
     return {
       tools,
       toolApproval,
       definitions,
       truncatedCallIds,
       approvalKey,
+      isApprovedForSession,
       approvalInfo,
       ...(instructions.length
         ? { instructions: instructions.join('\n\n') }

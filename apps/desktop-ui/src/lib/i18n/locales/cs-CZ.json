@@ -171,7 +171,8 @@
     "toolAllowAlwaysDelete": "Vždy povolit mazání",
     "searchInChat": "Hledat v chatu",
     "toolAllowSessionHttp": "Povolit čtení {origin} v tomto chatu",
-    "toolSecretDestination": "Hodnota {variables} bude odeslána na {origin}"
+    "toolSecretDestination": "Hodnota {variables} bude odeslána na {origin}",
+    "toolAllowSessionHttpWrite": "Povolit požadavky na {origin} v tomto chatu"
   },
   "chatTools": {
     "files": {
@@ -262,14 +263,15 @@
       "editVariable": "Upravit proměnnou",
       "unencryptedSecret": "Tajemství bez šifrování",
       "secretVariableSent": "Hodnotu vloží TyCo; asistent ji nevidí",
-      "warnPlainSecret": "{name} je pro {origin}, nešifrované HTTP do internetu: tam se nikdy neodešle.",
-      "secretVariablesProfileHint": "Asistent může vložit zaškrtnutou proměnnou do hlavičky požadavku jako {example} a vidí jen její název. Každý požadavek s proměnnou se vás zeptá, ukáže, kam hodnota půjde, a odešle se jen přes HTTPS.",
+      "warnPlainSecret": "{name} se odesílá na {origin} přes nešifrované HTTP.",
+      "secretVariablesProfileHint": "Asistent může vložit dostupnou proměnnou do hlavičky požadavku jako {example} a vidí pouze její název. První požadavek posílající proměnnou na danou adresu si vyžádá potvrzení a ukáže cíl.",
       "secretVariablesCommandHint": "Asistent může vložit zaškrtnutou proměnnou do hlavičky požadavku jako {example} a vidí jen její název. V příkazu se nikdo neptá, proto TyCo odešle hodnotu jen na adresu pro ni zadanou.",
       "secretOrigin": "Adresa, kam se hodnota odesílá",
       "secretOriginMissing": "Zadejte adresu, kam se hodnota odesílá, např. https://api.example.com.",
       "secretOriginInvalid": "Zadejte adresu jako https://api.example.com, bez cesty.",
       "accessAskHint": "Zapnuto; každý požadavek se nejdřív zeptá",
-      "accessAllowHint": "Zapnuto; požadavky běží bez dotazů"
+      "accessAllowHint": "Zapnuto; požadavky běží bez dotazů",
+      "noticePlainHttpSecret": "Tajné proměnné budou odeslány nešifrovaně přes HTTP."
     }
   },
   "commandRun": {
@@ -1512,7 +1514,7 @@
     "profileMemoryCompactConfirmTitle": "Zhustit paměť?",
     "profileMemoryCompactConfirm": "Model přepíše {file} kratší: odstraní opakování a zastaralé položky. Požadavek spotřebuje tokeny. Před uložením uvidíte změny a můžete je odmítnout.",
     "actionWebhookHeadersInfo": "Hodnoty mohou obsahovat proměnné. Pro tokeny, např. Authorization: Bearer …, vložte tajnou proměnnou: její hodnota zůstává v systémové klíčence a odesílá se jen webhookům, které ji používají.",
-    "actionWebhookSecretOverHttp": "Tajné proměnné se posílají jen přes HTTPS. Použijte adresu https://, jinak se webhook nespustí.",
+    "actionWebhookSecretOverHttp": "Tajné proměnné budou odeslány nešifrovaně přes HTTP. Použijte https://, pokud se nejedná o důvěryhodnou místní službu.",
     "actionWebhookHeaderUseSecretVariable": "Tato hlavička vypadá jako přihlašovací údaje. Uložte hodnotu do tajné proměnné, aby nezůstala v nastavení.",
     "profileMemoryCharacters": "{characters} z {limit} znaků",
     "profileMemoryUpdatedAt": "změněno {time}",

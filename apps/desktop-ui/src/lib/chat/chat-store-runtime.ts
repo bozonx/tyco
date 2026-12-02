@@ -712,7 +712,8 @@ export function createChatStoreRuntime(deps: ChatStoreRuntimeDependencies) {
       const permissions = model.currentChatParams.value.toolPermissions
       return (
         (permissions?.allowed.length ?? 0) +
-        (permissions?.leakAllowed.length ?? 0)
+        (permissions?.leakAllowed.length ?? 0) +
+        (permissions?.httpApprovals?.length ?? 0)
       )
     }),
     async revokeChatToolPermissions() {

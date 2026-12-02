@@ -63,10 +63,7 @@ const DEFAULTS: Record<HttpContextKind, Record<HttpAccessKey, HttpAccess>> = {
   },
 }
 
-export const emptyHttpSettings = (): HttpSettings => ({
-  access: {},
-  secretVariableIds: [],
-})
+export const emptyHttpSettings = (): HttpSettings => ({ access: {} })
 
 export const emptyHttpCommandSettings = (): HttpCommandSettings => ({
   access: {},
@@ -291,9 +288,7 @@ export function splitHttpAccess(access: HttpAccessSettings): {
   }
   return {
     shared,
-    device: Object.keys(device).length
-      ? { access: device, secretVariableIds: [] }
-      : undefined,
+    device: Object.keys(device).length ? { access: device } : undefined,
   }
 }
 
@@ -301,7 +296,7 @@ export function splitHttpAccess(access: HttpAccessSettings): {
 export const isEmptyHttpSettings = (settings: HttpSettings | undefined) =>
   !settings ||
   (Object.keys(settings.access).length === 0 &&
-    settings.secretVariableIds.length === 0)
+    settings.pickedSecretVariableIds === undefined)
 
 /** Whether command settings hold nothing but the defaults */
 export const isEmptyHttpCommandSettings = (
@@ -311,18 +306,28 @@ export const isEmptyHttpCommandSettings = (
   (Object.keys(settings.access).length === 0 &&
     settings.secretVariables.length === 0)
 
-/** The profile settings with the secret variable `variableId` given out or not */
-export function withSecretVariable(
+/**
+ * Whether `variableId` is available in the profile's HTTP settings: all secret
+ * variables are available when `pickedSecretVariableIds` is unset
+ */
+export const isSecretVariablePicked = (
   settings: HttpSettings | undefined,
-  variableId: string,
-  isGranted: boolean
+  variableId: string
+) => settings?.pickedSecretVariableIds?.includes(variableId) ?? true
+
+/**
+ * The profile HTTP settings with a picked subset of secret variables, or
+ * `undefined` to offer every secret variable
+ */
+export function withPickedSecretVariables(
+  settings: HttpSettings | undefined,
+  variableIds: readonly string[] | undefined
 ): HttpSettings {
-  const current = settings ?? emptyHttpSettings()
-  const others = current.secretVariableIds.filter((id) => id !== variableId)
-  return {
-    ...current,
-    secretVariableIds: isGranted ? [...others, variableId] : others,
-  }
+  const { pickedSecretVariableIds: _previous, ...current } =
+    settings ?? emptyHttpSettings()
+  return variableIds !== undefined
+    ? { ...current, pickedSecretVariableIds: [...new Set(variableIds)] }
+    : current
 }
 
 /**

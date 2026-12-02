@@ -1,6 +1,6 @@
 // Generated from src-tauri by scripts/generate-desktop-commands.mjs.
 // Do not edit: run pnpm generate:desktop.
-// Source hash: 83d748e209cda9f46be0d4fa2fb8aa2b85f5847887d8f551edf7789efe9c43a7
+// Source hash: ff35e371dae1a4ca7eab16cbd80f780cab7c9959999d46e22c4305212fdcbdda
 import type { PluginManifest } from '@tyco/plugin-sdk'
 import type { ChatMessagePart } from '../desktop/chat'
 import type { UserConfig } from '../user-config'
@@ -464,6 +464,8 @@ export type ChatToolPermissions = {
   allowed: Array<string>
   /** The targets allowed to receive data once the chat held personal data. */
   leakAllowed: Array<string>
+  /** HTTP origins (and secret bindings) allowed for the chat. */
+  httpApprovals?: Array<HttpOriginApproval>
 }
 
 /**
@@ -941,6 +943,25 @@ export type HttpCommandSettings = {
   secretVariables: Array<HttpSecretGrant>
 }
 
+/** What methods an HTTP origin approval covers. */
+export type HttpOriginAccess = 'read' | 'write'
+
+/**
+ * A remembered HTTP approval for one origin: method level and/or secret
+ * variables.
+ */
+export type HttpOriginApproval = {
+  origin: string
+  addressClass: AddressClass
+  /**
+   * Absent when only a secret binding was remembered while the network row is
+   * `allow`.
+   */
+  access?: HttpOriginAccess
+  /** Secret variables (by variable id) allowed for this origin. */
+  secretVariableIds?: Array<string>
+}
+
 /** What the approval card shows of a prepared request. */
 export type HttpPreparedInfo = {
   /** The single-use handle `execute` takes. */
@@ -972,18 +993,18 @@ export type HttpSecretGrant = {
 }
 
 /**
- * What `http_request` may reach in a profile: the network access and the secret
- * variables the profile gives out. The device part, `tools.httpLocal`, holds
- * the local destinations only.
+ * What `http_request` may reach in a profile: the network access and an
+ * optional filter of secret variables. The device part, `tools.httpLocal`,
+ * holds the local destinations only.
  */
 export type HttpSettings = {
   access: HttpAccessSettings
   /**
-   * The secret variables the model may put into a header as `{{var:NAME}}`;
-   * every such call asks, showing where the value goes. Kept in the shared part
-   * only.
+   * Optional filter of secret variables the model may put into a header as
+   * `{{var:NAME}}`. When absent, every secret variable is offered by name and
+   * bound to an origin upon approval in chat. Kept in the shared part only.
    */
-  secretVariableIds: Array<string>
+  pickedSecretVariableIds?: Array<string>
 }
 
 /** The response as the model reads it. */

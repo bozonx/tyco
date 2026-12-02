@@ -171,7 +171,8 @@
     "toolAllowAlwaysDelete": "一律允許刪除",
     "searchInChat": "在聊天中搜尋",
     "toolAllowSessionHttp": "在此聊天中允許讀取 {origin}",
-    "toolSecretDestination": "{variables} 的值將傳送到 {origin}"
+    "toolSecretDestination": "{variables} 的值將傳送到 {origin}",
+    "toolAllowSessionHttpWrite": "在此聊天中允許向 {origin} 發出請求"
   },
   "chatTools": {
     "files": {
@@ -262,14 +263,15 @@
       "editVariable": "編輯變數",
       "unencryptedSecret": "機密未加密傳送",
       "secretVariableSent": "值由 TyCo 填入，助理看不到",
-      "warnPlainSecret": "{name} 用於 {origin}，這是傳往網際網路的未加密 HTTP：永遠不會傳送到那裡。",
-      "secretVariablesProfileHint": "助理可以把勾選的變數以 {example} 的形式放進請求標頭，只能看到變數名稱。每個包含變數的請求都會詢問你，顯示值的去向，且只透過 HTTPS 傳送。",
+      "warnPlainSecret": "{name} 將透過未加密的 HTTP 傳送至 {origin}。",
+      "secretVariablesProfileHint": "助理可將可用變數以 {example} 形式寫入請求標頭，且僅可見其名稱。首次向某位址傳送變數時會請求確認並顯示目標位址。",
       "secretVariablesCommandHint": "助理可以把勾選的變數以 {example} 的形式放進請求標頭，只能看到變數名稱。命令中無人可問，因此 TyCo 只把值傳送到為它指定的位址。",
       "secretOrigin": "值的傳送位址",
       "secretOriginMissing": "請輸入值的傳送位址，例如 https://api.example.com。",
       "secretOriginInvalid": "請輸入類似 https://api.example.com 的位址，不含路徑。",
       "accessAskHint": "開啟；每個請求都會先詢問",
-      "accessAllowHint": "開啟；請求不經詢問即可執行"
+      "accessAllowHint": "開啟；請求不經詢問即可執行",
+      "noticePlainHttpSecret": "機密變數將透過未加密的 HTTP 明文傳送。"
     }
   },
   "commandRun": {
@@ -1512,7 +1514,7 @@
     "profileMemoryCompactConfirmTitle": "壓縮記憶？",
     "profileMemoryCompactConfirm": "模型會把 {file} 改寫得更短，去除重複和過時的內容。此請求會消耗 token。儲存前你會看到變更，並可以拒絕。",
     "actionWebhookHeadersInfo": "值可以包含變數。對於權杖，例如 Authorization: Bearer …，請插入機密變數：其值保存在系統鑰匙圈中，只會傳送給使用它的 Webhook。",
-    "actionWebhookSecretOverHttp": "秘密變數僅透過 HTTPS 傳送。請使用 https:// 位址，否則 Webhook 將無法執行。",
+    "actionWebhookSecretOverHttp": "機密變數將透過未加密的 HTTP 傳送。除非是受信任的本機服務，否則請使用 https://。",
     "actionWebhookHeaderUseSecretVariable": "此標頭看起來是憑證。請將其值保存在機密變數中，以免留在設定裡。",
     "profileMemoryCharacters": "{characters} / {limit} 個字元",
     "profileMemoryUpdatedAt": "{time} 變更",

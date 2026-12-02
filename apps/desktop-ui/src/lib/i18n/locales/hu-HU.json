@@ -171,7 +171,8 @@
     "toolAllowAlwaysDelete": "Törlés mindig engedélyezve",
     "searchInChat": "Keresés a csevegésben",
     "toolAllowSessionHttp": "{origin} olvasásának engedélyezése ebben a csevegésben",
-    "toolSecretDestination": "A(z) {variables} értéke ide kerül: {origin}"
+    "toolSecretDestination": "A(z) {variables} értéke ide kerül: {origin}",
+    "toolAllowSessionHttpWrite": "Kérések engedélyezése ide: {origin} ebben a csevegésben"
   },
   "chatTools": {
     "files": {
@@ -262,14 +263,15 @@
       "editVariable": "Változó szerkesztése",
       "unencryptedSecret": "Titok titkosítás nélkül",
       "secretVariableSent": "Az értéket a TyCo illeszti be; az asszisztens nem látja",
-      "warnPlainSecret": "{name} a(z) {origin} címhez tartozik, titkosítatlan HTTP az internetre: oda sosem küldjük.",
-      "secretVariablesProfileHint": "Az asszisztens egy bejelölt változót {example} formában tehet a kérés fejlécébe, és csak a nevét látja. Minden változót tartalmazó kérés rákérdez, megmutatja, hová megy az érték, és csak HTTPS-en megy el.",
+      "warnPlainSecret": "A(z) {name} titkosítás nélküli HTTP-n keresztül kerül elküldésre ide: {origin}.",
+      "secretVariablesProfileHint": "Az asszisztens egy elérhető változót {example} formában illeszthet a kérés fejlécébe, és csak a nevét látja. Az új címre küldött első kérés jóváhagyást kér és megmutatja a célcímet.",
       "secretVariablesCommandHint": "Az asszisztens egy bejelölt változót {example} formában tehet a kérés fejlécébe, és csak a nevét látja. Parancsban senkit nem lehet megkérdezni, ezért a TyCo csak a hozzá megadott címre küldi az értéket.",
       "secretOrigin": "A cím, ahová az érték megy",
       "secretOriginMissing": "Adja meg a címet, ahová az érték megy, pl. https://api.example.com.",
       "secretOriginInvalid": "Adjon meg egy címet, például https://api.example.com, útvonal nélkül.",
       "accessAskHint": "Be; minden kérés előbb rákérdez",
-      "accessAllowHint": "Be; a kérések kérdés nélkül futnak"
+      "accessAllowHint": "Be; a kérések kérdés nélkül futnak",
+      "noticePlainHttpSecret": "A titkos változók titkosítás nélkül, HTTP-n keresztül kerülnek elküldésre."
     }
   },
   "commandRun": {
@@ -1512,7 +1514,7 @@
     "profileMemoryCompactConfirmTitle": "Tömöríted a memóriát?",
     "profileMemoryCompactConfirm": "A modell rövidebben újraírja a(z) {file} fájlt, eltávolítva az ismétléseket és az elavult elemeket. A kérés tokeneket használ. Mentés előtt látod a változásokat, és elvetheted őket.",
     "actionWebhookHeadersInfo": "Az értékek tartalmazhatnak változókat. Tokenekhez, pl. Authorization: Bearer …, szúrjon be titkos változót: az értéke a rendszer kulcstartójában marad, és csak az azt használó webhookokhoz kerül.",
-    "actionWebhookSecretOverHttp": "A titkos változók csak HTTPS-en keresztül kerülnek elküldésre. Használjon https:// címet, különben a webhook nem fut le.",
+    "actionWebhookSecretOverHttp": "A titkos változók titkosítás nélkül, HTTP-n keresztül kerülnek elküldésre. Használjon https:// címet, hacsak nem megbízható helyi szolgáltatásról van szó.",
     "actionWebhookHeaderUseSecretVariable": "Ez a fejléc hitelesítő adatnak tűnik. Tárolja az értékét titkos változóban, hogy ne maradjon a beállításokban.",
     "profileMemoryCharacters": "{characters} / {limit} karakter",
     "profileMemoryUpdatedAt": "módosítva: {time}",

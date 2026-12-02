@@ -11,8 +11,6 @@ import {
   type HttpToolSettings,
   createHttpToolProvider,
   formatHttpOutput,
-  httpApprovalScope,
-  httpCallOf,
   isPersonalHttpResult,
 } from './http-tools'
 import type { ToolScope } from './tool-catalog'
@@ -84,37 +82,12 @@ const call = (input: unknown, id = 'c1') => ({
 })
 
 describe('http-tools', () => {
-  it('keys approvals by method kind, origin, secret variables and class', () => {
-    const key = (input: unknown) => httpApprovalScope(httpCallOf(input)!)
-    expect(key({ method: 'GET', url: 'https://api.example.com/a?b' })).toBe(
-      'read:https://api.example.com:none'
-    )
-    expect(key({ method: 'head', url: 'https://api.example.com/x' })).toBe(
-      'read:https://api.example.com:none'
-    )
-    expect(
-      key({
-        method: 'POST',
-        url: 'https://api.example.com',
-        headers: {
-          Authorization: 'Bearer {{var:TOKEN}}',
-          'X-Pair': '{{var:KEY}}:{{var:TOKEN}}',
-        },
-      })
-    ).toBe('write:POST:https://api.example.com:KEY,TOKEN')
-    expect(key({ method: 'GET', url: 'http://localhost:3000/' })).toBe(
-      'read:http://localhost:3000:none:loopback'
-    )
-    expect(key({ method: 'GET', url: 'http://192.168.1.2/' })).toBe(
-      'read:http://192.168.1.2:none:private'
-    )
-  })
-
-  it('offers only "allow once" for a call with a secret variable, whatever the row', async () => {
-    const set = (await setup({
-      access: { internetHttps: 'allow' },
-      variables: [{ name: 'TOKEN' }],
-    }).tools)!
+  it('binds secrets to an origin on session approval and allows plain HTTP with a warning', async () => {
+    const { tools, policy } = setup({
+      access: { internetHttps: 'allow', internetHttp: 'ask' },
+      variables: [{ id: 'tok', name: 'TOKEN' }],
+    })
+    const set = (await tools)!
     const input = {
       method: 'GET',
       url: 'https://api.example.com/me',
@@ -122,32 +95,78 @@ describe('http-tools', () => {
     }
     expect(approve(set)(call(input) as never)).toBe('user-approval')
     const info = set.approvalInfo('http_request', input)
-    expect(info.canAllowSession).toBe(false)
+    expect(info.canAllowSession).toBeUndefined()
     expect(info.canAllowBatch).toBe(false)
     expect(info.alwaysAllow).toBeUndefined()
-    // never unencrypted
+    expect(info.httpApproval).toEqual({
+      origin: 'https://api.example.com',
+      addressClass: 'public',
+      secretVariableIds: ['tok'],
+    })
+
+    // allowing in this chat binds TOKEN to https://api.example.com
+    policy.answer(info.approvalKey, 'allow-session', {
+      httpApproval: info.httpApproval,
+    })
+    expect(approve(set)(call(input, 'c1b') as never)).toBe('approved')
+    // another origin still asks for TOKEN
+    const otherOrigin = { ...input, url: 'https://other.example.com/me' }
+    expect(approve(set)(call(otherOrigin, 'c1c') as never)).toBe(
+      'user-approval'
+    )
+
+    // plain HTTP with a secret is allowed to ask (not denied) with a prominent warning
     const plain = { ...input, url: 'http://api.example.com/me' }
-    expect(approve(set)(call(plain, 'c2') as never)).toBe('denied')
+    expect(approve(set)(call(plain, 'c2') as never)).toBe('user-approval')
+    const plainInfo = set.approvalInfo('http_request', plain)
+    expect(plainInfo.noticeKey).toBe('chatTools.http.noticePlainHttpSecret')
+    expect(plainInfo.canAllowBatch).toBe(false)
+    expect(plainInfo.canAllowSession).toBeUndefined()
+
     // the model is told the name only
     const description = set.definitions.get('http_request')!.description
     expect(description).toContain('TOKEN')
-    expect(description).toContain('allows every call that sends one')
   })
 
-  it('asks where the row asks, never offering "always allow"', async () => {
-    const set = (await setup().tools)!
-    const input = { method: 'POST', url: 'https://api.example.com/items' }
-    expect(approve(set)(call(input) as never)).toBe('user-approval')
-    const info = set.approvalInfo('http_request', input)
-    expect(info.canAllowSession).toBe(false)
-    expect(info.canAllowBatch).toBe(false)
+  it('uses unified read/write HttpOriginApproval for session permissions', async () => {
+    const { tools, policy } = setup()
+    const set = (await tools)!
+    const post = { method: 'POST', url: 'https://api.example.com/items' }
+    expect(approve(set)(call(post) as never)).toBe('user-approval')
+    const info = set.approvalInfo('http_request', post)
+    expect(info.canAllowSession).toBeUndefined()
+    expect(info.canAllowBatch).toBeUndefined()
     expect(info.alwaysAllow).toBeUndefined()
-    const read = set.approvalInfo('http_request', {
-      method: 'GET',
-      url: 'https://api.example.com/items',
+    expect(info.httpApproval).toEqual({
+      origin: 'https://api.example.com',
+      addressClass: 'public',
+      access: 'write',
     })
-    expect(read.canAllowSession).toBeUndefined()
-    expect(read.alwaysAllow).toBeUndefined()
+
+    // approving write for the session covers all methods (GET, PUT, DELETE) on that origin
+    policy.answer(info.approvalKey, 'allow-session', {
+      httpApproval: info.httpApproval,
+    })
+    expect(approve(set)(call(post, 'c2') as never)).toBe('approved')
+    expect(
+      approve(set)(
+        call(
+          { method: 'DELETE', url: 'https://api.example.com/items/1' },
+          'c3'
+        ) as never
+      )
+    ).toBe('approved')
+    expect(
+      approve(set)(
+        call(
+          { method: 'GET', url: 'https://api.example.com/items' },
+          'c4'
+        ) as never
+      )
+    ).toBe('approved')
+    // and automatically covers leakTarget for that origin
+    policy.notePersonalData()
+    expect(approve(set)(call(post, 'c5') as never)).toBe('approved')
   })
 
   it('runs what its row allows, refuses what it turns off and asks about a leak', async () => {
@@ -277,13 +296,13 @@ describe('http-tools', () => {
         )
     ).rejects.toBeDefined()
     expect(forgetApproval).toHaveBeenCalled()
-    // the next call is keyed by the class Rust reported
+    // the next call uses the class Rust reported
     expect(
-      set.approvalKey('http_request', {
+      set.approvalInfo('http_request', {
         method: 'GET',
         url: 'https://nas.example.com/',
-      })
-    ).toBe('http_request:read:https://nas.example.com:none:private')
+      }).httpApproval?.addressClass
+    ).toBe('private')
     expect(
       changedClassOf(
         new Error('addressClassChanged: the host resolves to loopback')
@@ -293,13 +312,15 @@ describe('http-tools', () => {
 })
 
 describe('http-tools approvals', () => {
-  it('forgets the chat approval it was given, not the relearned key', async () => {
+  it('forgets the chat approval when the address class changes', async () => {
     const { tools, deps, policy } = setup()
     const set = (await tools)!
     const input = { method: 'GET', url: 'https://nas.example.com/' }
-    const key = set.approvalKey('http_request', input)
-    policy.answer(key, 'allow-session')
-    expect(policy.isAllowedForSession(key)).toBe(true)
+    const info = set.approvalInfo('http_request', input)
+    policy.answer(info.approvalKey, 'allow-session', {
+      httpApproval: info.httpApproval,
+    })
+    expect(set.isApprovedForSession?.('http_request', input)).toBe(true)
     deps.prepare.mockRejectedValueOnce(
       new Error('addressClassChanged: the host resolves to private, not public')
     )
@@ -309,7 +330,8 @@ describe('http-tools approvals', () => {
     await expect(
       tool.execute(input, { toolCallId: 'z', messages: [] })
     ).rejects.toBeDefined()
-    expect(policy.isAllowedForSession(key)).toBe(false)
+    expect(set.isApprovedForSession?.('http_request', input)).toBe(false)
+    expect(policy.getHttpApprovals()).toEqual([])
   })
 })
 

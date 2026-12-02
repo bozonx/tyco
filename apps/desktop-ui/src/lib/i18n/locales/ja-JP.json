@@ -171,7 +171,8 @@
     "toolAllowAlwaysDelete": "常に削除を許可",
     "searchInChat": "チャット内を検索",
     "toolAllowSessionHttp": "このチャットで {origin} の読み取りを許可",
-    "toolSecretDestination": "{variables} の値は {origin} に送信されます"
+    "toolSecretDestination": "{variables} の値は {origin} に送信されます",
+    "toolAllowSessionHttpWrite": "このチャットで {origin} へのリクエストを許可"
   },
   "chatTools": {
     "files": {
@@ -262,14 +263,15 @@
       "editVariable": "変数を編集",
       "unencryptedSecret": "シークレットを暗号化せずに送信",
       "secretVariableSent": "値は TyCo が入れます。アシスタントには見えません",
-      "warnPlainSecret": "{name} は {origin}（インターネットへの暗号化なしの HTTP）用です。そこへは送信されません。",
-      "secretVariablesProfileHint": "アシスタントはチェックした変数を {example} としてリクエストヘッダーに入れられ、名前だけが見えます。変数を含むリクエストは毎回確認し、値の送信先を表示し、HTTPS でのみ送信されます。",
+      "warnPlainSecret": "{name} は暗号化されていない HTTP で {origin} に送信されます。",
+      "secretVariablesProfileHint": "アシスタントは利用可能な変数を {example} としてリクエストヘッダーに含めることができ、名前だけを参照します。新しい送信先への最初のリクエストでは確認を求め、送信先を表示します。",
       "secretVariablesCommandHint": "アシスタントはチェックした変数を {example} としてリクエストヘッダーに入れられ、名前だけが見えます。コマンドでは誰にも確認できないため、TyCo は値を指定したアドレスにだけ送信します。",
       "secretOrigin": "値の送信先アドレス",
       "secretOriginMissing": "値の送信先アドレスを入力してください（例: https://api.example.com）。",
       "secretOriginInvalid": "https://api.example.com のような、パスのないアドレスを入力してください。",
       "accessAskHint": "オン。リクエストごとに先に確認します",
-      "accessAllowHint": "オン。リクエストは確認なしで実行されます"
+      "accessAllowHint": "オン。リクエストは確認なしで実行されます",
+      "noticePlainHttpSecret": "シークレット変数は暗号化されていない HTTP で送信されます。"
     }
   },
   "commandRun": {
@@ -1512,7 +1514,7 @@
     "profileMemoryCompactConfirmTitle": "記憶を圧縮しますか？",
     "profileMemoryCompactConfirm": "モデルが {file} を短く書き直し、重複や古い内容を取り除きます。リクエストはトークンを消費します。保存前に変更を確認し、取り消すこともできます。",
     "actionWebhookHeadersInfo": "値には変数を含められます。Authorization: Bearer … などのトークンにはシークレット変数を挿入してください。値はシステムのキーチェーンに保存され、その変数を使う Webhook にだけ送信されます。",
-    "actionWebhookSecretOverHttp": "シークレット変数は HTTPS でのみ送信されます。https:// のアドレスを使用してください。そうしないと Webhook は実行されません。",
+    "actionWebhookSecretOverHttp": "シークレット変数は暗号化されていない HTTP で送信されます。信頼できるローカルサービスでない限り https:// を使用してください。",
     "actionWebhookHeaderUseSecretVariable": "このヘッダーは認証情報のようです。設定に残らないよう、値はシークレット変数に保存してください。",
     "profileMemoryCharacters": "{characters} / {limit} 文字",
     "profileMemoryUpdatedAt": "{time} に変更",

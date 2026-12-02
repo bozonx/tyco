@@ -171,7 +171,8 @@
     "toolAllowAlwaysDelete": "Жоюға әрқашан рұқсат ету",
     "searchInChat": "Чаттан іздеу",
     "toolAllowSessionHttp": "Осы чатта {origin} оқуға рұқсат ету",
-    "toolSecretDestination": "{variables} мәні {origin} мекенжайына жіберіледі"
+    "toolSecretDestination": "{variables} мәні {origin} мекенжайына жіберіледі",
+    "toolAllowSessionHttpWrite": "Осы чатта {origin} адресіне сұрауларға рұқсат беру"
   },
   "chatTools": {
     "files": {
@@ -262,14 +263,15 @@
       "editVariable": "Айнымалыны өзгерту",
       "unencryptedSecret": "Құпия шифрлаусыз",
       "secretVariableSent": "Мәнді TyCo қояды, ассистент оны көрмейді",
-      "warnPlainSecret": "{name} {origin} үшін көрсетілген — интернетке шифрлаусыз HTTP: ол жаққа жіберілмейді.",
-      "secretVariablesProfileHint": "Көмекші белгіленген айнымалыны сұрау тақырыбына {example} ретінде қоя алады және тек атын көреді. Айнымалысы бар әр сұрау сізден сұрайды, мән қайда кететінін көрсетеді және тек HTTPS арқылы жіберіледі.",
+      "warnPlainSecret": "{name} айнымалысы {origin} адресіне шифрланбаған HTTP арқылы жіберіледі.",
+      "secretVariablesProfileHint": "Ассистент қолжетімді айнымалыны сұрау тақырыбына {example} түрінде қоя алады және тек оның атауын көреді. Жаңа адреске бірінші сұрау растауды сұрап, мәннің қайда жіберілетінін көрсетеді.",
       "secretVariablesCommandHint": "Көмекші белгіленген айнымалыны сұрау тақырыбына {example} ретінде қоя алады және тек атын көреді. Командада ешкімнен сұрауға болмайды, сондықтан TyCo мәнді тек оған көрсетілген мекенжайға жібереді.",
       "secretOrigin": "Мән жіберілетін мекенжай",
       "secretOriginMissing": "Мән жіберілетін мекенжайды енгізіңіз, мысалы https://api.example.com.",
       "secretOriginInvalid": "https://api.example.com сияқты жолсыз мекенжай енгізіңіз.",
       "accessAskHint": "Қосулы; әр сұрау алдымен сұрайды",
-      "accessAllowHint": "Қосулы; сұраулар сұраусыз орындалады"
+      "accessAllowHint": "Қосулы; сұраулар сұраусыз орындалады",
+      "noticePlainHttpSecret": "Құпия айнымалылар HTTP арқылы шифрлаусыз жіберіледі."
     }
   },
   "commandRun": {
@@ -1512,7 +1514,7 @@
     "profileMemoryCompactConfirmTitle": "Жадты ықшамдау керек пе?",
     "profileMemoryCompactConfirm": "Модель {file} файлын қысқартып қайта жазады: қайталаулар мен ескіргенін алып тастайды. Сұрау токендерді жұмсайды. Сақтамас бұрын өзгерістерді көріп, бас тарта аласыз.",
     "actionWebhookHeadersInfo": "Мәндерде айнымалылар болуы мүмкін. Токендер үшін, мысалы Authorization: Bearer …, құпия айнымалыны қойыңыз: оның мәні жүйенің кілттер қоймасында қалады және тек оны қолданатын вебхуктарға жіберіледі.",
-    "actionWebhookSecretOverHttp": "Құпия айнымалылар тек HTTPS арқылы жіберіледі. https:// мекенжайын қолданыңыз, әйтпесе вебхук іске қосылмайды.",
+    "actionWebhookSecretOverHttp": "Құпия айнымалылар HTTP арқылы шифрлаусыз жіберіледі. Сенімді жергілікті сервис болмаса, https:// пайдаланыңыз.",
     "actionWebhookHeaderUseSecretVariable": "Бұл тақырып тіркелгі деректеріне ұқсайды. Мәні баптауларда қалмауы үшін оны құпия айнымалыда сақтаңыз.",
     "profileMemoryCharacters": "{characters} / {limit} таңба",
     "profileMemoryUpdatedAt": "өзгертілді: {time}",
