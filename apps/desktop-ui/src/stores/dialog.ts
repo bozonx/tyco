@@ -39,6 +39,7 @@ import {
 } from '../lib/dialog/dialog-transcript'
 import { createDialogTranslationQueue } from '../lib/dialog/dialog-translation'
 import { translate } from '../lib/i18n'
+import { LlmError } from '../lib/llm/llm-client'
 import { normalizeLlmConfig, taskModel } from '../lib/llm/llm-config'
 import { clientLogger } from '../lib/logger'
 import { createTauriTransport, tauriNetIpc } from '../lib/net/tauri-net'
@@ -50,6 +51,7 @@ import {
 import { createSttClient } from '../lib/stt/stt-client'
 import { createVoiceCaptureControl } from '../lib/stt/voice-capture'
 import { appNavigation } from '../navigation'
+import { translationErrorKey } from '../lib/translation/translation-errors'
 import { useChatInputStore } from './chat-input'
 import { useDesktopStore } from './desktop'
 import { useDialogHistoryStore } from './dialog-history'
@@ -116,6 +118,8 @@ export const useDialogStore = defineStore('dialog', () => {
     )
   )
   const status = ref<DialogSessionStatus>('idle')
+  const isPreparing = ref(false)
+  const translationErrors = reactive<Record<string, string>>({})
   const channelStatus = reactive<
     Partial<Record<DialogSide, DialogChannelStatus>>
   >({})
@@ -311,6 +315,16 @@ export const useDialogStore = defineStore('dialog', () => {
   const isActive = computed(
     () => status.value === 'starting' || status.value === 'running'
   )
+  const areLanguagesLocked = computed(
+    () => isPreparing.value || isActive.value || status.value === 'stopping'
+  )
+  const startsNewDialogForLanguage = computed(
+    () =>
+      hasContent.value &&
+      currentTranslationLanguage.value !== null &&
+      currentTranslationLanguage.value !==
+        config.value.translationTargetLanguage
+  )
   const dialogStatus = useDialogStatusStore()
   watch(
     isActive,
@@ -365,44 +379,64 @@ export const useDialogStore = defineStore('dialog', () => {
     overrides: { provider: 'llm', qualityGate: 'off' },
   })
   const translationQueue = createDialogTranslationQueue({
-    targetLanguage: () => {
-      if (!translationModel.value) return ''
-      return isActive.value
-        ? config.value.translationTargetLanguage
-        : effectiveTranslationLanguage.value
-    },
+    targetLanguage: () => effectiveTranslationLanguage.value,
+    getSegments: () => segments.value,
+    canBatch: (previous, next) =>
+      turns.value.some(
+        (turn) =>
+          turn.segments.some(({ id }) => id === previous.id) &&
+          turn.segments.some(({ id }) => id === next.id)
+      ),
     translate: async ({ text, targetLanguage, context, signal }) => {
+      if (!translationModel.value)
+        throw new LlmError(
+          'no_model',
+          'No dialog translation model is configured'
+        )
       const userRule =
         desktopStore.userConfig.llm?.tasks.dialogTranslation?.rule.trim()
       const rules = [
-        'The text is what the other side of a live call said, recognized from speech.',
-        ...(context.length
-          ? [
-              'The lines said before it, for context only; do not translate them:',
-              ...context.map(
-                (line) =>
-                  `- ${line.side === 'me' ? 'Me' : 'Other side'}: ${line.text}`
-              ),
-            ]
-          : []),
-        ...(userRule ? [userRule] : []),
-      ].join('\n')
+        'The source text is what the other side of a live call said, recognized from speech.',
+        'The dialog_context block contains earlier lines for context only. Translate only source_text.',
+        userRule,
+      ]
+        .filter(Boolean)
+        .join('\n')
       const result = await translationClient.translate(text, {
         targetLanguage,
         signal,
         rules,
+        dialogContext: context
+          .map(
+            (line) =>
+              `- ${line.side === 'me' ? 'Me' : 'Other side'}: ${line.text.slice(-500)}`
+          )
+          .join('\n'),
       })
       return result.text
     },
     onUpdate: (id, patch) => {
+      if (patch.translationState !== 'failed') delete translationErrors[id]
       transcript.update(id, patch)
-      // when retrying a translation on an idle/loaded dialog, persist it
-      if (!isActive.value && patch.translationState === 'complete') {
+      if (
+        !isActive.value &&
+        (patch.translationState === 'complete' ||
+          patch.translationState === 'failed')
+      ) {
         void dialogHistory.checkpoint()
       }
     },
-    logError: (message, error) =>
-      clientLogger.warn(`${message}: ${String(error)}`, 'dialog'),
+    onFailure: (failed, error) => {
+      clientLogger.warn(
+        `Could not translate a dialog segment: ${String(error)}`,
+        'dialog'
+      )
+      const key =
+        error instanceof DOMException && error.name === 'TimeoutError'
+          ? 'llmErrors.timeout'
+          : translationErrorKey(error)
+      for (const { id } of failed) translationErrors[id] = key
+    },
   })
 
   const capture = createVoiceCaptureControl(tauriNetIpc)
@@ -509,8 +543,6 @@ export const useDialogStore = defineStore('dialog', () => {
         currentDialogSource.value = hasMicrophone.value
           ? 'microphoneAndSystem'
           : 'system'
-        currentTranslationLanguage.value =
-          config.value.translationTargetLanguage
 
         if (recordingFile) {
           recordingExists.value = {
@@ -649,7 +681,6 @@ export const useDialogStore = defineStore('dialog', () => {
     })
     .catch(() => undefined)
 
-  let isPreparing = false
   let isPrepareCancelled = false
   let preparePromise: Promise<void> | undefined
   let isOpeningDialog = false
@@ -720,38 +751,42 @@ export const useDialogStore = defineStore('dialog', () => {
     if (
       isActive.value ||
       status.value === 'stopping' ||
-      isPreparing ||
+      isPreparing.value ||
       isOpeningDialog
     ) {
       return
     }
-    isPreparing = true
+    isPreparing.value = true
     isPrepareCancelled = false
+    isRecordingRequested = options.isRecording ?? isRecordEnabled.value
     const run = (async () => {
-      errorText.value = ''
-      canFixInSettings.value = false
-      for (const side of ['me', 'remote'] as const) delete channelStatus[side]
-      isRecordingRequested = options.isRecording ?? isRecordEnabled.value
-      isRecordEnabled.value = isRecordingRequested
-      recordingFile = undefined
-      isRecordingFailedEarly = false
-      isRecordingLinked = false
-      if (!currentDialogId.value) {
-        currentDialogId.value = createDialogId(Date.now())
-      }
       try {
+        const { translationTargetLanguage, remoteLanguage, ownLanguage } =
+          config.value
+        const shouldStartNew = startsNewDialogForLanguage.value
+        errorText.value = ''
+        canFixInSettings.value = false
         activeStt = await resolveDialogStt({
           getConfig: () => desktopStore.userConfig.stt,
-          getRemoteLanguage: () => config.value.remoteLanguage,
-          getOwnLanguage: () => config.value.ownLanguage,
+          getRemoteLanguage: () => remoteLanguage,
+          getOwnLanguage: () => ownLanguage,
           refreshSecrets: () => secretsStore.refreshSecrets(),
           getSecrets: () => secretsStore.secrets,
           translate,
         })
-        if (isPrepareCancelled) {
-          if (!hasContent.value) currentDialogId.value = null
-          return
+        if (isPrepareCancelled) return
+        if (shouldStartNew) {
+          if (!(await dialogHistory.end()) || isPrepareCancelled) return
+          dialogHistory.reset()
+          resetLocalState()
         }
+        currentTranslationLanguage.value = translationTargetLanguage
+        for (const side of ['me', 'remote'] as const) delete channelStatus[side]
+        isRecordEnabled.value = isRecordingRequested
+        recordingFile = undefined
+        isRecordingFailedEarly = false
+        isRecordingLinked = false
+        currentDialogId.value ??= createDialogId(Date.now())
         const source = currentDialogSource.value ?? config.value.source
         hasMicrophone.value = source === 'microphoneAndSystem'
         let startError: unknown
@@ -781,17 +816,26 @@ export const useDialogStore = defineStore('dialog', () => {
         if (!hasContent.value) currentDialogId.value = null
         showError(asDictationError('microphone', error))
       } finally {
-        isPreparing = false
-        preparePromise = undefined
+        isPreparing.value = false
       }
     })()
     preparePromise = run
-    await run
+    try {
+      await run
+    } finally {
+      if (preparePromise === run) preparePromise = undefined
+    }
+  }
+
+  function clearTranslationErrors() {
+    for (const id of Object.keys(translationErrors))
+      delete translationErrors[id]
   }
 
   function resetLocalState() {
     clearSelection()
     translationQueue.clear()
+    clearTranslationErrors()
     transcript.clear()
     sessionBreaks.value = []
     currentDialogId.value = null
@@ -807,7 +851,8 @@ export const useDialogStore = defineStore('dialog', () => {
 
   /** Saves any active session, clears the feed, and starts a clean slate. */
   async function clear() {
-    if (isActive.value || status.value === 'stopping' || isPreparing) return
+    if (isActive.value || status.value === 'stopping' || isPreparing.value)
+      return
     openDialogToken += 1
     const saved = await dialogHistory.end()
     if (!saved) return
@@ -817,7 +862,7 @@ export const useDialogStore = defineStore('dialog', () => {
 
   // a function, not a computed: re-reads the state after each await
   const isLifecycleBusy = (): boolean =>
-    isActive.value || status.value === 'stopping' || isPreparing
+    isActive.value || status.value === 'stopping' || isPreparing.value
 
   /** Loads a saved dialog from history into the dialog view. */
   async function openDialog(id: string): Promise<boolean> {
@@ -835,6 +880,7 @@ export const useDialogStore = defineStore('dialog', () => {
       }
       clearSelection()
       translationQueue.clear()
+      clearTranslationErrors()
       currentDialogId.value = loaded.id
       currentDialogTitle.value = loaded.title
       currentDialogSource.value = loaded.source
@@ -845,12 +891,13 @@ export const useDialogStore = defineStore('dialog', () => {
       ]
       advanceSegmentCounter(loaded.segments)
       transcript.load(
-        loaded.segments.map((segment) => ({ ...segment, isFinal: true }))
-      )
-      translationQueue.seedContext(
         loaded.segments.map((segment) => ({
-          side: segment.side,
-          text: segment.text,
+          ...segment,
+          isFinal: true,
+          translationState:
+            segment.translationState === 'pending'
+              ? 'failed'
+              : segment.translationState,
         }))
       )
       sessionBreaks.value = (loaded.sessionBreaks ?? []).map((item) => ({
@@ -868,7 +915,7 @@ export const useDialogStore = defineStore('dialog', () => {
   }
 
   async function stop() {
-    if (isPreparing) {
+    if (isPreparing.value) {
       isPrepareCancelled = true
       await preparePromise
     }
@@ -877,7 +924,7 @@ export const useDialogStore = defineStore('dialog', () => {
 
   /** Stops a running dialog and resolves once its transcript is saved */
   async function stopAndSave() {
-    if (isPreparing) {
+    if (isPreparing.value) {
       isPrepareCancelled = true
       await preparePromise
     }
@@ -894,7 +941,8 @@ export const useDialogStore = defineStore('dialog', () => {
 
   function retryTranslation(id: string) {
     const segment = segments.value.find((item) => item.id === id)
-    if (segment?.translationState === 'failed') translationQueue.retry(segment)
+    if (segment?.translationState === 'failed' && translationModel.value)
+      translationQueue.retry(segment)
   }
 
   /** The user was told to ask the other side before a recording */
@@ -941,6 +989,13 @@ export const useDialogStore = defineStore('dialog', () => {
   }
 
   async function updateConfig(patch: Partial<DialogConfig>) {
+    if (
+      areLanguagesLocked.value &&
+      ('translationTargetLanguage' in patch ||
+        'remoteLanguage' in patch ||
+        'ownLanguage' in patch)
+    )
+      return
     await desktopStore.updateUserConfig({
       dialog: { ...config.value, ...patch },
     })
@@ -1043,7 +1098,7 @@ export const useDialogStore = defineStore('dialog', () => {
   watch(isHistoryOnDisk, () => {
     if (
       !recording.value &&
-      !((isActive.value || isPreparing) && isRecordingRequested)
+      !((isActive.value || isPreparing.value) && isRecordingRequested)
     ) {
       return
     }
@@ -1059,7 +1114,7 @@ export const useDialogStore = defineStore('dialog', () => {
       if (
         isActive.value ||
         status.value === 'stopping' ||
-        isPreparing ||
+        isPreparing.value ||
         !currentDialogId.value
       ) {
         return
@@ -1193,6 +1248,9 @@ export const useDialogStore = defineStore('dialog', () => {
     isHistoryOnDisk,
     config,
     translationModel,
+    translationErrors,
+    areLanguagesLocked,
+    startsNewDialogForLanguage,
     status,
     channelStatus,
     levels,

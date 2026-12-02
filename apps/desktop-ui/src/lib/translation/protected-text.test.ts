@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { protectTranslationText } from './protected-text'
+import {
+  chunkProtectedTranslationText,
+  protectTranslationText,
+} from './protected-text'
 
 describe('protectTranslationText', () => {
   it('restores code, links, markup and placeholders after machine translation', () => {
@@ -77,4 +80,18 @@ it('rejects duplicate protected tokens', () => {
   expect(() =>
     protectedText.restore(`${protectedText.text} __TYCO_PROTECTED_0__`)
   ).toThrow('Translation changed')
+})
+
+it('keeps a long fenced block and emoji intact across hard cuts', () => {
+  const code = '```js\n' + 'const code = 42;\n'.repeat(100) + '```'
+  const source = `See ${code} ${'a'.repeat(40)}🙂 next`
+  const chunks = chunkProtectedTranslationText(source, 25)
+  expect(
+    chunks.every(
+      ({ text }) => text.length <= 25 && !text.includes('const code')
+    )
+  ).toBe(true)
+  expect(chunks.map(({ text, restore }) => restore(text)).join('')).toBe(source)
+  expect(chunks.some(({ source }) => source.includes(code))).toBe(true)
+  expect(chunks.some(({ source }) => source.includes('🙂'))).toBe(true)
 })

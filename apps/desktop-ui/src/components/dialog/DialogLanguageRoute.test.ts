@@ -2,6 +2,7 @@ import { DEFAULT_USER_CONFIG } from '@tyco/shared'
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
+import { useDialogStore } from '../../stores/dialog'
 import { i18n } from '../../lib/i18n'
 import {
   loadFakeDesktop,
@@ -65,6 +66,41 @@ describe('DialogLanguageRoute.vue', () => {
       panel!.querySelectorAll<HTMLButtonElement>('[role="combobox"]')
     expect([...ownLanguageSelect].at(-1)?.textContent).toContain('Russian')
 
+    wrapper.unmount()
+  })
+
+  it('locks every language picker and ignores language writes during capture', async () => {
+    const wrapper = mount(DialogLanguageRoute, {
+      global: { plugins: [i18n, desktop.pinia] },
+      attachTo: container,
+    })
+    const dialog = useDialogStore()
+    await wrapper.find('button.dialog-route-trigger').trigger('click')
+    const pickers = () => [
+      ...document.body.querySelectorAll<HTMLButtonElement>(
+        '.dialog-route-panel [role="combobox"]'
+      ),
+    ]
+    expect(pickers()).toHaveLength(3)
+    expect(pickers().every((picker) => !picker.disabled)).toBe(true)
+    for (const status of ['starting', 'running', 'stopping'] as const) {
+      dialog.status = status
+      await wrapper.vm.$nextTick()
+      expect(pickers().every((picker) => picker.disabled)).toBe(true)
+      await dialog.updateConfig({
+        translationTargetLanguage: 'fr',
+        remoteLanguage: 'fr',
+        ownLanguage: 'fr',
+      })
+      expect(desktop.backend.callsOf('save_user_config')).toHaveLength(0)
+    }
+    dialog.status = 'idle'
+    await wrapper.vm.$nextTick()
+    expect(pickers().every((picker) => !picker.disabled)).toBe(true)
+    await dialog.updateConfig({ translationTargetLanguage: 'fr' })
+    expect(desktop.backend.userConfig.dialog.translationTargetLanguage).toBe(
+      'fr'
+    )
     wrapper.unmount()
   })
 

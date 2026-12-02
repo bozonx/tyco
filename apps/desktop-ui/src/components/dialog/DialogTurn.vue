@@ -70,10 +70,12 @@
       </template>
     </p>
     <p v-if="hasFailedTranslation" class="dialog-turn-status is-error">
-      {{ t('dialog.translationFailed') }}
-      <InlineAction @click="emit('retry', failedIds)">{{
-        t('dialog.retryTranslation')
-      }}</InlineAction>
+      {{ translationFailureText }}
+      <InlineAction
+        v-if="canRetryTranslation ?? true"
+        @click="emit('retry', failedIds)"
+        >{{ t('dialog.retryTranslation') }}</InlineAction
+      >
     </p>
   </article>
 </template>
@@ -95,6 +97,8 @@ const props = defineProps<{
   isTranslationOnly: boolean
   /** The language translated into; none: no translation */
   translationLang?: string
+  canRetryTranslation?: boolean
+  translationErrors?: Readonly<Record<string, string>>
   /** Whether this turn is in the active selection */
   isSelected?: boolean
   /** Whether selection mode is currently active (at least one turn selected) */
@@ -154,7 +158,7 @@ const showsTranslation = computed(
   () => props.turn.side === 'remote' && Boolean(props.translationLang)
 )
 const hasTranslation = computed(() =>
-  props.turn.segments.some((segment) => segment.translationState === 'complete')
+  props.turn.segments.some((segment) => Boolean(segment.translation?.trim()))
 )
 /**
  * The translation so far. With the translation alone, what is not translated
@@ -179,6 +183,14 @@ const failedIds = computed(() =>
     .filter((segment) => segment.translationState === 'failed')
     .map((segment) => segment.id)
 )
+const translationFailureText = computed(() => {
+  const keys = new Set(
+    failedIds.value.map(
+      (id) => props.translationErrors?.[id] ?? 'dialog.translationFailed'
+    )
+  )
+  return [...keys].map((key) => t(key)).join(' · ')
+})
 const hasFailedTranslation = computed(
   () => showsTranslation.value && failedIds.value.length > 0
 )

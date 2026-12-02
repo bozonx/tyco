@@ -22,6 +22,7 @@ export interface TranslationRunOptions {
   targetLanguage: string
   signal?: AbortSignal
   rules?: string
+  dialogContext?: string
   /** The user rules of the review in the `always` quality gate */
   qualityGateRules?: string
   onStage?: (stage: 'translating' | 'checking' | 'repairing') => void

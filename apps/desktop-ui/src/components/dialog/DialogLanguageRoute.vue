@@ -48,6 +48,7 @@
           <FieldSelect
             :model-value="dialog.config.remoteLanguage || 'auto'"
             size="sm"
+            :disabled="dialog.areLanguagesLocked"
             :options="remoteLanguageOptions"
             @update:model-value="
               (language) =>
@@ -60,8 +61,9 @@
         <label class="dialog-route-field">
           <span>{{ t('dialog.translationLanguage') }}</span>
           <FieldSelect
-            :model-value="dialog.config.translationTargetLanguage"
+            :model-value="routeTargetLanguage"
             size="sm"
+            :disabled="dialog.areLanguagesLocked"
             :options="targetLanguageOptions"
             @update:model-value="
               (language) =>
@@ -72,7 +74,7 @@
           />
         </label>
         <FieldCheckbox
-          :disabled="!dialog.config.translationTargetLanguage"
+          :disabled="!routeTargetLanguage"
           :model-value="dialog.config.isTranslationOnly"
           :label="t('dialog.showTranslationOnly')"
           @update:model-value="
@@ -86,6 +88,7 @@
             <FieldSelect
               :model-value="dialog.config.ownLanguage || ''"
               size="sm"
+              :disabled="dialog.areLanguagesLocked"
               :options="ownLanguageOptions"
               @update:model-value="
                 (language) =>
@@ -150,9 +153,14 @@ const isDeepgram = computed(
 const isGeminiLive = computed(
   () => desktopStore.userConfig.stt?.provider === 'geminiLive'
 )
+const routeTargetLanguage = computed(() =>
+  dialog.areLanguagesLocked
+    ? dialog.effectiveTranslationLanguage
+    : dialog.config.translationTargetLanguage
+)
 const model = computed(() => dialog.translationModel)
 const isTranslationWithoutModel = computed(
-  () => Boolean(dialog.config.translationTargetLanguage) && !model.value
+  () => Boolean(routeTargetLanguage.value) && !model.value
 )
 
 const labelOf = (id: string) =>
@@ -208,7 +216,7 @@ const currentOwnLanguageTag = computed(() => {
 
 const routeLabel = computed(() =>
   dialogRouteLabel({
-    translationTargetLanguage: dialog.config.translationTargetLanguage,
+    translationTargetLanguage: routeTargetLanguage.value,
     remoteLanguage: isDeepgram.value
       ? (dialog.config.remoteLanguage ?? 'auto')
       : 'auto',

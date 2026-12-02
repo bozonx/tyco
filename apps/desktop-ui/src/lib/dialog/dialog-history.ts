@@ -95,7 +95,10 @@ function toStoredSegments(
       ...(segment.translation !== undefined && {
         translation: segment.translation,
       }),
-      translationState: segment.translationState,
+      translationState:
+        segment.translationState === 'pending'
+          ? 'failed'
+          : segment.translationState,
     }))
 }
 

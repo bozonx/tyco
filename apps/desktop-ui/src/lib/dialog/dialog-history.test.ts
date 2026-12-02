@@ -106,6 +106,20 @@ describe('dialog history', () => {
     expect(saved[1].segments).toHaveLength(2)
   })
 
+  it('persists interrupted translations as retryable', async () => {
+    const { history, saved, setSegments } = setup()
+    await history.begin(baseInit)
+    setSegments([
+      {
+        ...finalSegment('remote', 'hello'),
+        side: 'remote',
+        translationState: 'pending',
+      },
+    ])
+    await history.end()
+    expect(saved[0].segments[0].translationState).toBe('failed')
+  })
+
   it('writes the last turns on end and stops the interval', async () => {
     const { history, saved, setSegments } = setup()
     await history.begin(baseInit)

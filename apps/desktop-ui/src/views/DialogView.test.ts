@@ -128,6 +128,34 @@ describe('DialogView.vue', () => {
     )
   })
 
+  it('recovers an old pending translation and preserves its saved language', async () => {
+    desktop.backend.dialogs.push({
+      id: 'saved-dialog',
+      title: '',
+      source: 'system',
+      startedAt: 1000,
+      updatedAt: 2000,
+      translationTargetLanguage: 'ru',
+      segments: [
+        {
+          id: 'segment-1',
+          side: 'remote',
+          startMs: 1000,
+          endMs: 2000,
+          text: 'Hello',
+          translationState: 'pending',
+        },
+      ],
+    })
+    const dialog = useDialogStore()
+    expect(await dialog.openDialog('saved-dialog')).toBe(true)
+    expect(dialog.segments[0].translationState).toBe('failed')
+    await dialog.updateConfig({ translationTargetLanguage: 'es' })
+    expect(dialog.effectiveTranslationLanguage).toBe('ru')
+    expect(dialog.startsNewDialogForLanguage).toBe(true)
+    expect(desktop.backend.dialogs[0].translationTargetLanguage).toBe('ru')
+  })
+
   it('does not render headphones hint in empty state for computer sound source', async () => {
     desktop.setUserConfig({
       dialog: {

@@ -33,6 +33,8 @@
         :is-bubble="isBubble"
         :is-translation-only="isTranslationOnly"
         :translation-lang="translationLang"
+        :can-retry-translation="canRetryTranslation"
+        :translation-errors="translationErrors"
         :is-selected="isSelected(item.turn.id)"
         :is-selection-mode="hasSelection"
         :is-excluded="isExcluded(item.turn)"
@@ -137,6 +139,8 @@ const props = defineProps<{
   /** A translated turn shows its translation without the original */
   isTranslationOnly: boolean
   translationLang?: string
+  canRetryTranslation?: boolean
+  translationErrors?: Readonly<Record<string, string>>
   dialogId?: string | null
   recordingExists?: Record<string, boolean>
   incompleteRecordingFiles?: readonly string[]

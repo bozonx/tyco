@@ -8,6 +8,9 @@ import {
 export const DIALOG_TRANSLATION_CONTEXT_SIZE = 6
 /** How many waiting segments one request may take, so a backlog catches up */
 export const DIALOG_TRANSLATION_BATCH_SIZE = 6
+const DIALOG_TRANSLATION_MAX_PENDING = 12
+const DIALOG_TRANSLATION_TIMEOUT_MS = 15_000
+const DIALOG_TRANSLATION_MAX_WAIT_MS = 15_000
 
 /** An earlier line of the dialog, of either side */
 export interface DialogContextLine {
@@ -32,7 +35,9 @@ export interface DialogTranslationDependencies {
     patch: Pick<DialogSegment, 'translationState'> &
       Partial<Pick<DialogSegment, 'translation'>>
   ) => void
-  logError?: (message: string, error: unknown) => void
+  getSegments: () => readonly DialogSegment[]
+  canBatch?: (previous: DialogSegment, next: DialogSegment) => boolean
+  onFailure?: (segments: readonly DialogSegment[], error: unknown) => void
   contextSize?: number
   batchSize?: number
 }
@@ -45,8 +50,6 @@ export interface DialogTranslationQueue {
   enqueue: (segment: DialogSegment) => void
   /** Translates a segment whose translation failed once more */
   retry: (segment: DialogSegment) => void
-  /** Seeds earlier dialog lines as context (e.g. after loading a saved dialog) */
-  seedContext: (lines: readonly DialogContextLine[]) => void
   /** Forgets what waits and what was said: a new dialog begins */
   clear: () => void
   /** Resolves once nothing waits */
@@ -55,16 +58,42 @@ export interface DialogTranslationQueue {
 
 interface PendingSegment {
   segment: DialogSegment
+  queuedAtMs: number
   /** How many lines of the user came before it: a reply ends a batch */
   ownLinesBefore: number
   isRetry?: boolean
 }
 
+async function translateWithinDeadline(
+  translate: DialogTranslationDependencies['translate'],
+  request: DialogTranslationRequest
+): Promise<string> {
+  const deadline = new AbortController()
+  const signal = AbortSignal.any([request.signal, deadline.signal])
+  const timer = setTimeout(
+    () =>
+      deadline.abort(
+        new DOMException('Dialog translation timed out', 'TimeoutError')
+      ),
+    DIALOG_TRANSLATION_TIMEOUT_MS
+  )
+  let onAbort!: () => void
+  try {
+    const cancelled = new Promise<never>((_, reject) => {
+      onAbort = () => reject(signal.reason)
+      signal.addEventListener('abort', onAbort, { once: true })
+    })
+    return await Promise.race([cancelled, translate({ ...request, signal })])
+  } finally {
+    clearTimeout(timer)
+    signal.removeEventListener('abort', onAbort)
+  }
+}
+
 /**
  * Translates the settled speech of the other side in the order it was said.
  * While a request runs, what the other side says next waits; the next request
- * takes all of it that belongs together, so the translation never falls further
- * behind than one request. A failed segment is marked and keeps its original.
+ * groups nearby segments. Superseded backlog remains available to retry.
  */
 export function createDialogTranslationQueue(
   deps: DialogTranslationDependencies
@@ -72,17 +101,12 @@ export function createDialogTranslationQueue(
   const contextSize = deps.contextSize ?? DIALOG_TRANSLATION_CONTEXT_SIZE
   const batchSize = deps.batchSize ?? DIALOG_TRANSLATION_BATCH_SIZE
   let pending: PendingSegment[] = []
-  let history: DialogContextLine[] = []
   let ownLines = 0
   let controller = new AbortController()
   let running: Promise<void> | undefined
 
-  const remember = (line: DialogContextLine) => {
-    history = [...history, line].slice(-contextSize)
-  }
-
   /** The next segments that read as one: no reply or long pause in between */
-  const takeBatch = (): { segments: DialogSegment[]; isRetry: boolean } => {
+  const takeBatch = (): DialogSegment[] => {
     const first = pending.shift()!
     const batch = [first]
     while (pending.length > 0 && batch.length < batchSize) {
@@ -92,19 +116,28 @@ export function createDialogTranslationQueue(
         !first.isRetry &&
         !next.isRetry &&
         next.ownLinesBefore === previous.ownLinesBefore &&
-        next.segment.startMs - previous.segment.endMs <= DIALOG_TURN_PAUSE_MS
+        next.segment.startMs - previous.segment.endMs <= DIALOG_TURN_PAUSE_MS &&
+        (deps.canBatch?.(previous.segment, next.segment) ?? true)
       if (!isTogether) break
       batch.push(pending.shift()!)
     }
-    return {
-      segments: batch.map((item) => item.segment),
-      isRetry: Boolean(first.isRetry),
-    }
+    return batch.map((item) => item.segment)
+  }
+
+  const fail = (segments: readonly DialogSegment[], error?: unknown) => {
+    if (error !== undefined) deps.onFailure?.(segments, error)
+    for (const segment of segments)
+      deps.onUpdate(segment.id, { translationState: 'failed' })
   }
 
   const run = async (signal: AbortSignal) => {
     while (pending.length > 0 && !signal.aborted) {
-      const { segments, isRetry } = takeBatch()
+      const cutoffMs = Date.now() - DIALOG_TRANSLATION_MAX_WAIT_MS
+      if (pending[0].queuedAtMs < cutoffMs) {
+        fail([pending.shift()!.segment])
+        continue
+      }
+      const segments = takeBatch()
       const targetLanguage = deps.targetLanguage().trim()
       if (!targetLanguage) {
         for (const segment of segments)
@@ -112,20 +145,26 @@ export function createDialogTranslationQueue(
         continue
       }
       const text = segments.map((segment) => segment.text).join(' ')
-      const context = history
-        .filter(
-          (line) => !(isRetry && line.side === 'remote' && line.text === text)
-        )
-        .slice(-contextSize)
-      if (!isRetry) remember({ side: 'remote', text })
+      const timeline = deps
+        .getSegments()
+        .filter((segment) => segment.isFinal)
+        .sort((a, b) => a.startMs - b.startMs)
+      const index = timeline.findIndex(({ id }) => id === segments[0].id)
+      const context =
+        index < 0
+          ? []
+          : timeline
+              .slice(Math.max(0, index - contextSize), index)
+              .map(({ side, text }) => ({ side, text }))
       try {
-        const translation = await deps.translate({
+        const translation = await translateWithinDeadline(deps.translate, {
           text,
           targetLanguage,
           context,
           signal,
         })
         if (signal.aborted) return
+        if (!translation.trim()) throw new Error('Dialog translation is empty')
         // the first segment carries the whole translation, the turn joins them
         segments.forEach((segment, index) =>
           deps.onUpdate(segment.id, {
@@ -135,9 +174,7 @@ export function createDialogTranslationQueue(
         )
       } catch (error) {
         if (signal.aborted) return
-        deps.logError?.('Could not translate a dialog segment', error)
-        for (const segment of segments)
-          deps.onUpdate(segment.id, { translationState: 'failed' })
+        fail(segments, error)
       }
     }
   }
@@ -156,7 +193,16 @@ export function createDialogTranslationQueue(
 
   const queue = (segment: DialogSegment, isRetry = false) => {
     deps.onUpdate(segment.id, { translationState: 'pending' })
-    pending.push({ segment, ownLinesBefore: ownLines, isRetry })
+    pending.push({
+      segment,
+      queuedAtMs: Date.now(),
+      ownLinesBefore: ownLines,
+      isRetry,
+    })
+    if (pending.length > DIALOG_TRANSLATION_MAX_PENDING) {
+      const oldest = pending.shift()!
+      fail([oldest.segment])
+    }
     ensureRunning()
   }
 
@@ -165,7 +211,6 @@ export function createDialogTranslationQueue(
       if (!segment.isFinal) return
       if (segment.side === 'me') {
         ownLines += 1
-        remember({ side: 'me', text: segment.text })
         return
       }
       if (!deps.targetLanguage().trim()) return
@@ -179,14 +224,10 @@ export function createDialogTranslationQueue(
       queue(segment, true)
       ownLines += 1
     },
-    seedContext(lines) {
-      history = lines.slice(-contextSize).map((line) => ({ ...line }))
-    },
     clear() {
       controller.abort()
       controller = new AbortController()
       pending = []
-      history = []
       ownLines = 0
       running = undefined
     },

@@ -1,9 +1,8 @@
-import { AiError, buildPrompt, chunkText, isAiError } from '@bozonx/ai-kit'
+import { AiError, buildPrompt } from '@bozonx/ai-kit'
 import {
   detectTranslationProblems,
   renderGlossaryForPrompt,
   renderProblemsForPrompt,
-  restoreKeptTerms,
   selectGlossaryForText,
   splitParallelText,
   type GlossaryEntry,
@@ -12,7 +11,7 @@ import {
 
 import { cleanLlmOutput } from '../llm/llm-output'
 import { ESTIMATED_CHARACTERS_PER_TOKEN } from '../llm/token-estimate'
-import { protectTranslationText } from './protected-text'
+import { chunkProtectedTranslationText } from './protected-text'
 import { translationLanguageLabel } from './translation-languages'
 import {
   normalizeLanguage,
@@ -44,13 +43,11 @@ interface LlmChunkRequest {
   /** The source text of the chunk */
   source: string
   /** The glossary entries that apply to the chunk */
-  glossary: GlossaryEntry[]
   system: string
   user: string
   /** Puts back what the request kept out of the model's reach */
   restore?: (translated: string) => string
-  /** The same request without that protection, tried when the model broke it */
-  unprotected?: () => LlmChunkRequest
+  isProtectedOnly?: boolean
 }
 
 /**
@@ -84,27 +81,14 @@ async function runLlmChunks<T>(
     options.signal?.throwIfAborted()
     const cleaned = cleanLlmOutput(result, request.source).trim()
     ensureTranslationOutput(cleaned, request.source)
-    if (!request.restore) return cleaned
-    try {
-      return request.restore(cleaned)
-    } catch (error) {
-      if (!request.unprotected || !isAiError(error)) throw error
-      return send(request.unprotected())
-    }
+    return request.restore ? request.restore(cleaned) : cleaned
   }
   for (const [index, chunk] of chunks.entries()) {
     const request = requestOf(chunk, index)
-    const result = await send(request)
-    output.push(
-      restoreChunkWhitespace(
-        request.source,
-        restoreKeptTerms({
-          source: request.source,
-          translated: result,
-          entries: request.glossary,
-        }).text
-      )
-    )
+    const result = request.isProtectedOnly
+      ? request.source
+      : await send(request)
+    output.push(restoreChunkWhitespace(request.source, result))
   }
   return {
     translation: output.join(''),
@@ -119,54 +103,49 @@ export function translateWithLlm(
   options: TranslationRunOptions,
   glossary: GlossaryEntry[]
 ): Promise<FirstPass> {
-  const chunks = chunkText(
+  const chunks = chunkProtectedTranslationText(
     text,
     llmChunkLimit(
       deps,
       options,
       TRANSLATE_CONTEXT_TOKENS_PER_CHUNK_CHARACTER,
       glossary
-    )
+    ),
+    glossary.filter((entry) => entry.doNotTranslate).map((entry) => entry.term)
   )
   return runLlmChunks(deps, options, chunks, (chunk, index) => {
-    const applicable = selectGlossaryForText(glossary, chunk)
+    const applicable = selectGlossaryForText(glossary, chunk.source)
     const preceding =
-      index > 0 ? precedingContext(chunks[index - 1]!) : undefined
-    const requestFor = (content: string, isProtected: boolean) => {
-      const prompt = buildPrompt({
-        system: translationSystem(options, applicable),
-        data: [
-          ...(preceding
-            ? [{ source: 'preceding_text', content: preceding }]
-            : []),
-          { source: 'source_text', content },
-        ],
-      })
-      const notes = [
-        preceding
-          ? 'The preceding_text block is the end of the text before it, given only for context: do not translate it.'
-          : '',
-        isProtected
-          ? 'Copy every token like __TYCO_PROTECTED_0__ unchanged, where it belongs in the translation.'
-          : '',
-      ]
-        .filter(Boolean)
-        .join(' ')
-      return {
-        source: chunk,
-        glossary: applicable,
-        system: prompt.system,
-        user: `Translate the source_text block to ${translationLanguageLabel(options.targetLanguage, 'en')} (${normalizeLanguage(options.targetLanguage)}). Preserve Markdown, line breaks, URLs, placeholders and emoji.${notes ? ` ${notes}` : ''} Return only the translation.\n\n${prompt.data}`,
-      }
-    }
-    // Code and links are kept out of the model's reach, like a machine
-    // translator's; a model that breaks a token gets the plain chunk instead
-    const protectedChunk = protectTranslationText(chunk)
-    if (protectedChunk.text === chunk) return requestFor(chunk, false)
+      index > 0 ? precedingContext(chunks[index - 1]!.context) : undefined
+    const isProtected = chunk.text !== chunk.source
+    const prompt = buildPrompt({
+      system: translationSystem(options, applicable),
+      data: [
+        ...(preceding
+          ? [{ source: 'preceding_text', content: preceding }]
+          : []),
+        ...(options.dialogContext
+          ? [{ source: 'dialog_context', content: options.dialogContext }]
+          : []),
+        { source: 'source_text', content: chunk.text },
+      ],
+    })
+    const notes = [
+      preceding
+        ? 'The preceding_text block is the end of the text before it, given only for context: do not translate it.'
+        : '',
+      isProtected
+        ? 'Copy every token like __TYCO_PROTECTED_0__ unchanged, where it belongs in the translation.'
+        : '',
+    ]
+      .filter(Boolean)
+      .join(' ')
     return {
-      ...requestFor(protectedChunk.text, true),
-      restore: protectedChunk.restore,
-      unprotected: () => requestFor(chunk, false),
+      source: chunk.source,
+      isProtectedOnly: !chunk.context.trim(),
+      system: prompt.system,
+      ...(isProtected && { restore: chunk.restore }),
+      user: `Translate the source_text block to ${translationLanguageLabel(options.targetLanguage, 'en')} (${normalizeLanguage(options.targetLanguage)}). Preserve Markdown, line breaks, URLs, placeholders and emoji.${notes ? ` ${notes}` : ''} Return only the translation.\n\n${prompt.data}`,
     }
   })
 }
@@ -230,7 +209,6 @@ export function repairWithLlm(
     })
     return {
       source: pair.source,
-      glossary: applicable,
       system: prompt.system,
       user: `The translation block is a translation of the source_text block into ${translationLanguageLabel(options.targetLanguage, 'en')} (${normalizeLanguage(options.targetLanguage)}). ${repairInstruction(chunkProblems)} Preserve everything that is already correct and return only the repaired translation.\n\n${prompt.data}`,
     }
@@ -282,7 +260,9 @@ function llmChunkLimit(
 ): number {
   if (!deps.getLlmLimits) return LLM_CHUNK_LIMIT_CHARACTERS
   const { contextWindowTokens: context, maxOutputTokens } = deps.getLlmLimits()
-  const baseInstructions = translationSystem(options, glossary).length
+  const baseInstructions =
+    translationSystem(options, glossary).length +
+    (options.dialogContext?.length ?? 0)
   const estimatedInstructionTokens =
     Math.ceil(
       (baseInstructions + PRECEDING_CONTEXT_CHARACTERS) /

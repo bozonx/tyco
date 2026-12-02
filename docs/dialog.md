@@ -56,8 +56,13 @@ A translated phrase shows the translation large and the original small under
 it. **Translation only** inside the languages menu hides the original;
 TyCo remembers the choice. While a phrase is being translated, its original
 words stay dimmed in place of the translation. Your own speech is not translated, but it
-helps to translate what the other side answers to. A phrase that could not be
-translated offers **Try again**.
+helps to translate what the other side answers to. A phrase that could not be translated keeps its original text and offers
+**Try again** when a translation model is available. If translations fall behind,
+TyCo prioritizes newer speech and leaves skipped phrases available to retry.
+
+Stop listening or recording before changing the languages. If you select a
+different translation language and start listening again, TyCo starts a new
+dialog. The previous conversation stays in history with its original language.
 
 An AI model translates the dialog: it sees the phrases said before, so short
 pieces of speech come out right, and it follows the glossary of the translation
@@ -84,7 +89,8 @@ You can select individual turns at any time — including while a call is runnin
 
 - **Marquee selection**: drag from the empty space outside the bubbles to draw a selection rectangle. Dragging along one side selects only that speaker's turns; dragging across both sides selects both. Hold **Shift** while dragging to add to the current selection, or **Ctrl** / **Cmd** to toggle turns. Dragging inside a bubble still selects text normally.
 - **Clicks and context menu**: **Ctrl/Cmd + click** toggles a single turn, **Shift + click** selects a range from the anchor turn, and **right-click** opens a menu to select, extend a range, or copy a turn (or its translation).
-- **Selection toolbar**: once turns are selected, a toolbar lets you copy them (**Ctrl/Cmd + C** also copies when no text is highlighted), attach them to the current chat, or send them to the action menu. You can filter out your own turns (**Include me**) or prefer translations (**Use translation**). Press **Escape** or click empty space to clear the selection.
+- **Selection toolbar**: once turns are selected, a toolbar lets you copy them (**Ctrl/Cmd + C** also copies when no text is highlighted), attach them to the current chat, or send them to the action menu. You can filter out your own turns (**Include me**) or prefer translations (**Use translation**). Any untranslated part of a selected
+  turn is included in its original language. Press **Escape** or click empty space to clear the selection.
 
 The **⋯** menu of each entry in the **History** panel holds the full transcript. **Copy the transcript**
 puts it on the clipboard with who said what and when; **Send to the action

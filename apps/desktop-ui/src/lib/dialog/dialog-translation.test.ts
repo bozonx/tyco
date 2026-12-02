@@ -34,9 +34,16 @@ function deferred<T>() {
 
 describe('createDialogTranslationQueue', () => {
   it('translates segments of the other side in order with earlier context', async () => {
+    const timeline = [
+      segment('a'),
+      segment('me', 'me'),
+      segment('b', 'remote', 10_000),
+      segment('c', 'remote', 20_000),
+    ]
     const requests: DialogTranslationRequest[] = []
     const updates: [string, unknown][] = []
     const queue = createDialogTranslationQueue({
+      getSegments: () => timeline,
       translate: async (request) => {
         requests.push(request)
         return ` ${request.text.toUpperCase()} `
@@ -45,10 +52,7 @@ describe('createDialogTranslationQueue', () => {
       onUpdate: (id, patch) => updates.push([id, patch]),
       contextSize: 1,
     })
-    queue.enqueue(segment('a'))
-    queue.enqueue(segment('me', 'me'))
-    queue.enqueue(segment('b', 'remote', 10_000))
-    queue.enqueue(segment('c', 'remote', 20_000))
+    for (const item of timeline) queue.enqueue(item)
     await queue.idle()
     expect(requests.map((request) => [request.text, request.context])).toEqual([
       ['text a', []],
@@ -68,6 +72,7 @@ describe('createDialogTranslationQueue', () => {
     const requests: string[] = []
     const updates: [string, unknown][] = []
     const queue = createDialogTranslationQueue({
+      getSegments: () => [],
       translate: ({ text }) => {
         requests.push(text)
         return requests.length === 1 ? first.promise : Promise.resolve('BC')
@@ -93,10 +98,102 @@ describe('createDialogTranslationQueue', () => {
     ])
   })
 
+  it('uses only earlier speech for a queued segment and for a retry', async () => {
+    const initial = deferred<string>()
+    const timeline: DialogSegment[] = []
+    const translate = vi
+      .fn<(request: DialogTranslationRequest) => Promise<string>>()
+      .mockImplementationOnce(() => initial.promise)
+      .mockResolvedValue('ok')
+    const queue = createDialogTranslationQueue({
+      getSegments: () => timeline,
+      translate,
+      targetLanguage: () => 'ru',
+      onUpdate: vi.fn(),
+    })
+    for (const item of [
+      segment('first'),
+      segment('question', 'remote', 100),
+      segment('answer', 'me', 200),
+      segment('follow-up', 'remote', 300),
+    ]) {
+      timeline.push(item)
+      queue.enqueue(item)
+    }
+    initial.resolve('ok')
+    await queue.idle()
+    queue.retry(timeline[1])
+    await queue.idle()
+    expect(
+      translate.mock.calls.map(([request]) =>
+        request.context.map(({ text }) => text)
+      )
+    ).toEqual([
+      [],
+      ['text first'],
+      ['text first', 'text question', 'text answer'],
+      ['text first'],
+    ])
+  })
+
+  it('keeps the newest speech under backlog and leaves dropped speech retryable', async () => {
+    const first = deferred<string>()
+    const onUpdate = vi.fn()
+    const queue = createDialogTranslationQueue({
+      getSegments: () => [],
+      translate: ({ text }) =>
+        text === 'text first' ? first.promise : Promise.resolve(text),
+      targetLanguage: () => 'ru',
+      onUpdate,
+    })
+    queue.enqueue(segment('first'))
+    for (let index = 0; index < 20; index += 1)
+      queue.enqueue(segment(String(index), 'remote', index * 2000))
+    first.resolve('ok')
+    await queue.idle()
+    expect(onUpdate).toHaveBeenCalledWith('0', { translationState: 'failed' })
+    expect(onUpdate).toHaveBeenCalledWith('19', {
+      translationState: 'complete',
+      translation: 'text 19',
+    })
+  })
+
+  it('times out a provider that does not settle and proceeds with newer speech', async () => {
+    vi.useFakeTimers()
+    try {
+      const onFailure = vi.fn()
+      const translate = vi
+        .fn<(request: DialogTranslationRequest) => Promise<string>>()
+        .mockImplementationOnce(() => new Promise(() => {}))
+        .mockResolvedValueOnce('second')
+      const queue = createDialogTranslationQueue({
+        getSegments: () => [],
+        translate,
+        targetLanguage: () => 'ru',
+        onUpdate: vi.fn(),
+        onFailure,
+      })
+      queue.enqueue(segment('old'))
+      await vi.advanceTimersByTimeAsync(5000)
+      queue.enqueue(segment('second'))
+      await vi.advanceTimersByTimeAsync(10_000)
+      await queue.idle()
+      expect(onFailure).toHaveBeenCalledWith(
+        [expect.objectContaining({ id: 'old' })],
+        expect.objectContaining({ name: 'TimeoutError' })
+      )
+      expect(translate.mock.calls[0][0].signal.aborted).toBe(true)
+      expect(translate.mock.calls[1][0].text).toBe('text second')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('translates a failed segment again', async () => {
     let attempt = 0
     const updates: [string, unknown][] = []
     const queue = createDialogTranslationQueue({
+      getSegments: () => [],
       translate: async () => {
         attempt += 1
         if (attempt === 1) throw new Error('offline')
@@ -118,15 +215,16 @@ describe('createDialogTranslationQueue', () => {
 
   it('marks a failed segment and goes on with the next', async () => {
     const updates: [string, unknown][] = []
-    const logError = vi.fn()
+    const onFailure = vi.fn()
     const queue = createDialogTranslationQueue({
+      getSegments: () => [],
       translate: async ({ text }) => {
         if (text === 'text a') throw new Error('offline')
         return 'ok'
       },
       targetLanguage: () => 'de-DE',
       onUpdate: (id, patch) => updates.push([id, patch]),
-      logError,
+      onFailure,
     })
     queue.enqueue(segment('a'))
     queue.enqueue(segment('b', 'remote', 10_000))
@@ -136,13 +234,14 @@ describe('createDialogTranslationQueue', () => {
       'b',
       { translationState: 'complete', translation: 'ok' },
     ])
-    expect(logError).toHaveBeenCalledOnce()
+    expect(onFailure).toHaveBeenCalledOnce()
   })
 
   it('does nothing without a target language', async () => {
     const translate = vi.fn()
     const onUpdate = vi.fn()
     const queue = createDialogTranslationQueue({
+      getSegments: () => [],
       translate,
       targetLanguage: () => '',
       onUpdate,
@@ -157,6 +256,7 @@ describe('createDialogTranslationQueue', () => {
     const first = deferred<string>()
     const updates: [string, unknown][] = []
     const queue = createDialogTranslationQueue({
+      getSegments: () => [],
       translate: ({ text }) =>
         text === 'text a' ? first.promise : Promise.resolve('b'),
       targetLanguage: () => 'fr-FR',
@@ -182,6 +282,7 @@ describe('createDialogTranslationQueue', () => {
     let inFlight = 0
     let maxInFlight = 0
     const queue = createDialogTranslationQueue({
+      getSegments: () => [],
       translate: async () => {
         inFlight += 1
         maxInFlight = Math.max(maxInFlight, inFlight)

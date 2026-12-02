@@ -66,6 +66,28 @@ describe('dialog-selection', () => {
     })
   })
 
+  it('keeps untranslated segments when copying a partially translated turn', () => {
+    const turn = turns[0]
+    expect(
+      getTurnContent(
+        {
+          ...turn,
+          segments: [
+            ...turn.segments,
+            {
+              ...turn.segments[0],
+              id: 'tail',
+              text: 'but wait',
+              translation: undefined,
+              translationState: 'failed',
+            },
+          ],
+        },
+        true
+      )
+    ).toBe('Привет мир but wait')
+  })
+
   describe('formatSelectedTurns', () => {
     it('returns plain text for single turn', () => {
       const result = formatSelectedTurns([turns[0]], options)

@@ -52,6 +52,8 @@
           :is-bubble="true"
           :is-translation-only="dialog.config.isTranslationOnly"
           :translation-lang="dialog.effectiveTranslationLanguage || undefined"
+          :can-retry-translation="Boolean(dialog.translationModel)"
+          :translation-errors="dialog.translationErrors"
           :dialog-id="dialog.currentDialogId"
           :recording-exists="dialog.recordingExists"
           :incomplete-recording-files="dialog.incompleteRecordingFiles"

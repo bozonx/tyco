@@ -1,4 +1,6 @@
+import { AiError } from '@bozonx/ai-kit'
 import {
+  detectTranslationProblems,
   runTranslationPipeline,
   type GlossaryEntry,
 } from '@bozonx/ai-kit/translate'
@@ -8,6 +10,7 @@ import {
 } from '@tyco/shared'
 
 import { repairWithLlm, translateWithLlm } from './llm-translation'
+import { protectedTranslationValues } from './protected-text'
 import { translateWithMachine } from './machine-translation'
 import { UnsupportedTranslationLanguageError } from './translation-errors'
 import { resolveTranslationLanguage } from './translation-languages'
@@ -87,9 +90,9 @@ export function createTranslationClient(deps: TranslationClientDependencies): {
         repair:
           config.qualityGate === 'off'
             ? undefined
-            : ({ translation, problems }) => {
+            : async ({ translation, problems, first }) => {
                 options.onStage?.('repairing')
-                return repairWithLlm(
+                const repaired = await repairWithLlm(
                   deps,
                   text,
                   translation,
@@ -100,6 +103,38 @@ export function createTranslationClient(deps: TranslationClientDependencies): {
                     ? (options.qualityGateRules ?? '')
                     : ''
                 )
+                const remaining = detectTranslationProblems({
+                  source: text,
+                  translated: repaired.translation,
+                  sourceLang:
+                    options.sourceLanguage ?? first.detectedSourceLanguage,
+                  targetLang: options.targetLanguage,
+                  glossary,
+                })
+                if (
+                  remaining.some(
+                    (problem) =>
+                      !problems.some(
+                        (previous) =>
+                          previous.code === problem.code &&
+                          previous.detail === problem.detail
+                      )
+                  ) ||
+                  protectedTextRegressed(
+                    text,
+                    translation,
+                    repaired.translation,
+                    glossary
+                      .filter((entry) => entry.doNotTranslate)
+                      .map((entry) => entry.term)
+                  )
+                ) {
+                  throw new AiError(
+                    'invalid_output',
+                    'Translation review introduced new problems'
+                  )
+                }
+                return repaired
               },
       })
       options.signal?.throwIfAborted()
@@ -132,4 +167,31 @@ function toKitGlossary(
     if (!use) return []
     return [{ term: entry.term, use, doNotTranslate: use === entry.term }]
   })
+}
+
+function protectedTextRegressed(
+  source: string,
+  before: string,
+  after: string,
+  keptTerms: string[]
+): boolean {
+  const count = (text: string) => {
+    const counts = new Map<string, number>()
+    for (const value of protectedTranslationValues(text, keptTerms)) {
+      counts.set(value, (counts.get(value) ?? 0) + 1)
+    }
+    return counts
+  }
+  const expected = count(source)
+  const first = count(before)
+  const repaired = count(after)
+  return [...new Set([...expected.keys(), ...repaired.keys()])].some(
+    (value) => {
+      const want = expected.get(value) ?? 0
+      return (
+        Math.abs(want - (repaired.get(value) ?? 0)) >
+        Math.abs(want - (first.get(value) ?? 0))
+      )
+    }
+  )
 }

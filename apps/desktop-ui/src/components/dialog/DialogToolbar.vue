@@ -207,7 +207,9 @@ const isIdle = computed(
   () => dialog.status === 'idle' || dialog.status === 'failed'
 )
 const isStopping = computed(() => dialog.status === 'stopping')
-const isEmpty = computed(() => !dialog.hasContent)
+const isEmpty = computed(
+  () => !dialog.hasContent || dialog.startsNewDialogForLanguage
+)
 const isNewDialogDisabled = computed(
   () => isEmpty.value && !dialog.currentDialogId
 )

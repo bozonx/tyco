@@ -127,7 +127,7 @@ describe('createTranslationClient', () => {
   })
 
   it('gives the LLM the glossary translation into the target language only', async () => {
-    const runLlm = vi.fn().mockResolvedValue('Translated.')
+    const runLlm = vi.fn().mockResolvedValue('Translated __TYCO_PROTECTED_0__.')
     const client = createTranslationClient({
       getConfig: () =>
         config({
@@ -273,20 +273,14 @@ describe('LLM translation of protected text', () => {
     expect(result.text).toBe('Смотри https://example.com/a')
   })
 
-  it('sends the plain chunk again when the model drops a token', async () => {
-    const runLlm = vi
-      .fn()
-      .mockResolvedValueOnce('Смотри ссылку')
-      .mockResolvedValueOnce('Смотри https://example.com/a')
-    const result = await setup(runLlm).translate('See https://example.com/a', {
-      targetLanguage: 'ru',
-    })
-
-    expect(runLlm).toHaveBeenCalledTimes(2)
-    expect(runLlm.mock.calls[1]?.[0].messages[0]?.content).toContain(
-      'https://example.com/a'
-    )
-    expect(result.text).toBe('Смотри https://example.com/a')
+  it('rejects corrupted protection without resending the plain chunk', async () => {
+    const runLlm = vi.fn().mockResolvedValue('Смотри ссылку')
+    await expect(
+      setup(runLlm).translate('See https://example.com/a', {
+        targetLanguage: 'ru',
+      })
+    ).rejects.toThrow('protected token')
+    expect(runLlm).toHaveBeenCalledOnce()
   })
 
   it('gives a later chunk the end of the previous one for context', async () => {
@@ -332,45 +326,41 @@ it('sends a machine translator plain text, not HTML', async () => {
   expect(result.text).toBe('One\nTwo & three')
 })
 
-it('falls back to unprotected chunk if machine translator corrupts protected tokens', async () => {
-  let callCount = 0
-  const send = vi.fn((_url: URL | RequestInfo, _init?: RequestInit) => {
-    callCount++
-    // First call has protected token, provider returns mangled tokens that cannot be restored
-    if (callCount === 1) {
-      return Promise.resolve(
-        new Response(
-          JSON.stringify({
-            data: {
-              translations: [{ translatedText: 'Corrupted completely' }],
-            },
-          })
-        )
-      )
-    }
-    // Fallback call returns plain translated text
-    return Promise.resolve(
+it('rejects corrupted protection without resending to the machine translator', async () => {
+  const send = vi.fn(
+    async () =>
       new Response(
         JSON.stringify({
-          data: {
-            translations: [{ translatedText: 'Привет https://example.com' }],
-          },
+          data: { translations: [{ translatedText: 'Corrupted completely' }] },
         })
       )
-    )
-  })
-
+  )
   const client = createTranslationClient({
     getConfig: () => config({ provider: 'google' }),
     keys: { get: () => Promise.resolve('secret') },
     transport: { fetch: send, openSocket: vi.fn() },
     runLlm: vi.fn(),
   })
+  await expect(
+    client.translate('Hello https://example.com', { targetLanguage: 'ru' })
+  ).rejects.toThrow('protected token')
+  expect(send).toHaveBeenCalledOnce()
+})
 
-  const result = await client.translate('Hello https://example.com', {
+it('keeps the first translation when the review removes a URL', async () => {
+  const runLlm = vi
+    .fn()
+    .mockResolvedValueOnce('См. __TYCO_PROTECTED_0__')
+    .mockResolvedValueOnce('См. документацию.')
+  const client = createTranslationClient({
+    getConfig: () => config({ qualityGate: 'always' }),
+    keys: { get: vi.fn() },
+    transport: { fetch: vi.fn(), openSocket: vi.fn() },
+    runLlm,
+  })
+  const result = await client.translate('See https://example.org', {
     targetLanguage: 'ru',
   })
-
-  expect(send).toHaveBeenCalledTimes(2)
-  expect(result.text).toBe('Привет https://example.com')
+  expect(result.text).toBe('См. https://example.org')
+  expect(result.quality.repairFailed).toBe(true)
 })

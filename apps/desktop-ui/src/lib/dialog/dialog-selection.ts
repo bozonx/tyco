@@ -1,5 +1,5 @@
 import { formatDialogClock } from './dialog-export'
-import { turnText, turnTranslation, type DialogTurn } from './dialog-transcript'
+import { turnText, type DialogTurn } from './dialog-transcript'
 
 export interface DialogSelectionExportOptions {
   includeMe: boolean
@@ -17,8 +17,16 @@ export function getTurnContent(
   useTranslation: boolean
 ): string {
   if (turn.side === 'remote' && useTranslation) {
-    const translation = turnTranslation(turn)
-    if (translation.trim()) return translation
+    return (
+      turn.segments
+        .map((segment) =>
+          segment.translationState === 'complete'
+            ? segment.translation || ''
+            : segment.text
+        )
+        .filter(Boolean)
+        .join(' ') || turnText(turn)
+    )
   }
   return turnText(turn)
 }
