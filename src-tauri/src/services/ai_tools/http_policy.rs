@@ -8,7 +8,7 @@ use serde_json::Value;
 
 use super::permissions::{
     ai_command_tools, is_core_tool_enabled, is_profile_command_tool_allowed, is_tool_available,
-    whitelist_has, Inherited, ToolCallContext, CORE_SOURCE_KIND,
+    profile_command_config, whitelist_has, ToolCallContext, CORE_SOURCE_KIND,
 };
 use crate::errors::AppError;
 use crate::models::user_config;
@@ -60,12 +60,11 @@ fn refused(message: impl Into<String>) -> AppError {
 enum ContextKind {
     Profile,
     Command,
-    ProfileCommand,
 }
 
 /// The access a context set for a destination, or its default: a profile
-/// asks everywhere, an AI command reaches the internet over HTTPS only. Keep
-/// in sync with `httpAccessSetting` in `lib/chat-tools/http-access.ts`.
+/// asks everywhere, an AI or profile command reaches the internet over HTTPS
+/// only. Keep in sync with `httpAccessSetting` in `lib/chat-tools/http-access.ts`.
 fn own_access(
     kind: ContextKind,
     access: &HttpAccessSettings,
@@ -81,7 +80,7 @@ fn own_access(
     };
     own.unwrap_or(match kind {
         ContextKind::Command => command_default,
-        ContextKind::Profile | ContextKind::ProfileCommand => HttpAccess::Ask,
+        ContextKind::Profile => HttpAccess::Ask,
     })
 }
 
@@ -105,11 +104,8 @@ enum SecretGrants {
     /// A profile chat: `None` allows any secret variable by name (bound to an
     /// origin upon chat approval); `Some(ids)` limits to the picked ids.
     Profile(Option<Vec<String>>),
-    /// An AI command: each for its one origin.
+    /// An AI command or profile command: each for its one origin.
     Command(Vec<HttpSecretGrant>),
-    /// A profile command: none, until a call allowed in the chat can be
-    /// checked here.
-    None,
 }
 
 /// What a call may reach in its context, decided before any connection.
@@ -158,24 +154,30 @@ impl HttpContextPolicy {
                 profile_id,
                 command_id,
             } => {
-                let profile = profile.ok_or_else(|| refused("The profile is unavailable"))?;
+                let _profile = profile.ok_or_else(|| refused("The profile is unavailable"))?;
                 if !is_profile_command_tool_allowed(
                     config,
                     command_id,
                     profile_id,
-                    profile,
                     HTTP_SOURCE_ID,
                     HTTP_TOOL_NAME,
-                    Inherited::WhenEnabled,
                 )? {
                     return Err(refused(
                         "http_request is not enabled for this profile command",
                     ));
                 }
+                let saved = profile_command_config(config, command_id, profile_id)?;
+                let shared = saved
+                    .get("http")
+                    .and_then(|value| {
+                        serde_json::from_value::<HttpCommandSettings>(value.clone()).ok()
+                    })
+                    .unwrap_or_default();
+                let device = device_access(config, "commands", command_id);
                 Ok(Self {
-                    kind: ContextKind::ProfileCommand,
-                    access: profile_access(profile, profile_id),
-                    secrets: SecretGrants::None,
+                    kind: ContextKind::Command,
+                    access: HttpAccessSettings::merged(Some(&shared.access), device.as_ref()),
+                    secrets: SecretGrants::Command(shared.secret_variables),
                 })
             }
             ToolCallContext::AiCommand { command_id } => {
@@ -256,9 +258,6 @@ impl HttpContextPolicy {
             variable_id: id.to_string(),
         };
         match &self.secrets {
-            SecretGrants::None => Err(refused(
-                "A profile command cannot send the secret variables of its profile",
-            )),
             SecretGrants::Profile(None) => Ok(granted),
             SecretGrants::Profile(Some(ids)) if ids.iter().any(|item| item == id) => Ok(granted),
             SecretGrants::Profile(Some(_)) => {
@@ -543,8 +542,7 @@ pub fn validate_config(config: &Value) -> Result<(), AppError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::services::ai_workspace::{ProfileToolSettings, ToolSourceSettings, ToolState};
-    use serde::Deserialize;
+    use crate::services::ai_workspace::{ProfileToolSettings, ToolSourceSettings};
     use serde_json::json;
     use std::collections::HashMap;
 
@@ -597,12 +595,12 @@ mod tests {
         }
     }
 
-    fn profile_command_config(extra: Value, device: Value) -> Value {
+    fn profile_command_config(tools: Value, http: Value, device: Value) -> Value {
         json!({
             "variables": serde_json::from_str::<Value>(VARIABLES).unwrap(),
-            "tools": { "httpLocal": { "profiles": { "work:p1": device } } },
+            "tools": { "httpLocal": { "commands": { "review": device } } },
             "commands": [{ "id": "review", "operationId": "core.profileTask",
-                "operationConfig": { "profileId": "p1", "vaultId": "work", "extraTools": extra } }]
+                "operationConfig": { "profileId": "p1", "vaultId": "work", "tools": tools, "http": http } }]
         })
     }
 
@@ -760,29 +758,41 @@ mod tests {
     }
 
     #[test]
-    fn a_profile_command_reaches_what_its_profile_allows_without_asking() {
-        let config = profile_command_config(json!([]), json!({}));
-        let http = HttpSettings {
-            picked_secret_variable_ids: Some(vec!["tok".into()]),
-            ..access(Some(HttpAccess::Allow), Some(HttpAccess::Ask))
-        };
-        let profile = profile(Some(http), None);
+    fn a_profile_command_uses_its_own_http_settings_and_secrets() {
+        let config = profile_command_config(
+            json!([{ "sourceKind": "core", "sourceId": "http" }]),
+            json!({
+                "access": { "internetHttps": "allow", "internetHttp": "ask" },
+                "secretVariables": [{ "variableId": "tok", "origin": "https://api.example.com" }]
+            }),
+            json!({}),
+        );
+        let profile = profile(None, None);
         let policy = HttpContextPolicy::of(&profile_command(), &config, Some(&profile)).unwrap();
         assert!(policy.ensure_allowed(true, AddressClass::Public).is_ok());
-        // asking is no in a command; local destinations ask by default
+        // asking is no in a command; local destinations are off by default
         assert!(policy.ensure_allowed(false, AddressClass::Public).is_err());
         assert!(policy
             .ensure_allowed(false, AddressClass::Loopback)
             .is_err());
-        // the profile's secrets are not its commands'
+        // command secrets work for their exact origin only
         assert!(policy
             .secret_for(&config, "EXAMPLE_TOKEN", "https://api.example.com")
+            .is_ok());
+        assert!(policy
+            .secret_for(&config, "EXAMPLE_TOKEN", "https://other.example.com")
             .is_err());
     }
 
     #[test]
-    fn a_profile_command_has_the_tool_while_the_profile_has_it_on_or_grants_it() {
-        let off = ProfileToolSettings {
+    fn a_profile_command_requires_http_in_its_own_tools_list() {
+        let none = profile_command_config(json!([]), json!({}), json!({}));
+        let granted = profile_command_config(
+            json!([{ "sourceKind": "core", "sourceId": "http" }]),
+            json!({}),
+            json!({}),
+        );
+        let off_in_profile = ProfileToolSettings {
             sources: HashMap::from([(
                 "core:http".to_string(),
                 ToolSourceSettings { is_enabled: false },
@@ -790,24 +800,15 @@ mod tests {
             tools: HashMap::new(),
             picked_command_ids: None,
         };
-        let asks = ProfileToolSettings {
-            sources: HashMap::new(),
-            tools: HashMap::from([("core:http:http_request".to_string(), ToolState::Ask)]),
-            picked_command_ids: None,
-        };
-        let none = profile_command_config(json!([]), json!({}));
-        let granted = profile_command_config(
-            json!([{ "sourceKind": "core", "sourceId": "http" }]),
-            json!({}),
+        assert!(
+            HttpContextPolicy::of(&profile_command(), &none, Some(&profile(None, None))).is_err()
         );
-        let of = |config: &Value, tools: Option<ProfileToolSettings>| {
-            HttpContextPolicy::of(&profile_command(), config, Some(&profile(None, tools))).is_ok()
-        };
-        assert!(of(&none, None));
-        // the tool's own state only switches it: asking calls are the rows'
-        assert!(of(&none, Some(asks)));
-        assert!(!of(&none, Some(off.clone())));
-        assert!(of(&granted, Some(off)));
+        assert!(HttpContextPolicy::of(
+            &profile_command(),
+            &granted,
+            Some(&profile(None, Some(off_in_profile)))
+        )
+        .is_ok());
     }
 
     #[test]
@@ -826,43 +827,28 @@ mod tests {
                         .map(|value| (key.to_string(), value.clone())))
                     .collect::<serde_json::Map<_, _>>())
             };
-            let shared = pick(&["internetHttps", "internetHttp"]);
+            let shared_access = pick(&["internetHttps", "internetHttp"]);
             let device = pick(&["localNetwork", "loopback"]);
-            let extra = if entry["extra"] == true {
+            let tools = if entry["granted"] == true {
                 json!([{ "sourceKind": "core", "sourceId": "http" }])
             } else {
                 json!([])
             };
-            let mut config = profile_command_config(extra, json!({ "access": device }));
+            let secrets = if entry["secret"].is_string() {
+                json!([{ "variableId": "tok", "origin": "https://api.example.com" }])
+            } else {
+                json!([])
+            };
+            let mut config = profile_command_config(
+                tools,
+                json!({ "access": shared_access, "secretVariables": secrets }),
+                json!({ "access": device }),
+            );
             if entry["globalOff"] == true {
                 config["tools"]["tools"] =
                     json!({ "core:http:http_request": { "isEnabled": false } });
             }
-            let tools = ProfileToolSettings {
-                sources: HashMap::from([(
-                    "core:http".to_string(),
-                    ToolSourceSettings {
-                        is_enabled: entry["sourceOff"] != true,
-                    },
-                )]),
-                tools: entry["state"]
-                    .as_str()
-                    .map(|_| {
-                        (
-                            "core:http:http_request".to_string(),
-                            ToolState::deserialize(&entry["state"]).unwrap(),
-                        )
-                    })
-                    .into_iter()
-                    .collect(),
-                picked_command_ids: None,
-            };
-            let http = HttpSettings {
-                access: serde_json::from_value(shared).unwrap(),
-                picked_secret_variable_ids: Some(vec!["tok".into()]),
-                chat_approvals: None,
-            };
-            let profile = profile(Some(http), Some(tools));
+            let profile = profile(None, None);
             let policy = HttpContextPolicy::of(&profile_command(), &config, Some(&profile));
             assert_eq!(policy.is_ok(), entry["offered"] == true, "{entry}");
             let (is_https, class) = match entry["destination"].as_str().unwrap() {
@@ -873,10 +859,15 @@ mod tests {
             };
             let is_allowed = policy.is_ok_and(|policy| {
                 policy.ensure_allowed(is_https, class).is_ok()
-                    && (entry["secret"] != true
-                        || policy
+                    && match entry["secret"].as_str() {
+                        Some("matching") => policy
                             .secret_for(&config, "EXAMPLE_TOKEN", "https://api.example.com")
-                            .is_ok())
+                            .is_ok(),
+                        Some("otherOrigin") => policy
+                            .secret_for(&config, "EXAMPLE_TOKEN", "https://other.example.com")
+                            .is_ok(),
+                        _ => true,
+                    }
             });
             assert_eq!(is_allowed, entry["expected"] == true, "{entry}");
         }

@@ -7,6 +7,7 @@ import {
   validateOperationSchema,
   validateParseResult,
   validatePluginFields,
+  validateToolAnnotations,
   isPluginError,
   PluginError,
   MAX_CONTRIBUTION_BATCH,
@@ -179,6 +180,8 @@ export function createPluginOperationAdapter(
       )
         throw new Error('Invalid quiet run capability')
       validateOperationSchema(definition.inputSchema)
+      if (definition.annotations !== undefined)
+        validateToolAnnotations(definition.annotations, lifecycle.capabilities)
       if (
         definition.parseText !== undefined &&
         typeof definition.parseText !== 'function'

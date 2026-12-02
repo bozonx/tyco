@@ -103,22 +103,30 @@ The file tools get their roots from the conversation, resolved in Rust
 (`ToolCallContext`), ids and model paths, never absolute paths.
 
 - general: `attachments/` of the conversation, read-only;
-- profile: `attachments/`, plus the profile files (`workspace/`: reading and
-  creating new files with `createOnly` without asking, any other write, an
-  edit, a move and a delete with confirmation, since the webview cannot tell a
-  new file from an existing one before the call) and projects explicitly
+- profile: `attachments/`, plus the profile files (`workspace/`: controlled by
+  `AiProfile.profileFilesAccess` — `readAndCreate` by default, where reading
+  and creating new files with `createOnly` run freely and overwriting,
+  editing, moving and deleting ask; `write` allows overwriting and editing
+  without asking while moving and deleting still ask; `full` allows all
+  operations without asking, with deletions still going to the OS trash; in
+  chat, "Always allow" can raise `profileFilesAccess`) and projects explicitly
   connected to that profile by its `read`, `write` and `delete` permissions.
   A profile
   has no switch for the file tools: only the catalog switches one off
   everywhere;
 - AI command: no files at all;
-- profile AI command (`profileCommand`): the profile files and readable
-  projects, with empty attachments and no chat id. `profileCommandFileRoots`
-  exposes available roots with `read: allow` and marks projects with
-  confirmation-based write access as read-only. Profile files allow reading
-  and create-only writes. The Rust boundary rejects operations that would
-  prompt, including access to sensitive paths set to `ask`. Extra tool grants
-  never change file permissions;
+- profile AI command (`profileCommand`): empty attachments and no chat id.
+  File access is configured explicitly on the command rather than inherited
+  from the profile's chat permissions: `profileFilesAccess` (`none`, `read`,
+  `readAndCreate` by default, `write`, `full`) controls `workspace/` (`none`
+  omits the root; `readAndCreate` allows reading and `createOnly` writes;
+  `write` allows reading, creating, overwriting and editing without moving or
+  deleting; `full` allows moving and deleting to the OS trash), and
+  `projectPermissions` (`Record<projectId, 'read' | 'write' | 'full'>`)
+  explicitly grants access to projects that are still connected to the
+  profile. The Rust boundary (`ConversationFiles::for_profile_command`)
+  enforces these rules and turns sensitive-file `ask` into `deny`. Command
+  `tools` never change file permissions;
 - memory stays a separate capability of a profile.
 
 A root is resolved to its canonical folder, so the folder of an external

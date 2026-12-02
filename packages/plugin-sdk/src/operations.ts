@@ -1,5 +1,5 @@
 import type { InputConfigItem } from './config.js'
-import type { EditorInputSnapshot } from './plugin.js'
+import type { ChatToolAnnotations, EditorInputSnapshot } from './plugin.js'
 
 export type CommandRunSource =
   'menu' | 'toolbar' | 'launcher' | 'voice' | 'external' | 'chat' | 'selection'
@@ -201,6 +201,12 @@ export interface OperationDefinition {
    * commands to validate arguments.
    */
   inputSchema: JsonSchema
+  /**
+   * Optional MCP-style behavior hints used when commands built on this
+   * operation are offered as chat tools. Checked against plugin capabilities;
+   * ignored for third-party plugins.
+   */
+  annotations?: ChatToolAnnotations
   /**
    * Whether the tool may be offered to an LLM chat as a tool. Defaults to true
    * for text transformations. When false, the tool cannot be called directly by

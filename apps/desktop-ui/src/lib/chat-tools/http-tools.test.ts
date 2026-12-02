@@ -246,20 +246,24 @@ describe('http-tools', () => {
     ).toBe('approved')
   })
 
-  it('gives a profile command none of the profile secrets', async () => {
+  it('gives a profile command its own command secrets', async () => {
     const set = (await setup(
-      { access: { internetHttps: 'allow' }, variables: [{ name: 'TOKEN' }] },
+      {
+        access: { internetHttps: 'allow' },
+        variables: [{ name: 'TOKEN', origin: 'https://api.example.com' }],
+      },
       {
         kind: 'profileCommand',
         profileId: 'p1',
         commandId: 'c',
-        settings: undefined,
         catalog: undefined,
-        extraTools: [],
+        tools: [{ sourceKind: 'core', sourceId: 'http' }],
       }
     ).tools)!
     const definition = set.definitions.get('http_request')!
-    expect(definition.description).toContain('No secret variables')
+    expect(definition.description).toContain(
+      'TOKEN for https://api.example.com'
+    )
     expect(
       approve(set)(
         call({ method: 'GET', url: 'https://api.example.com/' }) as never

@@ -1,73 +1,68 @@
 {
   "web": [
-    { "name": "web_search", "expected": true },
-    { "name": "web_fetch", "expected": true },
-    { "name": "web_search", "state": "ask", "expected": false },
-    { "name": "web_fetch", "state": "off", "expected": false },
-    { "name": "web_search", "state": "allow", "expected": true },
+    { "name": "web_search", "expected": false },
+    { "name": "web_fetch", "expected": false },
+    { "name": "web_search", "granted": true, "expected": true },
+    { "name": "web_fetch", "granted": true, "expected": true },
     {
       "name": "web_search",
-      "sourceOff": true,
-      "state": "allow",
-      "expected": false
-    },
-    {
-      "name": "web_search",
-      "sourceOff": true,
-      "extra": true,
-      "expected": true
-    },
-    { "name": "web_fetch", "state": "ask", "extra": true, "expected": true },
-    {
-      "name": "web_fetch",
-      "state": "ask",
-      "extra": true,
+      "granted": true,
       "globalOff": true,
       "expected": false
     },
-    {
-      "name": "web_fetch",
-      "state": "off",
-      "invalidExtra": true,
-      "expected": false
-    }
+    { "name": "web_fetch", "invalidGranted": true, "expected": false }
   ],
   "files": [
-    {
-      "read": "allow",
-      "write": "ask",
-      "delete": "ask",
-      "expected": ["allow", "deny", "deny"]
-    },
-    {
-      "read": "allow",
-      "write": "allow",
-      "delete": "allow",
-      "expected": ["allow", "allow", "allow"]
-    },
-    {
-      "read": "allow",
-      "write": "deny",
-      "delete": "allow",
-      "extra": true,
-      "expected": ["allow", "deny", "deny"]
-    },
-    {
-      "read": "ask",
-      "write": "allow",
-      "delete": "allow",
-      "extra": true,
-      "expected": []
-    },
-    { "read": "deny", "write": "ask", "delete": "ask", "expected": [] }
+    { "access": null, "expected": [] },
+    { "access": "read", "expected": ["allow", "deny", "deny"] },
+    { "access": "write", "expected": ["allow", "allow", "deny"] },
+    { "access": "full", "expected": ["allow", "allow", "allow"] }
   ],
   "profileFiles": [
-    { "operation": "readFile", "expected": true },
-    { "operation": "writeFile", "createOnly": true, "expected": true },
-    { "operation": "writeFile", "createOnly": false, "expected": false },
-    { "operation": "editFile", "expected": false },
-    { "operation": "deletePath", "expected": false },
-    { "operation": "movePath", "expected": false }
+    { "access": "none", "operation": "readFile", "expected": false },
+    { "access": "read", "operation": "readFile", "expected": true },
+    {
+      "access": "read",
+      "operation": "writeFile",
+      "createOnly": true,
+      "expected": false
+    },
+    { "access": "readAndCreate", "operation": "readFile", "expected": true },
+    {
+      "access": "readAndCreate",
+      "operation": "writeFile",
+      "createOnly": true,
+      "expected": true
+    },
+    {
+      "access": "readAndCreate",
+      "operation": "writeFile",
+      "createOnly": false,
+      "expected": false
+    },
+    { "access": "readAndCreate", "operation": "editFile", "expected": false },
+    { "access": "readAndCreate", "operation": "deletePath", "expected": false },
+    { "access": "readAndCreate", "operation": "movePath", "expected": false },
+    { "access": "write", "operation": "readFile", "expected": true },
+    {
+      "access": "write",
+      "operation": "writeFile",
+      "createOnly": false,
+      "expected": true
+    },
+    { "access": "write", "operation": "editFile", "expected": true },
+    { "access": "write", "operation": "deletePath", "expected": false },
+    { "access": "write", "operation": "movePath", "expected": false },
+    { "access": "full", "operation": "readFile", "expected": true },
+    {
+      "access": "full",
+      "operation": "writeFile",
+      "createOnly": false,
+      "expected": true
+    },
+    { "access": "full", "operation": "editFile", "expected": true },
+    { "access": "full", "operation": "deletePath", "expected": true },
+    { "access": "full", "operation": "movePath", "expected": true }
   ],
   "sensitiveFiles": [
     { "access": "allow", "expected": true },
@@ -78,80 +73,79 @@
     {
       "destination": "internetHttps",
       "access": {},
-      "offered": true,
+      "granted": false,
+      "offered": false,
       "expected": false
     },
     {
       "destination": "internetHttps",
-      "access": { "internetHttps": "allow" },
+      "access": {},
+      "granted": true,
+      "offered": true,
+      "expected": true
+    },
+    {
+      "destination": "internetHttps",
+      "access": { "internetHttps": "off" },
+      "granted": true,
+      "offered": true,
+      "expected": false
+    },
+    {
+      "destination": "internetHttp",
+      "access": {},
+      "granted": true,
+      "offered": true,
+      "expected": false
+    },
+    {
+      "destination": "internetHttp",
+      "access": { "internetHttp": "allow" },
+      "granted": true,
       "offered": true,
       "expected": true
     },
     {
       "destination": "internetHttp",
-      "access": { "internetHttps": "allow" },
-      "offered": true,
-      "expected": false
-    },
-    {
-      "destination": "internetHttp",
       "access": { "internetHttp": "ask" },
+      "granted": true,
       "offered": true,
       "expected": false
     },
     {
       "destination": "loopback",
       "access": { "loopback": "allow" },
+      "granted": true,
       "offered": true,
       "expected": true
     },
     {
       "destination": "localNetwork",
       "access": { "localNetwork": "off" },
+      "granted": true,
       "offered": true,
       "expected": false
     },
     {
       "destination": "internetHttps",
       "access": { "internetHttps": "allow" },
-      "state": "ask",
+      "granted": true,
+      "secret": "matching",
       "offered": true,
       "expected": true
     },
     {
       "destination": "internetHttps",
       "access": { "internetHttps": "allow" },
-      "secret": true,
+      "granted": true,
+      "secret": "otherOrigin",
       "offered": true,
       "expected": false
     },
     {
       "destination": "internetHttps",
       "access": { "internetHttps": "allow" },
-      "sourceOff": true,
-      "offered": false,
-      "expected": false
-    },
-    {
-      "destination": "internetHttps",
-      "access": { "internetHttps": "allow" },
-      "state": "off",
-      "extra": true,
-      "offered": true,
-      "expected": true
-    },
-    {
-      "destination": "internetHttps",
-      "access": {},
-      "sourceOff": true,
-      "extra": true,
-      "offered": true,
-      "expected": false
-    },
-    {
-      "destination": "internetHttps",
-      "access": { "internetHttps": "allow" },
-      "extra": true,
+      "granted": true,
       "globalOff": true,
       "offered": false,
       "expected": false

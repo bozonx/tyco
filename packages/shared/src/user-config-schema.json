@@ -1531,7 +1531,7 @@
         "vaultId": { "type": "string", "default": ":" },
         "prompt": { "type": "string", "default": "" },
         "modelId": { "type": "string" },
-        "extraTools": {
+        "tools": {
           "type": "array",
           "items": {
             "type": "object",
@@ -1551,9 +1551,24 @@
             }
           },
           "default": []
+        },
+        "http": {
+          "type": "object",
+          "properties": {},
+          "required": [],
+          "additionalProperties": true
+        },
+        "profileFilesAccess": {
+          "enum": ["none", "read", "readAndCreate", "write", "full"]
+        },
+        "projectPermissions": {
+          "type": "object",
+          "properties": {},
+          "required": [],
+          "additionalProperties": { "enum": ["read", "write", "full"] }
         }
       },
-      "required": ["profileId", "prompt", "extraTools"],
+      "required": ["profileId", "prompt", "tools"],
       "type": "object"
     },
     "scriptOperationConfig": {

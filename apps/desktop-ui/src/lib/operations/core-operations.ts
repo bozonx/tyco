@@ -90,6 +90,11 @@ function transformTool(
     defaultOutputAction: 'insertIntoWindow',
     // a spoken command transforms the selection rather than spoken text
     voiceSelectionRole: 'text',
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      openWorldHint: false,
+    },
     ...tool,
     inputSchema: TEXT_INPUT_SCHEMA,
     run: async (call) => {

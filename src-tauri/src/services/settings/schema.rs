@@ -648,14 +648,12 @@ fn normalize_with_defaults(config: &mut Value, defaults: &Value) -> bool {
     retain_user_variables(config);
     for command in config["commands"].as_array_mut().into_iter().flatten() {
         if let Some(schema) = operation_config_schema(&command["operationId"]) {
-            let tool_ref = &schema["properties"]["extraTools"]["items"];
+            let tool_ref = &schema["properties"]["tools"]["items"];
             let config = &mut command["operationConfig"];
             // A malformed tool name must not be repaired into a whole-source grant.
             if tool_ref.is_object() {
-                if let Some(extra_tools) =
-                    config.get_mut("extraTools").and_then(Value::as_array_mut)
-                {
-                    extra_tools.retain(|item| validate(item, tool_ref, "").is_ok());
+                if let Some(tools) = config.get_mut("tools").and_then(Value::as_array_mut) {
+                    tools.retain(|item| validate(item, tool_ref, "").is_ok());
                 }
             }
             *config = repair(config, schema, defaults);
@@ -1138,7 +1136,7 @@ mod tests {
             "operationConfig": {
                 "profileId": "writer",
                 "prompt": "Review",
-                "extraTools": [
+                "tools": [
                     { "sourceKind": "core", "sourceId": "files" },
                     { "sourceKind": "core", "sourceId": "memory" },
                     { "sourceKind": "core", "sourceId": "attachments" },
@@ -1151,7 +1149,7 @@ mod tests {
         assert!(validate(&config["commands"][0]["operationConfig"], shape, "command").is_err());
         assert!(normalize_with_defaults(&mut config, &PORTABLE_DEFAULTS));
         assert_eq!(
-            config["commands"][0]["operationConfig"]["extraTools"],
+            config["commands"][0]["operationConfig"]["tools"],
             json!([{ "sourceKind": "core", "sourceId": "web", "toolName": "web_fetch" }])
         );
         validate_user_config(&config).unwrap();

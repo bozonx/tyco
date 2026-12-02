@@ -85,22 +85,11 @@ export const MAX_CHAT_TOOL_DESCRIPTION_LENGTH = 2000
  * one with `editor` changes the user's data, so they may not claim
  * `readOnlyHint`
  */
-export function validateChatToolContribution(
+export function validateToolAnnotations(
   value: unknown,
   capabilities: readonly string[]
 ): void {
-  validateContribution(value, 'chatTool')
-  const tool = value as Record<string, unknown>
-  if (typeof tool.labelKey !== 'string' || !tool.labelKey)
-    throw new Error('Missing chat tool label')
-  if (
-    typeof tool.description !== 'string' ||
-    !tool.description.trim() ||
-    tool.description.length > MAX_CHAT_TOOL_DESCRIPTION_LENGTH
-  )
-    throw new Error('Invalid chat tool description')
-  validateOperationSchema(tool.inputSchema)
-  const annotations = tool.annotations ?? {}
+  const annotations = value ?? {}
   if (
     !isRecord(annotations) ||
     Object.entries(annotations).some(([key, hint]) =>
@@ -125,6 +114,24 @@ export function validateChatToolContribution(
     throw new Error(
       'A chat tool of a plugin with editor cannot claim readOnlyHint'
     )
+}
+
+export function validateChatToolContribution(
+  value: unknown,
+  capabilities: readonly string[]
+): void {
+  validateContribution(value, 'chatTool')
+  const tool = value as Record<string, unknown>
+  if (typeof tool.labelKey !== 'string' || !tool.labelKey)
+    throw new Error('Missing chat tool label')
+  if (
+    typeof tool.description !== 'string' ||
+    !tool.description.trim() ||
+    tool.description.length > MAX_CHAT_TOOL_DESCRIPTION_LENGTH
+  )
+    throw new Error('Invalid chat tool description')
+  validateOperationSchema(tool.inputSchema)
+  validateToolAnnotations(tool.annotations, capabilities)
   if (typeof tool.run !== 'function') throw new Error('Missing chat tool run')
 }
 

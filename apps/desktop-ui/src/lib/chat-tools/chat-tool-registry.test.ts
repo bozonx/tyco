@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from 'vitest'
 import { createChatToolPolicy } from './chat-tool-policy'
 import {
   createChatToolRegistry,
-  LEAK_DENIED_REASON,
   type ChatToolDefinition,
   type ChatToolProvider,
 } from './chat-tool-registry'
@@ -399,14 +398,13 @@ describe('chat-tool-registry', () => {
       source: { kind: 'core', id: 'web' },
       annotations: { readOnlyHint: true, openWorldHint: true },
     })
-    const profileCommandContext = (extraTools: ToolRef[]) => {
+    const profileCommandContext = (tools: ToolRef[]) => {
       const scope = {
         kind: 'profileCommand' as const,
         profileId: 'writer',
         commandId: 'digest',
-        settings: undefined,
         catalog: undefined,
-        extraTools,
+        tools,
       }
       return {
         profileId: 'writer',
@@ -436,15 +434,13 @@ describe('chat-tool-registry', () => {
       })
     }
 
-    it('lets a profile command use what its profile allows before personal data', async () => {
-      expect(await decideIn(profileCommandContext([]), false)).toBe('approved')
-    })
-
-    it('refuses an inherited open-world call once the run holds personal data', async () => {
-      expect(await decideIn(profileCommandContext([]), true)).toEqual({
-        type: 'denied',
-        reason: LEAK_DENIED_REASON,
-      })
+    it('offers no non-file tools unless granted to the profile command', async () => {
+      const policy = createChatToolPolicy({ canAsk: false })
+      const set = await createChatToolRegistry({
+        providers: () => [provider([webFetch])],
+        policy,
+      }).resolve(profileCommandContext([]))
+      expect(set).toBeNull()
     })
 
     it('lets a tool granted to the command by name carry data out', async () => {
@@ -456,7 +452,7 @@ describe('chat-tool-registry', () => {
       ).toBe('approved')
     })
 
-    it('refuses an inherited tool when its extra grant is removed after approval', async () => {
+    it('refuses a tool when its grant is removed after approval', async () => {
       const context = profileCommandContext([
         { sourceKind: 'core', sourceId: 'web' },
       ])
@@ -476,13 +472,13 @@ describe('chat-tool-registry', () => {
         })
 
       expect(decide()).toBe('approved')
-      currentScope = { ...context.scope, extraTools: [] }
+      currentScope = { ...context.scope, tools: [] }
 
       await expect(run(set, 'web_fetch', input, toolCallId)).rejects.toThrow(
-        LEAK_DENIED_REASON
+        'changed during this turn'
       )
       expect(execute).not.toHaveBeenCalled()
-      expect(decide()).toEqual({ type: 'denied', reason: LEAK_DENIED_REASON })
+      expect(decide()).toBe('denied')
     })
 
     it("counts an AI command's whitelist as the grant", async () => {

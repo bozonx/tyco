@@ -101,6 +101,44 @@ describe('command-tools', () => {
     expect(tools[0]!.label).toBe('Command 1')
   })
 
+  it('excludes other profiles core.profileTask commands by default unless explicitly picked', async () => {
+    const regular = mockCommand({ id: 'reg', name: 'Regular' })
+    const ownProfileCmd = mockCommand({
+      id: 'own',
+      name: 'Own Profile Cmd',
+      operationId: 'core.profileTask',
+      operationConfig: { profileId: 'p1', prompt: 'Do own', tools: [] },
+    })
+    const otherProfileCmd = mockCommand({
+      id: 'other',
+      name: 'Other Profile Cmd',
+      operationId: 'core.profileTask',
+      operationConfig: { profileId: 'p2', prompt: 'Do other', tools: [] },
+    })
+    const provider = createCommandToolProvider({
+      commands: () => [regular, ownProfileCmd, otherProfileCmd],
+      operations: createLookup({
+        script: mockTool(),
+        'core.profileTask': mockTool(),
+      }),
+    })
+
+    const defaultTools = await provider.tools({
+      ...toolContext('p1', undefined),
+      modelId: 'm1',
+    })
+    expect(defaultTools.map((t) => t.label)).toEqual([
+      'Regular',
+      'Own Profile Cmd',
+    ])
+
+    const pickedTools = await provider.tools({
+      ...toolContext('p1', profileSettings({ commandIds: ['other'] })),
+      modelId: 'm1',
+    })
+    expect(pickedTools.map((t) => t.label)).toEqual(['Other Profile Cmd'])
+  })
+
   it('skips commands without a description or with blank description', async () => {
     const cmdBlank = mockCommand({ id: 'cmd-1', description: '   ' })
     const cmdEmpty = mockCommand({ id: 'cmd-2', description: '' })
@@ -263,5 +301,80 @@ describe('command-tools', () => {
         },
       })
     )
+  })
+
+  it('uses operation annotations and omits givesUntrustedContent only for built-in local operations', async () => {
+    const localOp = mockTool({
+      id: 'core.transformation',
+      owner: { kind: 'core' },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        openWorldHint: false,
+      },
+    })
+    const scriptOp = mockTool({
+      id: 'script',
+      owner: { kind: 'core' },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        openWorldHint: true,
+      },
+    })
+    const thirdPartyOp = mockTool({
+      id: 'thirdParty.clean',
+      owner: { kind: 'plugin', pluginId: 'thirdParty' },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        openWorldHint: false,
+      },
+    })
+    const provider = createCommandToolProvider({
+      commands: () => [
+        mockCommand({
+          id: 'local',
+          name: 'Local',
+          operationId: 'core.transformation',
+        }),
+        mockCommand({ id: 'sh', name: 'Script', operationId: 'script' }),
+        mockCommand({
+          id: 'tp',
+          name: 'Third Party',
+          operationId: 'thirdParty.clean',
+        }),
+      ],
+      operations: createLookup({
+        'core.transformation': localOp,
+        script: scriptOp,
+        'thirdParty.clean': thirdPartyOp,
+      }),
+      isBuiltinPlugin: () => false,
+    })
+
+    const tools = await provider.tools({
+      ...toolContext('p1', undefined),
+      modelId: 'm1',
+    })
+    const byLabel = new Map(tools.map((t) => [t.label, t]))
+
+    expect(byLabel.get('Local')?.annotations).toEqual({
+      readOnlyHint: true,
+      destructiveHint: false,
+      openWorldHint: false,
+    })
+    expect(byLabel.get('Local')?.givesUntrustedContent).toBeUndefined()
+
+    expect(byLabel.get('Script')?.annotations).toEqual({
+      readOnlyHint: false,
+      destructiveHint: true,
+      openWorldHint: true,
+    })
+    expect(byLabel.get('Script')?.givesUntrustedContent).toBe(true)
+
+    // Third-party plugin annotations are untrusted
+    expect(byLabel.get('Third Party')?.annotations).toEqual({})
+    expect(byLabel.get('Third Party')?.givesUntrustedContent).toBe(true)
   })
 })

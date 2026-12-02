@@ -473,12 +473,10 @@ export function normalizeCommands(value: unknown): UserConfig['commands'] {
     if (!toolSchema) continue
     const shape = toolSchema as Schema
     const config = command.operationConfig
-    const toolRef = shape.properties?.extraTools?.items
+    const toolRef = shape.properties?.tools?.items
     // A malformed tool name must not be repaired into a whole-source grant.
-    if (toolRef && Array.isArray(config.extraTools))
-      config.extraTools = config.extraTools.filter((item) =>
-        valid(item, toolRef)
-      )
+    if (toolRef && Array.isArray(config.tools))
+      config.tools = config.tools.filter((item) => valid(item, toolRef))
     command.operationConfig = repair(config, shape) as Record<string, unknown>
   }
   return deduplicate(

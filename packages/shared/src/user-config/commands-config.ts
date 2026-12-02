@@ -159,7 +159,20 @@ export interface AiCommandOperationConfig {
   http?: HttpCommandSettings
 }
 
-/** A command run with the non-interactive permissions of its profile. */
+/**
+ * Access to the profile's `workspace/` files in a profile command. Defaults to
+ * `'readAndCreate'` when unset.
+ */
+export type ProfileCommandFilesAccess =
+  'none' | 'read' | 'readAndCreate' | 'write' | 'full'
+
+/** Access to a connected project in a profile command. */
+export type ProfileCommandProjectAccess = 'read' | 'write' | 'full'
+
+/**
+ * A command run with the instructions, read-only memory and explicitly granted
+ * tools, HTTP access and file access of its profile.
+ */
 export interface ProfileCommandOperationConfig {
   profileId: string
   vaultId?: string
@@ -169,7 +182,27 @@ export interface ProfileCommandOperationConfig {
    * or gone
    */
   modelId?: string
-  extraTools: ToolRef[]
+  /**
+   * The whitelist of the command: commands, the web, HTTP, system, plugin
+   * tools, MCP tools. An empty list gives the command no non-file tools.
+   */
+  tools: ToolRef[]
+  /**
+   * What `http_request` may reach: the network access and the secret variables
+   * given out, each for one origin. The local destinations are in
+   * `tools.httpLocal.commands` of the device.
+   */
+  http?: HttpCommandSettings
+  /**
+   * Access to the profile's `workspace/` files. Defaults to `'readAndCreate'`
+   * when unset.
+   */
+  profileFilesAccess?: ProfileCommandFilesAccess
+  /**
+   * Explicit access to connected projects of the profile, keyed by project id.
+   * Empty or omitted gives the command no project access.
+   */
+  projectPermissions?: Record<string, ProfileCommandProjectAccess>
 }
 
 /** `operationConfig` of a `webhook` command */

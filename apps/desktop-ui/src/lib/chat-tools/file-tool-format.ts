@@ -2,6 +2,7 @@ import type {
   AiFileEntry,
   AiFileRoot,
   AiFileToolOutput,
+  ProfileCommandFilesAccess,
   SensitiveFileAccess,
 } from '@tyco/shared'
 
@@ -223,15 +224,24 @@ export function formatFileRoots(
   roots: readonly AiFileRoot[],
   sensitiveAccess: SensitiveFileAccess = 'ask',
   isProfileCommand = false,
-  projectRoot?: string
+  projectRoot?: string,
+  profileCommandFilesAccess?: ProfileCommandFilesAccess
 ): string {
   const hasProfileFiles = roots.some((root) => root.path === PROFILE_FILES_ROOT)
   const hasProjects = roots.some((root) => root.name)
   const lines = roots.map((root) => {
     if (root.path === 'attachments')
       return `- attachments/ — the files the user attached to this conversation, by their names. Read-only, and they go when the chat is deleted; write a copy elsewhere to change or keep one.`
-    if (isProfileCommand && root.path === PROFILE_FILES_ROOT)
+    if (isProfileCommand && root.path === PROFILE_FILES_ROOT) {
+      const level = profileCommandFilesAccess ?? 'readAndCreate'
+      if (level === 'read')
+        return "- workspace/ — the profile's own folder; read-only."
+      if (level === 'write')
+        return "- workspace/ — the profile's own folder; read and write."
+      if (level === 'full')
+        return "- workspace/ — the profile's own folder; read, write, move and delete."
       return "- workspace/ — the profile's own folder. Read files and create new ones with write_file and createOnly: true."
+    }
     if (!root.name)
       return `- ${root.path}/ — the profile's own folder. It outlives this chat and is reachable from every chat of the profile; you manage it, the user rarely looks inside.`
     const about = root.description ? ` (${root.description})` : ''

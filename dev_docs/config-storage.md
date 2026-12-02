@@ -245,8 +245,9 @@ reference `tyco-secret:var.<id>`:
 bind_variable_secrets`), so changing a URL needs no new key; a URL that holds
   a secret gets its origin from the values of the secrets. No other request
   can send it. Messages and the action log show the origin of a URL only;
-- it goes over HTTPS only (`request::resolve_secret`); the webhook settings
-  warn about an `http://` address that would send one;
+- plain HTTP (`http://`) with a secret variable is allowed when explicitly
+  configured in the webhook, while the webhook editor shows a warning about
+  sending a secret over an unencrypted connection;
 - a reference in the query string of a webhook is never filled
   (`request::prepare_webhook`): the text of the run goes there, so only a
   marker fills a secret into its URL;
@@ -352,9 +353,13 @@ section (`appearance.uiScalePercent`), never in a user entity.
 The device fields are `hotkeys`, `windowInsertion`, `externalAccess`,
 `appearance.uiScalePercent`, `aiVaults.attached`, `aiVaults.profileTabOrder`, `stt.microphoneId`,
 `stt.microphoneLabel`, `stt.listenAppId`, `stt.listenAppLabel`, `stt.providers.sherpaOnnx`,
-`tools.httpLocal` (the local network and loopback access of
-`http_request`, by profile reference and command id;
-see `architecture.md`, "The http_request tool"), `isInDevelopment` and
+`tools.httpLocal` (the local network and loopback access of `http_request`, by
+profile reference and command id, plus device-local `chatApprovals` for
+`private`/`loopback` origins under `tools.httpLocal.profiles.<id>`; synced
+profile settings — `http.pickedSecretVariableIds`, `profileFilesAccess`, and
+`chatApprovals` for `public` HTTP origins and `leakTargets` — live in
+`profile.json`; see `architecture.md`, "The http_request tool"),
+`isInDevelopment` and
 `variableValues`. An unknown field goes back
 to the file it was read from, so a device field of a newer build never reaches
 `config.json` through an older one. Both parts carry `configVersion`; when

@@ -227,12 +227,9 @@ it('waits for instructions that are still being put together', async () => {
   expect(system).toMatch(/^Operating system: Linux\.\n\nCommand instructions:/)
 })
 
-it.each([
-  ['read-only', false],
-  ['off', true],
-] as const)(
-  'decides an inherited web call of a profile command by its memory: %s',
-  async (memoryMode, isApproved) => {
+it.each(['read-only', 'off'] as const)(
+  'allows an explicitly granted web call of a profile command with memory: %s',
+  async (memoryMode) => {
     let decision: unknown
     async function* stream(
       _task: string,
@@ -253,38 +250,40 @@ it.each([
       instructions: () => '',
       defaultMaxSteps: () => 3,
     })
-    await run({ prompt: 'Digest', tools: [] }, 'text', [], {
-      signal: new AbortController().signal,
-      profile: {
-        scope: {
-          kind: 'profileCommand',
-          profileId: 'writer',
-          commandId: 'digest',
-          settings: undefined,
-          catalog: undefined,
-          extraTools: [],
+    await run(
+      { prompt: 'Digest', tools: [{ sourceKind: 'core', sourceId: 'web' }] },
+      'text',
+      [],
+      {
+        signal: new AbortController().signal,
+        profile: {
+          scope: {
+            kind: 'profileCommand',
+            profileId: 'writer',
+            commandId: 'digest',
+            catalog: undefined,
+            tools: [{ sourceKind: 'core', sourceId: 'web' }],
+          },
+          instructions: 'Memory: the user is Ann',
+          memoryMode,
         },
-        instructions: 'Memory: the user is Ann',
-        memoryMode,
-      },
-      providers: [
-        {
-          id: 'web',
-          tools: () => [
-            {
-              name: 'web_fetch',
-              source: { kind: 'core', id: 'web' },
-              annotations: { readOnlyHint: true, openWorldHint: true },
-              description: 'Fetches a page',
-              inputSchema: { type: 'object', properties: {} },
-              execute: async () => 'page',
-            },
-          ],
-        },
-      ],
-    })
-    expect(decision).toEqual(
-      isApproved ? 'approved' : expect.objectContaining({ type: 'denied' })
+        providers: [
+          {
+            id: 'web',
+            tools: () => [
+              {
+                name: 'web_fetch',
+                source: { kind: 'core', id: 'web' },
+                annotations: { readOnlyHint: true, openWorldHint: true },
+                description: 'Fetches a page',
+                inputSchema: { type: 'object', properties: {} },
+                execute: async () => 'page',
+              },
+            ],
+          },
+        ],
+      }
     )
+    expect(decision).toEqual('approved')
   }
 )

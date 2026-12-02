@@ -5,6 +5,7 @@ import type {
   AiFileRoot,
   AiFileToolOutput,
   AiFileToolRequest,
+  ProfileCommandFilesAccess,
   ProfileFilesAccess,
   ProjectAccessMode,
   SensitiveFileRules,
@@ -16,8 +17,10 @@ import type { JsonSchema } from '@tyco/plugin-sdk'
 
 import { effectiveProfileFilesAccess } from '../ai-profiles/profile-chat-approvals'
 import {
+  effectiveProfileCommandFilesAccess,
   profileCommandFileRoots,
   profileCommandSensitiveAccess,
+  type ProfileCommandFileAccessPolicy,
 } from '../profile-commands/profile-command-config'
 import { isStricterAccess, stricterAccess } from './chat-tool-policy'
 import { fileRootPathOf, PROFILE_FILES_ROOT } from './file-location'
@@ -424,13 +427,17 @@ const FILE_TOOLS: readonly FileToolSpec[] = [
 
 function profileCommandFileToolFits(
   spec: FileToolSpec,
-  roots: readonly AiFileRoot[]
+  roots: readonly AiFileRoot[],
+  profileFilesAccess?: ProfileCommandFilesAccess
 ): boolean {
+  const isCreateOnlyProfileFiles =
+    effectiveProfileCommandFilesAccess(profileFilesAccess) === 'readAndCreate'
   return (spec.pathAccess ?? [spec.access]).every((access) =>
     roots.some(
       (root) =>
         root[access] === 'allow' &&
-        (root.path !== PROFILE_FILES_ROOT ||
+        (!isCreateOnlyProfileFiles ||
+          root.path !== PROFILE_FILES_ROOT ||
           access === 'read' ||
           spec.name === 'write_file')
     )
@@ -441,10 +448,13 @@ export function profileCommandFileCapabilities(
   scope: Extract<ToolScope, { kind: 'profileCommand' }>,
   roots: readonly AiFileRoot[]
 ) {
-  const visible = profileCommandFileRoots(roots)
+  const visible = profileCommandFileRoots(roots, {
+    profileFilesAccess: scope.profileFilesAccess,
+    projectPermissions: scope.projectPermissions,
+  })
   const tools = FILE_TOOLS.filter(
     (spec) =>
-      profileCommandFileToolFits(spec, visible) &&
+      profileCommandFileToolFits(spec, visible, scope.profileFilesAccess) &&
       toolStateIn(scope, {
         source: FILES_SOURCE,
         name: spec.name,
@@ -464,7 +474,8 @@ export function profileCommandFileCapabilities(
     writableProjectCount: projects.filter((root) =>
       tools.some(
         (spec) =>
-          spec.access !== 'read' && profileCommandFileToolFits(spec, [root])
+          spec.access !== 'read' &&
+          profileCommandFileToolFits(spec, [root], scope.profileFilesAccess)
       )
     ).length,
   }
@@ -483,7 +494,11 @@ export function createFileToolProvider(
   // the roots a turn's tools were made with, for its instructions
   const turnFiles = new WeakMap<
     ChatToolContext,
-    { roots: AiFileRoot[]; projectRoot?: string }
+    {
+      roots: AiFileRoot[]
+      projectRoot?: string
+      profileCommandPolicy?: ProfileCommandFileAccessPolicy
+    }
   >()
   const readVersions = createFileReadVersions()
   const conversationId = () => deps.getConversationId?.() ?? ''
@@ -530,7 +545,11 @@ export function createFileToolProvider(
     spec: FileToolSpec,
     scope: FileToolScope,
     /** The roots of the turn, updated when a call finds them changed */
-    turn: { roots: readonly AiFileRoot[]; projectRoot?: string },
+    turn: {
+      roots: readonly AiFileRoot[]
+      projectRoot?: string
+      profileCommandPolicy?: ProfileCommandFileAccessPolicy
+    },
     source: ToolSourceRef
   ): ChatToolDefinition {
     const inputOf = (input: unknown): Input => {
@@ -590,6 +609,14 @@ export function createFileToolProvider(
 
     const profileFilesAskFor = (access: FileAccess, input: Input): boolean => {
       if (access === 'read') return false
+      if (scope.context.kind === 'profileCommand') {
+        const level = effectiveProfileCommandFilesAccess(
+          turn.profileCommandPolicy?.profileFilesAccess
+        )
+        if (level === 'readAndCreate')
+          return !(spec.name === 'write_file' && input.createOnly === true)
+        return false
+      }
       const level = effectiveProfileFilesAccess(deps.getProfileFilesAccess?.())
       if (level === 'full') return false
       if (level === 'write') return access === 'delete'
@@ -715,7 +742,10 @@ export function createFileToolProvider(
 
     const execute = async (input: unknown, options: ChatToolExecuteOptions) => {
       if (scope.context.kind === 'profileCommand') {
-        turn.roots = profileCommandFileRoots(await deps.listRoots(scope))
+        turn.roots = profileCommandFileRoots(
+          await deps.listRoots(scope),
+          turn.profileCommandPolicy
+        )
         if (accessFor(input) !== 'allow')
           throw new Error(
             'This file operation requires permission the profile command does not have'
@@ -833,9 +863,11 @@ export function createFileToolProvider(
       }
       const { scope: toolScope } = context
       const hasFolders =
-        (toolScope.kind === 'profile' || toolScope.kind === 'profileCommand') &&
-        isSourceAvailable(toolScope.catalog, FILES_SOURCE) &&
-        isSourceEnabledInProfile(toolScope.settings, FILES_SOURCE)
+        (toolScope.kind === 'profile' &&
+          isSourceAvailable(toolScope.catalog, FILES_SOURCE) &&
+          isSourceEnabledInProfile(toolScope.settings, FILES_SOURCE)) ||
+        (toolScope.kind === 'profileCommand' &&
+          isSourceAvailable(toolScope.catalog, FILES_SOURCE))
       if (!hasFolders && !scope.attachments.length) return []
       let roots: AiFileRoot[]
       try {
@@ -845,8 +877,15 @@ export function createFileToolProvider(
         deps.warn?.(`The file tools are unavailable: ${String(error)}`)
         return []
       }
+      const profileCommandPolicy =
+        toolScope.kind === 'profileCommand'
+          ? {
+              profileFilesAccess: toolScope.profileFilesAccess,
+              projectPermissions: toolScope.projectPermissions,
+            }
+          : undefined
       if (toolScope.kind === 'profileCommand')
-        roots = profileCommandFileRoots(roots)
+        roots = profileCommandFileRoots(roots, profileCommandPolicy)
       const projectId =
         hasFolders && toolScope.kind === 'profile'
           ? deps.getProjectId?.()
@@ -856,13 +895,18 @@ export function createFileToolProvider(
         roots,
         projectRoot:
           path && roots.some((root) => root.path === path) ? path : undefined,
+        profileCommandPolicy,
       }
       turnFiles.set(context, turn)
       if (hasFolders) {
         const specs =
           toolScope.kind === 'profileCommand'
             ? FILE_TOOLS.filter((spec) =>
-                profileCommandFileToolFits(spec, roots)
+                profileCommandFileToolFits(
+                  spec,
+                  roots,
+                  toolScope.profileFilesAccess
+                )
               )
             : FILE_TOOLS
         return specs.map((spec) => definition(spec, scope, turn, FILES_SOURCE))
@@ -881,7 +925,8 @@ export function createFileToolProvider(
         turn.roots,
         isProfileCommand ? profileCommandSensitiveAccess(access) : access,
         isProfileCommand,
-        turn.projectRoot
+        turn.projectRoot,
+        turn.profileCommandPolicy?.profileFilesAccess
       )
     },
   }

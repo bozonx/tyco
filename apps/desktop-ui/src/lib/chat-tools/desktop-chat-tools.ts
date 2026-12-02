@@ -244,7 +244,7 @@ export function createDesktopHttpToolProvider(
         )
         return variable?.isSecret ? variable.name : undefined
       }
-      if (scope.kind === 'profile' || scope.kind === 'profileCommand') {
+      if (scope.kind === 'profile') {
         const shared = deps.getProfileHttp?.(scope.profileId)
         const allSecrets = (config?.variables ?? []).filter(
           (item) => item.isSecret
@@ -253,28 +253,26 @@ export function createDesktopHttpToolProvider(
         const granted = picked
           ? allSecrets.filter((item) => picked.includes(item.id))
           : allSecrets
-        const chatApprovals =
-          scope.kind === 'profile'
-            ? mergedProfileHttpApprovals(
-                deps.getProfileChatApprovals?.(scope.profileId),
-                deviceProfileHttpSettings(config?.tools, scope.profileId)
-              )
-            : undefined
+        const chatApprovals = mergedProfileHttpApprovals(
+          deps.getProfileChatApprovals?.(scope.profileId),
+          deviceProfileHttpSettings(config?.tools, scope.profileId)
+        )
         return {
           access: mergedHttpAccess(
             shared?.access,
             deviceHttpAccess(config?.tools, 'profiles', scope.profileId)
           ),
           variables: granted.map((item) => ({ id: item.id, name: item.name })),
-          ...(chatApprovals?.length ? { chatApprovals } : {}),
+          ...(chatApprovals.length ? { chatApprovals } : {}),
         }
       }
-      if (scope.kind === 'aiCommand') {
+      if (scope.kind === 'aiCommand' || scope.kind === 'profileCommand') {
         const command = config?.commands.find(
           (item) => item.id === scope.commandId
         )
         const shared =
-          command?.operationId === 'core.aiTask'
+          command?.operationId === 'core.aiTask' ||
+          command?.operationId === 'core.profileTask'
             ? (command.operationConfig as { http?: HttpCommandSettings }).http
             : undefined
         return {
@@ -453,6 +451,7 @@ export function createDesktopChatToolProviders(
           environment: deps.environment,
           warn: deps.warn,
           runLimitSec: deps.commandRunLimitSec,
+          isBuiltinPlugin: deps.pluginTools?.isBuiltin,
         })
       : undefined
 

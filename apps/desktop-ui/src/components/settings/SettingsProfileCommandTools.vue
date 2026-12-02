@@ -69,7 +69,7 @@
         </div>
         <ul class="profile-command-tools-list">
           <li
-            v-for="command in supportedCommands"
+            v-for="command in visibleCommands"
             :key="command.id"
             class="profile-command-item"
             :title="command.description"
@@ -156,6 +156,7 @@
 import { computed, inject, ref } from 'vue'
 
 import { useI18n } from '../../composables/use-i18n'
+import { isCommandOfferedByDefaultForProfile } from '../../lib/chat-tools/command-tools'
 import {
   COMMANDS_SOURCE,
   COMMAND_TOOL,
@@ -189,6 +190,7 @@ import type {
  */
 const props = defineProps<{
   commands: readonly CommandConfig[]
+  profileId?: string
   tools: ProfileToolSettings | undefined
   catalog: ToolCatalogSettings | undefined
   currentPlatform?: string
@@ -246,6 +248,16 @@ function formatPlatforms(command: CommandConfig): string {
 }
 
 const supportedCommands = computed(() => props.commands.filter(isSupported))
+const defaultSupportedCommands = computed(() =>
+  props.profileId
+    ? supportedCommands.value.filter((cmd) =>
+        isCommandOfferedByDefaultForProfile(cmd, props.profileId!)
+      )
+    : supportedCommands.value
+)
+const visibleCommands = computed(() =>
+  isPicking.value ? supportedCommands.value : defaultSupportedCommands.value
+)
 const unsupportedCommands = computed(() =>
   props.commands.filter((cmd) => !isSupported(cmd))
 )
@@ -294,10 +306,14 @@ const existingPickedIds = () => {
 const pick = (commandIds: readonly string[] | undefined) =>
   emit('update', withPickedCommands(props.tools, commandIds))
 
-/** Picking starts from what is offered now: every command */
+/** Picking starts from what is offered by default for this profile */
 function setPicking(isOn: boolean) {
   if (isOn === isPicking.value) return
-  pick(isOn ? supportedCommands.value.map((command) => command.id) : undefined)
+  pick(
+    isOn
+      ? defaultSupportedCommands.value.map((command) => command.id)
+      : undefined
+  )
 }
 
 function toggle(commandId: string, isOn: boolean) {

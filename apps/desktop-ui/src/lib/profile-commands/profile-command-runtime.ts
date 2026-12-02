@@ -43,12 +43,7 @@ export function createProfileCommandRuntime(
     if (!profileId || !commandId) return undefined
     const profile = await deps.loadProfile(profileId).catch(() => undefined)
     if (!profile) return undefined
-    const scope = profileCommandScope(
-      config,
-      commandId,
-      profile,
-      deps.catalog()
-    )
+    const scope = profileCommandScope(config, commandId, deps.catalog())
     return {
       scope,
       profile,
@@ -96,7 +91,9 @@ export function createProfileCommandRuntime(
             isAvailable:
               saved !== undefined &&
               profileCommandProfileKey(saved) === scope.profileId,
-            extraTools: saved?.extraTools ?? [],
+            tools: saved?.tools ?? [],
+            profileFilesAccess: saved?.profileFilesAccess,
+            projectPermissions: saved?.projectPermissions,
           }
         },
       }

@@ -23,7 +23,7 @@ vi.mock('../../composables/use-plugin-tool-sources', () => ({
 }))
 
 describe('AiCommandOperationFields', () => {
-  it('offers the tools the profile asks for first, marked, in the picker', async () => {
+  it('configures profile files, projects and tools independently for a profile command', async () => {
     const desktop = installFakeDesktop()
     const profile = {
       id: 'work:writer',
@@ -35,7 +35,15 @@ describe('AiCommandOperationFields', () => {
       updatedAt: 1,
     }
     desktop.backend.handle('list_ai_profiles', () => [profile])
-    desktop.backend.handle('list_ai_file_roots', () => [])
+    desktop.backend.handle('list_ai_file_roots', () => [
+      {
+        path: 'projects/docs',
+        name: 'Docs',
+        read: 'allow',
+        write: 'ask',
+        delete: 'ask',
+      },
+    ])
     const profiles = useAiProfilesStore(desktop.pinia)
     await profiles.loadAll()
     const command = createCommand('core.profileTask', 'agent')
@@ -43,28 +51,27 @@ describe('AiCommandOperationFields', () => {
       profileId: 'writer',
       vaultId: 'work',
       prompt: 'Review',
-      extraTools: [],
+      tools: [],
     }
     const wrapper = mount(AiCommandOperationFields, {
       props: { command, warnings: [] },
       global: { plugins: [desktop.pinia], stubs: { ConfirmModal: true } },
     })
     await flushPromises()
-    expect(wrapper.text()).toContain('commands.profileCapabilitiesSummary')
-    expect(wrapper.text()).not.toContain('commands.profileAsksNote')
+    expect(wrapper.text()).toContain('commands.profileContextNote')
+    expect(wrapper.text()).toContain('Docs')
 
     const modal = wrapper.getComponent(AiCommandAddToolModal)
     const web = modal
       .props('candidateGroups')
       .find((group: { id: string }) => group.id === 'web')!
-    expect(web.items[1]).toMatchObject({
-      ref: { sourceKind: 'core', sourceId: 'web', toolName: 'web_fetch' },
-      note: 'commands.profileAsksNote',
-    })
-    modal.vm.$emit('add', web.items[1].ref)
+    const fetchItem = web.items.find(
+      (item: { ref: ToolRef }) => item.ref.toolName === 'web_fetch'
+    )!
+    modal.vm.$emit('add', fetchItem.ref)
     expect(wrapper.emitted('update')).toEqual([
       [
-        'extraTools',
+        'tools',
         [{ sourceKind: 'core', sourceId: 'web', toolName: 'web_fetch' }],
       ],
     ])

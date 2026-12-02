@@ -148,20 +148,27 @@ tool; it stays only in project permissions.
   `asksAfterUntrustedContent`): the memory steers every chat to come.
 
 **Profile AI commands.** `core.profileTask` uses the shared AI command
-loop with the selected profile’s live instructions, files, project rights,
-tools and HTTP secret grants. The model follows `llm.tasks.aiTask` unless
-`modelId` is set on the command. Memory is capped at read-only, with no
-automatic compaction. Runs have no conversation, use empty attachments
-and pass no chat id.
+loop with the selected profile’s live instructions (`SOUL.md`), read-only
+memory (when memory is enabled on the profile), and its own independent
+contract for tools, HTTP access/secrets, profile files (`workspace/`) and
+connected projects. The model follows `llm.tasks.aiTask` unless `modelId` is
+set on the command. Memory is capped at read-only, with no automatic
+compaction. Runs have no conversation, use empty attachments and pass no chat
+id.
 
-`toolStateIn` resolves the `profileCommand` scope. A tool must be enabled in
-the global catalog and either resolve to `allow` in the profile or be covered
-by the command’s `extraTools`. File access is decided by the individual
-operation (see [Conversation files](chat-files.md#tools)). Files, memory and
-attachments cannot be granted through `extraTools`. `isGrantedByCommand`
-distinguishes an explicit grant from an inherited tool when the leak policy
-would ask for confirmation and nobody can answer. From chat, a profile
-command is a `COMMAND_TOOL`, with the usual approval and leak policy.
+`toolStateIn` resolves the `profileCommand` scope without inheriting from
+`AiProfile.tools`: a non-file, non-memory tool must be enabled in the global
+catalog and explicitly listed in `ProfileCommandOperationConfig.tools`.
+`core:files` and `core:memory` stay outside `tools` (file access follows
+`profileFilesAccess` and `projectPermissions` on the command; see
+[Conversation files](chat-files.md#tools)). Files, memory and attachments
+cannot be granted through `tools`. Because every external tool is granted
+explicitly in `tools`, `isGrantedByCommand` covers all of them when the leak
+policy checks a non-interactive run. From chat, a profile command is a
+`COMMAND_TOOL`, with the usual approval and leak policy; when a profile has
+`pickedCommandIds` unset, other profiles' `core.profileTask` commands are
+excluded by default and can still be explicitly selected in
+`pickedCommandIds`.
 
 Rust resolves `ToolCallContext::ProfileCommand { profileId, commandId }` back
 to the saved command and profile for native tool permission checks. The
@@ -183,49 +190,59 @@ as the model gives it, the response as it comes; never offered in "Ask AI".
   returns the rest; it reads at most 5 MB.
 - Network access (`access`: `internetHttps`, `internetHttp`, `localNetwork`,
   `loopback`, each `off`, `ask` or `allow`). Defaults: a profile `ask`
-  everywhere; an AI command `allow` for internet HTTPS and `off` for the rest,
-  and `ask` counts as `off` there (its editor offers "Off / Allow" only).
-  Local network and loopback live in `tools.httpLocal.{profiles,commands}.<id>`
-  of the device, the internet rows in `AiProfile.http` or
-  `operationConfig.http` of the command (`validate_settings` splits them by
-  access key only).
-- Secret variables: a profile gives a secret variable out by id
-  (`HttpSettings.secretVariableIds`); an AI command, where nobody is asked,
-  gives it out for one origin (`HttpCommandSettings.secretVariables:
-[{ variableId, origin }]`) and Rust sends it there only. The model writes
+  everywhere; an AI command or profile command `allow` for internet HTTPS and
+  `off` for the rest, and `ask` counts as `off` there (its editor offers
+  "Off / Allow" only). Local network and loopback live in
+  `tools.httpLocal.{profiles,commands}.<id>` of the device, the internet rows
+  in `AiProfile.http` or `operationConfig.http` of the command
+  (`validate_settings` splits them by access key only).
+- Secret variables: in a profile chat, all secret variables are offered by
+  name by default unless filtered by `HttpSettings.pickedSecretVariableIds`;
+  no manual origin binding is required in profile settings — a secret is bound
+  to an `origin` lazily when the user approves a call on the card. An AI
+  command or profile command, where nobody is asked, grants secret variables
+  for one origin each (`HttpCommandSettings.secretVariables: [{ variableId,
+origin }]`) and Rust sends a command secret there only. The model writes
   `{{var:NAME}}` in a header value, e.g. `Authorization: Bearer
 {{var:NAME}}`, and is told the names (with the origins in a command). A
   variable in the URL, the body or a header name is refused
   (`misplaced_variable`); one not granted or not secret is refused by
-  `secret_for`. A secret is never sent over plain HTTP to the internet, and a
-  profile's only over HTTPS. In a profile chat every call with a secret asks,
-  "allow once" only, whatever its row, and the card says which value goes to
-  which origin; Rust checks the grant, HTTPS and the header but not the
-  origin, which the user decides on the card. A profile command gets none of
-  its profile's secrets (`SecretGrants::None`). Once allowed chat calls are
-  remembered in the profile, Rust will check the origin of a profile's secret
-  again.
-- Profile approvals: the profile shows the tool in a section of its own,
-  `SettingsProfileHttpSection`, with an "Off / Ask / Allow" header like a
-  tool source: a choice sets all four rows, rows that differ leave it unset
-  (`sharedHttpAccess`), and "Off" switches the tool off and keeps the rows.
-  The tool's own policy only switches it (`defaultPolicy: 'allow'`), and
-  `accessFor` decides each call (`off` → `deny`, `ask` → `ask`, `allow` →
-  `allow`, a secret variable → `ask` via `asksEveryCall`). The key is
-  `http_request:read|write:<method>:<origin>:<variables|none>[:class]` (the
-  sorted names of the secret variables, comma-separated); a host name is
-  assumed `public`. Rust refuses a call whose resolution differs (`Stale`
-  `addressClassChanged`); the chat drops the chat approval of the key and
-  keys the host by the reported class from then on. Writes offer no
-  chat-wide answer and no "allow all" (`approvalChoices`), and no call offers
-  "always allow" until the list of what was allowed from the chat exists.
-  Writes and calls with a secret variable `asksAfterUntrustedContent`, except
-  when the only untrusted content came from that origin (`untrustedSource`).
-- Commands: an AI command runs a call whose row is `allow`. A profile command
-  has the tool while the profile has it on (not `off`) or its `extraTools`
-  grant it, and runs a call only where the profile's row is `allow`; `ask`
-  and `off` are refused without a question (`Inherited::WhenEnabled`, shared
-  cases in `profile-command-access.json`).
+  `secret_for`. Plain HTTP (`http://`) with a secret follows the four network
+  rows (`internetHttp`, `localNetwork`, `loopback`): if the row is `off`, Rust
+  refuses it; otherwise a profile chat shows an insecure-HTTP warning on the
+  approval card, and since `origin` includes the scheme (`https://` ≠
+  `http://`), an HTTPS approval never matches plain HTTP. In a profile chat,
+  Rust enforces `pickedSecretVariableIds`, the four network rows and all
+  header/redaction/DNS invariants, while the trusted webview enforces per-call
+  and remembered `origin` approvals; for autonomous commands (`core.aiTask`,
+  `core.profileTask`), Rust continues to check the exact `origin`.
+- Profile approvals and `HttpOriginApproval`: the profile shows the tool in a
+  section of its own, `SettingsProfileHttpSection`, with an "Off / Ask /
+  Allow" header like a tool source: a choice sets all four rows, rows that
+  differ leave it unset (`sharedHttpAccess`), and "Off" switches the tool off
+  and keeps the rows. Both chat-session approvals (`Chat.toolPermissions.http`)
+  and profile-remembered approvals (`AiProfile.chatApprovals.http` for
+  `public` origins; `tools.httpLocal.profiles.<id>.chatApprovals` on this
+  device for `private`/`loopback` origins) use one `HttpOriginApproval` model
+  keyed by `origin` with two access levels (`read` for `GET`/`HEAD`, `write`
+  for all methods) and `secretVariableIds?: string[]`. An approval for an
+  `origin` covers its `leakTarget` (`origin:<origin>`) and satisfies
+  `asksAfterUntrustedContent` for that `origin` (calls relying only on a broad
+  network-row `allow` still ask after untrusted content). Any call with an
+  unbound secret variable always asks even if the network row is `allow`, and
+  calls with an unbound secret or plain HTTP with a secret disable batch
+  approval (`canAllowBatch: false`). Known `private`/`loopback` host classes
+  from `tools.httpLocal.profiles.<id>.chatApprovals` are preloaded into
+  `learnedClasses` so local domains (`*.local`, LAN) are not misclassified as
+  `public` before Rust's `prepare` resolves DNS. If `prepare` reports
+  `addressClassChanged`, the chat drops the session approval and keys the host
+  by the reported class from then on; if `prepare` fails (no `preview`),
+  "Always allow" is not offered.
+- Commands: an AI command or profile command gets `http_request` only when it
+  is listed in its own `tools` whitelist, reads its shared HTTP settings from
+  `operationConfig.http` and device-local rows from
+  `tools.httpLocal.commands.<commandId>`, and runs calls whose row is `allow`
+  and whose secret variables match their granted `origin` (`profile-command-access.json`).
 - Leak target `origin:<origin>`, as for any open-world tool.
   Only a sensitive result (a secret variable, loopback or private) marks the chat
   as holding personal data (`notePersonalData` of the call); a stored result
@@ -298,40 +315,45 @@ menu, a visible external call and a quiet run are jobs of `ExternalJobs`,
 claimed by the quick window or the background executor. While that window
 runs a job (`running_command`), every file, web, HTTP and memory-write call
 from it must carry an `aiCommand` or `profileCommand` context of the job's
-command or of a command its chain may call (`reachable_commands`: the
-whitelist of an AI command, the `extraTools` and the commands of the profile
-of a profile command; the whole commands source reaches all); `askAi` and
-`profile` are refused, so such a run never gets a chat's permissions, nor
-one command another's. The background executor calls nothing without a
-claimed job. A command run from a chat or by voice has no job: there, as in
-the chat itself, the webview names the context, and the trust boundary is
-the webview.
+command or of a command its chain may call (`reachable_commands`: the `tools`
+whitelist of an AI command or a profile command; the whole commands source
+reaches all); `askAi` and `profile` are refused, so such a run never gets a
+chat's permissions, nor one command another's. The background executor calls
+nothing without a claimed job. A command run from a chat or by voice has no
+job: there, as in the chat itself, the webview names the context, and the
+trust boundary is the webview.
 
 **Approvals** (`ChatToolApproval.vue`): allow once, allow in this chat (kept
-with the chat as `Chat.toolPermissions`, given back when it is reopened),
-always allow (writes `allow` into the profile for a tool that asks, raises the
-project permission when applicable, and saves before the call runs), and deny.
-The chat header can clear chat-level grants. Calls of one model step can be
-allowed or denied together. A reviewed file write checks its preview again
-before applying the change.
+with the chat as `Chat.toolPermissions`, given back when it is reopened;
+memory writes share a single session scope in the chat), always allow (saved
+at the profile level: sets `allow` in `AiProfile.tools` for simple tools,
+raises `AiProfile.projectPermissions` for projects or
+`AiProfile.profileFilesAccess` for `workspace/`, records `HttpOriginApproval`
+in `AiProfile.chatApprovals` or `tools.httpLocal.profiles.<id>.chatApprovals`
+for HTTP, or records a `leakTarget` in `AiProfile.chatApprovals` — naming the
+specific scope on the button and saving before the call runs; never offered
+for sensitive files or failed HTTP previews), and deny. The chat header can
+clear chat-level grants. Calls of one model step can be allowed or denied
+together (except HTTP calls with an unbound secret or plain HTTP with a
+secret). A reviewed file write checks its preview again before applying the
+change.
 
 **Leak protection.** Once a chat holds personal data, network calls can
 require approval even when the tool is enabled. A one-time approval covers the
-current invocation. Chat-level approval can remember a destination. Search
-results register structured result URLs while the chat is open. History
-restores data and content sensitivity from earlier tool results, conservatively
-treating results from unavailable tools as personal and untrusted.
+current invocation. Chat-level approval can remember a destination, and
+"Always allow" can remember a `leakTarget` in `AiProfile.chatApprovals` (an
+explicit `allow` in `AiProfile.tools` automatically covers that tool's static
+leak target). URLs written in the profile's `SOUL.md` and search results
+register known URLs (`noteKnownText` / `noteKnownUrl`) so `web_fetch` to them
+does not trigger a false leak prompt. History restores data and content
+sensitivity from earlier tool results, conservatively treating results from
+unavailable tools as personal and untrusted.
 
-Where nobody can answer (`aiCommand`, `profileCommand`), a call that would ask
-about its leak target is refused, with a reason for the model
-(`LEAK_DENIED_REASON`), unless the run was given the tool by name
-(`isGrantedByCommand`): on an AI command's whitelist, which is the user's
-grant, or among a profile command's `extraTools`. A tool a profile command only
-inherits from its profile does not cover it, so files or memory read in such a
-run cannot reach `web_fetch` on their own. The profile's memory is in a profile
-command's instructions, so, as in a profile chat, the run holds personal data
-from the start unless the memory is off. An AI command has no files or memory;
-its whitelist covers its calls.
+Where nobody can answer (`aiCommand`, `profileCommand`), every external tool
+in the run was explicitly granted in the command's `tools` whitelist
+(`isGrantedByCommand`), which covers its calls. An AI command has no files or
+memory; a profile command has read-only access to the profile's memory and the
+files/projects configured on the command.
 
 ## Backend and trust boundaries
 

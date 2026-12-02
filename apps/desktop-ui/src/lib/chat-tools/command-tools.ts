@@ -15,10 +15,33 @@ import type {
 } from './chat-tool-registry'
 import { adaptCommand } from './registered-operation-adapter'
 import {
+  PROFILE_COMMAND_OPERATION_ID,
+  profileCommandOperationConfigOf,
+  profileCommandProfileKey,
+} from '../profile-commands/profile-command-config'
+import {
   COMMANDS_SOURCE,
   isCommandPicked,
+  isOpenWorldTool,
   isSourceEnabledInProfile,
 } from './tool-catalog'
+
+/**
+ * Whether `command` is offered to `profileId` by default (when
+ * `pickedCommandIds` is unset): all regular commands and `core.profileTask`
+ * commands belonging to `profileId`. Other profiles' `core.profileTask`
+ * commands are excluded by default and can still be explicitly picked.
+ */
+export function isCommandOfferedByDefaultForProfile(
+  command: Pick<CommandConfig, 'operationId' | 'operationConfig'>,
+  profileId: string
+): boolean {
+  if (command.operationId !== PROFILE_COMMAND_OPERATION_ID) return true
+  const target = profileCommandProfileKey(
+    profileCommandOperationConfigOf(command.operationConfig)
+  )
+  return target === profileId
+}
 
 export interface CommandToolProviderDependencies {
   /** All user commands configured in the app */
@@ -31,6 +54,11 @@ export interface CommandToolProviderDependencies {
   warn?: (message: string) => void
   /** `commandRunTimeoutSec`, the limit shared by all command runs */
   runLimitSec?: () => number | undefined
+  /**
+   * Whether a plugin comes with TyCo; third-party plugin annotations are
+   * untrusted
+   */
+  isBuiltinPlugin?: (pluginId: string) => boolean
 }
 
 /**
@@ -58,7 +86,13 @@ export function createCommandToolProvider(
       const definitions: ChatToolDefinition[] = []
 
       for (const command of allCommands) {
-        if (!isCommandPicked(settings, command.id)) continue
+        if (settings?.pickedCommandIds !== undefined) {
+          if (!isCommandPicked(settings, command.id)) continue
+        } else if (
+          !isCommandOfferedByDefaultForProfile(command, context.scope.profileId)
+        ) {
+          continue
+        }
         if (!command.isEnabled) continue
 
         const description = command.description?.trim()
@@ -87,7 +121,11 @@ export function createCommandToolProvider(
         )
           continue
 
+        const isThirdParty =
+          tool.owner.kind === 'plugin' &&
+          !(deps.isBuiltinPlugin?.(tool.owner.pluginId) ?? false)
         const chatTool = await adaptCommand(command, tool, {
+          isThirdParty,
           run: async (input, signal) => {
             const current = deps
               .commands()
@@ -115,8 +153,15 @@ export function createCommandToolProvider(
               : run.value
           },
         })
-        // a script or a webhook returns what somebody else may have written
-        definitions.push({ ...chatTool, givesUntrustedContent: true })
+        // Built-in local operations (e.g. text transforms) do not fetch
+        // untrusted external content; scripts, webhooks and plugins do.
+        const isBuiltinLocal =
+          tool.owner.kind === 'core' && !isOpenWorldTool(chatTool.annotations)
+        definitions.push(
+          isBuiltinLocal
+            ? chatTool
+            : { ...chatTool, givesUntrustedContent: true }
+        )
       }
 
       return definitions

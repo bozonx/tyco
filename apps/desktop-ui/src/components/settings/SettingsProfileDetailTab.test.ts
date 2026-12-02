@@ -132,11 +132,7 @@ describe('SettingsProfileDetailTab.vue', () => {
     expect(command).toMatchObject({
       operationId: 'core.profileTask',
       outputAction: 'insertIntoWindow',
-      operationConfig: {
-        profileId: 'writer',
-        vaultId: 'workspace',
-        extraTools: [],
-      },
+      operationConfig: { profileId: 'writer', vaultId: 'workspace', tools: [] },
     })
     expect(context.editCommand).toHaveBeenCalledWith(command?.id)
   })

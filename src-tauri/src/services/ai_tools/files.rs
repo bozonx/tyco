@@ -15,6 +15,7 @@ mod sandbox;
 mod scoped_io;
 mod writer;
 
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -429,6 +430,63 @@ pub struct AiFileChangePreview {
     pub after: String,
 }
 
+/// Access to the profile's `workspace/` files in a profile command.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum ProfileCommandFilesAccess {
+    None,
+    Read,
+    #[default]
+    ReadAndCreate,
+    Write,
+    Full,
+}
+
+/// Access to a connected project in a profile command.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum ProfileCommandProjectAccess {
+    Read,
+    Write,
+    Full,
+}
+
+/// The file access explicitly granted to a profile command.
+#[derive(Debug, Clone, Default)]
+pub struct ProfileCommandFilePolicy {
+    pub profile_files_access: ProfileCommandFilesAccess,
+    pub project_permissions: HashMap<String, ProfileCommandProjectAccess>,
+}
+
+impl ProfileCommandFilePolicy {
+    pub fn from_operation_config(saved: &Value) -> Self {
+        let profile_files_access = saved
+            .get("profileFilesAccess")
+            .and_then(|value| {
+                serde_json::from_value::<ProfileCommandFilesAccess>(value.clone()).ok()
+            })
+            .unwrap_or_default();
+        let project_permissions = saved
+            .get("projectPermissions")
+            .and_then(Value::as_object)
+            .map(|map| {
+                map.iter()
+                    .filter_map(|(id, value)| {
+                        let access =
+                            serde_json::from_value::<ProfileCommandProjectAccess>(value.clone())
+                                .ok()?;
+                        Some((id.clone(), access))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        Self {
+            profile_files_access,
+            project_permissions,
+        }
+    }
+}
+
 /// What the file tools of one conversation reach: its attachments, and the
 /// folders of its profile with the permissions to each.
 pub struct ConversationFiles<'a> {
@@ -441,6 +499,7 @@ pub struct ConversationFiles<'a> {
     /// The files that may hold secrets, by the user config.
     sensitive: SensitiveFiles,
     is_profile_command: bool,
+    profile_files_create_only: bool,
 }
 
 impl<'a> ConversationFiles<'a> {
@@ -459,6 +518,7 @@ impl<'a> ConversationFiles<'a> {
             config: Arc::new(Value::Null),
             sensitive: SensitiveFiles::default(),
             is_profile_command: false,
+            profile_files_create_only: false,
         }
     }
 
@@ -469,8 +529,10 @@ impl<'a> ConversationFiles<'a> {
         self
     }
 
-    pub fn for_profile_command(mut self) -> Self {
+    pub fn for_profile_command(mut self, policy: &ProfileCommandFilePolicy) -> Self {
         self.is_profile_command = true;
+        self.profile_files_create_only =
+            policy.profile_files_access == ProfileCommandFilesAccess::ReadAndCreate;
         if self.config.pointer("/tools/sources/core:files/isEnabled") == Some(&Value::Bool(false)) {
             self.roots.clear();
         }
@@ -478,17 +540,52 @@ impl<'a> ConversationFiles<'a> {
             self.sensitive.access = super::sensitive_files::SensitiveFileAccess::Deny;
         }
         self.roots.retain_mut(|root| {
-            if root.read != ProjectAccessMode::Allow || root.unavailable.is_some() {
+            if root.unavailable.is_some() {
                 return false;
             }
-            if root.write != ProjectAccessMode::Allow {
-                root.write = ProjectAccessMode::Deny;
+            if root.path == PROFILE_FILES_ROOT {
+                match policy.profile_files_access {
+                    ProfileCommandFilesAccess::None => return false,
+                    ProfileCommandFilesAccess::Read => {
+                        root.read = ProjectAccessMode::Allow;
+                        root.write = ProjectAccessMode::Deny;
+                        root.delete = ProjectAccessMode::Deny;
+                    }
+                    ProfileCommandFilesAccess::ReadAndCreate | ProfileCommandFilesAccess::Write => {
+                        root.read = ProjectAccessMode::Allow;
+                        root.write = ProjectAccessMode::Allow;
+                        root.delete = ProjectAccessMode::Deny;
+                    }
+                    ProfileCommandFilesAccess::Full => {
+                        root.read = ProjectAccessMode::Allow;
+                        root.write = ProjectAccessMode::Allow;
+                        root.delete = ProjectAccessMode::Allow;
+                    }
+                }
+                return true;
             }
-            if root.write != ProjectAccessMode::Allow
-                || root.delete != ProjectAccessMode::Allow
-                || root.path == PROFILE_FILES_ROOT
-            {
-                root.delete = ProjectAccessMode::Deny;
+            let Some(project_id) = root.path.strip_prefix(&format!("{PROJECTS_ROOT}/")) else {
+                return false;
+            };
+            let Some(access) = policy.project_permissions.get(project_id) else {
+                return false;
+            };
+            match access {
+                ProfileCommandProjectAccess::Read => {
+                    root.read = ProjectAccessMode::Allow;
+                    root.write = ProjectAccessMode::Deny;
+                    root.delete = ProjectAccessMode::Deny;
+                }
+                ProfileCommandProjectAccess::Write => {
+                    root.read = ProjectAccessMode::Allow;
+                    root.write = ProjectAccessMode::Allow;
+                    root.delete = ProjectAccessMode::Deny;
+                }
+                ProfileCommandProjectAccess::Full => {
+                    root.read = ProjectAccessMode::Allow;
+                    root.write = ProjectAccessMode::Allow;
+                    root.delete = ProjectAccessMode::Allow;
+                }
             }
             true
         });
@@ -646,7 +743,7 @@ impl ConversationFiles<'_> {
     /// rest. Reading the conversation's attachments is the always-on
     /// `attachments` source, which that switch does not take away.
     pub(super) fn ensure_tool_allowed(&self, request: &AiFileToolRequest) -> Result<(), AppError> {
-        if self.is_profile_command {
+        if self.profile_files_create_only {
             let changes_profile_files = match request {
                 AiFileToolRequest::WriteFile {
                     path, create_only, ..

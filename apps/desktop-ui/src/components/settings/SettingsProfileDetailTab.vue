@@ -120,6 +120,7 @@
 
       <SettingsProfileCommandTools
         :commands="commands"
+        :profile-id="profile.id"
         :tools="profile.tools"
         :catalog="desktopStore.userConfig?.tools"
         :current-platform="desktopStore.userData?.platform"

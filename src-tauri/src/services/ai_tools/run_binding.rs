@@ -15,17 +15,16 @@ use std::collections::BTreeSet;
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::permissions::{source_key, ToolCallContext, ToolRef};
+use super::permissions::{ToolCallContext, ToolRef};
 use crate::errors::AppError;
-use crate::services::ai_workspace::{join_ref, AiProfile};
 
-/// The source of the commands a profile or a command may run as tools.
+/// The source of the commands a command may run as tools.
 const COMMANDS_SOURCE: (&str, &str) = ("commands", "commands");
 
 /// The commands a run may reach.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Reach {
-    /// Every command: a whitelist or profile names the whole source.
+    /// Every command: a whitelist names the whole source.
     All,
     Ids(BTreeSet<String>),
 }
@@ -37,34 +36,6 @@ impl Reach {
             Self::Ids(ids) => ids.contains(command_id),
         }
     }
-}
-
-/// The commands a profile runs as tools: none when it switched them off, the
-/// picked ones, or all of them.
-pub fn profile_commands(profile: &AiProfile) -> Reach {
-    let settings = profile.tools.as_ref();
-    let is_enabled = settings
-        .and_then(|settings| {
-            settings
-                .sources
-                .get(&source_key(COMMANDS_SOURCE.0, COMMANDS_SOURCE.1))
-        })
-        .is_none_or(|source| source.is_enabled);
-    if !is_enabled {
-        return Reach::Ids(BTreeSet::new());
-    }
-    match settings.and_then(|settings| settings.picked_command_ids.as_ref()) {
-        Some(ids) => Reach::Ids(ids.iter().cloned().collect()),
-        None => Reach::All,
-    }
-}
-
-/// The reference of the profile a `core.profileTask` command runs in.
-fn profile_ref_of(command: &Value) -> Option<String> {
-    let config = &command["operationConfig"];
-    let profile_id = config["profileId"].as_str()?.trim();
-    let workspace_id = config["vaultId"].as_str().unwrap_or_default().trim();
-    (!profile_id.is_empty()).then(|| join_ref(workspace_id, profile_id))
 }
 
 /// The commands a list of tool references names; `None` for the whole source.
@@ -84,13 +55,7 @@ fn named_commands(refs: &Value) -> Option<Vec<String>> {
 
 /// The commands a run of `root` may run: `root` and every command an AI
 /// command or a profile command of the chain may call as a tool.
-/// `profile_commands_of` gives what a profile, by reference, runs as tools;
-/// a profile it cannot read reaches no command.
-pub fn reachable_commands(
-    config: &Value,
-    root: &str,
-    profile_commands_of: &dyn Fn(&str) -> Reach,
-) -> Reach {
+pub fn reachable_commands(config: &Value, root: &str) -> Reach {
     let mut seen = BTreeSet::new();
     let mut pending = vec![root.to_owned()];
     while let Some(id) = pending.pop() {
@@ -105,23 +70,13 @@ pub fn reachable_commands(
         else {
             continue;
         };
-        let (refs, profile) = match command["operationId"].as_str() {
-            Some("core.aiTask") => (&command["operationConfig"]["tools"], None),
-            Some("core.profileTask") => (
-                &command["operationConfig"]["extraTools"],
-                profile_ref_of(command),
-            ),
+        let refs = match command["operationId"].as_str() {
+            Some("core.aiTask" | "core.profileTask") => &command["operationConfig"]["tools"],
             _ => continue,
         };
         match named_commands(refs) {
             Some(ids) => pending.extend(ids),
             None => return Reach::All,
-        }
-        if let Some(profile) = profile {
-            match profile_commands_of(&profile) {
-                Reach::All => return Reach::All,
-                Reach::Ids(ids) => pending.extend(ids),
-            }
         }
     }
     Reach::Ids(seen)
@@ -179,9 +134,7 @@ fn refused(message: &str) -> AppError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::services::ai_workspace::{ProfileToolSettings, ToolSourceSettings};
     use serde_json::json;
-    use std::collections::HashMap;
 
     fn config() -> Value {
         json!({ "commands": [
@@ -192,7 +145,7 @@ mod tests {
                 ] } },
             { "id": "review", "operationId": "core.profileTask", "operationConfig": {
                 "profileId": "writer", "vaultId": "work",
-                "extraTools": [
+                "tools": [
                     { "sourceKind": "commands", "sourceId": "commands", "toolName": "upper" }
                 ] } },
             { "id": "upper", "operationId": "script", "operationConfig": {} },
@@ -206,68 +159,22 @@ mod tests {
         Reach::Ids(items.iter().map(|item| item.to_string()).collect())
     }
 
-    fn profile_with(picked: Option<Vec<String>>, is_enabled: bool) -> AiProfile {
-        AiProfile {
-            id: "writer".into(),
-            name: "Writer".into(),
-            model_id: None,
-            quick_request_model_id: None,
-            temperature: None,
-            max_output_tokens: None,
-            project_permissions: HashMap::new(),
-            tools: Some(ProfileToolSettings {
-                sources: HashMap::from([(
-                    "commands:commands".to_string(),
-                    ToolSourceSettings { is_enabled },
-                )]),
-                tools: HashMap::new(),
-                picked_command_ids: picked,
-            }),
-            memory_mode: Default::default(),
-            http: None,
-            profile_files_access: None,
-            chat_approvals: None,
-            created_at: 1,
-            updated_at: 1,
-            revision: None,
-        }
-    }
-
     #[test]
     fn a_run_reaches_the_commands_of_its_chain() {
         let config = config();
-        let picked = |profile: &str| {
-            assert_eq!(profile, "work:writer");
-            ids(&["other"])
-        };
         assert_eq!(
-            reachable_commands(&config, "summary", &picked),
-            ids(&["other", "review", "summary", "upper"])
+            reachable_commands(&config, "summary"),
+            ids(&["review", "summary", "upper"])
         );
-        assert_eq!(
-            reachable_commands(&config, "other", &picked),
-            ids(&["other"])
-        );
-        // the whole source, in a whitelist or by the profile
-        assert_eq!(reachable_commands(&config, "open", &picked), Reach::All);
-        assert_eq!(
-            reachable_commands(&config, "review", &|_| Reach::All),
-            Reach::All
-        );
-    }
-
-    #[test]
-    fn a_profile_reaches_its_picked_commands_or_all_or_none() {
-        let picked = profile_with(Some(vec!["a".into()]), true);
-        assert_eq!(profile_commands(&picked), ids(&["a"]));
-        assert_eq!(profile_commands(&profile_with(None, true)), Reach::All);
-        assert_eq!(profile_commands(&profile_with(None, false)), ids(&[]));
+        assert_eq!(reachable_commands(&config, "other"), ids(&["other"]));
+        // the whole source in a whitelist
+        assert_eq!(reachable_commands(&config, "open"), Reach::All);
     }
 
     #[test]
     fn a_window_with_a_job_calls_tools_for_its_chain_only() {
         let config = config();
-        let reach = |root: &str| reachable_commands(&config, root, &|_| ids(&[]));
+        let reach = |root: &str| reachable_commands(&config, root);
         let command = |id: &str| ToolCallContext::AiCommand {
             command_id: id.into(),
         };

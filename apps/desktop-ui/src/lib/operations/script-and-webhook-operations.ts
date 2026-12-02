@@ -85,6 +85,11 @@ function createScriptOperation(
     icon: 'mdi:console-line',
     description: 'Runs a shell command of the user',
     inputSchema: TEXT_INPUT_SCHEMA,
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      openWorldHint: true,
+    },
     inputSchemaFor: (config) =>
       textSchema(scriptTakesText(scriptOperationConfigOf(config))),
     canLogOutput: true,
@@ -193,6 +198,11 @@ function createWebhookOperation(
     icon: 'mdi:webhook',
     description: 'Sends an HTTP request configured by the user',
     inputSchema: TEXT_INPUT_SCHEMA,
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      openWorldHint: true,
+    },
     inputSchemaFor: (config) =>
       textSchema(webhookTakesText(webhookOperationConfigOf(config))),
     canLogOutput: true,

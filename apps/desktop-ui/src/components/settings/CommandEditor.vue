@@ -375,7 +375,7 @@ const commandToolRefs = (command: CommandConfig) =>
   command.operationId === 'core.aiTask'
     ? aiCommandOperationConfigOf(command.operationConfig).tools
     : command.operationId === PROFILE_COMMAND_OPERATION_ID
-      ? profileCommandOperationConfigOf(command.operationConfig).extraTools
+      ? profileCommandOperationConfigOf(command.operationConfig).tools
       : []
 const isProfileCommand = computed(
   () => props.command.operationId === PROFILE_COMMAND_OPERATION_ID

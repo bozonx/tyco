@@ -30,7 +30,7 @@ describe('CommandProfileField', () => {
       profileId: 'writer',
       vaultId: 'work',
       prompt: 'Review',
-      extraTools: [],
+      tools: [],
     }
     const wrapper = mount(CommandProfileField, {
       props: { command },
@@ -44,7 +44,7 @@ describe('CommandProfileField', () => {
       .getComponent(FieldSelect)
       .vm.$emit('update:modelValue', 'main-writer')
     expect(wrapper.emitted('update-config')).toEqual([
-      [{ profileId: 'main-writer', prompt: 'Review', extraTools: [] }],
+      [{ profileId: 'main-writer', prompt: 'Review', tools: [] }],
     ])
     wrapper.unmount()
     desktop.dispose()

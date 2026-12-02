@@ -13,7 +13,7 @@ const command = {
     vaultId: 'work',
     prompt: 'Review {{TEXT}} and {{SELECTION}}',
     modelId: 'override',
-    extraTools: [],
+    tools: [],
   },
 }
 

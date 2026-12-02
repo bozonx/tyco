@@ -1,5 +1,7 @@
 import type {
   HttpOriginApproval,
+  ProfileCommandFilesAccess,
+  ProfileCommandProjectAccess,
   ProfileToolSettings,
   ToolCatalogSettings,
   ToolPolicy,
@@ -498,10 +500,11 @@ export type ToolScope =
       kind: 'profileCommand'
       profileId: string
       commandId: string
-      settings: ProfileToolSettings | undefined
+      tools: readonly ToolRef[]
       catalog: ToolCatalogSettings | undefined
-      extraTools: readonly ToolRef[]
       isAvailable?: boolean
+      profileFilesAccess?: ProfileCommandFilesAccess
+      projectPermissions?: Readonly<Record<string, ProfileCommandProjectAccess>>
     }
 
 export function isQuietTool(source: ToolSourceRef, name?: string): boolean {
@@ -541,20 +544,13 @@ export function toolStateIn(scope: ToolScope, tool: CatalogTool): ToolState {
       )
         return 'off'
       if (
-        canGrantProfileCommandTool(tool.source) &&
-        whitelistHas(scope.extraTools, tool.source, tool.name)
+        tool.source.kind === 'core' &&
+        (tool.source.id === CORE_SOURCE_IDS.files ||
+          tool.source.id === CORE_SOURCE_IDS.memory)
       )
         return 'allow'
-      // `http_request` is only switched in the profile: the network access of
-      // each call decides, and a command runs only what is allowed there
-      if (
-        tool.source.kind === 'core' &&
-        tool.source.id === CORE_SOURCE_IDS.http
-      )
-        return toolStateIn({ ...scope, kind: 'profile' }, tool) === 'off'
-          ? 'off'
-          : 'allow'
-      return toolStateIn({ ...scope, kind: 'profile' }, tool) === 'allow'
+      return canGrantProfileCommandTool(tool.source) &&
+        whitelistHas(scope.tools, tool.source, tool.name)
         ? 'allow'
         : 'off'
     case 'aiCommand':
@@ -566,9 +562,7 @@ export function toolStateIn(scope: ToolScope, tool: CatalogTool): ToolState {
 
 /**
  * Whether a run nobody answers was given the tool by name: on an AI command's
- * whitelist or among a profile command's extra permissions. A tool such a run
- * only inherits from its profile is not, so it cannot carry personal data out:
- * there is nobody to ask
+ * or a profile command's whitelist.
  */
 export function isGrantedByCommand(
   scope: ToolScope,
@@ -580,7 +574,7 @@ export function isGrantedByCommand(
     case 'profileCommand':
       return (
         canGrantProfileCommandTool(tool.source) &&
-        whitelistHas(scope.extraTools, tool.source, tool.name)
+        whitelistHas(scope.tools, tool.source, tool.name)
       )
     default:
       return false

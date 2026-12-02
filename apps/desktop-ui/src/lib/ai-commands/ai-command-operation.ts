@@ -195,6 +195,7 @@ export function createAiCommandOperation(
       'Follows the instructions of the command with an LLM agent that may run the commands it is allowed to',
     defaultOutputAction: 'insertIntoWindow',
     inputSchema: { ...TEXT_INPUT_SCHEMA, required: [] },
+    annotations: { destructiveHint: false, openWorldHint: true },
     getUnavailableReasonKey: (config) =>
       profileDeps
         ? config &&
@@ -215,7 +216,7 @@ export function createAiCommandOperation(
       const saved = profileConfig
         ? {
             prompt: profileConfig.prompt,
-            tools: profileConfig.extraTools,
+            tools: profileConfig.tools,
             modelId: profileConfig.modelId,
           }
         : aiCommandOperationConfigOf(call.config)

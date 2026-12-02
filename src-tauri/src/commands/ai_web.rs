@@ -5,7 +5,7 @@ use tauri::{AppHandle, Manager, State, WebviewWindow};
 use crate::{
     errors::AppError,
     services::ai_tools::permissions::{self, ToolCallContext},
-    services::ai_tools::run_binding::{self, Reach, WindowRun},
+    services::ai_tools::run_binding::{self, WindowRun},
     services::ai_tools::web::{self, AiWebToolOutput, AiWebToolRequest, WebRuns},
     services::ai_workspace,
     services::external::jobs::ExternalJobs,
@@ -36,15 +36,7 @@ pub(super) fn ensure_run_context(
     };
     run_binding::ensure_bound(context, run, |root| {
         let config = app.state::<AppState>().user_config();
-        run_binding::reachable_commands(&config, root, &|profile_ref| {
-            let (workspace_id, profile_id) = ai_workspace::split_ref(profile_ref);
-            ai_workspace::with_workspace(app, workspace_id, |dir| {
-                ai_workspace::get_profile(dir, profile_id)
-            })
-            .map_or(Reach::Ids(Default::default()), |profile| {
-                run_binding::profile_commands(&profile)
-            })
-        })
+        run_binding::reachable_commands(&config, root)
     })
 }
 

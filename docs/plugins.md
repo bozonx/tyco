@@ -128,6 +128,15 @@ Its `run` callback receives `isQuiet: true` for these calls. Keep quiet
 operations free of UI changes, focus changes, and clipboard writes. TyCo
 excludes plugins that declare editor or browser capabilities from quiet runs.
 
+An operation may also declare optional `annotations` (`ChatToolAnnotations`:
+`readOnlyHint`, `destructiveHint`, `openWorldHint`, `title`, `idempotentHint`)
+used when commands built on that operation are offered as chat tools. They are
+checked against the plugin's capabilities just like chat tools (a plugin with
+`notes` or `browser` cannot declare `openWorldHint: false`; one with `editor`
+cannot declare `readOnlyHint: true`), and for third-party plugins TyCo applies
+`trustedAnnotations` so their annotations never relax `ask`, `openWorldHint`
+or untrusted-content handling.
+
 ## Tools for the chat
 
 A plugin can offer tools to the model of a profile chat with

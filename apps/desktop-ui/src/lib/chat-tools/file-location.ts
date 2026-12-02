@@ -4,6 +4,7 @@
  * `dev_docs/chat-files.md`
  */
 export const PROFILE_FILES_ROOT = 'workspace'
+export const PROJECT_ROOT_PREFIX = 'projects/'
 
 /**
  * Where a path of the file tools points: the chat's attachments, the profile

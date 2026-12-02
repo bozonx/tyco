@@ -21,70 +21,84 @@
     </div>
     <VariableReferenceHints :templates="[config.prompt]" />
   </FieldRow>
-  <div v-if="profile" class="ai-capabilities-summary">
-    <span>{{ t('commands.profileCapabilitiesSummary') }}</span>
-    <InfoTooltip :aria-label="t('commands.profileCapabilities')">
-      <p class="ai-capabilities-title">
-        {{ t('commands.profileCapabilities') }}
-      </p>
-      <ul class="ai-capabilities">
-        <li v-if="profileFileActions.length">
-          {{ t('chat.fileLocation.profileFiles') }}:
-          {{ profileFileActions.join(', ') }}
-        </li>
-        <li v-if="fileCapabilities?.readableProjectCount">
-          {{
-            t('commands.profileProjectsSummary', {
-              readCount: fileCapabilities.readableProjectCount,
-              writeCount: fileCapabilities.writableProjectCount,
-            })
-          }}
-        </li>
-        <li v-if="profile.memoryMode !== 'off'">
-          {{ t('settings.profileMemoryTitle') }}:
-          {{ t('settings.profileMemoryModeReadOnly') }}
-        </li>
-        <li v-for="group in allowedGroups" :key="group.id">
-          {{ group.label }}:
-          {{ group.items.map((item) => item.label).join(', ') }}
-        </li>
-        <li v-if="!hasCapabilities">
-          {{ t('commands.profileNoCapabilities') }}
-        </li>
-      </ul>
-      <p v-if="askingCandidates.length" class="ai-capabilities-note">
-        {{ t('commands.profileAsksToolsNote') }}
-      </p>
-      <p v-if="hasAskingFiles" class="ai-capabilities-note">
-        {{ t('commands.profileAsksFilesNote') }}
-      </p>
-    </InfoTooltip>
-    <Button
-      v-if="hasAskingFiles && settingsContext"
-      size="xs"
-      variant="ghost"
-      @click="
-        settingsContext.navigate(
-          `${profileTab(profileKey)}#profile-project-access`
-        )
-      "
+
+  <p v-if="profile" class="ai-profile-context-note">
+    {{ t('commands.profileContextNote') }}
+  </p>
+
+  <template v-if="profile && profileConfig">
+    <FieldRow
+      density="compact"
+      :label="t('settings.profileFilesTitle')"
+      :info="t('commands.profileFilesAccessInfo')"
     >
-      {{ t('settings.projectsTitle') }}
-    </Button>
-  </div>
+      <Badge v-if="!areFilesAvailable" tone="muted">
+        {{ t('toolPermissions.sourceOffEverywhere') }}
+      </Badge>
+      <FieldSelect
+        v-else
+        size="sm"
+        :aria-label="t('settings.profileFilesTitle')"
+        :model-value="profileFilesAccess"
+        :options="profileFilesAccessOptions"
+        @update:model-value="
+          updateProfileFilesAccess($event as ProfileCommandFilesAccess)
+        "
+      />
+    </FieldRow>
+
+    <FieldRow
+      vertical
+      density="compact"
+      :label="t('settings.projectsTitle')"
+      :info="t('commands.profileProjectsAccessInfo')"
+    >
+      <Badge v-if="!areFilesAvailable" tone="muted">
+        {{ t('toolPermissions.sourceOffEverywhere') }}
+      </Badge>
+      <p
+        v-else-if="!connectedProjects.length"
+        class="ai-profile-projects-empty"
+      >
+        {{ t('commands.profileProjectsNoneConnected') }}
+      </p>
+      <div v-else class="ai-tools-list">
+        <div
+          v-for="project in connectedProjects"
+          :key="project.id"
+          class="ai-tool-row"
+        >
+          <div class="ai-tool-row-main">
+            <AppIcon
+              icon="mdi:folder-outline"
+              size="sm"
+              class="ai-tool-row-icon"
+              aria-hidden="true"
+            />
+            <span class="ai-tool-row-label">{{ project.name }}</span>
+          </div>
+          <FieldSelect
+            size="sm"
+            :aria-label="project.name"
+            :model-value="projectAccessOf(project.id)"
+            :options="projectAccessOptions"
+            @update:model-value="
+              updateProjectAccess(
+                project.id,
+                $event as ProfileCommandProjectAccess | 'none'
+              )
+            "
+          />
+        </div>
+      </div>
+    </FieldRow>
+  </template>
+
   <FieldRow
     vertical
     density="compact"
-    :label="
-      t(profileConfig ? 'commands.profileExtraTools' : 'commands.aiTools')
-    "
-    :info="
-      t(
-        profileConfig
-          ? 'commands.profileExtraToolsInfo'
-          : 'commands.aiToolsInfo'
-      )
-    "
+    :label="t('commands.aiTools')"
+    :info="t('commands.aiToolsInfo')"
   >
     <template #action>
       <Button
@@ -190,6 +204,7 @@
       @cancel="toolToRemove = null"
     />
   </FieldRow>
+
   <FieldRow
     v-if="hasHttpTool"
     vertical
@@ -199,7 +214,7 @@
   >
     <HttpToolSettings
       kind="aiCommand"
-      :shared="config.http"
+      :shared="sharedHttp"
       :device="deviceHttp"
       :secret-variables="secretVariables"
       :has-value="hasSecretValue"
@@ -220,21 +235,17 @@ import {
   CURRENT_TIME_TOOL,
   isDebugChatToolsEnabled,
 } from '../../lib/chat-tools/debug-chat-tools'
-import { profileCommandFileCapabilities } from '../../lib/chat-tools/file-tools'
+import { PROJECT_ROOT_PREFIX } from '../../lib/chat-tools/file-location'
 import {
   COMMANDS_SOURCE,
-  COMMAND_TOOL,
   type CatalogTool,
   FILES_SOURCE,
   HTTP_SOURCE,
   READ_ONLY_TOOL,
   commandToolRef,
-  isGrantedByCommand,
-  isOpenWorldTool,
   isSameToolRef,
   isSourceAvailable,
   isToolAvailable,
-  toolStateIn,
   whitelistHas,
 } from '../../lib/chat-tools/tool-catalog'
 import {
@@ -245,12 +256,11 @@ import { normalizeCommands } from '../../lib/commands/command-config'
 import { commandIcon, commandLabel } from '../../lib/commands/command-runtime'
 import {
   PROFILE_COMMAND_OPERATION_ID,
+  effectiveProfileCommandFilesAccess,
   profileCommandOperationConfigOf,
   profileCommandProfileKey,
-  profileCommandScope,
 } from '../../lib/profile-commands/profile-command-config'
 import { SETTINGS_CONTEXT_KEY } from '../../lib/settings/settings-context'
-import { profileTab } from '../../lib/settings/settings-navigation'
 import { useAiProfilesStore } from '../../stores/ai-profiles'
 import { useIpcStore } from '../../stores/ipc'
 import { useOperationsStore } from '../../stores/operations'
@@ -261,8 +271,8 @@ import Button from '../common/Button.vue'
 import ConfirmModal from '../common/ConfirmModal.vue'
 import FieldPromptTextArea from '../common/FieldPromptTextArea.vue'
 import FieldRow from '../common/FieldRow.vue'
+import FieldSelect from '../common/FieldSelect.vue'
 import IconButton from '../common/IconButton.vue'
-import InfoTooltip from '../common/InfoTooltip.vue'
 import ToolHintBadges from '../common/ToolHintBadges.vue'
 import AiCommandAddToolModal, {
   type ToolCandidate,
@@ -276,6 +286,8 @@ import {
   type CommandConfig,
   type HttpCommandSettings,
   type HttpSettings,
+  type ProfileCommandFilesAccess,
+  type ProfileCommandProjectAccess,
   type ToolRef,
   type UserConfig,
 } from '@tyco/shared'
@@ -301,7 +313,10 @@ const profileConfig = computed(() =>
     : undefined
 )
 const toolRefs = computed(
-  () => profileConfig.value?.extraTools ?? config.value.tools
+  () => profileConfig.value?.tools ?? config.value.tools
+)
+const sharedHttp = computed(
+  () => profileConfig.value?.http ?? config.value.http
 )
 const aiProfiles = useAiProfilesStore()
 const ipc = useIpcStore()
@@ -311,16 +326,10 @@ const profileKey = computed(() =>
 const profile = computed(() =>
   profileKey.value ? aiProfiles.getProfile(profileKey.value) : undefined
 )
-const scope = computed(() =>
-  profile.value && profileConfig.value
-    ? profileCommandScope(
-        profileConfig.value,
-        props.command.id,
-        profile.value,
-        props.userConfig?.tools
-      )
-    : undefined
+const areFilesAvailable = computed(() =>
+  isSourceAvailable(props.userConfig?.tools, FILES_SOURCE)
 )
+
 const fileRoots = ref<AiFileRoot[]>([])
 watch(
   [profile, () => aiProfiles.projects],
@@ -340,30 +349,59 @@ watch(
   { immediate: true }
 )
 
-const fileCapabilities = computed(() =>
-  scope.value
-    ? profileCommandFileCapabilities(scope.value, fileRoots.value)
-    : undefined
-)
-const profileFileActions = computed(() => [
-  ...(fileCapabilities.value?.canReadProfile
-    ? [t('chatTools.files.readFile')]
-    : []),
-  ...(fileCapabilities.value?.canCreateProfileFile
-    ? [t('chatTools.files.newFile')]
-    : []),
-])
-const hasAskingFiles = computed(
-  () =>
-    Boolean(
-      scope.value && isSourceAvailable(scope.value.catalog, FILES_SOURCE)
-    ) &&
-    fileRoots.value.some(
-      (root) =>
-        !root.unavailable &&
-        [root.read, root.write, root.delete].includes('ask')
+const connectedProjects = computed(() =>
+  fileRoots.value
+    .filter(
+      (root) => root.path.startsWith(PROJECT_ROOT_PREFIX) && !root.unavailable
     )
+    .map((root) => ({
+      id: root.path.slice(PROJECT_ROOT_PREFIX.length),
+      name: root.name ?? root.path.slice(PROJECT_ROOT_PREFIX.length),
+    }))
 )
+
+const profileFilesAccess = computed<ProfileCommandFilesAccess>(() =>
+  effectiveProfileCommandFilesAccess(profileConfig.value?.profileFilesAccess)
+)
+
+const profileFilesAccessOptions = computed(() => [
+  { id: 'none', name: t('settings.accessOff') },
+  { id: 'read', name: t('commands.profileFilesAccessReadOnly') },
+  { id: 'readAndCreate', name: t('settings.profileFilesReadAndCreate') },
+  { id: 'write', name: t('settings.profileFilesWrite') },
+  { id: 'full', name: t('settings.profileFilesFull') },
+])
+
+const projectAccessOptions = computed(() => [
+  { id: 'none', name: t('settings.accessOff') },
+  { id: 'read', name: t('commands.profileFilesAccessReadOnly') },
+  { id: 'write', name: t('commands.profileProjectAccessWrite') },
+  { id: 'full', name: t('settings.profileFilesFull') },
+])
+
+function updateProfileFilesAccess(value: ProfileCommandFilesAccess) {
+  emit('update', 'profileFilesAccess', value)
+}
+
+function projectAccessOf(
+  projectId: string
+): ProfileCommandProjectAccess | 'none' {
+  return profileConfig.value?.projectPermissions?.[projectId] ?? 'none'
+}
+
+function updateProjectAccess(
+  projectId: string,
+  value: ProfileCommandProjectAccess | 'none'
+) {
+  const next = { ...profileConfig.value?.projectPermissions }
+  if (value === 'none') delete next[projectId]
+  else next[projectId] = value
+  emit(
+    'update',
+    'projectPermissions',
+    Object.keys(next).length > 0 ? next : undefined
+  )
+}
 
 const commands = computed(() => normalizeCommands(props.userConfig?.commands))
 
@@ -372,9 +410,8 @@ const settingsContext = inject(SETTINGS_CONTEXT_KEY, null)
 const secretsStore = useSecretsStore()
 const hasHttpTool = computed(
   () =>
-    !profileConfig.value &&
     settingsContext !== null &&
-    whitelistHas(config.value.tools, HTTP_SOURCE, 'http_request')
+    whitelistHas(toolRefs.value, HTTP_SOURCE, 'http_request')
 )
 const deviceHttp = computed(
   () =>
@@ -547,58 +584,8 @@ const pickerGroups = computed(() =>
       label: `${group.label} · ${t('history.filterAll')}`,
       annotations: sourceAnnotations(group.items),
     }
-    // what the profile asks for comes first: a command runs it only if added
-    const asking = group.items
-      .filter((item) => isAsking(item))
-      .map((item) => ({ ...item, note: t('commands.profileAsksNote') }))
-    const others = group.items.filter((item) => !isAsking(item))
-    return { ...group, items: [source, ...asking, ...others] }
+    return { ...group, items: [source, ...group.items] }
   })
-)
-
-const catalogTool = (item: ToolCandidate): CatalogTool => ({
-  source: { kind: item.ref.sourceKind, id: item.ref.sourceId },
-  name: item.ref.toolName ?? '',
-  // a command counts as reaching outside, though it shows no hints
-  annotations:
-    item.ref.sourceKind === 'commands' ? COMMAND_TOOL : item.annotations,
-})
-const allowedGroups = computed(() => {
-  const current = scope.value
-  if (!current) return []
-  return candidateGroups.value
-    .map((group) => ({
-      ...group,
-      items: group.items.filter((item) => {
-        const tool = catalogTool(item)
-        return (
-          toolStateIn(current, tool) === 'allow' &&
-          (profile.value?.memoryMode === 'off' ||
-            !isOpenWorldTool(tool.annotations) ||
-            isGrantedByCommand(current, tool))
-        )
-      }),
-    }))
-    .filter((group) => group.items.length)
-})
-/** A tool the profile asks for: the command, which asks nothing, has it off */
-function isAsking(item: ToolCandidate) {
-  const current = scope.value
-  if (!current) return false
-  const tool = catalogTool(item)
-  return (
-    toolStateIn({ ...current, kind: 'profile' }, tool) === 'ask' &&
-    toolStateIn(current, tool) === 'off'
-  )
-}
-const askingCandidates = computed(() => candidates.value.filter(isAsking))
-const hasCapabilities = computed(
-  () =>
-    allowedGroups.value.length > 0 ||
-    profileFileActions.value.length > 0 ||
-    Boolean(fileCapabilities.value?.readableProjectCount) ||
-    Boolean(fileCapabilities.value?.writableProjectCount) ||
-    profile.value?.memoryMode !== 'off'
 )
 
 const refKey = (ref: ToolRef) =>
@@ -661,11 +648,7 @@ function toggleTool(ref: ToolRef, isAllowed: boolean) {
         item.sourceId === ref.sourceId
       )
   )
-  emit(
-    'update',
-    profileConfig.value ? 'extraTools' : 'tools',
-    isAllowed ? [...others, ref] : others
-  )
+  emit('update', 'tools', isAllowed ? [...others, ref] : others)
 }
 
 function handleAddTool(ref: ToolRef) {
@@ -688,27 +671,11 @@ function confirmRemoveTool() {
 }
 </script>
 <style scoped>
-.ai-capabilities-summary {
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
+.ai-profile-context-note,
+.ai-profile-projects-empty {
+  margin: 0;
   font-size: var(--text-caption);
   color: var(--app-text-muted);
-}
-
-.ai-capabilities-title {
-  margin: 0 0 var(--space-xs);
-  font-weight: 600;
-}
-
-.ai-capabilities {
-  margin: 0;
-  list-style: disc;
-  padding-inline-start: var(--space-lg);
-}
-
-.ai-capabilities-note {
-  margin: var(--space-xs) 0 0;
 }
 
 .ai-tools-container {

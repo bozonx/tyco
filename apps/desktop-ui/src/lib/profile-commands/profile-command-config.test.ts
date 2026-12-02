@@ -1,9 +1,10 @@
 import type {
   AiFileRoot,
   HttpAccessSettings,
+  ProfileCommandFilesAccess,
+  ProfileCommandProjectAccess,
   ProjectAccessMode,
   SensitiveFileAccess,
-  ToolState,
 } from '@tyco/shared'
 import { normalizeCommands, sensitiveFileRules } from '@tyco/shared'
 import { describe, expect, it, vi } from 'vitest'
@@ -34,8 +35,7 @@ const scope: Extract<ToolScope, { kind: 'profileCommand' }> = {
   profileId: 'work:writer',
   commandId: 'review',
   catalog: undefined,
-  settings: undefined,
-  extraTools: [],
+  tools: [],
 }
 
 describe('profile command access', () => {
@@ -46,7 +46,7 @@ describe('profile command access', () => {
         profileId: 'writer',
         vaultId: 'work',
         prompt: 'Review',
-        extraTools: [
+        tools: [
           ...['files', 'memory', 'attachments'].map((sourceId) => ({
             sourceKind: 'core',
             sourceId,
@@ -62,7 +62,7 @@ describe('profile command access', () => {
     ]) {
       const parsed = profileCommandOperationConfigOf(config)
       expect(profileCommandProfileKey(parsed)).toBe(scope.profileId)
-      expect(parsed.extraTools).toEqual([
+      expect(parsed.tools).toEqual([
         { sourceKind: 'core', sourceId: 'web', toolName: 'web_fetch' },
       ])
     }
@@ -77,30 +77,24 @@ describe('profile command access', () => {
   })
 
   it.each(fixture.web)(
-    'checks $name with profile and catalog overrides',
+    'checks $name with command whitelist and catalog overrides',
     (entry) => {
       const key = `core:web:${entry.name}`
       expect(
         toolStateIn(
           {
             ...scope,
-            settings: {
-              sources: entry.sourceOff
-                ? { 'core:web': { isEnabled: false } }
-                : {},
-              tools: entry.state ? { [key]: entry.state as ToolState } : {},
-            },
             catalog: {
               sources: {},
               tools: entry.globalOff ? { [key]: { isEnabled: false } } : {},
             },
-            extraTools: profileCommandOperationConfigOf({
-              extraTools: entry.extra
+            tools: profileCommandOperationConfigOf({
+              tools: entry.granted
                 ? [{ sourceKind: 'core', sourceId: 'web' }]
-                : entry.invalidExtra
+                : entry.invalidGranted
                   ? [{ sourceKind: 'core', sourceId: 'web', toolName: null }]
                   : [],
-            }).extraTools,
+            }).tools,
           },
           {
             source: WEB_SOURCE,
@@ -121,17 +115,11 @@ describe('profile command access', () => {
         toolStateIn(
           {
             ...scope,
-            settings: {
-              sources: entry.sourceOff
-                ? { 'core:http': { isEnabled: false } }
-                : {},
-              tools: entry.state ? { [key]: entry.state as ToolState } : {},
-            },
             catalog: {
               sources: {},
               tools: entry.globalOff ? { [key]: { isEnabled: false } } : {},
             },
-            extraTools: entry.extra
+            tools: entry.granted
               ? [{ sourceKind: 'core', sourceId: 'http' }]
               : [],
           },
@@ -143,24 +131,32 @@ describe('profile command access', () => {
           }
         ) === 'allow'
       expect(offered).toBe(entry.offered)
-      // a call runs only where the profile's row allows it, never with a
-      // secret of the profile; Rust refuses the rest
       const access = httpAccessSetting(
-        'profile',
+        'aiCommand',
         entry.access as HttpAccessSettings,
         entry.destination as HttpAccessKey
       )
-      expect(offered && access === 'allow' && !entry.secret).toBe(
-        entry.expected
-      )
+      const secretOk = entry.secret !== 'otherOrigin'
+      expect(offered && access === 'allow' && secretOk).toBe(entry.expected)
     }
   )
 
   it.each(fixture.files)(
-    'exposes only non-interactive project permissions for $read/$write/$delete',
+    'exposes explicit command project permissions for $access',
     (entry) => {
-      const root = { ...entry, path: 'projects/work' } as AiFileRoot
-      const roots = profileCommandFileRoots([root])
+      const root: AiFileRoot = {
+        path: 'projects/work',
+        read: 'ask',
+        write: 'ask',
+        delete: 'ask',
+      }
+      const projectPermissions = entry.access
+        ? { work: entry.access as ProfileCommandProjectAccess }
+        : undefined
+      const roots = profileCommandFileRoots([root], {
+        profileFilesAccess: 'none',
+        projectPermissions,
+      })
       expect(
         roots.flatMap(({ read, write, delete: deletion }) => [
           read,
@@ -168,13 +164,6 @@ describe('profile command access', () => {
           deletion,
         ])
       ).toEqual(entry.expected)
-      if (entry.extra) {
-        expect(
-          profileCommandOperationConfigOf({
-            extraTools: [{ sourceKind: 'core', sourceId: 'files' }],
-          }).extraTools
-        ).toEqual([])
-      }
     }
   )
 
@@ -186,12 +175,19 @@ describe('profile command access', () => {
     movePath: 'move_path',
   }
 
-  async function fileTools(access: SensitiveFileAccess = 'ask') {
+  async function fileTools(
+    profileFilesAccess: ProfileCommandFilesAccess = 'readAndCreate',
+    access: SensitiveFileAccess = 'ask'
+  ) {
     const rights: ProjectAccessMode = 'allow'
     const run = vi.fn(async () => ({
       operation: 'deletePath' as const,
       path: '',
     }))
+    const scoped: Extract<ToolScope, { kind: 'profileCommand' }> = {
+      ...scope,
+      profileFilesAccess,
+    }
     const provider = createFileToolProvider({
       listRoots: async () => [
         { path: 'workspace', read: rights, write: rights, delete: rights },
@@ -202,34 +198,43 @@ describe('profile command access', () => {
       getSensitiveFiles: () => sensitiveFileRules({ access }),
     })
     const tools = await provider.tools({
-      scope,
-      profileId: scope.profileId,
+      scope: scoped,
+      profileId: scoped.profileId,
       modelId: '',
-      callContext: toolCallContextOf(scope),
+      callContext: toolCallContextOf(scoped),
     })
     return { tools, run }
   }
 
   it.each(fixture.profileFiles)(
-    'applies profile file policy for $operation',
+    'applies profile file policy ($access) for $operation',
     async (entry) => {
-      const { tools, run } = await fileTools()
+      const { tools, run } = await fileTools(
+        entry.access as ProfileCommandFilesAccess
+      )
       const tool = tools.find(
         (tool) =>
           tool.name === toolNames[entry.operation as keyof typeof toolNames]
       )
-      const input = {
-        path: 'workspace/a.txt',
-        content: 'text',
-        createOnly: entry.createOnly,
-      }
+      const input =
+        entry.operation === 'movePath'
+          ? { from: 'workspace/a.txt', to: 'workspace/b.txt' }
+          : {
+              path: 'workspace/a.txt',
+              content: 'text',
+              createOnly: entry.createOnly,
+            }
       const result = tool?.execute(input, {
         signal: new AbortController().signal,
         toolCallId: '1',
         outputLimitCharacters: 1000,
       })
-      if (entry.expected) await expect(result).resolves.toBeDefined()
-      else if (result) await expect(result).rejects.toThrow('permission')
+      if (entry.expected) {
+        expect(tool).toBeDefined()
+        await expect(result).resolves.toBeDefined()
+      } else if (result) {
+        await expect(result).rejects.toThrow('permission')
+      }
       expect(run).toHaveBeenCalledTimes(entry.expected ? 1 : 0)
     }
   )
@@ -238,6 +243,7 @@ describe('profile command access', () => {
     'checks sensitive files with $access',
     async (entry) => {
       const { tools, run } = await fileTools(
+        'readAndCreate',
         entry.access as SensitiveFileAccess
       )
       const result = tools

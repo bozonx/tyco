@@ -159,7 +159,7 @@ const unavailableReasonKey = computed(() =>
 const hasTools = computed(() => {
   if (props.command.operationId === 'core.profileTask')
     return (
-      profileCommandOperationConfigOf(props.command.operationConfig).extraTools
+      profileCommandOperationConfigOf(props.command.operationConfig).tools
         .length > 0
     )
   if (props.command.operationId !== 'core.aiTask') return false

@@ -13,13 +13,16 @@ something new.
 ## What an assistant sees out of the box
 
 - Its own files (**Files** of the profile; the assistant sees them as
-  `workspace/`) and its memory. Reading the profile files and creating new
-  files there are automatic. Overwriting, editing, moving and deleting
-  existing files ask first. What
-  it changes in memory is shown in the steps of the answer. Once the chat has
-  read a web page, a file or the output of a command or plugin, a change to
-  the memory asks first: the memory shapes every chat to come, and the text it read could
-  try to plant instructions there.
+  `workspace/`) and its memory. By default, reading the profile files and
+  creating new files there are automatic, while overwriting, editing, moving
+  and deleting existing files ask first. In the profile settings (or via
+  **Always allow** in chat), you can also set **Profile files** to allow
+  editing without asking or full access (deletions still go to the OS trash).
+  What it changes in memory is shown in the steps of the answer. Once the chat
+  has read a web page, a file or the output of a command or plugin, a change to
+  the memory asks first: the memory shapes every chat to come, and the text it
+  read could try to plant instructions there ("Allow in this chat" covers
+  further memory updates in that chat).
   Every change of the memory also goes to its change journal, kept for a
   year. Rest the pointer on a profile tab to see its last five changes; each
   names its memory file, which opens from there in the profile's memory
@@ -85,20 +88,29 @@ something new.
   internet over HTTPS, the internet over plain HTTP, the local network and
   this computer. By default every row asks. **Off** turns the tool off and
   keeps the rows; a row set to **Allow** runs requests there without asking.
-  When a request asks, a read (GET, HEAD) can be allowed for the chat; a
-  write (POST, PUT, PATCH, DELETE) is allowed one call at a time. The local
-  network and this computer are set per device. Link-local and cloud
-  metadata addresses are never reached.
+  When a request asks, both reads (`GET`, `HEAD`) and writes (`POST`, `PUT`,
+  `PATCH`, `DELETE`) can be allowed once, for this chat, or always for that
+  origin (`scheme://host[:port]`) in this profile — writes are grouped as one
+  write level per origin rather than per HTTP method. You can review and
+  revoke remembered origins in the profile's HTTP settings. The local network,
+  this computer, and remembered local origins are stored per device.
+  Link-local and cloud metadata addresses are never reached.
 - Keys and tokens for those requests: create a **secret variable** in
-  Settings → Variables and tick it under **Secret variables** in the HTTP
-  settings of a profile. The assistant writes it into a header (e.g.
-  `Authorization: Bearer {{var:API_KEY}}`) and TyCo puts the value in. The
-  assistant sees the variable's name, never its value. Every request with a
-  secret variable asks, whatever its row, shows which address the value goes
-  to and is allowed for that one call only; the value is sent only in a
-  header and only over HTTPS. A value shorter than 4 characters is never
-  sent. The value is hidden in what comes back, but a service could echo it
-  in another form, so allow such requests only to services you trust.
+  Settings → Variables. By default a profile can see the names of all secret
+  variables (or you can restrict a profile to selected ones in its HTTP
+  settings) without binding them to addresses ahead of time. The assistant
+  writes a variable into a header (e.g. `Authorization: Bearer
+{{var:API_KEY}}`) and TyCo puts the value in; the assistant never sees the
+  value. The first time a secret is sent to an origin, TyCo always asks on an
+  approval card showing the origin and variable name — even if that network
+  row is set to **Allow**. Choosing **Allow in this chat** or **Always allow**
+  binds that secret to that specific origin (including its `https://` or
+  `http://` scheme), while sending the same secret to any other origin asks
+  again. Plain HTTP (`http://`) with a secret is controlled by the network
+  rows and shows an unencrypted-connection warning on the approval card. A
+  value is sent only in a header, and values shorter than 4 characters are
+  never sent. The value is hidden in what comes back, but a service could echo
+  it in another form, so allow such requests only to services you trust.
 - Today's date with the day of the week, your time zone and the name of your
   system (for example `Linux (Fedora Linux 44)` or `Windows 11`). Every
   assistant gets these — Ask AI, profiles and AI commands — with no setting.
@@ -123,8 +135,10 @@ its capabilities and write the command. TyCo shows where each tool comes from
 and what the plugin may do, and by default asks before such a tool runs. In the
 profile settings you choose for each group of tools whether it is off, asks
 first or runs without asking. Every command with a description for the AI is
-available to a profile, new ones too, unless you switch the profile to the
-commands you select.
+available to a profile, new ones too — except profile AI commands belonging to
+other profiles, which are excluded by default — unless you switch the profile
+to the commands you select (where you can also explicitly pick another
+profile's command to delegate to it).
 
 ## What TyCo never does
 
@@ -163,27 +177,28 @@ address its value may be sent to, and TyCo sends it nowhere else. A call
 outside these settings is refused without connecting.
 
 A **profile AI command** runs a saved prompt with the selected profile’s
-instructions and current permissions. Like any AI command, it runs on the
-AI commands model of the LLM settings unless you choose another under
-**Advanced** in the command editor; if that model is removed, the default is
-used again. You can create one
-from the profile’s settings page or the command library. It runs from the
-same places as other commands, including hotkeys, voice and the CLI.
+instructions (`SOUL.md`), read-only memory (when enabled on the profile), and
+its own explicit permissions configured in the command editor — independent of
+the profile’s chat settings. Like any AI command, it runs on the AI commands
+model of the LLM settings unless you choose another under **Advanced** in the
+command editor; if that model is removed, the default is used again. You can
+create one from the profile’s settings page or the command library. It runs
+from the same places as other commands, including hotkeys, voice and the CLI.
 
-The command can read and create profile files. It can read or change project
-files where the profile allows that action without confirmation. Memory, when
-enabled, is read-only. Calls that would ask for approval are refused,
-including calls involving sensitive files that require confirmation. HTTP
-requests run only where the profile's row is **Allow**, and the profile's
-secret variables are not available to its commands.
+In the command editor you configure:
 
-Tools the profile would ask about are off in the command; the **Add tool**
-list shows them first. Use **Command tools** to grant web, HTTP, plugin tools or other commands
-explicitly. Profile files and project access are configured on the profile.
-After the command reads files or memory, tools that would trigger a
-data-sharing confirmation can run only if granted in **Command tools**.
-Anyone allowed to run the command can use those permissions through it.
-A chat treats the command itself as a tool that can send data outside TyCo.
+- **Profile files** (`workspace/`): off, read only, read & create (default),
+  edit, or full access (deletions go to the OS trash).
+- **Projects**: explicit per-project access (`read`, `read & write`, or
+  `full`) for projects connected to the profile.
+- **Tools** and **HTTP requests**: an explicit whitelist of web, HTTP, system,
+  plugin tools or other commands, plus the command's own HTTP network rows and
+  origin-bound secret variables (the same model as a regular AI command).
+
+Because a profile AI command sees the profile's memory and the files/projects
+you grant it, anyone allowed to run the command can use those permissions
+through it. Calls to sensitive files set to ask are refused. A chat treats the
+command itself as a tool that can send data outside TyCo.
 
 Deleting or moving the profile leaves its commands in the library. To run an
 affected command again, select an available profile in its editor.
@@ -198,11 +213,13 @@ asks for several calls at once, you can allow or deny them together. The chat he
 
 **Protection from leaks.** Once a profile chat has read your data — files,
 memory or attachments — an assistant asks before reading a web page nobody
-named in the conversation or in search results, before sending a web search to Jina, and before any tool that acts
-outside TyCo, even if it is allowed. It can remember a site or tool for the chat when you choose to allow it in this chat. A one-time approval covers the current call.
-
-Since memory is on in most profiles, this means a tool that acts outside TyCo
-asks once in every new chat, even when it is set to "Allow".
+named in the conversation, in the profile's instructions (`SOUL.md`), or in
+search results, before sending a web search to Jina, and before any tool that
+acts outside TyCo, even if it is allowed. You can allow a call once, allow it
+in this chat, or **Always allow** that specific destination or tool in this
+profile (an explicit **Allow** for a simple tool in the profile settings
+covers its leak check automatically; remembered destinations can be reviewed
+and removed in the profile settings).
 
 Accepted limits:
 

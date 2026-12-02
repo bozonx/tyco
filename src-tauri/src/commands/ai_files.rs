@@ -12,7 +12,7 @@ use crate::{
     errors::AppError,
     services::ai_tools::files::{
         AiAttachedFile, AiFileChangePreview, AiFileRoot, AiFileToolOutput, AiFileToolRequest,
-        Attachments, ConversationFiles,
+        Attachments, ConversationFiles, ProfileCommandFilePolicy,
     },
     services::ai_tools::permissions::{profile_command_config, ToolCallContext},
     services::{ai_workspace, chat_images::ChatImages, storage, storage::ChatScope},
@@ -38,15 +38,15 @@ fn with_conversation_files<T>(
     let profile_id = context.profile_id().map(str::to_owned);
     let config = app.state::<AppState>().user_config();
     // an AI command has no conversation, and so no attachments nor folders
-    let is_profile_command = if let ToolCallContext::ProfileCommand {
+    let profile_command_policy = if let ToolCallContext::ProfileCommand {
         profile_id,
         command_id,
     } = &context
     {
-        profile_command_config(&config, command_id, profile_id)?;
-        true
+        let saved = profile_command_config(&config, command_id, profile_id)?;
+        Some(ProfileCommandFilePolicy::from_operation_config(saved))
     } else {
-        false
+        None
     };
     let attached = match &context {
         ToolCallContext::AiCommand { .. } | ToolCallContext::ProfileCommand { .. } => Vec::new(),
@@ -84,8 +84,11 @@ fn with_conversation_files<T>(
                 |dir, paths| {
                     ConversationFiles::load(dir, paths, profile_id, attachments).map(|files| {
                         let files = files.with_config(config);
-                        if is_profile_command {
-                            (files.for_profile_command(), paths.workspace_id.to_owned())
+                        if let Some(policy) = profile_command_policy.as_ref() {
+                            (
+                                files.for_profile_command(policy),
+                                paths.workspace_id.to_owned(),
+                            )
                         } else {
                             (files, paths.workspace_id.to_owned())
                         }

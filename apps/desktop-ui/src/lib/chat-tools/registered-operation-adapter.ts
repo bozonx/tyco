@@ -15,6 +15,7 @@ import { chatToolName } from './tool-name'
 import {
   COMMAND_TOOL,
   COMMANDS_SOURCE,
+  trustedAnnotations,
   type ToolSourceRef,
 } from './tool-catalog'
 
@@ -154,6 +155,7 @@ export async function adaptCommand(
   command: CommandConfig,
   tool: RegisteredOperation,
   options: {
+    isThirdParty?: boolean
     run?: (
       input: Record<string, unknown>,
       signal: AbortSignal
@@ -163,9 +165,14 @@ export async function adaptCommand(
   const config = operationCallConfig(tool, command.operationConfig)
   const inputSchema = commandInputSchema(tool, command.operationConfig)
   const label = commandLabel(command)
+  const isThirdParty =
+    tool.owner.kind === 'plugin' && options.isThirdParty === true
+  const annotations = tool.annotations
+    ? trustedAnnotations(tool.annotations, isThirdParty)
+    : COMMAND_TOOL
   const definition = await adaptRegisteredOperation(tool, {
     source: COMMANDS_SOURCE,
-    annotations: COMMAND_TOOL,
+    annotations,
     catalogName: command.id,
     name: await chatToolName(command.id),
     label,

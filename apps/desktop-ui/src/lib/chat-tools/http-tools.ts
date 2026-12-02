@@ -319,7 +319,7 @@ export function createHttpToolProvider(
       if (context.scope.kind === 'askAi') return []
       const scopeKind = context.scope.kind
       const kind: HttpContextKind =
-        scopeKind === 'aiCommand' ? 'aiCommand' : 'profile'
+        scopeKind === 'profile' ? 'profile' : 'aiCommand'
       const isProfile = scopeKind === 'profile'
       const callContext = context.callContext
       const settings = () => deps.settingsOf(context)
@@ -342,9 +342,7 @@ export function createHttpToolProvider(
           }
         }
       }
-      // a profile command cannot send the secrets of its profile
-      const variables: HttpGrantedVariable[] =
-        scopeKind === 'profileCommand' ? [] : (settings()?.variables ?? [])
+      const variables: HttpGrantedVariable[] = settings()?.variables ?? []
       const allApprovalsOf = (policy: ChatToolPolicy): HttpOriginApproval[] => [
         ...profileApprovalsOf(),
         ...policy.getHttpApprovals(),

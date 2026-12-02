@@ -128,7 +128,7 @@ function defaultOperationConfig(operationId: string): Record<string, unknown> {
     case 'core.aiTask':
       return { prompt: '', tools: [] }
     case 'core.profileTask':
-      return { profileId: '', prompt: '', extraTools: [] }
+      return { profileId: '', prompt: '', tools: [] }
     default:
       // a plugin tool falls back to the plugin settings for empty fields
       return {}

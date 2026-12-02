@@ -168,33 +168,20 @@ pub fn profile_command_config<'a>(
         .ok_or_else(|| refused("The profile command is unavailable for this profile"))
 }
 
-/// What a profile command inherits of a core tool from its profile.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Inherited {
-    /// The tool, when the profile runs it without asking; `default_allow`
-    /// when the profile sets nothing for it.
-    WhenAllowed { default_allow: bool },
-    /// The tool, when the profile has it on: each call decides, e.g.
-    /// `http_request` by its network access.
-    WhenEnabled,
-}
-
 /// Whether a profile command may call a core tool: it is available, and the
-/// command grants it in `extraTools` or inherits it from the profile.
+/// command grants it in `tools`.
 pub fn is_profile_command_tool_allowed(
     config: &Value,
     command_id: &str,
     profile_ref: &str,
-    profile: &AiProfile,
     source: &str,
     tool: &str,
-    inherited: Inherited,
 ) -> Result<bool, AppError> {
     let saved = profile_command_config(config, command_id, profile_ref)?;
     if !is_tool_available(config, CORE_SOURCE_KIND, source, tool) {
         return Ok(false);
     }
-    let extra_tools: Vec<_> = saved["extraTools"]
+    let tools: Vec<_> = saved["tools"]
         .as_array()
         .into_iter()
         .flatten()
@@ -205,21 +192,7 @@ pub fn is_profile_command_tool_allowed(
                 || !matches!(item.source_id.as_str(), "files" | "memory" | "attachments")
         })
         .collect();
-    if whitelist_has(&extra_tools, CORE_SOURCE_KIND, source, tool) {
-        return Ok(true);
-    }
-    Ok(match inherited {
-        Inherited::WhenEnabled => is_core_tool_enabled(profile, source, tool),
-        Inherited::WhenAllowed { default_allow } => {
-            let state = profile.tools.as_ref().and_then(|settings| {
-                settings
-                    .tools
-                    .get(&tool_key(CORE_SOURCE_KIND, source, tool))
-            });
-            is_core_source_enabled(profile, source)
-                && state.map_or(default_allow, |state| *state == ToolState::Allow)
-        }
-    })
+    Ok(whitelist_has(&tools, CORE_SOURCE_KIND, source, tool))
 }
 
 pub fn ensure_memory_write_context(context: &ToolCallContext) -> Result<&str, AppError> {
@@ -254,17 +227,13 @@ pub fn ensure_web_tool_allowed(
                 profile_id,
                 command_id,
             } => {
-                if let Some(profile) = profile {
+                if profile.is_some() {
                     is_profile_command_tool_allowed(
                         config,
                         command_id,
                         profile_id,
-                        profile,
                         WEB_SOURCE_ID,
                         tool_name,
-                        Inherited::WhenAllowed {
-                            default_allow: matches!(tool_name, "web_search" | "web_fetch"),
-                        },
                     )?
                 } else {
                     false
@@ -499,21 +468,10 @@ mod tests {
         for entry in fixtures["web"].as_array().unwrap() {
             let name = entry["name"].as_str().unwrap();
             let key = tool_key("core", "web", name);
-            let states = entry["state"]
-                .as_str()
-                .map(|_| {
-                    (
-                        key.as_str(),
-                        ToolState::deserialize(&entry["state"]).unwrap(),
-                    )
-                })
-                .into_iter()
-                .collect::<Vec<_>>();
-            let sources = [("core:web", entry["sourceOff"] != true)];
-            let profile = profile(Some(settings(&sources, &states)));
-            let refs = if entry["extra"] == true {
+            let profile = profile(None);
+            let refs = if entry["granted"] == true {
                 json!([{ "sourceKind": "core", "sourceId": "web" }])
-            } else if entry["invalidExtra"] == true {
+            } else if entry["invalidGranted"] == true {
                 json!([{ "sourceKind": "core", "sourceId": "web", "toolName": null }])
             } else {
                 json!([])
@@ -521,7 +479,7 @@ mod tests {
             let config = json!({
                 "tools": { "tools": { key: { "isEnabled": entry["globalOff"] != true } } },
                 "commands": [{ "id": "review", "operationId": "core.profileTask",
-                    "operationConfig": { "profileId": "p1", "vaultId": "work", "extraTools": refs } }]
+                    "operationConfig": { "profileId": "p1", "vaultId": "work", "tools": refs } }]
             });
             assert_eq!(
                 ensure_web_tool_allowed(&context, name, &config, Some(&profile)).is_ok(),
