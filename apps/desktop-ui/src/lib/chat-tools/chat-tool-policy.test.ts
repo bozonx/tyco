@@ -28,4 +28,21 @@ describe('chat-tool-policy', () => {
     expect(policy.decide('write', 'ask')).toBe('denied')
     expect(policy.decide('read', 'allow')).toBe('approved')
   })
+
+  it('records both leakTarget and httpApproval when allowing an HTTP leak card for the chat', () => {
+    const policy = createChatToolPolicy({ canAsk: true })
+    const httpApproval = {
+      origin: 'https://api.example.com',
+      addressClass: 'public' as const,
+      access: 'write' as const,
+    }
+
+    policy.answer('http_request:https://api.example.com', 'allow-session', {
+      leakTarget: 'origin:https://api.example.com',
+      httpApproval,
+    })
+
+    expect(policy.isLeakAllowed('origin:https://api.example.com')).toBe(true)
+    expect(policy.getHttpApprovals()).toEqual([httpApproval])
+  })
 })

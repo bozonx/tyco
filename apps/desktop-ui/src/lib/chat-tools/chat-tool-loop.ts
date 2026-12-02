@@ -313,7 +313,8 @@ export async function runChatToolLoop(
         (!request.leakTarget &&
           (input.tools?.isApprovedForSession?.(
             request.toolName,
-            request.input
+            request.input,
+            { isAfterUntrustedContent: request.isAfterUntrustedContent }
           ) ??
             deps.policy.isAllowedForSession(request.approvalKey))) ||
         (request.leakTarget !== undefined &&

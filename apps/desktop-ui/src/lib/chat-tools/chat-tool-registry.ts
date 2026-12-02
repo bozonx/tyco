@@ -303,7 +303,11 @@ export interface ChatToolSet {
   /** What "allow in this session" of a call is remembered by */
   approvalKey(toolName: string, input: unknown): string
   /** Whether a call is already covered by session permissions */
-  isApprovedForSession?(toolName: string, input: unknown): boolean
+  isApprovedForSession?(
+    toolName: string,
+    input: unknown,
+    options?: { isAfterUntrustedContent?: boolean }
+  ): boolean
   /** What the user is told of a call that asks, and may answer it with */
   approvalInfo(toolName: string, input: unknown): ChatToolApprovalInfo
   /** Added to the system instructions; absent when no provider has any */
@@ -684,10 +688,16 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
       }
     }
 
-    const isApprovedForSession = (toolName: string, input: unknown) => {
+    const isApprovedForSession = (
+      toolName: string,
+      input: unknown,
+      options?: { isAfterUntrustedContent?: boolean }
+    ) => {
       const tool = definitions.get(toolName)
       if (!tool) return deps.policy.isAllowedForSession(toolName)
-      return isAllowedForSessionOf(tool, input)
+      return options?.isAfterUntrustedContent
+        ? isExplicitlyApprovedOf(tool, input)
+        : isAllowedForSessionOf(tool, input)
     }
 
     return {

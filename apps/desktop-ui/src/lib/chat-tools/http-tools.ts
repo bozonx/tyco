@@ -28,6 +28,7 @@ import {
 import {
   isHttpRequestCoveredByApproval,
   isHttpRequestExplicitlyApproved,
+  mergeHttpOriginApproval,
   type HttpApprovalRequirement,
 } from './http-origin-approval'
 import { HTTP_REQUEST_TOOL, HTTP_SOURCE } from './tool-catalog'
@@ -343,10 +344,10 @@ export function createHttpToolProvider(
         }
       }
       const variables: HttpGrantedVariable[] = settings()?.variables ?? []
-      const allApprovalsOf = (policy: ChatToolPolicy): HttpOriginApproval[] => [
-        ...profileApprovalsOf(),
-        ...policy.getHttpApprovals(),
-      ]
+      const allApprovalsOf = (policy: ChatToolPolicy): HttpOriginApproval[] =>
+        policy
+          .getHttpApprovals()
+          .reduce(mergeHttpOriginApproval, [...profileApprovalsOf()])
       const callOf = (input: unknown) =>
         httpCallOf(input, (host) => learnedClasses.get(host))
       const accessOf = (call: HttpCall) =>
@@ -482,7 +483,9 @@ export function createHttpToolProvider(
             const req = requirementOf(call)
             if (!req) return undefined
             const needsAccess =
-              accessOf(call) !== 'allow' || isAfterUntrustedContent
+              accessOf(call) !== 'allow' ||
+              isAfterUntrustedContent ||
+              !req.secretVariableIds.length
             return {
               origin: req.origin,
               addressClass: req.addressClass,

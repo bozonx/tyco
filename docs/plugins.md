@@ -133,9 +133,10 @@ An operation may also declare optional `annotations` (`ChatToolAnnotations`:
 used when commands built on that operation are offered as chat tools. They are
 checked against the plugin's capabilities just like chat tools (a plugin with
 `notes` or `browser` cannot declare `openWorldHint: false`; one with `editor`
-cannot declare `readOnlyHint: true`), and for third-party plugins TyCo applies
-`trustedAnnotations` so their annotations never relax `ask`, `openWorldHint`
-or untrusted-content handling.
+cannot declare `readOnlyHint: true`). For third-party plugins TyCo applies
+cautious defaults so their annotations never relax approval prompts,
+open-world leak checks, or untrusted-content handling (see
+`dev_docs/architecture.md`).
 
 ## Tools for the chat
 

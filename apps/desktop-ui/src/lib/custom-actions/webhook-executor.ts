@@ -193,9 +193,9 @@ export function buildWebhookRequest(
 }
 
 /**
- * Whether the webhook would send a secret variable over plain HTTP, which the
- * proxy refuses: a secret goes over HTTPS only. A URL that starts with a
- * variable is known on the device only, and is checked when it runs
+ * Whether the webhook sends a secret variable over plain HTTP (allowed, but
+ * warned about in the editor). A URL that starts with a variable is known on
+ * the device only
  */
 export function webhookSendsSecretOverHttp(
   config: WebhookOperationConfig,

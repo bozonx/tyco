@@ -167,9 +167,10 @@ export async function adaptCommand(
   const label = commandLabel(command)
   const isThirdParty =
     tool.owner.kind === 'plugin' && options.isThirdParty === true
-  const annotations = tool.annotations
-    ? trustedAnnotations(tool.annotations, isThirdParty)
-    : COMMAND_TOOL
+  const annotations = trustedAnnotations(
+    tool.annotations ?? COMMAND_TOOL,
+    isThirdParty
+  )
   const definition = await adaptRegisteredOperation(tool, {
     source: COMMANDS_SOURCE,
     annotations,

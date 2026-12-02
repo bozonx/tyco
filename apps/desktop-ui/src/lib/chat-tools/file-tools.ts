@@ -37,8 +37,6 @@ import {
   FILES_SOURCE,
   isSourceAvailable,
   isSourceEnabledInProfile,
-  toolStateIn,
-  type ToolScope,
   READ_ONLY_TOOL,
   WRITE_TOOL,
   type ToolSourceRef,
@@ -442,43 +440,6 @@ function profileCommandFileToolFits(
           spec.name === 'write_file')
     )
   )
-}
-
-export function profileCommandFileCapabilities(
-  scope: Extract<ToolScope, { kind: 'profileCommand' }>,
-  roots: readonly AiFileRoot[]
-) {
-  const visible = profileCommandFileRoots(roots, {
-    profileFilesAccess: scope.profileFilesAccess,
-    projectPermissions: scope.projectPermissions,
-  })
-  const tools = FILE_TOOLS.filter(
-    (spec) =>
-      profileCommandFileToolFits(spec, visible, scope.profileFilesAccess) &&
-      toolStateIn(scope, {
-        source: FILES_SOURCE,
-        name: spec.name,
-        annotations: ANNOTATIONS_OF[spec.access],
-        defaultPolicy: 'allow',
-      }) === 'allow'
-  )
-  const profile = visible.find((root) => root.path === PROFILE_FILES_ROOT)
-  const projects = visible.filter((root) => root.path !== PROFILE_FILES_ROOT)
-  const canRead = tools.some((spec) => spec.access === 'read')
-  return {
-    canReadProfile: Boolean(profile && canRead),
-    canCreateProfileFile:
-      profile?.write === 'allow' &&
-      tools.some((spec) => spec.name === 'write_file'),
-    readableProjectCount: canRead ? projects.length : 0,
-    writableProjectCount: projects.filter((root) =>
-      tools.some(
-        (spec) =>
-          spec.access !== 'read' &&
-          profileCommandFileToolFits(spec, [root], scope.profileFilesAccess)
-      )
-    ).length,
-  }
 }
 
 /**

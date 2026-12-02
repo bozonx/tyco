@@ -319,12 +319,11 @@ export const useOperationsStore = defineStore('tools', () => {
         (workspace) => workspace.vaultId === workspaceId
       ) ?? false,
     modelId: (config) => commandModelId(config.modelId),
-    providers: (scope, profile) =>
+    providers: (scope) =>
       createDesktopChatToolProviders({
         profileCommandScope: scope,
         invoke: invokeDesktop,
         getChatId: () => null,
-        getProfileHttp: () => profile.http,
         getToolCatalog: () => desktopStore.userConfig?.tools,
         getUserConfig: () => desktopStore.userConfig,
         pluginTools: pluginToolDeps,

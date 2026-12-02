@@ -560,9 +560,11 @@ modification times change; an earlier `chats/index.json` is not read.
 
 A profile of an AI workspace keeps `profile.json`, `SOUL.md`, its chats in `chats/`
 (laid out as the app's own `chats/`) and its files in `workspace/`. `profile.json`
-may hold `http`, the shared part of the `http_request` settings (internet
-access, the secret variables given out); the local part stays in
-`tools.httpLocal` of each device. Profile and
+may hold `profileFilesAccess`, `chatApprovals` (remembered public HTTP origin
+approvals and leak targets), and `http`, the shared part of the `http_request`
+settings (internet access and the optional `pickedSecretVariableIds` filter);
+the local part (device network access and `private`/`loopback` `chatApprovals`)
+stays in `tools.httpLocal` of each device. Profile and
 project folders are named by ids made once, `profile-<8 hex>` and
 `project-<8 hex>`, never from the name and never changed: two devices that
 create a profile of one name before a sync never share a folder. A creation

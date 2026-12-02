@@ -415,4 +415,63 @@ describe('http-tools before an answer', () => {
     // origin approval skips asksAfterUntrustedContent
     expect(approve(set)(call(localCall) as never)).toBe('approved')
   })
+
+  it('merges a broader session approval over a narrower profile approval for the same origin', async () => {
+    const { tools, policy } = setup({
+      access: { internetHttps: 'ask' },
+      variables: [
+        { id: 'tok1', name: 'TOKEN_1' },
+        { id: 'tok2', name: 'TOKEN_2' },
+      ],
+      chatApprovals: [
+        {
+          origin: 'https://api.example.com',
+          addressClass: 'public',
+          access: 'read',
+          secretVariableIds: ['tok1'],
+        },
+      ],
+    })
+    const set = (await tools)!
+    const postInput = {
+      method: 'POST',
+      url: 'https://api.example.com/items',
+      headers: { Authorization: 'Bearer {{var:TOKEN_2}}' },
+    }
+    expect(approve(set)(call(postInput) as never)).toBe('user-approval')
+    const info = set.approvalInfo('http_request', postInput)
+    policy.answer(info.approvalKey, 'allow-session', {
+      httpApproval: info.httpApproval,
+    })
+    expect(set.isApprovedForSession?.('http_request', postInput)).toBe(true)
+    expect(approve(set)(call(postInput) as never)).toBe('approved')
+  })
+
+  it('requires explicit approval for HTTP writes after untrusted content even when network row is allow', async () => {
+    const { tools, policy } = setup({
+      access: { internetHttps: 'allow' },
+      variables: [],
+    })
+    const set = (await tools)!
+    policy.noteUntrustedContent('https://other.example.com')
+    const postInput = { method: 'POST', url: 'https://api.example.com/items' }
+
+    expect(approve(set)(call(postInput) as never)).toBe('user-approval')
+    expect(
+      set.isApprovedForSession?.('http_request', postInput, {
+        isAfterUntrustedContent: true,
+      })
+    ).toBe(false)
+
+    const info = set.approvalInfo('http_request', postInput)
+    policy.answer(info.approvalKey, 'allow-session', {
+      httpApproval: info.httpApproval,
+    })
+    expect(
+      set.isApprovedForSession?.('http_request', postInput, {
+        isAfterUntrustedContent: true,
+      })
+    ).toBe(true)
+    expect(approve(set)(call(postInput) as never)).toBe('approved')
+  })
 })

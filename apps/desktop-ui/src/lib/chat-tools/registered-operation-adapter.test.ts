@@ -146,6 +146,33 @@ describe('registered-operation-adapter', () => {
       })
     )
   })
+
+  it('applies cautious defaults for third-party plugin commands even without annotations', async () => {
+    const tool: RegisteredOperation = {
+      id: 'ext.run',
+      owner: { kind: 'plugin', pluginId: 'ext' },
+      description: 'External plugin tool',
+      inputSchema: { type: 'object', properties: {} },
+      run: async () => ({ ok: true, content: 'ok' }),
+    }
+    const command: CommandConfig = {
+      id: 'cmd-ext',
+      name: 'External',
+      description: 'Runs external tool',
+      phrases: [],
+      isVoiceEnabled: false,
+      operationId: 'ext.run',
+      operationConfig: {},
+      isLlmArgumentParsingEnabled: false,
+      outputAction: 'none',
+      isOutputLogged: false,
+      isAvailableExternally: false,
+      isEnabled: true,
+    }
+
+    const definition = await adaptCommand(command, tool, { isThirdParty: true })
+    expect(definition.annotations).toEqual({})
+  })
 })
 
 describe('debug-chat-tools', () => {

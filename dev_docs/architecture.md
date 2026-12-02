@@ -118,18 +118,23 @@ tool; it stays only in project permissions.
   when allowed. The web tools are read-only and open-world, so they run freely
   and their leak targets ask. The settings show one badge per axis
   (`toolHintBadges`).
-- Commands ask (`COMMAND_TOOL`: Tyco cannot know what they do; the profile may
-  allow them). A command called from the chat is always open-world, an AI
-  command too, whatever its whitelist: it sends the chat's text to a model of
-  its own. Its runs themselves never ask: an AI command is granted its whitelist
-  and a profile command what its profile allows, see `toolStateIn`; the
-  annotations play no part there beyond the profile's defaults.
+- Commands ask by default (the profile may allow them). Each command inherits
+  its operation's `annotations` (falling back to `COMMAND_TOOL`): built-in
+  local text transforms declare `openWorldHint: false` (`READ_ONLY_TOOL`) so
+  they do not trigger false leak prompts, `core.script` and `core.webhook`
+  declare `destructiveHint: true, openWorldHint: true`, and `core.aiTask` /
+  `core.profileTask` use `COMMAND_TOOL` (`destructiveHint: false,
+openWorldHint: true`, since they send the chat's text to a model of their
+  own). Autonomous command runs themselves never ask: both AI commands and
+  profile commands run strictly within their own explicit `tools` whitelist
+  (see `toolStateIn`).
 - As in MCP, the annotations of an untrusted party decide nothing: a
-  third-party plugin's tools take the cautious defaults wherever they are
-  shown or decided on (`trustedAnnotations`, applied by
-  `plugin-chat-tools.ts`), so they ask and count as open-world whatever they
-  declare. The SDK still checks a built-in plugin's annotations against its
-  capabilities. MCP hints will count only for a trusted server.
+  third-party plugin's tools and operations take the cautious defaults wherever
+  they are shown or decided on (`trustedAnnotations`, applied by
+  `plugin-chat-tools.ts` and `registered-operation-adapter.ts`), so they ask
+  and count as open-world whatever they declare. The SDK still checks a
+  built-in plugin's annotations against its capabilities. MCP hints will count
+  only for a trusted server.
 - The system source (`core:system`, `lib/chat-tools/system-tools.ts`) has one
   read-only tool, `get_system_info`: profiles get it by default, AI commands by
   their whitelist, "Ask AI" never. The date, time zone and system name it
@@ -140,11 +145,14 @@ tool; it stays only in project permissions.
 - Memory, the reply blocks and the attachments are always on and never ask;
   `memoryMode` (`auto`, `read-only`, `off`) decides only whether the memory is
   there and writable. The file tools take their policy from the project
-  permissions; changes to existing profile files (`workspace/`) ask. New files can use the create-only option, which refuses to overwrite an existing file. `move_path`
-  needs deleting where the file comes from and writing where it goes.
-  Changing the memory asks once the chat took in untrusted content (a web
-  page, what `read_file` or `search_files` gave of a file, a command's or a
-  plugin's output; `givesUntrustedContent`,
+  permissions and from `AiProfile.profileFilesAccess` for profile files
+  (`workspace/`: `readAndCreate` by default, or `write` / `full`). New files
+  can use the create-only option, which refuses to overwrite an existing file.
+  `move_path` needs deleting where the file comes from and writing where it
+  goes. Changing the memory asks once the chat took in untrusted content (a
+  web page, what `read_file` or `search_files` gave of a file, a plugin's
+  output, or an external command's output — built-in local operations with
+  `openWorldHint: false` are excluded; `givesUntrustedContent`,
   `asksAfterUntrustedContent`): the memory steers every chat to come.
 
 **Profile AI commands.** `core.profileTask` uses the shared AI command
@@ -268,8 +276,10 @@ included, can be switched off for every profile and AI command
 web search has its own switch. Everything is on by
 default; the always-on helpers are not switched there. A profile (`AiProfile.tools`: `sources`, `tools`, `pickedCommandIds`)
 keeps only its differences from the defaults: `core`, `plugin` and `commands`
-sources are on, MCP servers are picked. Every command is offered, new ones
-too, unless the profile picks some (`pickedCommandIds`); a command asks before
+sources are on, MCP servers are picked. Every regular command and this
+profile's own `core.profileTask` commands are offered by default, new ones
+too, unless the profile picks some (`pickedCommandIds`, which can also opt in
+to other profiles' `core.profileTask` commands); a command asks before
 it runs. The settings set a whole source at once (`withSourceState`, shown by
 `sourceState`, `mixed` when its tools differ) or one tool. The file source has
 no profile switch: the project permissions decide.

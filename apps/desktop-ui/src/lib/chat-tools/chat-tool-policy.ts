@@ -144,8 +144,15 @@ export function createChatToolPolicy(options: ChatToolPolicyOptions) {
   ) => {
     if (decision === 'deny') return false
     if (decision !== 'allow-session') return true
-    if (targets.leakTarget) leakAllowed.add(targets.leakTarget)
-    else if (targets.httpApproval) {
+    if (targets.leakTarget) {
+      leakAllowed.add(targets.leakTarget)
+      if (targets.httpApproval) {
+        httpApprovals = mergeHttpOriginApproval(
+          httpApprovals,
+          targets.httpApproval
+        )
+      }
+    } else if (targets.httpApproval) {
       httpApprovals = mergeHttpOriginApproval(
         httpApprovals,
         targets.httpApproval

@@ -542,4 +542,36 @@ describe('chat-tool-loop', () => {
       },
     ])
   })
+
+  it('asks instead of auto-approving when isAfterUntrustedContent requires explicit approval', async () => {
+    const { deps, input } = setup([approvalStop, afterApproval])
+    const isApprovedForSession = vi.fn(
+      (
+        _toolName: string,
+        _input: unknown,
+        options?: { isAfterUntrustedContent?: boolean }
+      ) => !options?.isAfterUntrustedContent
+    )
+
+    await runChatToolLoop(deps, {
+      ...input,
+      tools: {
+        ...toolSet,
+        approvalInfo: () => ({
+          approvalKey: 'http_request:https://api.example.com',
+          source: { kind: 'core', id: 'http' },
+          annotations: {},
+          isAfterUntrustedContent: true,
+        }),
+        isApprovedForSession,
+      },
+    })
+
+    expect(isApprovedForSession).toHaveBeenCalledWith(
+      'now',
+      {},
+      { isAfterUntrustedContent: true }
+    )
+    expect(deps.requestApproval).toHaveBeenCalledTimes(1)
+  })
 })

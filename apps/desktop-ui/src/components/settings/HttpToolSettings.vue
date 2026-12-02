@@ -181,9 +181,9 @@ import type {
 
 /**
  * The network access of `http_request` by kind of destination and the secret
- * variables it is given: a profile gives a variable out by a checkbox and is
- * asked about every call that sends it; an AI command, where nobody is asked,
- * names the only origin each one goes to
+ * variables it is given: a profile exposes all or selected secret variables
+ * (binding each variable to an origin on first approval in chat); an AI
+ * command, where nobody is asked, names the only origin each one goes to
  */
 const props = defineProps<{
   kind: HttpContextKind
