@@ -8,6 +8,8 @@ export interface EditorInputHistorySession {
   checkpoint: () => void
   end: () => void
   abandon: () => void
+  claim?: () => Promise<string | undefined>
+  handleEmpty?: () => void
 }
 
 export function createEditorInputModel(history?: EditorInputHistorySession) {
@@ -62,8 +64,16 @@ export function createEditorInputModel(history?: EditorInputHistorySession) {
   }
 
   const setValue = (newText: string, source: EditSource = 'plain'): void => {
+    const prev = value.value
     assignValue(newText, source)
-    history?.update(newText)
+    if (!newText.trim()) {
+      if (prev.trim()) {
+        if (history?.handleEmpty) history.handleEmpty()
+        else history?.end()
+      }
+    } else {
+      history?.update(newText)
+    }
   }
 
   /**
@@ -75,7 +85,12 @@ export function createEditorInputModel(history?: EditorInputHistorySession) {
     newText: string,
     source: EditSource = 'plain'
   ): void => {
-    if (newText !== value.value) history?.end()
+    if (!newText.trim() && value.value.trim()) {
+      if (history?.handleEmpty) history.handleEmpty()
+      else history?.end()
+    } else if (newText !== value.value) {
+      history?.end()
+    }
     assignValue(newText, source)
     if (newText.trim()) history?.update(newText)
   }
@@ -101,9 +116,17 @@ export function createEditorInputModel(history?: EditorInputHistorySession) {
     const beforeSelection = value.value.substring(0, selectionStart.value)
     const afterSelection = value.value.substring(selectionEnd.value)
     const newValue = beforeSelection + newText + afterSelection
+    const prev = value.value
 
     assignValue(newValue, source)
-    history?.update(newValue)
+    if (!newValue.trim()) {
+      if (prev.trim()) {
+        if (history?.handleEmpty) history.handleEmpty()
+        else history?.end()
+      }
+    } else {
+      history?.update(newValue)
+    }
 
     const newEnd = selectionStart.value + newText.length
     setSelection(newText, selectionStart.value, newEnd)
@@ -187,6 +210,19 @@ export function createEditorInputModel(history?: EditorInputHistorySession) {
     if (text.trim() && text.trim() === value.value.trim()) history?.abandon()
   }
 
+  /** Claims the active draft id when the full editor text leaves the app. */
+  const claimOutput = async (text: string) => {
+    if (!text.trim() || text.trim() !== value.value.trim()) return undefined
+    const id = await history?.claim?.()
+    return { id, origin: 'editor' as const }
+  }
+
+  /** Claims the active draft id when the full editor text starts an AI op. */
+  const claimSource = async (text: string) => {
+    if (!text.trim() || text.trim() !== value.value.trim()) return undefined
+    return await history?.claim?.()
+  }
+
   const requestFocus = (): void => {
     focusRequestCount.value++
   }
@@ -233,5 +269,7 @@ export function createEditorInputModel(history?: EditorInputHistorySession) {
     endHistory,
     handleOutput,
     handleSource,
+    claimOutput,
+    claimSource,
   }
 }

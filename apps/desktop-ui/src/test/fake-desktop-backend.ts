@@ -251,6 +251,18 @@ export class FakeDesktopBackend {
       const item = this.history.find((entry) => entry.id === id)
       if (item?.kind === 'source' && !item.result) item.failure = failure
     })
+    this.handle('set_editor_history_item_applied', ({ id, resultText }) => {
+      const trimmed = resultText?.trim()
+      const item = id
+        ? this.history.find((entry) => entry.id === id && entry.kind === 'source')
+        : trimmed
+          ? this.history.find(
+              (entry) =>
+                entry.kind === 'source' && entry.result?.trim() === trimmed
+            )
+          : undefined
+      if (item) item.isResultApplied = true
+    })
 
     this.handle('list_chats', () =>
       this.chats.map(

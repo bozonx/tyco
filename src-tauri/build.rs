@@ -185,6 +185,7 @@ fn main() {
             "send_socket_text",
             "set_editor_history_item_result",
             "set_editor_history_item_failure",
+            "set_editor_history_item_applied",
             "reveal_quick_window",
             "reposition_quick_window",
             "set_quick_input_region",

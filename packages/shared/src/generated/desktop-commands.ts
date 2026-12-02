@@ -564,6 +564,10 @@ export interface DesktopCommands {
     args: { sessionId?: number | null; isMuted: boolean }
     result: void
   }
+  set_editor_history_item_applied: {
+    args: { id?: string | null; resultText?: string | null }
+    result: void
+  }
   set_editor_history_item_failure: {
     args: { id: string; failure: EditorHistoryFailure }
     result: void

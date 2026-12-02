@@ -741,6 +741,16 @@ pub fn set_editor_history_failure(
     })
 }
 
+pub fn set_editor_history_applied(
+    app: &AppHandle,
+    id: Option<String>,
+    result_text: Option<String>,
+) -> Result<(), AppError> {
+    change_editor(app, |config, memory| {
+        editor::set_editor_history_applied(app, config, memory, id, result_text)
+    })
+}
+
 pub fn restore_editor_history_item(
     app: &AppHandle,
     item: EditorHistoryItem,

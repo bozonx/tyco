@@ -40,9 +40,15 @@ export function createEditorHistoryModel(historyApi: HistoryApi) {
     return write
   }
 
+  const flushWrites = async (): Promise<void> => {
+    while (pendingWrites.size > 0) {
+      await Promise.allSettled([...pendingWrites])
+    }
+  }
+
   const loadEditorHistory = async (): Promise<void> => {
     const version = ++editorListVersion
-    await Promise.allSettled([...pendingWrites])
+    await flushWrites()
 
     const loadedHistory = await call('get_editor_history')
     if (version === editorListVersion) editorHistory.value = loadedHistory || []
@@ -61,6 +67,13 @@ export function createEditorHistoryModel(historyApi: HistoryApi) {
   }
 
   const outputListeners = new Set<(text: string) => void>()
+  type OutputClaimer = (
+    text: string
+  ) =>
+    | Promise<{ id?: string; origin?: EditorHistoryOrigin } | void>
+    | { id?: string; origin?: EditorHistoryOrigin }
+    | void
+  const outputClaimers = new Set<OutputClaimer>()
 
   /**
    * The text is leaving the app: inserted into a window or copied. Listeners
@@ -73,14 +86,31 @@ export function createEditorHistoryModel(historyApi: HistoryApi) {
     link?: EditorHistoryOutputLink
   ) => {
     for (const listener of outputListeners) listener(text)
-    return saveEditorHistory({
-      text,
-      kind: 'output',
-      ...(origin && { origin }),
-      ...(link?.pluginId && { pluginId: link.pluginId }),
-      ...(link?.chatId && { chatId: link.chatId }),
-      ...(link?.profileId && { profileId: link.profileId }),
-    })
+    if (!text.trim()) return Promise.resolve(null)
+    return track(
+      (async () => {
+        let claimedId: string | undefined
+        let claimedOrigin: EditorHistoryOrigin | undefined
+        for (const claimer of outputClaimers) {
+          const claimed = await claimer(text)
+          if (claimed?.id && !claimedId) claimedId = claimed.id
+          if (claimed?.origin && !claimedOrigin) claimedOrigin = claimed.origin
+        }
+        const resolvedOrigin = origin ?? claimedOrigin
+        const saved = await call('add_editor_history_item', {
+          entry: {
+            ...(claimedId && { id: claimedId }),
+            text,
+            kind: 'output',
+            ...(resolvedOrigin && { origin: resolvedOrigin }),
+            ...(link?.pluginId && { pluginId: link.pluginId }),
+            ...(link?.chatId && { chatId: link.chatId }),
+            ...(link?.profileId && { profileId: link.profileId }),
+          },
+        })
+        return typeof saved === 'string' ? saved : null
+      })()
+    )
   }
 
   /**
@@ -94,7 +124,19 @@ export function createEditorHistoryModel(historyApi: HistoryApi) {
     }
   }
 
+  /** Lets an active input surface promote its draft directly into the output. */
+  const onOutputClaim = (claimer: OutputClaimer) => {
+    outputClaimers.add(claimer)
+    return () => {
+      outputClaimers.delete(claimer)
+    }
+  }
+
   const sourceListeners = new Set<(text: string) => void>()
+  type SourceClaimer = (
+    text: string
+  ) => Promise<string | undefined> | string | undefined
+  const sourceClaimers = new Set<SourceClaimer>()
 
   /** The text is about to be replaced by the result of an AI operation. */
   const saveSource = (
@@ -105,14 +147,28 @@ export function createEditorHistoryModel(historyApi: HistoryApi) {
     profileId?: string
   ) => {
     for (const listener of sourceListeners) listener(text)
-    return saveEditorHistory({
-      text,
-      kind: 'source',
-      operation,
-      ...(origin && { origin }),
-      ...(instruction && { instruction }),
-      ...(profileId && { profileId }),
-    })
+    if (!text.trim()) return Promise.resolve(null)
+    return track(
+      (async () => {
+        let claimedId: string | undefined
+        for (const claimer of sourceClaimers) {
+          const id = await claimer(text)
+          if (id && !claimedId) claimedId = id
+        }
+        const saved = await call('add_editor_history_item', {
+          entry: {
+            ...(claimedId && { id: claimedId }),
+            text,
+            kind: 'source',
+            operation,
+            ...(origin && { origin }),
+            ...(instruction && { instruction }),
+            ...(profileId && { profileId }),
+          },
+        })
+        return typeof saved === 'string' ? saved : null
+      })()
+    )
   }
 
   /**
@@ -123,6 +179,14 @@ export function createEditorHistoryModel(historyApi: HistoryApi) {
     sourceListeners.add(listener)
     return () => {
       sourceListeners.delete(listener)
+    }
+  }
+
+  /** Lets an active input surface promote its draft directly into the source. */
+  const onSourceClaim = (claimer: SourceClaimer) => {
+    sourceClaimers.add(claimer)
+    return () => {
+      sourceClaimers.delete(claimer)
     }
   }
 
@@ -144,6 +208,21 @@ export function createEditorHistoryModel(historyApi: HistoryApi) {
     if (!id) return
 
     await track(call('set_editor_history_item_failure', { id, failure }))
+  }
+
+  /** Marks a `source` entry as applied (inserted, copied, or returned to editor). */
+  const markSourceApplied = async (params: {
+    id?: string | null
+    resultText?: string
+  }): Promise<void> => {
+    if (!params.id && !params.resultText?.trim()) return
+
+    await track(
+      call('set_editor_history_item_applied', {
+        id: params.id ?? null,
+        resultText: params.resultText ?? null,
+      })
+    )
   }
 
   /** Resolves to the removed entry, so that the removal can be undone. */
@@ -175,13 +254,17 @@ export function createEditorHistoryModel(historyApi: HistoryApi) {
     editorHistory,
     isEditorHistoryLoaded,
     loadEditorHistory,
+    flushWrites,
     saveEditorHistory,
     saveOutput,
     onOutput,
+    onOutputClaim,
     saveSource,
     onSource,
+    onSourceClaim,
     saveSourceResult,
     saveSourceFailure,
+    markSourceApplied,
     removeFromEditorHistory,
     restoreEditorItem,
     clearEditorHistory,

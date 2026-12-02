@@ -3,8 +3,8 @@ mod journals;
 mod policy;
 
 use entries::{
-    apply_editor_history_failure, apply_editor_history_result, insert_restored_item,
-    push_editor_history,
+    apply_editor_history_applied, apply_editor_history_failure, apply_editor_history_result,
+    insert_restored_item, push_editor_history,
 };
 use journals::{changes, compact, merge_journals, HistoryRecord};
 pub use policy::EditorHistoryPolicy;
@@ -424,12 +424,18 @@ fn save_history_entry(
             {
                 return Ok(Some(id));
             }
-            // Explicit deletion/clearing wins over an in-flight checkpoint.
             if !items.iter().any(|item| item.id == id) {
-                return Ok(None);
+                // Explicit deletion/clearing wins over an in-flight checkpoint,
+                // while a completed entry (source/transcript/output) is kept
+                // under a fresh identity.
+                if is_checkpoint {
+                    return Ok(None);
+                }
+                new_history_id(created_at_ms)
+            } else {
+                items.retain(|item| item.id != id);
+                id
             }
-            items.retain(|item| item.id != id);
-            id
         }
         None => new_history_id(created_at_ms),
     };
@@ -459,17 +465,36 @@ fn save_history_entry(
         failure,
     };
 
-    let id = if is_checkpoint {
-        let id = item.id.clone();
-        items.insert(0, item);
-        items.truncate(history.limit());
-        id
-    } else {
-        push_editor_history(&mut items, item, history.limit())
-    };
+    let id = push_editor_history(&mut items, item, history.limit());
+    let was_absorbed_by_finalized = is_checkpoint
+        && items
+            .iter()
+            .find(|entry| entry.id == id)
+            .is_some_and(|entry| !entry.kind.is_checkpointed());
     history.save(&before, items)?;
 
-    Ok(Some(id))
+    Ok((!was_absorbed_by_finalized).then_some(id))
+}
+
+/// Marks a `Source` entry as applied (inserted, copied, or returned to the editor).
+pub fn set_editor_history_applied(
+    app: &AppHandle,
+    user_config: &Value,
+    memory: &mut Vec<EditorHistoryItem>,
+    id: Option<String>,
+    result_text: Option<String>,
+) -> Result<(), AppError> {
+    let mut history =
+        EditorHistorySession::open(HistoryLocation::of_app(app)?, user_config, memory)?;
+    let redacted_result = result_text.map(|text| history.policy.redact(text));
+    let before = history.load()?;
+    let mut items = before.clone();
+
+    if !apply_editor_history_applied(&mut items, id.as_deref(), redacted_result.as_deref()) {
+        return Ok(());
+    }
+
+    history.save(&before, items)
 }
 
 /// Attaches the AI result to the `Source` entry it was produced from.

@@ -549,7 +549,7 @@ fn command_history_entry(
             EditorHistoryOrigin::ExternalRun
         }),
         instruction: None,
-        profile_id: None,
+        profile_id: history.profile_id,
         plugin_id: None,
         chat_id: None,
     };
@@ -757,6 +757,38 @@ mod tests {
         assert_eq!(entry.text, "original");
         assert_eq!(name, "Fixture");
         assert_eq!(outcome.unwrap_err().kind, EditorHistoryFailureKind::Timeout);
+    }
+
+    #[test]
+    fn profile_command_history_keeps_profile_id() {
+        let jobs = ExternalJobs::default();
+        let job = jobs
+            .create(NewJob {
+                command_id: "profile-cmd".into(),
+                command_name: "Profile task".into(),
+                request: RunRequest {
+                    text: Some("input".into()),
+                    ..Default::default()
+                },
+                is_internal: true,
+                command_snapshot: Some(serde_json::json!({
+                    "id": "profile-cmd",
+                    "operationId": "core.profileTask",
+                    "operationConfig": { "profileId": "writer", "vaultId": "work" }
+                })),
+            })
+            .unwrap();
+        let (job, _, history) = jobs
+            .finish_with_history(
+                &job.id,
+                JobState::Succeeded,
+                Some("done".into()),
+                None,
+                None,
+            )
+            .unwrap();
+        let (entry, _, _) = command_history_entry(&job, history.unwrap());
+        assert_eq!(entry.profile_id.as_deref(), Some("work:writer"));
     }
 
     #[test]

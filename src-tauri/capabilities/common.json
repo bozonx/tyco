@@ -60,6 +60,7 @@
     "allow-get-secret-vault-state",
     "allow-set-editor-history-item-result",
     "allow-set-editor-history-item-failure",
+    "allow-set-editor-history-item-applied",
     "allow-show-status-overlay",
     "allow-start-voice-capture",
     "allow-set-capture-microphone-muted",

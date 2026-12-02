@@ -73,6 +73,32 @@ pub struct RunHistory {
     pub command_name: String,
     pub is_internal: bool,
     pub quiet: bool,
+    pub profile_id: Option<String>,
+}
+
+fn command_profile_id(command: Option<&serde_json::Value>) -> Option<String> {
+    let command = command?;
+    if command["operationId"].as_str() != Some("core.profileTask") {
+        return None;
+    }
+    let config = &command["operationConfig"];
+    let profile_id = config["profileId"].as_str().map(str::trim)?;
+    if profile_id.is_empty() || profile_id.contains(':') {
+        return None;
+    }
+    let vault_id = match config.get("vaultId") {
+        None | Some(serde_json::Value::Null) => "",
+        Some(value) => {
+            let trimmed = value.as_str().map(str::trim)?;
+            if trimmed.contains(':') {
+                return None;
+            }
+            trimmed
+        }
+    };
+    Some(crate::services::ai_workspace::join_ref(
+        vault_id, profile_id,
+    ))
 }
 
 #[derive(Default)]
@@ -376,6 +402,7 @@ impl ExternalJobs {
             command_name: entry.command_name.clone(),
             is_internal: entry.is_internal,
             quiet: entry.request.quiet,
+            profile_id: command_profile_id(entry.command_snapshot.as_ref()),
         };
         entry.request.text = None;
         entry.request.input = None;

@@ -40,6 +40,16 @@ pub async fn set_editor_history_item_failure(
     run_blocking(move || storage::set_editor_history_failure(&app, id, failure)).await?
 }
 
+/// Marks a `source` item as applied (inserted, copied, or placed into the editor).
+#[tauri::command]
+pub async fn set_editor_history_item_applied(
+    app: AppHandle,
+    id: Option<String>,
+    result_text: Option<String>,
+) -> Result<(), AppError> {
+    run_blocking(move || storage::set_editor_history_applied(&app, id, result_text)).await?
+}
+
 /// Puts back an item deleted with `delete_editor_history_item`.
 #[tauri::command]
 pub async fn restore_editor_history_item(

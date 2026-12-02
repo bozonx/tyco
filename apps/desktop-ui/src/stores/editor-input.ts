@@ -16,8 +16,8 @@ export const useEditorInputStore = defineStore('editorInput', () => {
   }, 'editor')
   const model = createEditorInputModel(session)
 
-  const stopOutput = history.onOutput(model.handleOutput)
-  const stopSource = history.onSource(model.handleSource)
+  const stopOutput = history.onOutputClaim(model.claimOutput)
+  const stopSource = history.onSourceClaim(model.claimSource)
   // Hiding or closing the main window checkpoints any unsaved edits without
   // splitting the record if the user returns and keeps editing the same text.
   const stopWindowWatch = watch(

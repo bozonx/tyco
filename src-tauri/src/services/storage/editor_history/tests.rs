@@ -625,3 +625,60 @@ fn command_run_history_persists_failures_and_commands_without_input() {
         EditorHistoryFailureKind::Timeout
     );
 }
+
+#[test]
+fn finalized_entry_after_deleted_draft_is_saved_with_a_new_id() {
+    let mut memory = Vec::new();
+    let mut history = EditorHistorySession {
+        store: EditorHistoryTarget::Memory {
+            memory: &mut memory,
+            journals: None,
+        },
+        policy: memory_only(),
+    };
+    let finalized: EditorHistoryEntry = serde_json::from_value(json!({
+        "id": "deleted-draft",
+        "text": "final text",
+        "kind": "source",
+        "operation": "correction"
+    }))
+    .unwrap();
+    let saved_id = save_editor_history_entry(&mut history, finalized)
+        .unwrap()
+        .unwrap();
+    assert_ne!(saved_id, "deleted-draft");
+    let items = history.load().unwrap();
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0].id, saved_id);
+    assert_eq!(items[0].kind, EditorHistoryKind::Source);
+}
+
+#[test]
+fn draft_checkpoint_matching_an_output_or_source_result_does_not_duplicate() {
+    let mut memory = Vec::new();
+    let mut history = EditorHistorySession {
+        store: EditorHistoryTarget::Memory {
+            memory: &mut memory,
+            journals: None,
+        },
+        policy: memory_only(),
+    };
+    let output: EditorHistoryEntry =
+        serde_json::from_value(json!({ "text": "Sent text", "kind": "output" })).unwrap();
+    save_editor_history_entry(&mut history, output).unwrap();
+
+    let draft: EditorHistoryEntry =
+        serde_json::from_value(json!({ "text": "Sent text", "kind": "draft", "origin": "editor" }))
+            .unwrap();
+    assert_eq!(
+        save_editor_history_entry(&mut history, draft).unwrap(),
+        None
+    );
+    let items = history.load().unwrap();
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0].kind, EditorHistoryKind::Output);
+    assert_eq!(
+        items[0].origin,
+        Some(crate::models::EditorHistoryOrigin::Editor)
+    );
+}

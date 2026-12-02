@@ -189,6 +189,15 @@ pub(super) fn compact(
         })
         .max();
 
+    let deleted: HashSet<&str> = own
+        .iter()
+        .chain(others.iter().flatten())
+        .filter_map(|record| match record {
+            HistoryRecord::Event(HistoryEvent::Delete { id }) => Some(id.as_str()),
+            _ => None,
+        })
+        .collect();
+
     // the newest copy of each entry, newest entries first
     let mut items: Vec<EditorHistoryItem> = Vec::new();
     for item in own.iter().filter_map(HistoryRecord::item) {
@@ -198,7 +207,9 @@ pub(super) fn compact(
             None => items.push(item.clone()),
         }
     }
-    items.retain(|item| item.created_at_ms >= cutoff_ms.max(cleared));
+    items.retain(|item| {
+        !deleted.contains(item.id.as_str()) && item.created_at_ms >= cutoff_ms.max(cleared)
+    });
     items.sort_by_key(|item| std::cmp::Reverse(item.created_at_ms));
     items.truncate(max_entries);
     for item in &mut items {
@@ -416,5 +427,30 @@ mod tests {
             entry("a", "kept", 3),
         ];
         assert_eq!(compact(&own, &[], 0, 10, |_| {}), [entry("a", "kept", 3)]);
+    }
+
+    #[test]
+    fn compacting_drops_deleted_own_entries_and_their_delete_events() {
+        let others = vec![vec![entry("other-deleted", "other", 4)]];
+        let own = vec![
+            entry("secret", "password=123", 10),
+            event(HistoryEvent::Delete {
+                id: "secret".into(),
+            }),
+            event(HistoryEvent::Delete {
+                id: "other-deleted".into(),
+            }),
+            entry("kept", "kept", 5),
+        ];
+        let kept = compact(&own, &others, 0, 1, |_| {});
+        assert_eq!(
+            kept,
+            [
+                event(HistoryEvent::Delete {
+                    id: "other-deleted".into()
+                }),
+                entry("kept", "kept", 5),
+            ]
+        );
     }
 }

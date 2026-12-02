@@ -1,5 +1,7 @@
 //! Pure ordering, deduplication, result updates, and restoration of entries.
-use crate::models::{EditorHistoryFailure, EditorHistoryItem, EditorHistoryKind};
+use crate::models::{
+    EditorHistoryFailure, EditorHistoryItem, EditorHistoryKind, EditorHistoryOrigin,
+};
 
 /// How much an entry says about the text: a text that was sent somewhere or
 /// fed to the AI must not turn into a plain draft just because it is still in
@@ -35,7 +37,15 @@ pub(super) fn push_editor_history(
 ) -> String {
     let text = item.text.trim();
 
-    if item.kind != EditorHistoryKind::Source {
+    let keeps_own_output_entry = item.kind == EditorHistoryKind::Output
+        && (item.chat_id.is_some()
+            || item.plugin_id.is_some()
+            || matches!(
+                item.origin,
+                Some(EditorHistoryOrigin::QuickAiRequest | EditorHistoryOrigin::Plugin)
+            ));
+
+    if item.kind != EditorHistoryKind::Source && !keeps_own_output_entry {
         if let Some(index) = history.iter().position(|existing| {
             existing.kind == EditorHistoryKind::Source
                 && (existing.result.as_deref().map(str::trim) == Some(text)
@@ -101,6 +111,16 @@ pub(super) fn push_editor_history(
             .iter()
             .find_map(|existing| existing.profile_id.clone());
     }
+    if item.plugin_id.is_none() {
+        item.plugin_id = duplicates
+            .iter()
+            .find_map(|existing| existing.plugin_id.clone());
+    }
+    if item.chat_id.is_none() {
+        item.chat_id = duplicates
+            .iter()
+            .find_map(|existing| existing.chat_id.clone());
+    }
 
     let id = item.id.clone();
     history.insert(0, item);
@@ -143,6 +163,37 @@ pub(super) fn apply_editor_history_failure(
     }
 
     item.failure = Some(failure);
+    true
+}
+
+/// Marks a `Source` entry as applied (inserted, copied, or placed back into the
+/// editor), matching by `id` first or by the newest matching `result_text`.
+pub(super) fn apply_editor_history_applied(
+    history: &mut [EditorHistoryItem],
+    id: Option<&str>,
+    result_text: Option<&str>,
+) -> bool {
+    let target = if let Some(id) = id {
+        history
+            .iter_mut()
+            .find(|item| item.id == id && item.kind == EditorHistoryKind::Source)
+    } else if let Some(trimmed) = result_text.map(str::trim).filter(|text| !text.is_empty()) {
+        history.iter_mut().find(|item| {
+            item.kind == EditorHistoryKind::Source
+                && item.result.as_deref().map(str::trim) == Some(trimmed)
+        })
+    } else {
+        None
+    };
+
+    let Some(item) = target else {
+        return false;
+    };
+    if item.is_result_applied {
+        return false;
+    }
+
+    item.is_result_applied = true;
     true
 }
 
@@ -542,5 +593,57 @@ mod input_completion_tests {
                 input_kind: EditorHistoryInputKind::Voice,
             })
         );
+    }
+
+    #[test]
+    fn quick_request_and_plugin_outputs_stay_separate_from_matching_sources() {
+        let mut failed_source = history_item("s", "hello", EditorHistoryKind::Source);
+        failed_source.failure = Some(EditorHistoryFailure {
+            kind: crate::models::EditorHistoryFailureKind::Error,
+            message: Some("Offline".into()),
+        });
+        let mut history = vec![failed_source];
+
+        let mut quick_output = history_item("q", "hello", EditorHistoryKind::Output);
+        quick_output.origin = Some(EditorHistoryOrigin::QuickAiRequest);
+        quick_output.chat_id = Some("chat-1".into());
+        let id = push_editor_history(&mut history, quick_output, 10);
+
+        assert_eq!(id, "q");
+        assert_eq!(history.len(), 2);
+        assert_eq!(history[0].chat_id.as_deref(), Some("chat-1"));
+        assert!(history[1].failure.is_some());
+
+        let mut plugin_output = history_item("p", "hello", EditorHistoryKind::Output);
+        plugin_output.origin = Some(EditorHistoryOrigin::Plugin);
+        plugin_output.plugin_id = Some("x.notes".into());
+        let plugin_id = push_editor_history(&mut history, plugin_output, 10);
+        assert_eq!(plugin_id, "p");
+        assert_eq!(history[0].plugin_id.as_deref(), Some("x.notes"));
+    }
+
+    #[test]
+    fn apply_editor_history_applied_marks_source_by_id_or_result_text() {
+        let mut first = history_item("a", "src-1", EditorHistoryKind::Source);
+        first.result = Some("Result 1".into());
+        let mut second = history_item("b", "src-2", EditorHistoryKind::Source);
+        second.result = Some("Result 2".into());
+        let mut history = vec![first, second];
+
+        assert!(apply_editor_history_applied(&mut history, Some("a"), None));
+        assert!(history[0].is_result_applied);
+        assert!(!apply_editor_history_applied(&mut history, Some("a"), None));
+
+        assert!(apply_editor_history_applied(
+            &mut history,
+            None,
+            Some(" Result 2\n")
+        ));
+        assert!(history[1].is_result_applied);
+        assert!(!apply_editor_history_applied(
+            &mut history,
+            None,
+            Some("Missing")
+        ));
     }
 }

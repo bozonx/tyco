@@ -355,6 +355,7 @@ pub fn run() {
             commands::editor_history::restore_editor_history_item,
             commands::editor_history::set_editor_history_item_result,
             commands::editor_history::set_editor_history_item_failure,
+            commands::editor_history::set_editor_history_item_applied,
             commands::external_jobs::answer_external_access,
             commands::external_jobs::cancel_external_job,
             commands::external_jobs::claim_external_job,
