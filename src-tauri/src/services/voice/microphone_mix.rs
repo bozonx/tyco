@@ -129,6 +129,10 @@ pub(crate) struct LoudnessNormalizer {
     noise_rise_factor: f32,
 }
 
+/// Lower bound for `LoudnessNormalizer::noise_floor` so digital silence
+/// cannot underflow it to `0.0` and permanently disable noise adaptation.
+const NOISE_FLOOR_MIN: f32 = 1e-6;
+
 impl LoudnessNormalizer {
     pub(crate) fn new(sample_rate_hz: u32, profile: LoudnessProfile) -> Self {
         Self {
@@ -162,9 +166,13 @@ impl LoudnessNormalizer {
                 self.power += self.power_coefficient * (clean * clean - self.power);
                 let rms = self.power.max(0.0).sqrt();
                 if rms < self.noise_floor {
-                    self.noise_floor += self.noise_fall_coefficient * (rms - self.noise_floor);
+                    self.noise_floor = (self.noise_floor
+                        + self.noise_fall_coefficient * (rms - self.noise_floor))
+                        .max(NOISE_FLOOR_MIN);
                 } else {
-                    self.noise_floor = (self.noise_floor * self.noise_rise_factor).min(rms);
+                    self.noise_floor = (self.noise_floor * self.noise_rise_factor)
+                        .min(rms)
+                        .max(NOISE_FLOOR_MIN);
                 }
                 // while it is not speech the level, and with it the gain, holds
                 if rms

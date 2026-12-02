@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { i18n } from '../../lib/i18n'
 import {
@@ -71,7 +71,9 @@ describe('DialogRecordingPlayer.vue', () => {
     await playBtn.trigger('click')
     await flushPromises()
 
-    expect(wrapper.find('audio').exists()).toBe(true)
+    await vi.waitFor(() => {
+      expect(wrapper.find('audio').exists()).toBe(true)
+    })
     expect(wrapper.find('.history-player-seek').exists()).toBe(true)
     const options = wrapper
       .findAll('.history-player-speed .option-label')

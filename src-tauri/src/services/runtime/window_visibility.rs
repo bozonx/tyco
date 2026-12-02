@@ -134,6 +134,7 @@ fn show_application_mode_on_main_thread(
     app.state::<RuntimeWindows>()
         .set_active_label(MAIN_WINDOW_LABEL);
     hide_inactive_window(app, MAIN_WINDOW_LABEL)?;
+    super::subtitles_window::hide_strip_on_main_thread(app);
 
     let window = app
         .get_webview_window(MAIN_WINDOW_LABEL)
@@ -307,6 +308,11 @@ pub fn handle_window_event(app: &AppHandle, window_label: &str, event: &WindowEv
                         {
                             log::error!("Could not hide the {window_label} window: {error}");
                         }
+                    } else if window_label == super::subtitles_window::SUBTITLES_WINDOW_LABEL {
+                        super::subtitles_window::hide_strip_on_main_thread(app);
+                        if let Err(error) = show_application_as_is(app) {
+                            log::error!("Could not restore main window from subtitles: {error}");
+                        }
                     }
                 }
             }
@@ -328,6 +334,13 @@ pub fn handle_window_event(app: &AppHandle, window_label: &str, event: &WindowEv
                     .record(window_label, paths);
             }
             WindowEvent::Destroyed => {
+                if window_label == super::subtitles_window::SUBTITLES_WINDOW_LABEL {
+                    if let Some(subtitles) =
+                        app.try_state::<super::subtitles_window::SubtitlesState>()
+                    {
+                        subtitles.mark_hidden();
+                    }
+                }
                 app.state::<crate::services::dropped_files::DroppedFiles>()
                     .forget(window_label);
                 app.state::<crate::services::chat_images::ChatImages>()

@@ -2,8 +2,9 @@
 export type DialogSource = 'microphoneAndSystem' | 'system'
 
 /**
- * Where new dialogs are kept, see `HISTORY_STORAGES`; in memory, nothing is
- * recorded
+ * Where new dialogs are kept, see `HISTORY_STORAGES`; in `'session'` mode,
+ * transcripts stay in memory and recordings live in a temporary folder removed
+ * on quit.
  */
 export const DIALOG_HISTORY_STORAGES = ['session', 'disk'] as const
 export type DialogHistoryStorage = (typeof DIALOG_HISTORY_STORAGES)[number]

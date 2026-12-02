@@ -50,7 +50,7 @@
             :aria-label="file.name"
             @input="onSeekInput"
           />
-          <span class="history-player-time">
+          <span class="history-player-time" aria-live="off">
             {{ formatPlaybackTime(playerCurrentTime) }} /
             {{ formatPlaybackTime(playerDuration) }}
           </span>
@@ -172,6 +172,15 @@ watch(
     }
   },
   { immediate: true }
+)
+
+// a file that went missing while playing frees its source and does not
+// start again on its own once it is found
+watch(
+  () => props.file.isMissing,
+  (isMissing) => {
+    if (isMissing && active.value) stop()
+  }
 )
 
 watch(

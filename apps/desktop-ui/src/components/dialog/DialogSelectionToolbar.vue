@@ -51,6 +51,7 @@
         {{ t('dialog.copySelected') }}
       </Button>
       <Button
+        v-if="showChatAction"
         size="sm"
         variant="ghost"
         icon="mdi:chat-outline"
@@ -76,13 +77,19 @@
 import { computed, onBeforeUnmount, onMounted } from 'vue'
 
 import { useI18n } from '../../composables/use-i18n'
+import { useDesktopStore } from '../../stores/desktop'
 import { useDialogStore } from '../../stores/dialog'
 import Button from '../common/Button.vue'
 import FieldCheckbox from '../common/FieldCheckbox.vue'
 import IconButton from '../common/IconButton.vue'
 
+const desktopStore = useDesktopStore()
 const dialog = useDialogStore()
 const { t } = useI18n()
+
+const showChatAction = computed(() =>
+  Boolean(desktopStore.userConfig.isInDevelopment)
+)
 
 const showIncludeMeOption = computed(
   () => dialog.hasMicrophone || dialog.turns.some((turn) => turn.side === 'me')
@@ -100,6 +107,8 @@ function onKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape' && dialog.hasSelection) {
     if (event.defaultPrevented) return
     if (document.querySelector('[role="menu"], [role="dialog"]')) return
+    event.preventDefault()
+    event.stopPropagation()
     dialog.clearSelection()
     return
   }

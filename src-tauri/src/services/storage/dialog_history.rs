@@ -132,7 +132,7 @@ fn validate_stored_dialog(path: &Path, dialog: &Dialog) -> Result<(), AppError> 
     validate_dialog_recordings(dialog)
 }
 
-fn validate_dialog_recordings(dialog: &Dialog) -> Result<(), AppError> {
+pub(super) fn validate_dialog_recordings(dialog: &Dialog) -> Result<(), AppError> {
     for name in dialog
         .recording_files
         .iter()
@@ -261,6 +261,20 @@ pub(super) fn validate_dialog_title(title: &str) -> Result<String, AppError> {
     Ok(title.to_string())
 }
 
+fn invalidate_index_entry(index_path: &Path, id: &str) {
+    let Some(mut index) = read_index(index_path) else {
+        return;
+    };
+    let target = format!("{id}.json");
+    if let Some(pos) = index.files.iter().position(|file| file.name == target) {
+        index.files.remove(pos);
+        index.dialogs.remove(pos);
+        if let Err(error) = write_index(index_path, &index) {
+            log::warn!("Could not update the dialog index: {error}");
+        }
+    }
+}
+
 /// Saves `dialog` under its id and drops expired dialogs with their recordings.
 pub fn save_dialog(
     dirs: &DialogDirs,
@@ -282,6 +296,7 @@ pub fn save_dialog(
     removed.retain(|id| *id != dialog.id);
 
     write_json(&path, &dialog)?;
+    invalidate_index_entry(&dirs.index, &dialog.id);
     remove_dialog_files(&dirs.dialogs, &removed)?;
     for id in &removed {
         if let Err(error) = recordings::remove_dialog(&dirs.recordings, id) {
@@ -308,7 +323,9 @@ pub fn rename_dialog(dirs: &DialogDirs, id: &str, title: &str) -> Result<(), App
         return Err(AppError::NotFound(String::from("Dialog not found")));
     };
     dialog.title = title;
-    write_json(&dialog_path(&dirs.dialogs, id)?, &dialog)
+    write_json(&dialog_path(&dirs.dialogs, id)?, &dialog)?;
+    invalidate_index_entry(&dirs.index, id);
+    Ok(())
 }
 
 /// Removes `dialogs/<id>.json` and returns the dialog so the UI can offer Undo.
@@ -386,7 +403,7 @@ impl DialogHistoryPolicy {
         let cutoff = now_ms.saturating_sub(self.retention_days.saturating_mul(DAY_MS));
         let mut removed = Vec::new();
         history.retain(|item| {
-            let keep = item.updated_at_ms >= cutoff;
+            let keep = item.updated_at_ms >= cutoff || recordings::is_dialog_writing(&item.id);
             if !keep {
                 removed.push(item.id.clone());
             }
@@ -417,16 +434,16 @@ pub(super) fn store_session_dialog(
     policy: DialogHistoryPolicy,
     dialog: &Dialog,
 ) -> Result<(), AppError> {
-    if recordings::is_dialog_writing(&dialog.id) {
+    let id = recordings::validate_dialog_id(&dialog.id)?;
+    validate_dialog_recordings(dialog)?;
+    if recordings::is_dialog_writing(id) {
         return Err(AppError::Failed(format!(
-            "The dialog {} is still being recorded",
-            dialog.id
+            "The dialog {id} is still being recorded"
         )));
     }
-    let id = recordings::validate_dialog_id(&dialog.id)?;
     for name in &dialog.recording_files {
-        let from = session_recordings.shared.join(id).join(name);
-        if from.is_file() {
+        if let Some(from) = recordings::regular_recording_file(&session_recordings.shared, id, name)
+        {
             recordings::publish(&from, &dirs.recordings.shared.join(id).join(name))?;
         }
     }
@@ -534,6 +551,12 @@ impl SearchCacheState {
 impl DialogSearchCache {
     pub(super) fn invalidate(&self, path: &Path) {
         self.state.locked().remove(path);
+    }
+
+    pub(super) fn clear(&self) {
+        let mut state = self.state.locked();
+        state.entries.clear();
+        state.total_bytes = 0;
     }
 
     fn matches(&self, dialogs_dir: &Path, id: &str, query: &str) -> Result<Option<bool>, AppError> {

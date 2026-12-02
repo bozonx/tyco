@@ -41,7 +41,11 @@ export function exportDialogTranscript(
   options: DialogExportOptions
 ): string {
   const formatTime = options.formatTime ?? formatDialogClock
-  const turns = buildDialogTurns(segments.filter((segment) => segment.isFinal))
+  const turns = buildDialogTurns(
+    segments.filter((segment) => segment.isFinal),
+    undefined,
+    options.breaks
+  )
   type ExportItem =
     | { type: 'turn'; timestampMs: number; lines: string[] }
     | { type: 'break'; timestampMs: number; text: string }

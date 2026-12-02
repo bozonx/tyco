@@ -63,7 +63,9 @@ const CALLBACK_TIMEOUT: Duration = Duration::from_secs(10);
 /// After a stream error the samples must go on soon: some backends recover
 /// on their own (ALSA retries a failed read), others end the stream with it.
 const STREAM_ERROR_GRACE: Duration = Duration::from_secs(1);
-const STOP_TIMEOUT: Duration = Duration::from_secs(2);
+/// Must exceed worst-case stream teardown (~2 s) + `RecordingSink::CLOSE_TIMEOUT`
+/// (3 s) + final publish margin so normal stops do not expire early.
+const STOP_TIMEOUT: Duration = Duration::from_secs(8);
 /// How long a switch of the source may take before the request gives up.
 const SWITCH_TIMEOUT: Duration = Duration::from_secs(10);
 

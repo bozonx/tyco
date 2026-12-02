@@ -174,7 +174,9 @@ export const useDialogStore = defineStore('dialog', () => {
     () => segments.value.length > 0 || sessionBreaks.value.length > 0
   )
 
-  const turns = computed(() => buildDialogTurns(segments.value))
+  const turns = computed(() =>
+    buildDialogTurns(segments.value, undefined, sessionBreaks.value)
+  )
   const feedItems = computed<DialogFeedItem[]>(() =>
     buildDialogFeedItems(turns.value, sessionBreaks.value)
   )
@@ -215,7 +217,11 @@ export const useDialogStore = defineStore('dialog', () => {
   const activeSelectedCount = computed(() => activeSelectedTurns.value.length)
 
   function toggleTurnSelection(turnId: string, isShift: boolean) {
-    if (!isShift && selectedTurnIds.value.length === 0) return
+    if (!isShift) {
+      if (selectedTurnIds.value.length === 0) return
+      toggleSingleTurn(turnId)
+      return
+    }
     const result = toggleShiftTurnSelection(
       selectedTurnIds.value,
       turnId,
@@ -252,8 +258,8 @@ export const useDialogStore = defineStore('dialog', () => {
     if (!turn) return
     const text = turnText(turn)
     if (!text) return
-    await useIpcStore().callOrNotify('copy_text', { text })
-    useToastStore().toastKey('common.copied', 'success')
+    const result = await useIpcStore().callOrNotify('copy_text', { text })
+    if (result.success) useToastStore().toastKey('common.copied', 'success')
   }
 
   async function copyTurnTranslation(turnId: string) {
@@ -261,8 +267,8 @@ export const useDialogStore = defineStore('dialog', () => {
     if (!turn) return
     const text = turnTranslation(turn)
     if (!text) return
-    await useIpcStore().callOrNotify('copy_text', { text })
-    useToastStore().toastKey('common.copied', 'success')
+    const result = await useIpcStore().callOrNotify('copy_text', { text })
+    if (result.success) useToastStore().toastKey('common.copied', 'success')
   }
 
   function clearSelection() {
@@ -330,6 +336,16 @@ export const useDialogStore = defineStore('dialog', () => {
   )
 
   let nextSegmentId = 0
+  let nextBreakId = 0
+  const advanceSegmentCounter = (loaded: readonly { id: string }[]) => {
+    for (const item of loaded) {
+      const match = /^segment-(\d+)$/.exec(item.id)
+      if (match) {
+        const numericId = Number(match[1])
+        if (numericId > nextSegmentId) nextSegmentId = numericId
+      }
+    }
+  }
   const transcript = createDialogTranscript({
     createId: () => `segment-${(nextSegmentId += 1)}`,
     onChange: (next) => {
@@ -344,7 +360,12 @@ export const useDialogStore = defineStore('dialog', () => {
     overrides: { provider: 'llm', qualityGate: 'off' },
   })
   const translationQueue = createDialogTranslationQueue({
-    targetLanguage: () => config.value.translationTargetLanguage,
+    targetLanguage: () => {
+      if (!translationModel.value) return ''
+      return isActive.value
+        ? config.value.translationTargetLanguage
+        : effectiveTranslationLanguage.value
+    },
     translate: async ({ text, targetLanguage, context, signal }) => {
       const userRule =
         desktopStore.userConfig.llm?.tasks.dialogTranslation?.rule.trim()
@@ -486,28 +507,35 @@ export const useDialogStore = defineStore('dialog', () => {
         currentTranslationLanguage.value =
           config.value.translationTargetLanguage
 
-        if (recordingFile && !isRecordingFailedEarly) {
-          recording.value = {
-            file: recordingFile,
-            startedAtMs: sessionStartedAtMs,
-          }
-          isRecordEnabled.value = true
+        if (recordingFile) {
           recordingExists.value = {
             ...recordingExists.value,
             [recordingFile]: true,
           }
+          if (!isRecordingFailedEarly) {
+            recording.value = {
+              file: recordingFile,
+              startedAtMs: sessionStartedAtMs,
+            }
+            isRecordEnabled.value = true
+          } else if (!incompleteRecordingFiles.value.includes(recordingFile)) {
+            incompleteRecordingFiles.value = [
+              ...incompleteRecordingFiles.value,
+              recordingFile,
+            ]
+          }
         }
         isRecordingLinked = Boolean(recordingFile)
-        const isRecorded = Boolean(recordingFile && !isRecordingFailedEarly)
+        const hasRecordingFile = Boolean(recordingFile)
         const isFirstRun =
           segments.value.length === 0 && sessionBreaks.value.length === 0
         if (isFirstRun) {
           sessionBreaks.value = [
             {
-              id: `break-${Date.now()}`,
+              id: `break-${sessionStartedAtMs}-${(nextBreakId += 1)}`,
               timestampMs: sessionStartedAtMs,
-              isRecording: isRecorded,
-              recordingFile: isRecorded ? recordingFile : undefined,
+              isRecording: hasRecordingFile,
+              recordingFile,
               action: 'started',
             },
           ]
@@ -516,12 +544,12 @@ export const useDialogStore = defineStore('dialog', () => {
             (b) => b.isRecording
           )
           const action =
-            isRecorded && !hadRecordingBefore ? 'started' : 'resumed'
+            hasRecordingFile && !hadRecordingBefore ? 'started' : 'resumed'
           sessionBreaks.value.push({
-            id: `break-${Date.now()}`,
+            id: `break-${sessionStartedAtMs}-${(nextBreakId += 1)}`,
             timestampMs: sessionStartedAtMs,
-            isRecording: isRecorded,
-            recordingFile: isRecorded ? recordingFile : undefined,
+            isRecording: hasRecordingFile,
+            recordingFile,
             action,
           })
         }
@@ -543,6 +571,11 @@ export const useDialogStore = defineStore('dialog', () => {
               }),
           })
         }
+        if (session.hasMicrophoneCapture) {
+          void capture
+            .setMicrophoneMuted?.(!hasMicrophone.value)
+            .catch(() => undefined)
+        }
       }
       status.value = next
       if (next !== 'running') {
@@ -551,7 +584,7 @@ export const useDialogStore = defineStore('dialog', () => {
         recording.value = undefined
       }
       if (next === 'idle' || next === 'failed') {
-        void dialogHistory.checkpoint().then(() => refreshRecordingExists())
+        void dialogHistory.end().then(() => refreshRecordingExists())
         discardUnlinkedRecording()
       }
     },
@@ -591,6 +624,8 @@ export const useDialogStore = defineStore('dialog', () => {
     },
   })
 
+  let isDisposed = false
+  let unlistenAudioLevel: (() => void) | undefined
   void desktopClient
     .listen(DESKTOP_EVENTS.VOICE_AUDIO_LEVEL, (payload) => {
       if (status.value !== 'running') return
@@ -601,9 +636,17 @@ export const useDialogStore = defineStore('dialog', () => {
         levels.remote = payload.level
       }
     })
+    .then((unlisten) => {
+      if (isDisposed) unlisten()
+      else unlistenAudioLevel = unlisten
+    })
     .catch(() => undefined)
 
   let isPreparing = false
+  let isPrepareCancelled = false
+  let preparePromise: Promise<void> | undefined
+  let isOpeningDialog = false
+  let openDialogToken = 0
 
   /**
    * Toggles the user's microphone on or off. If the dialog is running, it
@@ -618,16 +661,24 @@ export const useDialogStore = defineStore('dialog', () => {
       return
     }
     const nextActive = !hasMicrophone.value
+    const nextSource: DialogSource = nextActive
+      ? 'microphoneAndSystem'
+      : 'system'
     hasMicrophone.value = nextActive
-    void updateConfig({ source: nextActive ? 'microphoneAndSystem' : 'system' })
-    if (status.value === 'running') {
+    if (currentDialogSource.value !== null) {
+      currentDialogSource.value = nextSource
+    }
+    void updateConfig({ source: nextSource })
+    if (status.value === 'running' || status.value === 'starting') {
       session.setMicrophoneMuted(!nextActive)
-      await capture.setMicrophoneMuted?.(!nextActive).catch((error) => {
-        clientLogger.warn(
-          `Could not update microphone mute state: ${String(error)}`,
-          'dialog'
-        )
-      })
+      if (status.value === 'running') {
+        await capture.setMicrophoneMuted?.(!nextActive).catch((error) => {
+          clientLogger.warn(
+            `Could not update microphone mute state: ${String(error)}`,
+            'dialog'
+          )
+        })
+      }
       if (!nextActive) {
         levels.me = 0
       }
@@ -659,55 +710,76 @@ export const useDialogStore = defineStore('dialog', () => {
    * recorded to an audio file. If omitted, uses `isRecordEnabled.value`.
    */
   async function start(options: { isRecording?: boolean } = {}) {
-    if (isActive.value || isPreparing) return
+    if (
+      isActive.value ||
+      status.value === 'stopping' ||
+      isPreparing ||
+      isOpeningDialog
+    ) {
+      return
+    }
     isPreparing = true
-    errorText.value = ''
-    canFixInSettings.value = false
-    for (const side of ['me', 'remote'] as const) delete channelStatus[side]
-    isRecordingRequested = options.isRecording ?? isRecordEnabled.value
-    isRecordEnabled.value = isRecordingRequested
-    recordingFile = undefined
-    isRecordingFailedEarly = false
-    isRecordingLinked = false
-    if (!currentDialogId.value) {
-      currentDialogId.value = createDialogId(Date.now())
-    }
-    try {
-      activeStt = await resolveDialogStt({
-        getConfig: () => desktopStore.userConfig.stt,
-        getRemoteLanguage: () => config.value.remoteLanguage,
-        getOwnLanguage: () => config.value.ownLanguage,
-        refreshSecrets: () => secretsStore.refreshSecrets(),
-        getSecrets: () => secretsStore.secrets,
-        translate,
-      })
-      const source = currentDialogSource.value ?? config.value.source
-      hasMicrophone.value = source === 'microphoneAndSystem'
-      let startError: unknown
+    isPrepareCancelled = false
+    const run = (async () => {
+      errorText.value = ''
+      canFixInSettings.value = false
+      for (const side of ['me', 'remote'] as const) delete channelStatus[side]
+      isRecordingRequested = options.isRecording ?? isRecordEnabled.value
+      isRecordEnabled.value = isRecordingRequested
+      recordingFile = undefined
+      isRecordingFailedEarly = false
+      isRecordingLinked = false
+      if (!currentDialogId.value) {
+        currentDialogId.value = createDialogId(Date.now())
+      }
       try {
-        await session.start({
-          isMicrophoneEnabled: true,
-          isMicrophoneMuted: !hasMicrophone.value,
+        activeStt = await resolveDialogStt({
+          getConfig: () => desktopStore.userConfig.stt,
+          getRemoteLanguage: () => config.value.remoteLanguage,
+          getOwnLanguage: () => config.value.ownLanguage,
+          refreshSecrets: () => secretsStore.refreshSecrets(),
+          getSecrets: () => secretsStore.secrets,
+          translate,
         })
-      } catch (error) {
-        startError = error
-      }
-      if (startError) {
-        if (!hasMicrophone.value) {
-          await session.start({
-            isMicrophoneEnabled: false,
-            isMicrophoneMuted: true,
-          })
-        } else {
-          throw startError
+        if (isPrepareCancelled) {
+          if (!hasContent.value) currentDialogId.value = null
+          return
         }
+        const source = currentDialogSource.value ?? config.value.source
+        hasMicrophone.value = source === 'microphoneAndSystem'
+        let startError: unknown
+        try {
+          await session.start({
+            isMicrophoneEnabled: true,
+            isMicrophoneMuted: !hasMicrophone.value,
+          })
+        } catch (error) {
+          startError = error
+        }
+        if (startError) {
+          if (isPrepareCancelled) {
+            if (!hasContent.value) currentDialogId.value = null
+            return
+          }
+          if (!hasMicrophone.value) {
+            await session.start({
+              isMicrophoneEnabled: false,
+              isMicrophoneMuted: true,
+            })
+          } else {
+            throw startError
+          }
+        }
+      } catch (error) {
+        if (!hasContent.value) currentDialogId.value = null
+        showError(asDictationError('microphone', error))
+      } finally {
+        isPreparing = false
+        preparePromise = undefined
       }
-    } catch (error) {
-      if (!hasContent.value) currentDialogId.value = null
-      showError(asDictationError('microphone', error))
-    } finally {
-      isPreparing = false
-    }
+    })()
+    preparePromise = run
+    await run
   }
 
   function resetLocalState() {
@@ -728,50 +800,83 @@ export const useDialogStore = defineStore('dialog', () => {
 
   /** Saves any active session, clears the feed, and starts a clean slate. */
   async function clear() {
-    if (isActive.value) return
-    await dialogHistory.end()
+    if (isActive.value || status.value === 'stopping' || isPreparing) return
+    openDialogToken += 1
+    const saved = await dialogHistory.end()
+    if (!saved) return
     dialogHistory.reset()
     resetLocalState()
   }
 
+  // a function, not a computed: re-reads the state after each await
+  const isLifecycleBusy = (): boolean =>
+    isActive.value || status.value === 'stopping' || isPreparing
+
   /** Loads a saved dialog from history into the dialog view. */
   async function openDialog(id: string): Promise<boolean> {
-    if (isActive.value || isPreparing) return false
-    await dialogHistory.end()
-    const loaded: Dialog | null = await dialogHistoryStore.getDialog(id)
-    if (!loaded) return false
-    clearSelection()
-    translationQueue.clear()
-    currentDialogId.value = loaded.id
-    currentDialogTitle.value = loaded.title
-    currentDialogSource.value = loaded.source
-    currentTranslationLanguage.value = loaded.translationTargetLanguage
-    hasMicrophone.value = loaded.source === 'microphoneAndSystem'
-    incompleteRecordingFiles.value = [
-      ...(loaded.incompleteRecordingFiles ?? []),
-    ]
-    transcript.load(
-      loaded.segments.map((segment) => ({ ...segment, isFinal: true }))
-    )
-    sessionBreaks.value = (loaded.sessionBreaks ?? []).map((item) => ({
-      ...item,
-    }))
-    errorText.value = ''
-    canFixInSettings.value = false
-    isRecordEnabled.value = false
-    dialogHistory.load(loaded)
-    await refreshRecordingExists()
-    return true
+    if (isLifecycleBusy()) return false
+    const token = ++openDialogToken
+    isOpeningDialog = true
+    try {
+      const saved = await dialogHistory.end()
+      if (!saved || token !== openDialogToken || isLifecycleBusy()) {
+        return false
+      }
+      const loaded: Dialog | null = await dialogHistoryStore.getDialog(id)
+      if (!loaded || token !== openDialogToken || isLifecycleBusy()) {
+        return false
+      }
+      clearSelection()
+      translationQueue.clear()
+      currentDialogId.value = loaded.id
+      currentDialogTitle.value = loaded.title
+      currentDialogSource.value = loaded.source
+      currentTranslationLanguage.value = loaded.translationTargetLanguage
+      hasMicrophone.value = loaded.source === 'microphoneAndSystem'
+      incompleteRecordingFiles.value = [
+        ...(loaded.incompleteRecordingFiles ?? []),
+      ]
+      advanceSegmentCounter(loaded.segments)
+      transcript.load(
+        loaded.segments.map((segment) => ({ ...segment, isFinal: true }))
+      )
+      translationQueue.seedContext(
+        loaded.segments.map((segment) => ({
+          side: segment.side,
+          text: segment.text,
+        }))
+      )
+      sessionBreaks.value = (loaded.sessionBreaks ?? []).map((item) => ({
+        ...item,
+      }))
+      errorText.value = ''
+      canFixInSettings.value = false
+      isRecordEnabled.value = false
+      dialogHistory.load(loaded)
+      await refreshRecordingExists()
+      return token === openDialogToken
+    } finally {
+      if (openDialogToken === token) isOpeningDialog = false
+    }
   }
 
   async function stop() {
+    if (isPreparing) {
+      isPrepareCancelled = true
+      await preparePromise
+    }
     await session.stop()
   }
 
   /** Stops a running dialog and resolves once its transcript is saved */
   async function stopAndSave() {
-    if (!isActive.value) return
-    await session.stop()
+    if (isPreparing) {
+      isPrepareCancelled = true
+      await preparePromise
+    }
+    if (isActive.value || status.value === 'stopping') {
+      await session.stop()
+    }
     await dialogHistory.end()
   }
 
@@ -795,21 +900,36 @@ export const useDialogStore = defineStore('dialog', () => {
     await updateConfig({ isHeadphonesNoticeAcknowledged: true })
   }
 
+  function exportLabels() {
+    return {
+      me: translate('dialog.sideMe'),
+      remote: translate('dialog.sideRemote'),
+      translation: translate('dialog.translationLabel'),
+      sessionResumedRecording: translate('dialog.sessionResumedRecording'),
+      sessionStartedListening: translate('dialog.sessionStartedListening'),
+      sessionStartedRecording: translate('dialog.sessionStartedRecording'),
+      sessionResumedListening: translate('dialog.sessionResumedListening'),
+    }
+  }
+
+  /** Formats any stored dialog as a plain-text transcript */
+  function exportDialog(dialog: Dialog): string {
+    return exportDialogTranscript(
+      dialog.segments.map((segment) => ({ ...segment, isFinal: true })),
+      {
+        includeTranslation: Boolean(dialog.translationTargetLanguage),
+        breaks: dialog.sessionBreaks,
+        labels: exportLabels(),
+      }
+    )
+  }
+
   /** The transcript as text, with the translations when there are any */
   function exportText(): string {
     return exportDialogTranscript(segments.value, {
       includeTranslation: Boolean(effectiveTranslationLanguage.value),
       breaks: sessionBreaks.value,
-      labels: {
-        me: translate('dialog.sideMe'),
-        remote: translate('dialog.sideRemote'),
-        translation: translate('dialog.translationLabel'),
-        sessionResumed: translate('dialog.sessionResumedListening'),
-        sessionResumedRecording: translate('dialog.sessionResumedRecording'),
-        sessionStartedListening: translate('dialog.sessionStartedListening'),
-        sessionStartedRecording: translate('dialog.sessionStartedRecording'),
-        sessionResumedListening: translate('dialog.sessionResumedListening'),
-      },
+      labels: exportLabels(),
     })
   }
 
@@ -837,15 +957,19 @@ export const useDialogStore = defineStore('dialog', () => {
   async function copySelected() {
     const text = formatSelectedText()
     if (!text) return
-    await useIpcStore().callOrNotify('copy_text', { text })
-    useToastStore().toastKey('common.copied', 'success')
+    const result = await useIpcStore().callOrNotify('copy_text', { text })
+    if (result.success) useToastStore().toastKey('common.copied', 'success')
   }
 
   async function sendSelectedToChat() {
     const text = formatSelectedText()
     if (!text) return
     const chatInputStore = useChatInputStore()
-    chatInputStore.setValue(text + '\n\n')
+    const existing = chatInputStore.value
+    const nextValue = existing.trim()
+      ? `${existing.trimEnd()}\n\n${text}\n\n`
+      : `${text}\n\n`
+    chatInputStore.setValue(nextValue)
     chatInputStore.requestFocus()
     await appNavigation.goToChat()
   }
@@ -859,10 +983,6 @@ export const useDialogStore = defineStore('dialog', () => {
       actionPageIndex: 0,
       actionOrigin: 'dialog',
     })
-  }
-
-  async function promptAiSelected() {
-    return sendSelectedToActionMenu()
   }
 
   /** The transcript goes to the action menu as if it were selected text */
@@ -898,11 +1018,13 @@ export const useDialogStore = defineStore('dialog', () => {
       segments: segments.value,
       sessionBreaks: sessionBreaks.value,
     }),
-    reportError: (error) =>
+    reportError: (error) => {
       clientLogger.warn(
         `Could not save the dialog to history: ${String(error)}`,
         'dialog'
-      ),
+      )
+      useToastStore().toastKey('history.operationFailed', 'error')
+    },
     onRecordingUnlinked: () => {
       errorText.value = translate('dialog.recordingNotInHistory')
       canFixInSettings.value = false
@@ -912,7 +1034,12 @@ export const useDialogStore = defineStore('dialog', () => {
   // a recording goes where the history keeps the dialog: one running when
   // that changes is stopped, so that it is finished where it began
   watch(isHistoryOnDisk, () => {
-    if (!recording.value) return
+    if (
+      !recording.value &&
+      !((isActive.value || isPreparing) && isRecordingRequested)
+    ) {
+      return
+    }
     void stopAndSave()
     errorText.value = translate('dialog.recordingStoppedBySettings')
     canFixInSettings.value = false
@@ -920,10 +1047,16 @@ export const useDialogStore = defineStore('dialog', () => {
 
   // if the currently viewed idle dialog is deleted or cleared, reset the view
   let unlistenDialogsChanged: (() => void) | undefined
-  let isDisposed = false
   void desktopClient
     .listen(DESKTOP_EVENTS.DIALOGS_CHANGED, (event) => {
-      if (isActive.value || !currentDialogId.value) return
+      if (
+        isActive.value ||
+        status.value === 'stopping' ||
+        isPreparing ||
+        !currentDialogId.value
+      ) {
+        return
+      }
       if (
         event.isCleared ||
         event.removedDialogIds.includes(currentDialogId.value)
@@ -967,11 +1100,15 @@ export const useDialogStore = defineStore('dialog', () => {
     if (isOn) return
     void Promise.all([stopAndSave(), hideSubtitles()])
   })
+  let unlistenSubtitlesAction: (() => void) | undefined
   onScopeDispose(() => {
     isDisposed = true
+    unlistenAudioLevel?.()
     unlistenDialogsChanged?.()
+    unlistenSubtitlesAction?.()
     unregisterFlush()
     unregisterVisibleWork()
+    translationQueue.clear()
     dialogHistory.dispose()
     if (recording.value) {
       void useIpcStore()
@@ -1038,6 +1175,10 @@ export const useDialogStore = defineStore('dialog', () => {
     .listen(DESKTOP_EVENTS.SUBTITLES_ACTION_REQUESTED, (action) =>
       action === 'stop' ? stopAndExpand() : hideSubtitles()
     )
+    .then((unlisten) => {
+      if (isDisposed) unlisten()
+      else unlistenSubtitlesAction = unlisten
+    })
     .catch(() => undefined)
 
   return {
@@ -1081,6 +1222,7 @@ export const useDialogStore = defineStore('dialog', () => {
     retryTranslation,
     acknowledgeRecordingNotice,
     acknowledgeHeadphonesNotice,
+    exportDialog,
     exportText,
     updateConfig,
     copyTranscript,
@@ -1109,6 +1251,5 @@ export const useDialogStore = defineStore('dialog', () => {
     copySelected,
     sendSelectedToChat,
     sendSelectedToActionMenu,
-    promptAiSelected,
   }
 })

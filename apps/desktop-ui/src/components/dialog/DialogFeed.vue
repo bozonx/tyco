@@ -42,7 +42,7 @@
         @toggle-single="() => emit('toggle-single-turn', item.turn.id)"
         @contextmenu="(event) => openContextMenu(event, item.turn)"
       />
-      <div v-else class="dialog-feed-break">
+      <div v-else class="dialog-feed-break" aria-live="off">
         <span class="dialog-feed-break-line" />
         <div class="dialog-feed-break-content">
           <span class="dialog-feed-break-badge">
@@ -64,6 +64,7 @@
             v-if="item.sessionBreak.recordingFile && dialogId"
             :dialog-id="dialogId"
             :file="item.sessionBreak.recordingFile"
+            :is-active="activeRecordingFile === item.sessionBreak.recordingFile"
             :is-missing="
               recordingExists?.[item.sessionBreak.recordingFile] === false
             "
@@ -72,6 +73,8 @@
                 item.sessionBreak.recordingFile
               ) ?? false
             "
+            @toggle="toggleRecording(item.sessionBreak.recordingFile)"
+            @stop="stopRecording(item.sessionBreak.recordingFile)"
           />
         </div>
         <span class="dialog-feed-break-line" />
@@ -444,7 +447,30 @@ const hasTurns = computed(() =>
   props.items.some((item) => item.type === 'turn')
 )
 
-const hasSelection = computed(() => (props.selectedTurnIds?.length ?? 0) > 0)
+const selectedTurnIdSet = computed(() => new Set(props.selectedTurnIds ?? []))
+const hasSelection = computed(() => selectedTurnIdSet.value.size > 0)
+const activeRecordingFile = ref<string | null>(null)
+
+function toggleRecording(file: string) {
+  activeRecordingFile.value = activeRecordingFile.value === file ? null : file
+}
+
+function stopRecording(file: string) {
+  if (activeRecordingFile.value === file) {
+    activeRecordingFile.value = null
+  }
+}
+
+watch(
+  () => props.dialogId,
+  async () => {
+    activeRecordingFile.value = null
+    contextMenuState.value = null
+    isFollowing.value = true
+    await nextTick()
+    scrollToEnd()
+  }
+)
 
 // Pause auto-scroll while the user is actively selecting turns
 watch(hasSelection, (active, wasActive) => {
@@ -454,7 +480,7 @@ watch(hasSelection, (active, wasActive) => {
 })
 
 function isSelected(turnId: string): boolean {
-  return Boolean(props.selectedTurnIds?.includes(turnId))
+  return selectedTurnIdSet.value.has(turnId)
 }
 
 function isExcluded(turn: DialogTurnType): boolean {

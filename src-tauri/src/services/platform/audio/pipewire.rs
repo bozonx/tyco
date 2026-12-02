@@ -438,7 +438,9 @@ fn capture_system_mix(
         .map_err(pipewire_error)?;
     connect_capture(&stream, TARGET_SAMPLE_RATE_HZ)?;
     let core_listener = on_core_error(core, output);
-    Ok(Box::new((stream, listener, core_listener)))
+    // Drop listeners before `stream` so normal teardown does not fire a
+    // spurious `StreamState::Unconnected` error callback.
+    Ok(Box::new((listener, core_listener, stream)))
 }
 
 /// Starts recording the microphone `node_name`, or the default source when
@@ -522,7 +524,9 @@ fn capture_microphone(
         .map_err(pipewire_error)?;
     connect_capture(&stream, TARGET_SAMPLE_RATE_HZ)?;
     let core_listener = on_core_error(core, output);
-    Ok(Box::new((stream, listener, core_listener)))
+    // Drop listeners before `stream` so normal teardown does not fire a
+    // spurious `StreamState::Unconnected` error callback.
+    Ok(Box::new((listener, core_listener, stream)))
 }
 
 /// Media classes of the nodes that record: microphones, the virtual sources

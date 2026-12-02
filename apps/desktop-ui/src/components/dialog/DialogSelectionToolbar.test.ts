@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../../lib/i18n'
 import { appNavigation } from '../../navigation'
 import { useChatInputStore } from '../../stores/chat-input'
+import { useDesktopStore } from '../../stores/desktop'
 import {
   loadFakeDesktop,
   type TestDesktop,
@@ -143,10 +144,11 @@ describe('DialogSelectionToolbar.vue', () => {
     })
 
     const buttons = wrapper.findAll('button')
-    // Buttons: [Clear, Copy, To chat, To action menu]
-    const actionMenuBtn = buttons[3]
-    expect(actionMenuBtn.text()).toBe('To action menu')
-    await actionMenuBtn.trigger('click')
+    // Buttons: [Clear, Copy, To action menu] (To chat is hidden when isInDevelopment is false)
+    const actionMenuBtn = buttons.find((b) => b.text() === 'To action menu')
+    expect(actionMenuBtn).toBeDefined()
+    expect(buttons.some((b) => b.text() === 'To chat')).toBe(false)
+    await actionMenuBtn!.trigger('click')
     expect(spy).toHaveBeenCalledOnce()
   })
 
@@ -165,6 +167,9 @@ describe('DialogSelectionToolbar.vue', () => {
   })
 
   it('sends formatted selection to chat input with two newlines and navigates to chat', async () => {
+    await useDesktopStore().updateUserConfig({ isInDevelopment: true })
+    await flushPromises()
+
     const dialog = useDialogStore()
     dialog.segments = [
       {

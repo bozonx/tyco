@@ -425,6 +425,7 @@ pub(super) fn open_playback(
                 "Process loopback is unavailable on this Windows system".into(),
             ))
         }
+        _ if has_process_loopback() => Target::SystemExcludingSelf,
         _ => Target::Device(Endpoint::DefaultOutput),
     };
     let mut context = StreamContext::new(stop_flag, LOOPBACK_RATE_HZ, TARGET_SAMPLE_RATE_HZ);
@@ -477,6 +478,7 @@ fn spawn_capture(
 
 enum Target {
     Application(String),
+    SystemExcludingSelf,
     Device(Endpoint),
 }
 
@@ -711,10 +713,17 @@ fn run_device_capture(
                         return;
                     }
                 },
-                Some(Err(error)) => {
-                    *context.stream_error.locked() = Some(error.to_string());
-                    return;
-                }
+                Some(Err(_)) => match reopen_endpoint(&endpoint, quit) {
+                    Ok((next_id, next)) => {
+                        converter = new_converter(&endpoint, &next);
+                        stream = next;
+                        id = next_id;
+                    }
+                    Err(error) => {
+                        *context.stream_error.locked() = Some(error.to_string());
+                        return;
+                    }
+                },
                 _ => {}
             }
         }
@@ -780,10 +789,49 @@ fn run_capture(
     let context = &shared.context;
     match target {
         Target::Device(endpoint) => run_device_capture(endpoint, context, quit, setup_tx),
+        Target::SystemExcludingSelf => run_system_excluding_self(context, quit, setup_tx),
         Target::Application(app_id) => {
             context.status.locked().is_waiting = true;
             let _ = setup_tx.send(Ok(()));
             run_application_capture(&app_id, context, quit);
+        }
+    }
+}
+
+/// Captures system playback while excluding TyCo's own process tree so the
+/// app's own sounds/playback are not captured back into the dialog. Falls back
+/// to default-output device loopback if process loopback activation fails.
+fn run_system_excluding_self(
+    context: &StreamContext,
+    quit: &AtomicBool,
+    setup_tx: &mpsc::SyncSender<Result<(), AppError>>,
+) {
+    let stream = activate_process_loopback(
+        std::process::id(),
+        PROCESS_LOOPBACK_MODE_EXCLUDE_TARGET_PROCESS_TREE,
+    )
+    .and_then(WasapiStream::loopback);
+    let stream = match stream {
+        Ok(stream) => stream,
+        Err(error) => {
+            log::warn!(
+                "Process-excluding system loopback failed ({error}); falling back to default output"
+            );
+            return run_device_capture(Endpoint::DefaultOutput, context, quit, setup_tx);
+        }
+    };
+    let _ = setup_tx.send(Ok(()));
+    let mut converter = FrameConverter::new(
+        stream.sample_rate_hz,
+        TARGET_SAMPLE_RATE_HZ,
+        usize::from(stream.channels),
+    );
+    while !quit.load(Ordering::SeqCst) {
+        if let Err(error) = stream.read(WAIT_INTERVAL_MS, |frames| {
+            converter.deliver(context, frames)
+        }) {
+            *context.stream_error.locked() = Some(error.to_string());
+            return;
         }
     }
 }

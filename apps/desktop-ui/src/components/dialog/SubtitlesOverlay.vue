@@ -266,24 +266,36 @@ watch(
   }
 )
 
+let isDisposed = false
+
 onMounted(async () => {
-  stopListening = await desktopClient
+  let hasReceivedChange = false
+  const unlisten = await desktopClient
     .listen(DESKTOP_EVENTS.SUBTITLES_CHANGED, (next) => {
+      hasReceivedChange = true
       view.value = next
       void syncLayout()
     })
     .catch(() => undefined)
+  if (isDisposed) {
+    unlisten?.()
+    return
+  }
+  stopListening = unlisten
   try {
     const snapshot = await invokeDesktop('get_subtitles')
+    if (isDisposed) return
     isAnchored.value = snapshot.isAnchored
-    if (snapshot.view) {
+    if (snapshot.view && !hasReceivedChange) {
       view.value = snapshot.view
     }
   } catch (error) {
     logError('Could not read the subtitles')(error)
   }
+  if (isDisposed) return
   await syncLayout()
   await updateInputRegion()
+  if (isDisposed) return
   if (typeof ResizeObserver !== 'undefined') {
     resizeObserver = new ResizeObserver(() => {
       void updateInputRegion()
@@ -296,6 +308,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  isDisposed = true
   stopListening?.()
   resizeObserver?.disconnect()
 })

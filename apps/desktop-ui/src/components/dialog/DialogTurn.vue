@@ -24,7 +24,8 @@
       :class="{ 'is-checked': isSelected && !isExcluded }"
       role="checkbox"
       tabindex="0"
-      :aria-checked="isSelected && !isExcluded"
+      :aria-checked="isSelected ? (isExcluded ? 'mixed' : 'true') : 'false'"
+      :aria-label="t(isSelected ? 'dialog.deselectTurn' : 'dialog.selectTurn')"
       :title="t(isSelected ? 'dialog.deselectTurn' : 'dialog.selectTurn')"
       @click.stop="emit('toggle-single')"
       @keydown.space.prevent.stop="emit('toggle-single')"
@@ -32,8 +33,10 @@
     >
       <AppIcon
         :icon="
-          isSelected && !isExcluded
-            ? 'mdi:checkbox-marked'
+          isSelected
+            ? isExcluded
+              ? 'mdi:minus-box-outline'
+              : 'mdi:checkbox-marked'
             : 'mdi:checkbox-blank-outline'
         "
         size="xs"

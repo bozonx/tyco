@@ -360,13 +360,12 @@ function levelLabel(side: DialogSide) {
 <style scoped>
 .dialog-toolbar {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-sm);
+  gap: var(--space-xs) var(--space-sm);
   min-width: 0;
   padding: var(--space-sm) var(--space-md);
   border-bottom: 1px solid var(--app-border-subtle);
-  overflow: hidden;
 }
 
 .dialog-toolbar > * {
@@ -495,10 +494,12 @@ function levelLabel(side: DialogSide) {
   min-width: 0;
 }
 
-/* narrower still, the sources keep their icons, the tooltips name them */
+/* narrower still, let the primary buttons shrink to fit without clipping */
 @media (max-width: 36rem) {
-  .dialog-toolbar-source :deep(.option-label) {
-    display: none;
+  .dialog-toolbar-run,
+  .dialog-toolbar-record-toggle,
+  .dialog-toolbar-mic-toggle {
+    min-width: 0;
   }
 }
 

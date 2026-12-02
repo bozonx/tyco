@@ -271,23 +271,68 @@ fn mix_down_limited(interleaved: &[i16], limiter: &mut PeakLimiter) -> Vec<i16> 
         .collect()
 }
 
+/// Fixed silence chunk size when catching up on owed samples so a stalled
+/// queue never triggers O(N^2) allocations on the audio thread.
+const SILENCE_CHUNK_SAMPLES: usize = 3200;
+
+struct FinishGuard {
+    dialog_id: String,
+    name: String,
+    active_path: PathBuf,
+    shared_path: PathBuf,
+    has_audio: bool,
+    finished: bool,
+}
+
+impl FinishGuard {
+    fn finish_now(&mut self, failure: &Mutex<Option<String>>, is_failed: &AtomicBool) {
+        if self.finished {
+            return;
+        }
+        self.finished = true;
+        if let Err(error) = recordings::finish_writing(
+            &self.dialog_id,
+            &self.name,
+            &self.active_path,
+            &self.shared_path,
+            self.has_audio,
+        ) {
+            log::warn!(
+                "Could not finalize the call recording {}: {error}",
+                self.name
+            );
+            let mut slot = failure.locked();
+            slot.get_or_insert_with(|| error.to_string());
+            is_failed.store(true, Ordering::SeqCst);
+        }
+    }
+}
+
+impl Drop for FinishGuard {
+    fn drop(&mut self) {
+        if !self.finished {
+            self.finished = true;
+            let _ = recordings::finish_writing(
+                &self.dialog_id,
+                &self.name,
+                &self.active_path,
+                &self.shared_path,
+                self.has_audio,
+            );
+        }
+    }
+}
+
 /// A recording the capture loop feeds without waiting for the disk: the
 /// encoder runs on a thread of its own. A failed write ends the recording
 /// only; the capture goes on.
 pub struct RecordingSink {
-    /// The dialog this recording belongs to.
-    dialog_id: String,
-    /// The file name, the same in both places.
+    /// The file name, for diagnostic logs.
     name: String,
-    /// Where the file is written.
-    path: PathBuf,
-    /// Where it goes once closed.
-    destination: PathBuf,
     sender: Option<SyncSender<Vec<i16>>>,
     /// Interleaved samples that did not fit the queue, owed as silence.
     owed_samples: usize,
     max_owed_samples: usize,
-    has_audio: bool,
     thread: Option<thread::JoinHandle<()>>,
     failure: Arc<Mutex<Option<String>>>,
     is_failed: Arc<AtomicBool>,
@@ -323,46 +368,78 @@ impl RecordingSink {
                 AppError::Failed(format!("Cannot create the recordings folder: {error}"))
             })?;
         }
-        let file_path = path.clone();
-        let mut writer = OggOpusWriter::create(&path, sample_rate_hz, channels)
-            .map_err(|error| AppError::Failed(format!("Cannot create the recording: {error}")))?;
+        // Register in `WRITING` before creating the file on disk so concurrent
+        // history deletions or orphan sweeps cannot race with the new file.
+        recordings::begin_writing(&dialog_id, &name);
+        let writer = match OggOpusWriter::create(&path, sample_rate_hz, channels) {
+            Ok(writer) => writer,
+            Err(error) => {
+                let _ = recordings::finish_writing(&dialog_id, &name, &path, &destination, false);
+                return Err(AppError::Failed(format!(
+                    "Cannot create the recording: {error}"
+                )));
+            }
+        };
         let (sender, receiver) = mpsc::sync_channel::<Vec<i16>>(QUEUE_CHUNKS);
         let failure: Arc<Mutex<Option<String>>> = Arc::default();
         let is_failed = Arc::new(AtomicBool::new(false));
         let thread_failure = Arc::clone(&failure);
         let thread_is_failed = Arc::clone(&is_failed);
+        let thread_dialog_id = dialog_id.clone();
+        let thread_name = name.clone();
+        let thread_path = path.clone();
+        let thread_destination = destination.clone();
         let thread = thread::Builder::new()
             .name("tyco-call-recording".into())
             .spawn(move || {
+                let mut guard = FinishGuard {
+                    dialog_id: thread_dialog_id,
+                    name: thread_name,
+                    active_path: thread_path,
+                    shared_path: thread_destination,
+                    has_audio: false,
+                    finished: false,
+                };
+                let mut writer = Some(writer);
                 let fail = |error: io::Error| {
                     log::error!("The call recording failed: {error}");
                     *thread_failure.locked() = Some(error.to_string());
                     thread_is_failed.store(true, Ordering::SeqCst);
                 };
+                let mut write_failed = false;
                 for samples in receiver.iter() {
-                    if let Err(error) = writer.push(&samples) {
-                        return fail(error);
+                    if !samples.is_empty() {
+                        guard.has_audio = true;
+                    }
+                    if let Some(active_writer) = writer.as_mut() {
+                        if let Err(error) = active_writer.push(&samples) {
+                            fail(error);
+                            write_failed = true;
+                            break;
+                        }
                     }
                 }
-                if let Err(error) = writer.finish() {
-                    fail(error);
+                if let Some(active_writer) = writer.take() {
+                    if !write_failed {
+                        if let Err(error) = active_writer.finish() {
+                            fail(error);
+                        }
+                    }
+                    // `active_writer` drops here so the file handle is closed
+                    // before `finish_writing` moves or deletes the file.
                 }
+                guard.finish_now(&thread_failure, &thread_is_failed);
             })
             .map_err(|error| {
-                let _ = std::fs::remove_file(&file_path);
+                let _ = recordings::finish_writing(&dialog_id, &name, &path, &destination, false);
                 AppError::Failed(format!("Cannot start the recording: {error}"))
             })?;
         log::info!("Recording the dialog to {}", path.display());
-        recordings::begin_writing(&dialog_id, &name);
         Ok(Self {
-            dialog_id,
             name,
-            path: file_path,
-            destination,
             sender: Some(sender),
             owed_samples: 0,
             max_owed_samples: sample_rate_hz as usize * usize::from(channels) * MAX_GAP_SECONDS,
-            has_audio: false,
             thread: Some(thread),
             failure,
             is_failed,
@@ -394,13 +471,16 @@ impl RecordingSink {
         } else {
             samples
         };
-        if self.owed_samples > 0 {
-            if !self.send(vec![0; self.owed_samples]) {
+        while self.owed_samples > 0 {
+            let chunk = self.owed_samples.min(SILENCE_CHUNK_SAMPLES);
+            if !self.send(vec![0; chunk]) {
                 self.owe(samples.len());
                 return;
             }
-            log::info!("The call recording caught up with the disk");
-            self.owed_samples = 0;
+            self.owed_samples -= chunk;
+            if self.owed_samples == 0 {
+                log::info!("The call recording caught up with the disk");
+            }
         }
         if !self.send(samples.to_vec()) {
             if self.owed_samples == 0 {
@@ -416,13 +496,13 @@ impl RecordingSink {
             return true;
         };
         match sender.try_send(samples) {
-            Ok(()) => {
-                self.has_audio = true;
-                true
-            }
+            Ok(()) => true,
             Err(TrySendError::Full(_)) => false,
             Err(TrySendError::Disconnected(_)) => {
                 self.sender = None;
+                let mut failure = self.failure.locked();
+                failure.get_or_insert_with(|| "The recording writer stopped unexpectedly".into());
+                self.is_failed.store(true, Ordering::SeqCst);
                 true
             }
         }
@@ -466,18 +546,21 @@ impl RecordingSink {
     /// history, also one that failed midway: it holds the beginning of the
     /// call.
     fn close(&mut self) {
-        if let Some(limiter) = self.mix_down_limiter.as_mut() {
-            let tail: Vec<i16> = limiter.finish().into_iter().map(float_to_pcm16).collect();
-            if !tail.is_empty() && !self.is_failed.load(Ordering::SeqCst) {
-                if let Some(sender) = &self.sender {
+        if let Some(sender) = self.sender.take() {
+            // Flush owed silence BEFORE the limiter tail to preserve timeline order.
+            while self.owed_samples > 0 {
+                let chunk = self.owed_samples.min(SILENCE_CHUNK_SAMPLES);
+                // Non-blocking try_send prevents hanging capture shutdown on a stalled disk.
+                if sender.try_send(vec![0; chunk]).is_err() {
+                    break;
+                }
+                self.owed_samples -= chunk;
+            }
+            if let Some(limiter) = self.mix_down_limiter.as_mut() {
+                let tail: Vec<i16> = limiter.finish().into_iter().map(float_to_pcm16).collect();
+                if !tail.is_empty() {
                     let _ = sender.try_send(tail);
                 }
-            }
-        }
-        if let Some(sender) = self.sender.take() {
-            if self.owed_samples > 0 {
-                // Non-blocking try_send prevents hanging capture shutdown on a stalled disk.
-                let _ = sender.try_send(vec![0; self.owed_samples]);
             }
         }
         if let Some(thread) = self.thread.take() {
@@ -487,7 +570,7 @@ impl RecordingSink {
             }
             if !thread.is_finished() {
                 log::warn!(
-                    "The call recording writer for {} did not finish in time",
+                    "The call recording writer for {} did not finish in time; it will finalize in the background",
                     self.name
                 );
                 let mut failure = self.failure.locked();
@@ -499,21 +582,6 @@ impl RecordingSink {
             if thread.join().is_err() {
                 let mut failure = self.failure.locked();
                 failure.get_or_insert_with(|| "The recording writer stopped unexpectedly".into());
-                self.is_failed.store(true, Ordering::SeqCst);
-            }
-            if let Err(error) = recordings::finish_writing(
-                &self.dialog_id,
-                &self.name,
-                &self.path,
-                &self.destination,
-                self.has_audio || self.owed_samples > 0,
-            ) {
-                log::warn!(
-                    "Could not finalize the call recording {}: {error}",
-                    self.name
-                );
-                let mut failure = self.failure.locked();
-                failure.get_or_insert_with(|| error.to_string());
                 self.is_failed.store(true, Ordering::SeqCst);
             }
         }

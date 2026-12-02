@@ -6,6 +6,7 @@
       :style="style"
       role="menu"
       @focusout="onFocusout"
+      @keydown="onKeydown"
       @keydown.escape.prevent.stop="emit('close')"
       @contextmenu.prevent
       @mousedown.prevent
@@ -46,10 +47,19 @@
 </template>
 
 <script setup lang="ts">
-import { type CSSProperties, computed, nextTick, onMounted, ref } from 'vue'
+import {
+  type CSSProperties,
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from 'vue'
 
 import { useI18n } from '../../composables/use-i18n'
 import { placeMenu } from '../../lib/editor/menu-placement'
+import { focusMenuItem } from '../../lib/ui/menu-navigation'
 import MenuItem from '../common/MenuItem.vue'
 import MenuSurface from '../common/MenuSurface.vue'
 
@@ -83,8 +93,11 @@ const style = computed<CSSProperties>(() => ({
   zIndex: 'var(--z-context-menu, 9999)',
 }))
 
+const surface = (): HTMLElement | undefined =>
+  menuSurfaceRef.value?.$el as HTMLElement | undefined
+
 const place = (): void => {
-  const el = menuSurfaceRef.value?.$el as HTMLElement | undefined
+  const el = surface()
   if (!el) return
 
   const { width, height } = el.getBoundingClientRect()
@@ -99,8 +112,19 @@ const place = (): void => {
 
 const onFocusout = (event: FocusEvent): void => {
   const next = event.relatedTarget as Node | null
-  const el = menuSurfaceRef.value?.$el as HTMLElement | undefined
+  const el = surface()
   if (el && next && el.contains(next)) return
+  emit('close')
+}
+
+const onKeydown = (event: KeyboardEvent): void => {
+  if (focusMenuItem(surface(), event.key)) event.preventDefault()
+}
+
+const onOutsidePointerDown = (event: PointerEvent): void => {
+  const el = surface()
+  const target = event.target as Node | null
+  if (el && target && el.contains(target)) return
   emit('close')
 }
 
@@ -112,11 +136,24 @@ function selectAction(
   emit('close')
 }
 
+watch(
+  () => [props.x, props.y, props.hasSelection, props.hasTranslation],
+  async () => {
+    await nextTick()
+    place()
+    surface()?.focus()
+  }
+)
+
 onMounted(async () => {
+  window.addEventListener('pointerdown', onOutsidePointerDown, true)
   await nextTick()
   place()
-  const el = menuSurfaceRef.value?.$el as HTMLElement | undefined
-  el?.focus()
+  surface()?.focus()
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('pointerdown', onOutsidePointerDown, true)
 })
 </script>
 

@@ -53,13 +53,13 @@ export interface DialogHistory {
   addRecording: (
     file: string,
     options?: { isIncomplete?: boolean }
-  ) => Promise<void>
+  ) => Promise<boolean>
   /** Writes the session when its content changed since the last write */
-  checkpoint: () => Promise<void>
+  checkpoint: () => Promise<boolean>
   /** A last checkpoint; the session stays closed until `begin` or `resume` */
-  end: () => Promise<void>
+  end: () => Promise<boolean>
   /** Marks a recording as incomplete and checkpoints */
-  markRecordingIncomplete: (file: string) => Promise<void>
+  markRecordingIncomplete: (file: string) => Promise<boolean>
   /** Forgets both the open and closed sessions (e.g. starting a new dialog) */
   reset: () => void
   dispose: () => void
@@ -72,6 +72,7 @@ interface Session {
   recordingFiles: string[]
   incompleteRecordingFiles: string[]
   savedFingerprint?: string
+  queuedFingerprint?: string
   isSaved: boolean
   isUnlinkReported?: boolean
 }
@@ -154,7 +155,8 @@ export function createDialogHistory(
   let session: Session | undefined
   let closed: Session | undefined
   let timer: unknown
-  let pending = Promise.resolve()
+  let pending: Promise<boolean> = Promise.resolve(true)
+  let generation = 0
 
   const stopTimer = () => {
     if (timer === undefined) return
@@ -175,13 +177,13 @@ export function createDialogHistory(
     deps.onRecordingUnlinked?.()
   }
 
-  const write = (target: Session | undefined): Promise<void> => {
-    if (!target) return Promise.resolve()
+  const write = (target: Session | undefined): Promise<boolean> => {
+    if (!target) return Promise.resolve(true)
     const snapshot = deps.getSnapshot()
     const segments = toStoredSegments(snapshot.segments)
     const sessionBreaks = toStoredBreaks(snapshot.sessionBreaks)
     const hasContent = segments.length > 0 || target.recordingFiles.length > 0
-    if (!hasContent) return Promise.resolve()
+    if (!hasContent) return Promise.resolve(true)
 
     const payload: Dialog = {
       id: target.id,
@@ -206,16 +208,33 @@ export function createDialogHistory(
       recordingFiles: target.recordingFiles,
       incompleteRecordingFiles: target.incompleteRecordingFiles,
     })
-    if (target.savedFingerprint === fingerprint) return Promise.resolve()
+    if (target.savedFingerprint === fingerprint) return Promise.resolve(true)
+    if (target.queuedFingerprint === fingerprint) return pending
 
+    target.queuedFingerprint = fingerprint
+    const writeGeneration = generation
     const run = pending.then(async () => {
+      if (writeGeneration !== generation) {
+        if (target.queuedFingerprint === fingerprint) {
+          target.queuedFingerprint = undefined
+        }
+        return true
+      }
       try {
         await deps.save(payload)
         target.isSaved = true
         target.savedFingerprint = fingerprint
+        if (target.queuedFingerprint === fingerprint) {
+          target.queuedFingerprint = undefined
+        }
+        return true
       } catch (error) {
+        if (target.queuedFingerprint === fingerprint) {
+          target.queuedFingerprint = undefined
+        }
         deps.reportError(error)
         reportUnlinked(target)
+        return false
       }
     })
     pending = run
@@ -226,7 +245,6 @@ export function createDialogHistory(
     async begin(init) {
       stopTimer()
       closed = undefined
-      const previous = session
       const next: Session = {
         id: init.id,
         startedAt: init.startedAt,
@@ -236,10 +254,9 @@ export function createDialogHistory(
         isSaved: false,
       }
       session = next
-      await write(previous)
+      if (next.recordingFiles.length > 0) await write(next)
       if (session !== next) return
       startTimer(next)
-      if (next.recordingFiles.length > 0) await write(next)
     },
     load(dialog) {
       stopTimer()
@@ -280,7 +297,7 @@ export function createDialogHistory(
     },
     async addRecording(file, options) {
       const target = session ?? closed
-      if (!target) return
+      if (!target) return true
       target.recordingFiles = withFile(target.recordingFiles, file)
       if (options?.isIncomplete) {
         target.incompleteRecordingFiles = withFile(
@@ -288,7 +305,7 @@ export function createDialogHistory(
           file
         )
       }
-      await write(target)
+      return write(target)
     },
     checkpoint() {
       return write(session ?? closed)
@@ -298,23 +315,25 @@ export function createDialogHistory(
       const current = session
       session = undefined
       if (current) closed = current
-      await write(current)
+      return write(current ?? closed)
     },
     async markRecordingIncomplete(file) {
       const target = session ?? closed
-      if (!target) return
+      if (!target) return true
       target.incompleteRecordingFiles = withFile(
         target.incompleteRecordingFiles,
         file
       )
-      await write(target)
+      return write(target)
     },
     reset() {
+      generation += 1
       stopTimer()
       session = undefined
       closed = undefined
     },
     dispose() {
+      generation += 1
       stopTimer()
       session = undefined
       closed = undefined

@@ -51,10 +51,12 @@ export const DIALOG_TURN_PAUSE_MS = 1500
  */
 export function buildDialogTurns(
   segments: readonly DialogSegment[],
-  pauseMs = DIALOG_TURN_PAUSE_MS
+  pauseMs = DIALOG_TURN_PAUSE_MS,
+  breaks: readonly DialogSessionBreak[] = []
 ): DialogTurn[] {
   const turns: DialogTurn[] = []
   const open = new Map<DialogSide, DialogTurn>()
+  const splitBreaks = breaks.filter((item) => item.action !== 'started')
   for (const segment of [...segments].sort((a, b) => a.startMs - b.startMs)) {
     let turn = open.get(segment.side)
     const other = open.get(segment.side === 'me' ? 'remote' : 'me')
@@ -64,7 +66,19 @@ export function buildDialogTurns(
       turn !== undefined &&
       other.startMs >= turn.endMs &&
       segment.startMs >= other.startMs
-    if (!turn || segment.startMs - turn.endMs > pauseMs || isAnswered) {
+    const isAcrossBreak =
+      turn !== undefined &&
+      splitBreaks.some(
+        (item) =>
+          item.timestampMs > turn!.startMs &&
+          item.timestampMs <= segment.startMs
+      )
+    if (
+      !turn ||
+      segment.startMs - turn.endMs > pauseMs ||
+      isAnswered ||
+      isAcrossBreak
+    ) {
       turn = {
         id: segment.id,
         side: segment.side,
@@ -209,6 +223,20 @@ export function createDialogTranscript(
     return draftId ? segments.filter((item) => item.id !== draftId) : segments
   }
 
+  const allocateId = () => {
+    const existing = new Set(segments.map((item) => item.id))
+    let id = deps.createId()
+    let attempts = 0
+    while (existing.has(id) && attempts < 1000) {
+      id = deps.createId()
+      attempts += 1
+    }
+    if (existing.has(id)) {
+      id = `${id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+    }
+    return id
+  }
+
   return {
     get segments() {
       return segments
@@ -222,7 +250,7 @@ export function createDialogTranscript(
           if (rest !== segments) commit(rest)
           return undefined
         }
-        const id = existingDraftId ?? deps.createId()
+        const id = existingDraftId ?? allocateId()
         draftIds.set(side, id)
         const startMs = Math.max(offsetMs, part.startMs + offsetMs)
         commit([
@@ -245,11 +273,13 @@ export function createDialogTranscript(
         if (rest !== segments) commit(rest)
         return undefined
       }
+      const startMs = Math.max(offsetMs, part.segment.startMs + offsetMs)
+      const endMs = Math.max(startMs, part.segment.endMs + offsetMs)
       const segment: DialogSegment = {
-        id: existingDraftId ?? deps.createId(),
+        id: existingDraftId ?? allocateId(),
         side,
-        startMs: Math.max(offsetMs, part.segment.startMs + offsetMs),
-        endMs: Math.max(part.segment.endMs, part.segment.startMs) + offsetMs,
+        startMs,
+        endMs,
         text,
         isFinal: true,
         translationState: 'idle',

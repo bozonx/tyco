@@ -100,10 +100,23 @@ impl VoiceSessionState {
     }
 
     /// Whether the running capture is a dialog, which no other capture
-    /// takes the sound over from.
+    /// takes the sound over from. Cleans up a finished capture thread so a
+    /// dead/errored dialog never permanently blocks voice input or relocation.
     pub fn is_dialog_running(&self) -> bool {
-        self.session
-            .locked()
+        let mut guard = self.session.locked();
+        if guard
+            .session
+            .as_ref()
+            .is_some_and(|session| session.thread.is_finished())
+        {
+            let finished = guard.session.take();
+            drop(guard);
+            if let Some(session) = finished {
+                let _ = session.thread.join();
+            }
+            return false;
+        }
+        guard
             .session
             .as_ref()
             .is_some_and(|session| session.is_dialog)
@@ -148,6 +161,10 @@ impl VoiceSessionState {
 
     pub async fn lock_capture_operation(&self) -> tokio::sync::MutexGuard<'_, ()> {
         self.capture_operation_lock.lock().await
+    }
+
+    pub fn blocking_lock_capture_operation(&self) -> tokio::sync::MutexGuard<'_, ()> {
+        self.capture_operation_lock.blocking_lock()
     }
 }
 

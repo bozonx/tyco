@@ -1,5 +1,7 @@
 <template>
-  <div ref="element" role="menu" class="menu-surface"><slot /></div>
+  <div ref="element" role="menu" tabindex="-1" class="menu-surface">
+    <slot />
+  </div>
 </template>
 <script setup lang="ts">
 import { ref } from 'vue'
@@ -20,5 +22,6 @@ defineExpose({ element })
   border: 1px solid var(--app-border);
   border-radius: var(--radius-lg);
   box-shadow: var(--app-shadow-lg);
+  outline: none;
 }
 </style>

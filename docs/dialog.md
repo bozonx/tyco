@@ -53,7 +53,7 @@ The languages button in the toolbar shows the route, such as
   your primary spoken language from **Settings → Voice**.
 
 A translated phrase shows the translation large and the original small under
-it. **Translation only** in the **⋮** menu of the toolbar hides the original;
+it. **Translation only** inside the languages menu hides the original;
 TyCo remembers the choice. While a phrase is being translated, its original
 words stay dimmed in place of the translation. Your own speech is not translated, but it
 helps to translate what the other side answers to. A phrase that could not be
@@ -86,7 +86,7 @@ You can select individual turns at any time — including while a call is runnin
 - **Clicks and context menu**: **Ctrl/Cmd + click** toggles a single turn, **Shift + click** selects a range from the anchor turn, and **right-click** opens a menu to select, extend a range, or copy a turn (or its translation).
 - **Selection toolbar**: once turns are selected, a toolbar lets you copy them (**Ctrl/Cmd + C** also copies when no text is highlighted), attach them to the current chat, or send them to the action menu. You can filter out your own turns (**Include me**) or prefer translations (**Use translation**). Press **Escape** or click empty space to clear the selection.
 
-The **⋯** menu of the toolbar holds the full transcript. **Copy the transcript**
+The **⋯** menu of each entry in the **History** panel holds the full transcript. **Copy the transcript**
 puts it on the clipboard with who said what and when; **Send to the action
 menu** opens the action menu with the transcript as the selected text, e.g.
 to summarize it with a transformation:
@@ -132,7 +132,7 @@ before you record a conversation with them; **Got it** dismisses the reminder. R
 on (**Settings → History**): a recording belongs to its dialog and is kept as long
 as it is. Changing that setting stops a recording that runs.
 
-While recording, the toolbar and the subtitles show a red dot with the time
+While recording, the toolbar shows a red dot with the time
 recorded, and the system tray icon displays a recording indicator badge. The file is an Opus audio file (`.opus`) that any modern player
 opens. Without the microphone it holds the computer sound alone. With the
 microphone, two settings in **Settings → Dialog** decide how it sounds:
@@ -158,9 +158,8 @@ Recordings are kept with the dialog history, each dialog in its own folder under
 A file is named by the time it started and a short code, e.g.
 `2026-11-20 14-03-05 a1b2c3.opus`; do not rename it, or its dialog loses it.
 When you view a conversation in **Dialog**, each recorded segment shows an
-inline player with a seek bar, a speed selector (1×, 1.5×, 2×), and a button to
-open that dialog's recordings folder (or "file not found" when the file is not
-there, e.g. not synchronized yet). One recording plays at a time, and none while
+inline player with a seek bar and a speed selector (1×, 1.5×, 2×) (or "file not found" when the file is not
+there, e.g. not synchronized yet); the **⋯** menu in **History** has a button to open that dialog's recordings folder. One recording plays at a time, and none while
 TyCo records sound (a dialog, listening or voice input), so that it does not go
 into what is recorded. A recording still being written plays once the
 conversation stops. A recording folder goes with its dialog: when you delete the

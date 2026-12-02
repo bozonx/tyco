@@ -7,17 +7,20 @@ import { createDialogHistoryModel } from '../lib/dialog/dialog-history-model'
 import { createIpcDialogStorageDriver } from '../lib/dialog/dialog-history-storage'
 import { clientLogger } from '../lib/logger'
 import { useIpcStore } from './ipc'
+import { useToastStore } from './toast'
 
 export const useDialogHistoryStore = defineStore('dialog-history', () => {
   const ipcStore = useIpcStore()
 
   const model = createDialogHistoryModel({
     storage: createIpcDialogStorageDriver({ call: ipcStore.call }),
-    reportError: (error) =>
+    reportError: (error) => {
       clientLogger.warn(
         `A dialog history operation failed: ${String(error)}`,
         'dialog'
-      ),
+      )
+      useToastStore().toastKey('history.operationFailed', 'error')
+    },
   })
 
   const refresh = () => {

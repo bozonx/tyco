@@ -336,6 +336,8 @@ fn store_session_chats(app: &AppHandle) -> Result<(), AppError> {
             }
             let dirs = scope_chat_dirs(app, &scope, ChatAccess::Write)?;
             let folders = [session_chat_folders(app)];
+            let mut first_error = None;
+            let mut stored_any = false;
             for chat in session.take(&key) {
                 load_chat_files(&app.state::<ChatImages>(), &chat, &folders);
                 let saved = chats::save_chat(
@@ -344,12 +346,23 @@ fn store_session_chats(app: &AppHandle) -> Result<(), AppError> {
                     app.state::<ChatImages>().store(),
                     chat.clone(),
                 );
-                if let Err(error) = saved {
-                    session.save(&key, chat);
-                    return Err(error);
+                match saved {
+                    Ok(_) => stored_any = true,
+                    Err(error) => {
+                        session.save(&key, chat);
+                        if first_error.is_none() {
+                            first_error = Some(error);
+                        }
+                    }
                 }
             }
-            Ok(true)
+            if let Some(error) = first_error {
+                if stored_any {
+                    notify_chats_changed(app, &scope, Vec::new(), false);
+                }
+                return Err(error);
+            }
+            Ok(stored_any)
         })();
         match stored {
             Ok(true) => notify_chats_changed(app, &scope, Vec::new(), false),
@@ -431,12 +444,19 @@ fn enforce_dialog_history_policy(
         let state = app.state::<AppState>();
         let mut session = state.history.session_dialogs.locked();
         let session_recordings = SessionFiles::of_app(app).recordings();
+        let mut first_error = None;
         for dialog in session.take() {
-            let stored = dialogs::store_session_dialog(&dirs, &session_recordings, policy, &dialog);
-            if let Err(error) = stored {
+            if let Err(error) =
+                dialogs::store_session_dialog(&dirs, &session_recordings, policy, &dialog)
+            {
                 session.save(dialog);
-                return Err(error);
+                if first_error.is_none() {
+                    first_error = Some(error);
+                }
             }
+        }
+        if let Some(error) = first_error {
+            return Err(error);
         }
     }
     let removed = dialogs::enforce_dialog_history_policy(&dirs, policy)?;
@@ -743,7 +763,7 @@ pub fn discard_dialog_recording(
     dialog_id: String,
     file: String,
 ) -> Result<(), AppError> {
-    with_dialogs(app, ChatAccess::Write, |state, dirs| {
+    with_dialogs(app, ChatAccess::Read, |state, dirs| {
         let session_dirs = session_dialog_dirs(app, dirs);
         if super::recordings::exist(
             &session_dirs.recordings,
@@ -762,6 +782,7 @@ pub fn discard_dialog_recording(
             }
             return super::recordings::discard(&session_dirs.recordings, &dialog_id, &file);
         }
+        super::user_data::ensure_write_allowed(&dirs.dialogs)?;
         dialogs::discard_recording(dirs, &dialog_id, &file)
     })
 }
@@ -797,8 +818,12 @@ pub fn read_dialog(app: &AppHandle, id: String) -> Result<Option<Dialog>, AppErr
     })
 }
 
-pub fn save_dialog(app: &AppHandle, dialog: Dialog) -> Result<(), AppError> {
-    let removed = with_dialogs(app, ChatAccess::Write, |state, dirs| {
+pub fn save_dialog(app: &AppHandle, mut dialog: Dialog) -> Result<(), AppError> {
+    super::recordings::validate_dialog_id(&dialog.id)?;
+    dialogs::validate_dialog_recordings(&dialog)?;
+    dialog.title = dialogs::clamp_dialog_title(&dialog.title);
+    let dialog_id = dialog.id.clone();
+    let removed = with_dialogs(app, ChatAccess::Read, |state, dirs| {
         let config = state.user_config();
         let policy = dialogs::DialogHistoryPolicy::from_config(&config);
         let mut session = state.history.session_dialogs.locked();
@@ -816,8 +841,14 @@ pub fn save_dialog(app: &AppHandle, dialog: Dialog) -> Result<(), AppError> {
             session.save(dialog);
             return Ok(Vec::new());
         }
+        super::user_data::ensure_write_allowed(&dirs.dialogs)?;
         session.remove(&dialog.id);
-        dialogs::save_dialog(dirs, policy_on_disk(policy), dialog)
+        let removed = dialogs::save_dialog(dirs, policy_on_disk(policy), dialog)?;
+        state
+            .history
+            .dialog_search
+            .invalidate(&dirs.dialogs.join(format!("{dialog_id}.json")));
+        Ok(removed)
     })?;
     notify_dialogs_changed(app, removed, false);
     Ok(())
@@ -832,7 +863,7 @@ fn policy_on_disk(policy: dialogs::DialogHistoryPolicy) -> dialogs::DialogHistor
 }
 
 pub fn rename_dialog(app: &AppHandle, id: String, title: String) -> Result<(), AppError> {
-    with_dialogs(app, ChatAccess::Write, |state, dirs| {
+    with_dialogs(app, ChatAccess::Read, |state, dirs| {
         let title = dialogs::validate_dialog_title(&title)?;
         if state
             .history
@@ -842,7 +873,13 @@ pub fn rename_dialog(app: &AppHandle, id: String, title: String) -> Result<(), A
         {
             return Ok(());
         }
-        dialogs::rename_dialog(dirs, &id, &title)
+        super::user_data::ensure_write_allowed(&dirs.dialogs)?;
+        dialogs::rename_dialog(dirs, &id, &title)?;
+        state
+            .history
+            .dialog_search
+            .invalidate(&dirs.dialogs.join(format!("{id}.json")));
+        Ok(())
     })?;
     notify_dialogs_changed(app, Vec::new(), false);
     Ok(())
@@ -877,24 +914,39 @@ pub fn search_dialogs(app: &AppHandle, query: String) -> Result<Vec<String>, App
 
 pub fn delete_dialog(app: &AppHandle, id: String) -> Result<Option<Dialog>, AppError> {
     let id_for_event = id.clone();
-    with_dialogs(app, ChatAccess::Write, |state, dirs| {
+    with_dialogs(app, ChatAccess::Read, |state, dirs| {
         let in_session = state.history.session_dialogs.locked().remove(&id);
         if in_session.is_some() {
-            dialogs::delete_dialog(&session_dialog_dirs(app, dirs), &id)?;
+            if super::user_data::ensure_write_allowed(&dirs.dialogs).is_ok() {
+                // a stored copy the session one hid goes too
+                let _ = dialogs::delete_dialog(dirs, &id);
+                state
+                    .history
+                    .dialog_search
+                    .invalidate(&dirs.dialogs.join(format!("{id}.json")));
+            }
+            return Ok(in_session);
         }
-        // a stored copy the session one hid goes too
+        super::user_data::ensure_write_allowed(&dirs.dialogs)?;
         let stored = dialogs::delete_dialog(dirs, &id)?;
-        Ok(in_session.or(stored))
+        state
+            .history
+            .dialog_search
+            .invalidate(&dirs.dialogs.join(format!("{id}.json")));
+        Ok(stored)
     })
     .inspect(|_| notify_dialogs_changed(app, vec![id_for_event], false))
 }
 
 pub fn release_dialog_recordings(app: &AppHandle, id: String) -> Result<(), AppError> {
-    with_dialogs(app, ChatAccess::Write, |state, dirs| {
+    with_dialogs(app, ChatAccess::Read, |state, dirs| {
         if state.history.session_dialogs.locked().get(&id).is_none() {
             dialogs::release_dialog_recordings(&session_dialog_dirs(app, dirs), &id)?;
         }
-        dialogs::release_dialog_recordings(dirs, &id)
+        if super::user_data::ensure_write_allowed(&dirs.dialogs).is_ok() {
+            dialogs::release_dialog_recordings(dirs, &id)?;
+        }
+        Ok(())
     })
 }
 
@@ -902,7 +954,9 @@ pub fn clear_dialogs(app: &AppHandle) -> Result<(), AppError> {
     with_dialogs(app, ChatAccess::Write, |state, dirs| {
         state.history.session_dialogs.locked().take();
         super::recordings::clear(&SessionFiles::of_app(app).recordings())?;
-        dialogs::clear_dialogs(dirs)
+        let result = dialogs::clear_dialogs(dirs);
+        state.history.dialog_search.clear();
+        result
     })?;
     notify_dialogs_changed(app, Vec::new(), true);
     Ok(())

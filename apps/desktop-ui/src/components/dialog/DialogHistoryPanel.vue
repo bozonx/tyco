@@ -8,7 +8,7 @@
         size="sm"
         quiet
         :placeholder="t('dialog.searchHistory')"
-        @keydown.esc="clearSearch"
+        @keydown.esc.stop.prevent="clearSearch"
       />
     </div>
 
@@ -50,7 +50,7 @@
                 v-model="renameValue"
                 :maxlength="MAX_DIALOG_TITLE_LENGTH"
                 :aria-label="t('dialog.renameDialog')"
-                @keydown.esc="cancelRename"
+                @keydown.esc.stop.prevent="cancelRename"
                 @blur="finishRename(item)"
               />
             </form>
@@ -310,35 +310,38 @@ async function finishRename(item: DialogSummary) {
   }
 }
 
+async function resolveDialogTranscriptText(id: string): Promise<string | null> {
+  if (dialog.currentDialogId === id) {
+    return dialog.exportText()
+  }
+  const loaded = await dialogHistory.getDialog(id)
+  if (!loaded) {
+    toastKey('dialog.notFound', 'error')
+    return null
+  }
+  return exportDialogTranscript(
+    loaded.segments.map((segment) => ({ ...segment, isFinal: true })),
+    {
+      includeTranslation: Boolean(loaded.translationTargetLanguage),
+      breaks: loaded.sessionBreaks,
+      labels: {
+        me: t('dialog.sideMe'),
+        remote: t('dialog.sideRemote'),
+        translation: t('dialog.translationLabel'),
+        sessionResumed: t('dialog.sessionResumedListening'),
+        sessionResumedRecording: t('dialog.sessionResumedRecording'),
+        sessionStartedListening: t('dialog.sessionStartedListening'),
+        sessionStartedRecording: t('dialog.sessionStartedRecording'),
+        sessionResumedListening: t('dialog.sessionResumedListening'),
+      },
+    }
+  )
+}
+
 async function copyDialogTranscript(id: string) {
   try {
-    let text: string
-    if (dialog.currentDialogId === id) {
-      text = dialog.exportText()
-    } else {
-      const loaded = await dialogHistory.getDialog(id)
-      if (!loaded) {
-        toastKey('dialog.notFound', 'error')
-        return
-      }
-      text = exportDialogTranscript(
-        loaded.segments.map((segment) => ({ ...segment, isFinal: true })),
-        {
-          includeTranslation: Boolean(loaded.translationTargetLanguage),
-          breaks: loaded.sessionBreaks,
-          labels: {
-            me: t('dialog.sideMe'),
-            remote: t('dialog.sideRemote'),
-            translation: t('dialog.translationLabel'),
-            sessionResumed: t('dialog.sessionResumedListening'),
-            sessionResumedRecording: t('dialog.sessionResumedRecording'),
-            sessionStartedListening: t('dialog.sessionStartedListening'),
-            sessionStartedRecording: t('dialog.sessionStartedRecording'),
-            sessionResumedListening: t('dialog.sessionResumedListening'),
-          },
-        }
-      )
-    }
+    const text = await resolveDialogTranscriptText(id)
+    if (text === null) return
     if (await copyValue.copy(text)) toastKey('common.copied', 'info')
   } catch (error) {
     clientLogger.warn(
@@ -351,33 +354,7 @@ async function copyDialogTranscript(id: string) {
 
 async function sendDialogToActionMenu(id: string) {
   try {
-    let text: string
-    if (dialog.currentDialogId === id) {
-      text = dialog.exportText()
-    } else {
-      const loaded = await dialogHistory.getDialog(id)
-      if (!loaded) {
-        toastKey('dialog.notFound', 'error')
-        return
-      }
-      text = exportDialogTranscript(
-        loaded.segments.map((segment) => ({ ...segment, isFinal: true })),
-        {
-          includeTranslation: Boolean(loaded.translationTargetLanguage),
-          breaks: loaded.sessionBreaks,
-          labels: {
-            me: t('dialog.sideMe'),
-            remote: t('dialog.sideRemote'),
-            translation: t('dialog.translationLabel'),
-            sessionResumed: t('dialog.sessionResumedListening'),
-            sessionResumedRecording: t('dialog.sessionResumedRecording'),
-            sessionStartedListening: t('dialog.sessionStartedListening'),
-            sessionStartedRecording: t('dialog.sessionStartedRecording'),
-            sessionResumedListening: t('dialog.sessionResumedListening'),
-          },
-        }
-      )
-    }
+    const text = await resolveDialogTranscriptText(id)
     if (!text) return
     await dialog.sendToActionMenu(text)
   } catch (error) {
@@ -576,6 +553,12 @@ function getRowMenuItems(item: DialogSummary): DropdownMenuItem[] {
 .dialog-list-row:hover .row-menu,
 .dialog-list-row:focus-within .row-menu {
   opacity: 1;
+}
+
+@media (hover: none) {
+  .row-menu {
+    opacity: 1;
+  }
 }
 
 .rename-form {

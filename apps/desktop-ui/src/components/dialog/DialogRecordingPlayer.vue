@@ -1,6 +1,11 @@
 <template>
-  <div class="dialog-recording-player">
-    <HistoryFilePlayer :file="recordingFileItem" />
+  <div class="dialog-recording-player" aria-live="off">
+    <HistoryFilePlayer
+      :file="recordingFileItem"
+      :is-active="props.isActive"
+      @toggle="emit('toggle')"
+      @stop="emit('stop')"
+    />
   </div>
 </template>
 
@@ -22,9 +27,12 @@ const props = withDefaults(
     file: string
     isMissing?: boolean
     isIncomplete?: boolean
+    isActive?: boolean
   }>(),
-  { isMissing: false, isIncomplete: false }
+  { isMissing: false, isIncomplete: false, isActive: undefined }
 )
+
+const emit = defineEmits<{ (e: 'toggle'): void; (e: 'stop'): void }>()
 
 const { t } = useI18n()
 const dialog = useDialogStore()

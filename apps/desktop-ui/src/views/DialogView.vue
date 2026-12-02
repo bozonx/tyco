@@ -136,7 +136,8 @@ watch(
   (open) => {
     if (open) contentSearch.open()
     else contentSearch.close()
-  }
+  },
+  { immediate: true }
 )
 watch(contentSearch.isOpen, (open) => {
   if (dialog.isSearchOpen !== open) {
@@ -183,7 +184,7 @@ function retryTranslation(ids: string[]) {
 }
 
 function openSttSettings() {
-  void appNavigation.goToConfig('voice')
+  void appNavigation.goToConfig('stt')
 }
 
 function closeMobileHistory() {

@@ -54,9 +54,16 @@ function collectSubtitleSegments(
     recentTurns.unshift(previous)
   }
 
-  return recentTurns
-    .flatMap((turn) => turn.segments)
-    .slice(-SUBTITLES_MAX_SEGMENTS)
+  const allSegments = recentTurns.flatMap((turn) => turn.segments)
+  let startIndex = Math.max(0, allSegments.length - SUBTITLES_MAX_SEGMENTS)
+  while (
+    startIndex > 0 &&
+    allSegments[startIndex].translationState === 'complete' &&
+    !allSegments[startIndex].translation?.trim()
+  ) {
+    startIndex -= 1
+  }
+  return allSegments.slice(startIndex)
 }
 
 /**
@@ -96,13 +103,15 @@ export function buildSubtitlesView(input: DialogSubtitlesInput): SubtitlesView {
           Boolean(segment.translation?.trim())
       )
 
-      mainText = joinTexts(
-        settledSegments.map((segment) =>
-          segment.translationState === 'complete'
-            ? (segment.translation ?? '')
-            : segment.text
-        )
-      )
+      mainText = hasCompleteTranslation
+        ? joinTexts(
+            settledSegments.map((segment) =>
+              segment.translationState === 'complete'
+                ? (segment.translation ?? '')
+                : segment.text
+            )
+          )
+        : joinTexts(settledSegments.map((segment) => segment.text))
       mainLang = hasCompleteTranslation ? input.translationLanguage : null
       pendingText = joinTexts(trailingSegments.map((segment) => segment.text))
       secondaryText =

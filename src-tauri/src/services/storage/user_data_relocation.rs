@@ -338,9 +338,14 @@ pub fn relocate(
     path: Option<&str>,
 ) -> Result<(), AppError> {
     use tauri::Manager;
-    if app
-        .try_state::<crate::services::voice::session::VoiceSessionState>()
-        .is_some_and(|voice| voice.is_dialog_running())
+    let voice_state = app.try_state::<crate::services::voice::session::VoiceSessionState>();
+    let _capture_op = voice_state
+        .as_deref()
+        .map(crate::services::voice::session::VoiceSessionState::blocking_lock_capture_operation);
+    if voice_state
+        .as_deref()
+        .is_some_and(crate::services::voice::session::VoiceSessionState::is_dialog_running)
+        || super::recordings::has_any_writing()
     {
         return Err(AppError::CaptureBusy(
             "The data folder cannot change while the dialog runs".into(),

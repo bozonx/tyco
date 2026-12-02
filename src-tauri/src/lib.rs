@@ -149,9 +149,13 @@ pub fn run() {
         .plugin(logger_plugin())
         .plugin(tauri_plugin_dialog::init())
         .plugin(single_instance(|app, args, _cwd| {
-            if let Err(error) = activate_from_args(app, &args) {
-                log::error!("CLI activation failed: {error}");
-            }
+            let handle = app.clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                services::visible_work::end(&handle);
+                if let Err(error) = activate_from_args(&handle, &args) {
+                    log::error!("CLI activation failed: {error}");
+                }
+            });
         }))
         .setup(|app| {
             let user_data = storage::open_user_data(app)?;
@@ -161,6 +165,9 @@ pub fn run() {
                 let plugins = app.state::<services::plugins::PluginStore>();
                 files.load(&device, &|id| plugins.notes_directory_field(id).ok())?
             };
+            // clean up leftover session files from a previous run even when
+            // the user data folder is currently read-only or disconnected
+            storage::clear_session_files(app.handle());
             let history_cleanup_failed = user_data.is_writable()
                 && match storage::apply_editor_history_settings_on_startup(
                     app.handle(),

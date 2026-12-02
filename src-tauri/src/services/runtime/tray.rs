@@ -58,10 +58,12 @@ struct TrayState {
     quiet_icon: tauri::image::Image<'static>,
     quiet_recording_icon: tauri::image::Image<'static>,
     activity: Mutex<TrayActivity>,
+    refresh_lock: Mutex<()>,
 }
 
 impl TrayState {
     fn refresh(&self, app: &tauri::AppHandle) -> Result<(), AppError> {
+        let _refresh_guard = self.refresh_lock.locked();
         let (quiet, icon, tooltip, stop_label) = {
             let activity = self.activity.locked();
             let quiet = activity.quiet_label.clone();
@@ -273,6 +275,7 @@ pub(super) fn setup_tray(app: &mut App) -> Result<(), AppError> {
             default_tooltip: "TyCo — typing companion".to_owned(),
             ..Default::default()
         }),
+        refresh_lock: Mutex::new(()),
     });
 
     let builder = TrayIconBuilder::with_id("main-tray").icon(default_icon);
@@ -321,8 +324,11 @@ pub(super) fn setup_tray(app: &mut App) -> Result<(), AppError> {
                 let app = tray.app_handle();
                 if let Some(state) = app.try_state::<AppState>() {
                     let snapshot = state.snapshot();
+                    let is_subtitles_shown = app
+                        .try_state::<super::subtitles_window::SubtitlesState>()
+                        .is_some_and(|subtitles| subtitles.is_shown());
                     let result = match tray_click_action(
-                        snapshot.window.is_window_shown,
+                        snapshot.window.is_window_shown && !is_subtitles_shown,
                         app.state::<RuntimeWindows>().active_label() == MAIN_WINDOW_LABEL,
                     ) {
                         TrayClickAction::HideActiveWindow => hide_active_window(app),

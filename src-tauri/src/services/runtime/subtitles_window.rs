@@ -128,12 +128,21 @@ pub trait SubtitlesHost {
 
 #[derive(Default)]
 pub struct SubtitlesState {
+    transition: Mutex<()>,
     is_shown: Mutex<bool>,
     is_anchored: Mutex<bool>,
     view: Mutex<Option<SubtitlesView>>,
 }
 
 impl SubtitlesState {
+    pub fn is_shown(&self) -> bool {
+        *self.is_shown.locked()
+    }
+
+    pub fn mark_hidden(&self) {
+        *self.is_shown.locked() = false;
+    }
+
     pub fn snapshot(&self) -> SubtitlesSnapshot {
         SubtitlesSnapshot {
             view: self.view.locked().clone(),
@@ -159,11 +168,26 @@ fn strip_geometry(remembered: Option<WindowGeometry>, monitors: &[MonitorArea]) 
         let matched = monitors
             .iter()
             .find(|monitor| monitor.work_area.intersects(&geometry));
-        if monitors.is_empty() || matched.is_some() {
-            let scale = matched.map_or(1.0, |monitor| monitor.scale_factor);
+        if let Some(monitor) = matched {
+            let work = monitor.work_area;
+            let scale = monitor.scale_factor;
+            let min_width = scaled(MIN_WIDTH, scale).min(work.width);
+            let min_height = scaled(MIN_HEIGHT, scale).min(work.height);
+            let width = geometry.width.clamp(min_width, work.width);
+            let height = geometry.height.clamp(min_height, work.height);
+            let max_x = work.x + work.width.saturating_sub(width) as i32;
+            let max_y = work.y + work.height.saturating_sub(height) as i32;
             return WindowGeometry {
-                width: geometry.width.max(scaled(MIN_WIDTH, scale)),
-                height: geometry.height.max(scaled(MIN_HEIGHT, scale)),
+                x: geometry.x.clamp(work.x, max_x),
+                y: geometry.y.clamp(work.y, max_y),
+                width,
+                height,
+            };
+        }
+        if monitors.is_empty() {
+            return WindowGeometry {
+                width: geometry.width.max(scaled(MIN_WIDTH, 1.0)),
+                height: geometry.height.max(scaled(MIN_HEIGHT, 1.0)),
                 ..geometry
             };
         }
@@ -201,6 +225,7 @@ pub fn show(
     state: &SubtitlesState,
     remembered: Option<WindowGeometry>,
 ) -> Result<(), AppError> {
+    let _guard = state.transition.locked();
     let is_anchored = host.prepare_strip()?;
     *state.is_anchored.locked() = is_anchored;
     let geometry = (!is_anchored).then(|| strip_geometry(remembered, &host.monitors()));
@@ -215,14 +240,32 @@ pub fn hide(
     host: &impl SubtitlesHost,
     state: &SubtitlesState,
 ) -> Result<Option<WindowGeometry>, AppError> {
-    let was_shown = std::mem::replace(&mut *state.is_shown.locked(), false);
-    if !was_shown {
+    let _guard = state.transition.locked();
+    if !*state.is_shown.locked() {
         return Ok(None);
     }
     let geometry = host.strip_geometry();
     host.hide_strip()?;
+    *state.is_shown.locked() = false;
     host.restore_main()?;
     Ok(geometry)
+}
+
+/// Hides the strip on the main thread without touching the main window.
+/// Used when the main window is explicitly shown via tray, CLI, or D-Bus.
+pub(crate) fn hide_strip_on_main_thread(app: &AppHandle) {
+    let Some(state) = app.try_state::<SubtitlesState>() else {
+        return;
+    };
+    if !state.is_shown() {
+        return;
+    }
+    if let Some(window) = app.get_webview_window(SUBTITLES_WINDOW_LABEL) {
+        if let Err(error) = window.hide() {
+            log::warn!("Could not hide the subtitles strip: {error}");
+        }
+    }
+    state.mark_hidden();
 }
 
 /// Keeps what the strip shows and sends it there when it changed.

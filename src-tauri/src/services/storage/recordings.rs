@@ -46,7 +46,9 @@ pub fn begin_writing(dialog_id: &str, name: &str) {
         .insert((dialog_id.to_owned(), name.to_owned()), false);
 }
 
-/// Publishes or removes the closed file under the same lock as history deletion.
+/// Publishes or removes the closed file without holding the `WRITING` mutex
+/// across blocking disk I/O, while keeping the entry registered in `WRITING`
+/// until the publish/remove completes so concurrent deletions see it.
 pub fn finish_writing(
     dialog_id: &str,
     name: &str,
@@ -55,13 +57,22 @@ pub fn finish_writing(
     has_audio: bool,
 ) -> Result<(), AppError> {
     let key = (dialog_id.to_owned(), name.to_owned());
-    let mut writing = WRITING.locked();
-    let result = if writing.get(&key).copied().unwrap_or(false) || !has_audio {
+    let should_discard = {
+        let writing = WRITING.locked();
+        writing.get(&key).copied().unwrap_or(false) || !has_audio
+    };
+    let result = if should_discard {
         remove_file_if_present(active_path)
     } else {
         publish(active_path, shared_path)
     };
-    writing.remove(&key);
+    let discarded_during_publish = WRITING.locked().remove(&key).unwrap_or(false);
+    if !should_discard && discarded_during_publish {
+        let _ = remove_file_if_present(shared_path);
+        if let Some(parent) = shared_path.parent() {
+            let _ = fs::remove_dir(parent);
+        }
+    }
     if let Some(parent) = active_path.parent() {
         let _ = fs::remove_dir(parent);
     }
@@ -81,6 +92,11 @@ pub(super) fn is_dialog_writing(dialog_id: &str) -> bool {
         .locked()
         .keys()
         .any(|(active_dialog_id, _)| active_dialog_id == dialog_id)
+}
+
+/// Whether any recording is currently being written or published.
+pub fn has_any_writing() -> bool {
+    !WRITING.locked().is_empty()
 }
 
 fn remove_file_if_present(path: &Path) -> Result<(), AppError> {
@@ -126,10 +142,21 @@ impl RecordingDirs {
     pub fn of_dialog(app: &AppHandle, dialog_id: &str) -> Result<Self, AppError> {
         let session = super::session_files::SessionFiles::of_app(app).recordings();
         let id = validate_dialog_id(dialog_id)?;
-        if session.shared.join(id).is_dir() || session.active.join(id).is_dir() {
+        if is_regular_dir(&session.shared.join(id)) || is_regular_dir(&session.active.join(id)) {
             return Ok(session);
         }
         Self::of_app(app)
+    }
+
+    /// All recording stores to search for a dialog's files: session files
+    /// first, then the user data folder (when available). A dialog resumed
+    /// after switching storage mode may have recordings split across both.
+    pub fn search_dirs(app: &AppHandle) -> Vec<Self> {
+        let mut dirs = vec![super::session_files::SessionFiles::of_app(app).recordings()];
+        if let Ok(app_dirs) = Self::of_app(app) {
+            dirs.push(app_dirs);
+        }
+        dirs
     }
 
     pub fn in_folders(shared: PathBuf, state: &Path) -> Self {
@@ -278,11 +305,27 @@ pub fn settle_leftovers(dirs: &RecordingDirs) -> Result<(), AppError> {
             super::user_files::list_own_files(&active_dialog_dir, is_recording_name)?
         {
             let target = dirs.shared.join(&dialog_id).join(&name);
-            if let Err(error) = publish(&path, &target) {
-                log::warn!(
-                    "Could not move the recording {dialog_id}/{name} to the data folder: {error}"
-                );
-                result = result.and(Err(error));
+            match publish(&path, &target) {
+                Ok(()) => {}
+                Err(AppError::Io(ref error))
+                    if error.kind() == std::io::ErrorKind::AlreadyExists
+                        && regular_recording_file(&dirs.shared, &dialog_id, &name).is_some() =>
+                {
+                    // A previous crash happened after staging the target copy
+                    // and before removing the source; clean up the leftover.
+                    if let Err(remove_error) = remove_file_if_present(&path) {
+                        log::warn!(
+                            "Could not remove already-published recording {dialog_id}/{name}: {remove_error}"
+                        );
+                        result = result.and(Err(remove_error));
+                    }
+                }
+                Err(error) => {
+                    log::warn!(
+                        "Could not move the recording {dialog_id}/{name} to the data folder: {error}"
+                    );
+                    result = result.and(Err(error));
+                }
             }
         }
         let _ = fs::remove_dir(&active_dialog_dir);
@@ -290,32 +333,53 @@ pub fn settle_leftovers(dirs: &RecordingDirs) -> Result<(), AppError> {
     result
 }
 
+/// Whether `path` is a real directory (never following a symlink on `path`).
+fn is_regular_dir(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_ok_and(|meta| meta.file_type().is_dir())
+}
+
+/// Returns `root/<dialog_id>/<name>` when neither `<dialog_id>` nor `<name>`
+/// is a symbolic link and `<name>` is a regular file. `root` itself may be a
+/// link (see `user_files::LINKABLE_DIRS`).
+pub(super) fn regular_recording_file(root: &Path, dialog_id: &str, name: &str) -> Option<PathBuf> {
+    let dialog_dir = root.join(dialog_id);
+    if !is_regular_dir(&dialog_dir) {
+        return None;
+    }
+    let path = dialog_dir.join(name);
+    let meta = fs::symlink_metadata(&path).ok()?;
+    meta.file_type().is_file().then_some(path)
+}
+
 /// The file of the recording `(dialog_id, name)`: in the data folder, or still
-/// in the state folder while it runs.
+/// in the state folder while it runs. Never follows symlinks inside the
+/// recordings root.
 fn find(dirs: &RecordingDirs, dialog_id: &str, name: &str) -> Option<PathBuf> {
-    [
-        dirs.shared.join(dialog_id).join(name),
-        dirs.active.join(dialog_id).join(name),
-    ]
-    .into_iter()
-    .find(|path| path.is_file())
+    regular_recording_file(&dirs.shared, dialog_id, name)
+        .or_else(|| regular_recording_file(&dirs.active, dialog_id, name))
 }
 
 /// Which of the recordings `names` of `dialog_id` are there.
 pub fn exist(dirs: &RecordingDirs, dialog_id: &str, names: &[String]) -> Vec<bool> {
+    exist_in_any(std::slice::from_ref(dirs), dialog_id, names)
+}
+
+/// Which of the recordings `names` of `dialog_id` exist in any of `dirs`.
+pub fn exist_in_any(dirs: &[RecordingDirs], dialog_id: &str, names: &[String]) -> Vec<bool> {
     if validate_dialog_id(dialog_id).is_err() {
         return vec![false; names.len()];
     }
     names
         .iter()
-        .map(|name| is_recording_name(name) && find(dirs, dialog_id, name).is_some())
+        .map(|name| {
+            is_recording_name(name) && dirs.iter().any(|d| find(d, dialog_id, name).is_some())
+        })
         .collect()
 }
 
-/// The file of the recording `(dialog_id, name)` to play: a finished one only,
-/// as one being written still grows and has no final headers.
-pub fn playable_file(
-    dirs: &RecordingDirs,
+/// Finds a finished playable recording across multiple recording stores.
+pub fn playable_file_in_any(
+    dirs: &[RecordingDirs],
     dialog_id: &str,
     name: &str,
 ) -> Result<PathBuf, AppError> {
@@ -327,20 +391,33 @@ pub fn playable_file(
     {
         return Err(AppError::NotFound("The recording is being written".into()));
     }
-    find(dirs, dialog_id, name)
+    dirs.iter()
+        .find_map(|d| find(d, dialog_id, name))
         .ok_or_else(|| AppError::NotFound("The recording file is not found".into()))
 }
 
 /// The folder that holds the recording `(dialog_id, name)`.
+#[cfg(test)]
 pub fn folder_of(dirs: &RecordingDirs, dialog_id: &str, name: &str) -> Result<PathBuf, AppError> {
+    folder_of_in_any(std::slice::from_ref(dirs), dialog_id, name)
+}
+
+/// The folder that holds `(dialog_id, name)` across multiple recording stores.
+pub fn folder_of_in_any(
+    dirs: &[RecordingDirs],
+    dialog_id: &str,
+    name: &str,
+) -> Result<PathBuf, AppError> {
     let dialog_id = validate_dialog_id(dialog_id)?;
     let name = checked_name(name)?;
-    let file = find(dirs, dialog_id, name)
+    let (file, fallback) = dirs
+        .iter()
+        .find_map(|d| find(d, dialog_id, name).map(|path| (path, &d.shared)))
         .ok_or_else(|| AppError::NotFound("The recording file is not found".into()))?;
     Ok(file
         .parent()
         .map(Path::to_path_buf)
-        .unwrap_or_else(|| dirs.shared.join(dialog_id)))
+        .unwrap_or_else(|| fallback.join(dialog_id)))
 }
 
 /// The recordings folder of the data folder (or of one dialog), created when
@@ -351,10 +428,10 @@ pub fn shared_folder(dirs: &RecordingDirs, dialog_id: Option<&str>) -> Result<Pa
             let id = validate_dialog_id(id)?;
             let shared = dirs.shared.join(id);
             let active = dirs.active.join(id);
-            if shared.is_dir() {
+            if is_regular_dir(&shared) {
                 return Ok(shared);
             }
-            if active.is_dir() {
+            if is_regular_dir(&active) {
                 return Ok(active);
             }
             shared
@@ -377,8 +454,8 @@ pub fn open_folder(app: &AppHandle, dialog_id: Option<&str>) -> Result<(), AppEr
 
 /// Which of the recordings `names` of `dialog_id` are there, see `exist`.
 pub fn check(app: &AppHandle, dialog_id: &str, names: &[String]) -> Result<Vec<bool>, AppError> {
-    Ok(exist(
-        &RecordingDirs::of_dialog(app, dialog_id)?,
+    Ok(exist_in_any(
+        &RecordingDirs::search_dirs(app),
         dialog_id,
         names,
     ))
@@ -387,8 +464,8 @@ pub fn check(app: &AppHandle, dialog_id: &str, names: &[String]) -> Result<Vec<b
 /// Opens the folder that holds the recording `(dialog_id, name)` in the file
 /// manager.
 pub fn show(app: &AppHandle, dialog_id: &str, name: &str) -> Result<(), AppError> {
-    crate::services::platform::open_dir(&folder_of(
-        &RecordingDirs::of_dialog(app, dialog_id)?,
+    crate::services::platform::open_dir(&folder_of_in_any(
+        &RecordingDirs::search_dirs(app),
         dialog_id,
         name,
     )?)
@@ -396,8 +473,8 @@ pub fn show(app: &AppHandle, dialog_id: &str, name: &str) -> Result<(), AppError
 
 /// The bytes of a finished recording `(dialog_id, name)`.
 pub fn read_file(app: &AppHandle, dialog_id: &str, name: &str) -> Result<Vec<u8>, AppError> {
-    Ok(fs::read(playable_file(
-        &RecordingDirs::of_dialog(app, dialog_id)?,
+    Ok(fs::read(playable_file_in_any(
+        &RecordingDirs::search_dirs(app),
         dialog_id,
         name,
     )?)?)
@@ -406,17 +483,25 @@ pub fn read_file(app: &AppHandle, dialog_id: &str, name: &str) -> Result<Vec<u8>
 /// Removes a single recording `(dialog_id, name)` wherever it is, and cleans up
 /// its empty dialog folder.
 fn remove_file(dirs: &RecordingDirs, dialog_id: &str, name: &str) -> Result<(), AppError> {
-    let mut writing = WRITING.locked();
     let shared_dir = dirs.shared.join(dialog_id);
     let shared_path = shared_dir.join(name);
     ensure_write_allowed(&shared_path)?;
+
+    let key = (dialog_id.to_owned(), name.to_owned());
+    let is_writing = {
+        let mut writing = WRITING.locked();
+        if let Some(discard) = writing.get_mut(&key) {
+            *discard = true;
+            true
+        } else {
+            false
+        }
+    };
+
     remove_file_if_present(&shared_path)?;
     let _ = fs::remove_dir(&shared_dir);
 
-    let key = (dialog_id.to_owned(), name.to_owned());
-    if let Some(discard) = writing.get_mut(&key) {
-        *discard = true;
-    } else {
+    if !is_writing {
         let active_dir = dirs.active.join(dialog_id);
         remove_file_if_present(&active_dir.join(name))?;
         let _ = fs::remove_dir(&active_dir);
@@ -433,9 +518,21 @@ pub fn discard(dirs: &RecordingDirs, dialog_id: &str, name: &str) -> Result<(), 
 /// written once they close, and removes `<dialog_id>/` if now empty.
 pub fn remove_dialog(dirs: &RecordingDirs, dialog_id: &str) -> Result<(), AppError> {
     let dialog_id = validate_dialog_id(dialog_id)?;
-    let mut writing = WRITING.locked();
     let shared_dir = dirs.shared.join(dialog_id);
     ensure_write_allowed(&shared_dir)?;
+
+    let writing_names: HashSet<String> = {
+        let mut writing = WRITING.locked();
+        let mut names = HashSet::new();
+        for ((active_dialog_id, name), discard) in writing.iter_mut() {
+            if active_dialog_id == dialog_id {
+                *discard = true;
+                names.insert(name.clone());
+            }
+        }
+        names
+    };
+
     for (_, path) in super::user_files::list_own_files(&shared_dir, is_recording_name)? {
         remove_file_if_present(&path)?;
     }
@@ -443,16 +540,8 @@ pub fn remove_dialog(dirs: &RecordingDirs, dialog_id: &str) -> Result<(), AppErr
 
     let active_dir = dirs.active.join(dialog_id);
     for (name, path) in super::user_files::list_own_files(&active_dir, is_recording_name)? {
-        let key = (dialog_id.to_owned(), name);
-        if let Some(discard) = writing.get_mut(&key) {
-            *discard = true;
-        } else {
+        if !writing_names.contains(&name) {
             remove_file_if_present(&path)?;
-        }
-    }
-    for ((active_dialog_id, _), discard) in writing.iter_mut() {
-        if active_dialog_id == dialog_id {
-            *discard = true;
         }
     }
     let _ = fs::remove_dir(&active_dir);
@@ -462,8 +551,18 @@ pub fn remove_dialog(dirs: &RecordingDirs, dialog_id: &str) -> Result<(), AppErr
 /// Removes every recording across all dialogs, also those being written once
 /// they are closed; preserves `dirs.shared` itself (including when linked).
 pub fn clear(dirs: &RecordingDirs) -> Result<(), AppError> {
-    let mut writing = WRITING.locked();
     ensure_write_allowed(&dirs.shared)?;
+
+    let writing_keys: HashSet<(String, String)> = {
+        let mut writing = WRITING.locked();
+        let mut keys = HashSet::new();
+        for (key, discard) in writing.iter_mut() {
+            *discard = true;
+            keys.insert(key.clone());
+        }
+        keys
+    };
+
     for (_, dialog_dir) in list_dialog_dirs(&dirs.shared)? {
         for (_, path) in super::user_files::list_own_files(&dialog_dir, is_recording_name)? {
             remove_file_if_present(&path)?;
@@ -472,17 +571,11 @@ pub fn clear(dirs: &RecordingDirs) -> Result<(), AppError> {
     }
     for (dialog_id, active_dir) in list_dialog_dirs(&dirs.active)? {
         for (name, path) in super::user_files::list_own_files(&active_dir, is_recording_name)? {
-            let key = (dialog_id.clone(), name);
-            if let Some(discard) = writing.get_mut(&key) {
-                *discard = true;
-            } else {
+            if !writing_keys.contains(&(dialog_id.clone(), name)) {
                 remove_file_if_present(&path)?;
             }
         }
         let _ = fs::remove_dir(&active_dir);
-    }
-    for discard in writing.values_mut() {
-        *discard = true;
     }
     Ok(())
 }
@@ -512,16 +605,21 @@ pub fn collect_orphans(
             let first_seen = *seen.entry(dialog_id.clone()).or_insert(now_ms);
             if now_ms.saturating_sub(first_seen) >= ORPHAN_GRACE_MS {
                 to_remove.push(dialog_id.clone());
-                seen.remove(dialog_id);
-                present.remove(dialog_id);
             }
         }
         seen.retain(|id, _| present.contains(id));
     }
-    record.prune_empty(&key);
     for dialog_id in to_remove {
-        remove_dialog(dirs, &dialog_id)?;
+        match remove_dialog(dirs, &dialog_id) {
+            Ok(()) => {
+                record.entries_mut(&key).remove(&dialog_id);
+            }
+            Err(error) => {
+                log::warn!("Could not remove orphaned recordings of dialog {dialog_id}: {error}");
+            }
+        }
     }
+    record.prune_empty(&key);
     record.write_if_changed(&dirs.orphans, &before)
 }
 

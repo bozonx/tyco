@@ -15,7 +15,7 @@ export interface RemovalUndoDependencies<T> {
 /** Serializes mutations and retains the removed item until restoration succeeds. */
 export function createRemovalUndo<T>(deps: RemovalUndoDependencies<T>) {
   const removed = shallowRef<T | null>(null)
-  let queue = Promise.resolve()
+  let queue: Promise<boolean> = Promise.resolve(true)
   let timer: ReturnType<typeof setTimeout> | undefined
   let disposed = false
 
@@ -37,8 +37,16 @@ export function createRemovalUndo<T>(deps: RemovalUndoDependencies<T>) {
     removed.value = null
     await release(item)
   }
-  const enqueue = (operation: () => Promise<void>) => {
-    queue = queue.then(operation).catch(deps.reportError)
+  const enqueue = (operation: () => Promise<void>): Promise<boolean> => {
+    queue = queue
+      .then(async () => {
+        await operation()
+        return true
+      })
+      .catch((error) => {
+        deps.reportError(error)
+        return false
+      })
     return queue
   }
   const expire = () => {

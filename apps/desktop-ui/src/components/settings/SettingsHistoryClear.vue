@@ -61,8 +61,8 @@ async function clearHistory() {
   if (isClearing.value) return
   isConfirmOpen.value = false
   await run(async () => {
-    await props.clear()
-    toastKey('history.cleared', 'info')
+    const result = await props.clear()
+    if (result !== false) toastKey('history.cleared', 'info')
   })
 }
 </script>

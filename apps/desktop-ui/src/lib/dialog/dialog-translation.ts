@@ -45,6 +45,8 @@ export interface DialogTranslationQueue {
   enqueue: (segment: DialogSegment) => void
   /** Translates a segment whose translation failed once more */
   retry: (segment: DialogSegment) => void
+  /** Seeds earlier dialog lines as context (e.g. after loading a saved dialog) */
+  seedContext: (lines: readonly DialogContextLine[]) => void
   /** Forgets what waits and what was said: a new dialog begins */
   clear: () => void
   /** Resolves once nothing waits */
@@ -165,6 +167,9 @@ export function createDialogTranslationQueue(
       ownLines += 1
       queue(segment)
       ownLines += 1
+    },
+    seedContext(lines) {
+      history = lines.slice(-contextSize).map((line) => ({ ...line }))
     },
     clear() {
       controller.abort()

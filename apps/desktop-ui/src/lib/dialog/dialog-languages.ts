@@ -60,7 +60,7 @@ export function dialogRouteLabel(options: {
   ownLanguage?: string | undefined
   isGemini?: boolean
 }): string {
-  const remote = dialogLanguageCode(options.remoteLanguage ?? 'auto')
+  const remote = dialogLanguageCode(options.remoteLanguage || 'auto')
   const to = dialogLanguageCode(options.translationTargetLanguage)
   const route = `${remote} → ${to}`
   if (options.isGemini) {

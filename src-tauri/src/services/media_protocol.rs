@@ -4,11 +4,11 @@
 //!
 //! Requests reach it as `tyco-media://localhost/recording/<dialog id>/<file name>`, or
 //! `http://tyco-media.localhost/...` on Windows. See `dev_docs/architecture.md`.
-use std::fs::File;
+use std::fs::{self, File};
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
-use tauri::http::{header, Request, Response, StatusCode};
+use tauri::http::{header, Method, Request, Response, StatusCode};
 
 use crate::errors::AppError;
 use crate::services::storage::recordings::{self, RecordingDirs};
@@ -17,6 +17,9 @@ pub const SCHEME: &str = "tyco-media";
 
 /// The most one response carries: the element asks for the rest itself.
 const MAX_CHUNK_BYTES: u64 = 2 * 1024 * 1024;
+/// Upper bound on an unbounded (no-Range) GET response so a huge recording
+/// cannot exhaust RAM; larger files are answered with the first chunk as 206.
+const MAX_WHOLE_BYTES: u64 = 64 * 1024 * 1024;
 const RECORDING_TYPE: &str = "audio/ogg; codecs=opus";
 
 /// A byte range of a file of `size` bytes, both ends included.
@@ -30,9 +33,16 @@ struct ByteRange {
 /// `MAX_CHUNK_BYTES`: `Ok(None)` without one the scheme understands (several
 /// ranges, another unit), `Err(())` for a range past the end.
 fn requested_range(value: Option<&str>, size: u64) -> Result<Option<ByteRange>, ()> {
-    let Some(spec) = value.and_then(|value| value.trim().strip_prefix("bytes=")) else {
+    let Some(trimmed) = value.map(str::trim) else {
         return Ok(None);
     };
+    let Some((unit, spec)) = trimmed.split_once('=') else {
+        return Ok(None);
+    };
+    if !unit.eq_ignore_ascii_case("bytes") {
+        return Ok(None);
+    }
+    let spec = spec.trim();
     if spec.contains(',') {
         return Ok(None);
     }
@@ -48,7 +58,7 @@ fn requested_range(value: Option<&str>, size: u64) -> Result<Option<ByteRange>, 
         if suffix == 0 || size == 0 {
             return Err(());
         }
-        (size.saturating_sub(suffix.min(MAX_CHUNK_BYTES)), size - 1)
+        (size.saturating_sub(suffix), size - 1)
     } else {
         let Ok(start) = start.parse::<u64>() else {
             return Ok(None);
@@ -67,7 +77,7 @@ fn requested_range(value: Option<&str>, size: u64) -> Result<Option<ByteRange>, 
     }
     Ok(Some(ByteRange {
         start,
-        end: end.min(start + MAX_CHUNK_BYTES - 1),
+        end: end.min(start.saturating_add(MAX_CHUNK_BYTES - 1)),
     }))
 }
 
@@ -95,12 +105,19 @@ fn text_response(status: StatusCode, text: &str) -> Response<Vec<u8>> {
 }
 
 /// Serves the file at `path` of `content_type`, the range the request asks
-/// for or, without one, the complete representation.
+/// for or, without one, the complete representation (capped for huge files).
 fn file_response(
     path: &Path,
     content_type: &str,
     range_header: Option<&str>,
+    is_head: bool,
 ) -> std::io::Result<Response<Vec<u8>>> {
+    if !fs::symlink_metadata(path)?.file_type().is_file() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::NotFound,
+            "Not a regular file",
+        ));
+    }
     let mut file = File::open(path)?;
     let size = file.metadata()?.len();
     let range = match requested_range(range_header, size) {
@@ -114,6 +131,13 @@ fn file_response(
     };
     let (status, range) = match range {
         Some(range) => (StatusCode::PARTIAL_CONTENT, range),
+        None if !is_head && size > MAX_WHOLE_BYTES => (
+            StatusCode::PARTIAL_CONTENT,
+            ByteRange {
+                start: 0,
+                end: MAX_CHUNK_BYTES - 1,
+            },
+        ),
         None => (
             StatusCode::OK,
             ByteRange {
@@ -122,19 +146,52 @@ fn file_response(
             },
         ),
     };
+    if is_head {
+        let content_length = if size == 0 {
+            0
+        } else {
+            range.end - range.start + 1
+        };
+        let mut builder = base_response(status)
+            .header(header::CONTENT_TYPE, content_type)
+            .header(header::ACCEPT_RANGES, "bytes")
+            .header(header::CONTENT_LENGTH, content_length);
+        if status == StatusCode::PARTIAL_CONTENT {
+            builder = builder.header(
+                header::CONTENT_RANGE,
+                format!("bytes {}-{}/{size}", range.start, range.end),
+            );
+        }
+        return Ok(builder
+            .body(Vec::new())
+            .unwrap_or_else(|_| Response::new(Vec::new())));
+    }
     let body = if size == 0 {
         Vec::new()
     } else {
         read_range(&mut file, range)?
     };
+    if size > 0 && body.is_empty() {
+        return Ok(base_response(StatusCode::RANGE_NOT_SATISFIABLE)
+            .header(header::CONTENT_RANGE, format!("bytes */{size}"))
+            .body(Vec::new())
+            .unwrap_or_else(|_| Response::new(Vec::new())));
+    }
     let mut builder = base_response(status)
         .header(header::CONTENT_TYPE, content_type)
         .header(header::ACCEPT_RANGES, "bytes")
         .header(header::CONTENT_LENGTH, body.len());
     if status == StatusCode::PARTIAL_CONTENT {
+        let actual_end = range.start + (body.len() as u64) - 1;
+        let expected_len = (range.end - range.start + 1) as usize;
+        let reported_size = if body.len() < expected_len {
+            actual_end + 1
+        } else {
+            size
+        };
         builder = builder.header(
             header::CONTENT_RANGE,
-            format!("bytes {}-{}/{size}", range.start, range.end),
+            format!("bytes {}-{actual_end}/{reported_size}", range.start),
         );
     }
     Ok(builder
@@ -161,11 +218,27 @@ fn recording_target(path: &str) -> Option<(String, String)> {
 }
 
 /// Answers a request of the scheme with the recordings in `dirs`.
-pub fn respond_with(dirs: &RecordingDirs, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
+#[cfg(test)]
+fn respond_with(dirs: &RecordingDirs, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
+    respond_with_any(std::slice::from_ref(dirs), request)
+}
+
+/// Answers a request of the scheme searching across `dirs` in order.
+pub fn respond_with_any(dirs: &[RecordingDirs], request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
+    let is_head = match *request.method() {
+        Method::GET => false,
+        Method::HEAD => true,
+        _ => {
+            return base_response(StatusCode::METHOD_NOT_ALLOWED)
+                .header(header::ALLOW, "GET, HEAD")
+                .body(Vec::new())
+                .unwrap_or_else(|_| Response::new(Vec::new()));
+        }
+    };
     let Some((dialog_id, name)) = recording_target(request.uri().path()) else {
         return text_response(StatusCode::NOT_FOUND, "Unknown media");
     };
-    let path = match recordings::playable_file(dirs, &dialog_id, &name) {
+    let path = match recordings::playable_file_in_any(dirs, &dialog_id, &name) {
         Ok(path) => path,
         Err(AppError::InvalidInput(_)) => {
             return text_response(StatusCode::BAD_REQUEST, "Not a call recording")
@@ -176,7 +249,7 @@ pub fn respond_with(dirs: &RecordingDirs, request: &Request<Vec<u8>>) -> Respons
         .headers()
         .get(header::RANGE)
         .and_then(|value| value.to_str().ok());
-    file_response(&path, RECORDING_TYPE, range).unwrap_or_else(|error| {
+    file_response(&path, RECORDING_TYPE, range, is_head).unwrap_or_else(|error| {
         log::warn!("Could not read a call recording: {error}");
         text_response(StatusCode::NOT_FOUND, "The recording is unavailable")
     })
@@ -184,14 +257,7 @@ pub fn respond_with(dirs: &RecordingDirs, request: &Request<Vec<u8>>) -> Respons
 
 /// Answers a request of the scheme with the recordings of the app.
 pub fn respond(app: &tauri::AppHandle, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
-    let dirs = match recording_target(request.uri().path()) {
-        Some((dialog_id, _)) => RecordingDirs::of_dialog(app, &dialog_id),
-        None => RecordingDirs::of_app(app),
-    };
-    match dirs {
-        Ok(dirs) => respond_with(&dirs, request),
-        Err(_) => text_response(StatusCode::NOT_FOUND, "The recordings are unavailable"),
-    }
+    respond_with_any(&RecordingDirs::search_dirs(app), request)
 }
 
 #[cfg(test)]
