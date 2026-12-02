@@ -50,6 +50,33 @@
         </template>
       </SettingsToolSource>
       <slot />
+      <div
+        v-if="leakTargets?.length"
+        class="tool-chat-approvals"
+        data-testid="tool-leak-approvals"
+      >
+        <span class="tool-chat-approvals-title">
+          {{ t('toolPermissions.chatApprovalsTitle') }}
+        </span>
+        <div class="tool-chat-approvals-list">
+          <div
+            v-for="target in leakTargets"
+            :key="target"
+            class="tool-chat-approval-row"
+          >
+            <span class="tool-chat-approval-target">
+              {{ formatLeakTarget(target) }}
+            </span>
+            <Button
+              size="xs"
+              variant="ghost"
+              icon="mdi:close"
+              :aria-label="t('common.remove')"
+              @click="emit('removeLeakTarget', target)"
+            />
+          </div>
+        </div>
+      </div>
     </div>
   </SettingsSection>
 </template>
@@ -73,6 +100,7 @@ import {
   toolSourceInfo,
 } from '../../lib/chat-tools/tool-catalog-entries'
 import Badge from '../common/Badge.vue'
+import Button from '../common/Button.vue'
 import SegmentedControl from '../common/SegmentedControl.vue'
 import SettingsSection from './SettingsSection.vue'
 import SettingsToolRow from './SettingsToolRow.vue'
@@ -87,8 +115,12 @@ const props = defineProps<{
   sources: readonly CatalogSourceEntry[]
   tools: ProfileToolSettings | undefined
   catalog: ToolCatalogSettings | undefined
+  leakTargets?: readonly string[]
 }>()
-const emit = defineEmits<{ update: [tools: ProfileToolSettings] }>()
+const emit = defineEmits<{
+  update: [tools: ProfileToolSettings]
+  removeLeakTarget: [target: string]
+}>()
 defineSlots<{
   /** The sources picked one by one: MCP servers */
   default?: () => unknown
@@ -132,4 +164,41 @@ const toolLabel = (tool: CatalogToolEntry) =>
   tool.label ?? t(tool.labelKey ?? tool.name)
 
 const sourceInfo = (entry: CatalogSourceEntry) => toolSourceInfo(entry, t)
+
+const formatLeakTarget = (target: string) =>
+  target.startsWith('host:') ? target.slice(5) : target
 </script>
+
+<style scoped>
+.tool-chat-approvals {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding-top: var(--space-sm);
+  border-top: 1px solid var(--app-border-subtle);
+}
+.tool-chat-approvals-title {
+  font-size: var(--text-caption);
+  font-weight: 500;
+  color: var(--app-text-muted);
+}
+.tool-chat-approvals-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+.tool-chat-approval-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-sm);
+  background: var(--app-surface-raised);
+}
+.tool-chat-approval-target {
+  font-size: var(--text-caption);
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+</style>

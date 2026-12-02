@@ -880,6 +880,8 @@ fn profile(tools: Option<ProfileToolSettings>) -> AiProfile {
         tools,
         memory_mode: ai_workspace::ProfileMemoryMode::Auto,
         http: None,
+        profile_files_access: None,
+        chat_approvals: None,
         created_at: 1,
         updated_at: 1,
         revision: None,

@@ -93,6 +93,11 @@ function createChatStoreSetup(profileId: string | null) {
       updateProfilePermissions: async (id, patch) => {
         await aiProfilesStore.updateProfile(id, patch)
       },
+      updateToolCatalog: async (tools) => {
+        const response = await desktopStore.updateUserConfig({ tools })
+        if (!response.success)
+          throw new Error(describeError(response.error, translate))
+      },
       getUserConfig: () => desktopStore.userConfig,
       getWorkspaceChatHistory: aiProfilesStore.workspaceChatHistoryOf,
       operations: operationsStore,

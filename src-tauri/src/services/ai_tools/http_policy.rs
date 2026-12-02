@@ -13,7 +13,8 @@ use super::permissions::{
 use crate::errors::AppError;
 use crate::models::user_config;
 use crate::services::ai_workspace::{
-    AiProfile, HttpAccess, HttpAccessSettings, HttpCommandSettings, HttpSecretGrant, HttpSettings,
+    AiProfile, HttpAccess, HttpAccessSettings, HttpCommandSettings, HttpOriginApproval,
+    HttpSecretGrant, HttpSettings, ProfileChatApprovals,
 };
 use crate::services::net::address::AddressClass;
 use crate::services::secrets::origin_of;
@@ -42,6 +43,7 @@ pub const FORBIDDEN_HEADERS: &[&str] = &[
     "proxy-authorization",
 ];
 const MAX_VARIABLES: usize = 200;
+const MAX_CHAT_APPROVALS: usize = 500;
 const MAX_HEADER_NAME_LEN: usize = 128;
 
 /// Whether a method only reads.
@@ -354,6 +356,97 @@ fn validate_access(access: &HttpAccessSettings, is_device: bool) -> Result<(), A
     Ok(())
 }
 
+/// Checks remembered HTTP origin approvals: shared holds `public` only,
+/// device-local (`tools.httpLocal`) holds `private` and `loopback` only.
+pub fn validate_http_origin_approvals(
+    approvals: &[HttpOriginApproval],
+    is_device: bool,
+) -> Result<(), AppError> {
+    if approvals.len() > MAX_CHAT_APPROVALS {
+        return Err(AppError::InvalidInput(
+            "Too many remembered HTTP approvals".into(),
+        ));
+    }
+    for (index, item) in approvals.iter().enumerate() {
+        if checked_origin(&item.origin)? != item.origin {
+            return Err(AppError::InvalidInput(format!(
+                "The origin \"{}\" is not normalized",
+                item.origin
+            )));
+        }
+        match (is_device, item.address_class) {
+            (false, AddressClass::Public) => {}
+            (false, _) => {
+                return Err(AppError::InvalidInput(
+                    "Local HTTP approvals belong in tools.httpLocal".into(),
+                ));
+            }
+            (true, AddressClass::Private | AddressClass::Loopback) => {}
+            (true, _) => {
+                return Err(AppError::InvalidInput(
+                    "Public HTTP approvals belong in the profile".into(),
+                ));
+            }
+        }
+        let has_secrets = item
+            .secret_variable_ids
+            .as_ref()
+            .is_some_and(|ids| !ids.is_empty());
+        if item.access.is_none() && !has_secrets {
+            return Err(AppError::InvalidInput(
+                "An HTTP approval must grant access or a secret variable".into(),
+            ));
+        }
+        if let Some(ids) = &item.secret_variable_ids {
+            if ids.len() > MAX_VARIABLES {
+                return Err(AppError::InvalidInput("Too many HTTP variables".into()));
+            }
+            if ids.iter().any(|id| id.trim().is_empty()) {
+                return Err(AppError::InvalidInput(
+                    "An HTTP approval names no variable".into(),
+                ));
+            }
+        }
+        if approvals[..index]
+            .iter()
+            .any(|other| other.origin == item.origin && other.address_class == item.address_class)
+        {
+            return Err(AppError::InvalidInput(format!(
+                "Duplicate HTTP approval for \"{}\"",
+                item.origin
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// Checks `AiProfile.chatApprovals` before saving: public HTTP approvals and
+/// unique non-empty leak targets.
+pub fn validate_profile_chat_approvals(approvals: &ProfileChatApprovals) -> Result<(), AppError> {
+    validate_http_origin_approvals(&approvals.http, false)?;
+    if approvals.leak_targets.len() > MAX_CHAT_APPROVALS {
+        return Err(AppError::InvalidInput(
+            "Too many remembered leak targets".into(),
+        ));
+    }
+    for (index, target) in approvals.leak_targets.iter().enumerate() {
+        if target.trim().is_empty() || target.trim() != target {
+            return Err(AppError::InvalidInput(
+                "A leak target cannot be empty or have surrounding whitespace".into(),
+            ));
+        }
+        if approvals.leak_targets[..index]
+            .iter()
+            .any(|other| other == target)
+        {
+            return Err(AppError::InvalidInput(format!(
+                "Duplicate leak target \"{target}\""
+            )));
+        }
+    }
+    Ok(())
+}
+
 /// Checks the settings of a profile, or the device part of a profile or a
 /// command (`is_device`), before they are saved.
 pub fn validate_settings(settings: &HttpSettings, is_device: bool) -> Result<(), AppError> {
@@ -370,6 +463,14 @@ pub fn validate_settings(settings: &HttpSettings, is_device: bool) -> Result<(),
         if ids.iter().any(|id| id.trim().is_empty()) {
             return Err(AppError::InvalidInput("A grant names no variable".into()));
         }
+    }
+    if let Some(approvals) = &settings.chat_approvals {
+        if !is_device {
+            return Err(AppError::InvalidInput(
+                "Local HTTP approvals belong in tools.httpLocal".into(),
+            ));
+        }
+        validate_http_origin_approvals(approvals, true)?;
     }
     Ok(())
 }
@@ -420,7 +521,7 @@ pub fn validate_config(config: &Value) -> Result<(), AppError> {
     let Some(local) = config.get("tools").and_then(|tools| tools.get("httpLocal")) else {
         return Ok(());
     };
-    for group in ["profiles", "commands"] {
+    for (group, allow_chat_approvals) in [("profiles", true), ("commands", false)] {
         for value in local
             .get(group)
             .and_then(Value::as_object)
@@ -429,6 +530,11 @@ pub fn validate_config(config: &Value) -> Result<(), AppError> {
         {
             let settings: HttpSettings = serde_json::from_value(value.clone()).map_err(invalid)?;
             validate_settings(&settings, true)?;
+            if !allow_chat_approvals && settings.chat_approvals.is_some() {
+                return Err(AppError::InvalidInput(
+                    "Commands do not store chat approvals".into(),
+                ));
+            }
         }
     }
     Ok(())
@@ -477,6 +583,8 @@ mod tests {
             tools,
             memory_mode: Default::default(),
             http,
+            profile_files_access: None,
+            chat_approvals: None,
             created_at: 1,
             updated_at: 1,
             revision: None,
@@ -752,6 +860,7 @@ mod tests {
             let http = HttpSettings {
                 access: serde_json::from_value(shared).unwrap(),
                 picked_secret_variable_ids: Some(vec!["tok".into()]),
+                chat_approvals: None,
             };
             let profile = profile(Some(http), Some(tools));
             let policy = HttpContextPolicy::of(&profile_command(), &config, Some(&profile));
@@ -842,5 +951,107 @@ mod tests {
         for name in ["Cookie", "proxy-authorization", "Host", "bad header", ""] {
             assert!(check_header_name(name).is_err(), "{name}");
         }
+    }
+
+    #[test]
+    fn chat_approvals_validate_address_class_origins_and_duplicates() {
+        use crate::services::ai_workspace::HttpOriginAccess;
+
+        let public_ok = ProfileChatApprovals {
+            http: vec![HttpOriginApproval {
+                origin: "https://api.example.com".into(),
+                address_class: AddressClass::Public,
+                access: Some(HttpOriginAccess::Read),
+                secret_variable_ids: Some(vec!["tok".into()]),
+            }],
+            leak_targets: vec!["host:docs.rs".into()],
+        };
+        assert!(validate_profile_chat_approvals(&public_ok).is_ok());
+
+        // Local approval in shared profile is rejected
+        let local_in_profile = ProfileChatApprovals {
+            http: vec![HttpOriginApproval {
+                origin: "http://localhost:8080".into(),
+                address_class: AddressClass::Loopback,
+                access: Some(HttpOriginAccess::Write),
+                secret_variable_ids: None,
+            }],
+            leak_targets: vec![],
+        };
+        assert!(validate_profile_chat_approvals(&local_in_profile).is_err());
+
+        // Empty approval (no access, no secrets) is rejected
+        let empty_rule = ProfileChatApprovals {
+            http: vec![HttpOriginApproval {
+                origin: "https://api.example.com".into(),
+                address_class: AddressClass::Public,
+                access: None,
+                secret_variable_ids: None,
+            }],
+            leak_targets: vec![],
+        };
+        assert!(validate_profile_chat_approvals(&empty_rule).is_err());
+
+        // Duplicate leak target is rejected
+        let dup_leak = ProfileChatApprovals {
+            http: vec![],
+            leak_targets: vec!["host:docs.rs".into(), "host:docs.rs".into()],
+        };
+        assert!(validate_profile_chat_approvals(&dup_leak).is_err());
+
+        // Device-local HTTP approvals: loopback/private ok, public rejected, commands rejected
+        let device_ok = json!({
+            "tools": {
+                "httpLocal": {
+                    "profiles": {
+                        "p1": {
+                            "access": {},
+                            "chatApprovals": [{
+                                "origin": "http://localhost:8080",
+                                "addressClass": "loopback",
+                                "access": "write"
+                            }]
+                        }
+                    }
+                }
+            }
+        });
+        assert!(validate_config(&device_ok).is_ok());
+
+        let device_public = json!({
+            "tools": {
+                "httpLocal": {
+                    "profiles": {
+                        "p1": {
+                            "access": {},
+                            "chatApprovals": [{
+                                "origin": "https://api.example.com",
+                                "addressClass": "public",
+                                "access": "read"
+                            }]
+                        }
+                    }
+                }
+            }
+        });
+        assert!(validate_config(&device_public).is_err());
+
+        let command_with_approvals = json!({
+            "tools": {
+                "httpLocal": {
+                    "commands": {
+                        "cmd": {
+                            "access": {},
+                            "chatApprovals": [{
+                                "origin": "http://localhost:8080",
+                                "addressClass": "loopback",
+                                "access": "read"
+                            }]
+                        }
+                    }
+                }
+            }
+        });
+        assert!(validate_config(&command_with_approvals).is_err());
     }
 }

@@ -172,7 +172,12 @@
     "searchInChat": "Szukaj w czacie",
     "toolAllowSessionHttp": "Zezwól na odczyt {origin} w tym czacie",
     "toolSecretDestination": "Wartość {variables} zostanie wysłana na {origin}",
-    "toolAllowSessionHttpWrite": "Zezwól na żądania do {origin} w tym czacie"
+    "toolAllowSessionHttpWrite": "Zezwól na żądania do {origin} w tym czacie",
+    "toolAllowAlwaysOrigin": "Zawsze dla {origin}",
+    "toolAllowAlwaysHost": "Zawsze dla {host}",
+    "toolAllowAlwaysProfileFiles": "Zawsze w plikach profilu",
+    "toolAllowAlwaysProfileFilesFull": "Zawsze zezwalaj na usuwanie w plikach profilu",
+    "toolAllowAlwaysProject": "Zawsze w tym projekcie"
   },
   "chatTools": {
     "files": {
@@ -271,7 +276,11 @@
       "secretOriginInvalid": "Podaj adres w rodzaju https://api.example.com, bez ścieżki.",
       "accessAskHint": "Włączone; każde żądanie najpierw pyta",
       "accessAllowHint": "Włączone; żądania idą bez pytania",
-      "noticePlainHttpSecret": "Tajne zmienne zostaną wysłane bez szyfrowania przez HTTP."
+      "noticePlainHttpSecret": "Tajne zmienne zostaną wysłane bez szyfrowania przez HTTP.",
+      "chatApprovalsTitle": "Dozwolone z czatu",
+      "approvalRead": "Odczyt",
+      "approvalWrite": "Zapis",
+      "onThisDevice": "Na tym urządzeniu"
     }
   },
   "commandRun": {
@@ -1520,7 +1529,15 @@
     "profileMemoryUpdatedAt": "zmieniono {time}",
     "profileMemoryOverLimit": "Przekroczono limit",
     "profileMemoryNearLimit": "Blisko limitu",
-    "profileMemoryTooLong": "{file} przekracza limit {limit} znaków. Skróć lub skompaktuj plik."
+    "profileMemoryTooLong": "{file} przekracza limit {limit} znaków. Skróć lub skompaktuj plik.",
+    "profileFilesTitle": "Pliki profilu",
+    "profileFilesAccessHint": "Jak swobodnie ten profil może zmieniać pliki we własnym folderze podczas czatu. Usunięte pliki trafiają do kosza.",
+    "profileFilesReadAndCreate": "Odczyt i tworzenie",
+    "profileFilesReadAndCreateHint": "Odczytuje i tworzy nowe pliki bez pytania; pyta przed edycją, przeniesieniem lub usunięciem.",
+    "profileFilesWrite": "Edycja",
+    "profileFilesWriteHint": "Odczytuje, tworzy, nadpisuje i edytuje pliki bez pytania; pyta przed przeniesieniem lub usunięciem.",
+    "profileFilesFull": "Pełny",
+    "profileFilesFullHint": "Odczytuje, edytuje, przenosi i usuwa pliki w folderze profilu bez pytania (usunięte trafiają do kosza)."
   },
   "shortcuts": { "insertIntoEditor": "Wstaw do edytora" },
   "theme": {
@@ -2004,7 +2021,8 @@
     "sensitiveFilesAsk": "Pytaj za każdym razem",
     "sensitiveFilesAllow": "Zezwalaj jak na inne pliki",
     "sensitiveFilesDeny": "Nigdy nie otwieraj",
-    "sensitiveFilesPatterns": "Nazwy"
+    "sensitiveFilesPatterns": "Nazwy",
+    "chatApprovalsTitle": "Dozwolone z czatu"
   },
   "userDataSetup": {
     "title": "Konfiguracja folderu danych",

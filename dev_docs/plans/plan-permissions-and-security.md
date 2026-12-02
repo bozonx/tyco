@@ -147,10 +147,10 @@
    - Запрос к `origin` покрыт правилом (профильным или сессионным), если:
      - требуемый доступ (`read` или `write`) покрыт строкой сети (`allow`) или полем `rule.access` (`write` покрывает `read`);
      - каждая секретная переменная из запроса присутствует в `rule.secretVariableIds` (запрос без секретов или с подмножеством разрешённых секретов проходит без повторного вопроса).
-   - Наличие правила для `origin` автоматически покрывает `leakTarget` (`origin:<origin>`).
+   - Наличие правила для `origin` автоматически покрывает `leakTarget` (`origin:[[ORCA_RICH_MD:1cddaf52ce447c3af4196130ee5c9c57:inline-html:%3Corigin%3E]]`).
    - **Батч-подтверждение (`canAllowBatch`):** для вызовов с непривязанным секретом или plain HTTP с секретом `canAllowBatch: false`, чтобы нажатие «Разрешить все» на первой карточке не могло молча одобрить параллельный запрос со сливом секрета на чужой `origin`.
    - **Локальные домены (`*.local`, LAN) и падение `preview`:**
-     - При старте/резолве инструментов профиля известные классы локальных хостов (`private` / `loopback`) подгружаются в `learnedClasses` из `tools.httpLocal.profiles.<id>.chatApprovals`, чтобы `assumedClassOfHost` не принимал разрешённый локальный домен за `public` и не отклонял его до вызова Rust при `internetHttp: 'off'` (Rust в `prepare` по-прежнему перепроверяет реальный DNS и возвращает `addressClassChanged` при смене класса).
+     - При старте/резолве инструментов профиля известные классы локальных хостов (`private` / `loopback`) подгружаются в `learnedClasses` из `tools.httpLocal.profiles.[[ORCA_RICH_MD:1cddaf52ce447c3af4196130ee5c9c57:inline-html:%3Cid%3E]].chatApprovals`, чтобы `assumedClassOfHost` не принимал разрешённый локальный домен за `public` и не отклонял его до вызова Rust при `internetHttp: 'off'` (Rust в `prepare` по-прежнему перепроверяет реальный DNS и возвращает `addressClassChanged` при смене класса).
      - В `ChatToolApproval.vue` `origin` и имена секретных переменных берутся из `preview` с фолбэком на разобранный `HttpCall` запроса; если `prepare_ai_http_request` упал (нет `preview`), «Всегда разрешать» для такого вызова не предлагается.
 5. **Поведение `asksAfterUntrustedContent`.**
    - Для памяти профиля защита после недоверенного контента сохраняется (с единым сессионным скоупом «В этом чате» для записи в память).
@@ -182,7 +182,7 @@
    - В `ProfileCommandOperationConfig` поле `extraTools` заменяется на `tools: ToolRef[]` — такой же явный белый список инструментов, как у `core.aiTask` (веб, HTTP, системный инструмент, плагины, другие команды, позже MCP).
    - Упрощается `run_binding.rs`: `reachable_commands` для `core.profileTask` смотрит только на `tools` самой команды, а не тянет все команды профиля (`profile_commands`).
 3. **HTTP и секреты команды профиля:**
-   - Настраиваются на самой команде (`operationConfig.http: HttpCommandSettings` + локальный доступ `tools.httpLocal.commands.<commandId>`), **точно так же, как у `core.aiTask`**.
+   - Настраиваются на самой команде (`operationConfig.http: HttpCommandSettings` + локальный доступ `tools.httpLocal.commands.[[ORCA_RICH_MD:1cddaf52ce447c3af4196130ee5c9c57:inline-html:%3CcommandId%3E]]`), **точно так же, как у `core.aiTask`**.
    - Поскольку автономная команда не показывает карточки подтверждения, при выборе секретной переменной в редакторе команды указывается её `origin` (разрешён и `http://`, если нужная строка сети команды стоит в `allow`, с предупреждением в UI).
 4. **Права на файлы в команде профиля (отдельно от `tools`):**
    - `core:files` остаётся вне `tools` (файловые инструменты автоматически следуют правам на папки).
@@ -239,11 +239,11 @@
 
 - **Shared / Rust:**
   - Добавить `profileFilesAccess?: 'readAndCreate' | 'write' | 'full'` в `AiProfile`.
-  - Добавить `chatApprovals` в `AiProfile` (для `public` HTTP `HttpOriginApproval` и `leakTargets`) и в `tools.httpLocal.profiles.<id>` (для `private`/`loopback` HTTP `HttpOriginApproval`) + валидацию в Rust.
+  - Добавить `chatApprovals` в `AiProfile` (для `public` HTTP `HttpOriginApproval` и `leakTargets`) и в `tools.httpLocal.profiles.[[ORCA_RICH_MD:1cddaf52ce447c3af4196130ee5c9c57:inline-html:%3Cid%3E]]` (для `private`/`loopback` HTTP `HttpOriginApproval`) + валидацию в Rust.
   - Прогнать `pnpm generate:desktop`.
 - **Frontend:**
   - `lib/chat-tools/file-tools.ts`, `lib/ai-profiles/profile-always-allow.ts`: учитывать `profileFilesAccess` в `accessFor` и `alwaysAllowTarget` для `workspace/`.
-  - Расширить модель `chatApprovals`: разделение shared / device по `addressClass`, слияние при новом «Всегда разрешать», инициализация `learnedClasses` в `http-tools.ts` из `tools.httpLocal.profiles.<id>.chatApprovals` (чтобы `*.local` / LAN-домены не отклонялись до `prepare` при `internetHttp: 'off'`).
+  - Расширить модель `chatApprovals`: разделение shared / device по `addressClass`, слияние при новом «Всегда разрешать», инициализация `learnedClasses` в `http-tools.ts` из `tools.httpLocal.profiles.[[ORCA_RICH_MD:1cddaf52ce447c3af4196130ee5c9c57:inline-html:%3Cid%3E]].chatApprovals` (чтобы `*.local` / LAN-домены не отклонялись до `prepare` при `internetHttp: 'off'`).
   - `lib/chat-tools/chat-tool-registry.ts`, `lib/chat-tools/chat-tools-session.ts`, `lib/chat-tools/memory-tools.ts`:
     - интеграция профильных `chatApprovals` и учёт явного разрешения `origin` в `asksAfterUntrustedContent`;
     - явный `allow` инструмента в `AiProfile.tools` (без динамического `tool.leakTarget`) автоматически покрывает `leakTarget` этого инструмента;
@@ -259,7 +259,7 @@
 - **Shared / Rust:**
   - `ProfileCommandOperationConfig`: заменить `extraTools` на `tools: ToolRef[]`, добавить `http?: HttpCommandSettings`, `profileFilesAccess?: 'none' | 'read' | 'readAndCreate' | 'write' | 'full'`, `projectPermissions?: Record<string, 'read' | 'write' | 'full'>`.
   - `src-tauri/src/services/ai_tools/permissions.rs`: убрать `Inherited` и наследование от профиля для `ProfileCommand`.
-  - `src-tauri/src/services/ai_tools/http_policy.rs`: для `ProfileCommand` читать `operationConfig.http` + `tools.httpLocal.commands.<commandId>` и секреты самой команды.
+  - `src-tauri/src/services/ai_tools/http_policy.rs`: для `ProfileCommand` читать `operationConfig.http` + `tools.httpLocal.commands.[[ORCA_RICH_MD:1cddaf52ce447c3af4196130ee5c9c57:inline-html:%3CcommandId%3E]]` и секреты самой команды.
   - `src-tauri/src/services/ai_tools/files.rs`: для `ProfileCommand` применять `profileFilesAccess` к `workspace/` (`'none'` исключает корень, `'write'` разрешает запись/правку без перемещения/удаления) и `projectPermissions` команды к проектам (`'write'` → `{ read: 'allow', write: 'allow', delete: 'deny' }`, проверяя, что проект подключён к профилю).
   - `src-tauri/src/services/ai_tools/run_binding.rs`: убрать `profile_commands` из `reachable_commands` для `core.profileTask`.
   - Обновить `packages/shared/fixtures/profile-command-access.json` и прогнать `pnpm generate:desktop`.
@@ -274,7 +274,7 @@
 - Добавить `annotations?: ToolAnnotations` в `OperationDefinition` и `@tyco/plugin-sdk`.
 - Проставить аннотации встроенным операциям (`READ_ONLY_TOOL` для локальных, `destructiveHint: true, openWorldHint: true` для `core.script` и `core.webhook`).
 - Протянуть `annotations` в `registered-operation-adapter.ts` с проверкой `trustedAnnotations` для сторонних плагинов; в `command-tools.ts` не ставить `givesUntrustedContent: true` встроенным локальным операциям (`openWorldHint: false`).
-- Выполнить полную актуализацию устаревших документов по списку из раздела 5; после завершения всех этапов удалить этот временный файл плана.
+- Выполнить полную актуализацию устаревших документов по списку из раздела 5
 
 ---
 
@@ -291,7 +291,7 @@
    - _«Tool sources and permissions»_, _«Binding to the run»_, _«Approvals»_, _«Leak protection»_: убрать `extraTools` и `profile_commands` из `reachable_commands`, описать `profileFilesAccess`, покрытие `leakTarget` явным `allow` в `AiProfile.tools`, «Всегда разрешать» для `workspace/`, HTTP и `leakTarget`, единый сессионный скоуп памяти и отмену разделения «унаследовано / выдано явно» в `core.profileTask`.
 2. **`dev_docs/config-storage.md`**
    - Раздел про секретные переменные вебхуков: убрать утверждение «it goes over HTTPS only (`request::resolve_secret`)», отразив разрешение plain HTTP с предупреждением в UI редактора вебхука.
-   - Раздел про `profile.json` и `tools.httpLocal`: документировать `pickedSecretVariableIds`, `profileFilesAccess`, а также разделение `chatApprovals` на синхронизируемые (интернет-HTTP и `leakTargets` в `profile.json`) и локальные для устройства (`loopback`/`private` HTTP в `tools.httpLocal.profiles.<id>`).
+   - Раздел про `profile.json` и `tools.httpLocal`: документировать `pickedSecretVariableIds`, `profileFilesAccess`, а также разделение `chatApprovals` на синхронизируемые (интернет-HTTP и `leakTargets` в `profile.json`) и локальные для устройства (`loopback`/`private` HTTP в `tools.httpLocal.profiles.[[ORCA_RICH_MD:1cddaf52ce447c3af4196130ee5c9c57:inline-html:%3Cid%3E]]`).
 3. **`dev_docs/chat-files.md`**
    - Обновить описание прав на `workspace/` в чате профиля (настраиваемый `profileFilesAccess`: `readAndCreate` / `write` / `full`, вместо жёсткого «всегда спрашивает на изменение/удаление»).
    - Обновить описание `profileCommand`: вместо наследования проектов профиля и жёсткого запрета правок в `workspace/` описать собственные `profileFilesAccess` (`none` / `read` / `readAndCreate` / `write` / `full`) и `projectPermissions` команды.

@@ -1,6 +1,6 @@
 // Generated from src-tauri by scripts/generate-desktop-commands.mjs.
 // Do not edit: run pnpm generate:desktop.
-// Source hash: ff35e371dae1a4ca7eab16cbd80f780cab7c9959999d46e22c4305212fdcbdda
+// Source hash: b50be390bed5e27545800264041e639a31320711c27d4f57fdb30c5822789ae9
 import type { PluginManifest } from '@tyco/plugin-sdk'
 import type { ChatMessagePart } from '../desktop/chat'
 import type { UserConfig } from '../user-config'
@@ -265,6 +265,16 @@ export type AiProfile = {
    * `tools.httpLocal` of the device.
    */
   http?: HttpSettings
+  /**
+   * Access to the profile's own `workspace/` folder in chat; defaults to
+   * `readAndCreate`.
+   */
+  profileFilesAccess?: ProfileFilesAccess
+  /**
+   * Narrow permissions remembered from chat approvals (public HTTP origins and
+   * leak targets).
+   */
+  chatApprovals?: ProfileChatApprovals
   createdAt: number
   updatedAt: number
   /**
@@ -995,7 +1005,7 @@ export type HttpSecretGrant = {
 /**
  * What `http_request` may reach in a profile: the network access and an
  * optional filter of secret variables. The device part, `tools.httpLocal`,
- * holds the local destinations only.
+ * holds the local destinations and device-local HTTP approvals only.
  */
 export type HttpSettings = {
   access: HttpAccessSettings
@@ -1005,6 +1015,11 @@ export type HttpSettings = {
    * bound to an origin upon approval in chat. Kept in the shared part only.
    */
   pickedSecretVariableIds?: Array<string>
+  /**
+   * Device-local remembered HTTP approvals (`private`/`loopback` origins). Kept
+   * only in `tools.httpLocal.profiles.<id>`.
+   */
+  chatApprovals?: Array<HttpOriginApproval>
 }
 
 /** The response as the model reads it. */
@@ -1110,6 +1125,25 @@ export type PluginPackagePreview = {
   inspectionId: string
   manifest: PluginManifest
 }
+
+/**
+ * Narrow permissions remembered from chat approvals ("Always allow") for this
+ * profile. Synced with the profile: covers public HTTP origins and leak
+ * targets.
+ */
+export type ProfileChatApprovals = {
+  /** Remembered HTTP approvals for public origins. */
+  http?: Array<HttpOriginApproval>
+  /** Remembered leak targets (e.g. `host:docs.rs`, `core:web:web_search`). */
+  leakTargets?: Array<string>
+}
+
+/**
+ * How freely a profile's chat may change its own `workspace/` files. Defaults
+ * to `readAndCreate`: reading and creating new files run freely, while
+ * overwriting, editing, moving and deleting ask.
+ */
+export type ProfileFilesAccess = 'readAndCreate' | 'write' | 'full'
 
 /** The change applied to a profile memory file. */
 export type ProfileMemoryChange = {

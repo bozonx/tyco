@@ -245,7 +245,7 @@ function save(
 }
 
 const setAccess = (key: HttpAccessKey, value: HttpAccess) => {
-  const split = splitHttpAccess({ ...access.value, [key]: value })
+  const split = splitHttpAccess({ ...access.value, [key]: value }, props.device)
   const shared = profileShared.value ?? commandShared.value!
   save({ ...shared, access: split.shared }, split.device)
 }

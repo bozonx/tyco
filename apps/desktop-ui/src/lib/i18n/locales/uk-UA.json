@@ -172,7 +172,12 @@
     "searchInChat": "Пошук у чаті",
     "toolAllowSessionHttp": "Дозволити читання {origin} у цьому чаті",
     "toolSecretDestination": "Значення {variables} буде надіслано на {origin}",
-    "toolAllowSessionHttpWrite": "Дозволити запити до {origin} у цьому чаті"
+    "toolAllowSessionHttpWrite": "Дозволити запити до {origin} у цьому чаті",
+    "toolAllowAlwaysOrigin": "Завжди для {origin}",
+    "toolAllowAlwaysHost": "Завжди для {host}",
+    "toolAllowAlwaysProfileFiles": "Завжди у файлах профілю",
+    "toolAllowAlwaysProfileFilesFull": "Завжди видаляти у файлах профілю",
+    "toolAllowAlwaysProject": "Завжди в цьому проєкті"
   },
   "chatTools": {
     "files": {
@@ -271,7 +276,11 @@
       "secretOriginInvalid": "Вкажіть адресу на кшталт https://api.example.com, без шляху.",
       "accessAskHint": "Увімкнено; кожен запит спершу питає",
       "accessAllowHint": "Увімкнено; запити йдуть без запитань",
-      "noticePlainHttpSecret": "Секретні змінні будуть передані у відкритому вигляді по HTTP."
+      "noticePlainHttpSecret": "Секретні змінні будуть передані у відкритому вигляді по HTTP.",
+      "chatApprovalsTitle": "Дозволено з чату",
+      "approvalRead": "Читання",
+      "approvalWrite": "Запис",
+      "onThisDevice": "На цьому пристрої"
     }
   },
   "commandRun": {
@@ -1520,7 +1529,15 @@
     "profileMemoryUpdatedAt": "змінено {time}",
     "profileMemoryOverLimit": "Перевищено ліміт",
     "profileMemoryNearLimit": "Близько до ліміту",
-    "profileMemoryTooLong": "{file} довший за ліміт у {limit} символів. Скоротіть або стисніть файл."
+    "profileMemoryTooLong": "{file} довший за ліміт у {limit} символів. Скоротіть або стисніть файл.",
+    "profileFilesTitle": "Файли профілю",
+    "profileFilesAccessHint": "Наскільки вільно цей профіль може змінювати файли у власній папці під час чату. Видалені файли потрапляють до кошика ОС.",
+    "profileFilesReadAndCreate": "Читання і створення",
+    "profileFilesReadAndCreateHint": "Читає і створює нові файли без запиту; питає перед редагуванням, переміщенням і видаленням.",
+    "profileFilesWrite": "Редагування",
+    "profileFilesWriteHint": "Читає, створює, перезаписує і редагує файли без запиту; питає перед переміщенням і видаленням.",
+    "profileFilesFull": "Повний",
+    "profileFilesFullHint": "Читає, редагує, переміщує і видаляє файли в папці профілю без запиту (видалення йде до кошика)."
   },
   "shortcuts": { "insertIntoEditor": "Вставити в редактор" },
   "theme": {
@@ -2004,7 +2021,8 @@
     "sensitiveFilesAsk": "Питати щоразу",
     "sensitiveFilesAllow": "Дозволяти як інші файли",
     "sensitiveFilesDeny": "Ніколи не відкривати",
-    "sensitiveFilesPatterns": "Назви"
+    "sensitiveFilesPatterns": "Назви",
+    "chatApprovalsTitle": "Дозволено з чату"
   },
   "userDataSetup": {
     "title": "Налаштування папки користувача",

@@ -172,7 +172,12 @@
     "searchInChat": "在聊天中搜索",
     "toolAllowSessionHttp": "在此聊天中允许读取 {origin}",
     "toolSecretDestination": "{variables} 的值将发送到 {origin}",
-    "toolAllowSessionHttpWrite": "在此聊天中允许向 {origin} 发起请求"
+    "toolAllowSessionHttpWrite": "在此聊天中允许向 {origin} 发起请求",
+    "toolAllowAlwaysOrigin": "始终允许 {origin}",
+    "toolAllowAlwaysHost": "始终允许 {host}",
+    "toolAllowAlwaysProfileFiles": "始终允许在配置文件中",
+    "toolAllowAlwaysProfileFilesFull": "始终允许在配置文件中删除",
+    "toolAllowAlwaysProject": "始终允许在此项目中"
   },
   "chatTools": {
     "files": {
@@ -271,7 +276,11 @@
       "secretOriginInvalid": "请输入类似 https://api.example.com 的地址，不含路径。",
       "accessAskHint": "开启；每个请求都会先询问",
       "accessAllowHint": "开启；请求无需询问即可运行",
-      "noticePlainHttpSecret": "机密变量将通过未加密的 HTTP 明文发送。"
+      "noticePlainHttpSecret": "机密变量将通过未加密的 HTTP 明文发送。",
+      "chatApprovalsTitle": "聊天中已允许",
+      "approvalRead": "读取",
+      "approvalWrite": "写入",
+      "onThisDevice": "仅此设备"
     }
   },
   "commandRun": {
@@ -1520,7 +1529,15 @@
     "profileMemoryUpdatedAt": "{time} 更改",
     "profileMemoryOverLimit": "超出上限",
     "profileMemoryNearLimit": "接近上限",
-    "profileMemoryTooLong": "{file} 超出了 {limit} 个字符的上限。请缩短或压缩它。"
+    "profileMemoryTooLong": "{file} 超出了 {limit} 个字符的上限。请缩短或压缩它。",
+    "profileFilesTitle": "配置文件",
+    "profileFilesAccessHint": "此配置在聊天期间更改其专属文件夹中文件的自由度。删除的文件会移至系统回收站。",
+    "profileFilesReadAndCreate": "读取和创建",
+    "profileFilesReadAndCreateHint": "无需询问即可读取和创建新文件；编辑、移动或删除前会询问。",
+    "profileFilesWrite": "编辑",
+    "profileFilesWriteHint": "无需询问即可读取、创建、覆盖和编辑文件；移动或删除前会询问。",
+    "profileFilesFull": "完全",
+    "profileFilesFullHint": "无需询问即可读取、编辑、移动和删除配置文件夹中的文件（删除会移至回收站）。"
   },
   "shortcuts": { "insertIntoEditor": "插入到编辑器" },
   "theme": {
@@ -2000,7 +2017,8 @@
     "sensitiveFilesAsk": "每次询问",
     "sensitiveFilesAllow": "像其他文件一样允许",
     "sensitiveFilesDeny": "从不打开",
-    "sensitiveFilesPatterns": "名称"
+    "sensitiveFilesPatterns": "名称",
+    "chatApprovalsTitle": "聊天中已允许"
   },
   "userDataSetup": {
     "title": "设置数据文件夹",

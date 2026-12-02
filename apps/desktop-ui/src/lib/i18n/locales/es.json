@@ -172,7 +172,12 @@
     "searchInChat": "Buscar en el chat",
     "toolAllowSessionHttp": "Permitir leer {origin} en este chat",
     "toolSecretDestination": "El valor de {variables} se enviará a {origin}",
-    "toolAllowSessionHttpWrite": "Permitir solicitudes a {origin} en este chat"
+    "toolAllowSessionHttpWrite": "Permitir solicitudes a {origin} en este chat",
+    "toolAllowAlwaysOrigin": "Siempre para {origin}",
+    "toolAllowAlwaysHost": "Siempre para {host}",
+    "toolAllowAlwaysProfileFiles": "Siempre en archivos del perfil",
+    "toolAllowAlwaysProfileFilesFull": "Permitir siempre eliminar en archivos del perfil",
+    "toolAllowAlwaysProject": "Siempre en este proyecto"
   },
   "chatTools": {
     "files": {
@@ -271,7 +276,11 @@
       "secretOriginInvalid": "Introduce una dirección como https://api.example.com, sin ruta.",
       "accessAskHint": "Activado; cada solicitud pregunta antes",
       "accessAllowHint": "Activado; las solicitudes se ejecutan sin preguntar",
-      "noticePlainHttpSecret": "Las variables secretas se enviarán sin cifrar por HTTP."
+      "noticePlainHttpSecret": "Las variables secretas se enviarán sin cifrar por HTTP.",
+      "chatApprovalsTitle": "Permitido desde el chat",
+      "approvalRead": "Lectura",
+      "approvalWrite": "Escritura",
+      "onThisDevice": "En este dispositivo"
     }
   },
   "commandRun": {
@@ -1520,7 +1529,15 @@
     "profileMemoryUpdatedAt": "cambiado {time}",
     "profileMemoryOverLimit": "Límite superado",
     "profileMemoryNearLimit": "Cerca del límite",
-    "profileMemoryTooLong": "{file} supera su límite de {limit} caracteres. Acórtalo o compáctalo."
+    "profileMemoryTooLong": "{file} supera su límite de {limit} caracteres. Acórtalo o compáctalo.",
+    "profileFilesTitle": "Archivos del perfil",
+    "profileFilesAccessHint": "Con qué libertad puede este perfil modificar archivos en su propia carpeta durante el chat. Los archivos eliminados van a la papelera.",
+    "profileFilesReadAndCreate": "Leer y crear",
+    "profileFilesReadAndCreateHint": "Lee y crea archivos nuevos sin preguntar; pregunta antes de editar, mover o eliminar.",
+    "profileFilesWrite": "Editar",
+    "profileFilesWriteHint": "Lee, crea, sobrescribe y edita archivos sin preguntar; pregunta antes de mover o eliminar.",
+    "profileFilesFull": "Completo",
+    "profileFilesFullHint": "Lee, edita, mueve y elimina archivos en la carpeta del perfil sin preguntar (los eliminados van a la papelera)."
   },
   "shortcuts": { "insertIntoEditor": "Insertar en el editor" },
   "theme": {
@@ -2004,7 +2021,8 @@
     "sensitiveFilesAsk": "Preguntar cada vez",
     "sensitiveFilesAllow": "Permitir como otros archivos",
     "sensitiveFilesDeny": "No abrir nunca",
-    "sensitiveFilesPatterns": "Nombres"
+    "sensitiveFilesPatterns": "Nombres",
+    "chatApprovalsTitle": "Permitido desde el chat"
   },
   "userDataSetup": {
     "title": "Configurar la carpeta de datos",

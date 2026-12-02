@@ -221,7 +221,41 @@ describe('chat-tools-session permissions', () => {
     expect(alwaysAllow).toHaveBeenCalledWith([target])
   })
 
-  it('asks before a call could take personal data somewhere new', async () => {
+  it('asks before a call could take personal data somewhere new and offers leakTarget alwaysAllow', async () => {
+    const send: ChatToolDefinition = {
+      ...readNote,
+      name: 'send',
+      defaultPolicy: 'allow',
+      annotations: { openWorldHint: true },
+    }
+    const session = createChatToolsSession({
+      providers: () => [{ id: 'notes', tools: () => [send] }],
+      getMaxStepCount: () => 3,
+    })
+    const tools = (await session.toolsFor({
+      ...toolContext('writer', toolSettings({})),
+      modelId: 'model',
+      canUseTools: true,
+      memoryMode: 'auto',
+    }))!
+    const decide = tools.tools!.toolApproval as (options: unknown) => unknown
+    expect(decide({ toolCall: { toolName: 'send', input: {} } })).toBe(
+      'user-approval'
+    )
+    const info = tools.tools!.approvalInfo('send', {})
+    expect(info.leakTarget).toBe('plugin:notes:send')
+    expect(info.alwaysAllow).toEqual([
+      { kind: 'leakTarget', target: 'plugin:notes:send' },
+    ])
+    tools.policy.answer(info.approvalKey, 'allow-once', {
+      leakTarget: info.leakTarget,
+    })
+    expect(decide({ toolCall: { toolName: 'send', input: {} } })).toBe(
+      'user-approval'
+    )
+  })
+
+  it('covers a static tool leak target when explicitly allowed in AiProfile.tools', async () => {
     const send: ChatToolDefinition = {
       ...readNote,
       name: 'send',
@@ -242,17 +276,123 @@ describe('chat-tools-session permissions', () => {
     }))!
     const decide = tools.tools!.toolApproval as (options: unknown) => unknown
     expect(decide({ toolCall: { toolName: 'send', input: {} } })).toBe(
-      'user-approval'
+      'approved'
     )
-    const info = tools.tools!.approvalInfo('send', {})
-    expect(info.leakTarget).toBe('plugin:notes:send')
-    expect(info.alwaysAllow).toBeUndefined()
-    tools.policy.answer(info.approvalKey, 'allow-once', {
-      leakTarget: info.leakTarget,
+  })
+
+  it('omits HTTP alwaysAllow when prepare preview fails and refines origin/class when it succeeds', async () => {
+    let previewResult:
+      | {
+          kind: 'http-request'
+          request: {
+            handle: string
+            method: string
+            url: string
+            origin: string
+            addressClass: 'private'
+            isEncrypted: boolean
+            headers: [string, string][]
+            bodyBytes: number
+            secretVariables: string[]
+          }
+        }
+      | undefined
+    const alwaysAllow = vi.fn(async () => {})
+    const httpTool: ChatToolDefinition = {
+      ...readNote,
+      name: 'http_request',
+      preview: async () => previewResult,
+    }
+    const session = createChatToolsSession({
+      providers: () => [{ id: 'http', tools: () => [httpTool] }],
+      getMaxStepCount: () => 3,
+      alwaysAllow,
     })
-    expect(decide({ toolCall: { toolName: 'send', input: {} } })).toBe(
-      'user-approval'
+    const tools = (await session.toolsFor({
+      ...toolContext('writer', toolSettings({})),
+      modelId: 'model',
+      canUseTools: true,
+    }))!
+    const initialTarget = {
+      kind: 'httpOrigin' as const,
+      approval: {
+        origin: 'http://nas.local',
+        addressClass: 'public' as const,
+        access: 'read' as const,
+      },
+    }
+
+    // Without preview: alwaysAllow is stripped
+    previewResult = undefined
+    const withoutPreview = tools.requestApproval(
+      {
+        approvalId: 'a1',
+        toolCallId: 'c1',
+        toolName: 'http_request',
+        input: { method: 'GET', url: 'http://nas.local/api' },
+        approvalKey: 'http_request:http://nas.local',
+        alwaysAllow: [initialTarget],
+      },
+      new AbortController().signal
     )
+    await vi.waitFor(() =>
+      expect(session.pendingApprovals.value).toHaveLength(1)
+    )
+    expect(session.pendingApprovals.value[0]?.alwaysAllow).toBeUndefined()
+    session.answerApproval('a1', 'allow-once')
+    await withoutPreview
+
+    // With preview: origin and addressClass are refined from Rust's prepared info
+    previewResult = {
+      kind: 'http-request',
+      request: {
+        handle: 'h1',
+        method: 'GET',
+        url: 'http://nas.local/api',
+        origin: 'http://nas.local',
+        addressClass: 'private',
+        isEncrypted: false,
+        headers: [],
+        bodyBytes: 0,
+        secretVariables: [],
+      },
+    }
+    const withPreview = tools.requestApproval(
+      {
+        approvalId: 'a2',
+        toolCallId: 'c2',
+        toolName: 'http_request',
+        input: { method: 'GET', url: 'http://nas.local/api' },
+        approvalKey: 'http_request:http://nas.local',
+        alwaysAllow: [initialTarget],
+      },
+      new AbortController().signal
+    )
+    await vi.waitFor(() =>
+      expect(session.pendingApprovals.value).toHaveLength(1)
+    )
+    expect(session.pendingApprovals.value[0]?.alwaysAllow).toEqual([
+      {
+        kind: 'httpOrigin',
+        approval: {
+          origin: 'http://nas.local',
+          addressClass: 'private',
+          access: 'read',
+        },
+      },
+    ])
+    session.answerApproval('a2', 'allow-always')
+    await withPreview
+    expect(alwaysAllow).toHaveBeenCalledWith([
+      {
+        kind: 'httpOrigin',
+        approval: {
+          origin: 'http://nas.local',
+          addressClass: 'private',
+          access: 'read',
+        },
+      },
+    ])
   })
 
   it('does not ask about the leak target of a call allowed for the chat', async () => {

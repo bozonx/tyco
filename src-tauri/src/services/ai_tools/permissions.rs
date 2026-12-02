@@ -341,6 +341,8 @@ mod tests {
             tools,
             memory_mode: Default::default(),
             http: None,
+            profile_files_access: None,
+            chat_approvals: None,
             created_at: 1,
             updated_at: 1,
             revision: None,

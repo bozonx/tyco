@@ -172,7 +172,12 @@
     "searchInChat": "Pretraži u razgovoru",
     "toolAllowSessionHttp": "Dopusti čitanje {origin} u ovom razgovoru",
     "toolSecretDestination": "Vrijednost {variables} bit će poslana na {origin}",
-    "toolAllowSessionHttpWrite": "Dopusti zahtjeve prema {origin} u ovom razgovoru"
+    "toolAllowSessionHttpWrite": "Dopusti zahtjeve prema {origin} u ovom razgovoru",
+    "toolAllowAlwaysOrigin": "Uvijek za {origin}",
+    "toolAllowAlwaysHost": "Uvijek za {host}",
+    "toolAllowAlwaysProfileFiles": "Uvijek u datotekama profila",
+    "toolAllowAlwaysProfileFilesFull": "Uvijek dopusti brisanje u datotekama profila",
+    "toolAllowAlwaysProject": "Uvijek u ovom projektu"
   },
   "chatTools": {
     "files": {
@@ -271,7 +276,11 @@
       "secretOriginInvalid": "Unesite adresu poput https://api.example.com, bez putanje.",
       "accessAskHint": "Uključeno; svaki zahtjev najprije pita",
       "accessAllowHint": "Uključeno; zahtjevi idu bez pitanja",
-      "noticePlainHttpSecret": "Tajne varijable bit će poslane nešifrirano putem HTTP-a."
+      "noticePlainHttpSecret": "Tajne varijable bit će poslane nešifrirano putem HTTP-a.",
+      "chatApprovalsTitle": "Dopušteno iz chata",
+      "approvalRead": "Čitanje",
+      "approvalWrite": "Pisanje",
+      "onThisDevice": "Na ovom uređaju"
     }
   },
   "commandRun": {
@@ -1520,7 +1529,15 @@
     "profileMemoryUpdatedAt": "promijenjeno {time}",
     "profileMemoryOverLimit": "Prekoračeno ograničenje",
     "profileMemoryNearLimit": "Blizu ograničenja",
-    "profileMemoryTooLong": "{file} je duži od ograničenja od {limit} znakova. Skratite ga ili sažmite."
+    "profileMemoryTooLong": "{file} je duži od ograničenja od {limit} znakova. Skratite ga ili sažmite.",
+    "profileFilesTitle": "Datoteke profila",
+    "profileFilesAccessHint": "Koliko slobodno ovaj profil može mijenjati datoteke u vlastitoj mapi tijekom chata. Obrisane datoteke idu u smeće.",
+    "profileFilesReadAndCreate": "Čitanje i stvaranje",
+    "profileFilesReadAndCreateHint": "Čita i stvara nove datoteke bez pitanja; pita prije uređivanja, premještanja ili brisanja.",
+    "profileFilesWrite": "Uređivanje",
+    "profileFilesWriteHint": "Čita, stvara, prepisuje i uređuje datoteke bez pitanja; pita prije premještanja ili brisanja.",
+    "profileFilesFull": "Potpun",
+    "profileFilesFullHint": "Čita, uređuje, premješta i briše datoteke u mapi profila bez pitanja (brisanje ide u smeće)."
   },
   "shortcuts": { "insertIntoEditor": "Umetni u uređivač" },
   "theme": {
@@ -2004,7 +2021,8 @@
     "sensitiveFilesAsk": "Pitaj svaki put",
     "sensitiveFilesAllow": "Dopusti kao ostale datoteke",
     "sensitiveFilesDeny": "Nikad ne otvaraj",
-    "sensitiveFilesPatterns": "Nazivi"
+    "sensitiveFilesPatterns": "Nazivi",
+    "chatApprovalsTitle": "Dopušteno iz chata"
   },
   "userDataSetup": {
     "title": "Postavljanje mape podataka",

@@ -172,7 +172,12 @@
     "searchInChat": "在聊天中搜尋",
     "toolAllowSessionHttp": "在此聊天中允許讀取 {origin}",
     "toolSecretDestination": "{variables} 的值將傳送到 {origin}",
-    "toolAllowSessionHttpWrite": "在此聊天中允許向 {origin} 發出請求"
+    "toolAllowSessionHttpWrite": "在此聊天中允許向 {origin} 發出請求",
+    "toolAllowAlwaysOrigin": "一律允許 {origin}",
+    "toolAllowAlwaysHost": "一律允許 {host}",
+    "toolAllowAlwaysProfileFiles": "一律允許在設定檔檔案中",
+    "toolAllowAlwaysProfileFilesFull": "一律允許在設定檔檔案中刪除",
+    "toolAllowAlwaysProject": "一律允許在此專案中"
   },
   "chatTools": {
     "files": {
@@ -271,7 +276,11 @@
       "secretOriginInvalid": "請輸入類似 https://api.example.com 的位址，不含路徑。",
       "accessAskHint": "開啟；每個請求都會先詢問",
       "accessAllowHint": "開啟；請求不經詢問即可執行",
-      "noticePlainHttpSecret": "機密變數將透過未加密的 HTTP 明文傳送。"
+      "noticePlainHttpSecret": "機密變數將透過未加密的 HTTP 明文傳送。",
+      "chatApprovalsTitle": "聊天中已允許",
+      "approvalRead": "讀取",
+      "approvalWrite": "寫入",
+      "onThisDevice": "僅限此裝置"
     }
   },
   "commandRun": {
@@ -1520,7 +1529,15 @@
     "profileMemoryUpdatedAt": "{time} 變更",
     "profileMemoryOverLimit": "超出上限",
     "profileMemoryNearLimit": "接近上限",
-    "profileMemoryTooLong": "{file} 超出了 {limit} 個字元的上限。請縮短或壓縮它。"
+    "profileMemoryTooLong": "{file} 超出了 {limit} 個字元的上限。請縮短或壓縮它。",
+    "profileFilesTitle": "設定檔檔案",
+    "profileFilesAccessHint": "此設定檔在聊天期間變更其專屬資料夾中檔案的自由度。刪除的檔案會移至系統資源回收筒。",
+    "profileFilesReadAndCreate": "讀取與建立",
+    "profileFilesReadAndCreateHint": "無須詢問即可讀取與建立新檔案；編輯、移動或刪除前會詢問。",
+    "profileFilesWrite": "編輯",
+    "profileFilesWriteHint": "無須詢問即可讀取、建立、覆寫與編輯檔案；移動或刪除前會詢問。",
+    "profileFilesFull": "完全",
+    "profileFilesFullHint": "無須詢問即可讀取、編輯、移動與刪除設定檔資料夾中的檔案（刪除會移至資源回收筒）。"
   },
   "shortcuts": { "insertIntoEditor": "插入至編輯器" },
   "theme": {
@@ -2000,7 +2017,8 @@
     "sensitiveFilesAsk": "每次詢問",
     "sensitiveFilesAllow": "像其他檔案一樣允許",
     "sensitiveFilesDeny": "永不開啟",
-    "sensitiveFilesPatterns": "名稱"
+    "sensitiveFilesPatterns": "名稱",
+    "chatApprovalsTitle": "聊天中已允許"
   },
   "userDataSetup": {
     "title": "設定資料夾",

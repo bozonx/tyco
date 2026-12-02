@@ -67,7 +67,7 @@
         {{ sessionText }}
       </Button>
       <Button
-        v-if="request?.alwaysAllow?.length && !request.leakTarget"
+        v-if="canAllowAlways"
         size="xs"
         variant="neutral"
         icon="mdi:shield-check-outline"
@@ -200,17 +200,49 @@ const sessionText = computed(() => {
   )
 })
 
-/** Raising deleting in a project, with writing where it asks, is said so */
+const canAllowAlways = computed(() => {
+  const targets = props.request?.alwaysAllow
+  if (!targets?.length) return false
+  // HTTP "always allow" requires a successful Rust `prepare` preview
+  if (targets.some((target) => target.kind === 'httpOrigin')) {
+    return Boolean(httpPreview.value)
+  }
+  return true
+})
+
+/** Names the narrow scope of "always allow" so the user sees its boundaries */
 const alwaysText = computed(() => {
-  const project = props.request?.alwaysAllow?.find(
-    (target) => target.kind === 'project'
-  )
-  if (project?.kind === 'project' && project.operations.includes('delete'))
+  const targets = props.request?.alwaysAllow ?? []
+  const httpTarget = targets.find((target) => target.kind === 'httpOrigin')
+  if (httpTarget?.kind === 'httpOrigin') {
+    const origin = httpPreview.value?.origin ?? httpTarget.approval.origin
+    return t('chat.toolAllowAlwaysOrigin', { origin })
+  }
+  const leakTarget = targets.find((target) => target.kind === 'leakTarget')
+  if (leakTarget?.kind === 'leakTarget') {
+    if (leakTarget.target.startsWith('host:')) {
+      return t('chat.toolAllowAlwaysHost', { host: leakTarget.target.slice(5) })
+    }
+    return t('chat.toolAllowAlways')
+  }
+  const profileFiles = targets.find((target) => target.kind === 'profileFiles')
+  if (profileFiles?.kind === 'profileFiles') {
     return t(
-      project.operations.length > 1
-        ? 'chat.toolAllowAlwaysWriteDelete'
-        : 'chat.toolAllowAlwaysDelete'
+      profileFiles.access === 'full'
+        ? 'chat.toolAllowAlwaysProfileFilesFull'
+        : 'chat.toolAllowAlwaysProfileFiles'
     )
+  }
+  const project = targets.find((target) => target.kind === 'project')
+  if (project?.kind === 'project') {
+    if (project.operations.includes('delete'))
+      return t(
+        project.operations.length > 1
+          ? 'chat.toolAllowAlwaysWriteDelete'
+          : 'chat.toolAllowAlwaysDelete'
+      )
+    return t('chat.toolAllowAlwaysProject')
+  }
   return t('chat.toolAllowAlways')
 })
 </script>

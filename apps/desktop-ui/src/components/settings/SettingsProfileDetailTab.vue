@@ -72,7 +72,9 @@
         :sources="toolSources"
         :tools="profile.tools"
         :catalog="desktopStore.userConfig?.tools"
+        :leak-targets="profile.chatApprovals?.leakTargets"
         @update="changeSettings({ tools: $event })"
+        @remove-leak-target="removeLeakTarget"
       />
 
       <SettingsProfileHttpSection
@@ -80,10 +82,12 @@
         :catalog="desktopStore.userConfig?.tools"
         :http="profile.http"
         :device="deviceHttp"
+        :chat-approvals="profile.chatApprovals?.http"
         :secret-variables="secretVariables"
         :has-value="hasSecretValue"
         @update-tools="changeSettings({ tools: $event })"
         @update-http="updateHttp"
+        @remove-approval="removeHttpApproval"
       />
 
       <SettingsSection
@@ -121,6 +125,30 @@
         :current-platform="desktopStore.userData?.platform"
         @update="changeSettings({ tools: $event })"
       />
+
+      <SettingsSection
+        :title="t('settings.profileFilesTitle')"
+        :info="t('settings.profileFilesAccessHint')"
+        bare
+      >
+        <template #actions>
+          <Badge v-if="!areFilesAvailable" tone="muted">
+            {{ t('toolPermissions.sourceOffEverywhere') }}
+          </Badge>
+          <SegmentedControl
+            v-else
+            size="sm"
+            :label="t('settings.profileFilesTitle')"
+            :model-value="
+              effectiveProfileFilesAccess(profile.profileFilesAccess)
+            "
+            :options="profileFilesOptions"
+            @update:model-value="
+              changeProfileFilesAccess($event as ProfileFilesAccess)
+            "
+          />
+        </template>
+      </SettingsSection>
 
       <SettingsSection
         id="profile-project-access"
@@ -205,6 +233,12 @@ import { useRetryToast } from '../../composables/use-retry-toast'
 import { useSettingsContext } from '../../composables/use-settings-context'
 import { useSettingsDraft } from '../../composables/use-settings-draft'
 import useToast from '../../composables/use-toast'
+import {
+  effectiveProfileFilesAccess,
+  withDeviceProfileHttpSettings,
+  withRemovedProfileHttpApproval,
+  withRemovedProfileLeakTarget,
+} from '../../lib/ai-profiles/profile-chat-approvals'
 import { createProfileEditor } from '../../lib/ai-profiles/profile-editor'
 import {
   configProfileFields,
@@ -244,6 +278,7 @@ import FieldPromptTextArea from '../common/FieldPromptTextArea.vue'
 import FieldRow from '../common/FieldRow.vue'
 import InlineNotice from '../common/InlineNotice.vue'
 import PathDisplay from '../common/PathDisplay.vue'
+import SegmentedControl from '../common/SegmentedControl.vue'
 import StateMessage from '../common/StateMessage.vue'
 import SettingsDetailHeader from './SettingsDetailHeader.vue'
 import SettingsProfileCommandTools from './SettingsProfileCommandTools.vue'
@@ -252,7 +287,12 @@ import SettingsProfileMemorySection from './SettingsProfileMemorySection.vue'
 import SettingsProfileProjectAccess from './SettingsProfileProjectAccess.vue'
 import SettingsProfileToolsSection from './SettingsProfileToolsSection.vue'
 import SettingsSection from './SettingsSection.vue'
-import type { HttpSettings, ProfileToolSettings } from '@tyco/shared'
+import type {
+  AddressClass,
+  HttpSettings,
+  ProfileFilesAccess,
+  ProfileToolSettings,
+} from '@tyco/shared'
 
 const props = defineProps<{
   profileId: string
@@ -280,11 +320,62 @@ const updateHttp = (
   void changeSettings(
     profileTools ? { http: shared, tools: profileTools } : { http: shared }
   )
-  const tools = draft.value.tools ?? { sources: {} }
-  const profiles = { ...tools.httpLocal?.profiles }
-  if (device) profiles[props.profileId] = device
-  else delete profiles[props.profileId]
-  draft.value.tools = { ...tools, httpLocal: { ...tools.httpLocal, profiles } }
+  draft.value.tools = withDeviceProfileHttpSettings(
+    draft.value.tools,
+    props.profileId,
+    device
+  )
+}
+
+const profileFilesOptions = computed(() => [
+  {
+    id: 'readAndCreate',
+    name: t('settings.profileFilesReadAndCreate'),
+    title: t('settings.profileFilesReadAndCreateHint'),
+  },
+  {
+    id: 'write',
+    name: t('settings.profileFilesWrite'),
+    title: t('settings.profileFilesWriteHint'),
+  },
+  {
+    id: 'full',
+    name: t('settings.profileFilesFull'),
+    title: t('settings.profileFilesFullHint'),
+  },
+])
+
+function changeProfileFilesAccess(level: ProfileFilesAccess) {
+  void changeSettings({
+    profileFilesAccess: level === 'readAndCreate' ? undefined : level,
+  })
+}
+
+function removeHttpApproval(origin: string, addressClass: AddressClass) {
+  const { shared, device } = withRemovedProfileHttpApproval(
+    profile.value?.chatApprovals,
+    deviceHttp.value,
+    origin,
+    addressClass
+  )
+  if (shared !== profile.value?.chatApprovals) {
+    void changeSettings({ chatApprovals: shared })
+  }
+  if (device !== deviceHttp.value) {
+    draft.value.tools = withDeviceProfileHttpSettings(
+      draft.value.tools,
+      props.profileId,
+      device
+    )
+  }
+}
+
+function removeLeakTarget(target: string) {
+  const next = withRemovedProfileLeakTarget(
+    profile.value?.chatApprovals,
+    target
+  )
+  void changeSettings({ chatApprovals: next })
 }
 
 const { t } = useI18n()

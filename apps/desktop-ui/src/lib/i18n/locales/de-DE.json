@@ -172,7 +172,12 @@
     "searchInChat": "Im Chat suchen",
     "toolAllowSessionHttp": "Lesen von {origin} in diesem Chat erlauben",
     "toolSecretDestination": "Der Wert von {variables} wird an {origin} gesendet",
-    "toolAllowSessionHttpWrite": "Anfragen an {origin} in diesem Chat erlauben"
+    "toolAllowSessionHttpWrite": "Anfragen an {origin} in diesem Chat erlauben",
+    "toolAllowAlwaysOrigin": "Immer für {origin}",
+    "toolAllowAlwaysHost": "Immer für {host}",
+    "toolAllowAlwaysProfileFiles": "Immer in Profildateien",
+    "toolAllowAlwaysProfileFilesFull": "Löschen in Profildateien immer erlauben",
+    "toolAllowAlwaysProject": "Immer in diesem Projekt"
   },
   "chatTools": {
     "files": {
@@ -271,7 +276,11 @@
       "secretOriginInvalid": "Geben Sie eine Adresse wie https://api.example.com ohne Pfad ein.",
       "accessAskHint": "Ein; jede Anfrage fragt zuerst",
       "accessAllowHint": "Ein; Anfragen laufen ohne Rückfrage",
-      "noticePlainHttpSecret": "Geheime Variablen werden unverschlüsselt über HTTP gesendet."
+      "noticePlainHttpSecret": "Geheime Variablen werden unverschlüsselt über HTTP gesendet.",
+      "chatApprovalsTitle": "Aus dem Chat erlaubt",
+      "approvalRead": "Lesen",
+      "approvalWrite": "Schreiben",
+      "onThisDevice": "Auf diesem Gerät"
     }
   },
   "commandRun": {
@@ -1520,7 +1529,15 @@
     "profileMemoryUpdatedAt": "geändert {time}",
     "profileMemoryOverLimit": "Über dem Limit",
     "profileMemoryNearLimit": "Nahe am Limit",
-    "profileMemoryTooLong": "{file} ist länger als sein Limit von {limit} Zeichen. Kürze die Datei oder verdichte sie."
+    "profileMemoryTooLong": "{file} ist länger als sein Limit von {limit} Zeichen. Kürze die Datei oder verdichte sie.",
+    "profileFilesTitle": "Profildateien",
+    "profileFilesAccessHint": "Wie frei dieses Profil Dateien im eigenen Ordner während des Chats ändern darf. Gelöschte Dateien landen im Papierkorb.",
+    "profileFilesReadAndCreate": "Lesen & Erstellen",
+    "profileFilesReadAndCreateHint": "Liest und erstellt neue Dateien ohne Rückfrage; fragt vor dem Bearbeiten, Verschieben oder Löschen.",
+    "profileFilesWrite": "Bearbeiten",
+    "profileFilesWriteHint": "Liest, erstellt, überschreibt und bearbeitet Dateien ohne Rückfrage; fragt vor dem Verschieben oder Löschen.",
+    "profileFilesFull": "Voll",
+    "profileFilesFullHint": "Liest, bearbeitet, verschiebt und löscht Dateien im Profilordner ohne Rückfrage (Löschen erfolgt in den Papierkorb)."
   },
   "shortcuts": { "insertIntoEditor": "In den Editor einfügen" },
   "theme": {
@@ -2004,7 +2021,8 @@
     "sensitiveFilesAsk": "Jedes Mal fragen",
     "sensitiveFilesAllow": "Wie andere Dateien erlauben",
     "sensitiveFilesDeny": "Nie öffnen",
-    "sensitiveFilesPatterns": "Namen"
+    "sensitiveFilesPatterns": "Namen",
+    "chatApprovalsTitle": "Aus dem Chat erlaubt"
   },
   "userDataSetup": {
     "title": "Datenordner einrichten",

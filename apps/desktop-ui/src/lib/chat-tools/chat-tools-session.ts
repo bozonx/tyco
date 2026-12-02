@@ -120,16 +120,40 @@ export function createChatToolsSession(deps: ChatToolsSessionDependencies) {
           .get(approval.toolName)
           ?.preview?.(approval.input, signal, approval.toolCallId)
           .catch(() => undefined)
-        // "always allow" only where it can be saved
+        // "always allow" only where it can be saved; for HTTP, require a
+        // successful Rust `prepare` preview and use its resolved origin/class.
         const { alwaysAllow, ...rest } = approval
+        let resolvedAlwaysAllow:
+          readonly ChatToolAlwaysAllowTarget[] | undefined =
+          alwaysAllow && deps.alwaysAllow ? alwaysAllow : undefined
+        if (
+          resolvedAlwaysAllow?.some((target) => target.kind === 'httpOrigin')
+        ) {
+          if (preview?.kind === 'http-request') {
+            resolvedAlwaysAllow = resolvedAlwaysAllow.map((target) =>
+              target.kind === 'httpOrigin'
+                ? {
+                    kind: 'httpOrigin',
+                    approval: {
+                      ...target.approval,
+                      origin: preview.request.origin,
+                      addressClass: preview.request.addressClass,
+                    },
+                  }
+                : target
+            )
+          } else {
+            resolvedAlwaysAllow = undefined
+          }
+        }
         const shown = {
           ...rest,
-          ...(alwaysAllow && deps.alwaysAllow ? { alwaysAllow } : {}),
+          ...(resolvedAlwaysAllow ? { alwaysAllow: resolvedAlwaysAllow } : {}),
           ...(preview ? { preview } : {}),
         }
         const decision = await approvals.request(shown, signal)
         return decision === 'allow-always'
-          ? persistAlwaysAllow(approval.alwaysAllow)
+          ? persistAlwaysAllow(resolvedAlwaysAllow)
           : decision
       },
     }

@@ -172,7 +172,12 @@
     "searchInChat": "Keresés a csevegésben",
     "toolAllowSessionHttp": "{origin} olvasásának engedélyezése ebben a csevegésben",
     "toolSecretDestination": "A(z) {variables} értéke ide kerül: {origin}",
-    "toolAllowSessionHttpWrite": "Kérések engedélyezése ide: {origin} ebben a csevegésben"
+    "toolAllowSessionHttpWrite": "Kérések engedélyezése ide: {origin} ebben a csevegésben",
+    "toolAllowAlwaysOrigin": "Mindig ehhez: {origin}",
+    "toolAllowAlwaysHost": "Mindig ehhez: {host}",
+    "toolAllowAlwaysProfileFiles": "Mindig a profilfájlokban",
+    "toolAllowAlwaysProfileFilesFull": "Törlés mindig engedélyezve a profilfájlokban",
+    "toolAllowAlwaysProject": "Mindig ebben a projektben"
   },
   "chatTools": {
     "files": {
@@ -271,7 +276,11 @@
       "secretOriginInvalid": "Adjon meg egy címet, például https://api.example.com, útvonal nélkül.",
       "accessAskHint": "Be; minden kérés előbb rákérdez",
       "accessAllowHint": "Be; a kérések kérdés nélkül futnak",
-      "noticePlainHttpSecret": "A titkos változók titkosítás nélkül, HTTP-n keresztül kerülnek elküldésre."
+      "noticePlainHttpSecret": "A titkos változók titkosítás nélkül, HTTP-n keresztül kerülnek elküldésre.",
+      "chatApprovalsTitle": "Csevegésből engedélyezve",
+      "approvalRead": "Olvasás",
+      "approvalWrite": "Írás",
+      "onThisDevice": "Ezen az eszközön"
     }
   },
   "commandRun": {
@@ -1520,7 +1529,15 @@
     "profileMemoryUpdatedAt": "módosítva: {time}",
     "profileMemoryOverLimit": "Túllépte a korlátot",
     "profileMemoryNearLimit": "Közel a korláthoz",
-    "profileMemoryTooLong": "{file} hosszabb a(z) {limit} karakteres korlátnál. Rövidítsd vagy tömörítsd."
+    "profileMemoryTooLong": "{file} hosszabb a(z) {limit} karakteres korlátnál. Rövidítsd vagy tömörítsd.",
+    "profileFilesTitle": "Profilfájlok",
+    "profileFilesAccessHint": "Mennyire szabadon módosíthatja ez a profil a saját mappájában lévő fájlokat csevegés közben. A törölt fájlok a kukába kerülnek.",
+    "profileFilesReadAndCreate": "Olvasás és létrehozás",
+    "profileFilesReadAndCreateHint": "Kérdezés nélkül olvas és hoz létre új fájlokat; szerkesztés, áthelyezés és törlés előtt kérdez.",
+    "profileFilesWrite": "Szerkesztés",
+    "profileFilesWriteHint": "Kérdezés nélkül olvas, létrehoz, felülír és szerkeszt fájlokat; áthelyezés és törlés előtt kérdez.",
+    "profileFilesFull": "Teljes",
+    "profileFilesFullHint": "Kérdezés nélkül olvas, szerkeszt, áthelyez és töröl fájlokat a profilmappában (a törlés a kukába megy)."
   },
   "shortcuts": { "insertIntoEditor": "Beillesztés a szerkesztőbe" },
   "theme": {
@@ -2004,7 +2021,8 @@
     "sensitiveFilesAsk": "Mindig kérdezzen",
     "sensitiveFilesAllow": "Engedélyezés, mint más fájloknál",
     "sensitiveFilesDeny": "Soha ne nyissa meg",
-    "sensitiveFilesPatterns": "Nevek"
+    "sensitiveFilesPatterns": "Nevek",
+    "chatApprovalsTitle": "Csevegésből engedélyezve"
   },
   "userDataSetup": {
     "title": "Adatmappa beállítása",

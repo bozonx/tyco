@@ -7,6 +7,7 @@ import {
   type ChatsChangedEvent,
   type SessionState,
   type StorageChangedEvent,
+  type ToolCatalogSettings,
   type UserConfig,
   type WorkspaceChatHistory,
   maxToolStepsOf,
@@ -49,6 +50,7 @@ import { createChatModel } from './chat-model'
 import { createChatProfileRuntime } from './chat-profile-runtime'
 import { profileTurnOptions } from './chat-profile-turn'
 import {
+  alwaysAllowedDeviceToolsPatchOf,
   alwaysAllowedProfilePatchOf,
   type AlwaysAllowProfilePatch,
 } from '../ai-profiles/profile-always-allow'
@@ -86,6 +88,11 @@ export interface ChatStoreRuntimeDependencies {
     id: string,
     patch: AlwaysAllowProfilePatch
   ) => Promise<void>
+  /**
+   * Saves device-local tool catalog changes (`tools.httpLocal`); rejects on
+   * failure
+   */
+  updateToolCatalog?: (tools: ToolCatalogSettings) => Promise<void>
   getUserConfig: () => UserConfig | undefined
   /** The chat history settings of the workspace of a profile */
   getWorkspaceChatHistory?: (
@@ -256,6 +263,8 @@ export function createChatStoreRuntime(deps: ChatStoreRuntimeDependencies) {
       deps.getUserConfig()?.llm?.tasks.chat.isWebSearchEnabled,
     getProfileTools: () => profile.value?.tools,
     getProfileHttp: () => profile.value?.http,
+    getProfileFilesAccess: () => profile.value?.profileFilesAccess,
+    getProfileChatApprovals: () => profile.value?.chatApprovals,
     getUserConfig: deps.getUserConfig,
     getToolCatalog: () => deps.getUserConfig()?.tools,
     pluginTools: deps.pluginTools,
@@ -265,9 +274,13 @@ export function createChatStoreRuntime(deps: ChatStoreRuntimeDependencies) {
         Boolean(message.attachments?.length || message.images?.length)
       ),
     getConversationText: () =>
-      model.messages.value
-        .filter((message) => message.role === 'user')
-        .map((message) => message.content)
+      [
+        soul.value,
+        ...model.messages.value
+          .filter((message) => message.role === 'user')
+          .map((message) => message.content),
+      ]
+        .filter(Boolean)
         .join('\n'),
     // a chat reopened from the history keeps what its calls brought in
     getPreviousToolResults: () =>
@@ -279,10 +292,20 @@ export function createChatStoreRuntime(deps: ChatStoreRuntimeDependencies) {
         )
       ),
     alwaysAllow: async (targets) => {
-      if (!profileId || !deps.updateProfilePermissions) return
-      const current = (await deps.refreshProfile(profileId)) ?? profile.value
-      const patch = current && alwaysAllowedProfilePatchOf(current, targets)
-      if (patch) await deps.updateProfilePermissions(profileId, patch)
+      if (!profileId) return
+      if (deps.updateProfilePermissions) {
+        const current = (await deps.refreshProfile(profileId)) ?? profile.value
+        const patch = current && alwaysAllowedProfilePatchOf(current, targets)
+        if (patch) await deps.updateProfilePermissions(profileId, patch)
+      }
+      if (deps.updateToolCatalog) {
+        const toolsPatch = alwaysAllowedDeviceToolsPatchOf(
+          deps.getUserConfig()?.tools,
+          profileId,
+          targets
+        )
+        if (toolsPatch) await deps.updateToolCatalog(toolsPatch)
+      }
     },
     // kept with the chat, so that it has them when opened from the history
     onPermissionsChange: (toolPermissions) => {

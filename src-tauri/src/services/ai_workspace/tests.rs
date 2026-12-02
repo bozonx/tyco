@@ -34,6 +34,8 @@ fn profile(id: &str, created_at: u64) -> AiProfile {
         tools: None,
         memory_mode: ProfileMemoryMode::Auto,
         http: None,
+        profile_files_access: None,
+        chat_approvals: None,
         created_at,
         updated_at: created_at,
         revision: None,

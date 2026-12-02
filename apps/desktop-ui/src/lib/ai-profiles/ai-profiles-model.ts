@@ -40,6 +40,8 @@ export type AiProfilePatch = Partial<
     | 'tools'
     | 'memoryMode'
     | 'http'
+    | 'profileFilesAccess'
+    | 'chatApprovals'
   >
 >
 
@@ -240,6 +242,9 @@ export function createAiProfilesModel(deps: AiProfilesModelDependencies) {
         projectPermissions: source.projectPermissions,
         tools: source.tools,
         ...(source.http ? { http: source.http } : {}),
+        ...(source.profileFilesAccess
+          ? { profileFilesAccess: source.profileFilesAccess }
+          : {}),
       },
     })
   }

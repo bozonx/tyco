@@ -113,4 +113,44 @@ describe('SettingsProfileHttpSection', () => {
     wrapper.unmount()
     desktop.dispose()
   })
+
+  it('lists remembered HTTP approvals (shared and device-local) and emits removeApproval', async () => {
+    const desktop = installFakeDesktop()
+    const wrapper = mountWith({
+      secretVariables: [{ id: 'tok', name: 'API_TOKEN' }],
+      chatApprovals: [
+        {
+          origin: 'https://api.example.com',
+          addressClass: 'public',
+          access: 'write',
+          secretVariableIds: ['tok'],
+        },
+      ],
+      device: {
+        access: {},
+        chatApprovals: [
+          {
+            origin: 'http://localhost:8080',
+            addressClass: 'loopback',
+            access: 'read',
+          },
+        ],
+      },
+    })
+    const block = wrapper.find('[data-testid="http-chat-approvals"]')
+    expect(block.exists()).toBe(true)
+    expect(block.text()).toContain('https://api.example.com')
+    expect(block.text()).toContain('API_TOKEN')
+    expect(block.text()).toContain('http://localhost:8080')
+    expect(block.text()).toContain('chatTools.http.onThisDevice')
+
+    const removeButtons = block.findAll('button')
+    await removeButtons[0]!.trigger('click')
+    expect(wrapper.emitted('removeApproval')?.[0]).toEqual([
+      'https://api.example.com',
+      'public',
+    ])
+    wrapper.unmount()
+    desktop.dispose()
+  })
 })

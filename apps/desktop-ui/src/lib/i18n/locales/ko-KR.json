@@ -172,7 +172,12 @@
     "searchInChat": "채팅에서 검색",
     "toolAllowSessionHttp": "이 채팅에서 {origin} 읽기 허용",
     "toolSecretDestination": "{variables} 값이 {origin}(으)로 전송됩니다",
-    "toolAllowSessionHttpWrite": "이 채팅에서 {origin} 요청 허용"
+    "toolAllowSessionHttpWrite": "이 채팅에서 {origin} 요청 허용",
+    "toolAllowAlwaysOrigin": "{origin} 항상 허용",
+    "toolAllowAlwaysHost": "{host} 항상 허용",
+    "toolAllowAlwaysProfileFiles": "프로필 파일에서 항상 허용",
+    "toolAllowAlwaysProfileFilesFull": "프로필 파일 삭제 항상 허용",
+    "toolAllowAlwaysProject": "이 프로젝트에서 항상 허용"
   },
   "chatTools": {
     "files": {
@@ -271,7 +276,11 @@
       "secretOriginInvalid": "https://api.example.com처럼 경로 없는 주소를 입력하세요.",
       "accessAskHint": "켜짐, 요청마다 먼저 묻습니다",
       "accessAllowHint": "켜짐, 요청이 묻지 않고 실행됩니다",
-      "noticePlainHttpSecret": "비밀 변수가 암호화되지 않은 HTTP로 전송됩니다."
+      "noticePlainHttpSecret": "비밀 변수가 암호화되지 않은 HTTP로 전송됩니다.",
+      "chatApprovalsTitle": "채팅에서 허용됨",
+      "approvalRead": "읽기",
+      "approvalWrite": "쓰기",
+      "onThisDevice": "이 기기에서만"
     }
   },
   "commandRun": {
@@ -1520,7 +1529,15 @@
     "profileMemoryUpdatedAt": "{time}에 변경됨",
     "profileMemoryOverLimit": "한도 초과",
     "profileMemoryNearLimit": "한도에 가까움",
-    "profileMemoryTooLong": "{file}이(가) {limit}자 한도를 넘었습니다. 줄이거나 압축하세요."
+    "profileMemoryTooLong": "{file}이(가) {limit}자 한도를 넘었습니다. 줄이거나 압축하세요.",
+    "profileFilesTitle": "프로필 파일",
+    "profileFilesAccessHint": "채팅 중 이 프로필이 자체 폴더의 파일을 얼마나 자유롭게 변경할 수 있는지 설정합니다. 삭제된 파일은 휴지통으로 이동합니다.",
+    "profileFilesReadAndCreate": "읽기 및 생성",
+    "profileFilesReadAndCreateHint": "묻지 않고 읽기 및 새 파일 생성을 수행하며, 편집·이동·삭제 전에 확인합니다.",
+    "profileFilesWrite": "편집",
+    "profileFilesWriteHint": "묻지 않고 읽기·생성·덮어쓰기·편집을 수행하며, 이동·삭제 전에 확인합니다.",
+    "profileFilesFull": "전체",
+    "profileFilesFullHint": "묻지 않고 프로필 폴더의 파일을 읽기·편집·이동·삭제합니다(삭제는 휴지통으로 이동)."
   },
   "shortcuts": { "insertIntoEditor": "편집기에 삽입" },
   "theme": {
@@ -2004,7 +2021,8 @@
     "sensitiveFilesAsk": "매번 묻기",
     "sensitiveFilesAllow": "다른 파일처럼 허용",
     "sensitiveFilesDeny": "열지 않기",
-    "sensitiveFilesPatterns": "이름"
+    "sensitiveFilesPatterns": "이름",
+    "chatApprovalsTitle": "채팅에서 허용됨"
   },
   "userDataSetup": {
     "title": "데이터 폴더 설정",

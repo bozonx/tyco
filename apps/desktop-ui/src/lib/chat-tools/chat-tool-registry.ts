@@ -26,8 +26,10 @@ import {
   stricterAccess,
   type ChatToolPolicy,
 } from './chat-tool-policy'
+import { httpApprovalCoversLeakTarget } from './http-origin-approval'
 import {
   canAskIn,
+  isExplicitProfileToolAllow,
   isGrantedByCommand,
   isOpenWorldTool,
   toolKey,
@@ -196,6 +198,12 @@ export interface ChatToolDefinition {
    */
   isPersonalResult?(output: string): boolean
   /**
+   * Overrides the full session approval key for "allow in this chat" (e.g. a
+   * shared key across all memory write tools). When absent, built from
+   * `chatToolApprovalKey(toolName, approvalScope(input))`.
+   */
+  approvalKey?(input: unknown): string
+  /**
    * What "allow in this session" covers besides the tool, e.g. the project a
    * path is in. The whole tool when absent
    */
@@ -240,6 +248,12 @@ export type ChatToolAlwaysAllowTarget =
       projectId: string
       operations: readonly ('read' | 'write' | 'delete')[]
     }
+  /** The profile's `workspace/` access rises to `write` or `full` */
+  | { kind: 'profileFiles'; access: 'write' | 'full' }
+  /** Remembered HTTP origin approval (shared for `public`, device for local) */
+  | { kind: 'httpOrigin'; approval: HttpOriginApproval }
+  /** Remembered leak target in `AiProfile.chatApprovals.leakTargets` */
+  | { kind: 'leakTarget'; target: string }
 
 /** What a request offers tools for */
 export interface ChatToolContext {
@@ -457,11 +471,11 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
       })
     }
 
-    const approvalKey = (toolName: string, input: unknown) =>
-      chatToolApprovalKey(
-        toolName,
-        definitions.get(toolName)?.approvalScope?.(input)
-      )
+    const approvalKey = (toolName: string, input: unknown) => {
+      const tool = definitions.get(toolName)
+      if (tool?.approvalKey) return tool.approvalKey(input)
+      return chatToolApprovalKey(toolName, tool?.approvalScope?.(input))
+    }
 
     /** The policy of the tool where it is offered */
     const currentScope = () => context.getCurrentScope?.() ?? context.scope
@@ -490,12 +504,27 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
         (!canAskIn(scope) && isGrantedByCommand(scope, catalogToolOf(tool)))
       )
         return undefined
+      // An explicit `allow` in `AiProfile.tools` automatically covers a static
+      // tool's own leak target (without duplicating it in `chatApprovals`).
+      if (
+        !tool.leakTarget &&
+        isExplicitProfileToolAllow(scope, catalogToolOf(tool))
+      )
+        return undefined
       const target = tool.leakTarget
         ? tool.leakTarget(input, deps.policy.isKnownUrl)
         : isOpenWorldTool(tool.annotations)
           ? toolKey(tool.source, tool.catalogName ?? tool.name)
           : undefined
-      return target && !deps.policy.isLeakAllowed(target) ? target : undefined
+      if (!target || deps.policy.isLeakAllowed(target)) return undefined
+      if (scope.kind === 'profile' && scope.chatApprovals) {
+        if (scope.chatApprovals.leakTargets?.includes(target)) return undefined
+        if (
+          httpApprovalCoversLeakTarget(scope.chatApprovals.http ?? [], target)
+        )
+          return undefined
+      }
+      return target
     }
 
     /**
@@ -613,13 +642,26 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
         input,
         isAfterUntrustedContent
       )
-      // "always allow" is a profile's, and pointless for a call already allowed
-      const alwaysAllow =
+      // "always allow" is a profile's: for access/secrets, leak targets, or
+      // explicit HTTP origin approval after untrusted content
+      let alwaysAllow: ChatToolAlwaysAllowTarget[] | undefined
+      if (
         context.scope.kind === 'profile' &&
-        !isAllowed &&
         choices?.canAllowAlways !== false
-          ? alwaysAllowTargetsOf(tool, input)
-          : undefined
+      ) {
+        if (!isAllowed) {
+          alwaysAllow = alwaysAllowTargetsOf(tool, input)
+        } else if (leakTarget) {
+          const toolTarget = tool.alwaysAllowTarget?.(input)
+          alwaysAllow =
+            toolTarget?.kind === 'httpOrigin'
+              ? [toolTarget]
+              : [{ kind: 'leakTarget', target: leakTarget }]
+        } else if (isAfterUntrustedContent) {
+          const toolTarget = tool.alwaysAllowTarget?.(input)
+          if (toolTarget?.kind === 'httpOrigin') alwaysAllow = [toolTarget]
+        }
+      }
       const noticeKey = tool.approvalNoticeKey?.(input)
       return {
         approvalKey: key,

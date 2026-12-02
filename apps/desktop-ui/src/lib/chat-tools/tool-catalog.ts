@@ -1,4 +1,5 @@
 import type {
+  HttpOriginApproval,
   ProfileToolSettings,
   ToolCatalogSettings,
   ToolPolicy,
@@ -454,6 +455,25 @@ export function canGrantProfileCommandTool(source: ToolSourceRef): boolean {
   )
 }
 
+/** Combined profile-level remembered chat approvals (shared + device-local) */
+export interface ResolvedProfileChatApprovals {
+  http?: readonly HttpOriginApproval[]
+  leakTargets?: readonly string[]
+}
+
+/**
+ * Whether `tool` was explicitly set to `allow` in `AiProfile.tools` (as opposed
+ * to only being `allow` by default). An explicit `allow` covers a static tool's
+ * own `leakTarget`.
+ */
+export function isExplicitProfileToolAllow(
+  scope: ToolScope,
+  tool: Pick<CatalogTool, 'source' | 'name'>
+): boolean {
+  if (scope.kind !== 'profile') return false
+  return scope.settings?.tools?.[toolKey(tool.source, tool.name)] === 'allow'
+}
+
 /** Where tools are offered, and what decides about them */
 export type ToolScope =
   /** The "Ask AI" chat: the web by its switch and the helpers, never asking */
@@ -464,6 +484,7 @@ export type ToolScope =
       profileId: string
       settings: ProfileToolSettings | undefined
       catalog: ToolCatalogSettings | undefined
+      chatApprovals?: ResolvedProfileChatApprovals
     }
   /** An AI command: its whitelist, every tool on it runs without asking */
   | {

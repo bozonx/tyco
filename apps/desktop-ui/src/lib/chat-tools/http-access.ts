@@ -275,28 +275,32 @@ export function deviceHttpAccess(
 
 /**
  * The access split into the shared part and the device's, the device part as
- * `tools.httpLocal` keeps it; undefined when it holds nothing
+ * `tools.httpLocal` keeps it; undefined when it holds nothing. Preserves any
+ * existing device-local `chatApprovals` when `existingDevice` is passed.
  */
-export function splitHttpAccess(access: HttpAccessSettings): {
-  shared: HttpAccessSettings
-  device: HttpSettings | undefined
-} {
+export function splitHttpAccess(
+  access: HttpAccessSettings,
+  existingDevice?: HttpSettings
+): { shared: HttpAccessSettings; device: HttpSettings | undefined } {
   const { localNetwork, loopback, ...shared } = access
-  const device = {
+  const deviceAccess = {
     ...(localNetwork ? { localNetwork } : {}),
     ...(loopback ? { loopback } : {}),
   }
-  return {
-    shared,
-    device: Object.keys(device).length ? { access: device } : undefined,
+  const chatApprovals = existingDevice?.chatApprovals
+  const device: HttpSettings = {
+    access: deviceAccess,
+    ...(chatApprovals?.length ? { chatApprovals } : {}),
   }
+  return { shared, device: isEmptyHttpSettings(device) ? undefined : device }
 }
 
 /** Whether profile settings hold nothing but the defaults */
 export const isEmptyHttpSettings = (settings: HttpSettings | undefined) =>
   !settings ||
   (Object.keys(settings.access).length === 0 &&
-    settings.pickedSecretVariableIds === undefined)
+    settings.pickedSecretVariableIds === undefined &&
+    !settings.chatApprovals?.length)
 
 /** Whether command settings hold nothing but the defaults */
 export const isEmptyHttpCommandSettings = (

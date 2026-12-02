@@ -111,6 +111,8 @@ fn visit_command_types(visitor: &mut impl TypeVisitor) {
     visitor.visit::<services::ai_workspace::HttpSecretGrant>();
     visitor.visit::<services::ai_workspace::HttpCommandSettings>();
     visitor.visit::<services::ai_workspace::HttpSettings>();
+    visitor.visit::<services::ai_workspace::ProfileFilesAccess>();
+    visitor.visit::<services::ai_workspace::ProfileChatApprovals>();
     visitor.visit::<services::ai_workspace::AiProfile>();
     visitor.visit::<services::ai_workspace::AiProject>();
     visitor.visit::<services::ai_workspace::ProfileSoul>();

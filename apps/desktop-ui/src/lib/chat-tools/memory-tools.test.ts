@@ -259,6 +259,28 @@ describe('memory-tools', () => {
       expect(MEMORY_INSTRUCTIONS_FULL).not.toContain('size warning')
     })
 
+    it('shares one session approval key across all memory write tools', async () => {
+      const deps = createFakeMemoryDeps()
+      const provider = createMemoryToolProvider(deps)
+      const tools = await provider.tools({
+        ...toolContext('prof-1'),
+        modelId: 'gpt-4',
+        memoryMode: 'auto',
+      })
+      const writeTools = tools.filter((t) =>
+        ['memory_add', 'memory_replace', 'memory_rewrite'].includes(t.name)
+      )
+      expect(writeTools).toHaveLength(3)
+      for (const tool of writeTools) {
+        expect(tool.approvalKey?.({ file: 'core.md' })).toBe(
+          'core:memory:write'
+        )
+        expect(tool.approvalKey?.({ file: 'work.md' })).toBe(
+          'core:memory:write'
+        )
+      }
+    })
+
     it('executes memory_replace and returns replacement or removal confirmation', async () => {
       const deps = createFakeMemoryDeps()
       const provider = createMemoryToolProvider(deps)

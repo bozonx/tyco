@@ -193,6 +193,9 @@ fn validate_profile(profile: &AiProfile) -> Result<(), AppError> {
     if let Some(http) = &profile.http {
         crate::services::ai_tools::http_policy::validate_settings(http, false)?;
     }
+    if let Some(chat_approvals) = &profile.chat_approvals {
+        crate::services::ai_tools::http_policy::validate_profile_chat_approvals(chat_approvals)?;
+    }
     Ok(())
 }
 

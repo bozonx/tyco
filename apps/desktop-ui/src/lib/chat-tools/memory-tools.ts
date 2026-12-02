@@ -412,6 +412,12 @@ export function createMemoryToolProvider(
       return file || '*'
     }
 
+    // All memory write tools share one session approval key so "Allow in this
+    // chat" after untrusted content covers subsequent memory updates to any
+    // file/topic in the same chat.
+    const approvalKey =
+      spec.access === 'write' ? () => 'core:memory:write' : undefined
+
     // the chat keeps no copy of what the user asked to forget
     const storedInput =
       spec.name === 'memory_replace'
@@ -437,6 +443,7 @@ export function createMemoryToolProvider(
       icon: spec.icon,
       description: spec.description,
       inputSchema: spec.inputSchema,
+      ...(approvalKey ? { approvalKey } : {}),
       approvalScope,
       preview,
       execute,

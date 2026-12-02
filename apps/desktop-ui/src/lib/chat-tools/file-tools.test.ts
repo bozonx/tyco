@@ -641,6 +641,61 @@ describe('file-tools', () => {
     })
   })
 
+  describe('profileFilesAccess for workspace/', () => {
+    it('follows readAndCreate, write and full levels and offers alwaysAllowTarget', async () => {
+      let level: 'readAndCreate' | 'write' | 'full' | undefined
+      const { provider } = setup({ getProfileFilesAccess: () => level })
+      const tools = await toolsOf(provider)
+      const write = tools.get('write_file')!
+      const edit = tools.get('edit_file')!
+      const move = tools.get('move_path')!
+      const del = tools.get('delete_path')!
+
+      // Default: readAndCreate
+      expect(
+        write.accessFor!({
+          path: 'workspace/new.md',
+          content: 'a',
+          createOnly: true,
+        })
+      ).toBe('allow')
+      expect(write.accessFor!({ path: 'workspace/a.md', content: 'b' })).toBe(
+        'ask'
+      )
+      expect(
+        write.alwaysAllowTarget!({ path: 'workspace/a.md', content: 'b' })
+      ).toEqual({ kind: 'profileFiles', access: 'write' })
+      expect(del.accessFor!({ path: 'workspace/a.md' })).toBe('ask')
+      expect(del.alwaysAllowTarget!({ path: 'workspace/a.md' })).toEqual({
+        kind: 'profileFiles',
+        access: 'full',
+      })
+
+      // Level: write
+      level = 'write'
+      expect(write.accessFor!({ path: 'workspace/a.md', content: 'b' })).toBe(
+        'allow'
+      )
+      expect(
+        edit.accessFor!({ path: 'workspace/a.md', oldText: 'a', newText: 'b' })
+      ).toBe('allow')
+      expect(
+        move.accessFor!({ from: 'workspace/a.md', to: 'workspace/b.md' })
+      ).toBe('ask')
+      expect(
+        move.alwaysAllowTarget!({
+          from: 'workspace/a.md',
+          to: 'workspace/b.md',
+        })
+      ).toEqual({ kind: 'profileFiles', access: 'full' })
+
+      // Level: full
+      level = 'full'
+      expect(del.accessFor!({ path: 'workspace/a.md' })).toBe('allow')
+      expect(del.alwaysAllowTarget!({ path: 'workspace/a.md' })).toBeUndefined()
+    })
+  })
+
   describe('project instructions', () => {
     const withInstructions: AiFileRoot[] = roots.map((root) =>
       root.path === 'projects/site'

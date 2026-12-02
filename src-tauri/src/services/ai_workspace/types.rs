@@ -151,9 +151,37 @@ pub struct HttpOriginApproval {
     pub secret_variable_ids: Option<Vec<String>>,
 }
 
+/// How freely a profile's chat may change its own `workspace/` files.
+/// Defaults to `readAndCreate`: reading and creating new files run freely,
+/// while overwriting, editing, moving and deleting ask.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+pub enum ProfileFilesAccess {
+    #[default]
+    ReadAndCreate,
+    Write,
+    Full,
+}
+
+/// Narrow permissions remembered from chat approvals ("Always allow") for this
+/// profile. Synced with the profile: covers public HTTP origins and leak
+/// targets.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ProfileChatApprovals {
+    /// Remembered HTTP approvals for public origins.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<HttpOriginApproval>>", optional)]
+    pub http: Vec<HttpOriginApproval>,
+    /// Remembered leak targets (e.g. `host:docs.rs`, `core:web:web_search`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<String>>", optional)]
+    pub leak_targets: Vec<String>,
+}
+
 /// What `http_request` may reach in a profile: the network access and an
 /// optional filter of secret variables. The device part, `tools.httpLocal`,
-/// holds the local destinations only.
+/// holds the local destinations and device-local HTTP approvals only.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct HttpSettings {
@@ -165,6 +193,11 @@ pub struct HttpSettings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub picked_secret_variable_ids: Option<Vec<String>>,
+    /// Device-local remembered HTTP approvals (`private`/`loopback` origins).
+    /// Kept only in `tools.httpLocal.profiles.<id>`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub chat_approvals: Option<Vec<HttpOriginApproval>>,
 }
 
 /// A secret variable an AI command gives out, with the only origin its value
@@ -352,6 +385,16 @@ pub struct AiProfile {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub http: Option<HttpSettings>,
+    /// Access to the profile's own `workspace/` folder in chat; defaults to
+    /// `readAndCreate`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub profile_files_access: Option<ProfileFilesAccess>,
+    /// Narrow permissions remembered from chat approvals (public HTTP origins
+    /// and leak targets).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub chat_approvals: Option<ProfileChatApprovals>,
     pub created_at: u64,
     pub updated_at: u64,
     /// The SHA-256 of the file as it was read, for a save to check that no

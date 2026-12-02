@@ -172,7 +172,12 @@
     "searchInChat": "Αναζήτηση στη συνομιλία",
     "toolAllowSessionHttp": "Να επιτρέπεται η ανάγνωση του {origin} σε αυτή τη συνομιλία",
     "toolSecretDestination": "Η τιμή του {variables} θα σταλεί στο {origin}",
-    "toolAllowSessionHttpWrite": "Να επιτρέπονται αιτήματα προς {origin} σε αυτή τη συνομιλία"
+    "toolAllowSessionHttpWrite": "Να επιτρέπονται αιτήματα προς {origin} σε αυτή τη συνομιλία",
+    "toolAllowAlwaysOrigin": "Πάντα για {origin}",
+    "toolAllowAlwaysHost": "Πάντα για {host}",
+    "toolAllowAlwaysProfileFiles": "Πάντα στα αρχεία προφίλ",
+    "toolAllowAlwaysProfileFilesFull": "Πάντα να επιτρέπεται η διαγραφή στα αρχεία προφίλ",
+    "toolAllowAlwaysProject": "Πάντα σε αυτό το έργο"
   },
   "chatTools": {
     "files": {
@@ -271,7 +276,11 @@
       "secretOriginInvalid": "Εισαγάγετε μια διεύθυνση όπως https://api.example.com, χωρίς διαδρομή.",
       "accessAskHint": "Ενεργό· κάθε αίτημα ρωτά πρώτα",
       "accessAllowHint": "Ενεργό· τα αιτήματα εκτελούνται χωρίς ερώτηση",
-      "noticePlainHttpSecret": "Οι μυστικές μεταβλητές θα σταλούν χωρίς κρυπτογράφηση μέσω HTTP."
+      "noticePlainHttpSecret": "Οι μυστικές μεταβλητές θα σταλούν χωρίς κρυπτογράφηση μέσω HTTP.",
+      "chatApprovalsTitle": "Επιτρέπεται από τη συνομιλία",
+      "approvalRead": "Ανάγνωση",
+      "approvalWrite": "Εγγραφή",
+      "onThisDevice": "Σε αυτή τη συσκευή"
     }
   },
   "commandRun": {
@@ -1520,7 +1529,15 @@
     "profileMemoryUpdatedAt": "άλλαξε {time}",
     "profileMemoryOverLimit": "Πάνω από το όριο",
     "profileMemoryNearLimit": "Κοντά στο όριο",
-    "profileMemoryTooLong": "Το {file} ξεπερνά το όριο των {limit} χαρακτήρων. Συντομεύστε ή συμπτύξτε το."
+    "profileMemoryTooLong": "Το {file} ξεπερνά το όριο των {limit} χαρακτήρων. Συντομεύστε ή συμπτύξτε το.",
+    "profileFilesTitle": "Αρχεία προφίλ",
+    "profileFilesAccessHint": "Πόσο ελεύθερα μπορεί αυτό το προφίλ να αλλάζει αρχεία στον δικό του φάκελο κατά τη συνομιλία. Τα διαγραμμένα αρχεία πηγαίνουν στον κάδο.",
+    "profileFilesReadAndCreate": "Ανάγνωση & δημιουργία",
+    "profileFilesReadAndCreateHint": "Διαβάζει και δημιουργεί νέα αρχεία χωρίς ερώτηση· ρωτά πριν από επεξεργασία, μετακίνηση ή διαγραφή.",
+    "profileFilesWrite": "Επεξεργασία",
+    "profileFilesWriteHint": "Διαβάζει, δημιουργεί, αντικαθιστά και επεξεργάζεται αρχεία χωρίς ερώτηση· ρωτά πριν από μετακίνηση ή διαγραφή.",
+    "profileFilesFull": "Πλήρης",
+    "profileFilesFullHint": "Διαβάζει, επεξεργάζεται, μετακινεί και διαγράφει αρχεία στον φάκελο προφίλ χωρίς ερώτηση (οι διαγραφές πηγαίνουν στον κάδο)."
   },
   "shortcuts": { "insertIntoEditor": "Εισαγωγή στον επεξεργαστή" },
   "theme": {
@@ -2004,7 +2021,8 @@
     "sensitiveFilesAsk": "Ερώτηση κάθε φορά",
     "sensitiveFilesAllow": "Να επιτρέπεται όπως τα άλλα αρχεία",
     "sensitiveFilesDeny": "Να μην ανοίγει ποτέ",
-    "sensitiveFilesPatterns": "Ονόματα"
+    "sensitiveFilesPatterns": "Ονόματα",
+    "chatApprovalsTitle": "Επιτρέπεται από τη συνομιλία"
   },
   "userDataSetup": {
     "title": "Ρύθμιση φακέλου δεδομένων",

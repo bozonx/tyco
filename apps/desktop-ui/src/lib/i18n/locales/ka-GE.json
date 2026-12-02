@@ -172,7 +172,12 @@
     "searchInChat": "ძებნა ჩატში",
     "toolAllowSessionHttp": "{origin}-ის წაკითხვის დაშვება ამ ჩატში",
     "toolSecretDestination": "{variables}-ის მნიშვნელობა გაიგზავნება {origin}-ზე",
-    "toolAllowSessionHttpWrite": "{origin}-ზე მოთხოვნების დაშვება ამ ჩატში"
+    "toolAllowSessionHttpWrite": "{origin}-ზე მოთხოვნების დაშვება ამ ჩატში",
+    "toolAllowAlwaysOrigin": "ყოველთვის {origin}-სთვის",
+    "toolAllowAlwaysHost": "ყოველთვის {host}-სთვის",
+    "toolAllowAlwaysProfileFiles": "ყოველთვის პროფილის ფაილებში",
+    "toolAllowAlwaysProfileFilesFull": "ყოველთვის დაშვებული იყოს წაშლა პროფილის ფაილებში",
+    "toolAllowAlwaysProject": "ყოველთვის ამ პროექტში"
   },
   "chatTools": {
     "files": {
@@ -271,7 +276,11 @@
       "secretOriginInvalid": "შეიყვანეთ მისამართი, როგორიცაა https://api.example.com, ბილიკის გარეშე.",
       "accessAskHint": "ჩართულია; ყოველი მოთხოვნა ჯერ გეკითხებათ",
       "accessAllowHint": "ჩართულია; მოთხოვნები კითხვის გარეშე სრულდება",
-      "noticePlainHttpSecret": "საიდუმლო ცვლადები გაიგზავნება დაუშიფრავად HTTP-ით."
+      "noticePlainHttpSecret": "საიდუმლო ცვლადები გაიგზავნება დაუშიფრავად HTTP-ით.",
+      "chatApprovalsTitle": "ჩატიდან დაშვებული",
+      "approvalRead": "წაკითხვა",
+      "approvalWrite": "ჩაწერა",
+      "onThisDevice": "ამ მოწყობილობაზე"
     }
   },
   "commandRun": {
@@ -1520,7 +1529,15 @@
     "profileMemoryUpdatedAt": "შეიცვალა {time}",
     "profileMemoryOverLimit": "ლიმიტი გადაჭარბებულია",
     "profileMemoryNearLimit": "ლიმიტთან ახლოს",
-    "profileMemoryTooLong": "{file} აღემატება {limit} სიმბოლოს ლიმიტს. შეამოკლეთ ან შეკუმშეთ."
+    "profileMemoryTooLong": "{file} აღემატება {limit} სიმბოლოს ლიმიტს. შეამოკლეთ ან შეკუმშეთ.",
+    "profileFilesTitle": "პროფილის ფაილები",
+    "profileFilesAccessHint": "რამდენად თავისუფლად შეუძლია ამ პროფილს შეცვალოს ფაილები საკუთარ საქაღალდეში ჩატის დროს. წაშლილი ფაილები გადადის სისტემის ნაგვის ურნაში.",
+    "profileFilesReadAndCreate": "წაკითხვა და შექმნა",
+    "profileFilesReadAndCreateHint": "კითხულობს და ქმნის ახალ ფაილებს კითხვის გარეშე; რედაქტირების, გადატანის და წაშლის წინ გეკითხებათ.",
+    "profileFilesWrite": "რედაქტირება",
+    "profileFilesWriteHint": "კითხულობს, ქმნის, ანაცვლებს და არედაქტირებს ფაილებს კითხვის გარეშე; გადატანის და წაშლის წინ გეკითხებათ.",
+    "profileFilesFull": "სრული",
+    "profileFilesFullHint": "კითხულობს, არედაქტირებს, გადააქვს და შლის ფაილებს პროფილის საქაღალდეში კითხვის გარეშე (წაშლილი ფაილები ურნაში გადადის)."
   },
   "shortcuts": { "insertIntoEditor": "რედაქტორში ჩასმა" },
   "theme": {
@@ -2004,7 +2021,8 @@
     "sensitiveFilesAsk": "ყოველ ჯერზე კითხვა",
     "sensitiveFilesAllow": "დაშვება სხვა ფაილების მსგავსად",
     "sensitiveFilesDeny": "არასოდეს გახსნა",
-    "sensitiveFilesPatterns": "სახელები"
+    "sensitiveFilesPatterns": "სახელები",
+    "chatApprovalsTitle": "ჩატიდან დაშვებული"
   },
   "userDataSetup": {
     "title": "მონაცემთა საქაღალდის დაყენება",

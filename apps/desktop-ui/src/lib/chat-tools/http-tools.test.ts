@@ -97,7 +97,16 @@ describe('http-tools', () => {
     const info = set.approvalInfo('http_request', input)
     expect(info.canAllowSession).toBeUndefined()
     expect(info.canAllowBatch).toBe(false)
-    expect(info.alwaysAllow).toBeUndefined()
+    expect(info.alwaysAllow).toEqual([
+      {
+        kind: 'httpOrigin',
+        approval: {
+          origin: 'https://api.example.com',
+          addressClass: 'public',
+          secretVariableIds: ['tok'],
+        },
+      },
+    ])
     expect(info.httpApproval).toEqual({
       origin: 'https://api.example.com',
       addressClass: 'public',
@@ -136,7 +145,16 @@ describe('http-tools', () => {
     const info = set.approvalInfo('http_request', post)
     expect(info.canAllowSession).toBeUndefined()
     expect(info.canAllowBatch).toBeUndefined()
-    expect(info.alwaysAllow).toBeUndefined()
+    expect(info.alwaysAllow).toEqual([
+      {
+        kind: 'httpOrigin',
+        approval: {
+          origin: 'https://api.example.com',
+          addressClass: 'public',
+          access: 'write',
+        },
+      },
+    ])
     expect(info.httpApproval).toEqual({
       origin: 'https://api.example.com',
       addressClass: 'public',
@@ -350,13 +368,47 @@ describe('http-tools before an answer', () => {
     expect(deps.run).not.toHaveBeenCalled()
   })
 
-  it('is only switched on and off by its policy; the rows decide', async () => {
+  it('is only switched on and off by its policy; the rows decide and alwaysAllow targets the origin', async () => {
     const set = (await setup().tools)!
     expect(set.definitions.get('http_request')!.defaultPolicy).toBe('allow')
     const info = set.approvalInfo('http_request', {
       method: 'GET',
       url: 'https://api.example.com/',
     })
-    expect(info.alwaysAllow).toBeUndefined()
+    expect(info.alwaysAllow).toEqual([
+      {
+        kind: 'httpOrigin',
+        approval: {
+          origin: 'https://api.example.com',
+          addressClass: 'public',
+          access: 'read',
+        },
+      },
+    ])
+  })
+
+  it('honors profile chatApprovals and preloads local learnedClasses when internetHttp is off', async () => {
+    const { tools, policy } = setup({
+      access: { internetHttp: 'off', localNetwork: 'ask' },
+      variables: [{ id: 'tok', name: 'TOKEN' }],
+      chatApprovals: [
+        {
+          origin: 'http://nas.local:8080',
+          addressClass: 'private',
+          access: 'write',
+          secretVariableIds: ['tok'],
+        },
+      ],
+    })
+    const set = (await tools)!
+    policy.noteUntrustedContent('https://other.example.com')
+    const localCall = {
+      method: 'POST',
+      url: 'http://nas.local:8080/items',
+      headers: { Authorization: 'Bearer {{var:TOKEN}}' },
+    }
+    // Preloaded private class avoids internetHttp: off denial, and explicit
+    // origin approval skips asksAfterUntrustedContent
+    expect(approve(set)(call(localCall) as never)).toBe('approved')
   })
 })

@@ -172,7 +172,12 @@
     "searchInChat": "Căutare în chat",
     "toolAllowSessionHttp": "Permite citirea {origin} în această conversație",
     "toolSecretDestination": "Valoarea {variables} va fi trimisă la {origin}",
-    "toolAllowSessionHttpWrite": "Permite cereri către {origin} în acest chat"
+    "toolAllowSessionHttpWrite": "Permite cereri către {origin} în acest chat",
+    "toolAllowAlwaysOrigin": "Întotdeauna pentru {origin}",
+    "toolAllowAlwaysHost": "Întotdeauna pentru {host}",
+    "toolAllowAlwaysProfileFiles": "Întotdeauna în fișierele profilului",
+    "toolAllowAlwaysProfileFilesFull": "Permite întotdeauna ștergerea în fișierele profilului",
+    "toolAllowAlwaysProject": "Întotdeauna în acest proiect"
   },
   "chatTools": {
     "files": {
@@ -271,7 +276,11 @@
       "secretOriginInvalid": "Introdu o adresă precum https://api.example.com, fără cale.",
       "accessAskHint": "Activat; fiecare cerere întreabă întâi",
       "accessAllowHint": "Activat; cererile rulează fără întrebări",
-      "noticePlainHttpSecret": "Variabilele secrete vor fi trimise necriptat prin HTTP."
+      "noticePlainHttpSecret": "Variabilele secrete vor fi trimise necriptat prin HTTP.",
+      "chatApprovalsTitle": "Permis din chat",
+      "approvalRead": "Citire",
+      "approvalWrite": "Scriere",
+      "onThisDevice": "Pe acest dispozitiv"
     }
   },
   "commandRun": {
@@ -1520,7 +1529,15 @@
     "profileMemoryUpdatedAt": "modificat {time}",
     "profileMemoryOverLimit": "Peste limită",
     "profileMemoryNearLimit": "Aproape de limită",
-    "profileMemoryTooLong": "{file} depășește limita de {limit} caractere. Scurtează-l sau compactează-l."
+    "profileMemoryTooLong": "{file} depășește limita de {limit} caractere. Scurtează-l sau compactează-l.",
+    "profileFilesTitle": "Fișierele profilului",
+    "profileFilesAccessHint": "Cât de liber poate acest profil să modifice fișierele din propriul folder în timpul chatului. Fișierele șterse ajung în coșul de gunoi.",
+    "profileFilesReadAndCreate": "Citire și creare",
+    "profileFilesReadAndCreateHint": "Citește și creează fișiere noi fără a întreba; întreabă înainte de editare, mutare sau ștergere.",
+    "profileFilesWrite": "Editare",
+    "profileFilesWriteHint": "Citește, creează, suprascrie și editează fișiere fără a întreba; întreabă înainte de mutare sau ștergere.",
+    "profileFilesFull": "Complet",
+    "profileFilesFullHint": "Citește, editează, mută și șterge fișiere din folderul profilului fără a întreba (ștergerile merg în coșul de gunoi)."
   },
   "shortcuts": { "insertIntoEditor": "Inserează în editor" },
   "theme": {
@@ -2004,7 +2021,8 @@
     "sensitiveFilesAsk": "Întreabă de fiecare dată",
     "sensitiveFilesAllow": "Permite ca pe celelalte fișiere",
     "sensitiveFilesDeny": "Nu deschide niciodată",
-    "sensitiveFilesPatterns": "Nume"
+    "sensitiveFilesPatterns": "Nume",
+    "chatApprovalsTitle": "Permis din chat"
   },
   "userDataSetup": {
     "title": "Configurarea folderului de date",

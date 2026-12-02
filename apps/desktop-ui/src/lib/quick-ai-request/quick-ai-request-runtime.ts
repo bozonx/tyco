@@ -10,7 +10,10 @@ import {
 import { computed } from 'vue'
 
 import { createDesktopMemoryAutoCompaction } from '../ai-profiles/memory-auto-compaction'
-import { alwaysAllowedProfilePatchOf } from '../ai-profiles/profile-always-allow'
+import {
+  alwaysAllowedDeviceToolsPatchOf,
+  alwaysAllowedProfilePatchOf,
+} from '../ai-profiles/profile-always-allow'
 import { createDesktopChatTools } from '../chat-tools/desktop-chat-tools'
 import type { PluginChatToolsDependencies } from '../chat-tools/plugin-chat-tools'
 import type { ChatToolApprovalRequest } from '../chat-tools/chat-tool-loop'
@@ -118,6 +121,7 @@ export function createQuickAiRequestRuntime(
    * tools, so that a call allowed "for this session" stays allowed for the
    * follow-up questions
    */
+  const soulByProfile = new Map<string, string>()
   const session = createQuickAiRequestSession({
     createId: deps.createId,
     createTools: ({
@@ -141,12 +145,20 @@ export function createQuickAiRequestRuntime(
           deps.getUserConfig()?.llm?.tasks.chat.isWebSearchEnabled,
         getProfileTools: () => profileOf(profileId)?.tools,
         getProfileHttp: () => profileOf(profileId)?.http,
+        getProfileFilesAccess: () => profileOf(profileId)?.profileFilesAccess,
+        getProfileChatApprovals: () => profileOf(profileId)?.chatApprovals,
         getUserConfig: deps.getUserConfig,
         getToolCatalog: () => deps.getUserConfig()?.tools,
         pluginTools: deps.pluginTools,
         getHasPersonalData: () =>
           Boolean(model.sourceText.value || model.sourceImages.value.length),
-        getConversationText: () => model.conversationText(),
+        getConversationText: () =>
+          [
+            profileId ? soulByProfile.get(profileId) : undefined,
+            model.conversationText(),
+          ]
+            .filter(Boolean)
+            .join('\n'),
         getMaxStepCount: () => maxToolStepsOf(deps.getUserConfig()?.llm),
         warn: (message) => deps.warn(message, 'tools'),
         commands: () => deps.getUserConfig()?.commands ?? [],
@@ -162,6 +174,18 @@ export function createQuickAiRequestRuntime(
                 const patch =
                   current && alwaysAllowedProfilePatchOf(current, targets)
                 if (patch) await deps.updateProfile(profileId, patch)
+                const toolsPatch = alwaysAllowedDeviceToolsPatchOf(
+                  deps.getUserConfig()?.tools,
+                  profileId,
+                  targets
+                )
+                if (toolsPatch) {
+                  const response = await deps.updateUserConfig({
+                    tools: toolsPatch,
+                  })
+                  if (!response.success)
+                    throw new Error(describeError(response.error, t))
+                }
               },
             }
           : {}),
@@ -219,7 +243,11 @@ export function createQuickAiRequestRuntime(
         profileId
           ? await resolveProfileInstructions(profileId, {
               refreshProfile: deps.refreshProfile,
-              readSoul: deps.readSoul,
+              readSoul: async (id) => {
+                const text = await deps.readSoul(id)
+                soulByProfile.set(id, text)
+                return text
+              },
               readCoreMemory: (id) => deps.readMemory(id, 'core.md'),
               listMemoryTopics: async (id) => {
                 const topics = await deps.listMemoryTopics(id)

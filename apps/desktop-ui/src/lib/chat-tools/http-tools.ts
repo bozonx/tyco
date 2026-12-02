@@ -26,8 +26,8 @@ import {
   type HttpContextKind,
 } from './http-access'
 import {
-  findHttpOriginApproval,
-  httpApprovalCoversSecrets,
+  isHttpRequestCoveredByApproval,
+  isHttpRequestExplicitlyApproved,
   type HttpApprovalRequirement,
 } from './http-origin-approval'
 import { HTTP_REQUEST_TOOL, HTTP_SOURCE } from './tool-catalog'
@@ -52,6 +52,8 @@ export interface HttpToolSettings {
   access: HttpAccessSettings
   /** The secret variables given out there that still exist */
   variables: HttpGrantedVariable[]
+  /** Remembered profile-level HTTP origin approvals (shared + device-local) */
+  chatApprovals?: readonly HttpOriginApproval[]
 }
 
 export interface HttpToolsDependencies {
@@ -321,9 +323,32 @@ export function createHttpToolProvider(
       const isProfile = scopeKind === 'profile'
       const callContext = context.callContext
       const settings = () => deps.settingsOf(context)
+      const profileApprovalsOf = (): readonly HttpOriginApproval[] =>
+        isProfile ? (settings()?.chatApprovals ?? []) : []
+      // Preload learned address classes for remembered local/loopback domains
+      // so `assumedClassOfHost` does not misclassify them as `public` before
+      // Rust's `prepare` resolves DNS (e.g. when `internetHttp` is `off`).
+      for (const approval of profileApprovalsOf()) {
+        if (
+          approval.addressClass === 'private' ||
+          approval.addressClass === 'loopback'
+        ) {
+          try {
+            const host = new URL(approval.origin).host
+            if (!learnedClasses.has(host))
+              learnedClasses.set(host, approval.addressClass)
+          } catch {
+            // ignore malformed origin
+          }
+        }
+      }
       // a profile command cannot send the secrets of its profile
       const variables: HttpGrantedVariable[] =
         scopeKind === 'profileCommand' ? [] : (settings()?.variables ?? [])
+      const allApprovalsOf = (policy: ChatToolPolicy): HttpOriginApproval[] => [
+        ...profileApprovalsOf(),
+        ...policy.getHttpApprovals(),
+      ]
       const callOf = (input: unknown) =>
         httpCallOf(input, (host) => learnedClasses.get(host))
       const accessOf = (call: HttpCall) =>
@@ -390,9 +415,40 @@ export function createHttpToolProvider(
             if (!call) return 'ask'
             const access = accessOf(call)
             if (access === 'off') return 'deny'
-            // a secret asks until bound to this origin in the session
+            const req = requirementOf(call)
+            if (
+              req &&
+              isHttpRequestCoveredByApproval(
+                profileApprovalsOf(),
+                req,
+                access === 'allow'
+              )
+            ) {
+              return 'allow'
+            }
+            // a secret asks until bound to this origin in the session or profile
             if (call.secretVariables.length) return 'ask'
             return access
+          },
+          alwaysAllowTarget: (input) => {
+            if (!isProfile) return undefined
+            const call = callOf(input)
+            if (!call) return undefined
+            const req = requirementOf(call)
+            if (!req) return undefined
+            const needsAccess =
+              accessOf(call) !== 'allow' || !req.secretVariableIds.length
+            return {
+              kind: 'httpOrigin',
+              approval: {
+                origin: req.origin,
+                addressClass: req.addressClass,
+                ...(needsAccess ? { access: req.access } : {}),
+                ...(req.secretVariableIds.length
+                  ? { secretVariableIds: [...req.secretVariableIds] }
+                  : {}),
+              },
+            }
           },
           isAllowedForSession: (input, policy: ChatToolPolicy) => {
             if (!isProfile) return false
@@ -400,7 +456,8 @@ export function createHttpToolProvider(
             if (!call) return false
             const req = requirementOf(call)
             if (!req) return false
-            return policy.isHttpAllowedForSession(
+            return isHttpRequestCoveredByApproval(
+              allApprovalsOf(policy),
               req,
               accessOf(call) === 'allow'
             )
@@ -411,7 +468,8 @@ export function createHttpToolProvider(
             if (!call) return false
             const req = requirementOf(call)
             if (!req) return false
-            return policy.isHttpExplicitlyApproved(
+            return isHttpRequestExplicitlyApproved(
+              allApprovalsOf(policy),
               req,
               accessOf(call) === 'allow'
             )
@@ -450,23 +508,24 @@ export function createHttpToolProvider(
               }
             const req = requirementOf(call)
             const hasSecrets = call.secretVariables.length > 0
-            const existingRule = req
-              ? findHttpOriginApproval(
-                  policy.getHttpApprovals(),
-                  req.origin,
-                  req.addressClass
+            const coveredSecretIds = new Set(
+              allApprovalsOf(policy)
+                .filter(
+                  (item) =>
+                    item.origin === req?.origin &&
+                    item.addressClass === req?.addressClass
                 )
-              : undefined
+                .flatMap((item) => item.secretVariableIds ?? [])
+            )
             const hasUnboundSecret =
               hasSecrets &&
               (!req ||
-                !httpApprovalCoversSecrets(existingRule, req.secretVariableIds))
+                req.secretVariableIds.some((id) => !coveredSecretIds.has(id)))
             const isPlainHttpSecret = hasSecrets && !call.isHttps
             return {
               canAllowSession: Boolean(req),
               canAllowBatch: !hasUnboundSecret && !isPlainHttpSecret,
-              // comes back in Stage 2 with profile chatApprovals
-              canAllowAlways: false,
+              canAllowAlways: Boolean(req),
             }
           },
           leakTarget: (input) => {

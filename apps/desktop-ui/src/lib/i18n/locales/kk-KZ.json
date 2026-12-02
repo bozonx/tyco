@@ -172,7 +172,12 @@
     "searchInChat": "Чаттан іздеу",
     "toolAllowSessionHttp": "Осы чатта {origin} оқуға рұқсат ету",
     "toolSecretDestination": "{variables} мәні {origin} мекенжайына жіберіледі",
-    "toolAllowSessionHttpWrite": "Осы чатта {origin} адресіне сұрауларға рұқсат беру"
+    "toolAllowSessionHttpWrite": "Осы чатта {origin} адресіне сұрауларға рұқсат беру",
+    "toolAllowAlwaysOrigin": "{origin} үшін әрқашан",
+    "toolAllowAlwaysHost": "{host} үшін әрқашан",
+    "toolAllowAlwaysProfileFiles": "Профиль файлдарында әрқашан",
+    "toolAllowAlwaysProfileFilesFull": "Профиль файлдарында жоюға әрқашан рұқсат ету",
+    "toolAllowAlwaysProject": "Осы жобада әрқашан"
   },
   "chatTools": {
     "files": {
@@ -271,7 +276,11 @@
       "secretOriginInvalid": "https://api.example.com сияқты жолсыз мекенжай енгізіңіз.",
       "accessAskHint": "Қосулы; әр сұрау алдымен сұрайды",
       "accessAllowHint": "Қосулы; сұраулар сұраусыз орындалады",
-      "noticePlainHttpSecret": "Құпия айнымалылар HTTP арқылы шифрлаусыз жіберіледі."
+      "noticePlainHttpSecret": "Құпия айнымалылар HTTP арқылы шифрлаусыз жіберіледі.",
+      "chatApprovalsTitle": "Чаттан рұқсат етілген",
+      "approvalRead": "Оқу",
+      "approvalWrite": "Жазу",
+      "onThisDevice": "Осы құрылғыда"
     }
   },
   "commandRun": {
@@ -1520,7 +1529,15 @@
     "profileMemoryUpdatedAt": "өзгертілді: {time}",
     "profileMemoryOverLimit": "Шектен асты",
     "profileMemoryNearLimit": "Шекке жақын",
-    "profileMemoryTooLong": "{file} {limit} таңба шегінен ұзын. Файлды қысқартыңыз немесе ықшамдаңыз."
+    "profileMemoryTooLong": "{file} {limit} таңба шегінен ұзын. Файлды қысқартыңыз немесе ықшамдаңыз.",
+    "profileFilesTitle": "Профиль файлдары",
+    "profileFilesAccessHint": "Чат кезінде бұл профиль өз қалтасындағы файлдарды қаншалықты еркін өзгерте алады. Жойылған файлдар жүйенің себетіне түседі.",
+    "profileFilesReadAndCreate": "Оқу және жасау",
+    "profileFilesReadAndCreateHint": "Жаңа файлдарды сұраусыз оқиды және жасайды; өңдеу, жылжыту және жою алдында сұрайды.",
+    "profileFilesWrite": "Өңдеу",
+    "profileFilesWriteHint": "Файлдарды сұраусыз оқиды, жасайды, қайта жазады және өңдейді; жылжыту және жою алдында сұрайды.",
+    "profileFilesFull": "Толық",
+    "profileFilesFullHint": "Профиль қалтасындағы файлдарды сұраусыз оқиды, өңдейді, жылжытады және жояды (жою себетке жіберіледі)."
   },
   "shortcuts": { "insertIntoEditor": "Редакторға кірістіру" },
   "theme": {
@@ -2004,7 +2021,8 @@
     "sensitiveFilesAsk": "Әр жолы сұрау",
     "sensitiveFilesAllow": "Басқа файлдар сияқты рұқсат ету",
     "sensitiveFilesDeny": "Ешқашан ашпау",
-    "sensitiveFilesPatterns": "Атаулар"
+    "sensitiveFilesPatterns": "Атаулар",
+    "chatApprovalsTitle": "Чаттан рұқсат етілген"
   },
   "userDataSetup": {
     "title": "Деректер қалтасын баптау",

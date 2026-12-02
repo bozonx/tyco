@@ -172,7 +172,12 @@
     "searchInChat": "Sohbette ara",
     "toolAllowSessionHttp": "Bu sohbette {origin} okumaya izin ver",
     "toolSecretDestination": "{variables} değeri {origin} adresine gönderilecek",
-    "toolAllowSessionHttpWrite": "Bu sohbette {origin} isteklerine izin ver"
+    "toolAllowSessionHttpWrite": "Bu sohbette {origin} isteklerine izin ver",
+    "toolAllowAlwaysOrigin": "{origin} için her zaman",
+    "toolAllowAlwaysHost": "{host} için her zaman",
+    "toolAllowAlwaysProfileFiles": "Profil dosyalarında her zaman",
+    "toolAllowAlwaysProfileFilesFull": "Profil dosyalarında silmeye her zaman izin ver",
+    "toolAllowAlwaysProject": "Bu projede her zaman"
   },
   "chatTools": {
     "files": {
@@ -271,7 +276,11 @@
       "secretOriginInvalid": "https://api.example.com gibi, yol içermeyen bir adres girin.",
       "accessAskHint": "Açık; her istek önce sorar",
       "accessAllowHint": "Açık; istekler sormadan çalışır",
-      "noticePlainHttpSecret": "Gizli değişkenler şifrelenmeden HTTP üzerinden gönderilecek."
+      "noticePlainHttpSecret": "Gizli değişkenler şifrelenmeden HTTP üzerinden gönderilecek.",
+      "chatApprovalsTitle": "Sohbetten izin verilenler",
+      "approvalRead": "Okuma",
+      "approvalWrite": "Yazma",
+      "onThisDevice": "Bu cihazda"
     }
   },
   "commandRun": {
@@ -1520,7 +1529,15 @@
     "profileMemoryUpdatedAt": "{time} değiştirildi",
     "profileMemoryOverLimit": "Sınır aşıldı",
     "profileMemoryNearLimit": "Sınıra yakın",
-    "profileMemoryTooLong": "{file}, {limit} karakterlik sınırından uzun. Kısaltın veya sıkıştırın."
+    "profileMemoryTooLong": "{file}, {limit} karakterlik sınırından uzun. Kısaltın veya sıkıştırın.",
+    "profileFilesTitle": "Profil dosyaları",
+    "profileFilesAccessHint": "Bu profilin sohbet sırasında kendi klasöründeki dosyaları ne kadar serbestçe değiştirebileceği. Silinen dosyalar çöp kutusuna gider.",
+    "profileFilesReadAndCreate": "Okuma ve oluşturma",
+    "profileFilesReadAndCreateHint": "Sormadan okur ve yeni dosya oluşturur; düzenleme, taşıma ve silme öncesinde sorar.",
+    "profileFilesWrite": "Düzenleme",
+    "profileFilesWriteHint": "Sormadan okur, oluşturur, üzerine yazar ve düzenler; taşıma ve silme öncesinde sorar.",
+    "profileFilesFull": "Tam",
+    "profileFilesFullHint": "Profil klasöründeki dosyaları sormadan okur, düzenler, taşır ve siler (silinenler çöp kutusuna gider)."
   },
   "shortcuts": { "insertIntoEditor": "Editöre ekle" },
   "theme": {
@@ -2000,7 +2017,8 @@
     "sensitiveFilesAsk": "Her seferinde sor",
     "sensitiveFilesAllow": "Diğer dosyalar gibi izin ver",
     "sensitiveFilesDeny": "Asla açma",
-    "sensitiveFilesPatterns": "Adlar"
+    "sensitiveFilesPatterns": "Adlar",
+    "chatApprovalsTitle": "Sohbetten izin verilenler"
   },
   "userDataSetup": {
     "title": "Veri klasörünü ayarla",

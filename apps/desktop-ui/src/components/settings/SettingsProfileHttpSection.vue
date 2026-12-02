@@ -32,6 +32,54 @@
             emit('updateHttp', shared as HttpSettings | undefined, local)
         "
       />
+      <div
+        v-if="allApprovals.length"
+        class="http-chat-approvals"
+        data-testid="http-chat-approvals"
+      >
+        <span class="http-chat-approvals-title">
+          {{ t('chatTools.http.chatApprovalsTitle') }}
+        </span>
+        <div class="http-chat-approvals-list">
+          <div
+            v-for="item in allApprovals"
+            :key="`${item.addressClass}:${item.origin}`"
+            class="http-chat-approval-row"
+          >
+            <div class="http-chat-approval-info">
+              <span class="http-chat-approval-origin">{{ item.origin }}</span>
+              <span class="http-chat-approval-badges">
+                <Badge v-if="item.access" tone="muted">
+                  {{
+                    t(
+                      item.access === 'write'
+                        ? 'chatTools.http.approvalWrite'
+                        : 'chatTools.http.approvalRead'
+                    )
+                  }}
+                </Badge>
+                <Badge
+                  v-for="varId in item.secretVariableIds ?? []"
+                  :key="varId"
+                  tone="muted"
+                >
+                  {{ secretVariableName(varId) }}
+                </Badge>
+                <Badge v-if="isDeviceHttpApproval(item)" tone="muted">
+                  {{ t('chatTools.http.onThisDevice') }}
+                </Badge>
+              </span>
+            </div>
+            <Button
+              size="xs"
+              variant="ghost"
+              icon="mdi:close"
+              :aria-label="t('common.remove')"
+              @click="emit('removeApproval', item.origin, item.addressClass)"
+            />
+          </div>
+        </div>
+      </div>
     </div>
   </SettingsSection>
 </template>
@@ -40,6 +88,7 @@
 import { computed } from 'vue'
 
 import { useI18n } from '../../composables/use-i18n'
+import { isDeviceHttpApproval } from '../../lib/ai-profiles/profile-chat-approvals'
 import {
   emptyHttpSettings,
   isEmptyHttpSettings,
@@ -56,11 +105,14 @@ import {
 } from '../../lib/chat-tools/tool-catalog'
 import { CORE_CATALOG } from '../../lib/chat-tools/tool-catalog-entries'
 import Badge from '../common/Badge.vue'
+import Button from '../common/Button.vue'
 import SegmentedControl from '../common/SegmentedControl.vue'
 import HttpToolSettings from './HttpToolSettings.vue'
 import SettingsSection from './SettingsSection.vue'
 import type {
+  AddressClass,
   HttpAccess,
+  HttpOriginApproval,
   HttpSettings,
   ProfileToolSettings,
   ToolCatalogSettings,
@@ -77,8 +129,10 @@ const props = defineProps<{
   catalog: ToolCatalogSettings | undefined
   /** Synced with the profile */
   http: HttpSettings | undefined
-  /** Kept on this device: the local destinations */
+  /** Kept on this device: the local destinations and local approvals */
   device: HttpSettings | undefined
+  /** Remembered public HTTP origin approvals synced with the profile */
+  chatApprovals?: readonly HttpOriginApproval[]
   secretVariables: readonly { id: string; name: string }[]
   hasValue: (variableId: string) => boolean
 }>()
@@ -90,6 +144,7 @@ const emit = defineEmits<{
     device: HttpSettings | undefined,
     tools?: ProfileToolSettings,
   ]
+  removeApproval: [origin: string, addressClass: AddressClass]
 }>()
 const { t } = useI18n()
 
@@ -131,6 +186,15 @@ const stateOptions = computed(() => [
   },
 ])
 
+const allApprovals = computed<HttpOriginApproval[]>(() => [
+  ...(props.chatApprovals ?? []),
+  ...(props.device?.chatApprovals ?? []),
+])
+
+const secretVariableName = (variableId: string) =>
+  props.secretVariables.find((item) => item.id === variableId)?.name ??
+  variableId
+
 function setState(next: HttpAccess) {
   const updated = withSourceState(
     props.tools,
@@ -141,7 +205,7 @@ function setState(next: HttpAccess) {
     if (updated) emit('updateTools', updated)
     return
   }
-  const split = splitHttpAccess(withEveryHttpAccess(next))
+  const split = splitHttpAccess(withEveryHttpAccess(next), props.device)
   const shared = {
     ...(props.http ?? emptyHttpSettings()),
     access: split.shared,
@@ -154,3 +218,49 @@ function setState(next: HttpAccess) {
   )
 }
 </script>
+
+<style scoped>
+.http-chat-approvals {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding-top: var(--space-sm);
+  border-top: 1px solid var(--app-border-subtle);
+}
+.http-chat-approvals-title {
+  font-size: var(--text-caption);
+  font-weight: 500;
+  color: var(--app-text-muted);
+}
+.http-chat-approvals-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+.http-chat-approval-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-sm);
+  background: var(--app-surface-raised);
+}
+.http-chat-approval-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+.http-chat-approval-origin {
+  font-size: var(--text-caption);
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.http-chat-approval-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+</style>

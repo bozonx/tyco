@@ -172,7 +172,12 @@
     "searchInChat": "チャット内を検索",
     "toolAllowSessionHttp": "このチャットで {origin} の読み取りを許可",
     "toolSecretDestination": "{variables} の値は {origin} に送信されます",
-    "toolAllowSessionHttpWrite": "このチャットで {origin} へのリクエストを許可"
+    "toolAllowSessionHttpWrite": "このチャットで {origin} へのリクエストを許可",
+    "toolAllowAlwaysOrigin": "{origin} を常に許可",
+    "toolAllowAlwaysHost": "{host} を常に許可",
+    "toolAllowAlwaysProfileFiles": "プロフィールファイルで常に許可",
+    "toolAllowAlwaysProfileFilesFull": "プロフィールファイルの削除を常に許可",
+    "toolAllowAlwaysProject": "このプロジェクトで常に許可"
   },
   "chatTools": {
     "files": {
@@ -271,7 +276,11 @@
       "secretOriginInvalid": "https://api.example.com のような、パスのないアドレスを入力してください。",
       "accessAskHint": "オン。リクエストごとに先に確認します",
       "accessAllowHint": "オン。リクエストは確認なしで実行されます",
-      "noticePlainHttpSecret": "シークレット変数は暗号化されていない HTTP で送信されます。"
+      "noticePlainHttpSecret": "シークレット変数は暗号化されていない HTTP で送信されます。",
+      "chatApprovalsTitle": "チャットから許可済み",
+      "approvalRead": "読み取り",
+      "approvalWrite": "書き込み",
+      "onThisDevice": "このデバイスのみ"
     }
   },
   "commandRun": {
@@ -1520,7 +1529,15 @@
     "profileMemoryUpdatedAt": "{time} に変更",
     "profileMemoryOverLimit": "上限超過",
     "profileMemoryNearLimit": "上限に近い",
-    "profileMemoryTooLong": "{file} は上限の {limit} 文字を超えています。短くするか圧縮してください。"
+    "profileMemoryTooLong": "{file} は上限の {limit} 文字を超えています。短くするか圧縮してください。",
+    "profileFilesTitle": "プロフィールファイル",
+    "profileFilesAccessHint": "チャット中にこのプロフィールが専用フォルダー内のファイルをどれだけ自由に変更できるかを設定します。削除されたファイルはゴミ箱に移動されます。",
+    "profileFilesReadAndCreate": "読み取りと作成",
+    "profileFilesReadAndCreateHint": "確認なしで読み取りと新規作成を行い、編集・移動・削除の前に確認します。",
+    "profileFilesWrite": "編集",
+    "profileFilesWriteHint": "確認なしで読み取り・作成・上書き・編集を行い、移動・削除の前に確認します。",
+    "profileFilesFull": "フル",
+    "profileFilesFullHint": "確認なしでプロフィールフォルダー内の読み取り・編集・移動・削除を行います（削除はゴミ箱へ）。"
   },
   "shortcuts": { "insertIntoEditor": "エディターに挿入" },
   "theme": {
@@ -2000,7 +2017,8 @@
     "sensitiveFilesAsk": "毎回確認する",
     "sensitiveFilesAllow": "他のファイルと同様に許可",
     "sensitiveFilesDeny": "開かない",
-    "sensitiveFilesPatterns": "名前"
+    "sensitiveFilesPatterns": "名前",
+    "chatApprovalsTitle": "チャットから許可済み"
   },
   "userDataSetup": {
     "title": "データフォルダーの設定",

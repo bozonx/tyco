@@ -172,7 +172,12 @@
     "toolAllowAlwaysDelete": "Always allow deleting",
     "toolAllowSessionHttp": "Allow reading {origin} in this chat",
     "toolSecretDestination": "The value of {variables} is sent to {origin}",
-    "toolAllowSessionHttpWrite": "Allow requests to {origin} in this chat"
+    "toolAllowSessionHttpWrite": "Allow requests to {origin} in this chat",
+    "toolAllowAlwaysOrigin": "Always for {origin}",
+    "toolAllowAlwaysHost": "Always for {host}",
+    "toolAllowAlwaysProfileFiles": "Always in profile files",
+    "toolAllowAlwaysProfileFilesFull": "Always allow delete in profile files",
+    "toolAllowAlwaysProject": "Always in this project"
   },
   "chatTools": {
     "files": {
@@ -271,7 +276,11 @@
       "secretOriginInvalid": "Enter an address like https://api.example.com, without a path.",
       "accessAskHint": "On; every request asks first",
       "accessAllowHint": "On; requests run without asking",
-      "noticePlainHttpSecret": "Secret variables will be sent unencrypted over plain HTTP."
+      "noticePlainHttpSecret": "Secret variables will be sent unencrypted over plain HTTP.",
+      "chatApprovalsTitle": "Allowed from chat",
+      "approvalRead": "Read",
+      "approvalWrite": "Write",
+      "onThisDevice": "On this device"
     }
   },
   "commandRun": {
@@ -1520,7 +1529,15 @@
     "profileMemoryUpdatedAt": "changed {time}",
     "profileMemoryOverLimit": "Over the limit",
     "profileMemoryNearLimit": "Near the limit",
-    "profileMemoryTooLong": "{file} is longer than its limit of {limit} characters. Shorten it or compact it."
+    "profileMemoryTooLong": "{file} is longer than its limit of {limit} characters. Shorten it or compact it.",
+    "profileFilesTitle": "Profile files",
+    "profileFilesAccessHint": "How freely this profile may change files in its own folder during chat. Deleted files go to the OS trash.",
+    "profileFilesReadAndCreate": "Read & create",
+    "profileFilesReadAndCreateHint": "Reads and creates new files without asking; asks before editing, moving or deleting.",
+    "profileFilesWrite": "Edit",
+    "profileFilesWriteHint": "Reads, creates, overwrites and edits files without asking; asks before moving or deleting.",
+    "profileFilesFull": "Full",
+    "profileFilesFullHint": "Reads, edits, moves and deletes files in the profile folder without asking (deletions go to the trash)."
   },
   "shortcuts": { "insertIntoEditor": "Insert into editor" },
   "theme": {
@@ -2004,7 +2021,8 @@
     "sensitiveFilesAsk": "Ask every time",
     "sensitiveFilesAllow": "Allow like other files",
     "sensitiveFilesDeny": "Never open",
-    "sensitiveFilesPatterns": "Names"
+    "sensitiveFilesPatterns": "Names",
+    "chatApprovalsTitle": "Allowed from chat"
   },
   "userDataSetup": {
     "title": "Set up your data folder",

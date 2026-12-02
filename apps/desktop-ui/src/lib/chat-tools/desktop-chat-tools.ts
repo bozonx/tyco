@@ -13,6 +13,8 @@ import {
   type HttpSettings,
   type HttpToolOutput,
   type HttpToolRequest,
+  type ProfileChatApprovals,
+  type ProfileFilesAccess,
   type ProfileMemoryChange,
   type ProfileMemoryMode,
   type ProfileMemorySearchResult,
@@ -24,6 +26,10 @@ import {
   sensitiveFileRules,
 } from '@tyco/shared'
 
+import {
+  deviceProfileHttpSettings,
+  mergedProfileHttpApprovals,
+} from '../ai-profiles/profile-chat-approvals'
 import { createReplyBlocksToolProvider } from '../reply-blocks/reply-blocks-tool'
 import type { OperationLookup } from '../operations/operation-types'
 import type { CommandEnvironment } from '../variables/command-variables'
@@ -198,6 +204,10 @@ export interface DesktopHttpToolsDependencies {
   getUserConfig: () => UserConfig | undefined
   /** The shared HTTP settings of a profile, from its `profile.json` */
   getProfileHttp?: (profileId: string) => HttpSettings | undefined
+  /** The shared remembered chat approvals of a profile, from its `profile.json` */
+  getProfileChatApprovals?: (
+    profileId: string
+  ) => ProfileChatApprovals | undefined
 }
 
 /** The HTTP tool as the desktop runs it, for profile chats and AI commands */
@@ -243,12 +253,20 @@ export function createDesktopHttpToolProvider(
         const granted = picked
           ? allSecrets.filter((item) => picked.includes(item.id))
           : allSecrets
+        const chatApprovals =
+          scope.kind === 'profile'
+            ? mergedProfileHttpApprovals(
+                deps.getProfileChatApprovals?.(scope.profileId),
+                deviceProfileHttpSettings(config?.tools, scope.profileId)
+              )
+            : undefined
         return {
           access: mergedHttpAccess(
             shared?.access,
             deviceHttpAccess(config?.tools, 'profiles', scope.profileId)
           ),
           variables: granted.map((item) => ({ id: item.id, name: item.name })),
+          ...(chatApprovals?.length ? { chatApprovals } : {}),
         }
       }
       if (scope.kind === 'aiCommand') {
@@ -321,6 +339,10 @@ export interface DesktopChatToolsDependencies {
   getUserConfig?: () => UserConfig | undefined
   /** The shared HTTP settings of the chat's profile */
   getProfileHttp?: () => HttpSettings | undefined
+  /** How freely the chat's profile may change its `workspace/` files */
+  getProfileFilesAccess?: () => ProfileFilesAccess | undefined
+  /** The shared remembered chat approvals of the chat's profile */
+  getProfileChatApprovals?: () => ProfileChatApprovals | undefined
 }
 
 type DesktopChatToolProviderDependencies = Omit<
@@ -365,6 +387,7 @@ export function createDesktopChatToolProviders(
     getProjectId: deps.getProjectId,
     getSensitiveFiles: () =>
       sensitiveFileRules(deps.getToolCatalog?.()?.sensitiveFiles),
+    getProfileFilesAccess: deps.getProfileFilesAccess,
     warn: deps.warn,
   })
   const memoryContext = (profileId: string): ToolCallContext =>
@@ -416,6 +439,7 @@ export function createDesktopChatToolProviders(
         warn: deps.warn,
         getUserConfig,
         getProfileHttp: () => deps.getProfileHttp?.(),
+        getProfileChatApprovals: () => deps.getProfileChatApprovals?.(),
       })
     : undefined
   const systemToolProvider = deps.systemContext
@@ -462,15 +486,35 @@ export function createDesktopChatTools(deps: DesktopChatToolsDependencies) {
   /** Where the chat's tools are offered: "Ask AI" or the profile */
   const toolScope = (
     profileTools: ProfileToolSettings | undefined
-  ): ToolScope =>
-    deps.profileId === null
-      ? { kind: 'askAi', isWebEnabled: deps.isAskAiWebEnabled?.() !== false }
-      : {
-          kind: 'profile',
-          profileId: deps.profileId,
-          settings: profileTools,
-          catalog: deps.getToolCatalog?.(),
-        }
+  ): ToolScope => {
+    if (deps.profileId === null) {
+      return {
+        kind: 'askAi',
+        isWebEnabled: deps.isAskAiWebEnabled?.() !== false,
+      }
+    }
+    const catalog = deps.getToolCatalog?.()
+    const sharedApprovals = deps.getProfileChatApprovals?.()
+    const httpApprovals = mergedProfileHttpApprovals(
+      sharedApprovals,
+      deviceProfileHttpSettings(catalog, deps.profileId)
+    )
+    const leakTargets = sharedApprovals?.leakTargets ?? []
+    return {
+      kind: 'profile',
+      profileId: deps.profileId,
+      settings: profileTools,
+      catalog,
+      ...(httpApprovals.length || leakTargets.length
+        ? {
+            chatApprovals: {
+              ...(httpApprovals.length ? { http: httpApprovals } : {}),
+              ...(leakTargets.length ? { leakTargets } : {}),
+            },
+          }
+        : {}),
+    }
+  }
 
   /** The tools of a turn on the model picked in the chat */
   const turnTools = async (

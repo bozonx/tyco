@@ -101,4 +101,23 @@ describe('SettingsProfileToolsSection', () => {
     expect(hints.join('\n')).toContain('toolPermissions.pluginCapabilities')
     expect(on.text()).toContain('toolPermissions.hintOpenWorld')
   })
+
+  it('lists remembered leak targets and emits removeLeakTarget', async () => {
+    const wrapper = mount(SettingsProfileToolsSection, {
+      props: {
+        sources: [web],
+        tools: undefined,
+        catalog: undefined,
+        leakTargets: ['host:docs.rs', 'core:web:web_search'],
+      },
+    })
+    const block = wrapper.find('[data-testid="tool-leak-approvals"]')
+    expect(block.exists()).toBe(true)
+    expect(block.text()).toContain('docs.rs')
+    expect(block.text()).toContain('core:web:web_search')
+
+    const buttons = block.findAll('button')
+    await buttons[0]!.trigger('click')
+    expect(wrapper.emitted('removeLeakTarget')?.[0]).toEqual(['host:docs.rs'])
+  })
 })

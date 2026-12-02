@@ -172,7 +172,12 @@
     "searchInChat": "Rechercher dans le chat",
     "toolAllowSessionHttp": "Autoriser la lecture de {origin} dans cette discussion",
     "toolSecretDestination": "La valeur de {variables} sera envoyée à {origin}",
-    "toolAllowSessionHttpWrite": "Autoriser les requêtes vers {origin} dans cette discussion"
+    "toolAllowSessionHttpWrite": "Autoriser les requêtes vers {origin} dans cette discussion",
+    "toolAllowAlwaysOrigin": "Toujours pour {origin}",
+    "toolAllowAlwaysHost": "Toujours pour {host}",
+    "toolAllowAlwaysProfileFiles": "Toujours dans les fichiers du profil",
+    "toolAllowAlwaysProfileFilesFull": "Toujours autoriser la suppression dans les fichiers du profil",
+    "toolAllowAlwaysProject": "Toujours dans ce projet"
   },
   "chatTools": {
     "files": {
@@ -271,7 +276,11 @@
       "secretOriginInvalid": "Saisissez une adresse comme https://api.example.com, sans chemin.",
       "accessAskHint": "Activé ; chaque requête demande d’abord",
       "accessAllowHint": "Activé ; les requêtes s’exécutent sans demander",
-      "noticePlainHttpSecret": "Les variables secrètes seront envoyées en clair via HTTP."
+      "noticePlainHttpSecret": "Les variables secrètes seront envoyées en clair via HTTP.",
+      "chatApprovalsTitle": "Autorisé depuis le chat",
+      "approvalRead": "Lecture",
+      "approvalWrite": "Écriture",
+      "onThisDevice": "Sur cet appareil"
     }
   },
   "commandRun": {
@@ -1520,7 +1529,15 @@
     "profileMemoryUpdatedAt": "modifié {time}",
     "profileMemoryOverLimit": "Limite dépassée",
     "profileMemoryNearLimit": "Proche de la limite",
-    "profileMemoryTooLong": "{file} dépasse sa limite de {limit} caractères. Raccourcissez-le ou condensez-le."
+    "profileMemoryTooLong": "{file} dépasse sa limite de {limit} caractères. Raccourcissez-le ou condensez-le.",
+    "profileFilesTitle": "Fichiers du profil",
+    "profileFilesAccessHint": "Niveau de liberté de ce profil pour modifier les fichiers de son propre dossier pendant le chat. Les fichiers supprimés vont dans la corbeille.",
+    "profileFilesReadAndCreate": "Lecture et création",
+    "profileFilesReadAndCreateHint": "Lit et crée de nouveaux fichiers sans demander ; demande avant de modifier, déplacer ou supprimer.",
+    "profileFilesWrite": "Modification",
+    "profileFilesWriteHint": "Lit, crée, écrase et modifie les fichiers sans demander ; demande avant de déplacer ou supprimer.",
+    "profileFilesFull": "Complet",
+    "profileFilesFullHint": "Lit, modifie, déplace et supprime les fichiers du dossier du profil sans demander (les suppressions vont dans la corbeille)."
   },
   "shortcuts": { "insertIntoEditor": "Insérer dans l’éditeur" },
   "theme": {
@@ -2004,7 +2021,8 @@
     "sensitiveFilesAsk": "Demander à chaque fois",
     "sensitiveFilesAllow": "Autoriser comme les autres fichiers",
     "sensitiveFilesDeny": "Ne jamais ouvrir",
-    "sensitiveFilesPatterns": "Noms"
+    "sensitiveFilesPatterns": "Noms",
+    "chatApprovalsTitle": "Autorisé depuis le chat"
   },
   "userDataSetup": {
     "title": "Configuration du dossier de données",

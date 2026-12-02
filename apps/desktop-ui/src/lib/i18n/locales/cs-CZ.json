@@ -172,7 +172,12 @@
     "searchInChat": "Hledat v chatu",
     "toolAllowSessionHttp": "Povolit čtení {origin} v tomto chatu",
     "toolSecretDestination": "Hodnota {variables} bude odeslána na {origin}",
-    "toolAllowSessionHttpWrite": "Povolit požadavky na {origin} v tomto chatu"
+    "toolAllowSessionHttpWrite": "Povolit požadavky na {origin} v tomto chatu",
+    "toolAllowAlwaysOrigin": "Vždy pro {origin}",
+    "toolAllowAlwaysHost": "Vždy pro {host}",
+    "toolAllowAlwaysProfileFiles": "Vždy v souborech profilu",
+    "toolAllowAlwaysProfileFilesFull": "Vždy povolit mazání v souborech profilu",
+    "toolAllowAlwaysProject": "Vždy v tomto projektu"
   },
   "chatTools": {
     "files": {
@@ -271,7 +276,11 @@
       "secretOriginInvalid": "Zadejte adresu jako https://api.example.com, bez cesty.",
       "accessAskHint": "Zapnuto; každý požadavek se nejdřív zeptá",
       "accessAllowHint": "Zapnuto; požadavky běží bez dotazů",
-      "noticePlainHttpSecret": "Tajné proměnné budou odeslány nešifrovaně přes HTTP."
+      "noticePlainHttpSecret": "Tajné proměnné budou odeslány nešifrovaně přes HTTP.",
+      "chatApprovalsTitle": "Povoleno z chatu",
+      "approvalRead": "Čtení",
+      "approvalWrite": "Zápis",
+      "onThisDevice": "Na tomto zařízení"
     }
   },
   "commandRun": {
@@ -1520,7 +1529,15 @@
     "profileMemoryUpdatedAt": "změněno {time}",
     "profileMemoryOverLimit": "Překročen limit",
     "profileMemoryNearLimit": "Blízko limitu",
-    "profileMemoryTooLong": "{file} je delší než jeho limit {limit} znaků. Zkraťte jej nebo zhustěte."
+    "profileMemoryTooLong": "{file} je delší než jeho limit {limit} znaků. Zkraťte jej nebo zhustěte.",
+    "profileFilesTitle": "Soubory profilu",
+    "profileFilesAccessHint": "Jak volně může tento profil měnit soubory ve své složce během chatu. Smazané soubory putují do koše.",
+    "profileFilesReadAndCreate": "Čtení a vytváření",
+    "profileFilesReadAndCreateHint": "Čte a vytváří nové soubory bez ptaní; ptá se před úpravou, přesunem nebo smazáním.",
+    "profileFilesWrite": "Úpravy",
+    "profileFilesWriteHint": "Čte, vytváří, přepisuje a upravuje soubory bez ptaní; ptá se před přesunem nebo smazáním.",
+    "profileFilesFull": "Plný",
+    "profileFilesFullHint": "Čte, upravuje, přesouvá a maže soubory ve složce profilu bez ptaní (mazání jde do koše)."
   },
   "shortcuts": { "insertIntoEditor": "Vložit do editoru" },
   "theme": {
@@ -2004,7 +2021,8 @@
     "sensitiveFilesAsk": "Pokaždé se ptát",
     "sensitiveFilesAllow": "Povolit jako ostatní soubory",
     "sensitiveFilesDeny": "Nikdy neotevírat",
-    "sensitiveFilesPatterns": "Názvy"
+    "sensitiveFilesPatterns": "Názvy",
+    "chatApprovalsTitle": "Povoleno z chatu"
   },
   "userDataSetup": {
     "title": "Nastavení složky dat",

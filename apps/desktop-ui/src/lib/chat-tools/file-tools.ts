@@ -5,6 +5,7 @@ import type {
   AiFileRoot,
   AiFileToolOutput,
   AiFileToolRequest,
+  ProfileFilesAccess,
   ProjectAccessMode,
   SensitiveFileRules,
   ToolAnnotations,
@@ -13,6 +14,7 @@ import type {
 import { isSensitivePath, sensitiveFileRules } from '@tyco/shared'
 import type { JsonSchema } from '@tyco/plugin-sdk'
 
+import { effectiveProfileFilesAccess } from '../ai-profiles/profile-chat-approvals'
 import {
   profileCommandFileRoots,
   profileCommandSensitiveAccess,
@@ -89,6 +91,11 @@ export interface FileToolsDependencies {
    * absent
    */
   getSensitiveFiles?: () => SensitiveFileRules
+  /**
+   * How freely the profile's chat may change `workspace/`; defaults to
+   * `readAndCreate`
+   */
+  getProfileFilesAccess?: () => ProfileFilesAccess | undefined
   warn?: (message: string) => void
 }
 
@@ -581,17 +588,25 @@ export function createFileToolProvider(
       )
     }
 
+    const profileFilesAskFor = (access: FileAccess, input: Input): boolean => {
+      if (access === 'read') return false
+      const level = effectiveProfileFilesAccess(deps.getProfileFilesAccess?.())
+      if (level === 'full') return false
+      if (level === 'write') return access === 'delete'
+      return !(spec.name === 'write_file' && input.createOnly === true)
+    }
+
     // the permissions of the roots of a call decide; the tool's policy may
     // ask for more
     const accessFor = (input: unknown): ProjectAccessMode => {
-      const targets = targetsOf(inputOf(input))
+      const resolved = inputOf(input)
+      const targets = targetsOf(resolved)
       // a path outside every root fails in Rust, with a reason for the model
       if (targets.some((target) => !target.root)) return 'allow'
       const access = stricterAccess(
         ...targets.map(({ root, access }) =>
           root!.path === PROFILE_FILES_ROOT &&
-          access !== 'read' &&
-          !(spec.name === 'write_file' && inputOf(input).createOnly === true)
+          profileFilesAskFor(access, resolved)
             ? stricterAccess(root![access], 'ask')
             : root![access]
         )
@@ -600,24 +615,39 @@ export function createFileToolProvider(
     }
 
     /**
-     * "Always allow" raises the permission of the call's project; deleting
-     * where writing asks raises both, as the button says
+     * "Always allow" raises the permission of the call's project or of the
+     * profile's `workspace/` folder; deleting where writing asks raises both,
+     * as the button says
      */
     const alwaysAllowTarget = (
       input: unknown
     ): ChatToolAlwaysAllowTarget | undefined => {
-      // a file that may hold secrets asks whatever the project allows
+      // a file that may hold secrets asks whatever the project or workspace allows
       if (spec.access === 'read' || asksForSensitive(input)) return undefined
-      const targets = targetsOf(inputOf(input))
+      const resolved = inputOf(input)
+      const targets = targetsOf(resolved)
       if (targets.some((target) => !target.root)) return undefined
-      const inProjects = targets.filter((target) =>
-        target.root!.path.startsWith(PROJECT_ROOT_PREFIX)
-      )
-      const roots = [...new Set(inProjects.map((target) => target.root!))]
-      // one project at a time: a move between two is allowed once
+      const nonRead = targets.filter((target) => target.access !== 'read')
+      const roots = [...new Set(nonRead.map((target) => target.root!))]
+      // one root at a time: a move between two roots is allowed once/session
       if (roots.length !== 1) return undefined
       const root = roots[0]!
-      const needed = new Set(inProjects.map((target) => target.access))
+      if (root.path === PROFILE_FILES_ROOT) {
+        const needed = new Set(nonRead.map((target) => target.access))
+        const current = effectiveProfileFilesAccess(
+          deps.getProfileFilesAccess?.()
+        )
+        if (needed.has('delete')) {
+          return current === 'full'
+            ? undefined
+            : { kind: 'profileFiles', access: 'full' }
+        }
+        return current === 'readAndCreate'
+          ? { kind: 'profileFiles', access: 'write' }
+          : undefined
+      }
+      if (!root.path.startsWith(PROJECT_ROOT_PREFIX)) return undefined
+      const needed = new Set(nonRead.map((target) => target.access))
       if (needed.has('delete') && root.write !== 'allow') needed.add('write')
       // only what still asks there, so that the button names what changes
       const operations = (['write', 'delete'] as const).filter(
