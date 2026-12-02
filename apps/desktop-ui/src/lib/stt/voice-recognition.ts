@@ -1,6 +1,10 @@
 import { computed, ref } from 'vue'
 import { createContextualCorrectionModel } from './contextual-correction'
-import type { EditorHistoryEntry, EditorHistoryFailure } from '@tyco/shared'
+import type {
+  EditorHistoryEntry,
+  EditorHistoryFailure,
+  EditorHistoryInstruction,
+} from '@tyco/shared'
 import { historyFailureOf } from '../history/history-failure'
 import { createInputHistorySession } from '../history/input-history-session'
 import type { BufferedPendingAction } from '../modals/menu-modal-params'
@@ -71,7 +75,8 @@ export interface VoiceRecognitionDependencies extends TimerDependencies {
   saveCheckpoint?: (entry: EditorHistoryEntry) => Promise<string | null>
   saveSource: (
     text: string,
-    action: 'voiceCorrection'
+    action: 'voiceCorrection' | 'styling',
+    instruction?: EditorHistoryInstruction
   ) => Promise<string | null>
   saveSourceResult: (sourceId: string | null, text: string) => Promise<unknown>
   /**
@@ -347,13 +352,18 @@ export function createVoiceRecognition(deps: VoiceRecognitionDependencies) {
       let postProcessAborted = false
       let postProcessFailed = false
 
-      const styleRule = options?.styleRule
+      const styleRule = options?.styleRule?.trim()
       const voiceStyling = deps.voiceStyling
       const correctContextually = contextual
+      const isStyled = Boolean(styleRule && voiceStyling && intent !== 'edit')
+      const historyOperation = isStyled ? 'styling' : 'voiceCorrection'
+      const historyInstruction: EditorHistoryInstruction | undefined = isStyled
+        ? { text: styleRule!, inputKind: 'typed' }
+        : undefined
       const postProcess =
         intent === 'edit'
           ? null
-          : styleRule && voiceStyling
+          : isStyled && voiceStyling
             ? {
                 pending: { styling: true },
                 run: (postSignal: AbortSignal) =>
@@ -365,7 +375,7 @@ export function createVoiceRecognition(deps: VoiceRecognitionDependencies) {
                         )
                       : recognizedText
                     if (postSignal.aborted) return text
-                    return voiceStyling(text, styleRule, postSignal)
+                    return voiceStyling(text, styleRule!, postSignal)
                   })(),
               }
             : correctContextually
@@ -392,9 +402,16 @@ export function createVoiceRecognition(deps: VoiceRecognitionDependencies) {
             ? await historySession.complete(
                 recognizedText,
                 'source',
-                'voiceCorrection'
+                historyOperation,
+                historyInstruction
               )
-            : await deps.saveSource(recognizedText, 'voiceCorrection')
+            : historyInstruction
+              ? await deps.saveSource(
+                  recognizedText,
+                  historyOperation,
+                  historyInstruction
+                )
+              : await deps.saveSource(recognizedText, historyOperation)
         } else if (historySession) {
           await historySession.complete(recognizedText, 'transcript')
         } else {
@@ -511,6 +528,7 @@ export function createVoiceRecognition(deps: VoiceRecognitionDependencies) {
         intent = buffered
       }
       if (postProcessFailed && intent === 'submit') intent = 'edit'
+      if (postProcessFailed && isStyled && intent === 'insert') intent = 'next'
       finishingText = ''
       deps.onCorrected(resultText, recognizedText, correctedText, intent)
     } catch (error) {

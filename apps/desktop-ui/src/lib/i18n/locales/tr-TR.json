@@ -765,7 +765,11 @@
     "editText": "Metni düzenle",
     "translateSwapLanguages": "Dilleri değiştir",
     "noInsertTarget": "Eklenecek pencere yok",
-    "keyboardAway": "Tuşlar çalışmıyor: panele tıklayın"
+    "keyboardAway": "Tuşlar çalışmıyor: panele tıklayın",
+    "transformationsEmpty": "Yapılandırılmış dönüştürme yok",
+    "transformationsEmptyHint": "Ayarlardan metin dönüştürmeleri ekleyin.",
+    "stylingEmpty": "Yapılandırılmış stil yok",
+    "stylingEmptyHint": "Ayarlardan metin stilleri ekleyin."
   },
   "nav": {
     "aiChat": "Yapay Zekâya Sor",
@@ -1534,7 +1538,11 @@
     "profileFilesWrite": "Düzenleme",
     "profileFilesWriteHint": "Sormadan okur, oluşturur, üzerine yazar ve düzenler; taşıma ve silme öncesinde sorar.",
     "profileFilesFull": "Tam",
-    "profileFilesFullHint": "Profil klasöründeki dosyaları sormadan okur, düzenler, taşır ve siler (silinenler çöp kutusuna gider)."
+    "profileFilesFullHint": "Profil klasöründeki dosyaları sormadan okur, düzenler, taşır ve siler (silinenler çöp kutusuna gider).",
+    "deleteRuleConfirmTitle": "Kural silinsin mi?",
+    "deleteRuleConfirmMessage": "“{name}” silinsin mi?",
+    "unslottedRulesTitle": "Kısayol atanmamış",
+    "assignFreeSlot": "Tuş ata"
   },
   "shortcuts": { "insertIntoEditor": "Editöre ekle" },
   "theme": {
@@ -1805,7 +1813,8 @@
   "favorites": {
     "noMatches": "Eşleşen favori yok",
     "deleteConfirmTitle": "Favori silinsin mi?",
-    "deleteConfirmMessage": "Bu favori ifade silinsin mi?"
+    "deleteConfirmMessage": "“{name}” favorisi silinsin mi?",
+    "emptyHint": "Sık kullanılan metin parçalarını ayarlardan ekleyin."
   },
   "replyBlocks": {
     "insertIntoWindow": "Pencereye ekle",
@@ -1852,7 +1861,9 @@
     "everyProfile": "Profil yok (Yapay Zekaya Soru)",
     "actionName": "İstem: {prompt}",
     "deleteConfirmTitle": "İstem silinsin mi?",
-    "deleteConfirmMessage": "“{name}” istemi silinsin mi?"
+    "deleteConfirmMessage": "“{name}” istemi silinsin mi?",
+    "workspaceDisconnected": "Bağlantısı kesilmiş çalışma alanı",
+    "workspaceDisconnectedHint": "Bu istem şu anda bağlantısı kesilmiş bir çalışma alanına ait."
   },
   "listen": {
     "title": "Sistem sesi",

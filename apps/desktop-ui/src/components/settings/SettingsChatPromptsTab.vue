@@ -52,7 +52,12 @@
               />
             </div>
             <InlineNotice
-              v-if="isProfileMissing(prompt)"
+              v-if="isWorkspaceDisconnected(prompt)"
+              kind="info"
+              :message="t('chatPrompts.workspaceDisconnectedHint')"
+            />
+            <InlineNotice
+              v-else-if="isProfileMissing(prompt)"
               kind="warning"
               :message="t('chatPrompts.profileMissing')"
             />
@@ -162,10 +167,14 @@ const profileSources = computed(() => ({
 const isProfileMissing = (prompt: ChatPromptConfig) =>
   describeChatPrompt(prompt, profileSources.value).isProfileMissing
 
+const isWorkspaceDisconnected = (prompt: ChatPromptConfig) =>
+  describeChatPrompt(prompt, profileSources.value).isWorkspaceDisconnected
+
 const profileOptions = (prompt: ChatPromptConfig) =>
   chatPromptProfileOptions(prompt, profileSources.value, {
     everyProfile: t('chatPrompts.everyProfile'),
     missingProfile: t('chatPrompts.missingProfile'),
+    disconnectedWorkspace: t('chatPrompts.workspaceDisconnected'),
   })
 
 function addPrompt() {
@@ -189,7 +198,13 @@ function setProfile(index: number, value: string | number | undefined) {
   const { profileId, vaultId } = configProfileFields(
     typeof value === 'string' ? value : ''
   )
-  updatePrompt(index, { profileId, vaultId })
+  setPrompts(
+    prompts.value.map((item, i) => {
+      if (i !== index) return item
+      const { vaultId: _previousVaultId, ...rest } = item
+      return vaultId ? { ...rest, profileId, vaultId } : { ...rest, profileId }
+    })
+  )
 }
 
 /** Removes the prompts and the actions that run them */

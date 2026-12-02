@@ -159,4 +159,67 @@ describe('SettingsChatPromptsTab', () => {
       context.draft.value.chatPrompts.items.map((item) => item.id)
     ).toEqual(['b'])
   })
+
+  it('shows workspaceDisconnectedHint instead of profileMissing for disconnected workspaces', async () => {
+    desktop.backend.handle('list_ai_workspaces', () => [
+      {
+        workspaceId: 'v1',
+        name: 'Work',
+        isMain: false,
+        status: 'disconnected',
+      } as never,
+    ])
+    const { wrapper } = mountTab({
+      chatPrompts: {
+        items: [
+          {
+            id: 'a',
+            name: 'Work prompt',
+            rule: 'Summarize',
+            profileId: 'p1',
+            vaultId: 'v1',
+          },
+        ],
+      },
+    })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('chatPrompts.workspaceDisconnectedHint')
+    expect(wrapper.text()).not.toContain('chatPrompts.profileMissing')
+    expect(wrapper.get('[role="combobox"]').text()).toBe(
+      'chatPrompts.workspaceDisconnected'
+    )
+  })
+
+  it('omits vaultId when switching a prompt back to a main-workspace profile', async () => {
+    const { context, wrapper } = mountTab({
+      chatPrompts: {
+        items: [
+          {
+            id: 'a',
+            name: 'Work prompt',
+            rule: 'Summarize',
+            profileId: 'p1',
+            vaultId: 'v1',
+          },
+        ],
+      },
+    })
+    await flushPromises()
+
+    await wrapper.get('[role="combobox"]').trigger('click')
+    const writerOption = wrapper
+      .findAll('[role="option"]')
+      .find((option) => option.text() === 'Writer')
+    await writerOption!.trigger('click')
+
+    const updated = context.draft.value.chatPrompts.items[0]
+    expect(updated).toEqual({
+      id: 'a',
+      name: 'Work prompt',
+      rule: 'Summarize',
+      profileId: 'writer',
+    })
+    expect('vaultId' in updated!).toBe(false)
+  })
 })

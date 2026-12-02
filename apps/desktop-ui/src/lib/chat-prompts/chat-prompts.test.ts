@@ -4,6 +4,7 @@ import {
   chatPromptLabel,
   chatPromptProfileOptions,
   chatPromptsOfProfile,
+  describeChatPrompt,
   describeChatPrompts,
   emptyChatPromptIds,
   filterChatPrompts,
@@ -63,6 +64,33 @@ describe('describeChatPrompts', () => {
         runProfileId: null,
       },
     ])
+  })
+
+  it('marks attached workspace prompts as disconnected rather than missing', () => {
+    const item: ChatPromptConfig = {
+      id: 'ws',
+      name: 'Work',
+      rule: 'Run',
+      profileId: 'p1',
+      vaultId: 'v1',
+    }
+    const view = describeChatPrompt(item, {
+      profiles: [],
+      areProfilesLoaded: true,
+      connectedWorkspaceIds: ['v2'],
+    })
+    expect(view).toMatchObject({
+      isProfileMissing: false,
+      isWorkspaceDisconnected: true,
+      runProfileId: null,
+    })
+    expect(
+      describeChatPrompts([item], {
+        profiles: [],
+        areProfilesLoaded: true,
+        connectedWorkspaceIds: ['v2'],
+      })
+    ).toEqual([])
   })
 
   it('does not report a missing profile before the profiles load', () => {
@@ -172,7 +200,11 @@ describe('editing', () => {
 })
 
 describe('chatPromptProfileOptions', () => {
-  const labels = { everyProfile: 'Every', missingProfile: 'Gone' }
+  const labels = {
+    everyProfile: 'Every',
+    missingProfile: 'Gone',
+    disconnectedWorkspace: 'Disconnected',
+  }
   const names = (item: ChatPromptConfig, loaded = true) =>
     chatPromptProfileOptions(
       item,
@@ -197,6 +229,15 @@ describe('chatPromptProfileOptions', () => {
       'Coder',
       'old',
     ])
+  })
+
+  it('shows disconnectedWorkspace label when vaultId is not in connectedWorkspaceIds', () => {
+    const result = chatPromptProfileOptions(
+      { id: 'ws', name: 'Work', rule: 'Run', profileId: 'p1', vaultId: 'v1' },
+      { ...options, connectedWorkspaceIds: ['v2'] },
+      labels
+    )
+    expect(result.at(-1)).toEqual({ id: 'v1:p1', name: 'Disconnected' })
   })
 })
 

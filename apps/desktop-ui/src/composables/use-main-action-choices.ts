@@ -27,6 +27,7 @@ import { commandLabel, isMenuCommand } from '../lib/commands/command-runtime'
 import { isPluginVisible } from '../lib/plugins/development-plugins'
 import { resolveInstalledPlugins } from '../lib/plugins/plugin-settings'
 import { slotList } from '../lib/shortcut-slots/shortcut-slots'
+import { slotItemLabel } from '../lib/shortcut-slots/slot-library'
 import { translationLanguageLabel } from '../lib/translation/translation-languages'
 import { useActionMenuStore } from '../stores/action-menu'
 import { useAiProfilesStore } from '../stores/ai-profiles'
@@ -80,11 +81,11 @@ export function useMainActionChoices(
   ])
 
   const transformations = computed(() =>
-    userConfig.value.transformations.items.filter((item) => item.name.trim())
+    userConfig.value.transformations.items.filter((item) => item.rule.trim())
   )
 
   const styling = computed(() =>
-    userConfig.value.styling.items.filter((item) => item.name.trim())
+    userConfig.value.styling.items.filter((item) => item.rule.trim())
   )
 
   const prompts = computed(() =>
@@ -174,12 +175,12 @@ export function useMainActionChoices(
     })),
     ...transformations.value.map((item) => ({
       config: { type: 'transformation' as const, transformationId: item.id },
-      name: item.name,
+      name: slotItemLabel(item),
       group: { kind: 'transformation' as const },
     })),
     ...styling.value.map((item) => ({
       config: { type: 'styling' as const, stylingId: item.id },
-      name: item.name,
+      name: slotItemLabel(item),
       group: { kind: 'styling' as const },
     })),
     ...actionMenuStore
@@ -282,9 +283,22 @@ export function useMainActionChoices(
     if (slot.type === 'actionPage') {
       return t('settings.actionPage', { page: slot.pageIndex + 1 })
     }
-    if (slot.type === 'transformation')
-      return t('settings.mainActionTransformationRemoved')
-    if (slot.type === 'styling') return t('settings.mainActionStylingRemoved')
+    if (slot.type === 'transformation') {
+      const item = userConfig.value.transformations.items.find(
+        (entry) => entry.id === slot.transformationId
+      )
+      return item
+        ? item.name.trim() || t('settings.mainActionTransformationRemoved')
+        : t('settings.mainActionTransformationRemoved')
+    }
+    if (slot.type === 'styling') {
+      const item = userConfig.value.styling.items.find(
+        (entry) => entry.id === slot.stylingId
+      )
+      return item
+        ? item.name.trim() || t('settings.mainActionStylingRemoved')
+        : t('settings.mainActionStylingRemoved')
+    }
     if (slot.type === 'chatPrompt') {
       const prompt = userConfig.value.chatPrompts.items.find(
         (item) => item.id === slot.promptId

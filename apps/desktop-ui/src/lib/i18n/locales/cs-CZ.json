@@ -765,7 +765,11 @@
     "editText": "Upravit text",
     "translateSwapLanguages": "Prohodit jazyky",
     "noInsertTarget": "Žádné okno pro vložení",
-    "keyboardAway": "Klávesy nefungují: klikněte na panel"
+    "keyboardAway": "Klávesy nefungují: klikněte na panel",
+    "transformationsEmpty": "Nejsou nastaveny žádné transformace",
+    "transformationsEmptyHint": "Přidejte transformace textu v nastavení.",
+    "stylingEmpty": "Nejsou nastaveny žádné styly",
+    "stylingEmptyHint": "Přidejte styly textu v nastavení."
   },
   "nav": {
     "aiChat": "Zeptat se AI",
@@ -1534,7 +1538,11 @@
     "profileFilesWrite": "Úpravy",
     "profileFilesWriteHint": "Čte, vytváří, přepisuje a upravuje soubory bez ptaní; ptá se před přesunem nebo smazáním.",
     "profileFilesFull": "Plný",
-    "profileFilesFullHint": "Čte, upravuje, přesouvá a maže soubory ve složce profilu bez ptaní (mazání jde do koše)."
+    "profileFilesFullHint": "Čte, upravuje, přesouvá a maže soubory ve složce profilu bez ptaní (mazání jde do koše).",
+    "deleteRuleConfirmTitle": "Smazat pravidlo?",
+    "deleteRuleConfirmMessage": "Smazat „{name}“?",
+    "unslottedRulesTitle": "Bez přiřazené klávesy",
+    "assignFreeSlot": "Přiřadit klávesu"
   },
   "shortcuts": { "insertIntoEditor": "Vložit do editoru" },
   "theme": {
@@ -1809,7 +1817,8 @@
   "favorites": {
     "noMatches": "Žádné odpovídající oblíbené",
     "deleteConfirmTitle": "Smazat oblíbenou položku?",
-    "deleteConfirmMessage": "Smazat tuto oblíbenou frázi?"
+    "deleteConfirmMessage": "Smazat oblíbenou položku „{name}“?",
+    "emptyHint": "Přidejte často používané úryvky textu v nastavení."
   },
   "replyBlocks": {
     "insertIntoWindow": "Vložit do okna",
@@ -1856,7 +1865,9 @@
     "everyProfile": "Bez profilu (Dotaz na AI)",
     "actionName": "Prompt: {prompt}",
     "deleteConfirmTitle": "Smazat výzvu?",
-    "deleteConfirmMessage": "Smazat výzvu „{name}“?"
+    "deleteConfirmMessage": "Smazat výzvu „{name}“?",
+    "workspaceDisconnected": "Odpojený pracovní prostor",
+    "workspaceDisconnectedHint": "Tento prompt patří do pracovního prostoru, který je momentálně odpojen."
   },
   "listen": {
     "title": "Systémový zvuk",

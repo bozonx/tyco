@@ -6,7 +6,7 @@
   >
     <template #preview>
       <ContextPreview
-        v-if="props.text"
+        v-if="showContextPreview"
         v-model:disabled="isContextDisabled"
         v-model:text="draftText"
         editable
@@ -75,10 +75,12 @@ const props = withDefaults(defineProps<ChatPromptsMenuParams>(), {
 const menuModalsStore = useMenuModalsStore()
 const draftStepId = menuModalsStore.currentStepId
 const draftText = ref(props.text)
+const showContextPreview = ref(Boolean(props.text))
 watch(
   () => props.text,
   (text) => {
     draftText.value = text
+    if (text) showContextPreview.value = true
   }
 )
 watch(draftText, (text) => {

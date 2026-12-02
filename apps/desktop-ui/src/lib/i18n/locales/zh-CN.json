@@ -765,7 +765,11 @@
     "editText": "编辑文本",
     "translateSwapLanguages": "交换语言",
     "noInsertTarget": "没有可插入的窗口",
-    "keyboardAway": "按键无效：请点击面板"
+    "keyboardAway": "按键无效：请点击面板",
+    "transformationsEmpty": "尚未配置转换规则",
+    "transformationsEmptyHint": "请在设置中添加文本转换规则。",
+    "stylingEmpty": "尚未配置样式",
+    "stylingEmptyHint": "请在设置中添加文本样式。"
   },
   "nav": {
     "aiChat": "询问 AI",
@@ -1534,7 +1538,11 @@
     "profileFilesWrite": "编辑",
     "profileFilesWriteHint": "无需询问即可读取、创建、覆盖和编辑文件；移动或删除前会询问。",
     "profileFilesFull": "完全",
-    "profileFilesFullHint": "无需询问即可读取、编辑、移动和删除配置文件夹中的文件（删除会移至回收站）。"
+    "profileFilesFullHint": "无需询问即可读取、编辑、移动和删除配置文件夹中的文件（删除会移至回收站）。",
+    "deleteRuleConfirmTitle": "删除规则？",
+    "deleteRuleConfirmMessage": "确定要删除“{name}”吗？",
+    "unslottedRulesTitle": "未分配快捷键",
+    "assignFreeSlot": "分配按键"
   },
   "shortcuts": { "insertIntoEditor": "插入到编辑器" },
   "theme": {
@@ -1805,7 +1813,8 @@
   "favorites": {
     "noMatches": "没有匹配的收藏夹",
     "deleteConfirmTitle": "删除收藏？",
-    "deleteConfirmMessage": "删除这条收藏的短语？"
+    "deleteConfirmMessage": "删除收藏“{name}”？",
+    "emptyHint": "请在设置中添加常用文本片段。"
   },
   "replyBlocks": {
     "insertIntoWindow": "插入到窗口",
@@ -1852,7 +1861,9 @@
     "everyProfile": "无配置文件（向 AI 提问）",
     "actionName": "提示词：{prompt}",
     "deleteConfirmTitle": "删除提示词？",
-    "deleteConfirmMessage": "删除提示词“{name}”？"
+    "deleteConfirmMessage": "删除提示词“{name}”？",
+    "workspaceDisconnected": "已断开的工作区",
+    "workspaceDisconnectedHint": "此提示词属于当前已断开连接的工作区。"
   },
   "listen": {
     "title": "系统音频",

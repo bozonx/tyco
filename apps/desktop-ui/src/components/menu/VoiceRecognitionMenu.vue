@@ -335,7 +335,8 @@ const model = createVoiceRecognition({
       () => toastKey('history.operationFailed', 'error'),
       'voice'
     ),
-  saveSource: (text, action) => historyStore.saveSource(text, action, 'voice'),
+  saveSource: (text, action, instruction) =>
+    historyStore.saveSource(text, action, 'voice', instruction),
   saveSourceResult: (id, text) => historyStore.saveSourceResult(id, text),
   saveSourceFailure: (id, failure) =>
     historyStore.saveSourceFailure(id, failure),
@@ -463,11 +464,15 @@ const isStylingBarEnabled = computed(
 const stylingPresets = computed(() =>
   stylingSlotList(desktopStore.userConfig.styling)
 )
+const hasConfiguredStyles = computed(() =>
+  stylingPresets.value.some((item) => Boolean(item?.rule.trim()))
+)
 const hasStylingBar = computed(
   () =>
     props.variant === 'bar' &&
     isVoiceActivation.value &&
-    isStylingBarEnabled.value
+    isStylingBarEnabled.value &&
+    hasConfiguredStyles.value
 )
 const activeStylingPresets = computed(() =>
   hasStylingBar.value ? stylingPresets.value : undefined

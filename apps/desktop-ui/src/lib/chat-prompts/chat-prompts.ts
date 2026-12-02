@@ -27,9 +27,11 @@ export interface ChatPromptView {
   profileName: string
   /** The prompt names a profile that no longer exists */
   isProfileMissing: boolean
+  /** The prompt belongs to an attached workspace that is currently disconnected */
+  isWorkspaceDisconnected: boolean
   /**
    * The profile the prompt runs with outside a chat; `null` for the plain quick
-   * AI request, as for a prompt whose profile is gone
+   * AI request, as for a prompt whose profile is gone or disconnected
    */
   runProfileId: string | null
 }
@@ -66,6 +68,22 @@ export function describeChatPrompt(
       label,
       profileName: '',
       isProfileMissing: false,
+      isWorkspaceDisconnected: false,
+      runProfileId: null,
+    }
+  }
+  const isWorkspaceDisconnected = Boolean(
+    prompt.vaultId &&
+    options.connectedWorkspaceIds &&
+    !options.connectedWorkspaceIds.includes(prompt.vaultId)
+  )
+  if (isWorkspaceDisconnected) {
+    return {
+      prompt,
+      label,
+      profileName: '',
+      isProfileMissing: false,
+      isWorkspaceDisconnected: true,
       runProfileId: null,
     }
   }
@@ -76,6 +94,7 @@ export function describeChatPrompt(
     label,
     profileName: profile?.name ?? '',
     isProfileMissing,
+    isWorkspaceDisconnected: false,
     runProfileId: isProfileMissing ? null : profileKey,
   }
 }
@@ -186,6 +205,7 @@ export function withoutPromptCustomActions(
 export interface ChatPromptProfileLabels {
   everyProfile: string
   missingProfile: string
+  disconnectedWorkspace?: string
 }
 
 /**
@@ -204,9 +224,18 @@ export function chatPromptProfileOptions(
   ]
   const profileKey = configProfileKey(prompt)
   if (prompt.profileId && !result.some((item) => item.id === profileKey)) {
+    const isDisconnected = Boolean(
+      prompt.vaultId &&
+      options.connectedWorkspaceIds &&
+      !options.connectedWorkspaceIds.includes(prompt.vaultId)
+    )
     result.push({
       id: profileKey,
-      name: options.areProfilesLoaded ? labels.missingProfile : profileKey,
+      name: isDisconnected
+        ? (labels.disconnectedWorkspace ?? labels.missingProfile)
+        : options.areProfilesLoaded
+          ? labels.missingProfile
+          : profileKey,
     })
   }
   return result

@@ -759,7 +759,10 @@ describe('voice recognition failures', () => {
     const { deps, model } = setup({ voiceStyling: stylingFn })
     await model.startSession()
     await model.finishWithStyle('make it punchy')
-    expect(deps.saveSource).toHaveBeenCalledWith('Raw words', 'voiceCorrection')
+    expect(deps.saveSource).toHaveBeenCalledWith('Raw words', 'styling', {
+      text: 'make it punchy',
+      inputKind: 'typed',
+    })
     expect(deps.saveSourceResult).toHaveBeenCalledWith(
       'source-id',
       'Styled words'
@@ -828,6 +831,23 @@ describe('voice recognition failures', () => {
     model.dispose()
   })
 
+  it('falls back to next intent when styling fails in direct insert mode', async () => {
+    const stylingFn = vi.fn().mockRejectedValue(new Error('LLM failed'))
+    const { deps, model } = setup({
+      voiceStyling: stylingFn,
+      shouldInsertStyleDirectly: () => true,
+    })
+    await model.startSession()
+    await model.finishWithStyle('make it punchy')
+    expect(deps.onCorrected).toHaveBeenCalledWith(
+      'Raw words',
+      'Raw words',
+      undefined,
+      'next'
+    )
+    model.dispose()
+  })
+
   it('finishes with style and uses buffered intent when provided', async () => {
     const stylingFn = vi.fn().mockResolvedValue('Styled words')
     const { deps, model } = setup({
@@ -841,6 +861,23 @@ describe('voice recognition failures', () => {
       'Raw words',
       'Styled words',
       'insert'
+    )
+    model.dispose()
+  })
+
+  it('falls back to next intent when styling fails in direct insert mode', async () => {
+    const stylingFn = vi.fn().mockRejectedValue(new Error('LLM failed'))
+    const { deps, model } = setup({
+      voiceStyling: stylingFn,
+      shouldInsertStyleDirectly: () => true,
+    })
+    await model.startSession()
+    await model.finishWithStyle('make it punchy')
+    expect(deps.onCorrected).toHaveBeenCalledWith(
+      'Raw words',
+      'Raw words',
+      undefined,
+      'next'
     )
     model.dispose()
   })

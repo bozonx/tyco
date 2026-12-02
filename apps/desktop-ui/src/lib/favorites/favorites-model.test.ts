@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   addFavorite,
+  duplicateFavoriteIds,
   filterFavorites,
   isDuplicateFavorite,
   nextFavoriteId,
@@ -121,6 +122,17 @@ describe('favorites-model', () => {
         sampleFavorites[0]?.text
       )
     })
+
+    it('updates partial name and text fields by id', () => {
+      const renamed = updateFavorite(sampleFavorites, 'favorite-1', {
+        name: 'Greeting',
+      })
+      expect(renamed[0]).toEqual({
+        id: 'favorite-1',
+        text: sampleFavorites[0]!.text,
+        name: 'Greeting',
+      })
+    })
   })
 
   describe('removeFavorite', () => {
@@ -167,6 +179,20 @@ describe('favorites-model', () => {
     it('returns false when text or name is present', () => {
       expect(isFavoriteEmpty({ text: 'Hello' })).toBe(false)
       expect(isFavoriteEmpty({ text: '', name: 'Greeting' })).toBe(false)
+    })
+  })
+
+  describe('duplicateFavoriteIds', () => {
+    it('marks duplicates matching trimmed non-empty text cleanly', () => {
+      const duplicates = duplicateFavoriteIds([
+        { id: '1', text: '  Hello World  ' },
+        { id: '2', text: 'Hello World' },
+        { id: '3', text: 'hello world' },
+        { id: '4', text: '   ' },
+        { id: '5', text: '   ' },
+        { id: '6', text: 'Unique' },
+      ])
+      expect(duplicates).toEqual(new Set(['1', '2']))
     })
   })
 })

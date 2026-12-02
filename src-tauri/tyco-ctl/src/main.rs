@@ -17,7 +17,8 @@ const USAGE: &str = "Usage: tyco-ctl status
        tyco-ctl jobs <status|cancel|wait> <job-id> [--json] [--timeout SECONDS]
 
 Modes: editor, quick-input, chat, voice-commands, voice, selection-actions,
-       chat-prompts, correction, translation, history, settings.
+       styling, transformation, chat-prompts, favorites, correction,
+       translation, history, settings.
 Pages: selection-actions:N opens action page N; custom-action:N runs custom action slot N.
 Use --stdin to keep text out of process arguments. Editor history can still keep it.
 Run opens the command overlay by default. Use --quiet for the independent background slot.
@@ -518,6 +519,9 @@ mod tests {
         assert!(command(&["open", "selection-actions:2"]).is_ok());
         assert!(command(&["open", "chat-prompts"]).is_ok());
         assert!(command(&["open", "chat-prompts:2"]).is_err());
+        assert!(command(&["open", "styling"]).is_ok());
+        assert!(command(&["open", "transformation"]).is_ok());
+        assert!(command(&["open", "favorites"]).is_ok());
         assert!(command(&["open", "selectionActions:3"]).is_ok());
         assert!(command(&["open", "selection-actions:0"]).is_err());
         assert!(command(&["open", "selection-actions:abc"]).is_err());

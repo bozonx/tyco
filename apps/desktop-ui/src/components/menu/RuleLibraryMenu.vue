@@ -13,10 +13,23 @@
 
     <template #actions>
       <ShortcutList
+        v-if="hasRules"
         :text="draftText"
         :left-letter-keys="leftLetterKeys"
         :shortcuts-disabled="props.shortcutsDisabled"
       />
+      <template v-else>
+        <StateMessage :message="t(props.kind.emptyKey)" />
+        <InlineNotice
+          class="rule-library-notice"
+          kind="info"
+          :message="t(props.kind.emptyHintKey)"
+        >
+          <Button size="sm" variant="ghost" tabindex="-1" @click="openSettings">
+            {{ t('common.openSettings') }}
+          </Button>
+        </InlineNotice>
+      </template>
     </template>
   </ActionOverlayLayout>
 </template>
@@ -38,7 +51,11 @@ import {
 import type { ActionItem } from '../../stores/action-menu'
 import { useDesktopStore } from '../../stores/desktop'
 import { useInvocationsStore } from '../../stores/invocations'
+import { useIpcStore } from '../../stores/ipc'
 import { MenuModals, useMenuModalsStore } from '../../stores/menu-modals'
+import Button from '../common/Button.vue'
+import InlineNotice from '../common/InlineNotice.vue'
+import StateMessage from '../common/StateMessage.vue'
 import ActionOverlayLayout from '../overlay/ActionOverlayLayout.vue'
 import ContextPreview from '../overlay/ContextPreview.vue'
 import ShortcutList from '../overlay/ShortcutList.vue'
@@ -58,6 +75,7 @@ const props = withDefaults(
 const menuModalsStore = useMenuModalsStore()
 const desktopStore = useDesktopStore()
 const invocations = useInvocationsStore()
+const ipcStore = useIpcStore()
 const { toastKey } = useToast()
 const runStep = useMenuStepRun()
 const { t } = useI18n()
@@ -98,6 +116,14 @@ const leftLetterKeys = computed<(ActionItem | undefined)[]>(() =>
       : undefined
   )
 )
+const hasRules = computed(() => leftLetterKeys.value.some(Boolean))
+
+function openSettings() {
+  void ipcStore.callOrNotify('activate_mode', {
+    mode: 'config',
+    settingsTab: props.kind.settingsTab,
+  })
+}
 
 async function runItem(itemId: string) {
   const item = findSlotItem(library()?.items, itemId)
@@ -131,10 +157,14 @@ async function runRule(rule: string, itemLabel?: string) {
     return
   }
 
+  const leading = draftText.value.match(/^\s*/)?.[0] ?? ''
+  const trailing = draftText.value.match(/\s*$/)?.[0] ?? ''
+
   await runStep({
     text: trimmedText,
     sourceText: draftText.value,
     operation: historyOperationOf(props.kind.operationId) ?? 'aiTask',
+    instruction: { text: rule.trim(), inputKind: 'typed' },
     pending: itemLabel
       ? { ...props.kind.pending, label: itemLabel }
       : props.kind.pending,
@@ -144,7 +174,12 @@ async function runRule(rule: string, itemLabel?: string) {
         operationConfig: { prompt: rule },
       }),
     // an empty result is a failed one: the tool has said so already
-    read: (result) => result.content ?? null,
+    read: (result) => {
+      if (result.content == null) return null
+      return leading || trailing
+        ? `${leading}${result.content.trim()}${trailing}`
+        : result.content
+    },
     show: (newText) =>
       menuModalsStore.nextModal(MenuModals.DIFF, {
         oldText: draftText.value,
@@ -153,3 +188,9 @@ async function runRule(rule: string, itemLabel?: string) {
   })
 }
 </script>
+
+<style scoped>
+.rule-library-notice {
+  margin-top: var(--space-xs);
+}
+</style>

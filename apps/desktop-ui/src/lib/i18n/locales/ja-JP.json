@@ -765,7 +765,11 @@
     "editText": "テキストを編集",
     "translateSwapLanguages": "言語を入れ替える",
     "noInsertTarget": "挿入先のウィンドウがありません",
-    "keyboardAway": "キーが無効です：パネルをクリックしてください"
+    "keyboardAway": "キーが無効です：パネルをクリックしてください",
+    "transformationsEmpty": "変換ルールが設定されていません",
+    "transformationsEmptyHint": "設定でテキスト変換ルールを追加してください。",
+    "stylingEmpty": "スタイルが設定されていません",
+    "stylingEmptyHint": "設定でテキストスタイルを追加してください。"
   },
   "nav": {
     "aiChat": "AIに質問",
@@ -1534,7 +1538,11 @@
     "profileFilesWrite": "編集",
     "profileFilesWriteHint": "確認なしで読み取り・作成・上書き・編集を行い、移動・削除の前に確認します。",
     "profileFilesFull": "フル",
-    "profileFilesFullHint": "確認なしでプロフィールフォルダー内の読み取り・編集・移動・削除を行います（削除はゴミ箱へ）。"
+    "profileFilesFullHint": "確認なしでプロフィールフォルダー内の読み取り・編集・移動・削除を行います（削除はゴミ箱へ）。",
+    "deleteRuleConfirmTitle": "ルールを削除しますか？",
+    "deleteRuleConfirmMessage": "「{name}」を削除しますか？",
+    "unslottedRulesTitle": "ショートカット未割り当て",
+    "assignFreeSlot": "キーを割り当てる"
   },
   "shortcuts": { "insertIntoEditor": "エディターに挿入" },
   "theme": {
@@ -1805,7 +1813,8 @@
   "favorites": {
     "noMatches": "一致するお気に入りがありません",
     "deleteConfirmTitle": "お気に入りを削除しますか？",
-    "deleteConfirmMessage": "このお気に入りフレーズを削除しますか？"
+    "deleteConfirmMessage": "お気に入り「{name}」を削除しますか？",
+    "emptyHint": "設定でよく使うテキストを追加してください。"
   },
   "replyBlocks": {
     "insertIntoWindow": "ウィンドウに挿入",
@@ -1852,7 +1861,9 @@
     "everyProfile": "プロファイルなし（AIへの質問）",
     "actionName": "プロンプト: {prompt}",
     "deleteConfirmTitle": "プロンプトを削除しますか？",
-    "deleteConfirmMessage": "プロンプト「{name}」を削除しますか？"
+    "deleteConfirmMessage": "プロンプト「{name}」を削除しますか？",
+    "workspaceDisconnected": "未接続のワークスペース",
+    "workspaceDisconnectedHint": "このプロンプトは現在接続されていないワークスペースに属しています。"
   },
   "listen": {
     "title": "システム音声",

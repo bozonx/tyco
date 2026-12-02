@@ -58,13 +58,36 @@ export function addFavorite(
   return { success: true, item, items: [...favorites, item] }
 }
 
-/** Updates the text of an existing favorite. */
+/** Updates the text and/or name of an existing favorite. */
 export function updateFavorite(
   favorites: readonly FavoriteConfig[],
   id: string,
-  text: string
+  patch: string | Partial<Pick<FavoriteConfig, 'text' | 'name'>>
 ): FavoriteConfig[] {
-  return favorites.map((item) => (item.id === id ? { ...item, text } : item))
+  const fields = typeof patch === 'string' ? { text: patch } : patch
+  return favorites.map((item) =>
+    item.id === id ? { ...item, ...fields } : item
+  )
+}
+
+/** Ids of favorites whose trimmed non-empty text appears more than once. */
+export function duplicateFavoriteIds(
+  favorites: readonly FavoriteConfig[]
+): Set<string> {
+  const counts = new Map<string, number>()
+  for (const item of favorites) {
+    const trimmed = item.text.trim()
+    if (!trimmed) continue
+    counts.set(trimmed, (counts.get(trimmed) ?? 0) + 1)
+  }
+  const duplicates = new Set<string>()
+  for (const item of favorites) {
+    const trimmed = item.text.trim()
+    if (trimmed && (counts.get(trimmed) ?? 0) > 1) {
+      duplicates.add(item.id)
+    }
+  }
+  return duplicates
 }
 
 /** Removes a favorite by id. */

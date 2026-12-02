@@ -765,7 +765,11 @@
     "editText": "Edit text",
     "translateSwapLanguages": "Swap languages",
     "noInsertTarget": "No window to insert into",
-    "keyboardAway": "Keys are inactive: click the panel"
+    "keyboardAway": "Keys are inactive: click the panel",
+    "transformationsEmpty": "No transformations configured",
+    "transformationsEmptyHint": "Add text transformations in the settings.",
+    "stylingEmpty": "No styles configured",
+    "stylingEmptyHint": "Add text styles in the settings."
   },
   "nav": {
     "aiChat": "Ask AI",
@@ -1534,7 +1538,11 @@
     "profileFilesWrite": "Edit",
     "profileFilesWriteHint": "Reads, creates, overwrites and edits files without asking; asks before moving or deleting.",
     "profileFilesFull": "Full",
-    "profileFilesFullHint": "Reads, edits, moves and deletes files in the profile folder without asking (deletions go to the trash)."
+    "profileFilesFullHint": "Reads, edits, moves and deletes files in the profile folder without asking (deletions go to the trash).",
+    "deleteRuleConfirmTitle": "Delete rule?",
+    "deleteRuleConfirmMessage": "Delete “{name}”?",
+    "unslottedRulesTitle": "Not assigned to a shortcut",
+    "assignFreeSlot": "Assign shortcut"
   },
   "shortcuts": { "insertIntoEditor": "Insert into editor" },
   "theme": {
@@ -1809,7 +1817,8 @@
   "favorites": {
     "noMatches": "No matching favorites",
     "deleteConfirmTitle": "Delete favorite?",
-    "deleteConfirmMessage": "Delete this favorite phrase?"
+    "deleteConfirmMessage": "Delete the favorite “{name}”?",
+    "emptyHint": "Add frequently used text snippets in the settings."
   },
   "replyBlocks": {
     "insertIntoWindow": "Insert into window",
@@ -1856,7 +1865,9 @@
     "everyProfile": "No profile (Ask AI)",
     "actionName": "Prompt: {prompt}",
     "deleteConfirmTitle": "Delete prompt?",
-    "deleteConfirmMessage": "Delete the prompt “{name}”?"
+    "deleteConfirmMessage": "Delete the prompt “{name}”?",
+    "workspaceDisconnected": "Disconnected workspace",
+    "workspaceDisconnectedHint": "This prompt belongs to a workspace that is currently disconnected."
   },
   "listen": {
     "title": "System audio",

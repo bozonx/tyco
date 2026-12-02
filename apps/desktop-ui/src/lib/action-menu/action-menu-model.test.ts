@@ -671,7 +671,11 @@ describe('createActionMenuModel', () => {
         w: { type: 'transformation', transformationId: 'gone' },
         e: { type: 'translation', language: 'en-US' },
       }),
-      transformations: () => [{ id: 'shorten', name: 'Shorten' }],
+      transformations: () => [
+        { id: 'shorten', name: 'Shorten', rule: 'Shorten text' },
+        { id: 'unnamed', name: '', rule: 'Fix tone' },
+        { id: 'emptyRule', name: 'Empty', rule: '   ' },
+      ],
     })
 
     const slots = store.getShortcutActions()
@@ -682,6 +686,18 @@ describe('createActionMenuModel', () => {
     ])
     expect(slots[0]).toMatchObject({ name: 'Shorten' })
     expect(slots[2]).toMatchObject({ labelKey: 'language.en-US' })
+    expect(
+      store.resolveActionItem({
+        type: 'transformation',
+        transformationId: 'unnamed',
+      })?.name
+    ).toBe('Fix tone')
+    expect(
+      store.resolveActionItem({
+        type: 'transformation',
+        transformationId: 'emptyRule',
+      })
+    ).toBeUndefined()
 
     await slots[0]?.action('some text')
     expect(deps.openTransformationModal).toHaveBeenCalledWith(
@@ -727,6 +743,53 @@ describe('createActionMenuModel', () => {
     expect(openChatPrompt).toHaveBeenCalledWith('', 'Fix it', 'writer')
     await slots[1]?.action('text')
     expect(openChatPrompt).toHaveBeenLastCalledWith('text', 'Lost', null)
+  })
+
+  it('hides chatPrompt slots from disconnected workspaces without taking a place', () => {
+    const { deps } = setup()
+    let connected = ['connected-ws']
+    const store = createActionMenuModel({
+      ...deps,
+      connectedWorkspaceIds: () => connected,
+      profiles: () => [
+        { id: 'connected-ws:p1', name: 'P1' },
+        { id: 'away-ws:p2', name: 'P2' },
+      ],
+      chatPrompts: () => [
+        {
+          id: 'away-prompt',
+          name: 'Away',
+          rule: 'Do',
+          profileId: 'p2',
+          vaultId: 'away-ws',
+        },
+        {
+          id: 'here-prompt',
+          name: 'Here',
+          rule: 'Do',
+          profileId: 'p1',
+          vaultId: 'connected-ws',
+        },
+      ],
+      mainActions: () => ({
+        q: { type: 'chatPrompt', promptId: 'away-prompt' },
+        w: { type: 'chatPrompt', promptId: 'here-prompt' },
+        e: { type: 'standard', actionId: 'copyToClipboard' },
+      }),
+    })
+    expect(store.getShortcutActions().map((action) => action?.id)).toEqual([
+      'chatPrompt:here-prompt',
+      'copyToClipboard',
+    ])
+    expect(
+      store.resolveActionItem({ type: 'chatPrompt', promptId: 'away-prompt' })
+    ).toBeUndefined()
+    connected = ['connected-ws', 'away-ws']
+    expect(store.getShortcutActions().map((action) => action?.id)).toEqual([
+      'chatPrompt:away-prompt',
+      'chatPrompt:here-prompt',
+      'copyToClipboard',
+    ])
   })
 
   it('opens profile chat with text for profileChat action', async () => {

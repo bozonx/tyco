@@ -1,11 +1,7 @@
 import { SHORTCUT_SLOT_KEYS, type ShortcutSlots } from '@tyco/shared'
 
 import { moveShortcutSlot, slotList, slotsFromList } from './shortcut-slots'
-import {
-  firstFreeSlotIndex,
-  nameFromPrompt,
-  nextNumberedId,
-} from './slot-prompt'
+import { firstFreeSlotIndex, nameFromPrompt } from './slot-prompt'
 
 /** A named rule of a library shown in a shortcut menu */
 export interface SlotLibraryItem {
@@ -18,15 +14,6 @@ export interface SlotLibraryItem {
 export interface SlotLibrary<T extends SlotLibraryItem> {
   items: T[]
   slots: ShortcutSlots<string>
-}
-
-/** What saving an own request did to the library */
-export type SavePromptOutcome = 'added' | 'placed' | 'exists' | 'full'
-
-export interface SavePromptResult<L> {
-  /** The library to store; unchanged for `exists` and `full` */
-  library: L
-  outcome: SavePromptOutcome
 }
 
 export function findSlotItem<T extends SlotLibraryItem>(
@@ -120,38 +107,41 @@ export function withoutEmptySlotItems<
   }
 }
 
-/**
- * Saves `prompt` as a new item in the first free slot. A request saved already
- * is not added twice: it only gets a free slot when it has none
- */
-export function savePromptToSlotLibrary<
+/** Removes the item `itemId` from the library and clears any slot pointing to it */
+export function removeSlotItemById<
   T extends SlotLibraryItem,
   L extends SlotLibrary<T>,
->(library: L, prompt: string, idPrefix: string): SavePromptResult<L> | null {
-  const rule = prompt.trim()
-  if (!rule) return null
-
-  const index = firstFreeSlotIndex(library.slots)
-  const existing = library.items.find((item) => item.rule.trim() === rule)
-  if (existing) {
-    const isShown = Object.values(library.slots).includes(existing.id)
-    if (isShown) return { library, outcome: 'exists' }
-    if (index < 0) return { library, outcome: 'full' }
-    const ids = slotList(library.slots)
-    ids[index] = existing.id
-    return {
-      library: { ...library, slots: slotsFromList(ids) },
-      outcome: 'placed',
-    }
-  }
-
-  if (index < 0) return { library, outcome: 'full' }
+>(library: L, itemId: string): L {
   return {
-    library: placeNewSlotItem<T, L>(library, index, {
-      id: nextNumberedId(library.items, idPrefix),
-      name: nameFromPrompt(rule),
-      rule,
-    } as T),
-    outcome: 'added',
+    ...library,
+    items: library.items.filter((item) => item.id !== itemId),
+    slots: Object.fromEntries(
+      Object.entries(library.slots).filter(([, id]) => id !== itemId)
+    ),
   }
+}
+
+/** Items in the library that are not assigned to any shortcut slot */
+export function unslottedSlotItems<T extends SlotLibraryItem>(
+  library: SlotLibrary<T> | undefined
+): T[] {
+  if (!library) return []
+  const slotted = new Set(
+    Object.values(library.slots).filter((id): id is string => Boolean(id))
+  )
+  return library.items.filter((item) => !slotted.has(item.id))
+}
+
+/** Places `itemId` into the first free shortcut slot, if any */
+export function assignSlotItemToFreeSlot<
+  T extends SlotLibraryItem,
+  L extends SlotLibrary<T>,
+>(library: L, itemId: string): L {
+  if (!findSlotItem(library.items, itemId)) return library
+  if (Object.values(library.slots).includes(itemId)) return library
+  const index = firstFreeSlotIndex(library.slots)
+  if (index < 0) return library
+  const ids = slotList(library.slots)
+  ids[index] = itemId
+  return { ...library, slots: slotsFromList(ids) }
 }

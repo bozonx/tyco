@@ -84,7 +84,7 @@ mod tests {
                 { "kind": "profile", "profileId": "p1", "vaultId": "w1" },
                 { "kind": "profile", "profileId": "p2" }
             ]},
-            "chatPrompts": { "items": [{ "profileId": "p1", "text": "x" }] },
+            "chatPrompts": { "items": [{ "profileId": "p1", "rule": "x" }] },
             "plugins": { "a": { "profileId": "p1" } }
         });
         assert!(rewrite_profile_refs(&mut config, "p1", "w2:p9"));

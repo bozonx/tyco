@@ -27,6 +27,9 @@ const kind: RuleLibraryMenuKind = {
   operationId: 'core.transformation',
   minTextLength: APP_CONFIG.minTransformationLength,
   pending: { transformation: true },
+  settingsTab: 'transformations',
+  emptyKey: 'menu.transformationsEmpty',
+  emptyHintKey: 'menu.transformationsEmptyHint',
   getLibrary: (config) => config?.transformations,
   clearStartupItem: (stepId) =>
     menuModalsStore.updateStep(stepId, MenuModals.TRANSFORMATION, {

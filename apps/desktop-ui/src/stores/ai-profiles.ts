@@ -95,16 +95,20 @@ export const useAiProfilesStore = defineStore('ai-profiles', () => {
 
   /** The main workspace and the attached ones of this device */
   const workspaces = ref<WorkspaceInfo[]>([])
-  /** The attached workspaces that are there now */
-  const connectedWorkspaceIds = computed(() =>
-    workspaces.value
-      .filter(
-        (workspace) => !workspace.isMain && workspace.status === 'connected'
-      )
-      .map((workspace) => workspace.workspaceId)
+  const areWorkspacesLoaded = ref(false)
+  /** The attached workspaces that are there now, or undefined until loaded */
+  const connectedWorkspaceIds = computed<string[] | undefined>(() =>
+    areWorkspacesLoaded.value
+      ? workspaces.value
+          .filter(
+            (workspace) => !workspace.isMain && workspace.status === 'connected'
+          )
+          .map((workspace) => workspace.workspaceId)
+      : undefined
   )
   const loadWorkspaces = async () => {
     workspaces.value = resultOrThrow(await call('list_ai_workspaces'))
+    areWorkspacesLoaded.value = true
   }
 
   /** Why the workspace cannot be read, e.g. its configured folder is unavailable */
@@ -402,7 +406,7 @@ export const useAiProfilesStore = defineStore('ai-profiles', () => {
   )
   const moveProfileTabTo = async (from: number, to: number) => {
     const aiVaults = desktopStore.userConfig.aiVaults
-    const connected = new Set(['', ...connectedWorkspaceIds.value])
+    const connected = new Set(['', ...(connectedWorkspaceIds.value ?? [])])
     const response = await desktopStore.updateUserConfig({
       aiVaults: {
         ...aiVaults,

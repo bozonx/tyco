@@ -765,7 +765,11 @@
     "editText": "Modifier le texte",
     "translateSwapLanguages": "Inverser les langues",
     "noInsertTarget": "Aucune fenêtre où insérer",
-    "keyboardAway": "Touches inactives : cliquez sur le panneau"
+    "keyboardAway": "Touches inactives : cliquez sur le panneau",
+    "transformationsEmpty": "Aucune transformation configurée",
+    "transformationsEmptyHint": "Ajoutez des transformations de texte dans les paramètres.",
+    "stylingEmpty": "Aucun style configuré",
+    "stylingEmptyHint": "Ajoutez des styles de texte dans les paramètres."
   },
   "nav": {
     "aiChat": "Demander à l’IA",
@@ -1534,7 +1538,11 @@
     "profileFilesWrite": "Modification",
     "profileFilesWriteHint": "Lit, crée, écrase et modifie les fichiers sans demander ; demande avant de déplacer ou supprimer.",
     "profileFilesFull": "Complet",
-    "profileFilesFullHint": "Lit, modifie, déplace et supprime les fichiers du dossier du profil sans demander (les suppressions vont dans la corbeille)."
+    "profileFilesFullHint": "Lit, modifie, déplace et supprime les fichiers du dossier du profil sans demander (les suppressions vont dans la corbeille).",
+    "deleteRuleConfirmTitle": "Supprimer la règle ?",
+    "deleteRuleConfirmMessage": "Supprimer « {name} » ?",
+    "unslottedRulesTitle": "Sans raccourci attribué",
+    "assignFreeSlot": "Attribuer une touche"
   },
   "shortcuts": { "insertIntoEditor": "Insérer dans l’éditeur" },
   "theme": {
@@ -1809,7 +1817,8 @@
   "favorites": {
     "noMatches": "Aucun favori correspondant",
     "deleteConfirmTitle": "Supprimer le favori ?",
-    "deleteConfirmMessage": "Supprimer cette phrase favorite ?"
+    "deleteConfirmMessage": "Supprimer le favori « {name} » ?",
+    "emptyHint": "Ajoutez des extraits de texte fréquemment utilisés dans les paramètres."
   },
   "replyBlocks": {
     "insertIntoWindow": "Insérer dans la fenêtre",
@@ -1856,7 +1865,9 @@
     "everyProfile": "Sans profil (Question à l'IA)",
     "actionName": "Prompt : {prompt}",
     "deleteConfirmTitle": "Supprimer le prompt ?",
-    "deleteConfirmMessage": "Supprimer le prompt « {name} » ?"
+    "deleteConfirmMessage": "Supprimer le prompt « {name} » ?",
+    "workspaceDisconnected": "Espace déconnecté",
+    "workspaceDisconnectedHint": "Ce prompt appartient à un espace de travail actuellement déconnecté."
   },
   "listen": {
     "title": "Audio système",

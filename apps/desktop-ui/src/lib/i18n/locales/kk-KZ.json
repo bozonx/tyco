@@ -765,7 +765,11 @@
     "editText": "Мәтінді өңдеу",
     "translateSwapLanguages": "Тілдерді ауыстыру",
     "noInsertTarget": "Кірістіретін терезе жоқ",
-    "keyboardAway": "Пернелер істемейді: панельді басыңыз"
+    "keyboardAway": "Пернелер істемейді: панельді басыңыз",
+    "transformationsEmpty": "Түрлендірулер бапталмаған",
+    "transformationsEmptyHint": "Баптауларда мәтінді түрлендірулерді қосыңыз.",
+    "stylingEmpty": "Стильдер бапталмаған",
+    "stylingEmptyHint": "Баптауларда мәтін стильдерін қосыңыз."
   },
   "nav": {
     "aiChat": "ЖИ-ден сұрау",
@@ -1534,7 +1538,11 @@
     "profileFilesWrite": "Өңдеу",
     "profileFilesWriteHint": "Файлдарды сұраусыз оқиды, жасайды, қайта жазады және өңдейді; жылжыту және жою алдында сұрайды.",
     "profileFilesFull": "Толық",
-    "profileFilesFullHint": "Профиль қалтасындағы файлдарды сұраусыз оқиды, өңдейді, жылжытады және жояды (жою себетке жіберіледі)."
+    "profileFilesFullHint": "Профиль қалтасындағы файлдарды сұраусыз оқиды, өңдейді, жылжытады және жояды (жою себетке жіберіледі).",
+    "deleteRuleConfirmTitle": "Ережені жою керек пе?",
+    "deleteRuleConfirmMessage": "«{name}» жойылсын ба?",
+    "unslottedRulesTitle": "Перне тағайындалмаған",
+    "assignFreeSlot": "Перне тағайындау"
   },
   "shortcuts": { "insertIntoEditor": "Редакторға кірістіру" },
   "theme": {
@@ -1809,7 +1817,8 @@
   "favorites": {
     "noMatches": "Сәйкес келетін фавориттер жоқ",
     "deleteConfirmTitle": "Таңдаулыны жою керек пе?",
-    "deleteConfirmMessage": "Бұл таңдаулы тіркесті жою керек пе?"
+    "deleteConfirmMessage": "«{name}» таңдаулылардан жойылсын ба?",
+    "emptyHint": "Жиі қолданылатын мәтін үзінділерін баптауларда қосыңыз."
   },
   "replyBlocks": {
     "insertIntoWindow": "Терезеге кірістіру",
@@ -1856,7 +1865,9 @@
     "everyProfile": "Профильсіз (ЖИ-ға сұрақ)",
     "actionName": "Промпт: {prompt}",
     "deleteConfirmTitle": "Нұсқаулықты жою керек пе?",
-    "deleteConfirmMessage": "«{name}» нұсқаулығын жою керек пе?"
+    "deleteConfirmMessage": "«{name}» нұсқаулығын жою керек пе?",
+    "workspaceDisconnected": "Ажыратылған кеңістік",
+    "workspaceDisconnectedHint": "Бұл промпт қазір ажыратылған кеңістікке тиесілі."
   },
   "listen": {
     "title": "Жүйе дыбысы",

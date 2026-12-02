@@ -765,7 +765,11 @@
     "editText": "Text bearbeiten",
     "translateSwapLanguages": "Sprachen tauschen",
     "noInsertTarget": "Kein Fenster zum Einfügen",
-    "keyboardAway": "Tasten inaktiv: auf das Panel klicken"
+    "keyboardAway": "Tasten inaktiv: auf das Panel klicken",
+    "transformationsEmpty": "Keine Transformationen eingerichtet",
+    "transformationsEmptyHint": "Fügen Sie Texttransformationen in den Einstellungen hinzu.",
+    "stylingEmpty": "Keine Stile eingerichtet",
+    "stylingEmptyHint": "Fügen Sie Textstile in den Einstellungen hinzu."
   },
   "nav": {
     "aiChat": "KI fragen",
@@ -1534,7 +1538,11 @@
     "profileFilesWrite": "Bearbeiten",
     "profileFilesWriteHint": "Liest, erstellt, überschreibt und bearbeitet Dateien ohne Rückfrage; fragt vor dem Verschieben oder Löschen.",
     "profileFilesFull": "Voll",
-    "profileFilesFullHint": "Liest, bearbeitet, verschiebt und löscht Dateien im Profilordner ohne Rückfrage (Löschen erfolgt in den Papierkorb)."
+    "profileFilesFullHint": "Liest, bearbeitet, verschiebt und löscht Dateien im Profilordner ohne Rückfrage (Löschen erfolgt in den Papierkorb).",
+    "deleteRuleConfirmTitle": "Regel löschen?",
+    "deleteRuleConfirmMessage": "„{name}“ löschen?",
+    "unslottedRulesTitle": "Ohne Tastenkürzel",
+    "assignFreeSlot": "Tastenkürzel zuweisen"
   },
   "shortcuts": { "insertIntoEditor": "In den Editor einfügen" },
   "theme": {
@@ -1809,7 +1817,8 @@
   "favorites": {
     "noMatches": "Keine passenden Favoriten",
     "deleteConfirmTitle": "Favorit löschen?",
-    "deleteConfirmMessage": "Diesen Favoritentext löschen?"
+    "deleteConfirmMessage": "Favorit „{name}“ löschen?",
+    "emptyHint": "Fügen Sie häufig verwendete Textausschnitte in den Einstellungen hinzu."
   },
   "replyBlocks": {
     "insertIntoWindow": "In Fenster einfügen",
@@ -1856,7 +1865,9 @@
     "everyProfile": "Kein Profil (Frage an die KI)",
     "actionName": "Prompt: {prompt}",
     "deleteConfirmTitle": "Prompt löschen?",
-    "deleteConfirmMessage": "Prompt „{name}“ löschen?"
+    "deleteConfirmMessage": "Prompt „{name}“ löschen?",
+    "workspaceDisconnected": "Getrennter Arbeitsbereich",
+    "workspaceDisconnectedHint": "Dieser Prompt gehört zu einem Arbeitsbereich, der derzeit getrennt ist."
   },
   "listen": {
     "title": "Systemaudio",

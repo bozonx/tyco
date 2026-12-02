@@ -765,7 +765,11 @@
     "editText": "ტექსტის რედაქტირება",
     "translateSwapLanguages": "ენების შეცვლა",
     "noInsertTarget": "ჩასასმელი ფანჯარა არ არის",
-    "keyboardAway": "კლავიშები არ მუშაობს: დააწკაპუნეთ პანელზე"
+    "keyboardAway": "კლავიშები არ მუშაობს: დააწკაპუნეთ პანელზე",
+    "transformationsEmpty": "ტრანსფორმაციები არ არის დაყენებული",
+    "transformationsEmptyHint": "დაამატეთ ტექსტის ტრანსფორმაციები პარამეტრებში.",
+    "stylingEmpty": "სტილები არ არის დაყენებული",
+    "stylingEmptyHint": "დაამატეთ ტექსტის სტილები პარამეტრებში."
   },
   "nav": {
     "aiChat": "ჰკითხეთ AI-ს",
@@ -1534,7 +1538,11 @@
     "profileFilesWrite": "რედაქტირება",
     "profileFilesWriteHint": "კითხულობს, ქმნის, ანაცვლებს და არედაქტირებს ფაილებს კითხვის გარეშე; გადატანის და წაშლის წინ გეკითხებათ.",
     "profileFilesFull": "სრული",
-    "profileFilesFullHint": "კითხულობს, არედაქტირებს, გადააქვს და შლის ფაილებს პროფილის საქაღალდეში კითხვის გარეშე (წაშლილი ფაილები ურნაში გადადის)."
+    "profileFilesFullHint": "კითხულობს, არედაქტირებს, გადააქვს და შლის ფაილებს პროფილის საქაღალდეში კითხვის გარეშე (წაშლილი ფაილები ურნაში გადადის).",
+    "deleteRuleConfirmTitle": "წავშალოთ წესი?",
+    "deleteRuleConfirmMessage": "წავშალოთ „{name}“?",
+    "unslottedRulesTitle": "მალსახმობის გარეშე",
+    "assignFreeSlot": "ღილაკის მინიჭება"
   },
   "shortcuts": { "insertIntoEditor": "რედაქტორში ჩასმა" },
   "theme": {
@@ -1809,7 +1817,8 @@
   "favorites": {
     "noMatches": "Შესატყვისი რჩეულები არ არის",
     "deleteConfirmTitle": "წაიშალოს რჩეული?",
-    "deleteConfirmMessage": "წაიშალოს ეს რჩეული ფრაზა?"
+    "deleteConfirmMessage": "წავშალოთ რჩეული „{name}“?",
+    "emptyHint": "დაამატეთ ხშირად გამოყენებული ტექსტის ფრაგმენტები პარამეტრებში."
   },
   "replyBlocks": {
     "insertIntoWindow": "ფანჯარაში ჩასმა",
@@ -1856,7 +1865,9 @@
     "everyProfile": "პროფილის გარეშე (კითხვა AI-ს)",
     "actionName": "პრომპტი: {prompt}",
     "deleteConfirmTitle": "წაიშალოს მითითება?",
-    "deleteConfirmMessage": "წაიშალოს მითითება «{name}»?"
+    "deleteConfirmMessage": "წაიშალოს მითითება «{name}»?",
+    "workspaceDisconnected": "გათიშული სივრცე",
+    "workspaceDisconnectedHint": "ეს პრომპტი ეკუთვნის სივრცეს, რომელიც ამჟამად გათიშულია."
   },
   "listen": {
     "title": "სისტემის ხმა",

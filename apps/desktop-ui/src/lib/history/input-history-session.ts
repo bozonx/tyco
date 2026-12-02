@@ -1,5 +1,6 @@
 import type {
   EditorHistoryEntry,
+  EditorHistoryInstruction,
   EditorHistoryOperation,
   EditorHistoryOrigin,
 } from '@tyco/shared'
@@ -15,12 +16,19 @@ interface InputRecord {
   text: string
   kind: EditorHistoryEntry['kind']
   operation?: EditorHistoryOperation
+  instruction?: EditorHistoryInstruction
   savedId: string | null
   savedText: string
   savedKind?: EditorHistoryEntry['kind']
   savedOperation?: EditorHistoryOperation
+  savedInstruction?: EditorHistoryInstruction
   ended: boolean
 }
+
+const sameInstruction = (
+  a?: EditorHistoryInstruction,
+  b?: EditorHistoryInstruction
+) => a?.text === b?.text && a?.inputKind === b?.inputKind
 
 /**
  * Keeps failed records until they are saved, independently of input lifetime.
@@ -61,7 +69,8 @@ export function createInputHistorySession(deps: {
     Boolean(record.text.trim()) &&
     (record.text !== record.savedText ||
       record.kind !== record.savedKind ||
-      record.operation !== record.savedOperation)
+      record.operation !== record.savedOperation ||
+      !sameInstruction(record.instruction, record.savedInstruction))
 
   const write = () => {
     const target = current
@@ -70,17 +79,25 @@ export function createInputHistorySession(deps: {
       text: record.text,
       kind: record.kind,
       operation: record.operation,
+      instruction: record.instruction,
     }))
     const next = pending
       .catch(() => null)
       .then(async () => {
         const failures: unknown[] = []
-        for (const { record, text, kind, operation } of snapshots) {
+        for (const {
+          record,
+          text,
+          kind,
+          operation,
+          instruction,
+        } of snapshots) {
           if (
             !text.trim() ||
             (text === record.savedText &&
               kind === record.savedKind &&
-              operation === record.savedOperation)
+              operation === record.savedOperation &&
+              sameInstruction(instruction, record.savedInstruction))
           )
             continue
           try {
@@ -89,6 +106,7 @@ export function createInputHistorySession(deps: {
               text,
               kind,
               operation,
+              ...(instruction && { instruction }),
               ...(deps.origin && { origin: deps.origin }),
             })
             // null is intentional: history is disabled or the record was deleted.
@@ -97,6 +115,7 @@ export function createInputHistorySession(deps: {
             record.savedText = text
             record.savedKind = kind
             record.savedOperation = operation
+            record.savedInstruction = instruction
           } catch (error) {
             failures.push(error)
           }
@@ -141,12 +160,14 @@ export function createInputHistorySession(deps: {
   const complete = (
     text: string,
     kind: 'source' | 'output' | 'transcript',
-    operation?: EditorHistoryOperation
+    operation?: EditorHistoryOperation,
+    instruction?: EditorHistoryInstruction
   ) => {
     stopTimer()
     current.text = text
     current.kind = kind
     current.operation = operation
+    current.instruction = instruction
     current.ended = true
     records.add(current)
     return write()

@@ -765,7 +765,11 @@
     "editText": "編輯文字",
     "translateSwapLanguages": "交換語言",
     "noInsertTarget": "沒有可插入的視窗",
-    "keyboardAway": "按鍵無效：請點擊面板"
+    "keyboardAway": "按鍵無效：請點擊面板",
+    "transformationsEmpty": "尚未設定轉換規則",
+    "transformationsEmptyHint": "請在設定中新增文字轉換規則。",
+    "stylingEmpty": "尚未設定樣式",
+    "stylingEmptyHint": "請在設定中新增文字樣式。"
   },
   "nav": {
     "aiChat": "詢問 AI",
@@ -1534,7 +1538,11 @@
     "profileFilesWrite": "編輯",
     "profileFilesWriteHint": "無須詢問即可讀取、建立、覆寫與編輯檔案；移動或刪除前會詢問。",
     "profileFilesFull": "完全",
-    "profileFilesFullHint": "無須詢問即可讀取、編輯、移動與刪除設定檔資料夾中的檔案（刪除會移至資源回收筒）。"
+    "profileFilesFullHint": "無須詢問即可讀取、編輯、移動與刪除設定檔資料夾中的檔案（刪除會移至資源回收筒）。",
+    "deleteRuleConfirmTitle": "刪除規則？",
+    "deleteRuleConfirmMessage": "確定要刪除「{name}」嗎？",
+    "unslottedRulesTitle": "未指派快速鍵",
+    "assignFreeSlot": "指派按鍵"
   },
   "shortcuts": { "insertIntoEditor": "插入至編輯器" },
   "theme": {
@@ -1805,7 +1813,8 @@
   "favorites": {
     "noMatches": "沒有相符的收藏",
     "deleteConfirmTitle": "刪除收藏？",
-    "deleteConfirmMessage": "刪除此收藏短語？"
+    "deleteConfirmMessage": "刪除我的最愛「{name}」？",
+    "emptyHint": "請在設定中新增常用文字片段。"
   },
   "replyBlocks": {
     "insertIntoWindow": "插入至視窗",
@@ -1852,7 +1861,9 @@
     "everyProfile": "無設定檔（向 AI 提問）",
     "actionName": "提示詞：{prompt}",
     "deleteConfirmTitle": "刪除提示詞？",
-    "deleteConfirmMessage": "刪除提示詞「{name}」？"
+    "deleteConfirmMessage": "刪除提示詞「{name}」？",
+    "workspaceDisconnected": "已中斷連線的工作區",
+    "workspaceDisconnectedHint": "此提示詞屬於目前尚未連線的工作區。"
   },
   "listen": {
     "title": "系統音訊",

@@ -35,6 +35,11 @@
             />
           </template>
         </SearchShortcutGrid>
+        <div v-if="!profileViews.length" class="chat-prompts-empty-actions">
+          <Button size="sm" variant="ghost" tabindex="-1" @click="openSettings">
+            {{ t('chatPrompts.openSettings') }}
+          </Button>
+        </div>
       </div>
     </MenuSurface>
   </Teleport>
@@ -51,6 +56,8 @@ import {
   chatPromptsOfProfile,
   filterChatPrompts,
 } from '../../lib/chat-prompts/chat-prompts'
+import { appNavigation } from '../../navigation'
+import Button from '../common/Button.vue'
 import MenuSurface from '../common/MenuSurface.vue'
 import SearchShortcutGrid from '../menu/SearchShortcutGrid.vue'
 import ChatPromptProfileBadge from './ChatPromptProfileBadge.vue'
@@ -92,6 +99,11 @@ const filteredItems = computed(() =>
 function handleSelect(rule: string) {
   emit('select', rule)
   emit('close')
+}
+
+function openSettings() {
+  emit('close')
+  void appNavigation.goToConfig('chat-prompts')
 }
 
 function handlePointerDown(event: PointerEvent) {
@@ -158,5 +170,10 @@ onUnmounted(() => {
 .chat-prompt-badge {
   flex-shrink: 0;
   max-width: 40%;
+}
+
+.chat-prompts-empty-actions {
+  display: flex;
+  justify-content: center;
 }
 </style>

@@ -765,7 +765,11 @@
     "editText": "Редактировать текст",
     "translateSwapLanguages": "Поменять местами",
     "noInsertTarget": "Нет окна для вставки",
-    "keyboardAway": "Клавиши не работают: нажмите на панель"
+    "keyboardAway": "Клавиши не работают: нажмите на панель",
+    "transformationsEmpty": "Трансформации не настроены",
+    "transformationsEmptyHint": "Добавьте трансформации текста в настройках.",
+    "stylingEmpty": "Стили не настроены",
+    "stylingEmptyHint": "Добавьте стили текста в настройках."
   },
   "nav": {
     "aiChat": "Спросить ИИ",
@@ -1534,7 +1538,11 @@
     "profileFilesWrite": "Изменение",
     "profileFilesWriteHint": "Читает, создаёт, перезаписывает и правит файлы без спроса; спрашивает перед перемещением и удалением.",
     "profileFilesFull": "Полный",
-    "profileFilesFullHint": "Читает, правит, перемещает и удаляет файлы в папке профиля без спроса (удаление идёт в корзину)."
+    "profileFilesFullHint": "Читает, правит, перемещает и удаляет файлы в папке профиля без спроса (удаление идёт в корзину).",
+    "deleteRuleConfirmTitle": "Удалить правило?",
+    "deleteRuleConfirmMessage": "Удалить «{name}»?",
+    "unslottedRulesTitle": "Без горячей клавиши",
+    "assignFreeSlot": "Назначить клавишу"
   },
   "shortcuts": { "insertIntoEditor": "Вставить в редактор" },
   "theme": {
@@ -1809,7 +1817,8 @@
   "favorites": {
     "noMatches": "Ничего не найдено",
     "deleteConfirmTitle": "Удалить из избранного?",
-    "deleteConfirmMessage": "Удалить эту избранную фразу?"
+    "deleteConfirmMessage": "Удалить «{name}» из избранного?",
+    "emptyHint": "Добавьте часто используемые фрагменты текста в настройках."
   },
   "replyBlocks": {
     "insertIntoWindow": "Вставить в окно",
@@ -1856,7 +1865,9 @@
     "everyProfile": "Без профиля (Спросить ИИ)",
     "actionName": "Промпт: {prompt}",
     "deleteConfirmTitle": "Удалить промпт?",
-    "deleteConfirmMessage": "Удалить промпт «{name}»?"
+    "deleteConfirmMessage": "Удалить промпт «{name}»?",
+    "workspaceDisconnected": "Отключённое пространство",
+    "workspaceDisconnectedHint": "Этот промпт относится к пространству, которое сейчас отключено."
   },
   "listen": {
     "title": "Звук системы",

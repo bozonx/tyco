@@ -765,7 +765,11 @@
     "editText": "Uredi tekst",
     "translateSwapLanguages": "Zamijeni jezike",
     "noInsertTarget": "Nema prozora za umetanje",
-    "keyboardAway": "Tipke ne rade: kliknite na ploču"
+    "keyboardAway": "Tipke ne rade: kliknite na ploču",
+    "transformationsEmpty": "Nema konfiguriranih transformacija",
+    "transformationsEmptyHint": "Dodajte transformacije teksta u postavkama.",
+    "stylingEmpty": "Nema konfiguriranih stilova",
+    "stylingEmptyHint": "Dodajte stilove teksta u postavkama."
   },
   "nav": {
     "aiChat": "Pitaj AI",
@@ -1534,7 +1538,11 @@
     "profileFilesWrite": "Uređivanje",
     "profileFilesWriteHint": "Čita, stvara, prepisuje i uređuje datoteke bez pitanja; pita prije premještanja ili brisanja.",
     "profileFilesFull": "Potpun",
-    "profileFilesFullHint": "Čita, uređuje, premješta i briše datoteke u mapi profila bez pitanja (brisanje ide u smeće)."
+    "profileFilesFullHint": "Čita, uređuje, premješta i briše datoteke u mapi profila bez pitanja (brisanje ide u smeće).",
+    "deleteRuleConfirmTitle": "Izbrisati pravilo?",
+    "deleteRuleConfirmMessage": "Izbrisati „{name}”?",
+    "unslottedRulesTitle": "Bez dodijeljenog prečaca",
+    "assignFreeSlot": "Dodijeli tipku"
   },
   "shortcuts": { "insertIntoEditor": "Umetni u uređivač" },
   "theme": {
@@ -1809,7 +1817,8 @@
   "favorites": {
     "noMatches": "Nema podudarnih favorita",
     "deleteConfirmTitle": "Obrisati favorit?",
-    "deleteConfirmMessage": "Obrisati ovu omiljenu frazu?"
+    "deleteConfirmMessage": "Izbrisati omiljeni unos „{name}”?",
+    "emptyHint": "Dodajte često korištene tekstualne isječke u postavkama."
   },
   "replyBlocks": {
     "insertIntoWindow": "Umetni u prozor",
@@ -1856,7 +1865,9 @@
     "everyProfile": "Bez profila (Pitanje za AI)",
     "actionName": "Prompt: {prompt}",
     "deleteConfirmTitle": "Obrisati upit?",
-    "deleteConfirmMessage": "Obrisati upit „{name}“?"
+    "deleteConfirmMessage": "Obrisati upit „{name}“?",
+    "workspaceDisconnected": "Odspojeni radni prostor",
+    "workspaceDisconnectedHint": "Ovaj prompt pripada radnom prostoru koji je trenutačno odspojen."
   },
   "listen": {
     "title": "Zvuk sustava",

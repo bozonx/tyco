@@ -452,11 +452,77 @@ fn validate_references(config: &Value) -> Result<(), AppError> {
                 {
                     return Err(invalid_field("actionPages.promptId"))
                 }
+                Some("actionPage")
+                    if slot["pageIndex"]
+                        .as_u64()
+                        .is_none_or(|index| index as usize >= action_pages.len()) =>
+                {
+                    return Err(invalid_field("actionPages.pageIndex"))
+                }
                 Some("launcherPage") => {
                     return Err(invalid_field("actionPages.launcherPage"));
                 }
                 _ => {}
             }
+        }
+    }
+    for slot in config["customActionSlots"].as_array().into_iter().flatten() {
+        let Some(action) = slot.get("action").and_then(Value::as_object) else {
+            continue;
+        };
+        match action.get("type").and_then(Value::as_str) {
+            Some("command")
+                if !commands.contains(
+                    action
+                        .get("commandId")
+                        .and_then(Value::as_str)
+                        .unwrap_or_default(),
+                ) =>
+            {
+                return Err(invalid_field("customActionSlots.commandId"))
+            }
+            Some("transformation")
+                if !transformations.contains(
+                    action
+                        .get("transformationId")
+                        .and_then(Value::as_str)
+                        .unwrap_or_default(),
+                ) =>
+            {
+                return Err(invalid_field("customActionSlots.transformationId"))
+            }
+            Some("styling")
+                if !stylings.contains(
+                    action
+                        .get("stylingId")
+                        .and_then(Value::as_str)
+                        .unwrap_or_default(),
+                ) =>
+            {
+                return Err(invalid_field("customActionSlots.stylingId"))
+            }
+            Some("chatPrompt")
+                if !prompts.contains(
+                    action
+                        .get("promptId")
+                        .and_then(Value::as_str)
+                        .unwrap_or_default(),
+                ) =>
+            {
+                return Err(invalid_field("customActionSlots.promptId"))
+            }
+            Some("actionPage")
+                if action
+                    .get("pageIndex")
+                    .and_then(Value::as_u64)
+                    .is_none_or(|index| index as usize >= action_pages.len()) =>
+            {
+                return Err(invalid_field("customActionSlots.pageIndex"))
+            }
+            Some("launcherPage") => {
+                return Err(invalid_field("customActionSlots.launcherPage"));
+            }
+            _ => {}
         }
     }
     Ok(())
@@ -741,6 +807,7 @@ fn normalize_with_defaults(config: &mut Value, defaults: &Value) -> bool {
     } else {
         config["actionPages"] = json!([{"inputMode": "selection", "slots": {}}]);
     }
+    let action_page_count = config["actionPages"].as_array().map_or(0, Vec::len);
     if let Some(pages) = config.get_mut("actionPages").and_then(Value::as_array_mut) {
         pages[0]["inputMode"] = json!("selection");
         for page in pages {
@@ -756,6 +823,9 @@ fn normalize_with_defaults(config: &mut Value, defaults: &Value) -> bool {
                 Some("chatPrompt") => {
                     prompt_ids.contains(slot["promptId"].as_str().unwrap_or_default())
                 }
+                Some("actionPage") => slot["pageIndex"]
+                    .as_u64()
+                    .is_some_and(|index| (index as usize) < action_page_count),
                 Some("launcherPage") => false,
                 _ => true,
             });
@@ -784,6 +854,10 @@ fn normalize_with_defaults(config: &mut Value, defaults: &Value) -> bool {
                         .get("promptId")
                         .and_then(Value::as_str)
                         .is_some_and(|id| prompt_ids.contains(id)),
+                    Some("actionPage") => action
+                        .get("pageIndex")
+                        .and_then(Value::as_u64)
+                        .is_some_and(|index| (index as usize) < action_page_count),
                     Some("launcherPage") => false,
                     _ => true,
                 };
@@ -1373,6 +1447,24 @@ mod tests {
         validate_user_config(&dangling).unwrap();
         assert!(dangling["actionPages"][0]["slots"].get("w").is_none());
         assert_eq!(dangling["actionPages"][0]["slots"]["q"]["promptId"], "a");
+    }
+
+    #[test]
+    fn custom_action_slots_reject_and_repair_dangling_references() {
+        for action in [
+            json!({"type": "command", "commandId": "missing"}),
+            json!({"type": "transformation", "transformationId": "missing"}),
+            json!({"type": "styling", "stylingId": "missing"}),
+            json!({"type": "chatPrompt", "promptId": "missing"}),
+            json!({"type": "actionPage", "pageIndex": 99}),
+        ] {
+            let mut config = crate::services::settings::defaults::default_user_config();
+            config["customActionSlots"][0]["action"] = action;
+            assert!(validate_user_config(&config).is_err());
+            assert!(normalize_user_config(&mut config));
+            validate_user_config(&config).unwrap();
+            assert_eq!(config["customActionSlots"][0]["action"], Value::Null);
+        }
     }
 
     #[test]

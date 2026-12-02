@@ -765,7 +765,11 @@
     "editText": "Επεξεργασία κειμένου",
     "translateSwapLanguages": "Εναλλαγή γλωσσών",
     "noInsertTarget": "Δεν υπάρχει παράθυρο για εισαγωγή",
-    "keyboardAway": "Τα πλήκτρα δεν λειτουργούν: κάντε κλικ στο πάνελ"
+    "keyboardAway": "Τα πλήκτρα δεν λειτουργούν: κάντε κλικ στο πάνελ",
+    "transformationsEmpty": "Δεν έχουν ρυθμιστεί μετασχηματισμοί",
+    "transformationsEmptyHint": "Προσθέστε μετασχηματισμούς κειμένου στις ρυθμίσεις.",
+    "stylingEmpty": "Δεν έχουν ρυθμιστεί στυλ",
+    "stylingEmptyHint": "Προσθέστε στυλ κειμένου στις ρυθμίσεις."
   },
   "nav": {
     "aiChat": "Ρωτήστε την ΤΝ",
@@ -1534,7 +1538,11 @@
     "profileFilesWrite": "Επεξεργασία",
     "profileFilesWriteHint": "Διαβάζει, δημιουργεί, αντικαθιστά και επεξεργάζεται αρχεία χωρίς ερώτηση· ρωτά πριν από μετακίνηση ή διαγραφή.",
     "profileFilesFull": "Πλήρης",
-    "profileFilesFullHint": "Διαβάζει, επεξεργάζεται, μετακινεί και διαγράφει αρχεία στον φάκελο προφίλ χωρίς ερώτηση (οι διαγραφές πηγαίνουν στον κάδο)."
+    "profileFilesFullHint": "Διαβάζει, επεξεργάζεται, μετακινεί και διαγράφει αρχεία στον φάκελο προφίλ χωρίς ερώτηση (οι διαγραφές πηγαίνουν στον κάδο).",
+    "deleteRuleConfirmTitle": "Διαγραφή κανόνα;",
+    "deleteRuleConfirmMessage": "Διαγραφή «{name}»;",
+    "unslottedRulesTitle": "Χωρίς αντιστοιχισμένη συντόμευση",
+    "assignFreeSlot": "Αντιστοίχιση πλήκτρου"
   },
   "shortcuts": { "insertIntoEditor": "Εισαγωγή στον επεξεργαστή" },
   "theme": {
@@ -1809,7 +1817,8 @@
   "favorites": {
     "noMatches": "Δεν υπάρχουν αγαπημένα που να ταιριάζουν",
     "deleteConfirmTitle": "Διαγραφή αγαπημένου;",
-    "deleteConfirmMessage": "Διαγραφή αυτής της αγαπημένης φράσης;"
+    "deleteConfirmMessage": "Διαγραφή αγαπημένου «{name}»;",
+    "emptyHint": "Προσθέστε συχνά χρησιμοποιούμενα αποσπάσματα κειμένου στις ρυθμίσεις."
   },
   "replyBlocks": {
     "insertIntoWindow": "Εισαγωγή στο παράθυρο",
@@ -1856,7 +1865,9 @@
     "everyProfile": "Χωρίς προφίλ (Ερώτηση στο AI)",
     "actionName": "Προτροπή: {prompt}",
     "deleteConfirmTitle": "Διαγραφή prompt;",
-    "deleteConfirmMessage": "Διαγραφή του prompt «{name}»;"
+    "deleteConfirmMessage": "Διαγραφή του prompt «{name}»;",
+    "workspaceDisconnected": "Αποσυνδεδεμένος χώρος εργασίας",
+    "workspaceDisconnectedHint": "Αυτό το prompt ανήκει σε χώρο εργασίας που είναι αποσυνδεδεμένος αυτήν τη στιγμή."
   },
   "listen": {
     "title": "Ήχος συστήματος",

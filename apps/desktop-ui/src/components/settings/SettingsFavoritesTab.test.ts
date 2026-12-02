@@ -26,10 +26,10 @@ describe('SettingsFavoritesTab', () => {
               '<div class="settings-section"><slot name="actions" /><slot /></div>',
           },
           FieldPromptTextArea: {
-            props: ['modelValue', 'placeholder'],
+            props: ['modelValue', 'placeholder', 'modalTitle'],
             emits: ['update:modelValue'],
             template:
-              '<textarea class="field-prompt-text-area" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
+              '<textarea class="field-prompt-text-area" :data-modal-title="modalTitle" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
           },
           DragHandle: true,
           IconButton: {
@@ -164,5 +164,75 @@ describe('SettingsFavoritesTab', () => {
     expect(modal.props('open')).toBe(false)
     expect(context.draft.value.favorites.items).toHaveLength(1)
     expect(context.draft.value.favorites.items[0]?.id).toBe('favorite-1')
+  })
+
+  it('deletes the confirmed favorite by id even if the list is reordered', async () => {
+    const { wrapper, context } = mountTab({
+      favorites: {
+        items: [
+          { id: 'favorite-1', name: 'First', text: 'Body 1' },
+          { id: 'favorite-2', name: 'Second', text: 'Body 2' },
+        ],
+      },
+    })
+
+    const deleteButtons = wrapper.findAll('.icon-btn')
+    await deleteButtons[1]?.trigger('click')
+    await nextTick()
+
+    const modal = wrapper.findComponent({ name: 'ConfirmModal' })
+    expect(modal.props('open')).toBe(true)
+    expect(modal.props('message')).toContain('"name":"Second"')
+
+    // Reorder before confirming
+    context.draft.value.favorites = {
+      items: [...context.draft.value.favorites.items].reverse(),
+    }
+    await nextTick()
+
+    modal.vm.$emit('confirm')
+    await nextTick()
+
+    expect(context.draft.value.favorites.items.map((item) => item.id)).toEqual([
+      'favorite-1',
+    ])
+  })
+
+  it('sets FieldPromptTextArea modalTitle from favorite name or fallback tab title', () => {
+    const { wrapper } = mountTab({
+      favorites: {
+        items: [
+          { id: 'favorite-1', name: 'Named snippet', text: 'Body 1' },
+          { id: 'favorite-2', name: '  ', text: 'Body 2' },
+        ],
+      },
+    })
+
+    const areas = wrapper.findAll('textarea')
+    expect(areas[0]?.attributes('data-modal-title')).toBe('Named snippet')
+    expect(areas[1]?.attributes('data-modal-title')).toBe(
+      'settings.favoritesTab'
+    )
+  })
+
+  it('warns on duplicate favorite texts and drops empty favorites on unmount', () => {
+    const { wrapper, context } = mountTab({
+      favorites: {
+        items: [
+          { id: 'favorite-1', text: 'Same text' },
+          { id: 'favorite-2', text: ' Same text ' },
+          { id: 'favorite-empty', text: '   ', name: ' ' },
+        ],
+      },
+    })
+
+    expect(wrapper.text()).toContain('toast.favoriteAlreadyExists')
+
+    wrapper.unmount()
+
+    expect(context.draft.value.favorites.items.map((item) => item.id)).toEqual([
+      'favorite-1',
+      'favorite-2',
+    ])
   })
 })

@@ -765,7 +765,11 @@
     "editText": "텍스트 편집",
     "translateSwapLanguages": "언어 바꾸기",
     "noInsertTarget": "삽입할 창이 없습니다",
-    "keyboardAway": "키가 작동하지 않음: 패널을 클릭하세요"
+    "keyboardAway": "키가 작동하지 않음: 패널을 클릭하세요",
+    "transformationsEmpty": "설정된 변환이 없습니다",
+    "transformationsEmptyHint": "설정에서 텍스트 변환을 추가하세요.",
+    "stylingEmpty": "설정된 스타일이 없습니다",
+    "stylingEmptyHint": "설정에서 텍스트 스타일을 추가하세요."
   },
   "nav": {
     "aiChat": "AI에게 질문",
@@ -1534,7 +1538,11 @@
     "profileFilesWrite": "편집",
     "profileFilesWriteHint": "묻지 않고 읽기·생성·덮어쓰기·편집을 수행하며, 이동·삭제 전에 확인합니다.",
     "profileFilesFull": "전체",
-    "profileFilesFullHint": "묻지 않고 프로필 폴더의 파일을 읽기·편집·이동·삭제합니다(삭제는 휴지통으로 이동)."
+    "profileFilesFullHint": "묻지 않고 프로필 폴더의 파일을 읽기·편집·이동·삭제합니다(삭제는 휴지통으로 이동).",
+    "deleteRuleConfirmTitle": "규칙을 삭제할까요?",
+    "deleteRuleConfirmMessage": "“{name}”을(를) 삭제할까요?",
+    "unslottedRulesTitle": "단축키가 지정되지 않음",
+    "assignFreeSlot": "키 지정"
   },
   "shortcuts": { "insertIntoEditor": "편집기에 삽입" },
   "theme": {
@@ -1809,7 +1817,8 @@
   "favorites": {
     "noMatches": "일치하는 즐겨찾기 없음",
     "deleteConfirmTitle": "즐겨찾기를 삭제하시겠습니까?",
-    "deleteConfirmMessage": "이 즐겨찾기 문구를 삭제하시겠습니까?"
+    "deleteConfirmMessage": "즐겨찾기 “{name}”을(를) 삭제할까요?",
+    "emptyHint": "설정에서 자주 사용하는 텍스트 조각을 추가하세요."
   },
   "replyBlocks": {
     "insertIntoWindow": "창에 삽입",
@@ -1856,7 +1865,9 @@
     "everyProfile": "프로필 없음 (AI에게 질문)",
     "actionName": "프롬프트: {prompt}",
     "deleteConfirmTitle": "프롬프트를 삭제하시겠습니까?",
-    "deleteConfirmMessage": "“{name}” 프롬프트를 삭제하시겠습니까?"
+    "deleteConfirmMessage": "“{name}” 프롬프트를 삭제하시겠습니까?",
+    "workspaceDisconnected": "연결 해제된 작업 공간",
+    "workspaceDisconnectedHint": "이 프롬프트는 현재 연결이 끊긴 작업 공간에 속해 있습니다."
   },
   "listen": {
     "title": "시스템 오디오",

@@ -765,7 +765,11 @@
     "editText": "Редагувати текст",
     "translateSwapLanguages": "Поміняти місцями",
     "noInsertTarget": "Немає вікна для вставлення",
-    "keyboardAway": "Клавіші не працюють: натисніть на панель"
+    "keyboardAway": "Клавіші не працюють: натисніть на панель",
+    "transformationsEmpty": "Трансформації не налаштовані",
+    "transformationsEmptyHint": "Додайте трансформації тексту в налаштуваннях.",
+    "stylingEmpty": "Стилі не налаштовані",
+    "stylingEmptyHint": "Додайте стилі тексту в налаштуваннях."
   },
   "nav": {
     "aiChat": "Запитати ШІ",
@@ -1534,7 +1538,11 @@
     "profileFilesWrite": "Редагування",
     "profileFilesWriteHint": "Читає, створює, перезаписує і редагує файли без запиту; питає перед переміщенням і видаленням.",
     "profileFilesFull": "Повний",
-    "profileFilesFullHint": "Читає, редагує, переміщує і видаляє файли в папці профілю без запиту (видалення йде до кошика)."
+    "profileFilesFullHint": "Читає, редагує, переміщує і видаляє файли в папці профілю без запиту (видалення йде до кошика).",
+    "deleteRuleConfirmTitle": "Видалити правило?",
+    "deleteRuleConfirmMessage": "Видалити «{name}»?",
+    "unslottedRulesTitle": "Без гарячої клавіші",
+    "assignFreeSlot": "Призначити клавішу"
   },
   "shortcuts": { "insertIntoEditor": "Вставити в редактор" },
   "theme": {
@@ -1809,7 +1817,8 @@
   "favorites": {
     "noMatches": "Немає відповідних елементів вибраного",
     "deleteConfirmTitle": "Видалити з обраного?",
-    "deleteConfirmMessage": "Видалити цю обрану фразу?"
+    "deleteConfirmMessage": "Видалити «{name}» з улюбленого?",
+    "emptyHint": "Додайте часто використовувані фрагменти тексту в налаштуваннях."
   },
   "replyBlocks": {
     "insertIntoWindow": "Вставити у вікно",
@@ -1856,7 +1865,9 @@
     "everyProfile": "Без профілю (Спитати ШІ)",
     "actionName": "Промпт: {prompt}",
     "deleteConfirmTitle": "Видалити промпт?",
-    "deleteConfirmMessage": "Видалити промпт «{name}»?"
+    "deleteConfirmMessage": "Видалити промпт «{name}»?",
+    "workspaceDisconnected": "Вимкнений простір",
+    "workspaceDisconnectedHint": "Цей промпт належить до простору, який зараз вимкнено."
   },
   "listen": {
     "title": "Звук системи",

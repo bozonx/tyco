@@ -575,6 +575,8 @@ export function normalizeUserConfig(
         return transformationIds.has(slot.transformationId)
       if (slot.type === 'styling') return stylingIds.has(slot.stylingId)
       if (slot.type === 'chatPrompt') return promptIds.has(slot.promptId)
+      if (slot.type === 'actionPage')
+        return slot.pageIndex < config.actionPages.length
       return true
     })
   }

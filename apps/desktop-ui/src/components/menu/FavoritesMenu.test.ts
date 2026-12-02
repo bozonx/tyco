@@ -1,5 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { appNavigation } from '../../navigation'
+import { useEditorInputStore } from '../../stores/editor-input'
 import {
   installFakeDesktop,
   type TestDesktop,
@@ -16,6 +18,7 @@ describe('FavoritesMenu', () => {
 
   beforeEach(() => {
     desktop = installFakeDesktop({}, 'quick')
+    desktop.setState({ windowId: 'win-1' })
     desktop.backend.handle('hide_window', () => undefined)
     desktop.backend.handle('paste_into_target_and_hide', () => undefined)
     desktop.setUserConfig({
@@ -168,5 +171,64 @@ describe('FavoritesMenu', () => {
     expect(wrapper.find('.search-grid-empty').text()).toBe(
       'favorites.noMatches'
     )
+  })
+
+  it('filters out whitespace-only favorites and shows openSettings notice when none remain', async () => {
+    desktop.backend.handle('activate_mode', () => undefined)
+    desktop.setUserConfig({
+      favorites: {
+        items: [{ id: 'empty-1', name: 'Named only', text: '   ' }],
+      },
+    })
+
+    const wrapper = mountMenu()
+    expect(wrapper.findAll('.search-grid-cell')).toHaveLength(0)
+    expect(wrapper.text()).toContain('favorites.emptyHint')
+
+    const openBtn = wrapper
+      .findAll('button')
+      .find((btn) => btn.text().includes('common.openSettings'))
+    expect(openBtn).toBeDefined()
+    await openBtn!.trigger('click')
+
+    expect(desktop.backend.callsOf('activate_mode')).toEqual([
+      { mode: 'config', settingsTab: 'favorites' },
+    ])
+  })
+
+  it('copies to clipboard and hides quick window when there is no insert target', async () => {
+    desktop.setState({ windowId: undefined })
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    })
+
+    const wrapper = mountMenu()
+    await wrapper.findAll('.search-grid-cell')[0]?.trigger('click')
+    await flushPromises()
+
+    expect(desktop.backend.callsOf('paste_into_target_and_hide')).toEqual([])
+    expect(writeText).toHaveBeenCalledWith('First favorite text')
+    expect(desktop.backend.callsOf('hide_window')).toHaveLength(1)
+  })
+
+  it('replaces editor selection and closes modals when on editor route', async () => {
+    vi.spyOn(appNavigation, 'isCurrent').mockReturnValue(true)
+    const editorInputStore = useEditorInputStore()
+    const replaceSelection = vi.spyOn(editorInputStore, 'replaceSelection')
+    const menuModalsStore = useMenuModalsStore()
+    menuModalsStore.nextModal(MenuModals.FAVORITES)
+
+    const wrapper = mountMenu()
+    await wrapper.findAll('.search-grid-cell')[0]?.trigger('click')
+    await flushPromises()
+
+    expect(replaceSelection).toHaveBeenCalledWith(
+      'First favorite text',
+      'plain'
+    )
+    expect(menuModalsStore.currentModal).toBe(MenuModals.NONE)
+    expect(desktop.backend.callsOf('paste_into_target_and_hide')).toEqual([])
   })
 })

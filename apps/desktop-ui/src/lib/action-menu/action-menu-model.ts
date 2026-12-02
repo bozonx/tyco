@@ -4,6 +4,7 @@ import type { CorrectionStepExtra } from '../correction/correction-step'
 import type { ActionItem } from '../../types/plugins'
 import { createContributionRegistry } from '../plugins/contribution-registry'
 import { describeChatPrompt } from '../chat-prompts/chat-prompts'
+import { slotItemLabel } from '../shortcut-slots/slot-library'
 
 import {
   APP_CONFIG,
@@ -92,14 +93,16 @@ export interface ActionMenuDependencies extends InvocationRunnerDependencies {
   mainActions?: () => ShortcutSlots<MainActionConfig> | undefined
   /** The command library the menu items of the `command` type refer to */
   commands?: () => readonly CommandConfig[] | undefined
-  transformations?: () => readonly { id: string; name: string }[] | undefined
-  styling?: () => readonly { id: string; name: string }[] | undefined
+  transformations?: () =>
+    readonly { id: string; name: string; rule: string }[] | undefined
+  styling?: () =>
+    readonly { id: string; name: string; rule: string }[] | undefined
   profiles?: () => readonly { id: string; name: string }[] | undefined
   /**
    * The attached workspaces that are there now: a slot of a profile of another
    * one is hidden and takes no place until its workspace is back
    */
-  connectedWorkspaceIds?: () => readonly string[]
+  connectedWorkspaceIds?: () => readonly string[] | undefined
   /** Whether `profiles` is known; until then a prompt keeps its profile */
   areProfilesLoaded?: () => boolean
   /** The prompt library the items of the `chatPrompt` type refer to */
@@ -183,10 +186,10 @@ export function createActionMenuModel(deps: ActionMenuDependencies) {
     const item = deps
       .transformations?.()
       ?.find((t) => t.id === transformationId)
-    if (!item?.name) return undefined
+    if (!item?.rule.trim()) return undefined
     return {
       id: `transformation:${transformationId}`,
-      name: item.name,
+      name: slotItemLabel(item),
       icon: 'mdi:auto-fix',
       action: withText(`transformation:${transformationId}`, (text) =>
         deps.openTransformationModal?.(text, transformationId)
@@ -198,10 +201,10 @@ export function createActionMenuModel(deps: ActionMenuDependencies) {
     stylingId: string
   ): ActionItem | undefined => {
     const item = deps.styling?.()?.find((s) => s.id === stylingId)
-    if (!item?.name) return undefined
+    if (!item?.rule.trim()) return undefined
     return {
       id: `styling:${stylingId}`,
-      name: item.name,
+      name: slotItemLabel(item),
       icon: 'mdi:palette-outline',
       action: withText(`styling:${stylingId}`, (text) =>
         deps.openStylingModal?.(text, stylingId)
@@ -215,9 +218,14 @@ export function createActionMenuModel(deps: ActionMenuDependencies) {
   ): ActionItem | undefined => {
     const prompt = deps.chatPrompts?.()?.find((item) => item.id === promptId)
     if (!prompt?.rule.trim()) return undefined
+    const connected = deps.connectedWorkspaceIds?.()
+    if (prompt.vaultId && connected && !connected.includes(prompt.vaultId)) {
+      return undefined
+    }
     const view = describeChatPrompt(prompt, {
       profiles: deps.profiles?.() ?? [],
       areProfilesLoaded: deps.areProfilesLoaded?.() ?? true,
+      connectedWorkspaceIds: connected,
     })
     return {
       id: `chatPrompt:${promptId}`,
@@ -773,11 +781,19 @@ export function createActionMenuModel(deps: ActionMenuDependencies) {
     targetPageIndex = pageIndex.value
   ): (ActionItem | undefined)[] => {
     const connected = deps.connectedWorkspaceIds?.()
-    const isAway = (item: MainActionConfig | null | undefined) =>
-      connected !== undefined &&
-      (item?.type === 'profile' || item?.type === 'profileChat') &&
-      Boolean(item.vaultId) &&
-      !connected.includes(item.vaultId!)
+    const isAway = (item: MainActionConfig | null | undefined) => {
+      if (connected === undefined || !item) return false
+      if (item.type === 'profile' || item.type === 'profileChat') {
+        return Boolean(item.vaultId) && !connected.includes(item.vaultId!)
+      }
+      if (item.type === 'chatPrompt') {
+        const prompt = deps
+          .chatPrompts?.()
+          ?.find((entry) => entry.id === item.promptId)
+        return Boolean(prompt?.vaultId) && !connected.includes(prompt!.vaultId!)
+      }
+      return false
+    }
     const slots = resolveMainActions(undefined, targetPageIndex)
       .filter((item) => !isAway(item))
       .map(resolveActionItem)

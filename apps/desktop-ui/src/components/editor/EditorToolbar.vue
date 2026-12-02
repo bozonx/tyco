@@ -48,8 +48,14 @@
         size="sm"
         variant="ghost"
         :disabled="!editorInputStore.actionText().trim()"
-        :label="scoped(t('action.saveAsFavorite'))"
-        icon="mdi:bookmark-plus-outline"
+        :label="
+          scoped(
+            isSavedAsFavorite
+              ? t('action.savedAsFavorite')
+              : t('action.saveAsFavorite')
+          )
+        "
+        :icon="isSavedAsFavorite ? 'mdi:check' : 'mdi:bookmark-plus-outline'"
         @click="saveFavorite"
       />
       <IconButton
@@ -105,7 +111,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onUnmounted, ref } from 'vue'
 
 import { useEditorActions } from '../../composables/use-editor-actions'
 import { useI18n } from '../../composables/use-i18n'
@@ -148,11 +154,13 @@ const { t } = useI18n()
 const actionsLabel = computed(() => `${t('menu.actions')} (Esc)`)
 const { toastKey, toastError } = useToast()
 
+const isSavedAsFavorite = ref(false)
+let savedFavoriteTimer: ReturnType<typeof setTimeout> | null = null
+
 async function saveFavorite() {
-  const result = addFavorite(
-    desktopStore.userConfig.favorites.items,
-    editorInputStore.actionText()
-  )
+  const text = editorInputStore.actionText().trim()
+  if (!text) return
+  const result = addFavorite(desktopStore.userConfig.favorites.items, text)
   if (!result.success) {
     if (result.reason === 'duplicate')
       toastKey('toast.favoriteAlreadyExists', 'warn')
@@ -161,8 +169,20 @@ async function saveFavorite() {
   const response = await desktopStore.updateUserConfig({
     favorites: { items: result.items },
   })
-  if (!response.success) toastError(response.error)
+  if (!response.success) {
+    toastError(response.error)
+    return
+  }
+  isSavedAsFavorite.value = true
+  if (savedFavoriteTimer) clearTimeout(savedFavoriteTimer)
+  savedFavoriteTimer = setTimeout(() => {
+    isSavedAsFavorite.value = false
+  }, 1500)
 }
+
+onUnmounted(() => {
+  if (savedFavoriteTimer) clearTimeout(savedFavoriteTimer)
+})
 const { getLabel, doEdit } = useEditorActions()
 const { isMarkupShown, toggleShowMarkup } = useMarkupMode()
 

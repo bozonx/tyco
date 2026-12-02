@@ -22,6 +22,16 @@
           <div class="favorite-cell-text">{{ item.text }}</div>
         </template>
       </SearchShortcutGrid>
+      <InlineNotice
+        v-if="!allFavorites.length"
+        class="favorites-notice"
+        kind="info"
+        :message="t('favorites.emptyHint')"
+      >
+        <Button size="sm" variant="ghost" tabindex="-1" @click="openSettings">
+          {{ t('common.openSettings') }}
+        </Button>
+      </InlineNotice>
     </template>
   </ActionOverlayLayout>
 </template>
@@ -29,12 +39,19 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 
+import { useCopyText } from '../../composables/use-copy-text'
+import { useEditorNavigation } from '../../composables/use-editor-navigation'
 import { useI18n } from '../../composables/use-i18n'
+import { useInsertTarget } from '../../composables/use-insert-target'
 import { useOverlayNav } from '../../composables/use-overlay-nav'
+import { isQuickWindow } from '../../lib/desktop/window'
 import { filterFavorites } from '../../lib/favorites/favorites-model'
 import { useDesktopStore } from '../../stores/desktop'
+import { useEditorInputStore } from '../../stores/editor-input'
 import { useIpcStore } from '../../stores/ipc'
 import { useMenuModalsStore } from '../../stores/menu-modals'
+import Button from '../common/Button.vue'
+import InlineNotice from '../common/InlineNotice.vue'
 import ActionOverlayLayout from '../overlay/ActionOverlayLayout.vue'
 import SearchShortcutGrid from './SearchShortcutGrid.vue'
 import type { FavoriteConfig } from '@tyco/shared'
@@ -47,13 +64,20 @@ const { t } = useI18n()
 const desktopStore = useDesktopStore()
 const ipcStore = useIpcStore()
 const menuModalsStore = useMenuModalsStore()
+const editorNavigation = useEditorNavigation()
+const editorInputStore = useEditorInputStore()
+const insertTarget = useInsertTarget()
+const copyText = useCopyText({ saveOutput: false })
+const inQuickWindow = isQuickWindow()
 
 const query = ref('')
 
 const { handleEsc } = useOverlayNav()
 
-const allFavorites = computed<FavoriteConfig[]>(
-  () => desktopStore.userConfig.favorites?.items ?? []
+const allFavorites = computed<FavoriteConfig[]>(() =>
+  (desktopStore.userConfig.favorites?.items ?? []).filter((item) =>
+    Boolean(item.text.trim())
+  )
 )
 
 const filteredFavorites = computed<FavoriteConfig[]>(() =>
@@ -61,9 +85,30 @@ const filteredFavorites = computed<FavoriteConfig[]>(() =>
 )
 
 async function selectFavorite(favorite: FavoriteConfig) {
+  if (editorNavigation.isEditorPage()) {
+    editorInputStore.replaceSelection(favorite.text, 'plain')
+    menuModalsStore.closeAll()
+    editorInputStore.requestFocus()
+    return
+  }
+  if (insertTarget.canInsert.value) {
+    menuModalsStore.closeAll()
+    await ipcStore.callOrNotify('paste_into_target_and_hide', {
+      text: favorite.text,
+    })
+    return
+  }
   menuModalsStore.closeAll()
-  await ipcStore.callOrNotify('paste_into_target_and_hide', {
-    text: favorite.text,
+  await copyText(favorite.text)
+  if (inQuickWindow) {
+    await ipcStore.call('hide_window')
+  }
+}
+
+function openSettings() {
+  void ipcStore.callOrNotify('activate_mode', {
+    mode: 'config',
+    settingsTab: 'favorites',
   })
 }
 </script>
@@ -88,5 +133,8 @@ async function selectFavorite(favorite: FavoriteConfig) {
   overflow: hidden;
   text-overflow: ellipsis;
   flex: 1 1 0%;
+}
+.favorites-notice {
+  margin: var(--space-sm);
 }
 </style>

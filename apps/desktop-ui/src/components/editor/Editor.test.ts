@@ -493,6 +493,45 @@ describe('Editor.vue toolbar', () => {
     expect(wrapper.find('.voice-stub').attributes('data-variant')).toBe('bar')
     expect(wrapper.find('.editor-input-area').attributes('inert')).toBeDefined()
   })
+
+  it('trims editor text when saving as favorite and shows check feedback', async () => {
+    const { useEditorInputStore } = await import('../../stores/editor-input')
+    const { useDesktopStore } = await import('../../stores/desktop')
+    const editorInputStore = useEditorInputStore()
+    const desktopStore = useDesktopStore()
+
+    const wrapper = mount(Editor, {
+      global: {
+        stubs: {
+          Icon: true,
+          EditorInput: true,
+          DropdownMenu: true,
+          Button: {
+            props: ['title', 'disabled'],
+            template:
+              '<button class="btn-stub" :title="title" :disabled="disabled" @click="$emit(\'click\')"><slot /></button>',
+          },
+        },
+      },
+    })
+
+    editorInputStore.setValue('  Reusable note  \n')
+    await wrapper.vm.$nextTick()
+
+    const saveBtn = wrapper.find('button[title="action.saveAsFavorite"]')
+    expect(saveBtn.exists()).toBe(true)
+    await saveBtn.trigger('click')
+    await vi.waitFor(() =>
+      expect(desktopStore.userConfig.favorites.items).toHaveLength(1)
+    )
+
+    expect(desktopStore.userConfig.favorites.items[0]?.text).toBe(
+      'Reusable note'
+    )
+    expect(
+      wrapper.find('button[title="action.savedAsFavorite"]').exists()
+    ).toBe(true)
+  })
 })
 
 afterEach(() => {

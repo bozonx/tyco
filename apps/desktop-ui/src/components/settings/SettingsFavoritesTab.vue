@@ -44,14 +44,21 @@
                 :model-value="favorite.name ?? ''"
                 :placeholder="t('settings.favoriteNamePlaceholder')"
                 :aria-label="t('settings.favoriteNamePlaceholder')"
-                @update:model-value="updateFavoriteName(index, $event)"
+                @update:model-value="updateFavoriteName(favorite.id, $event)"
               />
               <FieldPromptTextArea
                 :model-value="favorite.text"
                 :placeholder="t('settings.favoriteTextPlaceholder')"
                 :aria-label="t('settings.favoriteTextPlaceholder')"
-                :modal-title="t('settings.favoritesTab')"
-                @update:model-value="updateFavoriteText(index, $event)"
+                :modal-title="
+                  favorite.name?.trim() || t('settings.favoritesTab')
+                "
+                @update:model-value="updateFavoriteText(favorite.id, $event)"
+              />
+              <InlineNotice
+                v-if="duplicateIds.has(favorite.id)"
+                kind="warning"
+                :message="t('toast.favoriteAlreadyExists')"
               />
             </div>
             <div class="favorite-card-actions">
@@ -60,35 +67,46 @@
                 variant="ghost"
                 icon="mdi:trash-can-outline"
                 :label="t('common.delete')"
-                @click="requestDeleteFavorite(index)"
+                @click="requestDeleteFavorite(favorite)"
               />
             </div>
           </div>
         </div>
       </div>
       <ConfirmModal
-        :open="favoriteToDeleteIndex !== null"
+        :open="Boolean(favoriteToDelete)"
         :title="t('favorites.deleteConfirmTitle')"
-        :message="t('favorites.deleteConfirmMessage')"
+        :message="
+          t('favorites.deleteConfirmMessage', {
+            name: favoriteToDelete
+              ? favoriteToDelete.name?.trim() ||
+                favoritePreview(favoriteToDelete.text)
+              : '',
+          })
+        "
         :confirm-text="t('common.delete')"
         danger
         @confirm="confirmDeleteFavorite"
-        @cancel="favoriteToDeleteIndex = null"
+        @cancel="favoriteToDelete = null"
       />
     </SettingsSection>
   </div>
 </template>
 
 <script setup lang="ts">
-import { type CSSProperties, computed, nextTick, ref } from 'vue'
+import { type CSSProperties, computed, nextTick, onUnmounted, ref } from 'vue'
 
 import { useI18n } from '../../composables/use-i18n'
 import { useSettingsContext } from '../../composables/use-settings-context'
 import { useSortableList } from '../../composables/use-sortable-list'
 import {
+  duplicateFavoriteIds,
+  favoritePreview,
   isFavoriteEmpty,
   nextFavoriteId,
+  removeFavorite,
   reorderFavorites,
+  updateFavorite,
 } from '../../lib/favorites/favorites-model'
 import Button from '../common/Button.vue'
 import ConfirmModal from '../common/ConfirmModal.vue'
@@ -96,6 +114,7 @@ import DragHandle from '../common/DragHandle.vue'
 import FieldInput from '../common/FieldInput.vue'
 import FieldPromptTextArea from '../common/FieldPromptTextArea.vue'
 import IconButton from '../common/IconButton.vue'
+import InlineNotice from '../common/InlineNotice.vue'
 import StateMessage from '../common/StateMessage.vue'
 import SettingsSection from './SettingsSection.vue'
 import type { FavoriteConfig } from '@tyco/shared'
@@ -108,6 +127,7 @@ const listRef = ref<HTMLElement | null>(null)
 const favorites = computed<FavoriteConfig[]>(
   () => userConfig.value.favorites?.items ?? []
 )
+const duplicateIds = computed(() => duplicateFavoriteIds(favorites.value))
 
 const { draggedIndex, isSorting, startDrag, itemOffset } = useSortableList(
   listRef,
@@ -139,47 +159,47 @@ function addNewFavorite() {
   })
 }
 
-function updateFavoriteText(index: number, text: string) {
-  const current = [...favorites.value]
-  const target = current[index]
-  if (target) {
-    current[index] = { ...target, text }
-    userConfig.value.favorites = { items: current }
+function updateFavoriteText(id: string, text: string) {
+  userConfig.value.favorites = {
+    items: updateFavorite(favorites.value, id, { text }),
   }
 }
 
-function updateFavoriteName(index: number, name: string) {
-  const current = [...favorites.value]
-  const target = current[index]
-  if (target) {
-    current[index] = { ...target, name }
-    userConfig.value.favorites = { items: current }
+function updateFavoriteName(id: string, name: string) {
+  userConfig.value.favorites = {
+    items: updateFavorite(favorites.value, id, { name }),
   }
 }
 
-function deleteFavorite(index: number) {
-  const current = [...favorites.value]
-  current.splice(index, 1)
-  userConfig.value.favorites = { items: current }
+function deleteFavorite(id: string) {
+  userConfig.value.favorites = { items: removeFavorite(favorites.value, id) }
 }
 
-const favoriteToDeleteIndex = ref<number | null>(null)
+const favoriteToDelete = ref<FavoriteConfig | null>(null)
 
-function requestDeleteFavorite(index: number) {
-  const favorite = favorites.value[index]
-  if (!favorite || isFavoriteEmpty(favorite)) {
-    deleteFavorite(index)
+function requestDeleteFavorite(favorite: FavoriteConfig) {
+  if (isFavoriteEmpty(favorite)) {
+    deleteFavorite(favorite.id)
     return
   }
-  favoriteToDeleteIndex.value = index
+  favoriteToDelete.value = favorite
 }
 
 function confirmDeleteFavorite() {
-  if (favoriteToDeleteIndex.value !== null) {
-    deleteFavorite(favoriteToDeleteIndex.value)
-    favoriteToDeleteIndex.value = null
+  const target = favoriteToDelete.value
+  favoriteToDelete.value = null
+  if (target) {
+    deleteFavorite(target.id)
   }
 }
+
+onUnmounted(() => {
+  const current = favorites.value
+  const kept = current.filter((item) => !isFavoriteEmpty(item))
+  if (kept.length !== current.length) {
+    userConfig.value.favorites = { items: kept }
+  }
+})
 </script>
 
 <style scoped>

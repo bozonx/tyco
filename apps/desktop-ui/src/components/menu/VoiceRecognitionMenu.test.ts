@@ -499,14 +499,15 @@ describe('VoiceRecognitionMenu', () => {
     wrapper.unmount()
   })
 
-  it('shows no button for a style without a rule', async () => {
+  it('shows no button for a style without a rule and renders fallback label for unnamed style', async () => {
     desktop.setUserConfig({
       stt: { ...desktop.backend.userConfig.stt, isStylingBarEnabled: true },
       styling: {
-        slots: { q: 'style-1', w: 'style-2' },
+        slots: { q: 'style-1', w: 'style-2', e: 'style-3' },
         items: [
           { id: 'style-1', name: 'Professional', rule: 'Be professional' },
           { id: 'style-2', name: 'Empty', rule: '  ' },
+          { id: 'style-3', name: '', rule: 'Keep it casual' },
         ],
       },
     })
@@ -528,7 +529,33 @@ describe('VoiceRecognitionMenu', () => {
     await flushPromises()
     const grid = wrapper.find('.voice-bar-styling-grid')
     expect(grid.text()).toContain('Professional')
+    expect(grid.text()).toContain('Keep it casual')
     expect(grid.text()).not.toContain('Empty')
+    wrapper.unmount()
+  })
+
+  it('hides the styling bar when no configured styles have a rule', async () => {
+    desktop.setUserConfig({
+      stt: { ...desktop.backend.userConfig.stt, isStylingBarEnabled: true },
+      styling: { slots: {}, items: [] },
+    })
+    const wrapper = mount(VoiceRecognitionMenu, {
+      props: {
+        variant: 'bar',
+        activationMode: 'voice',
+        finishBehavior: 'insertIntoTarget',
+      },
+      global: {
+        stubs: {
+          LiveTranscript: {
+            props: ['committed', 'draft', 'prefix', 'suffix'],
+            template: '<div class="live-transcript" />',
+          },
+        },
+      },
+    })
+    await flushPromises()
+    expect(wrapper.find('.voice-bar-styling-grid').exists()).toBe(false)
     wrapper.unmount()
   })
 

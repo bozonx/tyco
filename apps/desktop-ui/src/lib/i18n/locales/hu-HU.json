@@ -765,7 +765,11 @@
     "editText": "Szöveg szerkesztése",
     "translateSwapLanguages": "Nyelvek megcserélése",
     "noInsertTarget": "Nincs ablak a beszúráshoz",
-    "keyboardAway": "A billentyűk nem működnek: kattintson a panelre"
+    "keyboardAway": "A billentyűk nem működnek: kattintson a panelre",
+    "transformationsEmpty": "Nincsenek beállított átalakítások",
+    "transformationsEmptyHint": "Adjon hozzá szövegátalakításokat a beállításokban.",
+    "stylingEmpty": "Nincsenek beállított stílusok",
+    "stylingEmptyHint": "Adjon hozzá szövegstílusokat a beállításokban."
   },
   "nav": {
     "aiChat": "Kérdezze az MI-t",
@@ -1534,7 +1538,11 @@
     "profileFilesWrite": "Szerkesztés",
     "profileFilesWriteHint": "Kérdezés nélkül olvas, létrehoz, felülír és szerkeszt fájlokat; áthelyezés és törlés előtt kérdez.",
     "profileFilesFull": "Teljes",
-    "profileFilesFullHint": "Kérdezés nélkül olvas, szerkeszt, áthelyez és töröl fájlokat a profilmappában (a törlés a kukába megy)."
+    "profileFilesFullHint": "Kérdezés nélkül olvas, szerkeszt, áthelyez és töröl fájlokat a profilmappában (a törlés a kukába megy).",
+    "deleteRuleConfirmTitle": "Törli a szabályt?",
+    "deleteRuleConfirmMessage": "Törli a következőt: „{name}”?",
+    "unslottedRulesTitle": "Nincs billentyűhöz rendelve",
+    "assignFreeSlot": "Billentyű hozzárendelése"
   },
   "shortcuts": { "insertIntoEditor": "Beillesztés a szerkesztőbe" },
   "theme": {
@@ -1809,7 +1817,8 @@
   "favorites": {
     "noMatches": "Nincsenek egyező kedvencek",
     "deleteConfirmTitle": "Kedvenc törlése?",
-    "deleteConfirmMessage": "Törli ezt a kedvenc kifejezést?"
+    "deleteConfirmMessage": "Törli a kedvencet: „{name}”?",
+    "emptyHint": "Adjon hozzá gyakran használt szövegrészleteket a beállításokban."
   },
   "replyBlocks": {
     "insertIntoWindow": "Beszúrás az ablakba",
@@ -1856,7 +1865,9 @@
     "everyProfile": "Profil nélkül (Kérdés az AI-hoz)",
     "actionName": "Prompt: {prompt}",
     "deleteConfirmTitle": "Prompt törlése?",
-    "deleteConfirmMessage": "Törli a(z) „{name}” promptot?"
+    "deleteConfirmMessage": "Törli a(z) „{name}” promptot?",
+    "workspaceDisconnected": "Leválasztott munkaterület",
+    "workspaceDisconnectedHint": "Ez a prompt egy olyan munkaterülethez tartozik, amely jelenleg le van választva."
   },
   "listen": {
     "title": "Rendszerhang",

@@ -413,6 +413,7 @@ const CONFIG_SECTION_TABS: Record<string, SettingsSectionId> = {
   commands: 'commands',
   translation: 'translations',
   actionPages: 'main-actions',
+  customActionSlots: 'global-actions',
   llm: 'llm',
   transformations: 'transformations',
   styling: 'styling',

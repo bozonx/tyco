@@ -60,10 +60,10 @@
           size="sm"
           :keys="[slot.key.toUpperCase()]"
           :disabled="isFinishing"
-          :title="slot.item.name"
+          :title="slotItemLabel(slot.item)"
           @click="finishWithStyle?.(slot.item.rule)"
         >
-          {{ slot.item.name }}
+          {{ slotItemLabel(slot.item) }}
         </ShortcutButton>
         <div v-else class="shortcut-empty-slot" aria-hidden="true" />
       </template>
@@ -113,6 +113,7 @@
 import { computed } from 'vue'
 
 import { useI18n } from '../../composables/use-i18n'
+import { slotItemLabel } from '../../lib/shortcut-slots/slot-library'
 import { liveTranscriptText } from '../../lib/stt/live-transcript'
 import OverlayCloseButton from '../overlay/OverlayCloseButton.vue'
 import OverlayEscButton from '../overlay/OverlayEscButton.vue'
@@ -150,7 +151,9 @@ const ariaLabel = computed(() => {
 })
 
 const slots = computed(() => {
-  if (!props.stylingPresets || !props.stylingPresets.length) return null
+  if (!props.stylingPresets?.some((item) => Boolean(item?.rule.trim()))) {
+    return null
+  }
   // a preset without a rule does nothing, as its key does not
   return SHORTCUT_SLOT_KEYS.map((key, index) => {
     const item = props.stylingPresets?.[index] ?? null

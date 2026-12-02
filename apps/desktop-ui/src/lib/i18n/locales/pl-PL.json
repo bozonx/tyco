@@ -765,7 +765,11 @@
     "editText": "Edytuj tekst",
     "translateSwapLanguages": "Zamień języki",
     "noInsertTarget": "Brak okna do wstawienia",
-    "keyboardAway": "Klawisze nieaktywne: kliknij panel"
+    "keyboardAway": "Klawisze nieaktywne: kliknij panel",
+    "transformationsEmpty": "Brak skonfigurowanych transformacji",
+    "transformationsEmptyHint": "Dodaj transformacje tekstu w ustawieniach.",
+    "stylingEmpty": "Brak skonfigurowanych stylów",
+    "stylingEmptyHint": "Dodaj style tekstu w ustawieniach."
   },
   "nav": {
     "aiChat": "Zapytaj AI",
@@ -1534,7 +1538,11 @@
     "profileFilesWrite": "Edycja",
     "profileFilesWriteHint": "Odczytuje, tworzy, nadpisuje i edytuje pliki bez pytania; pyta przed przeniesieniem lub usunięciem.",
     "profileFilesFull": "Pełny",
-    "profileFilesFullHint": "Odczytuje, edytuje, przenosi i usuwa pliki w folderze profilu bez pytania (usunięte trafiają do kosza)."
+    "profileFilesFullHint": "Odczytuje, edytuje, przenosi i usuwa pliki w folderze profilu bez pytania (usunięte trafiają do kosza).",
+    "deleteRuleConfirmTitle": "Usunąć regułę?",
+    "deleteRuleConfirmMessage": "Usunąć „{name}”?",
+    "unslottedRulesTitle": "Bez przypisanego skrótu",
+    "assignFreeSlot": "Przypisz klawisz"
   },
   "shortcuts": { "insertIntoEditor": "Wstaw do edytora" },
   "theme": {
@@ -1809,7 +1817,8 @@
   "favorites": {
     "noMatches": "Brak pasujących ulubionych",
     "deleteConfirmTitle": "Usunąć z ulubionych?",
-    "deleteConfirmMessage": "Usunąć tę ulubioną frazę?"
+    "deleteConfirmMessage": "Usunąć ulubiony element „{name}”?",
+    "emptyHint": "Dodaj często używane fragmenty tekstu w ustawieniach."
   },
   "replyBlocks": {
     "insertIntoWindow": "Wstaw do okna",
@@ -1856,7 +1865,9 @@
     "everyProfile": "Bez profilu (Pytanie do AI)",
     "actionName": "Prompt: {prompt}",
     "deleteConfirmTitle": "Usunąć prompt?",
-    "deleteConfirmMessage": "Usunąć prompt „{name}”?"
+    "deleteConfirmMessage": "Usunąć prompt „{name}”?",
+    "workspaceDisconnected": "Odłączony obszar roboczy",
+    "workspaceDisconnectedHint": "Ten prompt należy do obszaru roboczego, który jest obecnie odłączony."
   },
   "listen": {
     "title": "Dźwięk systemu",

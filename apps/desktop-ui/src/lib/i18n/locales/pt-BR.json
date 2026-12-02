@@ -765,7 +765,11 @@
     "editText": "Editar texto",
     "translateSwapLanguages": "Inverter idiomas",
     "noInsertTarget": "Nenhuma janela para inserir",
-    "keyboardAway": "Teclas inativas: clique no painel"
+    "keyboardAway": "Teclas inativas: clique no painel",
+    "transformationsEmpty": "Nenhuma transformação configurada",
+    "transformationsEmptyHint": "Adicione transformações de texto nas configurações.",
+    "stylingEmpty": "Nenhum estilo configurado",
+    "stylingEmptyHint": "Adicione estilos de texto nas configurações."
   },
   "nav": {
     "aiChat": "Perguntar à IA",
@@ -1534,7 +1538,11 @@
     "profileFilesWrite": "Editar",
     "profileFilesWriteHint": "Lê, cria, sobrescreve e edita arquivos sem perguntar; pergunta antes de mover ou excluir.",
     "profileFilesFull": "Completo",
-    "profileFilesFullHint": "Lê, edita, move e exclui arquivos na pasta do perfil sem perguntar (exclusões vão para a lixeira)."
+    "profileFilesFullHint": "Lê, edita, move e exclui arquivos na pasta do perfil sem perguntar (exclusões vão para a lixeira).",
+    "deleteRuleConfirmTitle": "Excluir regra?",
+    "deleteRuleConfirmMessage": "Excluir “{name}”?",
+    "unslottedRulesTitle": "Sem atalho atribuído",
+    "assignFreeSlot": "Atribuir tecla"
   },
   "shortcuts": { "insertIntoEditor": "Inserir no editor" },
   "theme": {
@@ -1809,7 +1817,8 @@
   "favorites": {
     "noMatches": "Não há favoritos correspondentes",
     "deleteConfirmTitle": "Excluir favorito?",
-    "deleteConfirmMessage": "Excluir esta frase favorita?"
+    "deleteConfirmMessage": "Excluir o favorito “{name}”?",
+    "emptyHint": "Adicione trechos de texto usados com frequência nas configurações."
   },
   "replyBlocks": {
     "insertIntoWindow": "Inserir na janela",
@@ -1856,7 +1865,9 @@
     "everyProfile": "Sem perfil (Pergunta à IA)",
     "actionName": "Prompt: {prompt}",
     "deleteConfirmTitle": "Excluir prompt?",
-    "deleteConfirmMessage": "Excluir o prompt “{name}”?"
+    "deleteConfirmMessage": "Excluir o prompt “{name}”?",
+    "workspaceDisconnected": "Espaço desconectado",
+    "workspaceDisconnectedHint": "Este prompt pertence a um espaço de trabalho que está desconectado no momento."
   },
   "listen": {
     "title": "Áudio do sistema",

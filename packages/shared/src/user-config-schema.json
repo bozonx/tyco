@@ -1064,7 +1064,11 @@
               },
               "name": { "type": "string", "default": "" },
               "rule": { "type": "string", "default": "" },
-              "profileId": { "type": "string", "default": "" },
+              "profileId": {
+                "type": "string",
+                "pattern": "^[^:]*$",
+                "default": ""
+              },
               "vaultId": { "type": "string" }
             },
             "required": ["id", "name", "rule", "profileId"]

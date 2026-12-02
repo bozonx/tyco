@@ -354,7 +354,8 @@ function onGridKeyDown(event: KeyboardEvent) {
 
 /** Ctrl+F reaches the search from anywhere in the window */
 function onWindowKeyDown(event: KeyboardEvent) {
-  if (event.defaultPrevented || !isFindKey(event)) return
+  if (props.shortcutsDisabled || event.defaultPrevented || !isFindKey(event))
+    return
   event.preventDefault()
   focusSearch()
   inputRef.value?.select()

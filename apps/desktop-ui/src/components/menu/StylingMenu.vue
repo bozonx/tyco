@@ -27,6 +27,9 @@ const kind: RuleLibraryMenuKind = {
   operationId: 'core.styling',
   minTextLength: APP_CONFIG.minStylingLength,
   pending: { styling: true },
+  settingsTab: 'styling',
+  emptyKey: 'menu.stylingEmpty',
+  emptyHintKey: 'menu.stylingEmptyHint',
   getLibrary: (config) => config?.styling,
   clearStartupItem: (stepId) =>
     menuModalsStore.updateStep(stepId, MenuModals.STYLING, {

@@ -84,7 +84,8 @@ describe('SettingsMainActionsTab.vue', () => {
       transformations: {
         items: [
           { id: 'shorten', name: 'Shorten', rule: 'Make it short' },
-          { id: 'unnamed', name: ' ', rule: 'Hidden' },
+          { id: 'unnamed', name: ' ', rule: 'Unnamed rule' },
+          { id: 'empty-rule', name: 'Hidden', rule: '   ' },
         ],
         slots: {},
       },
@@ -128,9 +129,10 @@ describe('SettingsMainActionsTab.vue', () => {
     expect(texts).toContain('action.quickAiRequest…')
     expect(texts).toContain('action.transformationMenu…')
     expect(texts).toContain('Shorten')
+    expect(texts).toContain('Unnamed rule')
     expect(texts).toContain('Shout')
     expect(texts).not.toContain('Without id')
-    expect(texts.join()).not.toContain('Hidden')
+    expect(texts).not.toContain('Hidden')
   })
 
   it('updates development contributions and dialog eligibility from the settings draft', async () => {

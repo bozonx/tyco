@@ -157,4 +157,18 @@ describe('ChatPromptsMenu', () => {
     )
     wrapper.unmount()
   })
+
+  it('keeps ContextPreview mounted after clearing the editable text', async () => {
+    const wrapper = mountMenu({ text: 'Initial context' })
+    await flushPromises()
+
+    const textarea = wrapper.find('textarea')
+    expect(textarea.exists()).toBe(true)
+
+    await textarea.setValue('')
+    await flushPromises()
+
+    expect(wrapper.find('textarea').exists()).toBe(true)
+    wrapper.unmount()
+  })
 })

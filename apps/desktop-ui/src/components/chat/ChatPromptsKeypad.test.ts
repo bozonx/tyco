@@ -1,5 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { appNavigation } from '../../navigation'
 import {
   installFakeDesktop,
   type TestDesktop,
@@ -90,13 +91,25 @@ describe('ChatPromptsKeypad.vue', () => {
     wrapper.unmount()
   })
 
-  it('shows the empty hint when the chat has no prompts', async () => {
+  it('shows the empty hint and opens settings when the chat has no prompts', async () => {
+    const goToConfig = vi
+      .spyOn(appNavigation, 'goToConfig')
+      .mockResolvedValue(undefined)
     desktop.setUserConfig({ chatPrompts: { items: [] } })
     await flushPromises()
     const wrapper = mountKeypad()
     expect(wrapper.find('.search-grid-empty').text()).toBe(
       'chat.noPromptsConfigured'
     )
+
+    const openBtn = wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('chatPrompts.openSettings'))
+    expect(openBtn).toBeDefined()
+    await openBtn!.trigger('click')
+
+    expect(goToConfig).toHaveBeenCalledWith('chat-prompts')
+    expect(wrapper.emitted('close')).toHaveLength(1)
     wrapper.unmount()
   })
 })

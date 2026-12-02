@@ -765,7 +765,11 @@
     "editText": "Editează textul",
     "translateSwapLanguages": "Inversează limbile",
     "noInsertTarget": "Nicio fereastră pentru inserare",
-    "keyboardAway": "Tastele nu funcționează: dați clic pe panou"
+    "keyboardAway": "Tastele nu funcționează: dați clic pe panou",
+    "transformationsEmpty": "Nicio transformare configurată",
+    "transformationsEmptyHint": "Adaugă transformări de text în setări.",
+    "stylingEmpty": "Niciun stil configurat",
+    "stylingEmptyHint": "Adaugă stiluri de text în setări."
   },
   "nav": {
     "aiChat": "Întreabă AI",
@@ -1534,7 +1538,11 @@
     "profileFilesWrite": "Editare",
     "profileFilesWriteHint": "Citește, creează, suprascrie și editează fișiere fără a întreba; întreabă înainte de mutare sau ștergere.",
     "profileFilesFull": "Complet",
-    "profileFilesFullHint": "Citește, editează, mută și șterge fișiere din folderul profilului fără a întreba (ștergerile merg în coșul de gunoi)."
+    "profileFilesFullHint": "Citește, editează, mută și șterge fișiere din folderul profilului fără a întreba (ștergerile merg în coșul de gunoi).",
+    "deleteRuleConfirmTitle": "Ștergi regula?",
+    "deleteRuleConfirmMessage": "Ștergi „{name}”?",
+    "unslottedRulesTitle": "Fără tastă atribuită",
+    "assignFreeSlot": "Atribuie tastă"
   },
   "shortcuts": { "insertIntoEditor": "Inserează în editor" },
   "theme": {
@@ -1809,7 +1817,8 @@
   "favorites": {
     "noMatches": "Nu există favorite care să se potrivească",
     "deleteConfirmTitle": "Ștergeți din favorite?",
-    "deleteConfirmMessage": "Ștergeți această frază favorită?"
+    "deleteConfirmMessage": "Ștergi favoritul „{name}”?",
+    "emptyHint": "Adaugă fragmente de text utilizate frecvent în setări."
   },
   "replyBlocks": {
     "insertIntoWindow": "Inserează în fereastră",
@@ -1856,7 +1865,9 @@
     "everyProfile": "Fără profil (Întrebare pentru AI)",
     "actionName": "Prompt: {prompt}",
     "deleteConfirmTitle": "Ștergeți promptul?",
-    "deleteConfirmMessage": "Ștergeți promptul „{name}”?"
+    "deleteConfirmMessage": "Ștergeți promptul „{name}”?",
+    "workspaceDisconnected": "Spațiu deconectat",
+    "workspaceDisconnectedHint": "Acest prompt aparține unui spațiu de lucru care este momentan deconectat."
   },
   "listen": {
     "title": "Sunet sistem",
