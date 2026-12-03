@@ -125,7 +125,8 @@ pub fn request(app: &AppHandle) {
     let handle = app.clone();
     if let Err(error) = services.spawn_async(async move {
         let app = handle;
-        tokio::time::sleep(Duration::from_secs(10)).await;
+        // A dialog may still be starting, then needs to stop capture and drain STT.
+        tokio::time::sleep(Duration::from_secs(40)).await;
         let pending = app
             .state::<SettingsShutdown>()
             .0

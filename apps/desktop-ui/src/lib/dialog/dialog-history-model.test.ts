@@ -69,6 +69,19 @@ describe('createDialogHistoryModel', () => {
     expect(await model.searchDialogs('Renamed')).toEqual([sampleDialog.id])
   })
 
+  it('keeps a successful save successful when refreshing the list fails', async () => {
+    const error = new Error('Could not list dialogs')
+    const storage = createStorage({
+      listDialogs: vi.fn().mockRejectedValue(error),
+    })
+    const reportError = vi.fn()
+    const model = createDialogHistoryModel({ storage, reportError })
+
+    await expect(model.saveDialog(sampleDialog)).resolves.toBeUndefined()
+    expect(storage.saveDialog).toHaveBeenCalledWith(sampleDialog)
+    await vi.waitFor(() => expect(reportError).toHaveBeenCalledWith(error))
+  })
+
   it('defers recording folder release until undo expires and restores on undo', async () => {
     vi.useFakeTimers()
     const storage = createStorage()
@@ -85,7 +98,7 @@ describe('createDialogHistoryModel', () => {
     expect(storage.releaseDialogRecordings).not.toHaveBeenCalled()
 
     await model.undoRemoveDialog()
-    expect(storage.saveDialog).toHaveBeenCalledWith(sampleDialog)
+    expect(storage.saveDialog).toHaveBeenCalledWith(sampleDialog, true)
     expect(storage.releaseDialogRecordings).not.toHaveBeenCalled()
     expect(model.dialogs.value).toEqual([sampleSummary])
 

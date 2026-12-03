@@ -1,5 +1,6 @@
 //! Storage owns synchronization; IPC callers never take history locks.
 use crate::locks::MutexExt;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard};
@@ -36,6 +37,11 @@ impl HistorySettings {
     }
 }
 
+struct DeletedDialog {
+    disk: Option<Dialog>,
+    was_in_session: bool,
+}
+
 #[derive(Default)]
 pub struct HistoryStorageCoordinator {
     editor_history: Mutex<Vec<EditorHistoryItem>>,
@@ -47,6 +53,7 @@ pub struct HistoryStorageCoordinator {
     session_chats: Mutex<SessionChats>,
     /// The dialogs kept in memory only.
     session_dialogs: Mutex<SessionDialogs>,
+    deleted_dialogs: Mutex<HashMap<String, DeletedDialog>>,
     /// The editor history file still holds what the committed policy drops.
     editor_cleanup_pending: AtomicBool,
     /// The dialog history still holds what the committed policy drops.
@@ -828,7 +835,7 @@ pub fn read_dialog(app: &AppHandle, id: String) -> Result<Option<Dialog>, AppErr
     })
 }
 
-pub fn save_dialog(app: &AppHandle, mut dialog: Dialog) -> Result<(), AppError> {
+pub fn save_dialog(app: &AppHandle, mut dialog: Dialog, is_restore: bool) -> Result<(), AppError> {
     super::recordings::validate_dialog_id(&dialog.id)?;
     dialogs::validate_dialog_recordings(&dialog)?;
     dialog.title = dialogs::clamp_dialog_title(&dialog.title);
@@ -837,23 +844,37 @@ pub fn save_dialog(app: &AppHandle, mut dialog: Dialog) -> Result<(), AppError> 
         let config = state.user_config();
         let policy = dialogs::DialogHistoryPolicy::from_config(&config);
         let mut session = state.history.session_dialogs.locked();
-        // a dialog goes where its recordings are: one recorded into the data
-        // folder stays there, one recorded in this run stays in it
-        let names = &dialog.recording_files;
-        let has_stored_recordings = super::recordings::exist(&dirs.recordings, &dialog.id, names)
-            .into_iter()
-            .any(|exists| exists);
-        let has_session_recordings =
-            super::recordings::exist(&SessionFiles::of_app(app).recordings(), &dialog.id, names)
-                .into_iter()
-                .any(|exists| exists);
-        if (policy.is_session && !has_stored_recordings) || has_session_recordings {
-            session.save(dialog);
+        let mut deleted = state.history.deleted_dialogs.locked();
+        if let Some(previous) = deleted.get(&dialog_id) {
+            if !is_restore {
+                return Err(AppError::Stale("The dialog was deleted".into()));
+            }
+            if let Some(disk) = &previous.disk {
+                super::user_data::ensure_write_allowed(&dirs.dialogs)?;
+                dialogs::restore_dialog(dirs, disk)?;
+            }
+            if previous.was_in_session {
+                session.save(dialog);
+            }
+            deleted.remove(&dialog_id);
+            state
+                .history
+                .dialog_search
+                .invalidate(&dirs.dialogs.join(format!("{dialog_id}.json")));
             return Ok(Vec::new());
         }
-        super::user_data::ensure_write_allowed(&dirs.dialogs)?;
-        session.remove(&dialog.id);
-        let removed = dialogs::save_dialog(dirs, policy_on_disk(policy), dialog)?;
+        if is_restore {
+            return Err(AppError::Stale(
+                "There is no deleted dialog to restore".into(),
+            ));
+        }
+        let removed = dialogs::save_snapshot(
+            dirs,
+            &SessionFiles::of_app(app).recordings(),
+            &mut session,
+            policy,
+            dialog,
+        )?;
         state
             .history
             .dialog_search
@@ -862,14 +883,6 @@ pub fn save_dialog(app: &AppHandle, mut dialog: Dialog) -> Result<(), AppError> 
     })?;
     notify_dialogs_changed(app, removed, false);
     Ok(())
-}
-
-/// `policy` as a dialog kept on disk follows it.
-fn policy_on_disk(policy: dialogs::DialogHistoryPolicy) -> dialogs::DialogHistoryPolicy {
-    dialogs::DialogHistoryPolicy {
-        is_session: false,
-        ..policy
-    }
 }
 
 pub fn rename_dialog(app: &AppHandle, id: String, title: String) -> Result<(), AppError> {
@@ -925,31 +938,37 @@ pub fn search_dialogs(app: &AppHandle, query: String) -> Result<Vec<String>, App
 pub fn delete_dialog(app: &AppHandle, id: String) -> Result<Option<Dialog>, AppError> {
     let id_for_event = id.clone();
     with_dialogs(app, ChatAccess::Read, |state, dirs| {
-        let in_session = state.history.session_dialogs.locked().remove(&id);
-        if in_session.is_some() {
-            if super::user_data::ensure_write_allowed(&dirs.dialogs).is_ok() {
-                // a stored copy the session one hid goes too
-                let _ = dialogs::delete_dialog(dirs, &id);
-                state
-                    .history
-                    .dialog_search
-                    .invalidate(&dirs.dialogs.join(format!("{id}.json")));
-            }
-            return Ok(in_session);
+        let mut session = state.history.session_dialogs.locked();
+        let in_session = session.get(&id).cloned();
+        let disk = if in_session.is_none() || dialogs::read_dialog(&dirs.dialogs, &id)?.is_some() {
+            super::user_data::ensure_write_allowed(&dirs.dialogs)?;
+            dialogs::delete_dialog(dirs, &id)?
+        } else {
+            None
+        };
+        let removed = in_session.clone().or_else(|| disk.clone());
+        if removed.is_some() {
+            session.remove(&id);
+            state.history.deleted_dialogs.locked().insert(
+                id.clone(),
+                DeletedDialog {
+                    disk,
+                    was_in_session: in_session.is_some(),
+                },
+            );
         }
-        super::user_data::ensure_write_allowed(&dirs.dialogs)?;
-        let stored = dialogs::delete_dialog(dirs, &id)?;
         state
             .history
             .dialog_search
             .invalidate(&dirs.dialogs.join(format!("{id}.json")));
-        Ok(stored)
+        Ok(removed)
     })
     .inspect(|_| notify_dialogs_changed(app, vec![id_for_event], false))
 }
 
 pub fn release_dialog_recordings(app: &AppHandle, id: String) -> Result<(), AppError> {
     with_dialogs(app, ChatAccess::Read, |state, dirs| {
+        state.history.deleted_dialogs.locked().remove(&id);
         if state.history.session_dialogs.locked().get(&id).is_none() {
             dialogs::release_dialog_recordings(&session_dialog_dirs(app, dirs), &id)?;
         }
@@ -963,6 +982,7 @@ pub fn release_dialog_recordings(app: &AppHandle, id: String) -> Result<(), AppE
 pub fn clear_dialogs(app: &AppHandle) -> Result<(), AppError> {
     with_dialogs(app, ChatAccess::Write, |state, dirs| {
         state.history.session_dialogs.locked().take();
+        state.history.deleted_dialogs.locked().clear();
         super::recordings::clear(&SessionFiles::of_app(app).recordings())?;
         let result = dialogs::clear_dialogs(dirs);
         state.history.dialog_search.clear();

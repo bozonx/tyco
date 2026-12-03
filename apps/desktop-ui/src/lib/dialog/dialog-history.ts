@@ -61,6 +61,7 @@ export interface DialogHistory {
   /** Marks a recording as incomplete and checkpoints */
   markRecordingIncomplete: (file: string) => Promise<boolean>
   /** Forgets both the open and closed sessions (e.g. starting a new dialog) */
+  pauseWrites: () => Promise<() => void>
   reset: () => void
   dispose: () => void
 }
@@ -72,7 +73,7 @@ interface Session {
   recordingFiles: string[]
   incompleteRecordingFiles: string[]
   savedFingerprint?: string
-  queuedFingerprint?: string
+  queued?: { fingerprint: string }
   isSaved: boolean
   isUnlinkReported?: boolean
 }
@@ -160,6 +161,7 @@ export function createDialogHistory(
   let timer: unknown
   let pending: Promise<boolean> = Promise.resolve(true)
   let generation = 0
+  let areWritesPaused = false
 
   const stopTimer = () => {
     if (timer === undefined) return
@@ -169,7 +171,7 @@ export function createDialogHistory(
 
   const startTimer = (current: Session) => {
     timer = startInterval(() => {
-      void write(current)
+      if (!current.queued) void write(current)
     }, deps.intervalMs ?? DIALOG_HISTORY_INTERVAL_MS)
   }
 
@@ -181,7 +183,7 @@ export function createDialogHistory(
   }
 
   const write = (target: Session | undefined): Promise<boolean> => {
-    if (!target) return Promise.resolve(true)
+    if (!target || areWritesPaused) return Promise.resolve(true)
     const snapshot = deps.getSnapshot()
     const segments = toStoredSegments(snapshot.segments)
     const sessionBreaks = toStoredBreaks(snapshot.sessionBreaks)
@@ -211,15 +213,17 @@ export function createDialogHistory(
       recordingFiles: target.recordingFiles,
       incompleteRecordingFiles: target.incompleteRecordingFiles,
     })
-    if (target.savedFingerprint === fingerprint) return Promise.resolve(true)
-    if (target.queuedFingerprint === fingerprint) return pending
+    if (target.queued?.fingerprint === fingerprint) return pending
+    if (!target.queued && target.savedFingerprint === fingerprint)
+      return Promise.resolve(true)
 
-    target.queuedFingerprint = fingerprint
+    const queued = { fingerprint }
+    target.queued = queued
     const writeGeneration = generation
     const run = pending.then(async () => {
       if (writeGeneration !== generation) {
-        if (target.queuedFingerprint === fingerprint) {
-          target.queuedFingerprint = undefined
+        if (target.queued === queued) {
+          target.queued = undefined
         }
         return true
       }
@@ -227,13 +231,13 @@ export function createDialogHistory(
         await deps.save(payload)
         target.isSaved = true
         target.savedFingerprint = fingerprint
-        if (target.queuedFingerprint === fingerprint) {
-          target.queuedFingerprint = undefined
+        if (target.queued === queued) {
+          target.queued = undefined
         }
         return true
       } catch (error) {
-        if (target.queuedFingerprint === fingerprint) {
-          target.queuedFingerprint = undefined
+        if (target.queued === queued) {
+          target.queued = undefined
         }
         deps.reportError(error)
         reportUnlinked(target)
@@ -328,6 +332,13 @@ export function createDialogHistory(
         file
       )
       return write(target)
+    },
+    async pauseWrites() {
+      areWritesPaused = true
+      await pending
+      return () => {
+        areWritesPaused = false
+      }
     },
     reset() {
       generation += 1

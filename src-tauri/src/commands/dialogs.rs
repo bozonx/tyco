@@ -17,8 +17,12 @@ pub async fn get_dialog(app: AppHandle, id: String) -> Result<Option<Dialog>, Ap
 }
 
 #[tauri::command]
-pub async fn save_dialog(app: AppHandle, dialog: Dialog) -> Result<(), AppError> {
-    run_blocking(move || storage::save_dialog(&app, dialog)).await?
+pub async fn save_dialog(
+    app: AppHandle,
+    dialog: Dialog,
+    is_restore: Option<bool>,
+) -> Result<(), AppError> {
+    run_blocking(move || storage::save_dialog(&app, dialog, is_restore.unwrap_or(false))).await?
 }
 
 #[tauri::command]

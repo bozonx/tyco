@@ -58,7 +58,7 @@
               <button
                 type="button"
                 class="dialog-list-item"
-                :disabled="dialog.isActive"
+                :disabled="isNavigationLocked"
                 :class="{ 'is-active': dialog.currentDialogId === item.id }"
                 :title="itemTooltip(item)"
                 @pointerdown="preventMouseFocus"
@@ -246,13 +246,17 @@ function itemLabel(item: DialogSummary): string {
     : t('dialog.sourceComputer')
 }
 
+const isNavigationLocked = computed(
+  () => dialog.areLanguagesLocked || dialog.isDialogTransitioning
+)
+
 function itemTooltip(item: DialogSummary): string {
   if (dialog.isActive) return t('dialog.stopToSwitchHint')
   return itemLabel(item)
 }
 
 async function selectDialog(id: string) {
-  if (dialog.isActive) return
+  if (isNavigationLocked.value) return
   try {
     const opened = await dialog.openDialog(id)
     if (!opened) toastKey('dialog.notFound', 'error')

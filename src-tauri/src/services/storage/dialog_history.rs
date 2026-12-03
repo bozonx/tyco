@@ -14,6 +14,7 @@ use tauri::AppHandle;
 
 use super::json_files::{remove_file_if_exists, write_json};
 use super::recordings::{self, RecordingDirs};
+use super::session_history::SessionDialogs;
 use super::DAY_MS;
 use crate::errors::AppError;
 use crate::locks::MutexExt;
@@ -275,6 +276,29 @@ fn invalidate_index_entry(index_path: &Path, id: &str) {
     }
 }
 
+/// Keeps new speech private if the dialog overlays an older disk snapshot.
+pub(super) fn save_snapshot(
+    dirs: &DialogDirs,
+    session_recordings: &RecordingDirs,
+    session: &mut SessionDialogs,
+    policy: DialogHistoryPolicy,
+    dialog: Dialog,
+) -> Result<Vec<String>, AppError> {
+    if policy.is_session
+        || recordings::exist(session_recordings, &dialog.id, &dialog.recording_files)
+            .into_iter()
+            .any(|exists| exists)
+    {
+        session.save(dialog);
+        return Ok(Vec::new());
+    }
+    super::user_data::ensure_write_allowed(&dirs.dialogs)?;
+    let id = dialog.id.clone();
+    let removed = save_dialog(dirs, policy, dialog)?;
+    session.remove(&id);
+    Ok(removed)
+}
+
 /// Saves `dialog` under its id and drops expired dialogs with their recordings.
 pub fn save_dialog(
     dirs: &DialogDirs,
@@ -290,9 +314,11 @@ pub fn save_dialog(
 
     crate::services::atomic_file::create_private_dir(&dirs.dialogs)?;
     let path = dialog_path(&dirs.dialogs, &dialog.id)?;
-    let mut history = list_dialogs(dirs)?;
-
-    let mut removed = policy.drop_expired(&mut history, now_ms());
+    let mut removed = if policy.retention_days == 0 {
+        Vec::new()
+    } else {
+        policy.drop_expired(&mut list_dialogs(dirs)?, now_ms())
+    };
     removed.retain(|id| *id != dialog.id);
 
     write_json(&path, &dialog)?;
@@ -313,6 +339,19 @@ fn remove_dialog_files(dialogs_dir: &Path, ids: &[String]) -> Result<(), AppErro
     if !ids.is_empty() {
         crate::services::atomic_file::sync_parent(&dialogs_dir.join("."))?;
     }
+    Ok(())
+}
+
+/// Restores the disk snapshot without applying the active session policy.
+pub(super) fn restore_dialog(dirs: &DialogDirs, dialog: &Dialog) -> Result<(), AppError> {
+    let path = dialog_path(&dirs.dialogs, &dialog.id)?;
+    if path.try_exists()? {
+        return Err(AppError::AlreadyExists(
+            "The dialog already exists on disk".into(),
+        ));
+    }
+    write_json(&path, dialog)?;
+    invalidate_index_entry(&dirs.index, &dialog.id);
     Ok(())
 }
 
@@ -720,6 +759,44 @@ mod tests {
             recording_files: vec!["2026-11-25 14-03-05 a1b2c3.opus".into()],
             incomplete_recording_files: Vec::new(),
         }
+    }
+
+    #[test]
+    fn a_session_snapshot_preserves_the_disk_dialog_even_with_disk_recordings() {
+        let root = TestDir::new("dialog-history-private-overlay");
+        let dirs = test_dirs(&root);
+        let session_recordings = RecordingDirs::at(&dirs.dialogs.with_file_name("session"));
+        let disk_policy = DialogHistoryPolicy {
+            is_session: false,
+            retention_days: 0,
+        };
+        let id = "2026-11-25_14-03-05_a1b2c3";
+        let original = sample_dialog(id, now_ms(), "Earlier speech");
+        save_dialog(&dirs, disk_policy, original.clone()).unwrap();
+        let recording_path = dirs
+            .recordings
+            .shared
+            .join(id)
+            .join(&original.recording_files[0]);
+        fs::create_dir_all(recording_path.parent().unwrap()).unwrap();
+        fs::write(&recording_path, b"OggS").unwrap();
+        let mut session = SessionDialogs::default();
+        let resumed = sample_dialog(id, now_ms(), "Private speech");
+        save_snapshot(
+            &dirs,
+            &session_recordings,
+            &mut session,
+            DialogHistoryPolicy {
+                is_session: true,
+                ..disk_policy
+            },
+            resumed.clone(),
+        )
+        .unwrap();
+
+        assert_eq!(session.get(id), Some(&resumed));
+        assert_eq!(read_dialog(&dirs.dialogs, id).unwrap(), Some(original));
+        assert!(recording_path.exists());
     }
 
     #[test]

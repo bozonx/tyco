@@ -123,8 +123,10 @@ with their recordings.
 With **While TyCo is running**, new conversations are kept until you quit TyCo,
 however it quits: their text in memory, their recordings in a temporary folder
 that is removed at quit (in memory on Linux, on the disk on Windows). Conversations saved before stay on disk and are listed as well.
-Changing the setting never deletes a saved dialog; **Delete all** in the
-settings does, after a confirmation.
+Changing the setting never deletes a saved dialog. If you resume a saved dialog
+in this mode, the new speech stays in memory and its previous transcript stays
+on disk. **Delete all** in the settings clears the history after confirmation.
+Deleting the current dialog or clearing the history stops the session first.
 
 ## Recording the call
 
@@ -176,8 +178,7 @@ keeps the time of the call. If the disk stays behind for more than a minute or
 the file cannot be written, the recording stops, the transcript goes on, and the
 dialog marks the recording as incomplete. If speech recognition stops, the
 audio file keeps recording until you stop the dialog. A conversation stopped before it
-started leaves no file. A recording deleted with its dialog while the call still
-goes on is removed as soon as the call stops.
+started leaves no file.
 
 If dialog history cannot keep the entry (it could not be saved, or dialog
 history is no longer saved to disk), TyCo says so: a recording folder no dialog

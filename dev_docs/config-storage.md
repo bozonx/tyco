@@ -531,8 +531,8 @@ start: images and attachments by hash, unreferenced ones pruned after each
 change, and the recordings of session dialogs (`RecordingDirs::of_dialog`).
 When a scope goes back to `disk`, its session chats and dialogs are written
 there with their files; a dialog still being recorded waits for the retry.
-A dialog goes where its recordings are, and the dialog view stops a
-recording when the dialog history setting changes. The memory-only editor history shows the entries
+The dialog view stops a recording when the dialog history setting changes.
+The memory-only editor history shows the entries
 of the journals along with the new ones it keeps in memory. A change to a
 stored entry goes to the own journal as a record without text (`delete`,
 `result`); a stored entry rewritten in memory is hidden by the memory copy.
@@ -549,15 +549,21 @@ history: one structured JSON file per session in `dialogs/<id>.json` (id format
 `YYYY-MM-DD_HH-MM-SS_<6 hex>`), with a derived index in `index/dialogs-v1.json`
 of the state folder. `lib/dialog/dialog-history.ts` checkpoints settled segments,
 session breaks, and recording file names every 15 s while it changed, on Stop,
-when the window hides, and on quit (`registerInputFlush`). Call recordings live
-per dialog in `dialogs/recordings/<dialog id>/` (`storage::recordings`), written
+when the window hides, and on quit (`registerInputFlush` stops capture and drains
+the speech providers first). Session-mode saves may overlay an existing disk
+snapshot with the same ID. That snapshot stays on disk as it was before the
+session-mode save, even if the running dialog references its recordings.
+Undo restores the disk and in-memory copies to their original stores. Call
+recordings live per dialog in `dialogs/recordings/<dialog id>/` (`storage::recordings`), written
 in `recordings/<dialog id>/` of the state folder while running and moved into
 the data folder once closed; leftovers move at the next start. Deleting a dialog
 keeps its recording folder during the undo window and removes it on
 `release_dialog_recordings`; retention cleanup and `clear_dialogs` remove
 recording folders immediately; orphaned recording folders without a matching
 `<id>.json` are collected after seven days via `index/orphan-recordings.json`.
-Recording requires `dialog.history.storage == "disk"`.
+In session mode new audio goes in the run's temporary recording folder.
+Deleting the current dialog or clearing the list first stops that dialog and
+drains its checkpoints so a late save cannot recreate the deleted entry.
 
 A chat is its file, `chats/<id>.json`. The list is an index of the state folder
 (`index/chats.json`, and `index/ai-vault/<workspace id>/<profile>/` for the chats

@@ -39,7 +39,9 @@ const dialog = useDialogStore()
 const ipcStore = useIpcStore()
 const isSoundCaptured = useSoundCaptureActivity()
 
-const isPlayDisabled = computed(() => dialog.isActive || isSoundCaptured.value)
+const isPlayDisabled = computed(
+  () => dialog.areLanguagesLocked || isSoundCaptured.value
+)
 
 const recordingFileItem = computed<HistoryListItemFile>(() => ({
   name: props.file,

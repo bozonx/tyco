@@ -544,7 +544,10 @@ export interface DesktopCommands {
     }
     result: void
   }
-  save_dialog: { args: { dialog: Dialog }; result: void }
+  save_dialog: {
+    args: { dialog: Dialog; isRestore?: boolean | null }
+    result: void
+  }
   save_user_config: {
     args: { userConfig: UserConfig; baseConfig: UserConfig }
     result: DesktopSnapshot

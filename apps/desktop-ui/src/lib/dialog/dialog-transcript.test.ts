@@ -108,8 +108,8 @@ describe('createDialogTranscript', () => {
     model.apply('remote', { type: 'partial', text: 'hello', startMs: 0 }, 1000)
     model.apply('me', { type: 'partial', text: 'yes', startMs: 50 }, 0)
     expect(model.segments.map((item) => [item.text, item.isFinal])).toEqual([
-      ['hello', false],
       ['yes', false],
+      ['hello', false],
     ])
     const settled = model.apply(
       'remote',

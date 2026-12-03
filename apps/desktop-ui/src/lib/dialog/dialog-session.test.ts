@@ -39,6 +39,7 @@ function harness(
     transcribe?: DialogTranscribe
     startError?: unknown
     stopError?: unknown
+    terminalAudioError?: Error
     keepCaptureOnSttFailure?: boolean
   } = {}
 ) {
@@ -75,7 +76,8 @@ function harness(
       async stop() {
         events.push('stop-capture')
         if (options.stopError) throw options.stopError
-        audio.end()
+        if (options.terminalAudioError) audio.fail(options.terminalAudioError)
+        else audio.end()
       },
     },
     transcribe: options.transcribe ?? defaultTranscribe,
@@ -210,6 +212,60 @@ describe('createDialogSession', () => {
     expect(test.events).toContain('stop-failed')
     expect(test.errors).toEqual([[error, { isFatal: true }]])
     test.audio.end()
+  })
+
+  it('releases capture when muting leaves only a failed channel', async () => {
+    const { session, events } = harness({
+      transcribe: async function* ({ side, audio }) {
+        if (side === 'remote') throw new Error('Speech service offline')
+        for await (const chunk of audio) {
+          yield {
+            type: 'partial',
+            text: String(chunk.data.byteLength),
+            startMs: 0,
+          }
+        }
+      },
+    })
+    await session.start({ isMicrophoneEnabled: true })
+    await flush()
+    expect(events).toContain('remote:failed')
+    session.setMicrophoneMuted(true)
+    await flush()
+    expect(session.status).toBe('failed')
+    expect(events).toContain('stop-capture')
+  })
+
+  it('reports a terminal capture error received during Stop', async () => {
+    const error = new Error('Capture device disconnected')
+    const test = harness({ terminalAudioError: error })
+    await test.session.start({ isMicrophoneEnabled: true })
+    await test.session.stop()
+    expect(test.session.status).toBe('failed')
+    expect(test.events).toContain('stop-failed')
+    expect(test.errors).toEqual([[error, { isFatal: true }]])
+  })
+
+  it('reports a provider that fails while finalizing the transcript', async () => {
+    const error = new Error('Speech service closed during finalization')
+    const test = harness({
+      channels: 1,
+      transcribe: async function* ({ audio }) {
+        for await (const chunk of audio) {
+          yield {
+            type: 'partial',
+            text: String(chunk.data.byteLength),
+            startMs: 0,
+          }
+        }
+        throw error
+      },
+    })
+    await test.session.start({ isMicrophoneEnabled: false })
+    await test.session.stop()
+    expect(test.session.status).toBe('failed')
+    expect(test.events).not.toContain('stop-failed')
+    expect(test.errors).toEqual([[error, { isFatal: true, side: 'remote' }]])
   })
 
   it('tells of a capture abandoned by a stop while it started', async () => {

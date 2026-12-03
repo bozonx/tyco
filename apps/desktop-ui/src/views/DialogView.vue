@@ -148,6 +148,28 @@ watch(contentSearch.isOpen, (open) => {
   }
 })
 
+// Linked recordings can synchronize outside the storage watcher's roots.
+watch(
+  () =>
+    !dialog.areLanguagesLocked &&
+    dialog.sessionBreaks.some((item) => item.recordingFile),
+  (shouldCheck, _previous, onCleanup) => {
+    if (!shouldCheck) return
+    let isChecking = false
+    const timer = setInterval(async () => {
+      if (isChecking || document.hidden) return
+      isChecking = true
+      try {
+        await dialog.refreshRecordingExists()
+      } finally {
+        isChecking = false
+      }
+    }, 3000)
+    onCleanup(() => clearInterval(timer))
+  },
+  { immediate: true }
+)
+
 const showHeadphonesNotice = computed(
   () => dialog.hasMicrophone && !dialog.config.isHeadphonesNoticeAcknowledged
 )

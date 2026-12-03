@@ -19,6 +19,18 @@ export function createDialogHistoryModel(deps: DialogHistoryModelDependencies) {
   const isLoaded = ref(false)
   const pendingWrites = new Set<Promise<unknown>>()
   let listVersion = 0
+  type DeleteGuard = <T>(
+    id: string | undefined,
+    operation: () => Promise<T>
+  ) => Promise<T>
+  let guardDelete: DeleteGuard = (_id, operation) => operation()
+
+  const registerDeleteGuard = (guard: DeleteGuard) => {
+    guardDelete = guard
+    return () => {
+      if (guardDelete === guard) guardDelete = (_id, operation) => operation()
+    }
+  }
 
   const track = <T>(write: Promise<T>): Promise<T> => {
     pendingWrites.add(write)
@@ -39,7 +51,7 @@ export function createDialogHistoryModel(deps: DialogHistoryModelDependencies) {
 
   const saveDialog = async (dialog: Dialog): Promise<void> => {
     await track(deps.storage.saveDialog(dialog))
-    await loadDialogs()
+    void loadDialogs().catch(deps.reportError)
   }
 
   const renameDialog = async (id: string, title: string): Promise<void> => {
@@ -56,26 +68,28 @@ export function createDialogHistoryModel(deps: DialogHistoryModelDependencies) {
   const restoredIds = new Set<string>()
 
   const removal = createRemovalUndo<Dialog>({
-    remove: async (id) => {
-      const removed = await track(deps.storage.deleteDialog(id))
-      listVersion += 1
-      dialogs.value = dialogs.value.filter((item) => item.id !== id)
-      return removed
-    },
+    remove: (id) =>
+      guardDelete(id, async () => {
+        const removed = await track(deps.storage.deleteDialog(id))
+        listVersion += 1
+        dialogs.value = dialogs.value.filter((item) => item.id !== id)
+        return removed
+      }),
     restore: async (dialog) => {
-      await track(deps.storage.saveDialog(dialog))
+      await track(deps.storage.saveDialog(dialog, true))
       restoredIds.add(dialog.id)
-      await loadDialogs()
+      void loadDialogs().catch(deps.reportError)
     },
     release: (dialog) => {
       if (restoredIds.delete(dialog.id)) return Promise.resolve()
       return track(deps.storage.releaseDialogRecordings(dialog.id))
     },
-    clear: async () => {
-      await track(deps.storage.clearDialogs())
-      listVersion += 1
-      dialogs.value = []
-    },
+    clear: () =>
+      guardDelete(undefined, async () => {
+        await track(deps.storage.clearDialogs())
+        listVersion += 1
+        dialogs.value = []
+      }),
     reportError: deps.reportError,
     timeoutMs: deps.timeoutMs,
   })
@@ -89,6 +103,7 @@ export function createDialogHistoryModel(deps: DialogHistoryModelDependencies) {
     saveDialog,
     renameDialog,
     searchDialogs,
+    registerDeleteGuard,
     removeDialog: removal.remove,
     undoRemoveDialog: removal.undo,
     clearDialogs: removal.clear,

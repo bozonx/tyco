@@ -230,8 +230,17 @@ pub fn show(
     *state.is_anchored.locked() = is_anchored;
     let geometry = (!is_anchored).then(|| strip_geometry(remembered, &host.monitors()));
     host.show_strip(geometry)?;
+    if let Err(error) = host.minimize_main() {
+        if let Err(rollback_error) = host.hide_strip() {
+            log::warn!("Could not roll back the subtitles window: {rollback_error}");
+            *state.is_shown.locked() = true;
+        } else {
+            *state.is_shown.locked() = false;
+        }
+        return Err(error);
+    }
     *state.is_shown.locked() = true;
-    host.minimize_main()
+    Ok(())
 }
 
 /// Hides the strip and gives the main window back; returns where the strip
@@ -245,9 +254,9 @@ pub fn hide(
         return Ok(None);
     }
     let geometry = host.strip_geometry();
+    host.restore_main()?;
     host.hide_strip()?;
     *state.is_shown.locked() = false;
-    host.restore_main()?;
     Ok(geometry)
 }
 
@@ -446,6 +455,7 @@ mod tests {
     #[derive(Default)]
     struct FakeHost {
         is_anchored: bool,
+        fails_minimize: bool,
         strip: Mutex<Option<WindowGeometry>>,
         calls: Mutex<Vec<String>>,
     }
@@ -471,6 +481,9 @@ mod tests {
         }
         fn minimize_main(&self) -> Result<(), AppError> {
             self.calls.locked().push("minimize main".into());
+            if self.fails_minimize {
+                return Err(AppError::Failed("Could not minimize".into()));
+            }
             Ok(())
         }
         fn restore_main(&self) -> Result<(), AppError> {
@@ -490,11 +503,23 @@ mod tests {
         assert_eq!(remembered.x, 300);
         assert_eq!(
             host.calls.locked()[1..],
-            ["minimize main", "hide", "restore main"]
+            ["minimize main", "restore main", "hide"]
         );
         // hidden already: nothing to give back
         assert_eq!(hide(&host, &state).unwrap(), None);
         assert_eq!(host.calls.locked().len(), 4);
+    }
+
+    #[test]
+    fn failure_to_minimize_rolls_back_the_strip() {
+        let host = FakeHost {
+            fails_minimize: true,
+            ..FakeHost::default()
+        };
+        let state = SubtitlesState::default();
+        assert!(show(&host, &state, None).is_err());
+        assert!(!state.is_shown());
+        assert_eq!(host.calls.locked()[1..], ["minimize main", "hide"]);
     }
 
     #[test]

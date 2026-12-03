@@ -184,8 +184,11 @@ export const useDialogStore = defineStore('dialog', () => {
     () => segments.value.length > 0 || sessionBreaks.value.length > 0
   )
 
-  const turns = computed(() =>
-    buildDialogTurns(segments.value, undefined, sessionBreaks.value)
+  const turns = computed<DialogTurn[]>((previous) =>
+    buildDialogTurns(segments.value, undefined, sessionBreaks.value, {
+      ordered: true,
+      previous,
+    })
   )
   const feedItems = computed<DialogFeedItem[]>(() =>
     buildDialogFeedItems(turns.value, sessionBreaks.value)
@@ -463,7 +466,10 @@ export const useDialogStore = defineStore('dialog', () => {
     canFixInSettings.value = isSettingsFixableDictationError(error)
   }
 
+  let recordingCheckGeneration = 0
+
   async function refreshRecordingExists() {
+    const generation = ++recordingCheckGeneration
     const dialogId = currentDialogId.value
     const files = sessionBreaks.value
       .map((item) => item.recordingFile)
@@ -477,12 +483,21 @@ export const useDialogStore = defineStore('dialog', () => {
       files,
     })
     if (!result.success || !result.result) return
-    if (currentDialogId.value !== dialogId) return
+    if (
+      generation !== recordingCheckGeneration ||
+      currentDialogId.value !== dialogId
+    )
+      return
     const next: Record<string, boolean> = {}
     files.forEach((file, index) => {
       next[file] = result.result?.[index] ?? false
     })
-    recordingExists.value = next
+    if (
+      files.some((file) => recordingExists.value[file] !== next[file]) ||
+      Object.keys(recordingExists.value).length !== Object.keys(next).length
+    ) {
+      recordingExists.value = next
+    }
   }
 
   function markActiveRecordingIncomplete() {
@@ -636,6 +651,7 @@ export const useDialogStore = defineStore('dialog', () => {
         recording.value = undefined
         hasMicrophoneCapture.value = true
       }
+      if (next === 'stopping') void hideSubtitles()
       if (next === 'idle' || next === 'failed') {
         void dialogHistory.end().then(() => refreshRecordingExists())
         discardUnlinkedRecording()
@@ -707,7 +723,13 @@ export const useDialogStore = defineStore('dialog', () => {
 
   let isPrepareCancelled = false
   let preparePromise: Promise<void> | undefined
-  let isOpeningDialog = false
+  const isOpeningDialog = ref(false)
+  const isClearingDialog = ref(false)
+  const isDeletingDialog = ref(false)
+  const isDialogTransitioning = computed(
+    () =>
+      isOpeningDialog.value || isClearingDialog.value || isDeletingDialog.value
+  )
   let openDialogToken = 0
 
   function applyMicrophoneState(isEnabled: boolean) {
@@ -772,7 +794,7 @@ export const useDialogStore = defineStore('dialog', () => {
       isActive.value ||
       status.value === 'stopping' ||
       isPreparing.value ||
-      isOpeningDialog
+      isDialogTransitioning.value
     ) {
       return
     }
@@ -859,24 +881,29 @@ export const useDialogStore = defineStore('dialog', () => {
 
   /** Saves any active session, clears the feed, and starts a clean slate. */
   async function clear() {
-    if (isActive.value || status.value === 'stopping' || isPreparing.value)
-      return
-    openDialogToken += 1
-    const saved = await dialogHistory.end()
-    if (!saved) return
-    dialogHistory.reset()
-    resetLocalState()
+    if (isLifecycleBusy() || isOpeningDialog.value) return
+    isClearingDialog.value = true
+    try {
+      if (!(await dialogHistory.end())) return
+      dialogHistory.reset()
+      resetLocalState()
+    } finally {
+      isClearingDialog.value = false
+    }
   }
 
-  // a function, not a computed: re-reads the state after each await
   const isLifecycleBusy = (): boolean =>
-    isActive.value || status.value === 'stopping' || isPreparing.value
+    isActive.value ||
+    status.value === 'stopping' ||
+    isPreparing.value ||
+    isClearingDialog.value ||
+    isDeletingDialog.value
 
   /** Loads a saved dialog from history into the dialog view. */
   async function openDialog(id: string): Promise<boolean> {
     if (isLifecycleBusy()) return false
     const token = ++openDialogToken
-    isOpeningDialog = true
+    isOpeningDialog.value = true
     try {
       const saved = await dialogHistory.end()
       if (!saved || token !== openDialogToken || isLifecycleBusy()) {
@@ -897,6 +924,7 @@ export const useDialogStore = defineStore('dialog', () => {
       incompleteRecordingFiles.value = [
         ...(loaded.incompleteRecordingFiles ?? []),
       ]
+      recordingExists.value = {}
       advanceSegmentCounter(loaded.segments)
       transcript.load(
         loaded.segments.map((segment) => ({
@@ -918,28 +946,19 @@ export const useDialogStore = defineStore('dialog', () => {
       await refreshRecordingExists()
       return token === openDialogToken
     } finally {
-      if (openDialogToken === token) isOpeningDialog = false
+      if (openDialogToken === token) isOpeningDialog.value = false
     }
   }
 
   async function stop() {
-    if (isPreparing.value) {
-      isPrepareCancelled = true
-      await preparePromise
-    }
-    await session.stop()
+    if (isPreparing.value) isPrepareCancelled = true
+    await Promise.all([session.stop(), preparePromise])
   }
 
-  /** Stops a running dialog and resolves once its transcript is saved */
+  /** Stops a running dialog and reports whether its transcript was saved */
   async function stopAndSave() {
-    if (isPreparing.value) {
-      isPrepareCancelled = true
-      await preparePromise
-    }
-    if (isActive.value || status.value === 'stopping') {
-      await session.stop()
-    }
-    await dialogHistory.end()
+    await stop()
+    return dialogHistory.end()
   }
 
   /** The subtitles have nothing to show once stopped: the window comes back */
@@ -1101,6 +1120,36 @@ export const useDialogStore = defineStore('dialog', () => {
     },
   })
 
+  const unregisterDeleteGuard = dialogHistoryStore.registerDeleteGuard(
+    async (id, operation) => {
+      isDeletingDialog.value = true
+      openDialogToken += 1
+      isOpeningDialog.value = false
+      try {
+        if (id !== undefined && id !== currentDialogId.value)
+          return await operation()
+        // Keep a final snapshot for Undo when possible. A failed save must
+        // still allow the user to delete the last stored snapshot.
+        if (id !== undefined) await stopAndSave()
+        const resumeWrites = await dialogHistory.pauseWrites()
+        let wasDeleted = false
+        try {
+          if (id === undefined) await stop()
+          const result = await operation()
+          wasDeleted = true
+          dialogHistory.reset()
+          resetLocalState()
+          return result
+        } finally {
+          resumeWrites()
+          if (!wasDeleted) void dialogHistory.checkpoint()
+        }
+      } finally {
+        isDeletingDialog.value = false
+      }
+    }
+  )
+
   // a recording goes where the history keeps the dialog: one running when
   // that changes is stopped, so that it is finished where it began
   watch(isHistoryOnDisk, () => {
@@ -1160,11 +1209,14 @@ export const useDialogStore = defineStore('dialog', () => {
       if (!isShown) void dialogHistory.checkpoint()
     }
   )
-  const unregisterFlush = historyStore.registerInputFlush(() =>
-    dialogHistory.checkpoint()
-  )
+  const unregisterFlush = historyStore.registerInputFlush(async () => {
+    if (!(await stopAndSave()))
+      throw new Error('Could not save the dialog before quitting')
+  })
   // an external request stops a running dialog; the transcript is saved first
-  const unregisterVisibleWork = useVisibleWorkStore().register(stopAndSave)
+  const unregisterVisibleWork = useVisibleWorkStore().register(async () => {
+    await stopAndSave()
+  })
   // turning the mode off ends a running dialog with its transcript saved
   watch(isEnabled, (isOn) => {
     if (isOn) return
@@ -1175,6 +1227,7 @@ export const useDialogStore = defineStore('dialog', () => {
     isDisposed = true
     unlistenAudioLevel?.()
     unlistenDialogsChanged?.()
+    unregisterDeleteGuard()
     unlistenSubtitlesAction?.()
     unregisterFlush()
     unregisterVisibleWork()
@@ -1217,28 +1270,50 @@ export const useDialogStore = defineStore('dialog', () => {
     if (isSubtitlesShown.value) void publishSubtitles()
   })
 
-  async function showSubtitles() {
-    if (!isActive.value) return
-    await publishSubtitles()
-    const result = await useIpcStore().callOrNotify('show_subtitles', {
-      geometry: config.value.compactGeometry ?? null,
-    })
-    if (result.success) isSubtitlesShown.value = true
+  let subtitlesTransition = Promise.resolve()
+  let subtitlesRequest = 0
+  let mayHaveSubtitlesWindow = false
+
+  function showSubtitles() {
+    if (!isActive.value || !isEnabled.value) return Promise.resolve()
+    const request = ++subtitlesRequest
+    subtitlesTransition = subtitlesTransition
+      .catch(() => undefined)
+      .then(async () => {
+        const canShow = () =>
+          request === subtitlesRequest && isActive.value && isEnabled.value
+        if (!canShow()) return
+        const published = await useIpcStore().callOrNotify(
+          'publish_subtitles',
+          { view: subtitlesView.value }
+        )
+        if (!published.success || !canShow()) return
+        mayHaveSubtitlesWindow = true
+        const result = await useIpcStore().callOrNotify('show_subtitles', {
+          geometry: config.value.compactGeometry ?? null,
+        })
+        if (result.success) {
+          isSubtitlesShown.value = true
+          void publishSubtitles()
+        }
+      })
+    return subtitlesTransition
   }
 
-  let isHidingSubtitles = false
-
-  async function hideSubtitles() {
-    if (!isSubtitlesShown.value || isHidingSubtitles) return
-    isHidingSubtitles = true
-    try {
-      const result = await useIpcStore().callOrNotify('hide_subtitles')
-      if (!result.success) return
-      isSubtitlesShown.value = false
-      if (result.result) await updateConfig({ compactGeometry: result.result })
-    } finally {
-      isHidingSubtitles = false
-    }
+  function hideSubtitles() {
+    subtitlesRequest += 1
+    subtitlesTransition = subtitlesTransition
+      .catch(() => undefined)
+      .then(async () => {
+        if (!mayHaveSubtitlesWindow) return
+        const result = await useIpcStore().callOrNotify('hide_subtitles')
+        if (!result.success) return
+        mayHaveSubtitlesWindow = false
+        isSubtitlesShown.value = false
+        if (result.result)
+          await updateConfig({ compactGeometry: result.result })
+      })
+    return subtitlesTransition
   }
 
   void desktopClient
@@ -1273,6 +1348,7 @@ export const useDialogStore = defineStore('dialog', () => {
     effectiveTranslationLanguage,
     incompleteRecordingFiles,
     recordingExists,
+    refreshRecordingExists,
     isHistoryOpen,
     isSearchOpen,
     toggleSearch,
@@ -1281,11 +1357,15 @@ export const useDialogStore = defineStore('dialog', () => {
     errorText,
     canFixInSettings,
     isActive,
+    isDialogTransitioning,
     isSubtitlesShown,
     hasMicrophone,
     hasMicrophoneCapture,
     isMicrophoneControlBusy: computed(
-      () => isPreparing.value || isMicrophoneSwitching.value
+      () =>
+        isPreparing.value ||
+        isMicrophoneSwitching.value ||
+        isDialogTransitioning.value
     ),
     toggleMicrophone,
     recording,

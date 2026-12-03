@@ -23,65 +23,69 @@
         height: `${marqueeBox.height}px`,
       }"
     />
-    <template
-      v-for="item in items"
-      :key="item.type === 'turn' ? item.turn.id : item.sessionBreak.id"
-    >
-      <DialogTurn
-        v-if="item.type === 'turn'"
-        :turn="item.turn"
-        :is-bubble="isBubble"
-        :is-translation-only="isTranslationOnly"
-        :translation-lang="translationLang"
-        :can-retry-translation="canRetryTranslation"
-        :translation-errors="translationErrors"
-        :is-selected="isSelected(item.turn.id)"
-        :is-selection-mode="hasSelection"
-        :is-excluded="isExcluded(item.turn)"
-        :use-translation="useTranslation"
-        @retry="(ids) => emit('retry', ids)"
-        @select="(event) => emit('select-turn', item.turn.id, event.shiftKey)"
-        @toggle-single="() => emit('toggle-single-turn', item.turn.id)"
-        @contextmenu="(event) => openContextMenu(event, item.turn)"
-      />
-      <div v-else class="dialog-feed-break" aria-live="off">
-        <span class="dialog-feed-break-line" />
-        <div class="dialog-feed-break-content">
-          <span class="dialog-feed-break-badge">
-            <AppIcon
-              :icon="
-                item.sessionBreak.isRecording
-                  ? 'mdi:record-circle-outline'
-                  : 'mdi:play-pause'
+    <div v-for="group in itemGroups" :key="group.key" class="dialog-feed-group">
+      <template
+        v-for="item in group.items"
+        :key="item.type === 'turn' ? item.turn.id : item.sessionBreak.id"
+      >
+        <DialogTurn
+          v-if="item.type === 'turn'"
+          :turn="item.turn"
+          :is-bubble="isBubble"
+          :is-translation-only="isTranslationOnly"
+          :translation-lang="translationLang"
+          :can-retry-translation="canRetryTranslation"
+          :translation-errors="translationErrors"
+          :is-selected="isSelected(item.turn.id)"
+          :is-selection-mode="hasSelection"
+          :is-excluded="isExcluded(item.turn)"
+          :use-translation="useTranslation"
+          @retry="(ids) => emit('retry', ids)"
+          @select="(event) => emit('select-turn', item.turn.id, event.shiftKey)"
+          @toggle-single="() => emit('toggle-single-turn', item.turn.id)"
+          @contextmenu="(event) => openContextMenu(event, item.turn)"
+        />
+        <div v-else class="dialog-feed-break" aria-live="off">
+          <span class="dialog-feed-break-line" />
+          <div class="dialog-feed-break-content">
+            <span class="dialog-feed-break-badge">
+              <AppIcon
+                :icon="
+                  item.sessionBreak.isRecording
+                    ? 'mdi:record-circle-outline'
+                    : 'mdi:play-pause'
+                "
+                size="xs"
+                :class="{ 'is-recording': item.sessionBreak.isRecording }"
+              />
+              <span>{{ breakLabel(item.sessionBreak) }}</span>
+              <span class="dialog-feed-break-time">{{
+                formatTime(item.sessionBreak.timestampMs)
+              }}</span>
+            </span>
+            <DialogRecordingPlayer
+              v-if="item.sessionBreak.recordingFile && dialogId"
+              :dialog-id="dialogId"
+              :file="item.sessionBreak.recordingFile"
+              :is-active="
+                activeRecordingFile === item.sessionBreak.recordingFile
               "
-              size="xs"
-              :class="{ 'is-recording': item.sessionBreak.isRecording }"
+              :is-missing="
+                recordingExists?.[item.sessionBreak.recordingFile] === false
+              "
+              :is-incomplete="
+                incompleteRecordingFiles?.includes(
+                  item.sessionBreak.recordingFile
+                ) ?? false
+              "
+              @toggle="toggleRecording(item.sessionBreak.recordingFile)"
+              @stop="stopRecording(item.sessionBreak.recordingFile)"
             />
-            <span>{{ breakLabel(item.sessionBreak) }}</span>
-            <span class="dialog-feed-break-time">{{
-              formatTime(item.sessionBreak.timestampMs)
-            }}</span>
-          </span>
-          <DialogRecordingPlayer
-            v-if="item.sessionBreak.recordingFile && dialogId"
-            :dialog-id="dialogId"
-            :file="item.sessionBreak.recordingFile"
-            :is-active="activeRecordingFile === item.sessionBreak.recordingFile"
-            :is-missing="
-              recordingExists?.[item.sessionBreak.recordingFile] === false
-            "
-            :is-incomplete="
-              incompleteRecordingFiles?.includes(
-                item.sessionBreak.recordingFile
-              ) ?? false
-            "
-            @toggle="toggleRecording(item.sessionBreak.recordingFile)"
-            @stop="stopRecording(item.sessionBreak.recordingFile)"
-          />
+          </div>
+          <span class="dialog-feed-break-line" />
         </div>
-        <span class="dialog-feed-break-line" />
-      </div>
-    </template>
+      </template>
+    </div>
     <slot v-if="!hasTurns" name="empty" />
 
     <DialogTurnContextMenu
@@ -199,6 +203,20 @@ const marqueeBox = computed(() => {
   const width = Math.abs(session.currentContentX - session.startContentX)
   const height = Math.abs(session.currentContentY - session.startContentY)
   return { left, top, width, height }
+})
+
+const FEED_GROUP_SIZE = 40
+const itemGroups = computed(() => {
+  const groups = []
+  for (let index = 0; index < props.items.length; index += FEED_GROUP_SIZE) {
+    const items = props.items.slice(index, index + FEED_GROUP_SIZE)
+    const first = items[0]
+    groups.push({
+      key: first.type === 'turn' ? first.turn.id : first.sessionBreak.id,
+      items,
+    })
+  }
+  return groups
 })
 
 const allTurnIds = computed(() =>
@@ -586,6 +604,17 @@ onMounted(scrollToEnd)
   flex-direction: column;
   gap: 0.75rem;
   padding: var(--space-md);
+}
+
+.dialog-feed-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 2000px;
+  /* Leave room for the turn selection controls outside each bubble. */
+  margin-inline: -1.5rem;
+  padding-inline: 1.5rem;
 }
 
 .dialog-feed:not(.is-bubbles).is-selection-mode {

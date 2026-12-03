@@ -302,18 +302,30 @@ export function createDialogSession(
   let meWake: (() => void) | undefined
   let pipes: ChannelPipe[] = []
   let channels: Promise<void>[] = []
-  let audioDrained: Promise<void> | undefined
+  let audioDrained: Promise<{ error?: unknown }> | undefined
+  let transcriptionFinishError: { error: unknown; side: DialogSide } | undefined
   let isStopping = false
   let finishPromise: Promise<void> | undefined
   let activeCaptureStart: Promise<void> | undefined
   let activeSides: DialogSide[] = []
   let captureSampleRate = 0
-  let failedSides = new Set<DialogSide>()
+  const failedSides = new Map<DialogSide, unknown>()
 
   const setStatus = (next: DialogSessionStatus) => {
     if (status === next) return
     status = next
     deps.onStatus(next)
+  }
+
+  const stopIfNoTranscription = (): boolean => {
+    if (status !== 'running' || deps.keepCaptureOnSttFailure?.()) return false
+    const sides = activeSides.filter(
+      (side) => side !== 'me' || !isMicrophoneMuted
+    )
+    if (!sides.length || !sides.every((side) => failedSides.has(side)))
+      return false
+    void finish(failedSides.get(sides[0]), sides[0])
+    return true
   }
 
   const setMicrophoneMuted = (muted: boolean) => {
@@ -329,6 +341,7 @@ export function createDialogSession(
       if (conn) {
         meMuteTimer = setTimeout(() => conn.abort(), 2000)
       }
+      stopIfNoTranscription()
     } else {
       // If the previous muted connection is still draining, abort it so
       // runChannel immediately opens a fresh connection instead of hanging.
@@ -379,7 +392,7 @@ export function createDialogSession(
             resolve()
           }
         })
-        if (signal.aborted) return
+        if (signal.aborted || isStopping) return
         pipe.drain()
       }
       deps.onChannelStatus(side, 'connecting')
@@ -412,6 +425,7 @@ export function createDialogSession(
           signal: connection.signal,
         })
         for await (const part of parts) {
+          if (connection.signal.aborted) break
           if (part.type === 'error')
             throw new Error((part as { message: string }).message)
           if (part.type !== 'partial' && part.type !== 'final') continue
@@ -435,14 +449,19 @@ export function createDialogSession(
           meAudioEnd = undefined
         }
       }
-      deps.onDraftLost(side)
       if (signal.aborted) return
+      deps.onDraftLost(side)
       if (hasGap) {
         failures = 0
         continue
       }
       // the audio is over: the dialog was stopped
-      if (pipe.isEnded) return
+      if (pipe.isEnded || isStopping) {
+        if (failure !== undefined && !audioEnd.signal.aborted) {
+          transcriptionFinishError ??= { error: failure, side }
+        }
+        return
+      }
 
       // If muted (or closed due to a mute while unmuting during flush), this
       // disconnection was expected and should not count as a failure.
@@ -456,21 +475,12 @@ export function createDialogSession(
         failures >= MAX_FAILURES_IN_ROW ||
         (failure !== undefined && deps.isPermanentError?.(failure))
       ) {
-        failedSides.add(side)
-        pipe.drain()
-        deps.onChannelStatus(side, 'failed')
         const channelError =
           failure ?? new Error('The speech recognition session keeps closing')
-        const unmutedSides = activeSides.filter(
-          (activeSide) => !(activeSide === 'me' && isMicrophoneMuted)
-        )
-        const allFailed =
-          unmutedSides.length > 0 &&
-          unmutedSides.every((activeSide) => failedSides.has(activeSide))
-        if (allFailed && !deps.keepCaptureOnSttFailure?.()) {
-          void finish(channelError, side)
-          return
-        }
+        failedSides.set(side, channelError)
+        pipe.drain()
+        deps.onChannelStatus(side, 'failed')
+        if (stopIfNoTranscription()) return
         deps.onError(channelError, { isFatal: false, side })
         return
       }
@@ -505,31 +515,43 @@ export function createDialogSession(
         if (audioDrained && error === undefined) {
           const drainTimeout = new AbortController()
           const drained = await Promise.race([
-            audioDrained.then(() => true),
+            audioDrained,
             defaultSleep(
               deps.finishTimeoutMs ?? FINISH_TIMEOUT_MS,
               drainTimeout.signal
-            ).then(() => false),
+            ).then(() => undefined),
           ])
           drainTimeout.abort()
           if (!drained) {
             error = new Error('The audio stream did not confirm it stopped')
             deps.onCaptureStopFailed?.(error)
+          } else if (drained.error !== undefined) {
+            error = drained.error
+            deps.onCaptureStopFailed?.(error)
           }
         }
         for (const pipe of pipes) pipe.end()
         let timer: ReturnType<typeof setTimeout> | undefined
-        await Promise.race([
-          Promise.allSettled(channels),
-          new Promise<void>((resolve) => {
+        const didFinish = await Promise.race([
+          Promise.allSettled(channels).then(() => true),
+          new Promise<boolean>((resolve) => {
             timer = setTimeout(
-              resolve,
+              () => resolve(false),
               deps.finishTimeoutMs ?? FINISH_TIMEOUT_MS
             )
           }),
         ])
         clearTimeout(timer)
+        if (error === undefined && (transcriptionFinishError || !didFinish)) {
+          error =
+            transcriptionFinishError?.error ??
+            new Error('Speech recognition did not finish in time')
+          side =
+            transcriptionFinishError?.side ??
+            activeSides.find((activeSide) => !failedSides.has(activeSide))
+        }
         controller?.abort()
+        for (const activeSide of activeSides) deps.onDraftLost(activeSide)
         controller = undefined
         sleepController?.abort()
         sleepController = undefined
@@ -540,7 +562,7 @@ export function createDialogSession(
         channels = []
         activeSides = []
         audioDrained = undefined
-        failedSides = new Set()
+        failedSides.clear()
         if (error !== undefined) {
           setStatus('failed')
           deps.onError(error, { isFatal: true, ...(side && { side }) })
@@ -612,10 +634,11 @@ export function createDialogSession(
         deps.onCaptureAbandoned?.()
         return
       }
+      transcriptionFinishError = undefined
       captureSampleRate = capture.sampleRate
       const sides = dialogSides(capture.channels)
       activeSides = sides
-      failedSides = new Set()
+      failedSides.clear()
       hasMicrophoneCapture = capture.channels >= 2
       const maxBufferedBytes =
         (capture.sampleRate * SAMPLE_BYTES * MAX_BUFFERED_MS) / 1000
@@ -632,8 +655,9 @@ export function createDialogSession(
       )
       setStatus('running')
       const ownPipes = pipes
-      let resolveAudioDrained: () => void = () => undefined
-      audioDrained = new Promise<void>((resolve) => {
+      let resolveAudioDrained: (result: { error?: unknown }) => void = () =>
+        undefined
+      audioDrained = new Promise<{ error?: unknown }>((resolve) => {
         resolveAudioDrained = resolve
       })
       const frameBytes = sides.length * SAMPLE_BYTES
@@ -642,6 +666,7 @@ export function createDialogSession(
         let failure: unknown
         try {
           for await (const chunk of capture.audio) {
+            if (controller !== current) break
             const offset = chunk.captureOffsetBytes ?? nextCaptureOffset
             const missingFrames = Math.floor(
               (offset - nextCaptureOffset) / frameBytes
@@ -676,9 +701,9 @@ export function createDialogSession(
         } catch (error) {
           failure = error
         }
-        resolveAudioDrained()
+        resolveAudioDrained({ error: failure })
         if (controller !== current) return
-        await finish(isStopping ? undefined : failure)
+        await finish(failure)
       })()
     },
 

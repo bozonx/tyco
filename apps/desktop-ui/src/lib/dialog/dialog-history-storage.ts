@@ -29,7 +29,7 @@ export function dialogHistoryRetentionChoices(current?: number): number[] {
 export interface DialogStorageDriver {
   listDialogs(): Promise<DialogSummary[]>
   getDialog(id: string): Promise<Dialog | null>
-  saveDialog(dialog: Dialog): Promise<void>
+  saveDialog(dialog: Dialog, isRestore?: boolean): Promise<void>
   renameDialog(id: string, title: string): Promise<void>
   deleteDialog(id: string): Promise<Dialog | null>
   releaseDialogRecordings(id: string): Promise<void>
@@ -51,8 +51,8 @@ export function createIpcDialogStorageDriver(
       const result = await call('get_dialog', { id })
       return result || null
     },
-    async saveDialog(dialog: Dialog): Promise<void> {
-      await call('save_dialog', { dialog })
+    async saveDialog(dialog: Dialog, isRestore?: boolean): Promise<void> {
+      await call('save_dialog', { dialog, ...(isRestore && { isRestore }) })
     },
     async renameDialog(id: string, title: string): Promise<void> {
       await call('rename_dialog', { id, title })

@@ -52,12 +52,21 @@ export const DIALOG_TURN_PAUSE_MS = 1500
 export function buildDialogTurns(
   segments: readonly DialogSegment[],
   pauseMs = DIALOG_TURN_PAUSE_MS,
-  breaks: readonly DialogSessionBreak[] = []
+  breaks: readonly DialogSessionBreak[] = [],
+  options: { ordered?: boolean; previous?: readonly DialogTurn[] } = {}
 ): DialogTurn[] {
   const turns: DialogTurn[] = []
   const open = new Map<DialogSide, DialogTurn>()
-  const splitBreaks = breaks.filter((item) => item.action !== 'started')
-  for (const segment of [...segments].sort((a, b) => a.startMs - b.startMs)) {
+  const splitBreaks = breaks
+    .filter((item) => item.action !== 'started')
+    .map((item) => item.timestampMs)
+    .sort((a, b) => a - b)
+  let breakIndex = 0
+  const ordered = options.ordered
+    ? segments
+    : [...segments].sort((a, b) => a.startMs - b.startMs)
+  for (const segment of ordered) {
+    while (splitBreaks[breakIndex] <= segment.startMs) breakIndex += 1
     let turn = open.get(segment.side)
     const other = open.get(segment.side === 'me' ? 'remote' : 'me')
     // the other side took the word after this turn was over
@@ -67,12 +76,7 @@ export function buildDialogTurns(
       other.startMs >= turn.endMs &&
       segment.startMs >= other.startMs
     const isAcrossBreak =
-      turn !== undefined &&
-      splitBreaks.some(
-        (item) =>
-          item.timestampMs > turn!.startMs &&
-          item.timestampMs <= segment.startMs
-      )
+      turn !== undefined && splitBreaks[breakIndex - 1] > turn.startMs
     if (
       !turn ||
       segment.startMs - turn.endMs > pauseMs ||
@@ -92,7 +96,20 @@ export function buildDialogTurns(
     turn.segments.push(segment)
     turn.endMs = Math.max(turn.endMs, segment.endMs)
   }
-  return turns
+  if (!options.previous?.length) return turns
+  const previousById = new Map(options.previous.map((turn) => [turn.id, turn]))
+  return turns.map((turn) => {
+    const previous = previousById.get(turn.id)
+    if (
+      previous &&
+      previous.segments.length === turn.segments.length &&
+      previous.segments.every(
+        (segment, index) => segment === turn.segments[index]
+      )
+    )
+      return previous
+    return turn
+  })
 }
 
 /** Interleaves turns and session breaks into an ordered feed. */
@@ -114,25 +131,19 @@ export function buildDialogFeedItems(
     return b
   })
 
-  const items: { timestampMs: number; item: DialogFeedItem }[] = []
-  for (const sessionBreak of effectiveBreaks) {
-    items.push({
-      timestampMs: sessionBreak.timestampMs,
-      item: { type: 'break', sessionBreak },
-    })
-  }
+  effectiveBreaks.sort((a, b) => a.timestampMs - b.timestampMs)
+  const items: DialogFeedItem[] = []
+  let breakIndex = 0
   for (const turn of turns) {
-    items.push({ timestampMs: turn.startMs, item: { type: 'turn', turn } })
-  }
-  items.sort((a, b) => {
-    if (a.timestampMs !== b.timestampMs) {
-      return a.timestampMs - b.timestampMs
+    while (effectiveBreaks[breakIndex]?.timestampMs <= turn.startMs) {
+      items.push({ type: 'break', sessionBreak: effectiveBreaks[breakIndex++] })
     }
-    if (a.item.type === 'break' && b.item.type !== 'break') return -1
-    if (a.item.type !== 'break' && b.item.type === 'break') return 1
-    return 0
-  })
-  return items.map((entry) => entry.item)
+    items.push({ type: 'turn', turn })
+  }
+  for (const sessionBreak of effectiveBreaks.slice(breakIndex)) {
+    items.push({ type: 'break', sessionBreak })
+  }
+  return items
 }
 export function turnText(turn: DialogTurn): string {
   return joinTexts(turn.segments.map((segment) => segment.text))
@@ -211,6 +222,7 @@ export function createDialogTranscript(
 ): DialogTranscript {
   let segments: DialogSegment[] = []
   const draftIds = new Map<DialogSide, string>()
+  const existingIds = new Set<string>()
 
   const commit = (next: DialogSegment[]) => {
     segments = next
@@ -220,21 +232,36 @@ export function createDialogTranscript(
   const withoutDraft = (side: DialogSide) => {
     const draftId = draftIds.get(side)
     draftIds.delete(side)
-    return draftId ? segments.filter((item) => item.id !== draftId) : segments
+    if (!draftId) return segments
+    existingIds.delete(draftId)
+    return segments.filter((item) => item.id !== draftId)
   }
 
   const allocateId = () => {
-    const existing = new Set(segments.map((item) => item.id))
     let id = deps.createId()
     let attempts = 0
-    while (existing.has(id) && attempts < 1000) {
+    while (existingIds.has(id) && attempts < 1000) {
       id = deps.createId()
       attempts += 1
     }
-    if (existing.has(id)) {
+    if (existingIds.has(id)) {
       id = `${id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
     }
     return id
+  }
+
+  const insert = (rest: DialogSegment[], segment: DialogSegment) => {
+    let low = 0
+    let high = rest.length
+    while (low < high) {
+      const middle = (low + high) >>> 1
+      if (rest[middle].startMs <= segment.startMs) low = middle + 1
+      else high = middle
+    }
+    const next = rest === segments ? rest.slice() : rest
+    next.splice(low, 0, segment)
+    existingIds.add(segment.id)
+    commit(next)
   }
 
   return {
@@ -253,18 +280,15 @@ export function createDialogTranscript(
         const id = existingDraftId ?? allocateId()
         draftIds.set(side, id)
         const startMs = Math.max(offsetMs, part.startMs + offsetMs)
-        commit([
-          ...rest,
-          {
-            id,
-            side,
-            startMs,
-            endMs: startMs,
-            text,
-            isFinal: false,
-            translationState: 'idle',
-          },
-        ])
+        insert(rest, {
+          id,
+          side,
+          startMs,
+          endMs: startMs,
+          text,
+          isFinal: false,
+          translationState: 'idle',
+        })
         return undefined
       }
       const rest = withoutDraft(side)
@@ -284,7 +308,7 @@ export function createDialogTranscript(
         isFinal: true,
         translationState: 'idle',
       }
-      commit([...rest, segment])
+      insert(rest, segment)
       return segment
     },
     dropDraft(side) {
@@ -301,10 +325,18 @@ export function createDialogTranscript(
     },
     load(next) {
       draftIds.clear()
-      commit(next.map((segment) => ({ ...segment })))
+      existingIds.clear()
+      const ordered = next
+        .map((segment) => {
+          existingIds.add(segment.id)
+          return { ...segment }
+        })
+        .sort((a, b) => a.startMs - b.startMs)
+      commit(ordered)
     },
     clear() {
       draftIds.clear()
+      existingIds.clear()
       commit([])
     },
   }

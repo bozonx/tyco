@@ -8,6 +8,7 @@
         size="sm"
         :icon="isEmpty ? 'mdi:play' : 'mdi:play-pause'"
         :title="runButtonTitle"
+        :disabled="dialog.isDialogTransitioning"
         @click="handleRun"
         >{{ isEmpty ? t('dialog.listen') : t('dialog.resume') }}</Button
       >
@@ -135,7 +136,11 @@
       variant="neutral"
       size="sm"
       icon="mdi:plus"
-      :disabled="dialog.isActive || isNewDialogDisabled"
+      :disabled="
+        dialog.areLanguagesLocked ||
+        dialog.isDialogTransitioning ||
+        isNewDialogDisabled
+      "
       :title="t('dialog.newDialog')"
       @click="void dialog.clear()"
     >
@@ -264,7 +269,9 @@ useDismissibleLayer({
   keydown: onRecordingNoticeKeydown,
 })
 
-const isRecordToggleDisabled = computed(() => !isIdle.value)
+const isRecordToggleDisabled = computed(
+  () => !isIdle.value || dialog.isDialogTransitioning
+)
 
 const recordToggleTitle = computed(() => {
   if (!isIdle.value) return t('dialog.recordStopToChangeHint')
