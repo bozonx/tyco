@@ -6,7 +6,7 @@
 //! Each capture and each watch of the applications runs a PipeWire main loop
 //! on a thread of its own; dropping its handle quits the loop.
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::atomic::AtomicBool;
 use std::sync::{mpsc, Arc, Mutex, OnceLock};
@@ -324,10 +324,10 @@ pub(super) fn open_playback(
     );
     let source = source.clone();
     let stream = spawn_loop("tyco-pw-capture", move |main_loop, core, ready| {
-        let state = match source {
-            CaptureSource::Application { app_id } => capture_application(core, app_id, output)?,
-            _ => capture_system_mix(core, output)?,
-        };
+        if let CaptureSource::Application { app_id } = source {
+            return capture_application(main_loop, core, app_id, output, ready);
+        }
+        let state = capture_system_mix(core, output)?;
         ready();
         main_loop.run();
         drop(state);
@@ -344,6 +344,7 @@ pub(super) fn open_playback(
 #[derive(Clone)]
 struct Output {
     pending: Arc<Mutex<Vec<f32>>>,
+    missed_input_samples: Arc<std::sync::atomic::AtomicU64>,
     level: Arc<Mutex<(f32, f32)>>,
     callback_count: Arc<std::sync::atomic::AtomicU64>,
     stream_error: Arc<Mutex<Option<String>>>,
@@ -355,6 +356,7 @@ impl Output {
     fn of(context: &StreamContext, converter: FrameConverter) -> Self {
         Self {
             pending: Arc::clone(&context.pending_samples),
+            missed_input_samples: Arc::clone(&context.missed_input_samples),
             level: Arc::clone(&context.current_level),
             callback_count: Arc::clone(&context.callback_count),
             stream_error: Arc::clone(&context.stream_error),
@@ -366,6 +368,7 @@ impl Output {
     fn deliver(&self, samples: &[f32]) {
         self.converter.locked().deliver_to(
             &self.pending,
+            &self.missed_input_samples,
             &self.level,
             &self.callback_count,
             samples,
@@ -892,6 +895,7 @@ struct AppCapture {
     output: Output,
     mixer: RefCell<StreamMixer>,
     streams: RefCell<HashMap<u32, CaptureStreamEntry>>,
+    failed_streams: RefCell<HashSet<u32>>,
     has_seen_client: std::cell::Cell<bool>,
 }
 
@@ -918,6 +922,7 @@ impl AppCapture {
             .copied()
             .collect();
         for id in gone {
+            self.failed_streams.borrow_mut().remove(&id);
             self.remove(id);
         }
         for (id, serial) in wanted {
@@ -925,7 +930,7 @@ impl AppCapture {
                 self.add(id, &serial);
             }
         }
-        self.output.status.locked().is_waiting = self.streams.borrow().is_empty();
+        self.report_waiting();
         if directory.has_client_of(&self.app_id) {
             self.has_seen_client.set(true);
         } else if self.has_seen_client.replace(false) {
@@ -933,18 +938,38 @@ impl AppCapture {
         }
     }
 
+    fn report_waiting(&self) {
+        let failed = self.failed_streams.borrow();
+        self.output.status.locked().is_waiting =
+            self.streams.borrow().keys().all(|id| failed.contains(id));
+    }
+
     fn add(self: &Rc<Self>, id: u32, serial: &str) {
         let Ok(stream) = stream_of_target(&self.core, "tyco-listen-app", serial, &[]) else {
             log::warn!("Could not create a capture stream for PipeWire node {id}");
             return;
         };
+        let failed_capture = Rc::downgrade(self);
         let weak = Rc::downgrade(self);
         let mut samples = Vec::new();
         let listener = stream
             .add_local_listener::<()>()
-            .state_changed(move |_, _, _, state| {
-                if let pw::stream::StreamState::Error(message) = state {
-                    log::warn!("PipeWire application stream {id} failed: {message}");
+            .state_changed(move |_, _, old, state| {
+                let failed = match state {
+                    pw::stream::StreamState::Error(message) => {
+                        log::warn!("PipeWire application stream {id} failed: {message}");
+                        true
+                    }
+                    pw::stream::StreamState::Unconnected => {
+                        !matches!(old, pw::stream::StreamState::Unconnected)
+                    }
+                    _ => false,
+                };
+                if failed {
+                    if let Some(capture) = failed_capture.upgrade() {
+                        capture.failed_streams.borrow_mut().insert(id);
+                        capture.report_waiting();
+                    }
                 }
             })
             .process(move |stream, _| {
@@ -974,8 +999,8 @@ impl AppCapture {
     fn remove(&self, id: u32) {
         let removed = self.streams.borrow_mut().remove(&id);
         if let Some((stream, listener)) = removed {
-            let _ = stream.disconnect();
             drop(listener);
+            let _ = stream.disconnect();
             let mixed = {
                 let mut mixer = self.mixer.borrow_mut();
                 mixer.remove_stream(id);
@@ -988,10 +1013,12 @@ impl AppCapture {
 
 /// Every output stream of `app_id`, now and as it starts new ones.
 fn capture_application(
+    main_loop: &pw::main_loop::MainLoopRc,
     core: &pw::core::CoreRc,
     app_id: AudioAppId,
     output: Output,
-) -> Result<Box<dyn std::any::Any>, AppError> {
+    ready: &dyn Fn(),
+) -> Result<(), AppError> {
     output.status.locked().is_waiting = true;
     let (directory, graph) = follow_graph(core)?;
     let capture = Rc::new(AppCapture {
@@ -1002,6 +1029,7 @@ fn capture_application(
             u64::from(TARGET_SAMPLE_RATE_HZ) * MIX_MAX_LAG_MS / 1_000,
         )),
         streams: RefCell::default(),
+        failed_streams: RefCell::default(),
         has_seen_client: std::cell::Cell::new(false),
     });
     let weak_capture = Rc::downgrade(&capture);
@@ -1012,8 +1040,30 @@ fn capture_application(
             capture.reconcile(&directory);
         }
     }));
+    let weak_capture = Rc::downgrade(&capture);
+    let weak_directory = Rc::downgrade(&directory);
+    let timer = main_loop.loop_().add_timer(move |_| {
+        if let (Some(capture), Some(directory)) = (weak_capture.upgrade(), weak_directory.upgrade())
+        {
+            let failed = std::mem::take(&mut *capture.failed_streams.borrow_mut());
+            for id in failed {
+                capture.remove(id);
+            }
+            capture.reconcile(&directory);
+        }
+    });
+    let retry_interval = Duration::from_millis(500);
+    timer
+        .update_timer(Some(retry_interval), Some(retry_interval))
+        .into_result()
+        .map_err(|error| {
+            AppError::Failed(format!("Cannot schedule PipeWire capture retries: {error}"))
+        })?;
     let core_listener = on_core_error(core, output);
-    Ok(Box::new((graph, directory, capture, core_listener)))
+    ready();
+    main_loop.run();
+    drop((timer, graph, directory, capture, core_listener));
+    Ok(())
 }
 
 /// The applications of `nodes`, the loudest stream of each giving its level.
@@ -1381,6 +1431,7 @@ mod core_error_tests {
         let context = StreamContext::new(&Arc::new(AtomicBool::new(false)), 16000, 16000);
         let output = Output {
             pending: Arc::clone(&context.pending_samples),
+            missed_input_samples: Arc::clone(&context.missed_input_samples),
             level: Arc::clone(&context.current_level),
             callback_count: Arc::clone(&context.callback_count),
             stream_error: Arc::clone(&context.stream_error),

@@ -1943,6 +1943,7 @@
     "retryTranslation": "Try again",
     "channelFailed": "stopped",
     "recording": "Recording",
+    "audioSkipped": "Some audio is missing from the transcript.",
     "recordingFailed": "The recording stopped: the file could not be written. The transcript goes on.",
     "recordingNotInHistory": "The recording is not in the history: without an entry, the file is deleted in 7 days. Move it out of the recordings folder to keep it.",
     "recordingNoticeTitle": "Recording a conversation",

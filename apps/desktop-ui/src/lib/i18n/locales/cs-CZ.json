@@ -1943,6 +1943,7 @@
     "retryTranslation": "Zkusit znovu",
     "channelFailed": "zastaveno",
     "recording": "Nahrává se",
+    "audioSkipped": "Část zvuku chybí v přepisu.",
     "recordingFailed": "Nahrávání se zastavilo: soubor nelze zapsat. Přepis pokračuje.",
     "recordingNotInHistory": "Nahrávka není v historii: bez záznamu bude soubor za 7 dní smazán. Chcete-li ho zachovat, přesuňte ho ze složky nahrávek.",
     "recordingNoticeTitle": "Nahrávání rozhovoru",

@@ -7,7 +7,9 @@ use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
 use crate::errors::AppError;
+use crate::services::voice::dialog_microphone::open_dialog_microphone;
 use crate::services::voice::microphone_mix::{self, MixLayout};
+use crate::services::voice::session::MicrophoneSwitchSlot;
 use crate::services::voice::{
     AudioApp, AudioInputDevice, AudioSource, CaptureSource, OpenedCapture,
 };
@@ -26,10 +28,15 @@ pub(crate) struct SystemAudioSource {
     pub microphone_id: Option<String>,
     pub is_microphone_muted: Arc<AtomicBool>,
     pub want_unprocessed: bool,
+    pub microphone_switch: MicrophoneSwitchSlot,
 }
 
 impl AudioSource for SystemAudioSource {
     type Stream = CaptureStream;
+
+    fn microphone_switch(&self) -> Option<MicrophoneSwitchSlot> {
+        Some(Arc::clone(&self.microphone_switch))
+    }
 
     fn open(
         &self,
@@ -47,6 +54,7 @@ impl AudioSource for SystemAudioSource {
                     stop_flag,
                     MixLayout::Summed,
                     false,
+                    false,
                     Arc::clone(&self.is_microphone_muted),
                 )
                 .map(boxed)
@@ -57,14 +65,22 @@ impl AudioSource for SystemAudioSource {
             CaptureSource::Dialog {
                 is_microphone_enabled: true,
             } => {
-                let microphone = open_microphone(self.microphone_id.as_deref(), stop_flag)?;
                 let playback = open_playback(&CaptureSource::SystemMix, stop_flag)?;
+                let microphone_id = self.microphone_id.clone();
+                let microphone = open_dialog_microphone(
+                    move |stop| open_microphone(microphone_id.as_deref(), stop),
+                    playback.output_sample_rate_hz,
+                    stop_flag,
+                    Arc::clone(&self.is_microphone_muted),
+                    &self.microphone_switch,
+                )?;
                 microphone_mix::mix_captures(
                     microphone,
                     playback,
                     stop_flag,
                     MixLayout::Separate,
                     self.want_unprocessed,
+                    true,
                     Arc::clone(&self.is_microphone_muted),
                 )
                 .map(boxed)

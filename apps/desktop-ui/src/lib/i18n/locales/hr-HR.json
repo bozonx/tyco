@@ -1943,6 +1943,7 @@
     "retryTranslation": "Pokušaj ponovno",
     "channelFailed": "zaustavljeno",
     "recording": "Snimanje u tijeku",
+    "audioSkipped": "Dio zvuka nedostaje u prijepisu.",
     "recordingFailed": "Snimanje je zaustavljeno: datoteka se ne može zapisati. Transkripcija se nastavlja.",
     "recordingNotInHistory": "Snimka nije u povijesti: bez unosa datoteka se briše za 7 dana. Premjestite je iz mape snimki da biste je zadržali.",
     "recordingNoticeTitle": "Snimanje razgovora",

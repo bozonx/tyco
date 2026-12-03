@@ -1943,6 +1943,7 @@
     "retryTranslation": "Spróbuj ponownie",
     "channelFailed": "zatrzymano",
     "recording": "Nagrywanie",
+    "audioSkipped": "W transkrypcji brakuje części dźwięku.",
     "recordingFailed": "Nagrywanie zostało przerwane: nie udało się zapisać pliku. Transkrypcja trwa dalej.",
     "recordingNotInHistory": "Nagrania nie ma w historii: bez wpisu plik zostanie usunięty po 7 dniach. Przenieś go z folderu nagrań, aby go zachować.",
     "recordingNoticeTitle": "Nagrywanie rozmowy",

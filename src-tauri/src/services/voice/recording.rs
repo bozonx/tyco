@@ -278,6 +278,12 @@ fn mix_down_limited(interleaved: &[i16], limiter: &mut PeakLimiter) -> Vec<i16> 
 /// queue never triggers O(N^2) allocations on the audio thread.
 const SILENCE_CHUNK_SAMPLES: usize = 3200;
 
+#[derive(Default)]
+struct FinalAudio {
+    silence_samples: usize,
+    tail: Vec<i16>,
+}
+
 struct FinishGuard {
     dialog_id: String,
     name: String,
@@ -333,6 +339,7 @@ pub struct RecordingSink {
     /// The file name, for diagnostic logs.
     name: String,
     sender: Option<SyncSender<Vec<i16>>>,
+    final_audio: Arc<Mutex<FinalAudio>>,
     /// Interleaved samples that did not fit the queue, owed as silence.
     owed_samples: usize,
     max_owed_samples: usize,
@@ -390,6 +397,8 @@ impl RecordingSink {
         let (sender, receiver) = mpsc::sync_channel::<Vec<i16>>(QUEUE_CHUNKS);
         let failure: Arc<Mutex<Option<String>>> = Arc::default();
         let is_failed = Arc::new(AtomicBool::new(false));
+        let final_audio: Arc<Mutex<FinalAudio>> = Arc::default();
+        let thread_final_audio = Arc::clone(&final_audio);
         let thread_failure = Arc::clone(&failure);
         let thread_is_failed = Arc::clone(&is_failed);
         let thread_dialog_id = dialog_id.clone();
@@ -426,14 +435,27 @@ impl RecordingSink {
                         }
                     }
                 }
-                if let Some(active_writer) = writer.take() {
+                if let Some(mut active_writer) = writer.take() {
                     if !write_failed {
-                        if let Err(error) = active_writer.finish() {
+                        let FinalAudio {
+                            mut silence_samples,
+                            tail,
+                        } = std::mem::take(&mut *thread_final_audio.locked());
+                        guard.has_audio |= silence_samples > 0 || !tail.is_empty();
+                        let silence = [0; SILENCE_CHUNK_SAMPLES];
+                        let result = (|| {
+                            while silence_samples > 0 {
+                                let chunk = silence_samples.min(silence.len());
+                                active_writer.push(&silence[..chunk])?;
+                                silence_samples -= chunk;
+                            }
+                            active_writer.push(&tail)?;
+                            active_writer.finish()
+                        })();
+                        if let Err(error) = result {
                             fail(error);
                         }
                     }
-                    // `active_writer` drops here so the file handle is closed
-                    // before `finish_writing` moves or deletes the file.
                 }
                 guard.finish_now(&thread_failure, &thread_is_failed);
             })
@@ -445,6 +467,7 @@ impl RecordingSink {
         Ok(Self {
             name,
             sender: Some(sender),
+            final_audio,
             owed_samples: 0,
             max_owed_samples: sample_rate_hz as usize * usize::from(channels) * MAX_GAP_SECONDS,
             thread: Some(thread),
@@ -554,21 +577,21 @@ impl RecordingSink {
     /// call.
     fn close(&mut self) {
         if let Some(sender) = self.sender.take() {
-            // Flush owed silence BEFORE the limiter tail to preserve timeline order.
-            while self.owed_samples > 0 {
-                let chunk = self.owed_samples.min(SILENCE_CHUNK_SAMPLES);
-                // Non-blocking try_send prevents hanging capture shutdown on a stalled disk.
-                if sender.try_send(vec![0; chunk]).is_err() {
-                    break;
-                }
-                self.owed_samples -= chunk;
-            }
-            if let Some(limiter) = self.mix_down_limiter.as_mut() {
-                let tail: Vec<i16> = limiter.finish().into_iter().map(float_to_pcm16).collect();
-                if !tail.is_empty() {
-                    let _ = sender.try_send(tail);
-                }
-            }
+            let tail = if self.is_failed.load(Ordering::SeqCst) {
+                Vec::new()
+            } else {
+                self.mix_down_limiter
+                    .as_mut()
+                    .map_or_else(Vec::new, |limiter| {
+                        limiter.finish().into_iter().map(float_to_pcm16).collect()
+                    })
+            };
+            *self.final_audio.locked() = FinalAudio {
+                silence_samples: self.owed_samples,
+                tail,
+            };
+            // Disconnect after publishing the tail. The writer drains the queue first.
+            drop(sender);
         }
         if let Some(thread) = self.thread.take() {
             let deadline = Instant::now() + CLOSE_TIMEOUT;
@@ -862,6 +885,35 @@ mod tests {
         assert_eq!(sink.owed_samples, 10);
         sink.sender = real;
         sink.finish();
+        let _ = std::fs::remove_dir_all(folder);
+    }
+
+    #[test]
+    fn closing_with_a_full_queue_preserves_the_silence_and_limiter_tail() {
+        let folder = temp_folder("full-at-close");
+        let recording = target(&folder);
+        let mut request = request(recording.clone());
+        request.is_mixed_down = true;
+        let mut sink = RecordingSink::start(request, 16_000, 2).unwrap();
+        let (sender, receiver) = mpsc::sync_channel::<Vec<i16>>(1);
+        let real_sender = sink.sender.replace(sender).unwrap();
+        let writer = sink.thread.take().unwrap();
+
+        sink.push(&[8_000; 2_000]);
+        sink.push(&[6_000; 1_000]);
+        assert_eq!(sink.owed_samples, 500);
+        sink.close();
+        assert!(sink.take_failure().is_none());
+        real_sender.send(receiver.recv().unwrap()).unwrap();
+        drop(real_sender);
+        writer.join().unwrap();
+
+        let bytes = std::fs::read(recording.shared_path).unwrap();
+        let pages = pages(&bytes);
+        let pre_skip = u64::from(u16::from_le_bytes(
+            pages[0].body[10..12].try_into().unwrap(),
+        ));
+        assert_eq!(pages.last().unwrap().granule - pre_skip, 1_500 * 3);
         let _ = std::fs::remove_dir_all(folder);
     }
 

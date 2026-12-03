@@ -15,6 +15,14 @@ pub struct SourceSwitch {
 /// Where the capture thread picks a switch of the source up.
 pub type SourceSwitchSlot = Arc<Mutex<Option<SourceSwitch>>>;
 
+pub(crate) struct MicrophoneSwitch {
+    pub is_muted: bool,
+    pub deadline: std::time::Instant,
+    pub reply: mpsc::SyncSender<Result<(), AppError>>,
+}
+
+pub(crate) type MicrophoneSwitchSlot = Arc<Mutex<Option<mpsc::Sender<MicrophoneSwitch>>>>;
+
 pub struct VoiceCaptureSession {
     /// Lets a stop request name the capture it belongs to, see
     /// `VoiceSessionState::take`.
@@ -27,6 +35,7 @@ pub struct VoiceCaptureSession {
     pub switch: SourceSwitchSlot,
     /// Whether the microphone channel (channel 0 in stereo dialogs) is muted.
     pub is_microphone_muted: Arc<AtomicBool>,
+    pub(crate) microphone_switch: Option<MicrophoneSwitchSlot>,
     pub thread: std::thread::JoinHandle<()>,
 }
 
@@ -136,6 +145,19 @@ impl VoiceSessionState {
         self.next_id.fetch_add(1, Ordering::SeqCst)
     }
 
+    pub(crate) fn microphone_switch(
+        &self,
+        id: Option<u64>,
+    ) -> Option<mpsc::Sender<MicrophoneSwitch>> {
+        let guard = self.session.locked();
+        let session = guard.session.as_ref()?;
+        if id.is_some_and(|id| id != session.id) {
+            return None;
+        }
+        let sender = session.microphone_switch.as_ref()?.locked().clone();
+        sender
+    }
+
     /// Sets whether the microphone channel is muted in the running capture `id`.
     pub fn set_microphone_muted(
         &self,
@@ -180,6 +202,7 @@ mod tests {
             is_dialog: false,
             switch: Arc::default(),
             is_microphone_muted: Arc::new(AtomicBool::new(false)),
+            microphone_switch: None,
             thread: std::thread::spawn(|| {}),
         }
     }
@@ -211,6 +234,7 @@ mod tests {
             is_dialog: false,
             switch: Arc::default(),
             is_microphone_muted: Arc::new(AtomicBool::new(false)),
+            microphone_switch: None,
             thread: std::thread::spawn(move || {
                 let _ = waiting.recv();
             }),

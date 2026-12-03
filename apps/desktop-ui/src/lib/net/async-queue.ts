@@ -18,6 +18,7 @@ export function createAsyncQueue<T>(
     maxBytes?: number
     sizeOf?: (value: T) => number
     onOverflow?: (error: Error) => void
+    dropOldest?: boolean
   } = {}
 ): AsyncQueue<T> {
   const queue: T[] = []
@@ -36,10 +37,17 @@ export function createAsyncQueue<T>(
     push(value) {
       if (done) return false
       const size = sizeOf(value)
-      if (
-        queue.length >= (options.maxCount ?? DEFAULT_MAX_QUEUED_COUNT) ||
-        queuedBytes + size > (options.maxBytes ?? DEFAULT_MAX_QUEUED_BYTES)
-      ) {
+      const maxCount = options.maxCount ?? DEFAULT_MAX_QUEUED_COUNT
+      const maxBytes = options.maxBytes ?? DEFAULT_MAX_QUEUED_BYTES
+      if (options.dropOldest) {
+        if (size > maxBytes || maxCount < 1) return false
+        while (
+          queue.length > 0 &&
+          (queue.length >= maxCount || queuedBytes + size > maxBytes)
+        ) {
+          queuedBytes -= sizeOf(queue.shift()!)
+        }
+      } else if (queue.length >= maxCount || queuedBytes + size > maxBytes) {
         failure = new Error('Receive queue limit exceeded')
         done = true
         wake()

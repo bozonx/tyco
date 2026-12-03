@@ -11,6 +11,7 @@
 pub mod apps;
 pub(crate) mod audio_processing;
 mod debug_dump;
+pub(crate) mod dialog_microphone;
 mod echo_gate;
 mod limiter;
 pub(crate) mod microphone_mix;
@@ -24,7 +25,7 @@ pub use source::{
 };
 
 use audio_processing::{
-    compute_audio_level_f32, float_to_pcm16, mix_frame, pcm16_to_le_bytes, sanitize_sample,
+    compute_audio_level_f32, float_to_pcm16, pcm16_to_le_bytes, sanitize_sample, ChannelDownmix,
     Downsampler, StartupFadeIn,
 };
 
@@ -44,7 +45,9 @@ use crate::services::net::EventSink;
 use crate::services::voice::debug_dump::CaptureDump;
 use crate::services::voice::recording::{RecordingRequest, RecordingSink};
 use crate::services::voice::session::VoiceSessionState;
-use crate::services::voice::session::{SourceSwitch, SourceSwitchSlot, VoiceCaptureSession};
+use crate::services::voice::session::{
+    MicrophoneSwitch, MicrophoneSwitchSlot, SourceSwitch, SourceSwitchSlot, VoiceCaptureSession,
+};
 
 /// What speech models are trained on; a higher device rate is averaged down.
 pub(crate) const TARGET_SAMPLE_RATE_HZ: u32 = 16_000;
@@ -127,11 +130,18 @@ pub enum CaptureEvent {
     RecordingFailed {
         message: String,
     },
+    /// The microphone disconnected while system capture continued.
+    MicrophoneFailed {
+        message: String,
+    },
 }
 
 /// Device setup is separate from the capture lifecycle and its outputs.
 pub(crate) trait AudioSource {
     type Stream;
+    fn microphone_switch(&self) -> Option<MicrophoneSwitchSlot> {
+        None
+    }
     fn open(
         &self,
         source: &CaptureSource,
@@ -170,11 +180,6 @@ pub async fn start_capture<S: EventSink>(
     is_microphone_muted: Option<bool>,
     sink: S,
 ) -> Result<VoiceCaptureInfo, AppError> {
-    if capture_source.is_playback() && !super::platform::audio::can_capture_playback() {
-        return Err(AppError::ServiceUnavailable(
-            "Recording the computer sound is not available on this system".into(),
-        ));
-    }
     let recording = if is_recorded {
         if !capture_source.is_dialog() {
             return Err(AppError::InvalidInput(
@@ -195,6 +200,7 @@ pub async fn start_capture<S: EventSink>(
             microphone_id,
             is_microphone_muted: Arc::clone(&is_microphone_muted),
             want_unprocessed,
+            microphone_switch: Arc::default(),
         },
         capture_source,
         app.clone(),
@@ -335,7 +341,32 @@ pub async fn set_microphone_muted(
     session_id: Option<u64>,
     is_muted: bool,
 ) -> Result<(), AppError> {
-    state.set_microphone_muted(session_id, is_muted)
+    let Some(sender) = state.microphone_switch(session_id) else {
+        return state.set_microphone_muted(session_id, is_muted);
+    };
+    if is_muted {
+        // Gate the PCM immediately even if the backend is still opening or
+        // closing the device. Only the worker can acknowledge an active mic.
+        state.set_microphone_muted(session_id, true)?;
+    }
+    let (reply, receiver) = std_mpsc::sync_channel(1);
+    let timeout = SETUP_TIMEOUT;
+    sender
+        .send(MicrophoneSwitch {
+            is_muted,
+            deadline: Instant::now() + timeout,
+            reply,
+        })
+        .map_err(|_| AppError::Stale("The dialog microphone worker stopped".into()))?;
+    tokio::task::spawn_blocking(move || {
+        receiver.recv_timeout(timeout).unwrap_or_else(|_| {
+            Err(AppError::ServiceUnavailable(
+                "The microphone did not switch in time".into(),
+            ))
+        })
+    })
+    .await
+    .map_err(|error| AppError::Failed(format!("Microphone switch task failed: {error}")))?
 }
 
 async fn stop_capture_unlocked(
@@ -422,6 +453,7 @@ where
     } = options;
     let thread_is_microphone_muted = Arc::clone(&is_microphone_muted);
     let (setup_tx, setup_rx) = std_mpsc::sync_channel::<Result<CaptureFormat, AppError>>(1);
+    let microphone_switch = source.microphone_switch();
     let thread = thread::spawn(move || {
         // only setup can fail; later failures go through the channel
         let control = CaptureControl {
@@ -455,6 +487,7 @@ where
                 is_dialog,
                 switch,
                 is_microphone_muted,
+                microphone_switch,
                 thread,
             },
             format,
@@ -585,8 +618,11 @@ fn run_capture_thread<A: AudioSource, L: AudioLevelSink, S: EventSink>(
                         drop(std::mem::replace(&mut stream, opened.stream));
                         active_source = next_source;
                         let old = std::mem::replace(&mut context, opened.context);
-                        let tail = std::mem::take(&mut *old.pending_samples.locked());
-                        *context.pending_samples.locked() = tail;
+                        let tail = old.take_input_samples();
+                        let mut pending = context.pending_samples.locked();
+                        context.missed_input_samples.store(0, Ordering::Relaxed);
+                        *pending = tail;
+                        drop(pending);
                         measured_pending = 0;
                         callback_count = context.callback_count.load(Ordering::Relaxed);
                         last_callback = clock.now();
@@ -625,7 +661,9 @@ fn run_capture_thread<A: AudioSource, L: AudioLevelSink, S: EventSink>(
                     now.saturating_duration_since(since) >= STREAM_ERROR_GRACE
                 }
                 // a playback source has no callbacks while nothing plays
-                None => !context.fills_gaps && silent_for >= CALLBACK_TIMEOUT,
+                None => {
+                    !context.fills_gaps && !context.allows_idle && silent_for >= CALLBACK_TIMEOUT
+                }
             };
             if is_failed {
                 // Some audio backends cork a disconnected device without
@@ -657,7 +695,10 @@ fn run_capture_thread<A: AudioSource, L: AudioLevelSink, S: EventSink>(
             let elapsed = clock.now().saturating_duration_since(started);
             let expected = elapsed.as_millis() as u64 * u64::from(output_sample_rate_hz) / 1_000;
             let mut pending = context.pending_samples.locked();
-            let frames = (delivered_samples + pending.len() as u64) / channels as u64;
+            let frames = (delivered_samples
+                + pending.len() as u64
+                + context.missed_input_samples.load(Ordering::Relaxed))
+                / channels as u64;
             let gap = silence_gap(expected, frames, output_sample_rate_hz);
             pending.extend(std::iter::repeat_n(0.0, gap * channels));
         }
@@ -675,6 +716,9 @@ fn run_capture_thread<A: AudioSource, L: AudioLevelSink, S: EventSink>(
                 channel_levels.measure(&pending[measured_pending..]);
                 measured_pending = pending.len();
             }
+        }
+        if let Some(message) = context.microphone_error.locked().take() {
+            sink.send_event(&CaptureEvent::MicrophoneFailed { message });
         }
         if let Some(message) = recording.as_mut().and_then(RecordingSink::take_failure) {
             sink.send_event(&CaptureEvent::RecordingFailed { message });
@@ -745,7 +789,15 @@ fn run_capture_thread<A: AudioSource, L: AudioLevelSink, S: EventSink>(
         channels,
     )
     .is_some();
-    // the file is complete whether or not anyone still listens
+    let stream_error = context.stream_error.locked().take();
+    if recording.is_some() && is_delivered {
+        if let Some(message) = &stream_error {
+            sink.send_event(&CaptureEvent::RecordingFailed {
+                message: message.clone(),
+            });
+        }
+    }
+    // the file is finalized whether or not anyone still listens
     let late_failure = recording.and_then(RecordingSink::finish);
     if !is_delivered {
         return Ok(());
@@ -754,7 +806,6 @@ fn run_capture_thread<A: AudioSource, L: AudioLevelSink, S: EventSink>(
     if let Some(message) = late_failure {
         sink.send_event(&CaptureEvent::RecordingFailed { message });
     }
-    let stream_error = context.stream_error.locked().take();
     let event = match stream_error {
         Some(message) => CaptureEvent::Error { message },
         None if control.superseded.load(Ordering::SeqCst) => CaptureEvent::Superseded,
@@ -818,6 +869,7 @@ fn flush_pending<S: EventSink>(
 ) -> Option<usize> {
     let mut raw_samples = {
         let mut pending = context.pending_samples.locked();
+        context.append_input_silence(&mut pending);
         if pending.len() < min_samples {
             return Some(0);
         }
@@ -859,11 +911,14 @@ fn flush_pending<S: EventSink>(
 
 pub(crate) struct StreamContext {
     pub pending_samples: Arc<Mutex<Vec<f32>>>,
+    /// A dropped suffix of the native input, counted under the pending lock.
+    pub missed_input_samples: Arc<AtomicU64>,
     /// Ends the capture as soon as the capture loop sees it
     pub stream_error: Arc<Mutex<Option<String>>>,
     /// A stream error the backend may recover from: it ends the capture only
     /// when no samples follow, see `STREAM_ERROR_GRACE`
     pub recoverable_error: Arc<Mutex<Option<String>>>,
+    pub microphone_error: Arc<Mutex<Option<String>>>,
     pub current_level: Arc<Mutex<(f32, f32)>>,
     pub callback_count: Arc<AtomicU64>,
     pub stop_flag: Arc<AtomicBool>,
@@ -872,6 +927,8 @@ pub(crate) struct StreamContext {
     /// A playback source: silence stands in for the samples it does not
     /// deliver while nothing plays, see `silence_gap`
     pub fills_gaps: bool,
+    /// A source whose timing is maintained by its own mixer.
+    pub allows_idle: bool,
     /// Interleaved channels of `pending_samples`, 1 for mono
     pub channel_count: u16,
     pub status: Arc<Mutex<SourceStatus>>,
@@ -885,6 +942,7 @@ pub(crate) struct StreamContext {
 /// to its rate without premature PCM16 quantization.
 pub(crate) struct FrameConverter {
     downsampler: Downsampler,
+    downmix: ChannelDownmix,
     fade_in: StartupFadeIn,
     channels: usize,
     converted: Vec<f32>,
@@ -927,6 +985,7 @@ impl FrameConverter {
     ) -> Self {
         Self {
             downsampler: Downsampler::new(device_sample_rate_hz, output_sample_rate_hz),
+            downmix: ChannelDownmix::new(channels.max(1)),
             fade_in: StartupFadeIn::new(device_sample_rate_hz, fade_in_ms),
             channels: channels.max(1),
             converted: Vec::new(),
@@ -937,6 +996,7 @@ impl FrameConverter {
     pub(crate) fn deliver(&mut self, context: &StreamContext, interleaved: &[f32]) {
         self.deliver_to(
             &context.pending_samples,
+            &context.missed_input_samples,
             &context.current_level,
             &context.callback_count,
             interleaved,
@@ -948,6 +1008,7 @@ impl FrameConverter {
     pub(crate) fn deliver_to<T>(
         &mut self,
         pending: &Mutex<Vec<f32>>,
+        missed_input_samples: &AtomicU64,
         level_monitor: &Mutex<(f32, f32)>,
         callback_count: &AtomicU64,
         interleaved: &[T],
@@ -960,11 +1021,10 @@ impl FrameConverter {
         }
         callback_count.fetch_add(1, Ordering::Relaxed);
         self.converted.clear();
-        for frame in interleaved.chunks(self.channels) {
-            if !frame.is_empty() {
-                let sample = self.fade_in.apply_f32(mix_frame(frame));
-                self.downsampler.push_f32(sample, &mut self.converted);
-            }
+        self.downmix.prepare(interleaved);
+        for frame in interleaved.chunks_exact(self.channels) {
+            let sample = self.fade_in.apply_f32(self.downmix.frame(frame));
+            self.downsampler.push_f32(sample, &mut self.converted);
         }
         if self.converted.is_empty() {
             return;
@@ -976,14 +1036,37 @@ impl FrameConverter {
         }
         if let Ok(mut pending) = pending.lock() {
             const MAX_PENDING_SAMPLES: usize = TARGET_SAMPLE_RATE_HZ as usize * 30 * 2;
-            if pending.len() + self.converted.len() <= MAX_PENDING_SAMPLES {
+            let missed = missed_input_samples.load(Ordering::Relaxed);
+            if missed == 0 && pending.len() + self.converted.len() <= MAX_PENDING_SAMPLES {
                 pending.extend_from_slice(&self.converted);
+            } else {
+                missed_input_samples.store(
+                    missed.saturating_add(self.converted.len() as u64),
+                    Ordering::Relaxed,
+                );
             }
         }
     }
 }
 
 impl StreamContext {
+    fn append_input_silence(&self, pending: &mut Vec<f32>) {
+        let missed = self.missed_input_samples.load(Ordering::Relaxed);
+        let step = missed.min(u64::from(self.output_sample_rate_hz) * 5);
+        if step > 0 {
+            log::warn!("Audio capture lost {step} input samples to a full buffer");
+            pending.extend(std::iter::repeat_n(0.0, step as usize));
+            self.missed_input_samples
+                .store(missed - step, Ordering::Relaxed);
+        }
+    }
+
+    pub(crate) fn take_input_samples(&self) -> Vec<f32> {
+        let mut pending = self.pending_samples.locked();
+        self.append_input_silence(&mut pending);
+        std::mem::take(&mut *pending)
+    }
+
     pub(crate) fn new(
         stop_flag: &Arc<AtomicBool>,
         device_sample_rate_hz: u32,
@@ -991,14 +1074,17 @@ impl StreamContext {
     ) -> Self {
         Self {
             pending_samples: Arc::default(),
+            missed_input_samples: Arc::default(),
             stream_error: Arc::default(),
             recoverable_error: Arc::default(),
+            microphone_error: Arc::default(),
             current_level: Arc::default(),
             callback_count: Arc::default(),
             stop_flag: Arc::clone(stop_flag),
             device_sample_rate_hz,
             output_sample_rate_hz,
             fills_gaps: false,
+            allows_idle: false,
             channel_count: 1,
             status: Arc::default(),
             unprocessed_samples: None,
@@ -1029,6 +1115,7 @@ where
     }
     let callback_count = Arc::clone(&context.callback_count);
     let pending_samples = Arc::clone(&context.pending_samples);
+    let missed_input_samples = Arc::clone(&context.missed_input_samples);
     let level_monitor = Arc::clone(&context.current_level);
     let stream_error = Arc::clone(&context.stream_error);
     let recoverable_error = Arc::clone(&context.recoverable_error);
@@ -1053,7 +1140,13 @@ where
         .build_input_stream(
             config,
             move |data: &[T], _| {
-                converter.deliver_to(&pending_samples, &level_monitor, &callback_count, data);
+                converter.deliver_to(
+                    &pending_samples,
+                    &missed_input_samples,
+                    &level_monitor,
+                    &callback_count,
+                    data,
+                );
             },
             error_callback,
             None,

@@ -216,6 +216,10 @@ export interface DesktopCommands {
   delete_editor_history_item: { args: { id: string }; result: void }
   delete_secret: { args: { id: string }; result: void }
   detach_ai_workspace: { args: { workspaceId: string }; result: void }
+  dialog_recording_stream_url: {
+    args: { dialogId: string; file: string }
+    result: string
+  }
   discard_dialog_recording: {
     args: { dialogId: string; file: string }
     result: void

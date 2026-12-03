@@ -536,29 +536,27 @@ the system sound settings show: PipeWire source nodes (`Audio/Source`,
 active WASAPI capture endpoints by endpoint id and friendly name; the saved
 `stt.microphoneId` is that id, `stt.microphoneLabel` its name for when it is
 disconnected. The system default is followed as it changes. A chosen
-microphone is that one alone: missing, the capture does not start, and
-removed, it ends with an error instead of moving to the default, which may be
-the Bluetooth headset the user chose against. CPAL records only the default
-microphone where the native path is missing (Linux without PipeWire, then no
-list is offered and a stale choice records the default; a failed WASAPI
-default microphone; macOS).
-`microphoneAndSystemMix` opens the microphone and the system sound together;
-`voice/microphone_mix.rs` brings each to a common loudness (a slow gated gain,
-`LoudnessProfile`: the microphone holds below -40 dBFS and gains at most
-+12 dB; playback, which is digital and may be turned down in the calling app,
-holds below -65 dBFS and gains up to +30 dB) and sums them through the same
-mixer. The microphone keeps time and owns
-the callback watchdog, so the mixed stream fills no gaps; a playback error
-ends it like a microphone error.
-The dialog (`CaptureSource::Dialog`) records the same two sources but keeps
-them apart: `MixLayout::Separate` aligns them in two lanes of the mixer and
-sends stereo PCM16, the microphone in the first channel; `VoiceCaptureInfo`
-names the channel count and level events carry a level per channel. Before
-normalization `voice/echo_gate.rs` mutes microphone blocks that are clearly
-quieter than playback and follow its envelope: the speakers' echo without
-headphones (real AEC is a later step). After the gate each channel is
-levelled on its own with the same profiles. Without the microphone the dialog is
-the system sound in one channel. A dialog capture is never superseded:
+microphone never moves to another device on disconnect. Microphone-only
+capture ends with an error. Dialog closes the microphone channel and keeps
+system capture running. CPAL records the default microphone where the native
+path is missing (Linux without PipeWire, a failed WASAPI default input,
+or macOS).
+`microphoneAndSystemMix` opens the microphone and system sound together.
+Both the mixed capture and Dialog align them in separate mixer lanes, lower
+likely speaker echo with `voice/echo_gate.rs`, then apply per-source loudness
+normalization and peak limiting. The echo gate compares level envelopes and
+looks back up to 500 ms. It can attenuate near-end speech during double talk.
+Native multi-channel input uses a block-wide, energy-weighted mono downmix.
+Strongly anticorrelated duplicates are polarity-aligned before the sum.
+For mixed Listen, the microphone owns the callback watchdog and a fatal
+error from either source ends the capture.
+Dialog emits stereo PCM16 (microphone first, then system audio) and reports
+levels for both channels. The Dialog microphone worker owns opening,
+switching, and closing the device. When disabled, channel zero is silent
+and the device stays closed. A successful mute command acknowledges release
+of the stream handle. An open or capture failure mutes the channel and emits
+`microphoneFailed`; the playback clock continues filling gaps when needed.
+A dialog capture is never superseded:
 another capture fails with `AppError::CaptureBusy` (`captureBusy`), which
 voice input, voice commands and listening show as "the sound is busy with the
 dialog"; a dialog itself supersedes dictation. It has no duration limit.
@@ -568,9 +566,8 @@ named `YYYY-MM-DD HH-MM-SS <6 hex>.opus` by local time, written in
 `recordings/<dialog id>/` of the state folder and moved into
 `dialogs/recordings/<dialog id>/` of the data folder once closed;
 `VoiceCaptureInfo::recording_file` returns the file name.
-A recording needs dialog history on disk (`dialog.history.storage == "disk"`,
-`AppError::InvalidInput` otherwise; the toolbar disables it) and a writable data
-folder. The file is
+Recordings use the history policy current at startup: persistent storage or
+the temporary folder for this run. The file is
 created before the capture reports started, so a folder that cannot be
 written fails the start. `voice/recording.rs` encodes
 Ogg/Opus while capturing (libopus via the `opus` crate, built from source
@@ -581,20 +578,22 @@ The final page accounts for encoder delay and trims padding. Ogg pages stand
 alone, so a crash leaves a file playable to its last complete page. By default (`dialog.isRecordingProcessed`) the file holds the very samples
 sent to the webview, after the echo gate, the levelling and the limiter: listening to it is
 listening to what the speech provider got, short of Opus losses and of the
-audio a channel drops when its provider stalls past 30 s (logged by the
-webview). Unprocessed, it takes the two channels as the mix aligned them,
+audio that overflows the webview queues during a stall. The webview keeps
+the original byte position and starts a new provider stream at a surviving
+block after a gap. A recording continues if all providers fail. Unprocessed, it takes the two channels as the mix aligned them,
 before the gate, the levelling and the limiters: the mix keeps a copy of them in
-`StreamContext::unprocessed_pcm_samples`, which `flush_pending` drains with
+`StreamContext::unprocessed_samples`, which `flush_pending` drains with
 every flush; a capture without the microphone has none and records what it
 sends. `dialog.isRecordingMixedDown`, off by default, writes the two channels
-as one, their saturating sum (`RecordingSink::push`). Both are read from the
+as one by summing with a lookahead limiter (`RecordingSink::push`). Both are read from the
 config when the recording starts (`models::user_config::dialog_recording`). For a
 lossless copy set `TYCO_DUMP_STT_AUDIO=<folder>` before starting the app:
 every capture, dictation included, also writes a WAV of the bytes it sends
 (`voice/debug_dump.rs`). The encoder runs
 on a thread of its own behind a bounded queue (`RecordingSink`). Chunks that
 do not fit a full queue are owed and sent as silence when it frees or when
-the recording closes. A gap over one minute or a failed write stops the
+the recording closes. The writer drains queued audio, then writes any owed
+silence and the final limiter samples in order. A gap over one minute or a failed write stops the
 recording only and sends `recordingFailed` on the audio channel, and the
 webview names the file in `incompleteRecordingFiles` of its history entry. A file whose
 headers fail, or that received no audio, is removed. The capture's end, a stop or quit
@@ -603,19 +602,14 @@ names a recording by its file name (a `Dialog` entry with a `recordingFile`
 is stored even without text, so the file stays reachable);
 `check_dialog_recordings`, `show_dialog_recording` and
 `discard_dialog_recording` accept only names of that pattern.
-The history plays a recording inline with `<audio>`: on Windows from the
-`tyco-media://` scheme (`services/media_protocol.rs`, allowed by `media-src`,
-`http://tyco-media.localhost/recording/<file name>`), and on Linux from a
-`data:` URL built over `read_dialog_recording` (`lib/history/recording-media-url.ts`),
-because WebKitGTK's GStreamer pipeline rejects custom URI schemes in
-`isProtocolAllowed`. Not `blob:`: WebKitGTK 2.54 serves an Ogg blob to
-`oggdemux` in pull mode with wrong data after its seek to the end for the
-duration, so a long recording jumps ahead by minutes at 1×; `data:` plays and
-seeks like a file.
-The webview names the file, never a path; the backend accepts only names of the
-pattern, serves no recording still being written, and `tyco-media://` answers byte ranges in
-chunks of at most 2 MiB, so the element can seek a long call. A request
-without a byte range receives the whole file in memory. Ogg/Opus
+The history plays a recording inline with `<audio>`. On Windows,
+`services/media_protocol.rs` serves `http://tyco-media.localhost` with range
+responses of up to 2 MiB. On Linux, the GStreamer media pipeline receives a
+URL from `dialog_recording_stream_url`. The recording service binds to
+`127.0.0.1` on an ephemeral port, requires an unguessable path prefix, and
+streams complete or range responses from disk in 64 KiB blocks. Both
+routes accept recording identifiers and names and serve only finalized
+recordings. Ogg/Opus
 plays in WebView2 and in WebKitGTK with the base GStreamer plugins; the
 AppImage bundles them (`bundle.linux.appimage.bundleMediaFramework`). The
 history offers no playback while any capture runs: every capture publishes
@@ -643,7 +637,12 @@ repeat the old stream's tail. An application is identified by its binary (Flatpa
 id on Linux, the full executable path of its process tree's root on Windows), never by
 a process id. Lifecycle tests use fake streams and outputs to check setup
 failure, timeout, final audio ordering, stale stops, source switches and gap
-filling; `integration_records_the_system_sound_and_one_application` runs
+filling. At the native input buffer limit, drops become a counted suffix of
+silence so later blocks stay in order. PipeWire retries failed per-application
+streams while their node is still present. WASAPI polls process-loopback
+activation while continuing to read open streams and fills measurable
+discontinuities based on the device frame position.
+`integration_records_the_system_sound_and_one_application` runs
 against a real PipeWire server.
 Listening capabilities are probed off the UI thread, initially and every five
 seconds, under the background-service shutdown barrier. Linux probes a completed

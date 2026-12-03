@@ -1943,6 +1943,7 @@
     "retryTranslation": "Tentar novamente",
     "channelFailed": "parado",
     "recording": "Gravando",
+    "audioSkipped": "Parte do áudio está ausente na transcrição.",
     "recordingFailed": "A gravação parou: não foi possível gravar o arquivo. A transcrição continua.",
     "recordingNotInHistory": "A gravação não está no histórico: sem uma entrada, o arquivo é excluído em 7 dias. Mova-o para fora da pasta de gravações para mantê-lo.",
     "recordingNoticeTitle": "Gravar uma conversa",

@@ -1939,6 +1939,7 @@
     "retryTranslation": "Tekrar dene",
     "channelFailed": "durduruldu",
     "recording": "Kaydediliyor",
+    "audioSkipped": "Sesin bir bölümü dökümde eksik.",
     "recordingFailed": "Kayıt durdu: dosya yazılamadı. Döküm devam ediyor.",
     "recordingNotInHistory": "Kayıt geçmişte yok: bir girdi olmadan dosya 7 gün içinde silinir. Saklamak için kayıtlar klasörünün dışına taşıyın.",
     "recordingNoticeTitle": "Konuşmayı kaydetme",

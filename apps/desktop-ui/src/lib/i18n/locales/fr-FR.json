@@ -1943,6 +1943,7 @@
     "retryTranslation": "Réessayer",
     "channelFailed": "arrêté",
     "recording": "Enregistrement en cours",
+    "audioSkipped": "Une partie de l’audio manque dans la transcription.",
     "recordingFailed": "L’enregistrement s’est arrêté : le fichier n’a pas pu être écrit. La transcription continue.",
     "recordingNotInHistory": "L'enregistrement n'est pas dans l'historique : sans entrée, le fichier est supprimé au bout de 7 jours. Déplacez-le hors du dossier des enregistrements pour le garder.",
     "recordingNoticeTitle": "Enregistrer une conversation",

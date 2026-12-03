@@ -1,0 +1,265 @@
+//! Manages the optional Dialog microphone independently from playback capture.
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{mpsc, Arc};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use crate::errors::AppError;
+use crate::locks::MutexExt;
+
+use super::audio_processing::Biquad;
+use super::microphone_mix::Upsampler;
+use super::session::{MicrophoneSwitch, MicrophoneSwitchSlot};
+use super::{OpenedCapture, StreamContext, CALLBACK_TIMEOUT, STREAM_ERROR_GRACE};
+
+const PUMP_INTERVAL: Duration = Duration::from_millis(20);
+
+/// Owns the microphone on its own thread. Opening a device can block without
+/// delaying playback, and a disabled microphone never opens a device.
+pub(crate) struct DialogMicrophone {
+    quit: Arc<AtomicBool>,
+    thread: Option<thread::JoinHandle<()>>,
+}
+
+impl Drop for DialogMicrophone {
+    fn drop(&mut self) {
+        self.quit.store(true, Ordering::SeqCst);
+        if let Some(thread) = self.thread.take() {
+            let deadline = Instant::now() + Duration::from_secs(1);
+            while !thread.is_finished() && Instant::now() < deadline {
+                thread::sleep(Duration::from_millis(5));
+            }
+            if thread.is_finished() {
+                let _ = thread.join();
+            }
+        }
+    }
+}
+
+pub(crate) fn open_dialog_microphone<M>(
+    open: impl Fn(&Arc<AtomicBool>) -> Result<OpenedCapture<M>, AppError> + Send + 'static,
+    rate: u32,
+    stop_flag: &Arc<AtomicBool>,
+    muted: Arc<AtomicBool>,
+    switch: &MicrophoneSwitchSlot,
+) -> Result<OpenedCapture<DialogMicrophone>, AppError> {
+    let context = StreamContext::new(stop_flag, rate, rate);
+    let pending = Arc::clone(&context.pending_samples);
+    let microphone_error = Arc::clone(&context.microphone_error);
+    let stop = Arc::clone(stop_flag);
+    let quit = Arc::new(AtomicBool::new(false));
+    let worker_quit = Arc::clone(&quit);
+    let (sender, requests) = mpsc::channel::<MicrophoneSwitch>();
+    let thread = thread::Builder::new()
+        .name("tyco-dialog-microphone".into())
+        .spawn(move || {
+            // A fatal CPAL microphone error must only stop the microphone.
+            let open_input = || {
+                open(&Arc::new(AtomicBool::new(false)))
+                    .and_then(|opened| LiveMicrophone::new(opened, rate))
+            };
+            let mut active = if muted.load(Ordering::SeqCst) {
+                None
+            } else {
+                match open_input() {
+                    Ok(microphone) => Some(microphone),
+                    Err(error) => {
+                        muted.store(true, Ordering::SeqCst);
+                        *microphone_error.locked() = Some(error.to_string());
+                        None
+                    }
+                }
+            };
+            let mut converted = Vec::new();
+            while !worker_quit.load(Ordering::SeqCst) {
+                match requests.recv_timeout(PUMP_INTERVAL) {
+                    Ok(request) => {
+                        let result = if request.is_muted {
+                            muted.store(true, Ordering::SeqCst);
+                            pending.locked().clear();
+                            drop(active.take());
+                            Ok(())
+                        } else if Instant::now() >= request.deadline || stop.load(Ordering::SeqCst)
+                        {
+                            Err(AppError::Stale("The microphone switch expired".into()))
+                        } else if active.is_some() {
+                            muted.store(false, Ordering::SeqCst);
+                            Ok(())
+                        } else {
+                            open_input().and_then(|microphone| {
+                                if Instant::now() >= request.deadline || stop.load(Ordering::SeqCst)
+                                {
+                                    return Err(AppError::Stale(
+                                        "The microphone switch expired".into(),
+                                    ));
+                                }
+                                active = Some(microphone);
+                                microphone_error.locked().take();
+                                muted.store(false, Ordering::SeqCst);
+                                Ok(())
+                            })
+                        };
+                        let _ = request.reply.send(result);
+                    }
+                    Err(mpsc::RecvTimeoutError::Timeout) => {}
+                    Err(mpsc::RecvTimeoutError::Disconnected) => break,
+                }
+                if let Some(microphone) = active.as_mut() {
+                    converted.clear();
+                    if let Err(message) = microphone.read(&mut converted) {
+                        muted.store(true, Ordering::SeqCst);
+                        pending.locked().clear();
+                        *microphone_error.locked() = Some(message);
+                        drop(active.take());
+                    } else {
+                        pending.locked().extend_from_slice(&converted);
+                    }
+                }
+            }
+            if let Some(mut microphone) = active {
+                // Stop the device before draining what it recorded last.
+                drop(microphone.stream.take());
+                converted.clear();
+                let _ = microphone.read(&mut converted);
+                pending.locked().extend_from_slice(&converted);
+            }
+        })
+        .map_err(|error| {
+            AppError::Failed(format!(
+                "Cannot start the dialog microphone worker: {error}"
+            ))
+        })?;
+    let stream = DialogMicrophone {
+        quit,
+        thread: Some(thread),
+    };
+    *switch.locked() = Some(sender);
+    Ok(OpenedCapture {
+        stream,
+        context,
+        output_sample_rate_hz: rate,
+    })
+}
+
+struct LiveMicrophone<M> {
+    stream: Option<M>,
+    context: StreamContext,
+    resampler: Upsampler,
+    low_pass: Option<Biquad>,
+    last_input: Instant,
+}
+
+impl<M> LiveMicrophone<M> {
+    fn new(opened: OpenedCapture<M>, rate: u32) -> Result<Self, AppError> {
+        let input_rate = opened.output_sample_rate_hz;
+        if input_rate > rate {
+            return Err(AppError::Failed(
+                "The microphone rate exceeds the dialog rate".into(),
+            ));
+        }
+        Ok(Self {
+            stream: Some(opened.stream),
+            context: opened.context,
+            resampler: Upsampler::new(input_rate, rate),
+            low_pass: (input_rate < rate).then(|| {
+                Biquad::low_pass(
+                    f64::from(rate),
+                    f64::from(input_rate) * 0.45,
+                    std::f64::consts::FRAC_1_SQRT_2,
+                )
+            }),
+            last_input: Instant::now(),
+        })
+    }
+
+    fn read(&mut self, output: &mut Vec<f32>) -> Result<(), String> {
+        if let Some(error) = self.context.stream_error.locked().take() {
+            return Err(error);
+        }
+        let samples = self.context.take_input_samples();
+        if samples.is_empty() {
+            if self.last_input.elapsed() >= STREAM_ERROR_GRACE {
+                if let Some(error) = self.context.recoverable_error.locked().take() {
+                    return Err(error);
+                }
+            }
+            if self.last_input.elapsed() >= CALLBACK_TIMEOUT {
+                return Err("The dialog microphone stopped delivering samples".into());
+            }
+        } else {
+            self.last_input = Instant::now();
+            self.context.recoverable_error.locked().take();
+            self.resampler.push(&samples, output);
+            if let Some(filter) = self.low_pass.as_mut() {
+                for sample in output {
+                    *sample = filter.process(*sample);
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const RATE: u32 = 16_000;
+
+    #[test]
+    fn dialog_microphone_opens_only_when_enabled_and_releases_on_mute() {
+        use std::sync::atomic::AtomicUsize;
+
+        struct Device(Arc<AtomicUsize>);
+        impl Drop for Device {
+            fn drop(&mut self) {
+                self.0.fetch_sub(1, Ordering::SeqCst);
+            }
+        }
+
+        let active_count = Arc::new(AtomicUsize::new(0));
+        let count = Arc::clone(&active_count);
+        let stop = Arc::default();
+        let muted = Arc::new(AtomicBool::new(true));
+        let slot = MicrophoneSwitchSlot::default();
+        let opened = open_dialog_microphone(
+            move |_stop| {
+                count.fetch_add(1, Ordering::SeqCst);
+                Ok(OpenedCapture {
+                    stream: Device(Arc::clone(&count)),
+                    context: StreamContext::new(&Arc::default(), RATE, RATE),
+                    output_sample_rate_hz: RATE,
+                })
+            },
+            RATE,
+            &stop,
+            Arc::clone(&muted),
+            &slot,
+        )
+        .unwrap();
+        let request = |is_muted| {
+            let (reply, result) = mpsc::sync_channel(1);
+            slot.locked()
+                .as_ref()
+                .unwrap()
+                .send(MicrophoneSwitch {
+                    is_muted,
+                    deadline: Instant::now() + Duration::from_secs(2),
+                    reply,
+                })
+                .unwrap();
+            result
+                .recv_timeout(Duration::from_secs(2))
+                .unwrap()
+                .unwrap();
+        };
+        assert_eq!(active_count.load(Ordering::SeqCst), 0);
+        request(false);
+        assert!(!muted.load(Ordering::SeqCst));
+        assert_eq!(active_count.load(Ordering::SeqCst), 1);
+        request(true);
+        assert!(muted.load(Ordering::SeqCst));
+        assert_eq!(active_count.load(Ordering::SeqCst), 0);
+        drop(opened);
+    }
+}

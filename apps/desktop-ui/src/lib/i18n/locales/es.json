@@ -1943,6 +1943,7 @@
     "retryTranslation": "Reintentar",
     "channelFailed": "detenido",
     "recording": "Grabando",
+    "audioSkipped": "Falta parte del audio en la transcripción.",
     "recordingFailed": "La grabación se detuvo: no se pudo escribir el archivo. La transcripción continúa.",
     "recordingNotInHistory": "La grabación no está en el historial: sin una entrada, el archivo se elimina en 7 días. Muévelo fuera de la carpeta de grabaciones para conservarlo.",
     "recordingNoticeTitle": "Grabar una conversación",

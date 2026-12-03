@@ -60,7 +60,11 @@ describe('DialogRecordingPlayer.vue', () => {
   })
 
   it('starts playback when play button is clicked and shows seekbar and speeds', async () => {
-    desktop.backend.handle('read_dialog_recording', () => new ArrayBuffer(8))
+    desktop.backend.handle(
+      'dialog_recording_stream_url',
+      () =>
+        'http://127.0.0.1:12345/tyco-call-recording/token/recording/id/call.opus'
+    )
 
     const wrapper = mount(DialogRecordingPlayer, {
       props: { dialogId: '2026-11-23_12-00-00_a1b2c3', file: 'call.opus' },

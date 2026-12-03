@@ -1943,6 +1943,7 @@
     "retryTranslation": "Erneut versuchen",
     "channelFailed": "gestoppt",
     "recording": "Aufnahme läuft",
+    "audioSkipped": "Ein Teil des Tons fehlt in der Transkription.",
     "recordingFailed": "Die Aufnahme wurde beendet: Die Datei konnte nicht geschrieben werden. Die Mitschrift läuft weiter.",
     "recordingNotInHistory": "Die Aufnahme ist nicht im Verlauf: Ohne Eintrag wird die Datei nach 7 Tagen gelöscht. Verschieben Sie sie aus dem Aufnahmeordner, um sie zu behalten.",
     "recordingNoticeTitle": "Gespräch aufnehmen",

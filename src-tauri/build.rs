@@ -207,6 +207,7 @@ fn main() {
             "check_dialog_recordings",
             "show_dialog_recording",
             "read_dialog_recording",
+            "dialog_recording_stream_url",
             "discard_dialog_recording",
             "show_subtitles",
             "hide_subtitles",

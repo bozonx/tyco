@@ -23,23 +23,23 @@ listening do not record and say that the sound is busy with the dialog.
 
 ## Microphone and sound source
 
-You can toggle your microphone on or off at any time using the **Microphone** button
-in the toolbar — both before starting and on the fly while the dialog is running.
+Use the **Microphone** button in the toolbar to turn it on or off before
+starting or during a running dialog.
 TyCo remembers your choice.
 
 - **Microphone on**: your speech and the other side are recorded separately and
   transcribed as bubbles on both sides. Use it for Zoom, Meet, Teams and other calls.
 - **Microphone off**: only computer audio is transcribed (e.g. video, webinar,
   podcast, or listening to a call without transcribing yourself). When turned off during
-  an active dialog, the speech recognition connection for your microphone is immediately
-  closed to save tokens and costs, while computer audio continues recording and transcribing.
-  You can toggle it back on at any point to resume speech recognition for your voice.
+  an active dialog, TyCo releases the microphone and closes its speech recognition
+  connection after collecting the final words. Computer audio continues
+  recording and transcribing. If the microphone disconnects, the dialog can
+  continue with computer audio. Turn the microphone back on once it is available.
 
 Hover over a bubble to see who spoke and when.
 
-With speakers instead of headphones TyCo turns down the echo of the call in your
-microphone, so the other side is not transcribed twice. Headphones still give
-the cleanest result.
+With speakers, TyCo lowers likely call echo in the microphone. Headphones give
+the cleanest result, especially when both sides speak at once.
 
 ## Translation
 
@@ -140,8 +140,8 @@ as it is. Changing that setting stops a recording that runs.
 
 While recording, the toolbar shows a red dot with the time
 recorded, and the system tray icon displays a recording indicator badge. The file is an Opus audio file (`.opus`) that any modern player
-opens. Without the microphone it holds the computer sound alone. With the
-microphone, two settings in **Settings → Dialog** decide how it sounds:
+opens. The microphone channel contains silence while the microphone is off.
+Two settings in **Settings → Dialog** decide how it sounds:
 
 - **Mix down to mono** (off by default): your voice and the other
   side are in one channel, so both are heard in both ears. Off, your voice
@@ -174,7 +174,8 @@ history, or when dialog retention drops it. If the disk falls behind for a
 moment, the missed sound is replaced by silence of the same length, so the file
 keeps the time of the call. If the disk stays behind for more than a minute or
 the file cannot be written, the recording stops, the transcript goes on, and the
-dialog marks the recording as incomplete. A conversation stopped before it
+dialog marks the recording as incomplete. If speech recognition stops, the
+audio file keeps recording until you stop the dialog. A conversation stopped before it
 started leaves no file. A recording deleted with its dialog while the call still
 goes on is removed as soon as the call stops.
 

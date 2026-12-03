@@ -13,6 +13,12 @@ export interface CaptureSourceHandlers {
   onSourceLost?: (source: CaptureSource) => void
   /** The recording to a file stopped; the capture goes on */
   onRecordingFailed?: (message: string) => void
+  onMicrophoneFailed?: (message: string) => void
+}
+
+export interface CapturedAudioChunk extends AudioChunk {
+  /** Byte position in the original interleaved PCM, before any IPC queue drops. */
+  captureOffsetBytes?: number
 }
 
 export interface VoiceCapture {
@@ -24,7 +30,7 @@ export interface VoiceCapture {
    */
   channels: number
   /** Ends once the microphone is stopped and its last chunk delivered */
-  audio: AsyncIterable<AudioChunk>
+  audio: AsyncIterable<CapturedAudioChunk>
   /** Whether `audio` ended because a newer capture took the microphone */
   isSuperseded: () => boolean
   /**
@@ -76,7 +82,10 @@ export function createVoiceCaptureControl(ipc: NetIpc): VoiceCaptureControl {
       let superseded = false
       let ended = false
       let captureSessionId: number | undefined
-      const queue = createAsyncQueue<AudioChunk>({
+      let nextCaptureOffset = 0
+      const isDialog = source?.kind === 'dialog'
+      const queue = createAsyncQueue<CapturedAudioChunk>({
+        dropOldest: isDialog,
         maxBytes: 4 * 1024 * 1024,
         sizeOf: (chunk) => chunk.data.byteLength,
         onOverflow: () => {
@@ -95,7 +104,11 @@ export function createVoiceCaptureControl(ipc: NetIpc): VoiceCaptureControl {
       }
       const onMessage = (message: unknown) => {
         if (isArrayBuffer(message)) {
-          queue.push({ data: new Uint8Array(message) })
+          const data = new Uint8Array(message)
+          if (isDialog) {
+            queue.push({ data, captureOffsetBytes: nextCaptureOffset })
+            nextCaptureOffset += data.byteLength
+          } else queue.push({ data })
           return
         }
         const event = message as VoiceCaptureEvent
@@ -104,6 +117,8 @@ export function createVoiceCaptureControl(ipc: NetIpc): VoiceCaptureControl {
           handlers.onSourceLost?.(event.source)
         else if (event.type === 'recordingFailed')
           handlers.onRecordingFailed?.(event.message)
+        else if (event.type === 'microphoneFailed')
+          handlers.onMicrophoneFailed?.(event.message)
         else if (event.type === 'end') {
           clearSessionId()
           queue.end()
@@ -180,7 +195,8 @@ export function createVoiceCaptureControl(ipc: NetIpc): VoiceCaptureControl {
     },
 
     async setMicrophoneMuted(isMuted) {
-      if (sessionId === undefined) return
+      if (sessionId === undefined)
+        throw new Error('No running microphone capture')
       try {
         await ipc.invoke('set_capture_microphone_muted', { sessionId, isMuted })
       } catch (error) {

@@ -94,6 +94,9 @@ impl StreamMixer {
     }
 
     pub fn push(&mut self, id: u32, samples: &[f32]) {
+        if samples.is_empty() {
+            return;
+        }
         let head = self.head();
         let base = self.base;
         let Some(cursor) = self.cursors.get_mut(&id) else {
@@ -123,7 +126,12 @@ impl StreamMixer {
     /// of the others by more than the lag allows.
     pub fn finish(&mut self) -> Vec<f32> {
         self.cursors.clear();
-        self.drain()
+        self.flush()
+    }
+
+    /// Releases frames still in the buffer before clock-driven silence.
+    pub fn flush(&mut self) -> Vec<f32> {
+        self.drain_until(self.head())
     }
 
     pub fn drain(&mut self) -> Vec<f32> {
@@ -135,6 +143,10 @@ impl StreamMixer {
             .min()
             .unwrap_or(head);
         let ready_until = slowest.max(head.saturating_sub(self.max_lag_samples));
+        self.drain_until(ready_until)
+    }
+
+    fn drain_until(&mut self, ready_until: u64) -> Vec<f32> {
         let count = ready_until.saturating_sub(self.base) as usize;
         self.base += count as u64;
         let clips = self.clips;
@@ -258,6 +270,30 @@ mod tests {
         mixer.push(2, &[0.5]);
         mixer.push(1, &[0.2]);
         assert_eq!(mixer.finish(), vec![0.1, 0.0, 0.1, 0.0, 0.2, 0.5]);
+    }
+
+    #[test]
+    fn empty_batches_do_not_move_the_cursor_of_a_silent_stream() {
+        let mut mixer = StreamMixer::with_lanes(4_800, 2);
+        mixer.add_stream_to_lane(1, 0);
+        mixer.add_stream_to_lane(2, 1);
+        let mut output = Vec::new();
+        for _ in 0..95 {
+            mixer.push(2, &[]);
+            mixer.push(1, &[0.0; 320]);
+            output.extend(mixer.drain());
+        }
+        mixer.push(2, &[0.5; 320]);
+        mixer.push(1, &[0.0; 320]);
+        output.extend(mixer.finish());
+        assert_eq!(
+            output
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .position(|frame| frame[1] != 0.0),
+            Some(95 * 320)
+        );
     }
 
     #[test]

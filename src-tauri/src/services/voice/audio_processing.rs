@@ -190,16 +190,78 @@ impl Downsampler {
     }
 }
 
-pub(super) fn mix_frame<T>(frame: &[T]) -> f32
-where
-    T: Copy,
-    f32: cpal::FromSample<T>,
-{
-    frame
-        .iter()
-        .map(|sample| sanitize_sample(f32::from_sample(*sample)))
-        .sum::<f32>()
-        / frame.len() as f32
+/// Block-wide mono weights keep unused channels from attenuating an input
+/// and preserve duplicate audio when one channel has reversed polarity.
+pub(crate) struct ChannelDownmix {
+    power: Vec<f64>,
+    weights: Vec<f64>,
+}
+
+impl ChannelDownmix {
+    pub(crate) fn new(channels: usize) -> Self {
+        Self {
+            power: vec![0.0; channels],
+            weights: vec![1.0; channels],
+        }
+    }
+
+    pub(crate) fn prepare<T>(&mut self, samples: &[T])
+    where
+        T: Copy,
+        f32: cpal::FromSample<T>,
+    {
+        let channels = self.weights.len();
+        if channels < 2 {
+            return;
+        }
+        self.power.fill(0.0);
+        for frame in samples.chunks_exact(channels) {
+            for (&sample, power) in frame.iter().zip(&mut self.power) {
+                let sample = f64::from(sanitize_sample(f32::from_sample(sample)));
+                *power += sample * sample;
+            }
+        }
+        let max_power = self.power.iter().copied().fold(0.0, f64::max);
+        if max_power <= f64::EPSILON {
+            self.weights.fill(1.0 / channels as f64);
+            return;
+        }
+        // Prefer a consistent reference when the two sides have similar levels.
+        let reference = self
+            .power
+            .iter()
+            .position(|&power| power >= max_power * 0.5)
+            .unwrap_or(0);
+        let reference_power = self.power[reference];
+        self.weights.fill(0.0);
+        for frame in samples.chunks_exact(channels) {
+            let anchor = f64::from(sanitize_sample(f32::from_sample(frame[reference])));
+            for (&sample, cross_power) in frame.iter().zip(&mut self.weights) {
+                *cross_power += anchor * f64::from(sanitize_sample(f32::from_sample(sample)));
+            }
+        }
+        let total_power = self.power.iter().sum::<f64>();
+        for (power, weight) in self.power.iter().zip(&mut self.weights) {
+            let sign = if *weight < -0.7 * (power * reference_power).sqrt() {
+                -1.0
+            } else {
+                1.0
+            };
+            *weight = sign * power / total_power;
+        }
+    }
+
+    pub(crate) fn frame<T>(&self, frame: &[T]) -> f32
+    where
+        T: Copy,
+        f32: cpal::FromSample<T>,
+    {
+        frame
+            .iter()
+            .zip(&self.weights)
+            .map(|(&sample, weight)| f64::from(sanitize_sample(f32::from_sample(sample))) * weight)
+            .sum::<f64>() as f32
+    }
 }
 
 pub(super) fn float_to_pcm16(sample: f32) -> i16 {
@@ -266,9 +328,19 @@ mod tests {
     }
 
     #[test]
-    fn mixes_every_channel_in_a_frame() {
-        assert_eq!(mix_frame(&[1.0_f32, -1.0_f32]), 0.0);
-        assert_eq!(mix_frame(&[0.5_f32, 0.5_f32]), 0.5);
+    fn mono_mix_preserves_a_single_active_channel_and_reversed_duplicates() {
+        let mut downmix = ChannelDownmix::new(2);
+        let single = [0.5_f32, 0.0, -0.5, 0.0];
+        downmix.prepare(&single);
+        assert_eq!(downmix.frame(&single[..2]), 0.5);
+        let reversed = [0.5_f32, -0.5, -0.5, 0.5];
+        downmix.prepare(&reversed);
+        assert_eq!(downmix.frame(&reversed[..2]), 0.5);
+        assert_eq!(downmix.frame(&reversed[2..]), -0.5);
+        let independent = [0.5_f32, 0.0, 0.0, 0.5];
+        downmix.prepare(&independent);
+        assert_eq!(downmix.frame(&independent[..2]), 0.25);
+        assert_eq!(downmix.frame(&independent[2..]), 0.25);
     }
 
     /// RMS of a sine at `frequency_hz` after downsampling 48 kHz to 16 kHz

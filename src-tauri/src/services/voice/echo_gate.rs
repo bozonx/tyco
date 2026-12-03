@@ -14,14 +14,14 @@ use super::audio_processing::sanitize_sample;
 
 /// The span the decision is made for.
 const BLOCK_MS: u32 = 20;
-/// How much of the envelope the comparison looks at: 700 ms (covers up to
-/// 240 ms of acoustic/Bluetooth echo delay plus enough history for correlation).
-const HISTORY_BLOCKS: usize = 35;
+/// How much of the envelope the comparison looks at: 1 s (covers up to
+/// 500 ms of acoustic/Bluetooth echo delay plus enough history for correlation).
+const HISTORY_BLOCKS: usize = 50;
 /// Fewer blocks say nothing about the envelope yet.
-const MIN_HISTORY_BLOCKS: usize = 8;
+const MIN_HISTORY_BLOCKS: usize = 5;
 /// How far the microphone may lag behind playback: speakers, room, Bluetooth
-/// and capture buffering, up to 240 ms.
-const MAX_ECHO_DELAY_BLOCKS: usize = 12;
+/// and capture buffering, up to 500 ms.
+const MAX_ECHO_DELAY_BLOCKS: usize = 25;
 /// Below about -40 dBFS playback is silence or noise: nothing to echo.
 const SPEECH_RMS: f32 = 0.01;
 /// An echo can be almost as loud as digital playback when laptop speakers are
@@ -30,10 +30,14 @@ const SPEECH_RMS: f32 = 0.01;
 const ECHO_RATIO: f32 = 0.85;
 /// How closely the microphone must follow playback to be its echo.
 const MIN_CORRELATION: f32 = 0.6;
-/// The tail of a word keeps the gate shut a little longer: 100 ms.
-const HOLD_BLOCKS: usize = 5;
-/// What is left of an echo: -25 dB, too quiet for the speech model.
-const ECHO_GAIN: f32 = 0.056;
+/// Reserve stronger attenuation for a very close envelope match.
+const STRONG_CORRELATION: f32 = 0.88;
+/// The tail of a word keeps the gate shut a little longer: 60 ms.
+const HOLD_BLOCKS: usize = 3;
+/// Residual gain of roughly -18 dB. Keeps some near-end speech audible during a wrong decision.
+const ECHO_GAIN: f32 = 0.12;
+/// Roughly -6 dB for ambiguous blocks and the trailing hold.
+const AMBIGUOUS_GAIN: f32 = 0.5;
 /// How long the gain takes to move between open and shut.
 const RAMP_MS: u32 = 8;
 /// The microphone louder against playback than the echo has been over the
@@ -113,11 +117,7 @@ impl EchoGate {
         let playback: Vec<f32> = self.playback.drain(..count).collect();
         for block in 0..blocks {
             let range = block * self.block_samples..(block + 1) * self.block_samples;
-            let target = if self.is_echo(&microphone[range.clone()], &playback[range.clone()]) {
-                ECHO_GAIN
-            } else {
-                1.0
-            };
+            let target = self.target_gain(&microphone[range.clone()], &playback[range.clone()]);
             self.apply(&mut microphone[range], target);
         }
         (microphone, playback)
@@ -134,7 +134,11 @@ impl EchoGate {
         let count = self.microphone.len().min(self.playback.len());
         let mut microphone: Vec<f32> = self.microphone.drain(..count).collect();
         let playback: Vec<f32> = self.playback.drain(..count).collect();
-        let target = if self.hold_blocks > 0 { ECHO_GAIN } else { 1.0 };
+        let target = if self.hold_blocks > 0 {
+            AMBIGUOUS_GAIN
+        } else {
+            1.0
+        };
         self.apply(&mut microphone, target);
         self.microphone.clear();
         self.playback.clear();
@@ -184,7 +188,7 @@ impl EchoGate {
         }
     }
 
-    fn is_echo(&mut self, microphone: &[f32], playback: &[f32]) -> bool {
+    fn target_gain(&mut self, microphone: &[f32], playback: &[f32]) -> f32 {
         let microphone_level = rms(microphone);
         let playback_level = rms(playback);
         for (envelope, level) in [
@@ -208,39 +212,40 @@ impl EchoGate {
         let is_quieter = microphone_level < recent_playback * ECHO_RATIO;
         if self.is_onset(microphone_level) {
             self.hold_blocks = 0;
-            return false;
+            return 1.0;
         }
-        let is_echo = recent_playback > SPEECH_RMS
+        if recent_playback > SPEECH_RMS
             && is_quieter
             && self.microphone_envelope.iter().sum::<f32>()
                 < self.playback_envelope.iter().sum::<f32>() * ECHO_RATIO
-            && self.follows_playback();
-        if is_echo {
-            self.hold_blocks = HOLD_BLOCKS;
-            return true;
+        {
+            let match_strength = self.playback_correlation();
+            if match_strength >= MIN_CORRELATION {
+                self.hold_blocks = HOLD_BLOCKS;
+                return if match_strength >= STRONG_CORRELATION {
+                    ECHO_GAIN
+                } else {
+                    AMBIGUOUS_GAIN
+                };
+            }
         }
         if self.hold_blocks > 0 {
             self.hold_blocks -= 1;
-            // the user who starts to speak opens the gate at once
-            return is_quieter;
+            if is_quieter {
+                return AMBIGUOUS_GAIN;
+            }
         }
-        false
+        1.0
     }
 
-    /// Whether the microphone's envelope repeats playback's, at some delay.
-    fn follows_playback(&mut self) -> bool {
+    /// The strongest envelope match across the allowed playback delays.
+    fn playback_correlation(&mut self) -> f32 {
         let microphone = self.microphone_envelope.make_contiguous();
         let playback = self.playback_envelope.make_contiguous();
-        if microphone.len() < MIN_HISTORY_BLOCKS {
-            return false;
-        }
         (0..=MAX_ECHO_DELAY_BLOCKS)
             .filter(|&delay| microphone.len().saturating_sub(delay) >= MIN_HISTORY_BLOCKS)
-            .any(|delay| {
-                // the microphone at `delay` blocks after playback
-                correlation(&microphone[delay..], &playback[..playback.len() - delay])
-                    >= MIN_CORRELATION
-            })
+            .map(|delay| correlation(&microphone[delay..], &playback[..playback.len() - delay]))
+            .fold(0.0, f32::max)
     }
 }
 
@@ -337,7 +342,7 @@ mod tests {
         let mut gate = EchoGate::new(RATE);
         let (gated, _) = gate.process(&microphone, &playback);
         // the first 100 ms of the user's speech: without telling the onset
-        // the gate keeps them at the echo's -25 dB
+        // the gate keeps attenuating them with the echo
         let onset = start..start + RATE as usize / 10;
         assert!(
             rms(&gated[onset.clone()]) > rms(&microphone[onset.clone()]) * 0.3,

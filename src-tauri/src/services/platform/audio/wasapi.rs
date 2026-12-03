@@ -9,19 +9,20 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use windows::core::{implement, Interface, Ref, GUID, HRESULT, PCWSTR, PWSTR};
-use windows::Win32::Foundation::{CloseHandle, HANDLE, PROPERTYKEY, WAIT_OBJECT_0};
+use windows::Win32::Foundation::{CloseHandle, HANDLE, PROPERTYKEY, WAIT_OBJECT_0, WAIT_TIMEOUT};
 use windows::Win32::Media::Audio::Endpoints::IAudioMeterInformation;
 use windows::Win32::Media::Audio::{
     eCapture, eConsole, eRender, ActivateAudioInterfaceAsync, AudioSessionStateActive, EDataFlow,
     IActivateAudioInterfaceAsyncOperation, IActivateAudioInterfaceCompletionHandler,
     IActivateAudioInterfaceCompletionHandler_Impl, IAudioCaptureClient, IAudioClient,
     IAudioSessionControl2, IAudioSessionManager2, IMMDevice, IMMDeviceEnumerator,
-    MMDeviceEnumerator, AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM,
-    AUDCLNT_STREAMFLAGS_EVENTCALLBACK, AUDCLNT_STREAMFLAGS_LOOPBACK,
-    AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY, AUDIOCLIENT_ACTIVATION_PARAMS,
-    AUDIOCLIENT_ACTIVATION_PARAMS_0, AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK,
-    AUDIOCLIENT_PROCESS_LOOPBACK_PARAMS, DEVICE_STATE_ACTIVE, PROCESS_LOOPBACK_MODE,
-    PROCESS_LOOPBACK_MODE_EXCLUDE_TARGET_PROCESS_TREE,
+    MMDeviceEnumerator, AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY, AUDCLNT_BUFFERFLAGS_SILENT,
+    AUDCLNT_BUFFERFLAGS_TIMESTAMP_ERROR, AUDCLNT_SHAREMODE_SHARED,
+    AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM, AUDCLNT_STREAMFLAGS_EVENTCALLBACK,
+    AUDCLNT_STREAMFLAGS_LOOPBACK, AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY,
+    AUDIOCLIENT_ACTIVATION_PARAMS, AUDIOCLIENT_ACTIVATION_PARAMS_0,
+    AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK, AUDIOCLIENT_PROCESS_LOOPBACK_PARAMS,
+    DEVICE_STATE_ACTIVE, PROCESS_LOOPBACK_MODE, PROCESS_LOOPBACK_MODE_EXCLUDE_TARGET_PROCESS_TREE,
     PROCESS_LOOPBACK_MODE_INCLUDE_TARGET_PROCESS_TREE, VIRTUAL_AUDIO_DEVICE_PROCESS_LOOPBACK,
     WAVEFORMATEX,
 };
@@ -46,6 +47,7 @@ use super::process_tree::{app_label, app_root, app_roots, is_in_tree, ProcessEnt
 use super::CaptureStream;
 use crate::errors::AppError;
 use crate::locks::MutexExt;
+use crate::services::voice::audio_processing::ChannelDownmix;
 use crate::services::voice::mixer::StreamMixer;
 use crate::services::voice::{
     AudioApp, AudioInputDevice, CaptureSource, FrameConverter, OpenedCapture, StreamContext,
@@ -204,6 +206,8 @@ pub(super) fn has_device_loopback() -> bool {
 #[implement(IActivateAudioInterfaceCompletionHandler)]
 struct ActivationHandler {
     done: Mutex<Option<mpsc::SyncSender<()>>>,
+    // The asynchronous activation may outlive the caller's timeout.
+    _params: Box<AUDIOCLIENT_ACTIVATION_PARAMS>,
 }
 
 impl IActivateAudioInterfaceCompletionHandler_Impl for ActivationHandler_Impl {
@@ -218,12 +222,48 @@ impl IActivateAudioInterfaceCompletionHandler_Impl for ActivationHandler_Impl {
     }
 }
 
-/// An audio client recording the process tree of `pid`, or everything but it.
-fn activate_process_loopback(
+struct PendingActivation {
+    operation: IActivateAudioInterfaceAsyncOperation,
+    finished: mpsc::Receiver<()>,
+    deadline: Instant,
+}
+
+impl PendingActivation {
+    fn client(&self) -> Result<IAudioClient, AppError> {
+        let mut result = HRESULT(0);
+        let mut interface = None;
+        // SAFETY: the activation completed: its result can be read.
+        unsafe {
+            self.operation
+                .GetActivateResult(&mut result, &mut interface)
+        }
+        .map_err(com_error)?;
+        result.ok().map_err(com_error)?;
+        interface
+            .ok_or_else(|| AppError::ServiceUnavailable("No audio client was activated".into()))?
+            .cast()
+            .map_err(com_error)
+    }
+
+    fn poll(&self) -> Option<Result<IAudioClient, AppError>> {
+        match self.finished.try_recv() {
+            Ok(()) => Some(self.client()),
+            Err(mpsc::TryRecvError::Empty) if Instant::now() < self.deadline => None,
+            Err(_) => Some(Err(activation_timeout())),
+        }
+    }
+}
+
+fn activation_timeout() -> AppError {
+    AppError::ServiceUnavailable("Process loopback did not activate".into())
+}
+
+/// Requests a client for the process tree of `pid`, or everything but it.
+fn begin_process_loopback(
     pid: u32,
     mode: PROCESS_LOOPBACK_MODE,
-) -> Result<IAudioClient, AppError> {
-    let mut params = AUDIOCLIENT_ACTIVATION_PARAMS {
+) -> Result<PendingActivation, AppError> {
+    let mut params = Box::new(AUDIOCLIENT_ACTIVATION_PARAMS {
         ActivationType: AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK,
         Anonymous: AUDIOCLIENT_ACTIVATION_PARAMS_0 {
             ProcessLoopbackParams: AUDIOCLIENT_PROCESS_LOOPBACK_PARAMS {
@@ -231,9 +271,9 @@ fn activate_process_loopback(
                 ProcessLoopbackMode: mode,
             },
         },
-    };
+    });
     // SAFETY: `ManuallyDrop` prevents `PROPVARIANT::drop` from calling
-    // `PropVariantClear` -> `CoTaskMemFree` on the stack pointer `&raw mut params`.
+    // `PropVariantClear` -> `CoTaskMemFree` on the Rust-owned allocation.
     let variant = std::mem::ManuallyDrop::new(PROPVARIANT {
         Anonymous: PROPVARIANT_0 {
             Anonymous: std::mem::ManuallyDrop::new(PROPVARIANT_0_0 {
@@ -244,7 +284,7 @@ fn activate_process_loopback(
                 Anonymous: PROPVARIANT_0_0_0 {
                     blob: BLOB {
                         cbSize: std::mem::size_of::<AUDIOCLIENT_ACTIVATION_PARAMS>() as u32,
-                        pBlobData: (&raw mut params).cast(),
+                        pBlobData: (&raw mut *params).cast(),
                     },
                 },
             }),
@@ -253,9 +293,10 @@ fn activate_process_loopback(
     let (done, finished) = mpsc::sync_channel(1);
     let handler: IActivateAudioInterfaceCompletionHandler = ActivationHandler {
         done: Mutex::new(Some(done)),
+        _params: params,
     }
     .into();
-    // SAFETY: `variant` and the `params` it points to outlive the wait below
+    // SAFETY: the handler owns the allocation referenced by the activation variant.
     let operation = unsafe {
         ActivateAudioInterfaceAsync(
             VIRTUAL_AUDIO_DEVICE_PROCESS_LOOPBACK,
@@ -265,18 +306,23 @@ fn activate_process_loopback(
         )
     }
     .map_err(com_error)?;
-    finished
+    Ok(PendingActivation {
+        operation,
+        finished,
+        deadline: Instant::now() + ACTIVATION_TIMEOUT,
+    })
+}
+
+fn activate_process_loopback(
+    pid: u32,
+    mode: PROCESS_LOOPBACK_MODE,
+) -> Result<IAudioClient, AppError> {
+    let pending = begin_process_loopback(pid, mode)?;
+    pending
+        .finished
         .recv_timeout(ACTIVATION_TIMEOUT)
-        .map_err(|_| AppError::ServiceUnavailable("Process loopback did not activate".into()))?;
-    let mut result = HRESULT(0);
-    let mut interface = None;
-    // SAFETY: the activation completed: its result can be read
-    unsafe { operation.GetActivateResult(&mut result, &mut interface) }.map_err(com_error)?;
-    result.ok().map_err(com_error)?;
-    interface
-        .ok_or_else(|| AppError::ServiceUnavailable("No audio client was activated".into()))?
-        .cast()
-        .map_err(com_error)
+        .map_err(|_| activation_timeout())?;
+    pending.client()
 }
 
 /// A started capture stream, loopback or input: an event signals each buffer.
@@ -287,6 +333,7 @@ struct WasapiStream {
     sample_rate_hz: u32,
     channels: u16,
     scratch: Vec<f32>,
+    next_device_frame: Option<u64>,
 }
 
 impl WasapiStream {
@@ -351,6 +398,7 @@ impl WasapiStream {
                 sample_rate_hz,
                 channels,
                 scratch: Vec::new(),
+                next_device_frame: None,
             };
             stream
                 .client
@@ -365,8 +413,10 @@ impl WasapiStream {
     fn read(&mut self, wait_ms: u32, mut deliver: impl FnMut(&[f32])) -> Result<(), AppError> {
         // SAFETY: the buffer is read within GetBuffer and ReleaseBuffer
         unsafe {
-            if WaitForSingleObject(self.event, wait_ms) != WAIT_OBJECT_0 {
-                return Ok(());
+            match WaitForSingleObject(self.event, wait_ms) {
+                WAIT_OBJECT_0 => {}
+                WAIT_TIMEOUT => return Ok(()),
+                _ => return Err(com_error(windows::core::Error::from_win32())),
             }
             loop {
                 let packet = self.capture.GetNextPacketSize().map_err(com_error)?;
@@ -376,12 +426,44 @@ impl WasapiStream {
                 let mut data = std::ptr::null_mut();
                 let mut frames = 0;
                 let mut flags = 0;
+                let mut device_frame = 0;
                 self.capture
-                    .GetBuffer(&mut data, &mut frames, &mut flags, None, None)
+                    .GetBuffer(
+                        &mut data,
+                        &mut frames,
+                        &mut flags,
+                        Some(&mut device_frame),
+                        None,
+                    )
                     .map_err(com_error)?;
+                let has_timestamp = flags & AUDCLNT_BUFFERFLAGS_TIMESTAMP_ERROR.0 as u32 == 0;
+                if flags & AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY.0 as u32 != 0 {
+                    let missing = self
+                        .next_device_frame
+                        .filter(|_| has_timestamp)
+                        .map_or(0, |next| device_frame.saturating_sub(next));
+                    log::warn!("WASAPI reported an audio discontinuity ({missing} measurable missing frames)");
+                    if missing > u64::from(self.sample_rate_hz) * 5 {
+                        self.capture.ReleaseBuffer(frames).map_err(com_error)?;
+                        return Err(AppError::ServiceUnavailable(
+                            "The WASAPI capture clock jumped".into(),
+                        ));
+                    }
+                    let channels = usize::from(self.channels);
+                    let mut remaining = missing as usize;
+                    while remaining > 0 {
+                        let chunk = remaining.min(self.sample_rate_hz as usize / 10);
+                        self.scratch.clear();
+                        self.scratch.resize(chunk * channels, 0.0);
+                        deliver(&self.scratch);
+                        remaining -= chunk;
+                    }
+                }
+                self.next_device_frame =
+                    has_timestamp.then(|| device_frame.saturating_add(u64::from(frames)));
                 let samples = frames as usize * usize::from(self.channels);
                 // AUDCLNT_BUFFERFLAGS_SILENT: the data is to be read as silence
-                if flags & 0x2 != 0 || data.is_null() {
+                if flags & AUDCLNT_BUFFERFLAGS_SILENT.0 as u32 != 0 || data.is_null() {
                     self.scratch.clear();
                     self.scratch.resize(samples, 0.0);
                     deliver(&self.scratch);
@@ -782,14 +864,17 @@ impl SharedContext {
         Self {
             context: StreamContext {
                 pending_samples: Arc::clone(&context.pending_samples),
+                missed_input_samples: Arc::clone(&context.missed_input_samples),
                 stream_error: Arc::clone(&context.stream_error),
                 recoverable_error: Arc::clone(&context.recoverable_error),
+                microphone_error: Arc::clone(&context.microphone_error),
                 current_level: Arc::clone(&context.current_level),
                 callback_count: Arc::clone(&context.callback_count),
                 stop_flag: Arc::clone(&context.stop_flag),
                 device_sample_rate_hz: context.device_sample_rate_hz,
                 output_sample_rate_hz: context.output_sample_rate_hz,
                 fills_gaps: context.fills_gaps,
+                allows_idle: context.allows_idle,
                 channel_count: context.channel_count,
                 status: Arc::clone(&context.status),
                 unprocessed_samples: context.unprocessed_samples.clone(),
@@ -907,8 +992,12 @@ fn run_application_capture(app_id: &str, context: &StreamContext, quit: &AtomicB
         }
     };
     let mut recordings: HashMap<u32, WasapiStream> = HashMap::new();
+    let mut activations: HashMap<u32, PendingActivation> = HashMap::new();
     let mut mixer = StreamMixer::new(u64::from(LOOPBACK_RATE_HZ) / 5);
     let mut converter = FrameConverter::new(LOOPBACK_RATE_HZ, TARGET_SAMPLE_RATE_HZ, 1);
+    let channels = usize::from(LOOPBACK_CHANNELS);
+    let mut downmix = ChannelDownmix::new(channels);
+    let mut mono = Vec::new();
     let mut has_seen = false;
     let mut last_check: Option<Instant> = None;
     while !quit.load(Ordering::SeqCst) {
@@ -932,23 +1021,22 @@ fn run_application_capture(app_id: &str, context: &StreamContext, quit: &AtomicB
             } else {
                 has_seen = true;
             }
+            activations.retain(|pid, _| roots.contains(pid));
             for root in roots {
-                if let std::collections::hash_map::Entry::Vacant(entry) = recordings.entry(root) {
-                    match activate_process_loopback(
+                if recordings.contains_key(&root) {
+                    continue;
+                }
+                if let std::collections::hash_map::Entry::Vacant(entry) = activations.entry(root) {
+                    match begin_process_loopback(
                         root,
                         PROCESS_LOOPBACK_MODE_INCLUDE_TARGET_PROCESS_TREE,
-                    )
-                    .and_then(WasapiStream::loopback)
-                    {
-                        Ok(stream) => {
-                            entry.insert(stream);
-                            mixer.add_stream(root);
+                    ) {
+                        Ok(activation) => {
+                            entry.insert(activation);
                         }
-                        Err(error) => {
-                            log::warn!(
-                                "Could not activate process loopback for {app_id} (pid {root}): {error}"
-                            );
-                        }
+                        Err(error) => log::warn!(
+                            "Could not request process loopback for {app_id} (pid {root}): {error}"
+                        ),
                     }
                 }
             }
@@ -966,21 +1054,33 @@ fn run_application_capture(app_id: &str, context: &StreamContext, quit: &AtomicB
                 }
             }
         }
+        activations.retain(|&pid, activation| {
+            let Some(result) = activation.poll() else {
+                return true;
+            };
+            match result.and_then(WasapiStream::loopback) {
+                Ok(stream) => {
+                    recordings.insert(pid, stream);
+                    mixer.add_stream(pid);
+                }
+                Err(error) => log::warn!(
+                    "Could not activate process loopback for {app_id} (pid {pid}): {error}"
+                ),
+            }
+            false
+        });
         let mut failed_pids = Vec::new();
         for (&pid, stream) in &mut recordings {
             // Poll every tree without a per-tree wait, so a silent instance
             // cannot make another instance overrun its 200 ms capture buffer.
             if let Err(error) = stream.read(0, |frames| {
-                let mono: Vec<f32> = frames
-                    .chunks(usize::from(LOOPBACK_CHANNELS))
-                    .map(|frame| {
-                        frame
-                            .iter()
-                            .map(|&s| crate::services::voice::audio_processing::sanitize_sample(s))
-                            .sum::<f32>()
-                            / frame.len() as f32
-                    })
-                    .collect();
+                downmix.prepare(frames);
+                mono.clear();
+                mono.extend(
+                    frames
+                        .chunks_exact(channels)
+                        .map(|frame| downmix.frame(frame)),
+                );
                 mixer.push(pid, &mono);
             }) {
                 // Drop and re-activate on the next poll (e.g. after a device

@@ -1,8 +1,8 @@
-import type { AudioChunk } from '@bozonx/ai-kit'
 import type { CaptureSource } from '@tyco/shared'
 import { describe, expect, it } from 'vitest'
 
 import { createAsyncQueue } from '../net/async-queue'
+import type { CapturedAudioChunk } from '../stt/voice-capture'
 import {
   createChannelPipe,
   createDialogSession,
@@ -38,9 +38,11 @@ function harness(
     channels?: number
     transcribe?: DialogTranscribe
     startError?: unknown
+    stopError?: unknown
+    keepCaptureOnSttFailure?: boolean
   } = {}
 ) {
-  const audio = createAsyncQueue<AudioChunk>()
+  const audio = createAsyncQueue<CapturedAudioChunk>()
   const sources: CaptureSource[] = []
   const events: string[] = []
   const parts: [DialogSide, DialogTranscriptPart, number][] = []
@@ -72,6 +74,7 @@ function harness(
       },
       async stop() {
         events.push('stop-capture')
+        if (options.stopError) throw options.stopError
         audio.end()
       },
     },
@@ -82,6 +85,8 @@ function harness(
     onDraftLost: (side) => events.push(`${side}:draft-lost`),
     onError: (error, failure) => errors.push([error, failure]),
     onCaptureAbandoned: () => events.push('abandoned'),
+    onCaptureStopFailed: () => events.push('stop-failed'),
+    keepCaptureOnSttFailure: () => options.keepCaptureOnSttFailure ?? false,
     sleep: async () => undefined,
     finishTimeoutMs: 1000,
   }
@@ -143,6 +148,31 @@ describe('createChannelPipe', () => {
     expect(rest).toEqual([[3, 3]])
   })
 
+  it('ends a connection at a gap and starts the next at the surviving byte position', async () => {
+    const pipe = createChannelPipe(4)
+    const offsets: number[] = []
+    let gaps = 0
+    const signal = new AbortController().signal
+    const appendOffset = (offset: number) => offsets.push(offset)
+    const reader = pipe
+      .reader(signal, undefined, appendOffset, () => {
+        gaps += 1
+      })
+      [Symbol.asyncIterator]()
+    pipe.push(new Uint8Array([1, 1]))
+    expect((await reader.next()).done).toBe(false)
+    pipe.push(new Uint8Array([2, 2]))
+    pipe.push(new Uint8Array([3, 3, 3, 3]))
+    expect((await reader.next()).done).toBe(true)
+    const next = pipe
+      .reader(signal, undefined, appendOffset)
+      [Symbol.asyncIterator]()
+    expect((await next.next()).value?.data.byteLength).toBe(4)
+    await next.return?.()
+    expect(offsets).toEqual([0, 4])
+    expect(gaps).toBe(1)
+  })
+
   it('reports how much audio it dropped', () => {
     const dropped: number[] = []
     const pipe = createChannelPipe(4, (bytes) => dropped.push(bytes))
@@ -155,6 +185,33 @@ describe('createChannelPipe', () => {
 })
 
 describe('createDialogSession', () => {
+  it('keeps the recording running if the only STT channel fails', async () => {
+    const test = harness({
+      channels: 1,
+      keepCaptureOnSttFailure: true,
+      transcribe: () => {
+        throw new Error('Speech service offline')
+      },
+    })
+    await test.session.start({ isMicrophoneEnabled: false })
+    await flush()
+    expect(test.session.status).toBe('running')
+    expect(test.events).toContain('remote:failed')
+    expect(test.events).not.toContain('stop-capture')
+    await test.session.stop()
+  })
+
+  it('reports a native stop error without waiting indefinitely for a terminal audio event', async () => {
+    const error = new Error('Audio stop deadline expired')
+    const test = harness({ stopError: error })
+    await test.session.start({ isMicrophoneEnabled: false })
+    await test.session.stop()
+    expect(test.session.status).toBe('failed')
+    expect(test.events).toContain('stop-failed')
+    expect(test.errors).toEqual([[error, { isFatal: true }]])
+    test.audio.end()
+  })
+
   it('tells of a capture abandoned by a stop while it started', async () => {
     const { session, events } = harness()
     const starting = session.start({ isMicrophoneEnabled: true })

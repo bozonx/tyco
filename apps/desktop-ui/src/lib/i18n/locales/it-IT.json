@@ -1943,6 +1943,7 @@
     "retryTranslation": "Riprova",
     "channelFailed": "fermato",
     "recording": "Registrazione in corso",
+    "audioSkipped": "Una parte dell’audio manca nella trascrizione.",
     "recordingFailed": "La registrazione si è interrotta: impossibile scrivere il file. La trascrizione continua.",
     "recordingNotInHistory": "La registrazione non è nella cronologia: senza una voce, il file viene eliminato dopo 7 giorni. Spostalo fuori dalla cartella delle registrazioni per conservarlo.",
     "recordingNoticeTitle": "Registrare una conversazione",

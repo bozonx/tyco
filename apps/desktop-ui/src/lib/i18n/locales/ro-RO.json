@@ -1943,6 +1943,7 @@
     "retryTranslation": "Reîncearcă",
     "channelFailed": "oprit",
     "recording": "Se înregistrează",
+    "audioSkipped": "O parte din sunet lipsește din transcriere.",
     "recordingFailed": "Înregistrarea s-a oprit: fișierul nu a putut fi scris. Transcrierea continuă.",
     "recordingNotInHistory": "Înregistrarea nu este în istoric: fără o intrare, fișierul este șters după 7 zile. Mutați-l din dosarul înregistrărilor pentru a-l păstra.",
     "recordingNoticeTitle": "Înregistrarea unei conversații",

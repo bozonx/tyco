@@ -119,6 +119,7 @@ export const useDialogStore = defineStore('dialog', () => {
   )
   const status = ref<DialogSessionStatus>('idle')
   const isPreparing = ref(false)
+  const isMicrophoneSwitching = ref(false)
   const translationErrors = reactive<Record<string, string>>({})
   const channelStatus = reactive<
     Partial<Record<DialogSide, DialogChannelStatus>>
@@ -442,6 +443,7 @@ export const useDialogStore = defineStore('dialog', () => {
   const capture = createVoiceCaptureControl(tauriNetIpc)
   const stt = createSttClient({ transport: createTauriTransport(tauriNetIpc) })
   let activeStt: DialogStt | undefined
+  let sttSetupError: unknown
   /** Whether the next capture is asked to record to a file */
   let isRecordingRequested = false
   let recordingFile: string | undefined
@@ -449,6 +451,7 @@ export const useDialogStore = defineStore('dialog', () => {
   let isRecordingFailedEarly = false
   /** The history entry of the session names `recordingFile` */
   let isRecordingLinked = false
+  let captureGeneration = 0
   /**
    * When the running session began recording: the segments are on the clock, so
    * the turns of several sessions without a clear stay in order
@@ -482,14 +485,38 @@ export const useDialogStore = defineStore('dialog', () => {
     recordingExists.value = next
   }
 
+  function markActiveRecordingIncomplete() {
+    if (
+      !recordingFile ||
+      incompleteRecordingFiles.value.includes(recordingFile)
+    )
+      return
+    incompleteRecordingFiles.value = [
+      ...incompleteRecordingFiles.value,
+      recordingFile,
+    ]
+    if (isRecordingLinked)
+      void dialogHistory.markRecordingIncomplete(recordingFile)
+    else isRecordingFailedEarly = true
+  }
+
   const session = createDialogSession({
     capture: {
       start: async (source, isMicrophoneMuted) => {
         const dialogId = currentDialogId.value ?? undefined
+        const generation = ++captureGeneration
+        const isCurrentCapture = () =>
+          generation === captureGeneration && dialogId === currentDialogId.value
         const started = await capture.start(
           source,
           {
+            onMicrophoneFailed: (message) => {
+              if (!isCurrentCapture()) return
+              applyMicrophoneState(false)
+              showError(asDictationError('microphoneLost', new Error(message)))
+            },
             onRecordingFailed: (message) => {
+              if (!isCurrentCapture()) return
               clientLogger.warn(
                 `Dialog recording stopped: ${message}`,
                 'dialog'
@@ -498,18 +525,8 @@ export const useDialogStore = defineStore('dialog', () => {
               isRecordEnabled.value = false
               errorText.value = translate('dialog.recordingFailed')
               canFixInSettings.value = false
-              if (
-                recordingFile &&
-                !incompleteRecordingFiles.value.includes(recordingFile)
-              ) {
-                incompleteRecordingFiles.value = [
-                  ...incompleteRecordingFiles.value,
-                  recordingFile,
-                ]
-              }
-              if (isRecordingLinked && recordingFile)
-                void dialogHistory.markRecordingIncomplete(recordingFile)
-              else isRecordingFailedEarly = true
+              markActiveRecordingIncomplete()
+              if (!recordingFile) isRecordingFailedEarly = true
             },
           },
           desktopStore.userConfig.stt.microphoneId,
@@ -523,7 +540,9 @@ export const useDialogStore = defineStore('dialog', () => {
       stop: () => capture.stop(),
     },
     transcribe: ({ side, audio, sampleRate, signal }) => {
-      const resolved = activeStt!
+      const resolved = activeStt
+      if (!resolved)
+        throw sttSetupError ?? new Error('Speech recognition is unavailable')
       return stt.transcribeLive({
         model: resolved.model,
         audio,
@@ -609,11 +628,6 @@ export const useDialogStore = defineStore('dialog', () => {
           })
         }
         hasMicrophoneCapture.value = session.hasMicrophoneCapture
-        if (session.hasMicrophoneCapture) {
-          void capture
-            .setMicrophoneMuted?.(!hasMicrophone.value)
-            .catch(() => undefined)
-        }
       }
       status.value = next
       if (next !== 'running') {
@@ -628,7 +642,12 @@ export const useDialogStore = defineStore('dialog', () => {
       }
     },
     onCaptureAbandoned: () => discardUnlinkedRecording(),
+    onCaptureStopFailed: () => markActiveRecordingIncomplete(),
     onAudioDropped: (side, droppedMs) => {
+      if (!errorText.value) {
+        errorText.value = translate('dialog.audioSkipped')
+        canFixInSettings.value = false
+      }
       clientLogger.warn(
         `Dialog ${side} channel dropped ${Math.round(droppedMs)} ms of audio its speech provider did not read`,
         'dialog'
@@ -648,7 +667,7 @@ export const useDialogStore = defineStore('dialog', () => {
     onDraftLost: (side) => transcript.dropDraft(side),
     onError: (error, failure) => {
       const dictationError = asDictationError(
-        failure.isFatal ? 'microphoneLost' : 'provider',
+        failure.side ? 'provider' : 'microphoneLost',
         error
       )
       clientLogger.warn(
@@ -657,9 +676,14 @@ export const useDialogStore = defineStore('dialog', () => {
       )
       showError(dictationError)
     },
+    keepCaptureOnSttFailure: () => Boolean(recording.value),
     isPermanentError: (error) => {
       const kind = asDictationError('provider', error).kind
-      return kind === 'auth' || kind === 'incompleteConfig'
+      return (
+        ['auth', 'incompleteConfig', 'missingKey', 'keyUnavailable'].includes(
+          kind
+        ) || error === sttSetupError
+      )
     },
   })
 
@@ -686,41 +710,37 @@ export const useDialogStore = defineStore('dialog', () => {
   let isOpeningDialog = false
   let openDialogToken = 0
 
-  /**
-   * Toggles the user's microphone on or off. If the dialog is running, it
-   * mutes/unmutes on the fly: when muted, STT disconnects to avoid consuming
-   * tokens and recording writes silence on channel 0.
-   */
+  function applyMicrophoneState(isEnabled: boolean) {
+    hasMicrophone.value = isEnabled
+    const source: DialogSource = isEnabled ? 'microphoneAndSystem' : 'system'
+    if (currentDialogSource.value !== null) currentDialogSource.value = source
+    session.setMicrophoneMuted(!isEnabled)
+    if (!isEnabled) levels.me = 0
+  }
+
   async function toggleMicrophone() {
-    if (status.value === 'running' && !session.hasMicrophoneCapture) {
-      // Capture fell back to system-only (mono) because no microphone was
-      // available; keep the UI honest instead of pretending the mic is live.
-      hasMicrophone.value = false
+    if (
+      isPreparing.value ||
+      isMicrophoneSwitching.value ||
+      status.value === 'stopping' ||
+      (status.value === 'running' && !session.hasMicrophoneCapture)
+    )
       return
-    }
-    const nextActive = !hasMicrophone.value
-    const nextSource: DialogSource = nextActive
-      ? 'microphoneAndSystem'
-      : 'system'
-    hasMicrophone.value = nextActive
-    if (currentDialogSource.value !== null) {
-      currentDialogSource.value = nextSource
-    }
-    void updateConfig({ source: nextSource })
-    if (status.value === 'running' || status.value === 'starting') {
-      session.setMicrophoneMuted(!nextActive)
-      if (status.value === 'running') {
-        await capture.setMicrophoneMuted?.(!nextActive).catch((error) => {
-          clientLogger.warn(
-            `Could not update microphone mute state: ${String(error)}`,
-            'dialog'
-          )
-        })
-      }
-      if (!nextActive) {
-        levels.me = 0
+    const isEnabled = !hasMicrophone.value
+    if (status.value === 'running') {
+      isMicrophoneSwitching.value = true
+      try {
+        await capture.setMicrophoneMuted?.(!isEnabled)
+        if (status.value !== 'running') return
+      } catch (error) {
+        showError(asDictationError('microphone', error))
+        return
+      } finally {
+        isMicrophoneSwitching.value = false
       }
     }
+    applyMicrophoneState(isEnabled)
+    void updateConfig({ source: isEnabled ? 'microphoneAndSystem' : 'system' })
   }
 
   /**
@@ -766,14 +786,21 @@ export const useDialogStore = defineStore('dialog', () => {
         const shouldStartNew = startsNewDialogForLanguage.value
         errorText.value = ''
         canFixInSettings.value = false
-        activeStt = await resolveDialogStt({
-          getConfig: () => desktopStore.userConfig.stt,
-          getRemoteLanguage: () => remoteLanguage,
-          getOwnLanguage: () => ownLanguage,
-          refreshSecrets: () => secretsStore.refreshSecrets(),
-          getSecrets: () => secretsStore.secrets,
-          translate,
-        })
+        activeStt = undefined
+        sttSetupError = undefined
+        try {
+          activeStt = await resolveDialogStt({
+            getConfig: () => desktopStore.userConfig.stt,
+            getRemoteLanguage: () => remoteLanguage,
+            getOwnLanguage: () => ownLanguage,
+            refreshSecrets: () => secretsStore.refreshSecrets(),
+            getSecrets: () => secretsStore.secrets,
+            translate,
+          })
+        } catch (error) {
+          if (!isRecordingRequested) throw error
+          sttSetupError = error
+        }
         if (isPrepareCancelled) return
         if (shouldStartNew) {
           if (!(await dialogHistory.end()) || isPrepareCancelled) return
@@ -789,29 +816,10 @@ export const useDialogStore = defineStore('dialog', () => {
         currentDialogId.value ??= createDialogId(Date.now())
         const source = currentDialogSource.value ?? config.value.source
         hasMicrophone.value = source === 'microphoneAndSystem'
-        let startError: unknown
-        try {
-          await session.start({
-            isMicrophoneEnabled: true,
-            isMicrophoneMuted: !hasMicrophone.value,
-          })
-        } catch (error) {
-          startError = error
-        }
-        if (startError) {
-          if (isPrepareCancelled) {
-            if (!hasContent.value) currentDialogId.value = null
-            return
-          }
-          if (!hasMicrophone.value) {
-            await session.start({
-              isMicrophoneEnabled: false,
-              isMicrophoneMuted: true,
-            })
-          } else {
-            throw startError
-          }
-        }
+        await session.start({
+          isMicrophoneEnabled: true,
+          isMicrophoneMuted: !hasMicrophone.value,
+        })
       } catch (error) {
         if (!hasContent.value) currentDialogId.value = null
         showError(asDictationError('microphone', error))
@@ -1276,6 +1284,9 @@ export const useDialogStore = defineStore('dialog', () => {
     isSubtitlesShown,
     hasMicrophone,
     hasMicrophoneCapture,
+    isMicrophoneControlBusy: computed(
+      () => isPreparing.value || isMicrophoneSwitching.value
+    ),
     toggleMicrophone,
     recording,
     isRecordEnabled,

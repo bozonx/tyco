@@ -1939,6 +1939,7 @@
     "retryTranslation": "再試行",
     "channelFailed": "停止",
     "recording": "録音中",
+    "audioSkipped": "文字起こしに音声の一部が含まれていません。",
     "recordingFailed": "録音が停止しました: ファイルに書き込めませんでした。文字起こしは続行します。",
     "recordingNotInHistory": "録音は履歴にありません。履歴の項目がないため、ファイルは 7 日後に削除されます。残すには録音フォルダーの外へ移動してください。",
     "recordingNoticeTitle": "会話の録音",

@@ -374,6 +374,11 @@ export class FakeDesktopBackend {
     this.handle('check_dialog_recordings', ({ files }) => files.map(() => true))
     this.handle('show_dialog_recording', noop)
     this.handle('read_dialog_recording', () => new ArrayBuffer(0))
+    this.handle(
+      'dialog_recording_stream_url',
+      () =>
+        'http://127.0.0.1:12345/tyco-call-recording/token/recording/id/call.opus'
+    )
     this.handle('discard_dialog_recording', noop)
 
     this.handle('list_ai_profiles', () => [])

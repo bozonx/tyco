@@ -1943,6 +1943,7 @@
     "retryTranslation": "다시 시도",
     "channelFailed": "중지됨",
     "recording": "녹음 중",
+    "audioSkipped": "녹취록에 일부 오디오가 누락되었습니다.",
     "recordingFailed": "녹음이 중지되었습니다: 파일을 쓸 수 없습니다. 기록은 계속됩니다.",
     "recordingNotInHistory": "녹음이 기록에 없습니다. 기록 항목이 없으면 파일은 7일 후 삭제됩니다. 보관하려면 녹음 폴더 밖으로 옮기세요.",
     "recordingNoticeTitle": "대화 녹음",

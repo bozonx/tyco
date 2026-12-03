@@ -13,6 +13,11 @@ use tauri::http::{header, Method, Request, Response, StatusCode};
 use crate::errors::AppError;
 use crate::services::storage::recordings::{self, RecordingDirs};
 
+#[cfg(target_os = "linux")]
+mod local_http;
+#[cfg(target_os = "linux")]
+pub use local_http::recording_url;
+
 pub const SCHEME: &str = "tyco-media";
 
 /// The most one response carries: the element asks for the rest itself.
@@ -33,6 +38,15 @@ struct ByteRange {
 /// `MAX_CHUNK_BYTES`: `Ok(None)` without one the scheme understands (several
 /// ranges, another unit), `Err(())` for a range past the end.
 fn requested_range(value: Option<&str>, size: u64) -> Result<Option<ByteRange>, ()> {
+    Ok(parse_range(value, size)?.map(|range| ByteRange {
+        start: range.start,
+        end: range
+            .end
+            .min(range.start.saturating_add(MAX_CHUNK_BYTES - 1)),
+    }))
+}
+
+fn parse_range(value: Option<&str>, size: u64) -> Result<Option<ByteRange>, ()> {
     let Some(trimmed) = value.map(str::trim) else {
         return Ok(None);
     };
@@ -75,10 +89,7 @@ fn requested_range(value: Option<&str>, size: u64) -> Result<Option<ByteRange>, 
     if start >= size {
         return Err(());
     }
-    Ok(Some(ByteRange {
-        start,
-        end: end.min(start.saturating_add(MAX_CHUNK_BYTES - 1)),
-    }))
+    Ok(Some(ByteRange { start, end }))
 }
 
 fn read_range(file: &mut File, range: ByteRange) -> std::io::Result<Vec<u8>> {

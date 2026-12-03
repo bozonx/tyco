@@ -1943,6 +1943,7 @@
     "retryTranslation": "Újra",
     "channelFailed": "leállt",
     "recording": "Felvétel folyamatban",
+    "audioSkipped": "A hang egy része hiányzik az átiratból.",
     "recordingFailed": "A felvétel leállt: a fájl nem írható. Az átirat folytatódik.",
     "recordingNotInHistory": "A felvétel nincs az előzményekben: bejegyzés nélkül a fájl 7 nap múlva törlődik. A megtartásához helyezze át a felvételek mappájából.",
     "recordingNoticeTitle": "Beszélgetés rögzítése",

@@ -9,20 +9,19 @@
 //!
 //! Both layouts bring each source to a common loudness: a quiet microphone
 //! next to a loud call, or a call played far below the microphone, would
-//! otherwise leave one side to the speech model as a murmur. A sum is
-//! levelled before it is summed; separate channels after the echo gate,
-//! which compares the levels as they were recorded. Either way a
-//! `PeakLimiter` keeps the result from clipping.
+//! otherwise leave one side to the speech model as a murmur. Both channels
+//! are levelled after the echo gate, which compares the original levels.
+//! A `PeakLimiter` keeps either layout from clipping.
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use super::audio_processing::{compute_audio_level_f32, sanitize_sample, Biquad};
 use super::echo_gate::EchoGate;
 use super::limiter::PeakLimiter;
 use super::mixer::StreamMixer;
-use super::{OpenedCapture, StreamContext};
+use super::{silence_gap, OpenedCapture, StreamContext};
 use crate::errors::AppError;
 use crate::locks::MutexExt;
 
@@ -199,7 +198,7 @@ impl LoudnessNormalizer {
 /// Resamples a microphone stream to match the playback clock by linear
 /// interpolation: handles both lower microphone rates (e.g. 8 kHz HFP headset)
 /// and small ±0.5% clock-drift adjustments between independent hardware clocks.
-struct Upsampler {
+pub(super) struct Upsampler {
     /// Base input samples per output sample, at most 1.
     base_step: f64,
     /// Current effective step including clock-drift adjustment.
@@ -213,7 +212,7 @@ struct Upsampler {
 }
 
 impl Upsampler {
-    fn new(input_sample_rate_hz: u32, output_sample_rate_hz: u32) -> Self {
+    pub(super) fn new(input_sample_rate_hz: u32, output_sample_rate_hz: u32) -> Self {
         let base_step =
             (f64::from(input_sample_rate_hz) / f64::from(output_sample_rate_hz)).min(1.0);
         Self {
@@ -229,7 +228,7 @@ impl Upsampler {
         self.step = self.base_step * ratio.clamp(0.995, 1.005);
     }
 
-    fn push(&mut self, input: &[f32], output: &mut Vec<f32>) {
+    pub(super) fn push(&mut self, input: &[f32], output: &mut Vec<f32>) {
         if (self.step - 1.0).abs() < 1e-9 && self.position == 0.0 {
             output.extend_from_slice(input);
             if let Some(&last) = input.last() {
@@ -253,10 +252,6 @@ impl Upsampler {
             self.previous = sample;
         }
     }
-}
-
-fn take_samples(pending: &Mutex<Vec<f32>>) -> Vec<f32> {
-    std::mem::take(&mut *pending.locked())
 }
 
 /// The parts of the mixed stream's `StreamContext` the mixing writes to.
@@ -287,16 +282,22 @@ struct Mix {
     drift_ema: f64,
     rate_hz: u32,
     is_microphone_muted: Arc<AtomicBool>,
-    /// The microphone, then playback: before the sum, or after the echo
-    /// gate of separate channels.
+    /// The microphone, then playback, after the echo gate.
     loudness: (LoudnessNormalizer, LoudnessNormalizer),
     layout: MixLayout,
-    /// Only for `MixLayout::Separate`.
-    echo_gate: Option<EchoGate>,
+    echo_gate: EchoGate,
     /// One per channel of the output.
     limiters: Vec<PeakLimiter>,
     /// Reusable scratch buffer for resampled microphone frames.
     mic_scratch: Vec<f32>,
+    /// A dialog can keep capturing while its microphone is closed.
+    dialog_clock: Option<DialogClock>,
+}
+
+struct DialogClock {
+    started: Instant,
+    emitted_frames: u64,
+    microphone_attached: bool,
 }
 
 impl Mix {
@@ -309,18 +310,9 @@ impl Mix {
     ) -> Self {
         let rate = playback.output_sample_rate_hz;
         let max_lag = u64::from(rate) * MAX_LAG_MS / 1_000;
-        let mut mixer =
-            StreamMixer::with_lanes(max_lag, usize::from(layout.channel_count())).unclipped();
-        match layout {
-            MixLayout::Summed => {
-                mixer.add_stream(MICROPHONE);
-                mixer.add_stream(PLAYBACK);
-            }
-            MixLayout::Separate => {
-                mixer.add_stream_to_lane(MICROPHONE, 0);
-                mixer.add_stream_to_lane(PLAYBACK, 1);
-            }
-        }
+        let mut mixer = StreamMixer::with_lanes(max_lag, 2).unclipped();
+        mixer.add_stream_to_lane(MICROPHONE, 0);
+        mixer.add_stream_to_lane(PLAYBACK, 1);
         let anti_imaging = (microphone.output_sample_rate_hz < rate).then(|| {
             Biquad::low_pass(
                 f64::from(rate),
@@ -343,11 +335,12 @@ impl Mix {
                 LoudnessNormalizer::new(rate, LoudnessProfile::PLAYBACK),
             ),
             layout,
-            echo_gate: (layout == MixLayout::Separate).then(|| EchoGate::new(rate)),
+            echo_gate: EchoGate::new(rate),
             limiters: (0..layout.channel_count())
                 .map(|_| PeakLimiter::new(rate))
                 .collect(),
             mic_scratch: Vec::new(),
+            dialog_clock: None,
         }
     }
 
@@ -357,15 +350,10 @@ impl Mix {
         // playback first: when it resumes after silence it joins at the
         // present, which is where the microphone's batch of the same
         // moment begins
-        let is_summed = self.layout == MixLayout::Summed;
-        let mut playback = take_samples(&self.playback.pending_samples);
+        let playback = self.playback.take_input_samples();
         let has_playback = !playback.is_empty();
-        if is_summed {
-            self.loudness.1.process(&mut playback);
-        }
-        self.mixer.push(PLAYBACK, &playback);
 
-        let recorded = take_samples(&self.microphone.pending_samples);
+        let recorded = self.microphone.take_input_samples();
         let has_mic = !recorded.is_empty();
         self.mic_scratch.clear();
         self.upsampler.push(&recorded, &mut self.mic_scratch);
@@ -377,9 +365,17 @@ impl Mix {
         let is_muted = self.is_microphone_muted.load(Ordering::Relaxed);
         if is_muted {
             self.mic_scratch.fill(0.0);
-        } else if is_summed {
-            self.loudness.0.process(&mut self.mic_scratch);
         }
+        if let Some(clock) = self.dialog_clock.as_mut() {
+            if is_muted && clock.microphone_attached {
+                self.mixer.remove_stream(MICROPHONE);
+                clock.microphone_attached = false;
+            } else if !is_muted && has_mic && !clock.microphone_attached {
+                self.mixer.add_stream_to_lane(MICROPHONE, 0);
+                clock.microphone_attached = true;
+            }
+        }
+        self.mixer.push(PLAYBACK, &playback);
         self.mixer.push(MICROPHONE, &self.mic_scratch);
 
         // Compensate hardware clock drift only while both streams are actively
@@ -407,32 +403,52 @@ impl Mix {
             self.output.stream_error.locked().get_or_insert(message);
         }
 
-        let mixed = if is_final {
+        let mut mixed = if is_final {
             self.mixer.finish()
         } else {
             self.mixer.drain()
         };
+        if let Some(clock) = self.dialog_clock.as_mut() {
+            clock.emitted_frames += (mixed.len() / 2) as u64;
+            if !has_mic && !has_playback {
+                let expected = (clock.started.elapsed().as_micros() * u128::from(self.rate_hz)
+                    / 1_000_000) as u64;
+                if silence_gap(expected, clock.emitted_frames, self.rate_hz) > 0 {
+                    let tail = self.mixer.flush();
+                    clock.emitted_frames += (tail.len() / 2) as u64;
+                    mixed.extend(tail);
+                    let gap = silence_gap(expected, clock.emitted_frames, self.rate_hz);
+                    mixed.extend(std::iter::repeat_n(0.0, gap * 2));
+                    clock.emitted_frames += gap as u64;
+                }
+            }
+        }
         if let Some(unprocessed) = &self.output.unprocessed {
             unprocessed.locked().extend_from_slice(&mixed);
         }
-        let mixed = match self.echo_gate.as_mut() {
-            None => limit(&mut self.limiters[0], &mixed, is_final),
-            Some(gate) => {
-                let (microphone, playback): (Vec<f32>, Vec<f32>) = mixed
-                    .as_chunks::<2>()
-                    .0
-                    .iter()
-                    .map(|&[microphone, playback]| (microphone, playback))
-                    .unzip();
-                let (mut microphone, mut playback) = gate.process(&microphone, &playback);
-                if is_final {
-                    let (microphone_tail, playback_tail) = gate.finish();
-                    microphone.extend(microphone_tail);
-                    playback.extend(playback_tail);
+        let (microphone, playback): (Vec<f32>, Vec<f32>) = mixed
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|&[microphone, playback]| (microphone, playback))
+            .unzip();
+        let (mut microphone, mut playback) = self.echo_gate.process(&microphone, &playback);
+        if is_final {
+            let (microphone_tail, playback_tail) = self.echo_gate.finish();
+            microphone.extend(microphone_tail);
+            playback.extend(playback_tail);
+        }
+        let suppress = is_muted || self.echo_gate.is_suppressing();
+        self.loudness.0.process_with_hold(&mut microphone, suppress);
+        self.loudness.1.process(&mut playback);
+        let mixed = match self.layout {
+            MixLayout::Summed => {
+                for (microphone, playback) in microphone.iter_mut().zip(playback) {
+                    *microphone += playback;
                 }
-                let suppress = is_muted || gate.is_suppressing();
-                self.loudness.0.process_with_hold(&mut microphone, suppress);
-                self.loudness.1.process(&mut playback);
+                limit(&mut self.limiters[0], &microphone, is_final)
+            }
+            MixLayout::Separate => {
                 let microphone = limit(&mut self.limiters[0], &microphone, is_final);
                 let playback = limit(&mut self.limiters[1], &playback, is_final);
                 microphone
@@ -490,6 +506,7 @@ pub(crate) fn mix_captures<M, P>(
     stop_flag: &Arc<AtomicBool>,
     layout: MixLayout,
     want_unprocessed: bool,
+    is_dynamic_microphone: bool,
     is_microphone_muted: Arc<AtomicBool>,
 ) -> Result<OpenedCapture<MixedStream<M, P>>, AppError> {
     let rate = playback.output_sample_rate_hz;
@@ -500,16 +517,23 @@ pub(crate) fn mix_captures<M, P>(
     }
     let context = StreamContext {
         pending_samples: Arc::default(),
+        missed_input_samples: Arc::default(),
         stream_error: Arc::clone(&microphone.context.stream_error),
         recoverable_error: Arc::clone(&microphone.context.recoverable_error),
+        microphone_error: Arc::clone(&microphone.context.microphone_error),
         current_level: Arc::default(),
-        callback_count: Arc::clone(&microphone.context.callback_count),
+        callback_count: Arc::clone(if is_dynamic_microphone {
+            &playback.context.callback_count
+        } else {
+            &microphone.context.callback_count
+        }),
         stop_flag: Arc::clone(stop_flag),
         device_sample_rate_hz: rate,
         output_sample_rate_hz: rate,
         fills_gaps: false,
         channel_count: layout.channel_count(),
         status: Arc::clone(&playback.context.status),
+        allows_idle: is_dynamic_microphone,
         unprocessed_samples: (layout == MixLayout::Separate && want_unprocessed).then(Arc::default),
     };
     let output = MixOutput {
@@ -530,6 +554,14 @@ pub(crate) fn mix_captures<M, P>(
     let pump = thread::Builder::new()
         .name("tyco-microphone-mix".into())
         .spawn(move || {
+            if is_dynamic_microphone {
+                mix.mixer.remove_stream(MICROPHONE);
+                mix.dialog_clock = Some(DialogClock {
+                    started: Instant::now(),
+                    emitted_frames: 0,
+                    microphone_attached: false,
+                });
+            }
             while !thread_quit.load(Ordering::SeqCst) {
                 mix.step(false);
                 thread::sleep(PUMP_INTERVAL);
@@ -850,6 +882,7 @@ mod tests {
             &stop,
             MixLayout::Summed,
             false,
+            false,
             Arc::new(AtomicBool::new(false)),
         )
         .unwrap();
@@ -878,6 +911,7 @@ mod tests {
             playback,
             &Arc::default(),
             MixLayout::Summed,
+            false,
             false,
             Arc::new(AtomicBool::new(false)),
         )
@@ -957,6 +991,7 @@ mod tests {
             playback,
             &Arc::default(),
             MixLayout::Separate,
+            false,
             false,
             Arc::new(AtomicBool::new(false)),
         )
