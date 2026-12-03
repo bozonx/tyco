@@ -9,10 +9,18 @@ import {
   type TranslationGlossaryEntry,
 } from '@tyco/shared'
 
-import { repairWithLlm, translateWithLlm } from './llm-translation'
+import { normalizeLocale } from '../locale/language'
+import {
+  repairWithLlm,
+  reviewableChunkLimit,
+  translateWithLlm,
+} from './llm-translation'
 import { protectedTranslationValues } from './protected-text'
 import { translateWithMachine } from './machine-translation'
-import { UnsupportedTranslationLanguageError } from './translation-errors'
+import {
+  SameTranslationLanguageError,
+  UnsupportedTranslationLanguageError,
+} from './translation-errors'
 import { resolveTranslationLanguage } from './translation-languages'
 import type {
   TranslationRunOptions,
@@ -37,31 +45,48 @@ export function createTranslationClient(deps: TranslationClientDependencies): {
     async translate(text, options) {
       options.signal?.throwIfAborted()
       const config = deps.getConfig()
-      // Looked up by the language the user picked, before a provider renames it
-      const glossary = toKitGlossary(config.glossary, options.targetLanguage)
+      const requestedTarget = options.targetLanguage
+      const sourceLanguageCode = options.sourceLanguage?.trim()
+      options = {
+        ...options,
+        sourceLanguage:
+          sourceLanguageCode?.toLowerCase() === 'auto'
+            ? undefined
+            : sourceLanguageCode || undefined,
+        targetLanguage: requestedTarget.trim(),
+      }
+      if (!options.targetLanguage)
+        throw new UnsupportedTranslationLanguageError(config.provider)
+      assertDistinctLanguages(options.sourceLanguage, options.targetLanguage)
       if (config.provider !== 'llm') {
         const targetLanguage = resolveTranslationLanguage(
           options.targetLanguage,
           config.provider,
           'target'
         )
-        const sourceLanguage =
-          options.sourceLanguage && options.sourceLanguage !== 'auto'
-            ? resolveTranslationLanguage(
-                options.sourceLanguage,
-                config.provider,
-                'source'
-              )
-            : undefined
-        if (
-          !targetLanguage ||
-          (options.sourceLanguage &&
-            options.sourceLanguage !== 'auto' &&
-            !sourceLanguage)
-        )
+        const sourceLanguage = options.sourceLanguage
+          ? resolveTranslationLanguage(
+              options.sourceLanguage,
+              config.provider,
+              'source'
+            )
+          : undefined
+        if (!targetLanguage || (options.sourceLanguage && !sourceLanguage))
           throw new UnsupportedTranslationLanguageError(config.provider)
         options = { ...options, targetLanguage, sourceLanguage }
       }
+      assertDistinctLanguages(options.sourceLanguage, options.targetLanguage)
+      const glossary = toKitGlossary(
+        config.glossary,
+        requestedTarget,
+        options.targetLanguage
+      )
+      const reviewRules =
+        config.qualityGate === 'always' ? (options.qualityGateRules ?? '') : ''
+      const reviewChunkLimit =
+        config.qualityGate === 'off'
+          ? undefined
+          : reviewableChunkLimit(deps, text, options, glossary, reviewRules)
       options.onStage?.('translating')
       const pipeline = await runTranslationPipeline({
         source: text,
@@ -76,13 +101,20 @@ export function createTranslationClient(deps: TranslationClientDependencies): {
         firstPass: async () => {
           const result =
             config.provider === 'llm'
-              ? await translateWithLlm(deps, text, options, glossary)
+              ? await translateWithLlm(
+                  deps,
+                  text,
+                  options,
+                  glossary,
+                  reviewChunkLimit
+                )
               : await translateWithMachine(
                   deps,
                   config,
                   text,
                   options,
-                  glossary
+                  glossary,
+                  reviewChunkLimit
                 )
           options.onStage?.('checking')
           return result
@@ -94,14 +126,11 @@ export function createTranslationClient(deps: TranslationClientDependencies): {
                 options.onStage?.('repairing')
                 const repaired = await repairWithLlm(
                   deps,
-                  text,
-                  translation,
+                  first,
                   problems,
                   options,
                   glossary,
-                  config.qualityGate === 'always'
-                    ? (options.qualityGateRules ?? '')
-                    : ''
+                  reviewRules
                 )
                 const remaining = detectTranslationProblems({
                   source: text,
@@ -160,13 +189,25 @@ export function createTranslationClient(deps: TranslationClientDependencies): {
  */
 function toKitGlossary(
   entries: TranslationGlossaryEntry[],
-  targetLanguage: string
+  targetLanguage: string,
+  providerTarget: string
 ): GlossaryEntry[] {
   return entries.flatMap((entry) => {
-    const use = glossaryTranslationFor(entry, targetLanguage)
+    const languageRules = { ...entry, translation: '' }
+    const use =
+      glossaryTranslationFor(languageRules, targetLanguage) ??
+      glossaryTranslationFor(entry, providerTarget)
     if (!use) return []
     return [{ term: entry.term, use, doNotTranslate: use === entry.term }]
   })
+}
+
+function assertDistinctLanguages(source: string | undefined, target: string) {
+  if (
+    source &&
+    normalizeLocale(source.trim()) === normalizeLocale(target.trim())
+  )
+    throw new SameTranslationLanguageError()
 }
 
 function protectedTextRegressed(

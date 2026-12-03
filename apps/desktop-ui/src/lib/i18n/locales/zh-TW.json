@@ -1914,6 +1914,7 @@
     "sideRemote": "對方",
     "translationLabel": "翻譯",
     "translationFailed": "翻譯失敗",
+    "translationSkipped": "已略過翻譯。",
     "feedLabel": "對話紀錄",
     "toLatest": "跳到最新",
     "start": "開始",

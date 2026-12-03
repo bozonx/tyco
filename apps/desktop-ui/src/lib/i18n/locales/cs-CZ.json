@@ -1918,6 +1918,7 @@
     "sideRemote": "Protistrana",
     "translationLabel": "Překlad",
     "translationFailed": "Nepodařilo se přeložit",
+    "translationSkipped": "Překlad byl přeskočen.",
     "feedLabel": "Přepis dialogu",
     "toLatest": "K nejnovějšímu",
     "start": "Spustit",

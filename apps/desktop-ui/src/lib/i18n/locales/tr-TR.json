@@ -1914,6 +1914,7 @@
     "sideRemote": "Karşı taraf",
     "translationLabel": "Çeviri",
     "translationFailed": "Çevrilemedi",
+    "translationSkipped": "Çeviri atlandı.",
     "feedLabel": "Diyalog dökümü",
     "toLatest": "En yeniye",
     "start": "Başlat",

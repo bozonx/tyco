@@ -4,7 +4,6 @@ import {
   renderGlossaryForPrompt,
   renderProblemsForPrompt,
   selectGlossaryForText,
-  splitParallelText,
   type GlossaryEntry,
   type TranslationProblem,
 } from '@bozonx/ai-kit/translate'
@@ -19,6 +18,7 @@ import {
   type FirstPass,
   type TranslationClientDependencies,
   type TranslationRunOptions,
+  type TranslationPair,
 } from './translation-pass'
 
 const LLM_CHUNK_LIMIT_CHARACTERS = 36_000
@@ -57,10 +57,10 @@ interface LlmChunkRequest {
 async function runLlmChunks<T>(
   deps: TranslationClientDependencies,
   options: TranslationRunOptions,
-  chunks: T[],
+  chunks: readonly T[],
   requestOf: (chunk: T, index: number) => LlmChunkRequest
 ): Promise<FirstPass> {
-  const output: string[] = []
+  const pairs: TranslationPair[] = []
   let detectedProvider = 'llm'
   let detectedModel: string | undefined
   const send = async (request: LlmChunkRequest): Promise<string> => {
@@ -88,10 +88,14 @@ async function runLlmChunks<T>(
     const result = request.isProtectedOnly
       ? request.source
       : await send(request)
-    output.push(restoreChunkWhitespace(request.source, result))
+    pairs.push({
+      source: request.source,
+      translated: restoreChunkWhitespace(request.source, result),
+    })
   }
   return {
-    translation: output.join(''),
+    translation: pairs.map(({ translated }) => translated).join(''),
+    pairs,
     provider: detectedProvider,
     ...(detectedModel ? { model: detectedModel } : {}),
   }
@@ -101,17 +105,27 @@ export function translateWithLlm(
   deps: TranslationClientDependencies,
   text: string,
   options: TranslationRunOptions,
-  glossary: GlossaryEntry[]
+  glossary: GlossaryEntry[],
+  reviewChunkLimit?: number
 ): Promise<FirstPass> {
+  const applicableGlossary = selectGlossaryForText(glossary, text)
+  const limit = llmChunkLimit(
+    deps,
+    options,
+    TRANSLATE_CONTEXT_TOKENS_PER_CHUNK_CHARACTER,
+    applicableGlossary
+  )
+  if (limit < MIN_LLM_CHUNK_CHARACTERS)
+    throw new AiError(
+      'context_length',
+      'The translation instructions exceed the language model context'
+    )
   const chunks = chunkProtectedTranslationText(
     text,
-    llmChunkLimit(
-      deps,
-      options,
-      TRANSLATE_CONTEXT_TOKENS_PER_CHUNK_CHARACTER,
-      glossary
-    ),
-    glossary.filter((entry) => entry.doNotTranslate).map((entry) => entry.term)
+    Math.min(reviewChunkLimit ?? limit, limit),
+    applicableGlossary
+      .filter((entry) => entry.doNotTranslate)
+      .map((entry) => entry.term)
   )
   return runLlmChunks(deps, options, chunks, (chunk, index) => {
     const applicable = selectGlossaryForText(glossary, chunk.source)
@@ -158,48 +172,91 @@ function precedingContext(chunk: string): string {
   return (wordStart === -1 ? tail : tail.slice(wordStart)).trim()
 }
 
-export function repairWithLlm(
+/** Leave room for an aligned correction when the model can review the text. */
+export function reviewableChunkLimit(
   deps: TranslationClientDependencies,
   source: string,
-  translation: string,
+  options: TranslationRunOptions,
+  glossary: GlossaryEntry[],
+  rules: string
+): number | undefined {
+  const limit = llmChunkLimit(
+    deps,
+    options,
+    REPAIR_CONTEXT_TOKENS_PER_CHUNK_CHARACTER,
+    selectGlossaryForText(glossary, source),
+    rules
+  )
+  return limit >= MIN_LLM_CHUNK_CHARACTERS
+    ? Math.min(limit, Math.floor(LLM_REPAIR_COMBINED_LIMIT / 2))
+    : undefined
+}
+
+export function repairWithLlm(
+  deps: TranslationClientDependencies,
+  first: FirstPass,
   problems: TranslationProblem[],
   options: TranslationRunOptions,
   glossary: GlossaryEntry[],
   qualityGateRules: string
 ): Promise<FirstPass> {
-  const pairs = splitParallelText(
-    source,
-    translation,
-    Math.min(
-      LLM_REPAIR_COMBINED_LIMIT,
-      llmChunkLimit(
-        deps,
-        options,
-        REPAIR_CONTEXT_TOKENS_PER_CHUNK_CHARACTER,
-        glossary
-      )
-    )
-  )
-  return runLlmChunks(deps, options, pairs, (pair) => {
+  const { pairs } = first
+  const requests = pairs.map((pair) => {
     const applicable = selectGlossaryForText(glossary, pair.source)
+    const protectedChunks = chunkProtectedTranslationText(
+      pair.source,
+      Math.max(128, pair.source.length),
+      applicable
+        .filter((entry) => entry.doNotTranslate)
+        .map((entry) => entry.term)
+    )
+    if (
+      protectedChunks.every(({ context }) => !context.trim()) &&
+      pair.source === pair.translated
+    )
+      return {
+        source: pair.source,
+        isProtectedOnly: true,
+        system: '',
+        user: '',
+      }
     const chunkProblems =
       pairs.length > 1
         ? detectTranslationProblems({
             source: pair.source,
             translated: pair.translated,
-            sourceLang: options.sourceLanguage,
+            sourceLang: options.sourceLanguage ?? first.detectedSourceLanguage,
             targetLang: options.targetLanguage,
             glossary: applicable,
           })
         : problems
+    const extraInstructions = [
+      qualityGateRules.trim()
+        ? `User instructions for the correction pass:\n${qualityGateRules.trim()}`
+        : '',
+      renderProblemsForPrompt(chunkProblems),
+    ]
+      .filter(Boolean)
+      .join('\n\n')
+    const limit = Math.min(
+      LLM_REPAIR_COMBINED_LIMIT,
+      llmChunkLimit(
+        deps,
+        options,
+        REPAIR_CONTEXT_TOKENS_PER_CHUNK_CHARACTER,
+        applicable,
+        extraInstructions
+      ) * 2
+    )
+    const combinedLength = pair.source.length + pair.translated.length
+    if (Math.max(combinedLength, pair.translated.length * 2) > limit) {
+      throw new AiError(
+        'context_length',
+        'An aligned translation chunk is too large to review'
+      )
+    }
     const prompt = buildPrompt({
-      system: [
-        translationSystem(options, applicable),
-        qualityGateRules.trim()
-          ? `User instructions for the correction pass:\n${qualityGateRules.trim()}`
-          : '',
-        renderProblemsForPrompt(chunkProblems),
-      ]
+      system: [translationSystem(options, applicable), extraInstructions]
         .filter(Boolean)
         .join('\n\n'),
       data: [
@@ -213,6 +270,7 @@ export function repairWithLlm(
       user: `The translation block is a translation of the source_text block into ${translationLanguageLabel(options.targetLanguage, 'en')} (${normalizeLanguage(options.targetLanguage)}). ${repairInstruction(chunkProblems)} Preserve everything that is already correct and return only the repaired translation.\n\n${prompt.data}`,
     }
   })
+  return runLlmChunks(deps, options, requests, (request) => request)
 }
 
 function translationSystem(
@@ -256,13 +314,15 @@ function llmChunkLimit(
   deps: TranslationClientDependencies,
   options: TranslationRunOptions,
   contextTokensPerCharacter: number,
-  glossary: GlossaryEntry[] = []
+  glossary: GlossaryEntry[] = [],
+  extraInstructions = ''
 ): number {
   if (!deps.getLlmLimits) return LLM_CHUNK_LIMIT_CHARACTERS
   const { contextWindowTokens: context, maxOutputTokens } = deps.getLlmLimits()
   const baseInstructions =
     translationSystem(options, glossary).length +
-    (options.dialogContext?.length ?? 0)
+    (options.dialogContext?.length ?? 0) +
+    extraInstructions.length
   const estimatedInstructionTokens =
     Math.ceil(
       (baseInstructions + PRECEDING_CONTEXT_CHARACTERS) /
@@ -273,15 +333,9 @@ function llmChunkLimit(
   const characters = Math.floor(
     availableContextTokens / contextTokensPerCharacter
   )
-  const limit = Math.min(
+  return Math.min(
     LLM_CHUNK_LIMIT_CHARACTERS,
     characters,
     Math.floor(maxOutputTokens / OUTPUT_TOKENS_PER_CHUNK_CHARACTER)
   )
-  if (limit < MIN_LLM_CHUNK_CHARACTERS)
-    throw new AiError(
-      'context_length',
-      'The translation instructions exceed the language model context'
-    )
-  return limit
 }

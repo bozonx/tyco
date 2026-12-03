@@ -19,6 +19,16 @@ describe('protectTranslationText', () => {
     )
   })
 
+  it('protects comments and HTML with boolean or spaced attributes', () => {
+    const source =
+      'Accept <input disabled aria-label = "Keep > untouched"> <!-- Keep this comment -->'
+    const masked = protectTranslationText(source)
+    expect(masked.text).toBe('Accept __TYCO_PROTECTED_0__ __TYCO_PROTECTED_1__')
+    expect(masked.restore(masked.text.replace('Accept', 'Принять'))).toBe(
+      source.replace('Accept', 'Принять')
+    )
+  })
+
   it('protects binding terms and restores their original spelling', () => {
     const protectedText = protectTranslationText('Use TyCo and tyco.', ['TyCo'])
 
@@ -63,7 +73,7 @@ describe('protectTranslationText', () => {
   })
 
   it('does not protect percentage in normal words or angle bracket comparisons', () => {
-    const text = 'Get 20%off and 100%sure if a <b or c> d'
+    const text = 'Get 20%off and 100%sure if a < b or c > d'
     const protectedText = protectTranslationText(text)
     expect(protectedText.text).toBe(text)
   })

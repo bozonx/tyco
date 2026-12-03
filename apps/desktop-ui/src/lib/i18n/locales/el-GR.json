@@ -1918,6 +1918,7 @@
     "sideRemote": "Συνομιλητής",
     "translationLabel": "Μετάφραση",
     "translationFailed": "Η μετάφραση απέτυχε",
+    "translationSkipped": "Η μετάφραση παραλείφθηκε.",
     "feedLabel": "Απομαγνητοφώνηση διαλόγου",
     "toLatest": "Στο πιο πρόσφατο",
     "start": "Έναρξη",

@@ -1918,6 +1918,7 @@
     "sideRemote": "Sugovornik",
     "translationLabel": "Prijevod",
     "translationFailed": "Prijevod nije uspio",
+    "translationSkipped": "Prijevod je preskočen.",
     "feedLabel": "Transkript dijaloga",
     "toLatest": "Na najnovije",
     "start": "Pokreni",

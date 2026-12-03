@@ -1918,6 +1918,7 @@
     "sideRemote": "Әңгімелесуші",
     "translationLabel": "Аударма",
     "translationFailed": "Аудару мүмкін болмады",
+    "translationSkipped": "Аударма өткізіліп жіберілді.",
     "feedLabel": "Диалог транскрипті",
     "toLatest": "Соңғысына",
     "start": "Бастау",

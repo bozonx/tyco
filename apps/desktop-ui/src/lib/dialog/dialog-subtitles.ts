@@ -87,7 +87,11 @@ export function buildSubtitlesView(input: DialogSubtitlesInput): SubtitlesView {
       let lastSettledIndex = -1
       for (let index = segments.length - 1; index >= 0; index -= 1) {
         const state = segments[index].translationState
-        if (state === 'complete' || state === 'failed') {
+        if (
+          state === 'complete' ||
+          state === 'failed' ||
+          state === 'interrupted'
+        ) {
           lastSettledIndex = index
           break
         }

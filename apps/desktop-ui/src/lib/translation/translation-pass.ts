@@ -37,7 +37,13 @@ export interface TranslationRunResult {
   quality: TranslationQualityReport
 }
 
+export interface TranslationPair {
+  source: string
+  translated: string
+}
+
 export interface FirstPass {
+  pairs: readonly TranslationPair[]
   translation: string
   provider: string
   model?: string

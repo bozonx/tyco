@@ -1918,6 +1918,7 @@
     "sideRemote": "Gegenseite",
     "translationLabel": "Übersetzung",
     "translationFailed": "Übersetzung fehlgeschlagen",
+    "translationSkipped": "Die Übersetzung wurde übersprungen.",
     "feedLabel": "Dialogtranskript",
     "toLatest": "Zum Neuesten",
     "start": "Starten",

@@ -1918,6 +1918,7 @@
     "sideRemote": "თანამოსაუბრე",
     "translationLabel": "თარგმანი",
     "translationFailed": "თარგმნა ვერ მოხერხდა",
+    "translationSkipped": "თარგმანი გამოტოვებულია.",
     "feedLabel": "დიალოგის ტრანსკრიპტი",
     "toLatest": "ბოლოსკენ",
     "start": "დაწყება",

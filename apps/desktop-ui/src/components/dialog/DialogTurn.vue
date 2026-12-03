@@ -73,7 +73,7 @@
       {{ t('history.unfinished') }}
     </p>
     <p v-if="hasInterruptedTranslation" class="dialog-turn-status">
-      {{ t('dialog.translationLabel') }} · {{ t('history.unfinished') }}
+      {{ interruptedTranslationText }}
       <InlineAction
         v-if="canRetryTranslation ?? true"
         @click="emit('retry', interruptedIds)"
@@ -197,6 +197,14 @@ const interruptedIds = computed(() =>
     .filter((segment) => segment.translationState === 'interrupted')
     .map((segment) => segment.id)
 )
+const interruptedTranslationText = computed(() => {
+  const fallback = `${t('dialog.translationLabel')} · ${t('history.unfinished')}`
+  const messages = interruptedIds.value.map((id) => {
+    const key = props.translationErrors?.[id]
+    return key ? t(key) : fallback
+  })
+  return [...new Set(messages)].join(' · ')
+})
 const hasInterruptedTranslation = computed(
   () => showsTranslation.value && interruptedIds.value.length > 0
 )

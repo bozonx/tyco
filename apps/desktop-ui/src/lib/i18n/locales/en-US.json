@@ -1918,6 +1918,7 @@
     "sideRemote": "Other side",
     "translationLabel": "Translation",
     "translationFailed": "Could not translate",
+    "translationSkipped": "Translation was skipped.",
     "feedLabel": "Dialog transcript",
     "toLatest": "To the latest",
     "start": "Start",

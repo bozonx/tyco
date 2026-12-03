@@ -1918,6 +1918,7 @@
     "sideRemote": "Interlocutor",
     "translationLabel": "Traducere",
     "translationFailed": "Traducerea a eșuat",
+    "translationSkipped": "Traducerea a fost omisă.",
     "feedLabel": "Transcrierea dialogului",
     "toLatest": "La cel mai recent",
     "start": "Pornește",

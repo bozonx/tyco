@@ -1918,6 +1918,7 @@
     "sideRemote": "Rozmówca",
     "translationLabel": "Tłumaczenie",
     "translationFailed": "Nie udało się przetłumaczyć",
+    "translationSkipped": "Pominięto tłumaczenie.",
     "feedLabel": "Transkrypcja dialogu",
     "toLatest": "Do najnowszego",
     "start": "Rozpocznij",

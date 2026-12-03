@@ -1918,6 +1918,7 @@
     "sideRemote": "Собеседник",
     "translationLabel": "Перевод",
     "translationFailed": "Не удалось перевести",
+    "translationSkipped": "Перевод пропущен.",
     "feedLabel": "Транскрипт диалога",
     "toLatest": "К последнему",
     "start": "Начать",

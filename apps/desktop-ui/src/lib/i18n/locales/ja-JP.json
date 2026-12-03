@@ -1914,6 +1914,7 @@
     "sideRemote": "相手",
     "translationLabel": "翻訳",
     "translationFailed": "翻訳できませんでした",
+    "translationSkipped": "翻訳がスキップされました。",
     "feedLabel": "会話の文字起こし",
     "toLatest": "最新へ",
     "start": "開始",

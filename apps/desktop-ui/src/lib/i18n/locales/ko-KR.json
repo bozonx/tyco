@@ -1918,6 +1918,7 @@
     "sideRemote": "상대방",
     "translationLabel": "번역",
     "translationFailed": "번역하지 못했습니다",
+    "translationSkipped": "번역을 건너뛰었습니다.",
     "feedLabel": "대화 기록",
     "toLatest": "최신으로",
     "start": "시작",

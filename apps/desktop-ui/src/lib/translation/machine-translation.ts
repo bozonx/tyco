@@ -16,6 +16,7 @@ import {
   type FirstPass,
   type TranslationClientDependencies,
   type TranslationRunOptions,
+  type TranslationPair,
 } from './translation-pass'
 
 const MT_CHUNK_LIMIT_CHARACTERS = 4_500
@@ -35,7 +36,8 @@ export async function translateWithMachine(
   config: TranslationConfig,
   text: string,
   options: TranslationRunOptions,
-  glossary: GlossaryEntry[]
+  glossary: GlossaryEntry[],
+  reviewChunkLimit?: number
 ): Promise<FirstPass> {
   const provider = config.provider === 'deepl' ? 'deepl' : 'google-translate'
   const model = provider === 'deepl' ? DEEPL_MODEL : GOOGLE_TRANSLATE_MODEL
@@ -73,10 +75,13 @@ export async function translateWithMachine(
     .map((entry) => entry.term)
   const chunks = chunkProtectedTranslationText(
     text,
-    MT_CHUNK_LIMIT_CHARACTERS,
+    Math.min(
+      MT_CHUNK_LIMIT_CHARACTERS,
+      reviewChunkLimit ?? MT_CHUNK_LIMIT_CHARACTERS
+    ),
     keptTerms
   )
-  const translated: string[] = []
+  const pairs: TranslationPair[] = []
   let detectedSourceLanguage: string | undefined
   let resultProvider = provider
   let resultModel = model
@@ -98,7 +103,7 @@ export async function translateWithMachine(
   for (const chunk of chunks) {
     options.signal?.throwIfAborted()
     if (!chunk.context.trim()) {
-      translated.push(chunk.source)
+      pairs.push({ source: chunk.source, translated: chunk.source })
       continue
     }
     const result = await translateChunk(chunk.text)
@@ -106,16 +111,18 @@ export async function translateWithMachine(
     detectedSourceLanguage ??= result.detectedSourceLanguage
     resultProvider = result.provider
     resultModel = result.model
-    translated.push(
-      restoreChunkWhitespace(
+    pairs.push({
+      source: chunk.source,
+      translated: restoreChunkWhitespace(
         chunk.source,
         chunk.restore(result.translations[0] ?? '')
-      )
-    )
+      ),
+    })
   }
 
   return {
-    translation: translated.join(''),
+    translation: pairs.map(({ translated }) => translated).join(''),
+    pairs,
     provider: resultProvider,
     model: resultModel,
     ...(detectedSourceLanguage ? { detectedSourceLanguage } : {}),

@@ -118,6 +118,8 @@ export const useDialogStore = defineStore('dialog', () => {
     )
   )
   const status = ref<DialogSessionStatus>('idle')
+  const isFinishingHistory = ref(false)
+  let finishingHistory: Promise<boolean> | undefined
   const isPreparing = ref(false)
   const isMicrophoneSwitching = ref(false)
   const translationErrors = reactive<Record<string, string>>({})
@@ -385,12 +387,6 @@ export const useDialogStore = defineStore('dialog', () => {
   const translationQueue = createDialogTranslationQueue({
     targetLanguage: () => effectiveTranslationLanguage.value,
     getSegments: () => segments.value,
-    canBatch: (previous, next) =>
-      turns.value.some(
-        (turn) =>
-          turn.segments.some(({ id }) => id === previous.id) &&
-          turn.segments.some(({ id }) => id === next.id)
-      ),
     translate: async ({ text, targetLanguage, context, signal }) => {
       if (!translationModel.value)
         throw new LlmError(
@@ -417,18 +413,35 @@ export const useDialogStore = defineStore('dialog', () => {
           )
           .join('\n'),
       })
+      const problem = result.quality.remainingProblems.find(
+        ({ code }) =>
+          code === 'untranslated' ||
+          code === 'foreign_script' ||
+          code === 'looping' ||
+          code === 'empty_output'
+      )
+      if (problem) throw new LlmError('invalid_output', problem.code)
       return result.text
     },
     onUpdate: (id, patch) => {
-      if (patch.translationState !== 'failed') delete translationErrors[id]
+      if (
+        patch.translationState !== 'failed' &&
+        patch.translationState !== 'interrupted'
+      )
+        delete translationErrors[id]
       transcript.update(id, patch)
       if (
         !isActive.value &&
+        !isFinishingHistory.value &&
         (patch.translationState === 'complete' ||
-          patch.translationState === 'failed')
+          patch.translationState === 'failed' ||
+          patch.translationState === 'interrupted')
       ) {
         void dialogHistory.checkpoint()
       }
+    },
+    onSkipped: ({ id }) => {
+      translationErrors[id] = 'dialog.translationSkipped'
     },
     onFailure: (failed, error) => {
       clientLogger.warn(
@@ -728,7 +741,10 @@ export const useDialogStore = defineStore('dialog', () => {
   const isDeletingDialog = ref(false)
   const isDialogTransitioning = computed(
     () =>
-      isOpeningDialog.value || isClearingDialog.value || isDeletingDialog.value
+      isOpeningDialog.value ||
+      isClearingDialog.value ||
+      isDeletingDialog.value ||
+      isFinishingHistory.value
   )
   let openDialogToken = 0
 
@@ -825,7 +841,7 @@ export const useDialogStore = defineStore('dialog', () => {
         }
         if (isPrepareCancelled) return
         if (shouldStartNew) {
-          if (!(await dialogHistory.end()) || isPrepareCancelled) return
+          if (!(await finishDialogHistory()) || isPrepareCancelled) return
           dialogHistory.reset()
           resetLocalState()
         }
@@ -884,7 +900,7 @@ export const useDialogStore = defineStore('dialog', () => {
     if (isLifecycleBusy() || isOpeningDialog.value) return
     isClearingDialog.value = true
     try {
-      if (!(await dialogHistory.end())) return
+      if (!(await finishDialogHistory())) return
       dialogHistory.reset()
       resetLocalState()
     } finally {
@@ -897,7 +913,8 @@ export const useDialogStore = defineStore('dialog', () => {
     status.value === 'stopping' ||
     isPreparing.value ||
     isClearingDialog.value ||
-    isDeletingDialog.value
+    isDeletingDialog.value ||
+    isFinishingHistory.value
 
   /** Loads a saved dialog from history into the dialog view. */
   async function openDialog(id: string): Promise<boolean> {
@@ -905,7 +922,7 @@ export const useDialogStore = defineStore('dialog', () => {
     const token = ++openDialogToken
     isOpeningDialog.value = true
     try {
-      const saved = await dialogHistory.end()
+      const saved = await finishDialogHistory()
       if (!saved || token !== openDialogToken || isLifecycleBusy()) {
         return false
       }
@@ -955,10 +972,24 @@ export const useDialogStore = defineStore('dialog', () => {
     await Promise.all([session.stop(), preparePromise])
   }
 
+  function finishDialogHistory() {
+    if (!finishingHistory) {
+      isFinishingHistory.value = true
+      finishingHistory = translationQueue
+        .drain()
+        .then(() => dialogHistory.end())
+        .finally(() => {
+          finishingHistory = undefined
+          isFinishingHistory.value = false
+        })
+    }
+    return finishingHistory
+  }
+
   /** Stops a running dialog and reports whether its transcript was saved */
   async function stopAndSave() {
     await stop()
-    return dialogHistory.end()
+    return finishDialogHistory()
   }
 
   /** The subtitles have nothing to show once stopped: the window comes back */
@@ -967,6 +998,7 @@ export const useDialogStore = defineStore('dialog', () => {
   }
 
   function retryTranslation(id: string) {
+    if (isDialogTransitioning.value) return
     const segment = segments.value.find((item) => item.id === id)
     if (
       segment &&

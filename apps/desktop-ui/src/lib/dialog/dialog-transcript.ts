@@ -329,12 +329,11 @@ export function createDialogTranscript(
     },
     finishDraft,
     update(id, patch) {
-      if (!segments.some((segment) => segment.id === id)) return
-      commit(
-        segments.map((segment) =>
-          segment.id === id ? { ...segment, ...patch } : segment
-        )
-      )
+      const index = segments.findIndex((segment) => segment.id === id)
+      if (index < 0) return
+      const next = segments.slice()
+      next[index] = { ...next[index], ...patch }
+      commit(next)
     },
     load(next) {
       draftIds.clear()

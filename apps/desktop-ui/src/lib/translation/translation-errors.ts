@@ -22,6 +22,13 @@ export class TranslationError extends Error {
   }
 }
 
+export class SameTranslationLanguageError extends Error {
+  constructor() {
+    super('The source and target languages are the same')
+    this.name = 'SameTranslationLanguageError'
+  }
+}
+
 /** The chosen provider cannot translate from or into the picked language */
 export class UnsupportedTranslationLanguageError extends AiError {
   constructor(provider: string) {
@@ -37,6 +44,8 @@ export class UnsupportedTranslationLanguageError extends AiError {
 export function translationErrorKey(error: unknown): string {
   if (error instanceof TranslationError)
     return translationErrorKey(error.failure)
+  if (error instanceof SameTranslationLanguageError)
+    return 'toast.sameTranslationLanguage'
   // The LLM translator fails like any other LLM task, and says why the same way
   if (error instanceof LlmError) return llmErrorKey(error.kind)
   if (error instanceof UnsupportedTranslationLanguageError)
@@ -82,6 +91,7 @@ export function formatTranslationError(
 ): string {
   const key = translationErrorKey(error)
   const failure = error instanceof TranslationError ? error.failure : error
+  if (failure instanceof SameTranslationLanguageError) return translate(key)
   const detail = failure instanceof Error ? failure.message : String(failure)
   return withErrorDetail(translate(key), detail)
 }

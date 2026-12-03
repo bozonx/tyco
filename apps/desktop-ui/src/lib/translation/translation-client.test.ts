@@ -364,3 +364,114 @@ it('keeps the first translation when the review removes a URL', async () => {
   expect(result.text).toBe('См. https://example.org')
   expect(result.quality.repairFailed).toBe(true)
 })
+
+it('uses the provider target for a glossary rule when the requested tag has none', async () => {
+  const runLlm = vi.fn().mockResolvedValue('Workspace')
+  const client = createTranslationClient({
+    getConfig: () =>
+      config({
+        provider: 'deepl',
+        qualityGate: 'always',
+        glossary: [
+          {
+            term: 'пространство',
+            translation: '',
+            translations: { 'en-US': 'workspace' },
+          },
+        ],
+      }),
+    keys: { get: async () => 'fake' },
+    transport: {
+      fetch: async () => Response.json({ translations: [{ text: 'Space' }] }),
+      openSocket: vi.fn(),
+    },
+    runLlm,
+  })
+
+  await client.translate('пространство', { targetLanguage: 'en' })
+  expect(runLlm.mock.calls[0][0].system).toContain('workspace')
+})
+
+it('rejects an explicitly identical machine language pair before sending a request', async () => {
+  const fetch = vi.fn()
+  const client = createTranslationClient({
+    getConfig: () => config({ provider: 'google' }),
+    keys: { get: async () => 'fake' },
+    transport: { fetch, openSocket: vi.fn() },
+    runLlm: vi.fn(),
+  })
+
+  await expect(
+    client.translate('Hello.', {
+      sourceLanguage: 'en-US',
+      targetLanguage: 'en',
+    })
+  ).rejects.toThrow('The source and target languages are the same')
+  expect(fetch).not.toHaveBeenCalled()
+})
+
+it('keeps the first translation when the review instructions exceed the context budget', async () => {
+  const runLlm = vi.fn().mockResolvedValue('Привет.')
+  const client = createTranslationClient({
+    getConfig: () => config({ qualityGate: 'always' }),
+    getLlmLimits: () => ({ contextWindowTokens: 4096, maxOutputTokens: 512 }),
+    keys: { get: vi.fn() },
+    transport: { fetch: vi.fn(), openSocket: vi.fn() },
+    runLlm,
+  })
+
+  const result = await client.translate('Hello.', {
+    targetLanguage: 'ru',
+    qualityGateRules: 'Use a formal tone. '.repeat(1000),
+  })
+
+  expect(result.text).toBe('Привет.')
+  expect(result.quality.repairFailed).toBe(true)
+  expect(runLlm).toHaveBeenCalledOnce()
+})
+
+it('reviews the original machine translation pairs when line counts differ', async () => {
+  const firstSource = 'First topic. '.repeat(39) + 'Here'
+  const secondSource = 'Second topic. '.repeat(30).trim()
+  const firstResult = 'Первая тема.'
+  const secondResult = 'Вторая тема.\nПодробности.'
+  const fetch = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+    const { q } = JSON.parse(String(init?.body)) as { q: string[] }
+    return Response.json({
+      data: {
+        translations: [
+          {
+            translatedText: q[0].startsWith('First')
+              ? firstResult
+              : secondResult,
+          },
+        ],
+      },
+    })
+  })
+  const runLlm = vi
+    .fn()
+    .mockResolvedValueOnce(firstResult)
+    .mockResolvedValueOnce(secondResult)
+  const client = createTranslationClient({
+    getConfig: () => config({ provider: 'google', qualityGate: 'always' }),
+    getLlmLimits: () => ({ contextWindowTokens: 8192, maxOutputTokens: 512 }),
+    keys: { get: async () => 'fake' },
+    transport: { fetch, openSocket: vi.fn() },
+    runLlm,
+  })
+  const result = await client.translate(`${firstSource}\n${secondSource}`, {
+    targetLanguage: 'ru',
+  })
+
+  expect(fetch).toHaveBeenCalledTimes(2)
+  expect(runLlm).toHaveBeenCalledTimes(2)
+  const firstPrompt = runLlm.mock.calls[0][0].messages[0].content
+  expect(firstPrompt).toContain(firstSource)
+  expect(firstPrompt).toContain(firstResult)
+  expect(firstPrompt).not.toContain('Second topic')
+  const secondPrompt = runLlm.mock.calls[1][0].messages[0].content
+  expect(secondPrompt).toContain(secondSource)
+  expect(secondPrompt).toContain(secondResult)
+  expect(result.text).toBe(`${firstResult}\n${secondResult}`)
+})

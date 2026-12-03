@@ -1918,6 +1918,7 @@
     "sideRemote": "Másik fél",
     "translationLabel": "Fordítás",
     "translationFailed": "Nem sikerült lefordítani",
+    "translationSkipped": "A fordítás kimaradt.",
     "feedLabel": "A párbeszéd átirata",
     "toLatest": "A legújabbhoz",
     "start": "Indítás",

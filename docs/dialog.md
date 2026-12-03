@@ -58,7 +58,10 @@ TyCo remembers the choice. While a phrase is being translated, its original
 words stay dimmed in place of the translation. Your own speech is not translated, but it
 helps to translate what the other side answers to. A phrase that could not be translated keeps its original text and offers
 **Try again** when a translation model is available. If translations fall behind,
-TyCo prioritizes newer speech and leaves skipped phrases available to retry.
+TyCo prioritizes newer speech and marks skipped phrases so you can retry them.
+When you switch to another dialog or quit, TyCo gives the current translations
+up to 15 more seconds to finish. Unfinished phrases keep their original text
+and can be retried from the saved transcript.
 
 Stop listening or recording before changing the languages. If you select a
 different translation language and start listening again, TyCo starts a new
