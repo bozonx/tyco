@@ -474,6 +474,7 @@
     "ioError": "No se pudo leer o escribir un archivo",
     "notFound": "No encontrado",
     "operationFailed": "La operación falló",
+    "pasteClipboardFallback": "No se pudo insertar el texto. El resultado está en el portapapeles",
     "permissionDenied": "Permiso denegado",
     "resourceLimit": "Se alcanzó un límite",
     "runtimeError": "La app tuvo un error interno",

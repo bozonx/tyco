@@ -5,6 +5,7 @@ import {
   type TestDesktop,
 } from '../../test/install-fake-desktop'
 import { MenuModals, useMenuModalsStore } from '../../stores/menu-modals'
+import { FakeDesktopError } from '../../test/fake-desktop-backend'
 import ChatPromptsMenu from './ChatPromptsMenu.vue'
 
 vi.mock('../../composables/use-i18n', () => ({
@@ -55,6 +56,7 @@ describe('ChatPromptsMenu', () => {
             template: '<div class="text-preview">{{ text }}</div>',
           },
           ActionOverlayLayout: {
+            name: 'ActionOverlayLayout',
             template:
               '<div class="layout"><slot name="preview" /><slot name="actions" /></div>',
           },
@@ -123,6 +125,71 @@ describe('ChatPromptsMenu', () => {
       })
     )
     wrapper.unmount()
+  })
+
+  it('offers retry and keeps profile prompts unavailable when listing profiles fails', async () => {
+    desktop.backend.handle('list_ai_profiles', () => {
+      throw new Error('Profiles unavailable')
+    })
+    const wrapper = mountMenu()
+    await flushPromises()
+
+    expect(names(wrapper)).toEqual(['Summarize'])
+    expect(wrapper.text()).not.toContain('chatPrompts.missingProfile')
+    desktop.backend.handle('list_ai_profiles', () => [
+      { id: 'gone', name: 'Reviewer' } as never,
+    ])
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'common.retry')!
+      .trigger('click')
+    await flushPromises()
+    expect(names(wrapper)).toEqual(['Summarize', 'Critique'])
+    expect(wrapper.text()).toContain('Reviewer')
+    wrapper.unmount()
+  })
+
+  it('distinguishes a skipped unreadable profile from a deleted profile', async () => {
+    desktop.backend.handle('get_ai_profile', () => {
+      throw new FakeDesktopError({
+        code: 'invalidData',
+        message: 'Unreadable profile',
+      })
+    })
+
+    const wrapper = mountMenu()
+    await flushPromises()
+    expect(names(wrapper)).toEqual(['Summarize'])
+    expect(wrapper.text()).toContain('Unreadable profile')
+    expect(wrapper.text()).not.toContain('chatPrompts.missingProfile')
+    wrapper.unmount()
+  })
+
+  it('keeps context disabled on return and passes empty text to other actions', async () => {
+    const menus = useMenuModalsStore()
+    menus.nextModal(MenuModals.CHAT_PROMPTS, { text: 'Private text' })
+    const wrapper = mountMenu({ ...menus.currentStep?.params })
+    await wrapper.get('[aria-label="action.removeContext"]').trigger('click')
+    expect(
+      wrapper
+        .getComponent({ name: 'ActionOverlayLayout' })
+        .attributes('other-actions-text')
+    ).toBe('')
+    expect(menus.currentStep?.params).toMatchObject({
+      text: 'Private text',
+      isContextDisabled: true,
+    })
+
+    await wrapper.get('.search-grid-cell').trigger('click')
+    expect(menus.currentStep?.params).toMatchObject({ text: '' })
+    wrapper.unmount()
+    menus.back()
+
+    const back = mountMenu({ ...menus.currentStep?.params })
+    expect(back.get('.context-restore-btn').text()).toBe(
+      'action.restoreContext'
+    )
+    back.unmount()
   })
 
   it('points to the settings when there are no prompts', async () => {

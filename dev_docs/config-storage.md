@@ -124,7 +124,10 @@ searches it, and its first fifteen prompts get the shortcut keys. A prompt
 with a `profileId` belongs to that profile: it opens the quick AI request with
 it, and the chat composer offers it only in the chats of that profile. A prompt
 without one, or whose profile is gone, opens the plain quick AI request and is
-offered in every chat. A slot of `actionPages` or `customActionSlots` runs a
+offered in every chat after a profile lookup confirms it is missing. Listing
+profiles can skip unreadable entries, so TyCo checks an absent reference
+directly. While the profile list is unavailable, prompts with a profile
+reference are hidden. A slot of `actionPages` or `customActionSlots` runs a
 single prompt as `{ "type": "chatPrompt", "promptId" }`. A picked prompt is
 always only inserted into the request input, never sent at once: prompts start
 a conversation, while processing text in one step is the job of AI commands.
@@ -182,7 +185,9 @@ Conventions:
 - Enum values are camelCase; SDK-specific spellings (e.g. ai-kit's
   `openai-compatible` and `sherpa-onnx`) are converted only at the SDK
   boundary.
-- An id is stable and independent of the display name.
+- An id is stable and independent of the display name. New prompts, transformations,
+  styles and favorites use random ids so additions from different windows and
+  devices can merge as separate entries.
 
 Script operations use `workingDirectory` and `isDetached`; a webhook header
 value is a template that may hold variables, a secret variable for a token

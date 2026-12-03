@@ -45,6 +45,7 @@ import { useI18n } from '../../composables/use-i18n'
 import { useInsertTarget } from '../../composables/use-insert-target'
 import { useOverlayNav } from '../../composables/use-overlay-nav'
 import { isQuickWindow } from '../../lib/desktop/window'
+import { withErrorDetail } from '../../lib/errors/error-detail'
 import { filterFavorites } from '../../lib/favorites/favorites-model'
 import { useDesktopStore } from '../../stores/desktop'
 import { useEditorInputStore } from '../../stores/editor-input'
@@ -84,24 +85,48 @@ const filteredFavorites = computed<FavoriteConfig[]>(() =>
   filterFavorites(allFavorites.value, query.value)
 )
 
+let isSelecting = false
+
 async function selectFavorite(favorite: FavoriteConfig) {
+  if (isSelecting) return
   if (editorNavigation.isEditorPage()) {
     editorInputStore.replaceSelection(favorite.text, 'plain')
     menuModalsStore.closeAll()
     editorInputStore.requestFocus()
     return
   }
-  if (insertTarget.canInsert.value) {
+
+  const activationId = desktopStore.desktopState.activationId
+  const isCurrent = () =>
+    desktopStore.desktopState.activationId === activationId
+  isSelecting = true
+  try {
+    if (insertTarget.canInsert.value) {
+      const result = await ipcStore.call('paste_into_target_and_hide', {
+        text: favorite.text,
+      })
+      if (!isCurrent()) return
+      if (result.success) {
+        menuModalsStore.closeAll()
+      } else if (result.errorCode === 'pasteClipboardFallback') {
+        const summary = t('toast.insertFailed')
+        const body = withErrorDetail(
+          t('selection.resultInClipboard'),
+          result.error
+        )
+        ipcStore.reportFailure('paste_into_target_and_hide', body)
+        await ipcStore.call('show_desktop_notification', { summary, body })
+      } else {
+        ipcStore.reportFailure('paste_into_target_and_hide', result.error)
+      }
+      return
+    }
+
+    if ((await copyText(favorite.text)) !== 'copied' || !isCurrent()) return
     menuModalsStore.closeAll()
-    await ipcStore.callOrNotify('paste_into_target_and_hide', {
-      text: favorite.text,
-    })
-    return
-  }
-  menuModalsStore.closeAll()
-  await copyText(favorite.text)
-  if (inQuickWindow) {
-    await ipcStore.call('hide_window')
+    if (inQuickWindow) await ipcStore.callOrNotify('hide_window')
+  } finally {
+    isSelecting = false
   }
 }
 

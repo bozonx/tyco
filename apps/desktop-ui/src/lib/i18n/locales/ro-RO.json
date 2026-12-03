@@ -474,6 +474,7 @@
     "ioError": "Nu s-a putut citi sau scrie un fișier",
     "notFound": "Nu a fost găsit",
     "operationFailed": "Operația a eșuat",
+    "pasteClipboardFallback": "Textul nu a putut fi inserat. Rezultatul este în clipboard",
     "permissionDenied": "Permisiune refuzată",
     "resourceLimit": "A fost atinsă o limită",
     "runtimeError": "Aplicația a întâmpinat o eroare internă",

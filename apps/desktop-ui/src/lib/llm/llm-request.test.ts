@@ -52,6 +52,15 @@ describe('LLM request', () => {
     )
   })
 
+  it('passes indentation and line breaks to the rewrite model', async () => {
+    const { deps, request } = setup()
+    const text = '    code\n'
+    await request('rewrite', text)
+    expect(deps.client.run.mock.calls[0]?.[1].messages).toEqual([
+      { role: 'user', content: text },
+    ])
+  })
+
   it('loads each image once per request, including images reused across turns', async () => {
     const { deps, request } = setup()
     const messages: ChatMessage[] = [

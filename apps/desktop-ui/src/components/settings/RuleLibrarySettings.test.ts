@@ -51,18 +51,20 @@ describe('RuleLibrarySettings', () => {
     })
 
     await wrapper.get('.empty-slot').trigger('click')
+    const id = context.draft.value.transformations.items[0]?.id
+    expect(id).toMatch(/^transform-[a-f0-9-]{36}$/)
     expect(context.draft.value.transformations.items).toEqual([
-      { id: 'transform-1', name: '', rule: '' },
+      { id, name: '', rule: '' },
     ])
     expect(context.draft.value.transformations.slots).toEqual({
-      [SHORTCUT_SLOT_KEYS[0]!]: 'transform-1',
+      [SHORTCUT_SLOT_KEYS[0]!]: id,
     })
 
     await wrapper.get('.slot-content input').setValue('Summarize')
     await wrapper.get('.slot-content textarea').setValue('Write 3 bullets')
 
     expect(context.draft.value.transformations.items).toEqual([
-      { id: 'transform-1', name: 'Summarize', rule: 'Write 3 bullets' },
+      { id, name: 'Summarize', rule: 'Write 3 bullets' },
     ])
   })
 

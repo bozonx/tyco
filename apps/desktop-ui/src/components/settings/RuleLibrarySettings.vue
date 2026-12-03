@@ -119,8 +119,8 @@ import {
   withoutEmptySlotItems,
 } from '../../lib/shortcut-slots/slot-library'
 import {
+  createLibraryItemId,
   firstFreeSlotIndex,
-  nextNumberedId,
 } from '../../lib/shortcut-slots/slot-prompt'
 import Button from '../common/Button.vue'
 import ConfirmModal from '../common/ConfirmModal.vue'
@@ -213,7 +213,7 @@ function moveItem(from: number, to: number) {
 function addItem(index: number) {
   setLibrary(
     placeNewSlotItem(library(), index, {
-      id: nextNumberedId(library().items, props.idPrefix),
+      id: createLibraryItemId(props.idPrefix),
       name: '',
       rule: '',
     })

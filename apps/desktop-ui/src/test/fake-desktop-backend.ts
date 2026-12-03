@@ -382,6 +382,12 @@ export class FakeDesktopBackend {
     this.handle('discard_dialog_recording', noop)
 
     this.handle('list_ai_profiles', () => [])
+    this.handle('get_ai_profile', () => {
+      throw new FakeDesktopError({
+        code: 'notFound',
+        message: 'Profile not found',
+      })
+    })
     this.handle('list_ai_workspaces', () => [
       {
         workspaceId: '',

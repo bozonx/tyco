@@ -1,6 +1,6 @@
 <template>
   <ActionOverlayLayout
-    :other-actions-text="draftText"
+    :other-actions-text="activeText"
     :title="t('menu.chatPrompts')"
     :on-esc="close"
   >
@@ -34,7 +34,16 @@
         </template>
       </SearchShortcutGrid>
       <InlineNotice
-        v-if="!views.length"
+        v-if="profileLoadError"
+        kind="error"
+        :message="profileLoadError"
+      >
+        <Button size="sm" variant="ghost" @click="retryProfiles">
+          {{ t('common.retry') }}
+        </Button>
+      </InlineNotice>
+      <InlineNotice
+        v-else-if="!views.length"
         class="chat-prompts-notice"
         kind="info"
         :message="t('chatPrompts.emptyHint')"
@@ -69,6 +78,7 @@ import SearchShortcutGrid from './SearchShortcutGrid.vue'
 
 const props = withDefaults(defineProps<ChatPromptsMenuParams>(), {
   text: '',
+  isContextDisabled: false,
   shortcutsDisabled: false,
 })
 
@@ -89,7 +99,17 @@ watch(draftText, (text) => {
     menuModalsStore.updateStep(id, MenuModals.CHAT_PROMPTS, { text })
 })
 
-const isContextDisabled = ref(false)
+const isContextDisabled = ref(props.isContextDisabled)
+watch(
+  () => props.isContextDisabled,
+  (disabled) => (isContextDisabled.value = disabled)
+)
+watch(isContextDisabled, (disabled) => {
+  if (draftStepId !== undefined)
+    menuModalsStore.updateStep(draftStepId, MenuModals.CHAT_PROMPTS, {
+      isContextDisabled: disabled,
+    })
+})
 const activeText = computed(() =>
   isContextDisabled.value ? '' : draftText.value
 )
@@ -98,7 +118,7 @@ const query = ref('')
 const ipcStore = useIpcStore()
 const { t } = useI18n()
 const { handleEsc } = useOverlayNav()
-const { views } = useChatPrompts()
+const { views, profileLoadError, retryProfiles } = useChatPrompts()
 
 /** The grid keys its cells by id */
 const filteredItems = computed(() =>

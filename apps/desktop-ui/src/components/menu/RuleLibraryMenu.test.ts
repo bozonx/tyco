@@ -113,7 +113,7 @@ describe('RuleLibraryMenu', () => {
     ])
   })
 
-  it('runs a rule, preserves leading/trailing whitespace, and records instruction in history', async () => {
+  it('runs a rule, preserves source and result whitespace verbatim, and records instruction in history', async () => {
     setTransformations([
       { id: 't-1', name: 'Polish', rule: '  Make it concise  ' },
     ])
@@ -135,22 +135,22 @@ describe('RuleLibraryMenu', () => {
 
     expect(transform).toHaveBeenCalledWith(
       'core.transformation',
-      'Original body',
+      '  Original body\n',
       expect.objectContaining({
         operationConfig: { prompt: '  Make it concise  ' },
       })
     )
     expect(saveSource).toHaveBeenCalledWith(
-      'Original body',
+      '  Original body\n',
       'transformation',
       undefined,
       { text: 'Make it concise', inputKind: 'typed' }
     )
-    expect(saveSourceResult).toHaveBeenCalledWith('source-1', '  Result text\n')
+    expect(saveSourceResult).toHaveBeenCalledWith('source-1', '  Result text  ')
     expect(menus.currentStep?.modal).toBe(MenuModals.DIFF)
     expect(menus.currentStep?.params).toEqual({
       oldText: '  Original body\n',
-      newText: '  Result text\n',
+      newText: '  Result text  ',
     })
   })
 

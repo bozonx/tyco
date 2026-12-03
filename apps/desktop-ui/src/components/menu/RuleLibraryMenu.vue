@@ -145,7 +145,8 @@ useMenuStartup({
 })
 
 async function runRule(rule: string, itemLabel?: string) {
-  const trimmedText = draftText.value.trim()
+  const sourceText = draftText.value
+  const trimmedText = sourceText.trim()
 
   if (!trimmedText) {
     toastKey('toast.noTextToProcess', 'warn')
@@ -157,32 +158,23 @@ async function runRule(rule: string, itemLabel?: string) {
     return
   }
 
-  const leading = draftText.value.match(/^\s*/)?.[0] ?? ''
-  const trailing = draftText.value.match(/\s*$/)?.[0] ?? ''
-
   await runStep({
-    text: trimmedText,
-    sourceText: draftText.value,
+    text: sourceText,
     operation: historyOperationOf(props.kind.operationId) ?? 'aiTask',
     instruction: { text: rule.trim(), inputKind: 'typed' },
     pending: itemLabel
       ? { ...props.kind.pending, label: itemLabel }
       : props.kind.pending,
     invoke: (signal) =>
-      invocations.call(props.kind.operationId, trimmedText, {
+      invocations.call(props.kind.operationId, sourceText, {
         signal,
         operationConfig: { prompt: rule },
       }),
     // an empty result is a failed one: the tool has said so already
-    read: (result) => {
-      if (result.content == null) return null
-      return leading || trailing
-        ? `${leading}${result.content.trim()}${trailing}`
-        : result.content
-    },
+    read: (result) => result.content ?? null,
     show: (newText) =>
       menuModalsStore.nextModal(MenuModals.DIFF, {
-        oldText: draftText.value,
+        oldText: sourceText,
         newText,
       }),
   })

@@ -107,6 +107,11 @@ requesting window and activation on the main thread. Text injection checks the
 activation again after waiting for focus release. A stale request fails without
 hiding the newly active window or pasting into its activation.
 
+The insertion writes to the clipboard before hiding the window. If key
+injection fails after that, the `pasteClipboardFallback` error means the text
+is still on the clipboard. The favorites menu reports this through a desktop
+notification so the user can paste manually.
+
 The tray and a start without a mode show the main window with no mode
 (`show_application`). The main window then opens its start page
 (`mainWindow.startPage`, `lib/app/start-page.ts`): the page it was left on,

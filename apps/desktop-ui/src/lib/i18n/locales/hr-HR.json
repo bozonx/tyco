@@ -474,6 +474,7 @@
     "ioError": "Nije moguće pročitati ili zapisati datoteku",
     "notFound": "Nije pronađeno",
     "operationFailed": "Operacija nije uspjela",
+    "pasteClipboardFallback": "Tekst se nije mogao umetnuti. Rezultat je u međuspremniku",
     "permissionDenied": "Pristup odbijen",
     "resourceLimit": "Dosegnuto je ograničenje",
     "runtimeError": "U aplikaciji je došlo do interne pogreške",

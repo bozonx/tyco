@@ -47,7 +47,7 @@
       <IconButton
         size="sm"
         variant="ghost"
-        :disabled="!editorInputStore.actionText().trim()"
+        :disabled="!editorInputStore.actionText()"
         :label="
           scoped(
             isSavedAsFavorite
@@ -158,8 +158,7 @@ const isSavedAsFavorite = ref(false)
 let savedFavoriteTimer: ReturnType<typeof setTimeout> | null = null
 
 async function saveFavorite() {
-  const text = editorInputStore.actionText().trim()
-  if (!text) return
+  const text = editorInputStore.actionText()
   const result = addFavorite(desktopStore.userConfig.favorites.items, text)
   if (!result.success) {
     if (result.reason === 'duplicate')

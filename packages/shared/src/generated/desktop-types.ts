@@ -1,6 +1,6 @@
 // Generated from src-tauri by scripts/generate-desktop-commands.mjs.
 // Do not edit: run pnpm generate:desktop.
-// Source hash: f18340742d6532fca3333b23a88103b1f178aaa1965de9f9d4f5561cd4e794f1
+// Source hash: 215dc2d01f2212b0efe62dae1fae10eb511ca33f33f93da680339619186e5b3b
 import type { PluginManifest } from '@tyco/plugin-sdk'
 import type { ChatMessagePart } from '../desktop/chat'
 import type { UserConfig } from '../user-config'
@@ -610,6 +610,7 @@ export type DesktopActivationState = {
  */
 export type DesktopErrorCode =
   | 'operationFailed'
+  | 'pasteClipboardFallback'
   | 'configConflict'
   | 'serviceUnavailable'
   | 'busy'
@@ -1735,6 +1736,7 @@ export type WorkspaceStatus = 'connected' | 'notConnected' | 'newer'
 /** Every code a failed desktop command reports. */
 export const DESKTOP_ERROR_CODES = [
   'operationFailed',
+  'pasteClipboardFallback',
   'configConflict',
   'serviceUnavailable',
   'busy',

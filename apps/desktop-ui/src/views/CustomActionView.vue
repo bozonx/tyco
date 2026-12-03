@@ -10,12 +10,14 @@ import {
   waitForCapturedSelection,
 } from '../lib/action-menu/custom-action-executor'
 import { useActionMenuStore } from '../stores/action-menu'
+import { useAiProfilesStore } from '../stores/ai-profiles'
 import { useDesktopStore } from '../stores/desktop'
 import { useIpcStore } from '../stores/ipc'
 import { useMenuModalsStore } from '../stores/menu-modals'
 
 const desktopStore = useDesktopStore()
 const actionMenuStore = useActionMenuStore()
+const aiProfilesStore = useAiProfilesStore()
 const ipcStore = useIpcStore()
 const menuModalsStore = useMenuModalsStore()
 
@@ -59,6 +61,14 @@ onMounted(async () => {
       initialActivationId,
       initialRevision
     )
+  }
+
+  if (slot.action.type === 'chatPrompt') {
+    const promptId = slot.action.promptId
+    const prompt = desktopStore.userConfig.chatPrompts.items.find(
+      (item) => item.id === promptId
+    )
+    if (prompt?.profileId) await aiProfilesStore.ensurePromptProfilesLoaded()
   }
 
   if (

@@ -474,6 +474,7 @@
     "ioError": "Nie udało się odczytać ani zapisać pliku",
     "notFound": "Nie znaleziono",
     "operationFailed": "Operacja nie powiodła się",
+    "pasteClipboardFallback": "Nie udało się wstawić tekstu. Wynik jest w schowku",
     "permissionDenied": "Odmowa dostępu",
     "resourceLimit": "Osiągnięto limit",
     "runtimeError": "W aplikacji wystąpił błąd wewnętrzny",

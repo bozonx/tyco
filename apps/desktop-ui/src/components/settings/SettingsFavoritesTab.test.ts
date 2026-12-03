@@ -86,7 +86,7 @@ describe('SettingsFavoritesTab', () => {
     expect(items).toHaveLength(2)
     expect(items[0]?.id).toBe('favorite-1')
     expect(items[1]?.text).toBe('')
-    expect(items[1]?.id).toBe('favorite-2')
+    expect(items[1]?.id).toMatch(/^favorite-[a-f0-9-]{36}$/)
   })
 
   it('highlights empty favorites with is-empty class', () => {

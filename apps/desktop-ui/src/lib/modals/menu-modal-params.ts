@@ -78,6 +78,7 @@ export interface StylingMenuParams {
 }
 export interface ChatPromptsMenuParams {
   text?: string
+  isContextDisabled?: boolean
   shortcutsDisabled?: boolean
 }
 export interface FavoritesMenuParams {

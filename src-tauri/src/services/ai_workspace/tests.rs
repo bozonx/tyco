@@ -430,6 +430,22 @@ fn an_unreadable_profile_file_is_skipped() {
         .map(|p| p.id)
         .collect();
     assert_eq!(ids, vec!["writer"]);
+    assert!(matches!(
+        get_profile(&workspace_root, "missing"),
+        Err(AppError::NotFound(_))
+    ));
+    assert!(matches!(
+        get_profile(&workspace_root, "broken"),
+        Err(AppError::Json(_))
+    ));
+
+    let path = workspace_root.join("profiles/broken/profile.json");
+    std::fs::remove_file(&path).unwrap();
+    std::fs::create_dir(&path).unwrap();
+    assert!(matches!(
+        get_profile(&workspace_root, "broken"),
+        Err(AppError::InvalidData(_))
+    ));
 }
 
 #[test]

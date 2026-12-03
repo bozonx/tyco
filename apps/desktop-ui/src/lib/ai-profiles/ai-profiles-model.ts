@@ -81,20 +81,23 @@ export function createAiProfilesModel(deps: AiProfilesModelDependencies) {
   }
   const loadProfiles = async (
     isCurrent: () => boolean = () => true
-  ): Promise<void> => {
+  ): Promise<boolean> => {
     const request = ++loadRequest
     const wasIdle = pendingMutationCount === 0
     const loaded = (await deps.listProfiles()) ?? []
     if (
-      wasIdle &&
-      !pendingMutationCount &&
-      request === loadRequest &&
-      !pendingSaves.size &&
-      isCurrent()
+      !wasIdle ||
+      pendingMutationCount ||
+      request !== loadRequest ||
+      pendingSaves.size ||
+      !isCurrent()
     )
-      profiles.value = loaded.map(
-        (profile) => conflicts.value[profile.id] ?? profile
-      )
+      return false
+
+    profiles.value = loaded.map(
+      (profile) => conflicts.value[profile.id] ?? profile
+    )
+    return true
   }
 
   const getProfile = (id: string): AiProfile | undefined => {

@@ -474,6 +474,7 @@
     "ioError": "Could not read or write a file",
     "notFound": "Not found",
     "operationFailed": "The operation failed",
+    "pasteClipboardFallback": "Could not insert the text. The result is in the clipboard",
     "permissionDenied": "Permission denied",
     "resourceLimit": "A limit was reached",
     "runtimeError": "The app ran into an internal error",

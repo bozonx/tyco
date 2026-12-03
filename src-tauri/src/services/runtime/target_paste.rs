@@ -25,11 +25,9 @@ trait TargetPasteHost {
     fn restore_later(&self, snapshot: Self::Snapshot, text: String);
 }
 
-/// Hides the window, puts `text` into the clipboard and pastes it into the
-/// target window. The clipboard gets its content back after a paste, and also
-/// when a newer activation makes the insertion stale: that is no failure the
-/// user would look for the text in the clipboard after. Any other failure
-/// leaves the text in the clipboard.
+/// Copies `text`, hides the window and pastes into the target. The previous
+/// clipboard content is restored after a successful paste or stale operation.
+/// An injection error leaves the text available for manual pasting.
 fn paste_with<H: TargetPasteHost>(
     host: &H,
     activation_id: u64,
@@ -40,8 +38,6 @@ fn paste_with<H: TargetPasteHost>(
         return Err(stale("The insertion activation is no longer current"));
     }
     let previous = host.clipboard_snapshot();
-    host.hand_over_focus();
-    host.hide()?;
     host.copy(&text)?;
     let give_back = |previous: Option<H::Snapshot>| {
         if let Some(previous) = previous {
@@ -51,6 +47,11 @@ fn paste_with<H: TargetPasteHost>(
     if host.activation_id() != activation_id {
         give_back(previous);
         return Err(stale("The insertion activation changed"));
+    }
+    host.hand_over_focus();
+    if let Err(error) = host.hide() {
+        give_back(previous);
+        return Err(error);
     }
     host.release_focus();
     if host.activation_id() != activation_id {
@@ -66,11 +67,11 @@ fn paste_with<H: TargetPasteHost>(
             }
             Ok(())
         }
-        Err(error @ AppError::Stale(_)) => {
+        Err(error) if host.activation_id() != activation_id => {
             give_back(previous);
-            Err(error)
+            Err(AppError::Stale(error.to_string()))
         }
-        Err(error) => Err(error),
+        Err(error) => Err(AppError::PasteClipboardFallback(error.to_string())),
     }
 }
 
@@ -156,7 +157,7 @@ mod tests {
     struct Host {
         calls: RefCell<Vec<&'static str>>,
         activation_id: Cell<u64>,
-        /// The activation a step changes to: 1 hide, 2 copy, 3 focus release
+        /// The step that triggers a newer activation: 1 hide, 2 copy, 3 focus release, 4 inject
         change_after: Option<u8>,
         has_snapshot: bool,
         copy_fails: bool,
@@ -199,7 +200,7 @@ mod tests {
             self.step("focus", 3);
         }
         fn inject(&self) -> Result<(), AppError> {
-            self.calls.borrow_mut().push("inject");
+            self.step("inject", 4);
             self.inject_error.map_or(Ok(()), |error| Err(error()))
         }
         fn restore_now(&self, _: &()) {
@@ -225,9 +226,9 @@ mod tests {
         assert_eq!(
             *host.calls.borrow(),
             [
+                "copy",
                 "hand-over",
                 "hide",
-                "copy",
                 "focus",
                 "inject",
                 "restore-later"
@@ -248,8 +249,8 @@ mod tests {
     #[test]
     fn a_newer_activation_gives_the_clipboard_back() {
         for (change_after, expected) in [
-            (2, vec!["hand-over", "hide", "copy", "restore-now"]),
-            (3, vec!["hand-over", "hide", "copy", "focus", "restore-now"]),
+            (2, vec!["copy", "restore-now"]),
+            (3, vec!["copy", "hand-over", "hide", "focus", "restore-now"]),
         ] {
             let host = Host {
                 change_after: Some(change_after),
@@ -262,6 +263,7 @@ mod tests {
             assert_eq!(*host.calls.borrow(), expected);
         }
         let host = Host {
+            change_after: Some(4),
             inject_error: Some(|| AppError::Stale("target closed".into())),
             ..with_snapshot()
         };
@@ -269,9 +271,9 @@ mod tests {
         assert_eq!(
             *host.calls.borrow(),
             [
+                "copy",
                 "hand-over",
                 "hide",
-                "copy",
                 "focus",
                 "inject",
                 "restore-now"
@@ -281,15 +283,23 @@ mod tests {
 
     #[test]
     fn a_failed_injection_keeps_the_text_in_the_clipboard() {
-        let host = Host {
-            inject_error: Some(|| AppError::Failed("no ydotoold".into())),
-            ..with_snapshot()
-        };
-        assert!(paste_with(&host, 0, "text".into()).is_err());
-        assert_eq!(
-            *host.calls.borrow(),
-            ["hand-over", "hide", "copy", "focus", "inject"]
-        );
+        for inject_error in [
+            (|| AppError::Failed("paste failed".into())) as fn() -> AppError,
+            || AppError::Stale("paste failed".into()),
+        ] {
+            let host = Host {
+                inject_error: Some(inject_error),
+                ..with_snapshot()
+            };
+            assert!(matches!(
+                paste_with(&host, 0, "text".into()),
+                Err(AppError::PasteClipboardFallback(message)) if message == "paste failed"
+            ));
+            assert_eq!(
+                *host.calls.borrow(),
+                ["copy", "hand-over", "hide", "focus", "inject"]
+            );
+        }
     }
 
     #[test]
@@ -299,12 +309,12 @@ mod tests {
             ..Host::default()
         };
         assert!(paste_with(&host, 0, "text".into()).is_err());
-        assert_eq!(*host.calls.borrow(), ["hand-over", "hide", "copy"]);
+        assert_eq!(*host.calls.borrow(), ["copy"]);
         let host = Host {
             copy_fails: true,
             ..with_snapshot()
         };
         assert!(paste_with(&host, 0, "text".into()).is_err());
-        assert_eq!(*host.calls.borrow(), ["hand-over", "hide", "copy"]);
+        assert_eq!(*host.calls.borrow(), ["copy"]);
     }
 }

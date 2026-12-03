@@ -474,6 +474,7 @@
     "ioError": "Bir dosya okunamadı veya yazılamadı",
     "notFound": "Bulunamadı",
     "operationFailed": "İşlem başarısız oldu",
+    "pasteClipboardFallback": "Metin eklenemedi. Sonuç panoda",
     "permissionDenied": "İzin reddedildi",
     "resourceLimit": "Bir sınıra ulaşıldı",
     "runtimeError": "Uygulamada dahili bir hata oluştu",

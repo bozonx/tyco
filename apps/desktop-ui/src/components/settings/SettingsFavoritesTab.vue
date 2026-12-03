@@ -100,10 +100,10 @@ import { useI18n } from '../../composables/use-i18n'
 import { useSettingsContext } from '../../composables/use-settings-context'
 import { useSortableList } from '../../composables/use-sortable-list'
 import {
+  createFavoriteId,
   duplicateFavoriteIds,
   favoritePreview,
   isFavoriteEmpty,
-  nextFavoriteId,
   removeFavorite,
   reorderFavorites,
   updateFavorite,
@@ -144,7 +144,7 @@ const itemStyle = (index: number): CSSProperties | undefined => {
 }
 
 function addNewFavorite() {
-  const nextId = nextFavoriteId(favorites.value)
+  const nextId = createFavoriteId()
   userConfig.value.favorites = {
     items: [...favorites.value, { id: nextId, text: '' }],
   }

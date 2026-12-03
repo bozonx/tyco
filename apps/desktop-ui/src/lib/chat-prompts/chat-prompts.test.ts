@@ -93,13 +93,15 @@ describe('describeChatPrompts', () => {
     ).toEqual([])
   })
 
-  it('does not report a missing profile before the profiles load', () => {
-    const [view] = describeChatPrompts([prompt('a', 'writer')], {
-      profiles: [],
-      areProfilesLoaded: false,
-    })
-    expect(view?.isProfileMissing).toBe(false)
-    expect(view?.runProfileId).toBe('writer')
+  it('keeps profile prompts out of every chat until the profile list is known', () => {
+    const item = prompt('a', 'writer')
+    const loading = { profiles: [], areProfilesLoaded: false }
+    expect(
+      describeChatPrompts([item, prompt('general')], loading).map(
+        ({ prompt }) => prompt.id
+      )
+    ).toEqual(['general'])
+    expect(describeChatPrompt(item, loading).isProfileMissing).toBe(false)
   })
 
   it('leaves out the prompts without a text', () => {
@@ -151,10 +153,10 @@ describe('filterChatPrompts', () => {
 })
 
 describe('editing', () => {
-  it('numbers new prompts and moves them', () => {
+  it('gives new prompts independent IDs and moves existing prompts', () => {
     const items = [prompt('chat-prompt-1'), prompt('x')]
-    expect(newChatPrompt(items, 'writer')).toEqual({
-      id: 'chat-prompt-2',
+    expect(newChatPrompt('writer')).toEqual({
+      id: expect.stringMatching(/^chat-prompt-[a-f0-9-]{36}$/),
       name: '',
       rule: '',
       profileId: 'writer',

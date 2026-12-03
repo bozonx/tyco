@@ -4,7 +4,7 @@ import {
   duplicateFavoriteIds,
   filterFavorites,
   isDuplicateFavorite,
-  nextFavoriteId,
+  createFavoriteId,
   removeFavorite,
   reorderFavorites,
   favoritePreview,
@@ -20,20 +20,10 @@ describe('favorites-model', () => {
     { id: 'favorite-3', text: 'git commit -m "feat: new feature"' },
   ]
 
-  describe('nextFavoriteId', () => {
-    it('generates next available id with prefix', () => {
-      expect(nextFavoriteId([])).toBe('favorite-1')
-      expect(nextFavoriteId([{ id: 'favorite-1' }])).toBe('favorite-2')
-      expect(nextFavoriteId([{ id: 'favorite-1' }, { id: 'favorite-2' }])).toBe(
-        'favorite-3'
-      )
-    })
-
-    it('skips taken ids', () => {
-      expect(nextFavoriteId([{ id: 'favorite-1' }, { id: 'favorite-3' }])).toBe(
-        'favorite-2'
-      )
-    })
+  it('generates distinct IDs for additions from the same config', () => {
+    const first = createFavoriteId()
+    expect(first).toMatch(/^favorite-[a-f0-9-]{36}$/)
+    expect(createFavoriteId()).not.toBe(first)
   })
 
   describe('isDuplicateFavorite', () => {
@@ -100,7 +90,7 @@ describe('favorites-model', () => {
       const result = addFavorite(sampleFavorites, 'New favorite text')
       expect(result.success).toBe(true)
       if (result.success) {
-        expect(result.item.id).toBe('favorite-4')
+        expect(result.item.id).toMatch(/^favorite-[a-f0-9-]{36}$/)
         expect(result.item.text).toBe('New favorite text')
         expect(result.items[3]).toEqual(result.item)
         expect(result.items).toHaveLength(4)

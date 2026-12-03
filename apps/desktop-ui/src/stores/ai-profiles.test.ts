@@ -47,20 +47,21 @@ it('keeps the latest workspace lists when an older load finishes later', async (
   expect(store.workspaceError).toBe('')
 })
 
-it('does not repopulate a failed workspace load from a late sibling response', async () => {
-  const profiles = deferred<AiProfile[]>()
+it('keeps a successful profile list when reading projects fails', async () => {
   desktop.backend.handle('list_ai_projects', () => {
     throw new FakeDesktopError({
       code: 'operationFailed',
       message: 'unavailable',
     })
   })
-  desktop.backend.handle('list_ai_profiles', () => profiles.promise)
+  desktop.backend.handle('list_ai_profiles', () => [
+    profile('writer', 'Writer'),
+  ])
   const store = useAiProfilesStore()
   await store.loadAll()
-  profiles.resolve([profile('late', 'Late')])
-  await vi.waitFor(() => expect(store.isLoaded).toBe(true))
-  expect(store.profiles).toEqual([])
+  expect(store.isLoaded).toBe(true)
+  expect(store.areProfilesLoaded).toBe(true)
+  expect(store.profiles.map(({ id }) => id)).toEqual(['writer'])
   expect(store.workspaceError).toBe('unavailable')
 })
 

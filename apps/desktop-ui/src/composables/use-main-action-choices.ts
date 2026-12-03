@@ -91,7 +91,8 @@ export function useMainActionChoices(
   const prompts = computed(() =>
     describeChatPrompts(userConfig.value.chatPrompts.items, {
       profiles: aiProfilesStore.profiles,
-      areProfilesLoaded: aiProfilesStore.isLoaded,
+      areProfilesLoaded: aiProfilesStore.areProfilesLoaded,
+      confirmedMissingProfileIds: aiProfilesStore.confirmedMissingProfileIds,
       connectedWorkspaceIds: aiProfilesStore.connectedWorkspaceIds,
     })
   )

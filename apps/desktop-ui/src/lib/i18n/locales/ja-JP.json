@@ -474,6 +474,7 @@
     "ioError": "ファイルの読み書きができませんでした",
     "notFound": "見つかりません",
     "operationFailed": "操作に失敗しました",
+    "pasteClipboardFallback": "テキストを挿入できませんでした。結果をクリップボードにコピーしました",
     "permissionDenied": "アクセスが拒否されました",
     "resourceLimit": "上限に達しました",
     "runtimeError": "アプリで内部エラーが発生しました",

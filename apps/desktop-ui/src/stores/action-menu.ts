@@ -29,6 +29,17 @@ export const useActionMenuStore = defineStore('actionMenu', () => {
   const correctionWorkflowStore = useCorrectionWorkflowStore()
   const aiProfilesStore = useAiProfilesStore()
 
+  watch(
+    () =>
+      desktopStore.userConfig.chatPrompts.items.some(
+        (prompt) => prompt.profileId
+      ),
+    (hasProfilePrompts) => {
+      if (hasProfilePrompts) void aiProfilesStore.ensurePromptProfilesLoaded()
+    },
+    { immediate: true }
+  )
+
   const model = createActionMenuModel({
     activateMode: async (mode, profileId) => {
       if (mode === 'listen') {
@@ -135,7 +146,9 @@ export const useActionMenuStore = defineStore('actionMenu', () => {
     styling: () => desktopStore.userConfig.styling?.items,
     profiles: () => aiProfilesStore.profiles,
     connectedWorkspaceIds: () => aiProfilesStore.connectedWorkspaceIds,
-    areProfilesLoaded: () => aiProfilesStore.isLoaded,
+    areProfilesLoaded: () => aiProfilesStore.areProfilesLoaded,
+    confirmedMissingProfileIds: () =>
+      aiProfilesStore.confirmedMissingProfileIds,
     chatPrompts: () => desktopStore.userConfig.chatPrompts?.items,
     openProfileChat: async (profileId, text, newChat) => {
       const profileChat = useProfileChatStore(profileId)

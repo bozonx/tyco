@@ -50,7 +50,12 @@ describe('SettingsChatPromptsTab', () => {
     await addButton!.trigger('click')
 
     expect(context.draft.value.chatPrompts.items).toEqual([
-      { id: 'chat-prompt-1', name: '', rule: '', profileId: '' },
+      {
+        id: expect.stringMatching(/^chat-prompt-[a-f0-9-]{36}$/),
+        name: '',
+        rule: '',
+        profileId: '',
+      },
     ])
     await wrapper.get('[role="combobox"]').trigger('click')
     const options = wrapper.findAll('[role="option"]')
@@ -63,11 +68,13 @@ describe('SettingsChatPromptsTab', () => {
   })
 
   it('warns about a prompt whose profile is gone', async () => {
-    const { wrapper } = mountTab({
+    const config = {
       chatPrompts: {
         items: [{ id: 'a', name: 'A', rule: 'Do it', profileId: 'gone' }],
       },
-    })
+    }
+    desktop.setUserConfig(config)
+    const { wrapper } = mountTab(config)
     await flushPromises()
     expect(wrapper.text()).toContain('chatPrompts.profileMissing')
     expect(wrapper.get('[role="combobox"]').text()).toBe(

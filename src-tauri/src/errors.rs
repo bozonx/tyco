@@ -10,6 +10,9 @@ pub enum AppError {
     /// system tool that reported an error.
     #[error("{0}")]
     Failed(String),
+    /// Insertion failed after the text was placed on the clipboard.
+    #[error("{0}")]
+    PasteClipboardFallback(String),
     /// The config changed since the request read it.
     #[error("{0}")]
     ConfigConflict(String),
@@ -108,6 +111,8 @@ macro_rules! error_codes {
 error_codes! {
     /// The operation failed; only the message says why.
     OperationFailed,
+    /// Insertion failed and the text is available on the clipboard.
+    PasteClipboardFallback,
     /// The config changed since the request read it: read it and try again.
     ConfigConflict,
     /// What the operation needs is not there now.
@@ -154,6 +159,7 @@ impl AppError {
     pub fn code(&self) -> ErrorCode {
         match self {
             Self::Failed(_) => ErrorCode::OperationFailed,
+            Self::PasteClipboardFallback(_) => ErrorCode::PasteClipboardFallback,
             Self::ConfigConflict(_) => ErrorCode::ConfigConflict,
             Self::ServiceUnavailable(_) => ErrorCode::ServiceUnavailable,
             Self::Busy(_) => ErrorCode::Busy,
@@ -211,6 +217,10 @@ mod tests {
             (
                 AppError::Failed("Generic failure".into()),
                 "operationFailed",
+            ),
+            (
+                AppError::PasteClipboardFallback("Target refused the paste".into()),
+                "pasteClipboardFallback",
             ),
             (AppError::Busy("Clipboard is busy".into()), "busy"),
             (AppError::CaptureBusy("Dialog".into()), "captureBusy"),

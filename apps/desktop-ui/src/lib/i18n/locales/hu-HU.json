@@ -474,6 +474,7 @@
     "ioError": "Nem sikerült fájlt olvasni vagy írni",
     "notFound": "Nem található",
     "operationFailed": "A művelet sikertelen",
+    "pasteClipboardFallback": "A szöveget nem sikerült beilleszteni. Az eredmény a vágólapon van",
     "permissionDenied": "Hozzáférés megtagadva",
     "resourceLimit": "Elérte a korlátot",
     "runtimeError": "Belső hiba történt az alkalmazásban",

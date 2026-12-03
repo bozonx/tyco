@@ -83,10 +83,7 @@ import { computed, inject, onUnmounted, ref } from 'vue'
 import { useI18n } from '../../composables/use-i18n'
 import useToast from '../../composables/use-toast'
 import type { DiffViewMode } from '../../lib/diff/diff-model'
-import {
-  addFavorite,
-  isDuplicateFavorite,
-} from '../../lib/favorites/favorites-model'
+import { addFavorite } from '../../lib/favorites/favorites-model'
 import {
   type PreviewAppearance,
   previewAppearanceKey,
@@ -147,30 +144,28 @@ let savedTimer: ReturnType<typeof setTimeout> | null = null
 const activeText = computed(() => props.text)
 
 async function saveAsFavorite() {
-  const text = activeText.value.trim()
-  if (!text) return
-
-  const currentFavorites = desktopStore.userConfig.favorites?.items ?? []
-  if (isDuplicateFavorite(currentFavorites, text)) {
-    toastKey('toast.favoriteAlreadyExists', 'warn')
+  const result = addFavorite(
+    desktopStore.userConfig.favorites.items,
+    activeText.value
+  )
+  if (!result.success) {
+    if (result.reason === 'duplicate')
+      toastKey('toast.favoriteAlreadyExists', 'warn')
     return
   }
 
-  const result = addFavorite(currentFavorites, text)
-  if (result.success) {
-    const response = await desktopStore.updateUserConfig({
-      favorites: { items: result.items },
-    })
-    if (!response.success) {
-      toastError(response.error)
-      return
-    }
-    isSavedAsFavorite.value = true
-    if (savedTimer) clearTimeout(savedTimer)
-    savedTimer = setTimeout(() => {
-      isSavedAsFavorite.value = false
-    }, 1500)
+  const response = await desktopStore.updateUserConfig({
+    favorites: { items: result.items },
+  })
+  if (!response.success) {
+    toastError(response.error)
+    return
   }
+  isSavedAsFavorite.value = true
+  if (savedTimer) clearTimeout(savedTimer)
+  savedTimer = setTimeout(() => {
+    isSavedAsFavorite.value = false
+  }, 1500)
 }
 
 function handleRemove() {

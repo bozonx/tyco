@@ -33,6 +33,7 @@ vi.mock('../../stores/plugin-runtime', () => ({
 vi.mock('../../stores/ai-profiles', () => ({
   useAiProfilesStore: () => ({
     profiles: [{ id: 'assistant', name: 'Assistant' }],
+    areProfilesLoaded: true,
     getProfile: (id: string) =>
       id === 'assistant' ? { id: 'assistant', name: 'Assistant' } : undefined,
   }),

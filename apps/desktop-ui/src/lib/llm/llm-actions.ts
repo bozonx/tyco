@@ -127,7 +127,8 @@ export function createLlmActions(deps: LlmActionsDependencies) {
 
   /**
    * Runs a task over `text` under `rules`; the result comes without the
-   * wrapping a model may add. An empty text is reported unless errors are not
+   * wrapping a model may add for correction. Custom rules can request their own
+   * output format. An empty input is reported unless errors are not
    */
   const runTextTask = async (
     kind: TextTaskKind,
@@ -145,7 +146,10 @@ export function createLlmActions(deps: LlmActionsDependencies) {
       instructions: deps.getAppConfig().aiInstructions[kind],
       rules,
     })
-    const cleaned = result ? cleanLlmOutput(result, text) : result
+    const cleaned =
+      kind === LlmInstructionKind.CORRECTION && result
+        ? cleanLlmOutput(result, text)
+        : result
     if (
       kind === LlmInstructionKind.CORRECTION &&
       !cleaned.trim() &&

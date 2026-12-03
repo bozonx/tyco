@@ -2,21 +2,9 @@ import { SHORTCUT_SLOT_KEYS, type ShortcutSlotKey } from '@tyco/shared'
 
 const NAME_LIMIT = 32
 
-type MaybeIdentified = { id?: unknown } | null | undefined
-
-/** An id none of `items` has yet: `<prefix>-<n>` */
-export function nextNumberedId(
-  items: readonly MaybeIdentified[],
-  prefix: string
-): string {
-  const used = new Set(
-    items.flatMap((item) =>
-      typeof item?.id === 'string' && item.id.trim() !== '' ? [item.id] : []
-    )
-  )
-  let n = 1
-  while (used.has(`${prefix}-${n}`)) n += 1
-  return `${prefix}-${n}`
+/** A stable id for a library entry that can be created on any device. */
+export function createLibraryItemId(prefix: string): string {
+  return `${prefix}-${crypto.randomUUID()}`
 }
 
 /** A short name of an item saved from an own request: its first line, cut */

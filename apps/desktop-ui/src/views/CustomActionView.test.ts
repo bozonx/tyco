@@ -71,6 +71,50 @@ describe('CustomActionView', () => {
     expect(hideWindowSpy).toHaveBeenCalled()
   })
 
+  it('waits for a bound prompt’s profile before running its shortcut', async () => {
+    desktop.setUserConfig({
+      chatPrompts: {
+        items: [
+          {
+            id: 'preset',
+            name: 'Review',
+            rule: 'Review this',
+            profileId: 'writer',
+          },
+        ],
+      },
+      customActionSlots: [
+        {
+          action: { type: 'chatPrompt', promptId: 'preset' },
+          takesSelection: true,
+        },
+      ],
+    })
+    let releaseProfiles!: () => void
+    const ready = new Promise<void>((resolve) => {
+      releaseProfiles = resolve
+    })
+    desktop.backend.handle('list_ai_profiles', async () => {
+      await ready
+      return [{ id: 'writer', name: 'Writer' } as never]
+    })
+
+    mountView()
+    const menus = useMenuModalsStore()
+    await flushPromises()
+    expect(menus.hasOpenModal).toBe(false)
+    releaseProfiles()
+    await flushPromises()
+    expect(menus.currentStep).toMatchObject({
+      modal: MenuModals.QUICK_AI_REQUEST,
+      params: {
+        profileId: 'writer',
+        prompt: 'Review this',
+        text: 'Custom selected text',
+      },
+    })
+  })
+
   it('does not activate listening when the desktop cannot listen', async () => {
     desktop.setState({ canListen: false })
     desktop.setUserConfig({

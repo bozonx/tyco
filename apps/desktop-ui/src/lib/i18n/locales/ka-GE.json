@@ -474,6 +474,7 @@
     "ioError": "ფაილის წაკითხვა ან ჩაწერა ვერ მოხერხდა",
     "notFound": "ვერ მოიძებნა",
     "operationFailed": "ოპერაცია ვერ შესრულდა",
+    "pasteClipboardFallback": "ტექსტის ჩასმა ვერ მოხერხდა. შედეგი ბუფერშია",
     "permissionDenied": "წვდომა აკრძალულია",
     "resourceLimit": "ლიმიტი ამოიწურა",
     "runtimeError": "აპში შიდა შეცდომა მოხდა",

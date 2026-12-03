@@ -526,7 +526,7 @@ describe('Editor.vue toolbar', () => {
     )
 
     expect(desktopStore.userConfig.favorites.items[0]?.text).toBe(
-      'Reusable note'
+      '  Reusable note  \n'
     )
     expect(
       wrapper.find('button[title="action.savedAsFavorite"]').exists()

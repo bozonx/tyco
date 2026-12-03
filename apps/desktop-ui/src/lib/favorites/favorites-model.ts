@@ -1,15 +1,9 @@
 import type { FavoriteConfig } from '@tyco/shared'
 
-const ID_PREFIX = 'favorite'
+import { createLibraryItemId } from '../shortcut-slots/slot-prompt'
 
-/** Finds next unique favorite id formatted as `favorite-<n>`. */
-export function nextFavoriteId(existing: readonly { id: string }[]): string {
-  const ids = new Set(existing.map((item) => item.id))
-  let count = 1
-  while (ids.has(`${ID_PREFIX}-${count}`)) {
-    count += 1
-  }
-  return `${ID_PREFIX}-${count}`
+export function createFavoriteId(): string {
+  return createLibraryItemId('favorite')
 }
 
 /** Checks whether an identical favorite already exists (trimmed comparison). */
@@ -54,7 +48,7 @@ export function addFavorite(
   if (isDuplicateFavorite(favorites, trimmed)) {
     return { success: false, reason: 'duplicate' }
   }
-  const item: FavoriteConfig = { id: nextFavoriteId(favorites), text }
+  const item: FavoriteConfig = { id: createFavoriteId(), text }
   return { success: true, item, items: [...favorites, item] }
 }
 

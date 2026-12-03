@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import type { CorrectionStepExtra } from '../correction/correction-step'
 import type { ActionItem } from '../../types/plugins'
 import { createContributionRegistry } from '../plugins/contribution-registry'
-import { describeChatPrompt } from '../chat-prompts/chat-prompts'
+import { describeChatPrompts } from '../chat-prompts/chat-prompts'
 import { slotItemLabel } from '../shortcut-slots/slot-library'
 
 import {
@@ -105,6 +105,7 @@ export interface ActionMenuDependencies extends InvocationRunnerDependencies {
   connectedWorkspaceIds?: () => readonly string[] | undefined
   /** Whether `profiles` is known; until then a prompt keeps its profile */
   areProfilesLoaded?: () => boolean
+  confirmedMissingProfileIds?: () => ReadonlySet<string>
   /** The prompt library the items of the `chatPrompt` type refer to */
   chatPrompts?: () => readonly ChatPromptConfig[] | undefined
   openProfileChat?: (
@@ -213,27 +214,36 @@ export function createActionMenuModel(deps: ActionMenuDependencies) {
     }
   }
 
+  const runnableChatPrompt = (promptId: string) =>
+    describeChatPrompts(
+      deps.chatPrompts?.()?.filter((item) => item.id === promptId),
+      {
+        profiles: deps.profiles?.() ?? [],
+        areProfilesLoaded: deps.areProfilesLoaded?.() ?? true,
+        confirmedMissingProfileIds: deps.confirmedMissingProfileIds?.(),
+        connectedWorkspaceIds: deps.connectedWorkspaceIds?.(),
+      }
+    )[0]
+
   /** A prompt opens the quick AI request with it, with or without text */
   const createChatPromptActionItem = (
     promptId: string
   ): ActionItem | undefined => {
-    const prompt = deps.chatPrompts?.()?.find((item) => item.id === promptId)
-    if (!prompt?.rule.trim()) return undefined
-    const connected = deps.connectedWorkspaceIds?.()
-    if (prompt.vaultId && connected && !connected.includes(prompt.vaultId)) {
-      return undefined
-    }
-    const view = describeChatPrompt(prompt, {
-      profiles: deps.profiles?.() ?? [],
-      areProfilesLoaded: deps.areProfilesLoaded?.() ?? true,
-      connectedWorkspaceIds: connected,
-    })
+    const view = runnableChatPrompt(promptId)
+    if (!view) return undefined
     return {
       id: `chatPrompt:${promptId}`,
       name: view.label,
       icon: 'mdi:lightning-bolt-outline',
       action: async (text: string) => {
-        deps.openChatPrompt?.(text ?? '', prompt.rule.trim(), view.runProfileId)
+        const current = runnableChatPrompt(promptId)
+        if (current) {
+          deps.openChatPrompt?.(
+            text ?? '',
+            current.prompt.rule.trim(),
+            current.runProfileId
+          )
+        }
       },
     }
   }

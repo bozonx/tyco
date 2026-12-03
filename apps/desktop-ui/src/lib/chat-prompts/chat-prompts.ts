@@ -7,7 +7,10 @@ import type {
   UserConfig,
 } from '@tyco/shared'
 
-import { nameFromPrompt, nextNumberedId } from '../shortcut-slots/slot-prompt'
+import {
+  createLibraryItemId,
+  nameFromPrompt,
+} from '../shortcut-slots/slot-prompt'
 import { configProfileKey } from '../ai-profiles/profile-ref'
 
 const ID_PREFIX = 'chat-prompt'
@@ -43,9 +46,10 @@ export interface DescribeChatPromptsOptions {
    * missing its profile
    */
   areProfilesLoaded: boolean
+  confirmedMissingProfileIds?: ReadonlySet<string>
   /**
-   * The attached workspaces that are there; the prompts of a profile of another
-   * one are hidden until it is back. Unset: every workspace counts
+   * The known connected workspaces. An unset list leaves the availability of
+   * attached workspaces unknown.
    */
   connectedWorkspaceIds?: readonly string[]
 }
@@ -88,7 +92,10 @@ export function describeChatPrompt(
     }
   }
   const profile = options.profiles.find((item) => item.id === profileKey)
-  const isProfileMissing = options.areProfilesLoaded && !profile
+  const isProfileMissing =
+    options.areProfilesLoaded &&
+    !profile &&
+    (options.confirmedMissingProfileIds?.has(profileKey) ?? true)
   return {
     prompt,
     label,
@@ -104,14 +111,22 @@ export function describeChatPrompts(
   items: readonly ChatPromptConfig[] | undefined,
   options: DescribeChatPromptsOptions
 ): ChatPromptView[] {
-  const connected = options.connectedWorkspaceIds
   return (items ?? [])
     .filter((prompt) => prompt.rule.trim())
     .filter(
       (prompt) =>
-        !connected || !prompt.vaultId || connected.includes(prompt.vaultId)
+        !prompt.profileId ||
+        (options.areProfilesLoaded &&
+          (!prompt.vaultId ||
+            options.connectedWorkspaceIds?.includes(prompt.vaultId)))
     )
     .map((prompt) => describeChatPrompt(prompt, options))
+    .filter(
+      ({ prompt, isProfileMissing }) =>
+        !prompt.profileId ||
+        isProfileMissing ||
+        options.profiles.some(({ id }) => id === configProfileKey(prompt))
+    )
 }
 
 /**
@@ -145,12 +160,9 @@ export function filterChatPrompts(
   )
 }
 
-/** A new empty prompt with an id none of `items` has */
-export function newChatPrompt(
-  items: readonly ChatPromptConfig[],
-  profileId = ''
-): ChatPromptConfig {
-  return { id: nextNumberedId(items, ID_PREFIX), name: '', rule: '', profileId }
+/** A new empty prompt with an independent id */
+export function newChatPrompt(profileId = ''): ChatPromptConfig {
+  return { id: createLibraryItemId(ID_PREFIX), name: '', rule: '', profileId }
 }
 
 /** The prompts with the one at `from` moved to `to` */
@@ -233,7 +245,7 @@ export function chatPromptProfileOptions(
       id: profileKey,
       name: isDisconnected
         ? (labels.disconnectedWorkspace ?? labels.missingProfile)
-        : options.areProfilesLoaded
+        : describeChatPrompt(prompt, options).isProfileMissing
           ? labels.missingProfile
           : profileKey,
     })

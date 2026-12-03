@@ -9,6 +9,7 @@ const ERROR_CODES: ReadonlySet<string> = new Set(DESKTOP_ERROR_CODES)
 /** The i18n key of the summary the user sees for each error code */
 export const DESKTOP_ERROR_KEYS: Readonly<Record<DesktopErrorCode, string>> = {
   operationFailed: 'desktopErrors.operationFailed',
+  pasteClipboardFallback: 'desktopErrors.pasteClipboardFallback',
   configConflict: 'desktopErrors.configConflict',
   serviceUnavailable: 'desktopErrors.serviceUnavailable',
   busy: 'desktopErrors.busy',

@@ -77,6 +77,7 @@ export function createLlmRequest(deps: LlmRequestDependencies) {
       instructions?: string
       rules?: string
       canUseTools?: boolean
+      preserveInputWhitespace?: boolean
     }
   ): Promise<LlmPrompt | null> {
     const imageBytes = new Map<string, Uint8Array<ArrayBuffer>>()
@@ -105,6 +106,7 @@ export function createLlmRequest(deps: LlmRequestDependencies) {
       rules: options.rules,
       rulePrefix: deps.rulePrefix(),
       canUseTools: options.canUseTools,
+      preserveInputWhitespace: options.preserveInputWhitespace,
     })
   }
 
@@ -115,7 +117,10 @@ export function createLlmRequest(deps: LlmRequestDependencies) {
     options: AiRequestOptions & { instructions?: string; rules?: string } = {}
   ) {
     try {
-      const prompt = await preparePrompt(messages, options)
+      const prompt = await preparePrompt(messages, {
+        ...options,
+        preserveInputWhitespace: taskName === 'rewrite',
+      })
       if (!prompt) return ''
 
       return await deps.client.run(taskName, prompt, {

@@ -474,6 +474,7 @@
     "ioError": "Não foi possível ler ou gravar um arquivo",
     "notFound": "Não encontrado",
     "operationFailed": "A operação falhou",
+    "pasteClipboardFallback": "Não foi possível inserir o texto. O resultado está na área de transferência",
     "permissionDenied": "Permissão negada",
     "resourceLimit": "Um limite foi atingido",
     "runtimeError": "O app encontrou um erro interno",

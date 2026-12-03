@@ -474,6 +474,7 @@
     "ioError": "Eine Datei konnte nicht gelesen oder geschrieben werden",
     "notFound": "Nicht gefunden",
     "operationFailed": "Der Vorgang ist fehlgeschlagen",
+    "pasteClipboardFallback": "Der Text konnte nicht eingefügt werden. Das Ergebnis ist in der Zwischenablage",
     "permissionDenied": "Zugriff verweigert",
     "resourceLimit": "Ein Limit wurde erreicht",
     "runtimeError": "In der App ist ein interner Fehler aufgetreten",

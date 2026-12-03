@@ -35,7 +35,19 @@
             />
           </template>
         </SearchShortcutGrid>
-        <div v-if="!profileViews.length" class="chat-prompts-empty-actions">
+        <InlineNotice
+          v-if="profileLoadError"
+          kind="error"
+          :message="profileLoadError"
+        >
+          <Button size="sm" variant="ghost" @click="retryProfiles">
+            {{ t('common.retry') }}
+          </Button>
+        </InlineNotice>
+        <div
+          v-else-if="!profileViews.length"
+          class="chat-prompts-empty-actions"
+        >
           <Button size="sm" variant="ghost" tabindex="-1" @click="openSettings">
             {{ t('chatPrompts.openSettings') }}
           </Button>
@@ -58,6 +70,7 @@ import {
 } from '../../lib/chat-prompts/chat-prompts'
 import { appNavigation } from '../../navigation'
 import Button from '../common/Button.vue'
+import InlineNotice from '../common/InlineNotice.vue'
 import MenuSurface from '../common/MenuSurface.vue'
 import SearchShortcutGrid from '../menu/SearchShortcutGrid.vue'
 import ChatPromptProfileBadge from './ChatPromptProfileBadge.vue'
@@ -71,7 +84,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const { chat: chatStore } = useChatScope()
-const { views } = useChatPrompts()
+const { views, profileLoadError, retryProfiles } = useChatPrompts()
 const surfaceRef = ref<InstanceType<typeof MenuSurface> | null>(null)
 const canTeleport = ref(false)
 const query = ref('')

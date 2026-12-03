@@ -181,6 +181,18 @@ describe('LLM application actions', () => {
     expect(f.aiRequest).not.toHaveBeenCalled()
   })
 
+  it.each(['```json\n{}\n```', '<output>Words</output>', 'Result: prose'])(
+    'preserves the format requested by rewrite rules (%s)',
+    async (output) => {
+      const f = fixture()
+      f.aiRequest.mockResolvedValue(output)
+      expect(await f.actions.transformationPrompt('Convert', 'Sample')).toBe(
+        output
+      )
+      expect(await f.actions.stylingPrompt('Restyle', 'Sample')).toBe(output)
+    }
+  )
+
   it('reports no empty text when errors are not reported', async () => {
     const f = fixture()
     expect(await f.actions.correctText(' ', { notifyError: false })).toBe('')

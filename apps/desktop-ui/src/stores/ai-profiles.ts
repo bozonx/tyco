@@ -7,7 +7,12 @@ import {
 } from '@tyco/shared'
 
 import { clientLogger } from '../lib/logger'
-import { joinRef, workspaceOfRef } from '../lib/ai-profiles/profile-ref'
+import {
+  configProfileKey,
+  joinRef,
+  splitRef,
+  workspaceOfRef,
+} from '../lib/ai-profiles/profile-ref'
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, readonly, ref, watch } from 'vue'
 import { desktopClient } from '../lib/desktop/client'
@@ -106,45 +111,118 @@ export const useAiProfilesStore = defineStore('ai-profiles', () => {
           .map((workspace) => workspace.workspaceId)
       : undefined
   )
-  const loadWorkspaces = async () => {
-    workspaces.value = resultOrThrow(await call('list_ai_workspaces'))
-    areWorkspacesLoaded.value = true
-  }
-
-  /** Why the workspace cannot be read, e.g. its configured folder is unavailable */
+  /** Why profiles or projects could not be read. */
   const workspaceError = ref('')
+  const profileLoadError = ref('')
   const isLoaded = ref(false)
+  const areProfilesLoaded = ref(false)
+  const confirmedMissingProfileIds = ref<ReadonlySet<string>>(new Set())
+  const promptProfileIds = computed(() => [
+    ...new Set(
+      desktopStore.userConfig.chatPrompts.items
+        .filter(({ profileId, rule }) => profileId && rule.trim())
+        .map(configProfileKey)
+    ),
+  ])
 
   let loadRequest = 0
-  /** Reads the workspace anew; a load started later wins */
-  const loadAll = async (): Promise<void> => {
-    const request = ++loadRequest
-    let active = true
-    const isCurrent = () => active && request === loadRequest
-    try {
-      await Promise.all([
-        profilesModel.loadProfiles(isCurrent),
-        projectsModel.loadProjects(isCurrent),
-        loadWorkspaces().catch((error) =>
-          clientLogger.error(
-            'Could not list AI workspaces',
-            error,
-            'ai-profiles'
-          )
-        ),
-      ])
-      if (request !== loadRequest) return
-      workspaceError.value = ''
-    } catch (error) {
-      if (request !== loadRequest) return
-      profilesModel.profiles.value = []
-      projectsModel.projects.value = []
-      workspaceError.value = describeError(error, translate)
-    } finally {
-      active = false
-      if (request === loadRequest) isLoaded.value = true
+  let pendingLoad: Promise<void> | undefined
+  const readAll = async (request: number): Promise<void> => {
+    const isCurrent = () => request === loadRequest
+    const [profiles, projects, availableWorkspaces] = await Promise.allSettled([
+      profilesModel.loadProfiles(isCurrent),
+      projectsModel.loadProjects(isCurrent),
+      call('list_ai_workspaces').then((result) => resultOrThrow(result)),
+    ])
+    if (!isCurrent()) return
+
+    if (projects.status === 'rejected') projectsModel.projects.value = []
+
+    areWorkspacesLoaded.value = availableWorkspaces.status === 'fulfilled'
+    if (availableWorkspaces.status === 'fulfilled') {
+      workspaces.value = availableWorkspaces.value
+    } else {
+      clientLogger.error(
+        'Could not list AI workspaces',
+        availableWorkspaces.reason,
+        'ai-profiles'
+      )
     }
+
+    // Listing skips unreadable entries. Confirm an absent reference before
+    // letting its prompt run outside the profile.
+    const profileListIsCurrent =
+      profiles.status === 'fulfilled' && profiles.value
+    const knownIds = new Set(profilesModel.profiles.value.map(({ id }) => id))
+    const connectedIds = new Set(
+      availableWorkspaces.status === 'fulfilled'
+        ? availableWorkspaces.value
+            .filter(({ status }) => status === 'connected')
+            .map(({ workspaceId }) => workspaceId)
+        : []
+    )
+    const missingIds = new Set<string>()
+    let lookupError = ''
+    if (profileListIsCurrent) {
+      await Promise.all(
+        promptProfileIds.value
+          .filter(
+            (id) =>
+              connectedIds.has(splitRef(id).workspaceId) && !knownIds.has(id)
+          )
+          .map(async (id) => {
+            const result = await call('get_ai_profile', { id })
+            if (!result.success) {
+              if (result.errorCode === 'notFound') missingIds.add(id)
+              else lookupError = result.error
+            }
+          })
+      )
+    }
+    if (!isCurrent()) return
+
+    areProfilesLoaded.value = profileListIsCurrent
+    confirmedMissingProfileIds.value = missingIds
+    const failure = [profiles, projects].find(
+      (result) => result.status === 'rejected'
+    )
+    workspaceError.value = failure
+      ? describeError(failure.reason, translate)
+      : ''
+    const profileFailure = [profiles, availableWorkspaces].find(
+      (result) => result.status === 'rejected'
+    )
+    profileLoadError.value = profileFailure
+      ? describeError(profileFailure.reason, translate)
+      : lookupError
+    isLoaded.value = true
   }
+
+  /** Reads the workspace anew; a load started later wins. */
+  const loadAll = (): Promise<void> => {
+    const request = ++loadRequest
+    areProfilesLoaded.value = false
+    profileLoadError.value = ''
+    pendingLoad = readAll(request).finally(() => {
+      if (request === loadRequest) pendingLoad = undefined
+    })
+    return pendingLoad
+  }
+
+  const ensurePromptProfilesLoaded = async (): Promise<void> => {
+    if (
+      !pendingLoad &&
+      (!areProfilesLoaded.value ||
+        !areWorkspacesLoaded.value ||
+        profileLoadError.value)
+    )
+      void loadAll()
+    while (pendingLoad) await pendingLoad
+  }
+
+  watch(promptProfileIds, (ids, previous) => {
+    if (ids.some((id) => !previous.includes(id))) void loadAll()
+  })
 
   const profileStorageRevisions = ref<Record<string, number>>({})
   let disposed = false
@@ -261,7 +339,7 @@ export const useAiProfilesStore = defineStore('ai-profiles', () => {
     resultOrThrow(
       await call('set_ai_workspace_chat_history', { workspaceId, chatHistory })
     )
-    await loadWorkspaces()
+    await loadAll()
   }
 
   /**
@@ -474,6 +552,10 @@ export const useAiProfilesStore = defineStore('ai-profiles', () => {
       return true
     },
     isLoaded: readonly(isLoaded),
+    areProfilesLoaded: readonly(areProfilesLoaded),
+    confirmedMissingProfileIds: readonly(confirmedMissingProfileIds),
+    profileLoadError: readonly(profileLoadError),
+    ensurePromptProfilesLoaded,
     loadAll,
     openWorkspaceDir,
     openProjectFolder,

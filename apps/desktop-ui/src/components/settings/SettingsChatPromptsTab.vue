@@ -160,7 +160,8 @@ const itemStyle = (index: number): CSSProperties | undefined => {
 
 const profileSources = computed(() => ({
   profiles: aiProfilesStore.profiles,
-  areProfilesLoaded: aiProfilesStore.isLoaded,
+  areProfilesLoaded: aiProfilesStore.areProfilesLoaded,
+  confirmedMissingProfileIds: aiProfilesStore.confirmedMissingProfileIds,
   connectedWorkspaceIds: aiProfilesStore.connectedWorkspaceIds,
 }))
 
@@ -178,7 +179,7 @@ const profileOptions = (prompt: ChatPromptConfig) =>
   })
 
 function addPrompt() {
-  setPrompts([...prompts.value, newChatPrompt(prompts.value)])
+  setPrompts([...prompts.value, newChatPrompt()])
   void nextTick(() => {
     const cards = listRef.value?.querySelectorAll('.chat-prompt-card')
     const lastCard = cards?.[cards.length - 1] as HTMLElement | undefined

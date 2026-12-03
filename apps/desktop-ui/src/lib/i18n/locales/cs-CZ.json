@@ -474,6 +474,7 @@
     "ioError": "Soubor nelze přečíst ani zapsat",
     "notFound": "Nenalezeno",
     "operationFailed": "Operace se nezdařila",
+    "pasteClipboardFallback": "Text se nepodařilo vložit. Výsledek je ve schránce",
     "permissionDenied": "Přístup odepřen",
     "resourceLimit": "Byl dosažen limit",
     "runtimeError": "V aplikaci došlo k vnitřní chybě",

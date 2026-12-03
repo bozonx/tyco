@@ -474,6 +474,7 @@
     "ioError": "无法读取或写入文件",
     "notFound": "未找到",
     "operationFailed": "操作失败",
+    "pasteClipboardFallback": "无法插入文本。结果已复制到剪贴板",
     "permissionDenied": "权限被拒绝",
     "resourceLimit": "已达到上限",
     "runtimeError": "应用发生内部错误",

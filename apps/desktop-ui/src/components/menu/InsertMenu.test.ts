@@ -270,13 +270,16 @@ describe('InsertMenu correction step', () => {
 
   it('saves text as a favorite when save button is clicked', async () => {
     desktop.setUserConfig({ favorites: { items: [] } })
-    const wrapper = mountMenu({ text: 'Sample text to save' })
+    const wrapper = mountMenu({ text: '  Sample text to save\n' })
     const saveBtn = wrapper.find('button[aria-label="action.saveAsFavorite"]')
     expect(saveBtn.exists()).toBe(true)
     await saveBtn.trigger('click')
     await wrapper.vm.$nextTick()
     expect(desktop.backend.userConfig.favorites.items).toEqual([
-      { id: 'favorite-1', text: 'Sample text to save' },
+      {
+        id: expect.stringMatching(/^favorite-[a-f0-9-]{36}$/),
+        text: '  Sample text to save\n',
+      },
     ])
   })
 

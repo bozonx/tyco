@@ -6,6 +6,7 @@ import {
   installFakeDesktop,
   type TestDesktop,
 } from '../../test/install-fake-desktop'
+import { FakeDesktopError } from '../../test/fake-desktop-backend'
 import FavoritesMenu from './FavoritesMenu.vue'
 import { MenuModals, useMenuModalsStore } from '../../stores/menu-modals'
 
@@ -211,6 +212,46 @@ describe('FavoritesMenu', () => {
     expect(desktop.backend.callsOf('paste_into_target_and_hide')).toEqual([])
     expect(writeText).toHaveBeenCalledWith('First favorite text')
     expect(desktop.backend.callsOf('hide_window')).toHaveLength(1)
+  })
+
+  it('leaves favorites open when clipboard access fails', async () => {
+    desktop.setState({ windowId: undefined })
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: vi
+          .fn()
+          .mockRejectedValue(new Error('Clipboard unavailable')),
+      },
+      configurable: true,
+    })
+    const menus = useMenuModalsStore()
+    menus.nextModal(MenuModals.FAVORITES)
+    const wrapper = mountMenu()
+    await wrapper.get('.search-grid-cell').trigger('click')
+    await flushPromises()
+
+    expect(menus.currentModal).toBe(MenuModals.FAVORITES)
+    expect(desktop.backend.callsOf('hide_window')).toHaveLength(0)
+  })
+
+  it('reports the native clipboard fallback through a desktop notification', async () => {
+    desktop.backend.handle('paste_into_target_and_hide', () => {
+      throw new FakeDesktopError({
+        code: 'pasteClipboardFallback',
+        message: 'Target rejected paste',
+      })
+    })
+    desktop.backend.handle('show_desktop_notification', () => undefined)
+    const wrapper = mountMenu()
+    await wrapper.get('.search-grid-cell').trigger('click')
+    await flushPromises()
+
+    expect(desktop.backend.callsOf('show_desktop_notification')).toEqual([
+      {
+        summary: 'toast.insertFailed',
+        body: 'selection.resultInClipboard\nTarget rejected paste',
+      },
+    ])
   })
 
   it('replaces editor selection and closes modals when on editor route', async () => {

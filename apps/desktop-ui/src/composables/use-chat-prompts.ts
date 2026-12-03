@@ -12,15 +12,23 @@ export function useChatPrompts() {
   const desktopStore = useDesktopStore()
   const aiProfilesStore = useAiProfilesStore()
 
-  if (!aiProfilesStore.isLoaded) void aiProfilesStore.loadAll()
+  if (
+    desktopStore.userConfig.chatPrompts.items.some((prompt) => prompt.profileId)
+  )
+    void aiProfilesStore.ensurePromptProfilesLoaded()
 
   const views = computed<ChatPromptView[]>(() =>
     describeChatPrompts(desktopStore.userConfig.chatPrompts?.items, {
       profiles: aiProfilesStore.profiles,
-      areProfilesLoaded: aiProfilesStore.isLoaded,
+      areProfilesLoaded: aiProfilesStore.areProfilesLoaded,
+      confirmedMissingProfileIds: aiProfilesStore.confirmedMissingProfileIds,
       connectedWorkspaceIds: aiProfilesStore.connectedWorkspaceIds,
     })
   )
 
-  return { views }
+  return {
+    views,
+    profileLoadError: computed(() => aiProfilesStore.profileLoadError),
+    retryProfiles: aiProfilesStore.ensurePromptProfilesLoaded,
+  }
 }

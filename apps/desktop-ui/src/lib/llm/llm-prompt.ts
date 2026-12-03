@@ -23,6 +23,7 @@ export interface LlmPromptOptions {
    * and results, and retold as text otherwise
    */
   canUseTools?: boolean
+  preserveInputWhitespace?: boolean
 }
 
 function messageContent(
@@ -66,7 +67,10 @@ export function buildLlmPrompt(
   const messages = conversation
     .filter((message) => message.role !== 'developer')
     .flatMap((message): ModelMessage[] => {
-      const text = messageContent(message, files)
+      const text =
+        typeof input === 'string' && options.preserveInputWhitespace
+          ? input
+          : messageContent(message, files)
       if (message.role === 'assistant') {
         return assistantMessages(message, text, options.canUseTools ?? false)
       }

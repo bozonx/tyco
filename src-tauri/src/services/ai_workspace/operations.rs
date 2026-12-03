@@ -155,10 +155,12 @@ pub(super) fn profile_dir(workspace_root: &Path, id: &str) -> Result<PathBuf, Ap
 /// The folder of a profile that exists; nothing is created for an unknown id.
 pub(super) fn existing_profile_dir(workspace_root: &Path, id: &str) -> Result<PathBuf, AppError> {
     let dir = profile_dir(workspace_root, id)?;
-    if !dir.join(PROFILE_FILE).is_file() {
-        return Err(not_found("Profile", id));
+    match fs::metadata(dir.join(PROFILE_FILE)) {
+        Ok(metadata) if metadata.is_file() => Ok(dir),
+        Ok(_) => Err(AppError::InvalidData("Profile path is not a file".into())),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Err(not_found("Profile", id)),
+        Err(error) => Err(error.into()),
     }
-    Ok(dir)
 }
 
 fn validate_profile(profile: &AiProfile) -> Result<(), AppError> {
