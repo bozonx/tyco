@@ -30,6 +30,7 @@ fn run_at(id: u64, started_at: Instant) -> SelectionRun {
         id,
         is_external: false,
         captured_text: None,
+        position: None,
         target: SelectionTarget {
             id: String::from("window"),
             is_terminal: false,

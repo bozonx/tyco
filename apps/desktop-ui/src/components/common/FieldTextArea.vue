@@ -9,8 +9,7 @@
     }"
     :rows="autoResize ? 1 : rows"
     :placeholder="placeholder"
-    :value="value"
-    @input="handleInput"
+    v-model="value"
     @select="handleSelect"
     @mouseup="handleSelect"
     @keyup="handleSelect"
@@ -46,7 +45,13 @@ const emit = defineEmits<{
 
 const textareaRef = ref<HTMLTextAreaElement | null>(null)
 
-const value = computed(() => props.modelValue || '')
+const value = computed({
+  get: () => props.modelValue || '',
+  set: (next: string) => {
+    emit('update:modelValue', next)
+    if (props.autoResize) adjustHeight()
+  },
+})
 
 const { resize: adjustHeight } = useTextareaAutosize(
   textareaRef,
@@ -56,15 +61,6 @@ const { resize: adjustHeight } = useTextareaAutosize(
     maxHeight: props.maxAutoHeight ?? 200,
   })
 )
-
-function handleInput(event: Event) {
-  const next = (event.target as HTMLTextAreaElement).value
-
-  emit('update:modelValue', next)
-  if (props.autoResize) {
-    adjustHeight()
-  }
-}
 
 const handleSelect = () => {
   if (!textareaRef.value) return

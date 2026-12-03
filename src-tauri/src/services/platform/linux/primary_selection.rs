@@ -34,6 +34,7 @@ const MAX_FAILURES: u32 = 5;
 #[derive(Debug, Default)]
 struct SelectionOriginState {
     watching: bool,
+    revision: u64,
     /// `wl-paste --watch` reports the selection it finds at start, which was
     /// made before the watch, in a window nobody knows.
     initial_pending: bool,
@@ -44,6 +45,7 @@ struct SelectionOriginState {
 
 impl SelectionOriginState {
     fn watch_started(&mut self) {
+        self.revision += 1;
         self.watching = true;
         self.initial_pending = true;
         self.owner_window_id = None;
@@ -55,6 +57,7 @@ impl SelectionOriginState {
     }
 
     fn selection_changed(&mut self, focused: Option<String>) {
+        self.revision += 1;
         if std::mem::take(&mut self.initial_pending) {
             self.owner_window_id = None;
             return;
@@ -87,6 +90,13 @@ pub fn is_selection_from_window(window_id: Option<&str>) -> Option<bool> {
         return None;
     }
     update(|state| state.is_selection_from_window(window_id))
+}
+
+/// A generation for a primary selection attributed to this window.
+pub(crate) fn revision_for_window(window_id: &str) -> Option<u64> {
+    update(|state| {
+        (state.is_selection_from_window(Some(window_id)) == Some(true)).then_some(state.revision)
+    })
 }
 
 /// Follows the changes of the primary selection for as long as Tyco runs.

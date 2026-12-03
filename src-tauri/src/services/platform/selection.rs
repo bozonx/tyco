@@ -28,11 +28,11 @@ use serde_json::Value;
 use crate::errors::AppError;
 #[cfg(any(target_os = "linux", target_os = "windows", test))]
 use crate::services::clock::{MonotonicClock, SystemClock};
-#[cfg(any(target_os = "linux", target_os = "windows", test))]
-use crate::services::selection_replace::SelectionTarget;
 use crate::services::selection_replace::{
     SelectionFinishStatus, SelectionRun, SelectionRunError, SelectionRunErrorCode,
 };
+#[cfg(any(target_os = "linux", target_os = "windows", test))]
+use crate::services::selection_replace::{SelectionPosition, SelectionTarget};
 
 /// The window that has the keyboard focus now. The tracker knows its class,
 /// which tells a terminal; without it X11 can still tell the window.
@@ -75,11 +75,12 @@ fn probe_text() -> String {
 }
 
 #[cfg(any(target_os = "linux", target_os = "windows"))]
-fn new_run(target: SelectionTarget) -> SelectionRun {
+fn new_run(target: SelectionTarget, position: Option<SelectionPosition>) -> SelectionRun {
     SelectionRun {
         id: 0,
         is_external: false,
         captured_text: None,
+        position,
         target,
         started_at: Instant::now(),
     }
@@ -100,8 +101,28 @@ fn no_target_error() -> SelectionRunError {
 }
 
 #[cfg(target_os = "linux")]
+fn selection_position(id: &str) -> Option<SelectionPosition> {
+    if super::session::current().is_x11() {
+        let owner = super::linux::x11::primary_owner()?;
+        let timestamp = super::linux::clipboard_restore::x11_primary_timestamp()?;
+        return (super::linux::x11::primary_owner() == Some(owner))
+            .then_some(SelectionPosition::X11Primary { owner, timestamp });
+    }
+    super::linux::primary_selection::revision_for_window(id)
+        .map(SelectionPosition::PrimarySelection)
+}
+
+#[cfg(target_os = "windows")]
+fn selection_position(id: &str) -> Option<SelectionPosition> {
+    super::windows::selection_position(id)
+}
+
+#[cfg(target_os = "linux")]
 pub(crate) fn capture(user_config: &Value) -> Result<(String, SelectionRun), SelectionRunError> {
     let target = active_target().ok_or_else(no_target_error)?;
+    let position = (!target.is_terminal)
+        .then(|| selection_position(&target.id))
+        .flatten();
     let text = if target.is_terminal {
         terminal_selection(&target.id)?
     } else {
@@ -117,7 +138,12 @@ pub(crate) fn capture(user_config: &Value) -> Result<(String, SelectionRun), Sel
             &target.id,
         )?
     };
-    Ok((text, new_run(target)))
+    let position = position.filter(|expected| {
+        super::linux::clipboard_restore::read_primary()
+            .is_some_and(|primary| same_text(&primary, &text))
+            && selection_position(&target.id) == Some(*expected)
+    });
+    Ok((text, new_run(target, position)))
 }
 
 /// The selection of a terminal, from the primary selection, which it fills
@@ -167,13 +193,18 @@ pub(crate) fn capture(_user_config: &Value) -> Result<(String, SelectionRun), Se
     })?;
     let probe = WindowsCopyProbe::new(keys);
     let operation = super::clipboard::session().begin();
+    let position = selection_position(&id);
     let text = copy_selection(&probe, &SystemCaptureClipboard(&operation), &id)?;
+    let position = position.filter(|expected| selection_position(&id) == Some(*expected));
     Ok((
         text,
-        new_run(SelectionTarget {
-            id,
-            is_terminal: keys.is_terminal(),
-        }),
+        new_run(
+            SelectionTarget {
+                id,
+                is_terminal: keys.is_terminal(),
+            },
+            position,
+        ),
     ))
 }
 
@@ -475,6 +506,7 @@ trait PasteExecutor {
     ) -> Result<CopyOutcome, AppError>;
     fn write_text(&self, text: &str) -> Result<(), AppError>;
     fn active_target_id(&self) -> Option<String>;
+    fn selection_position(&self, target: &SelectionTarget) -> Option<SelectionPosition>;
     fn paste_keys(&self, config: &Value, target: &SelectionTarget) -> Result<(), AppError>;
     fn restore_now(&self, snapshot: &Self::Snapshot);
     fn restore_later(&self, snapshot: Self::Snapshot, text: String);
@@ -509,6 +541,10 @@ fn paste_with<E: PasteExecutor>(
         executor.write_text(&text)?;
         return Ok(SelectionFinishStatus::CopiedToClipboard);
     }
+    let Some(position) = run.position else {
+        executor.write_text(&text)?;
+        return Ok(SelectionFinishStatus::UnverifiedSelection);
+    };
     let snapshot = executor.snapshot();
     let give_back = |snapshot: Option<E::Snapshot>| {
         if let Some(snapshot) = snapshot {
@@ -536,8 +572,15 @@ fn paste_with<E: PasteExecutor>(
         give_back(snapshot);
         return Err(error);
     }
+    let current_position = executor.selection_position(&run.target);
     if executor.active_target_id().as_deref() != Some(run.target.id.as_str()) {
         return Ok(SelectionFinishStatus::CopiedToClipboard);
+    }
+    if current_position.is_none() {
+        return Ok(SelectionFinishStatus::UnverifiedSelection);
+    }
+    if current_position != Some(position) {
+        return Ok(SelectionFinishStatus::SelectionChanged);
     }
     executor.paste_keys(config, &run.target)?;
     if let Some(snapshot) = snapshot {
@@ -590,6 +633,9 @@ impl PasteExecutor for SystemPasteExecutor<'_> {
         {
             super::windows::focused_foreground_target()
         }
+    }
+    fn selection_position(&self, target: &SelectionTarget) -> Option<SelectionPosition> {
+        selection_position(&target.id)
     }
     fn paste_keys(&self, config: &Value, target: &SelectionTarget) -> Result<(), AppError> {
         #[cfg(target_os = "linux")]
@@ -844,6 +890,7 @@ mod tests {
         focused: RefCell<Vec<Option<&'static str>>>,
         copied: fn() -> Result<CopyOutcome, AppError>,
         paste_fails: bool,
+        position: Option<SelectionPosition>,
         calls: RefCell<Vec<String>>,
     }
 
@@ -852,6 +899,7 @@ mod tests {
             focused: RefCell::new(vec![Some("target")]),
             copied,
             paste_fails: false,
+            position: Some(SelectionPosition::PrimarySelection(1)),
             calls: RefCell::new(Vec::new()),
         }
     }
@@ -883,6 +931,9 @@ mod tests {
             };
             current.map(str::to_owned)
         }
+        fn selection_position(&self, _: &SelectionTarget) -> Option<SelectionPosition> {
+            self.position
+        }
         fn paste_keys(&self, _config: &Value, _target: &SelectionTarget) -> Result<(), AppError> {
             self.calls.borrow_mut().push("paste".into());
             if self.paste_fails {
@@ -906,6 +957,7 @@ mod tests {
             id: 1,
             is_external: false,
             captured_text: Some("line one\nline two".into()),
+            position: Some(SelectionPosition::PrimarySelection(1)),
             target: SelectionTarget {
                 id: "target".into(),
                 is_terminal,
@@ -953,6 +1005,33 @@ mod tests {
                 ["snapshot", "copy", "write:result"]
             );
         }
+    }
+
+    #[test]
+    fn different_positions_of_identical_text_do_not_paste() {
+        let executor = Executor {
+            position: Some(SelectionPosition::PrimarySelection(2)),
+            ..new_executor(unchanged)
+        };
+        assert_eq!(
+            paste_with(&executor, &Value::Null, run(false), "result".into()).unwrap(),
+            SelectionFinishStatus::SelectionChanged
+        );
+        assert!(!executor.calls.borrow().iter().any(|call| call == "paste"));
+    }
+
+    #[test]
+    fn a_selection_without_a_known_position_goes_to_clipboard() {
+        let executor = new_executor(unchanged);
+        let run = SelectionRun {
+            position: None,
+            ..run(false)
+        };
+        assert_eq!(
+            paste_with(&executor, &Value::Null, run, "result".into()).unwrap(),
+            SelectionFinishStatus::UnverifiedSelection
+        );
+        assert_eq!(*executor.calls.borrow(), ["write:result"]);
     }
 
     #[test]

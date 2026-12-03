@@ -505,6 +505,15 @@
     "uppercase": "VELIKA SLOVA"
   },
   "editor": {
+    "spelling": {
+      "title": "Pravopis",
+      "interfaceLanguage": "Jezik sučelja",
+      "off": "Isključeno",
+      "add": "Dodaj u rječnik",
+      "ignore": "Zanemari riječ",
+      "unavailable": "Provjera pravopisa nije dostupna",
+      "saveFailed": "Postavke pravopisa nisu se mogle spremiti"
+    },
     "appliesToSelection": "{action} (samo odabir)",
     "askAi": "Pitaj AI o tekstu",
     "case": "Velika/mala slova",
@@ -696,6 +705,7 @@
     "zh-TW": "Kineski (tradicionalni)"
   },
   "llmErrors": {
+    "unsafeCorrection": "Ispravak je znatno promijenio strukturu ili zaštićeni sadržaj izvornika",
     "auth": "Pružatelj je odbio ključ ili za njega nije spremljen ključ",
     "contentFilter": "Pružatelj je odbio odgovoriti",
     "contextLength": "Tekst je predug za ovaj model",
@@ -788,6 +798,7 @@
     "openEditorSettings": "Otvori postavke uređivača"
   },
   "selection": {
+    "unverifiedSelection": "Položaj odabira nije se mogao provjeriti. Rezultat je kopiran u međuspremnik.",
     "cancelled": "Otkazano",
     "done": "Gotovo",
     "emptyResult": "Model je vratio prazan rezultat",
@@ -1043,7 +1054,7 @@
     "imageQualityEconomy": "Štedljiva – do 1024 px",
     "imageQualityOriginal": "Najviša – do 8000 px",
     "inlineCorrectionExternalHint": "Pokrenite ovu naredbu iz skripte ili prečaca sustava. D-Bus: metoda CorrectSelection sučelja org.tyco.Interface.",
-    "inlineCorrectionHint": "Ispravlja tekst odabran u bilo kojoj aplikaciji i zamjenjuje ga na mjestu, bez otvaranja prozora Tyca. Ponovni pritisak prečaca prekida radnju.",
+    "inlineCorrectionHint": "Ispravlja odabrani tekst bez otvaranja prozora Tycoa. Ako se položaj odabira može provjeriti, tekst se zamjenjuje. U suprotnom se rezultat kopira u međuspremnik. Za otkazivanje ponovno pritisnite prečac.",
     "installPluginPackage": "Instaliraj paket dodatka",
     "installTrustedPlugin": "Instaliraj dodatak",
     "invalidBaseUrl": "Najprije unesite valjanu http(s) adresu",

@@ -107,6 +107,8 @@ pub enum SelectionFinishStatus {
     /// The selection changed while the action ran; the result waits in the
     /// clipboard instead of replacing other text.
     SelectionChanged,
+    /// The platform could not verify the position of the selection.
+    UnverifiedSelection,
     /// The selection is in a terminal, where it cannot be replaced; the
     /// result waits in the clipboard.
     #[serde(rename = "terminal")]
@@ -123,10 +125,21 @@ pub(crate) struct SelectionTarget {
     pub is_terminal: bool,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SelectionPosition {
+    #[cfg(any(target_os = "linux", test))]
+    PrimarySelection(u64),
+    #[cfg(target_os = "linux")]
+    X11Primary { owner: u32, timestamp: u32 },
+    #[cfg(target_os = "windows")]
+    EditControl { handle: isize, start: u32, end: u32 },
+}
+
 pub(crate) struct SelectionRun {
     pub id: u64,
     pub is_external: bool,
     pub captured_text: Option<String>,
+    pub position: Option<SelectionPosition>,
     pub target: SelectionTarget,
     pub started_at: Instant,
 }

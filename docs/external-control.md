@@ -456,17 +456,18 @@ the user had it. `--replace` requires `--selection`, overrides configured after-
 result back into the original target: the overlay hides first and the focus
 returns to that window. Empty replacement output is a failure.
 
-A changed foreground window prevents insertion: the result remains in the
-clipboard, the job fails with `SelectionFailed`, and its output remains
-available for recovery. No window is forcibly focused when an unrelated
+If the foreground window or selection changes, or the platform cannot verify
+the selection position, TyCo copies the result to the clipboard. The job fails
+with `SelectionFailed` and its output remains available for recovery. No window is forcibly focused when an unrelated
 application has taken focus.
 
 Without the global selection permission, the call asks the user first. The
 selection is captured before that prompt opens, since the prompt takes the
 focus away from it; it stays in memory only and is dropped if the user refuses.
 
-`tyco-ctl replace correction` corrects the selection in place, as the inline
-correction hotkey does, without a command of the library. It is meant for a
+`tyco-ctl replace correction` runs the same correction as the inline hotkey.
+It replaces a verified selection in place and copies the result to the
+clipboard when the selection cannot be verified. It is meant for a
 desktop shortcut: the capture starts after a short delay, once the keys of that
 shortcut are released, and the call returns without waiting for the result.
 While the selection permission is off it fails with `AccessDenied`.

@@ -505,6 +505,15 @@
     "uppercase": "MAIÚSCULAS"
   },
   "editor": {
+    "spelling": {
+      "title": "Ortografia",
+      "interfaceLanguage": "Idioma da interface",
+      "off": "Desativada",
+      "add": "Adicionar ao dicionário",
+      "ignore": "Ignorar palavra",
+      "unavailable": "A verificação ortográfica está indisponível",
+      "saveFailed": "Não foi possível salvar as preferências de ortografia"
+    },
     "appliesToSelection": "{action} (somente a seleção)",
     "askAi": "Perguntar à IA sobre o texto",
     "case": "Maiúsculas e minúsculas",
@@ -696,6 +705,7 @@
     "zh-TW": "Chinês (tradicional)"
   },
   "llmErrors": {
+    "unsafeCorrection": "A correção alterou significativamente a estrutura ou o conteúdo protegido do original",
     "auth": "O provedor recusou a chave, ou não há chave salva para ele",
     "contentFilter": "O provedor se recusou a responder",
     "contextLength": "O texto é longo demais para este modelo",
@@ -788,6 +798,7 @@
     "openEditorSettings": "Abrir configurações do editor"
   },
   "selection": {
+    "unverifiedSelection": "Não foi possível verificar a posição da seleção. O resultado foi copiado para a área de transferência.",
     "cancelled": "Cancelado",
     "done": "Concluído",
     "emptyResult": "O modelo retornou um resultado vazio",
@@ -1043,7 +1054,7 @@
     "imageQualityEconomy": "Econômica — até 1024 px",
     "imageQualityOriginal": "Máxima — até 8000 px",
     "inlineCorrectionExternalHint": "Execute este comando a partir de um script ou atalho do sistema. D-Bus: método CorrectSelection de org.tyco.Interface.",
-    "inlineCorrectionHint": "Corrige o texto selecionado em qualquer aplicativo e o substitui no lugar, sem abrir a janela do Tyco. Pressionar o atalho de novo cancela a operação.",
+    "inlineCorrectionHint": "Corrige o texto selecionado sem abrir a janela do Tyco. Se for possível verificar a posição da seleção, substitui o texto. Caso contrário, copia o resultado para a área de transferência. Pressione o atalho novamente para cancelar.",
     "installPluginPackage": "Instalar pacote de plugin",
     "installTrustedPlugin": "Instalar plugin",
     "invalidBaseUrl": "Primeiro digite um endereço http(s) válido",

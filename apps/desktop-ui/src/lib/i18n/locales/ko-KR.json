@@ -505,6 +505,15 @@
     "uppercase": "대문자"
   },
   "editor": {
+    "spelling": {
+      "title": "맞춤법",
+      "interfaceLanguage": "인터페이스 언어",
+      "off": "끄기",
+      "add": "사전에 추가",
+      "ignore": "단어 무시",
+      "unavailable": "맞춤법 검사를 사용할 수 없습니다",
+      "saveFailed": "맞춤법 설정을 저장하지 못했습니다"
+    },
     "appliesToSelection": "{action} (선택 영역만)",
     "askAi": "텍스트에 대해 AI에게 질문",
     "case": "대소문자",
@@ -696,6 +705,7 @@
     "zh-TW": "중국어 (번체)"
   },
   "llmErrors": {
+    "unsafeCorrection": "교정 결과가 원문의 구조 또는 보호된 내용을 크게 바꿨습니다",
     "auth": "제공자가 키를 거부했거나 저장된 키가 없습니다",
     "contentFilter": "제공자가 응답을 거부했습니다",
     "contextLength": "텍스트가 이 모델의 제한보다 너무 깁니다",
@@ -788,6 +798,7 @@
     "openEditorSettings": "편집기 설정 열기"
   },
   "selection": {
+    "unverifiedSelection": "선택 영역의 위치를 확인할 수 없어 결과를 클립보드에 복사했습니다.",
     "cancelled": "취소됨",
     "done": "완료",
     "emptyResult": "모델이 빈 결과를 반환했습니다",
@@ -1043,7 +1054,7 @@
     "imageQualityEconomy": "절약 — 최대 1024 px",
     "imageQualityOriginal": "최대 — 최대 8000 px",
     "inlineCorrectionExternalHint": "스크립트 또는 시스템 단축키에서 이 명령을 실행하세요. D-Bus: org.tyco.Interface의 CorrectSelection 메서드.",
-    "inlineCorrectionHint": "모든 애플리케이션에서 선택된 텍스트를 Tyco 창을 열지 않고 그 자리에서 교정하고 대체합니다. 단축키를 다시 누르면 작업이 취소됩니다.",
+    "inlineCorrectionHint": "Tyco 창을 열지 않고 선택한 텍스트를 교정합니다. 선택 영역의 위치를 확인할 수 있으면 텍스트를 바꾸고, 그렇지 않으면 결과를 클립보드에 복사합니다. 취소하려면 단축키를 다시 누르세요.",
     "installPluginPackage": "플러그인 패키지 설치",
     "installTrustedPlugin": "플러그인 설치",
     "invalidBaseUrl": "먼저 유효한 http(s) 주소를 입력하세요",

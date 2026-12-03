@@ -1,6 +1,6 @@
 // Generated from src-tauri by scripts/generate-desktop-commands.mjs.
 // Do not edit: run pnpm generate:desktop.
-// Source hash: a23a5729edc201d1ad7f1aa12e372b3c5125171acff7413f264199c0acda75c0
+// Source hash: c08730e762282f80361770635f28f59f2ec120f09975ecfe34b0d65fd28962d3
 import type { PluginManifest } from '@tyco/plugin-sdk'
 import type { ChatMessagePart } from '../desktop/chat'
 import type { UserConfig } from '../user-config'
@@ -1355,6 +1355,7 @@ export type SelectionFinishStatus =
   | 'pasted'
   | 'clipboard'
   | 'selectionChanged'
+  | 'unverifiedSelection'
   | 'terminal'
   | 'restored'
   | 'stale'

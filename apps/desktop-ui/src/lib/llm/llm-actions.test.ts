@@ -193,6 +193,14 @@ describe('LLM application actions', () => {
     expect(await f.actions.correctText('Fixd')).toBe('Fixed')
   })
 
+  it('rejects a correction whose wrapper contains no text', async () => {
+    const f = fixture()
+    f.aiRequest.mockResolvedValue('<result> </result>')
+    await expect(f.actions.correctText('Some text')).rejects.toMatchObject({
+      kind: 'invalid_output',
+    })
+  })
+
   it('preserves request failures for the caller', async () => {
     const f = fixture()
     const error = new Error('Provider unavailable')

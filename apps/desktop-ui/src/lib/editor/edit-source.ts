@@ -10,8 +10,8 @@ export type EditSource = 'plain' | 'ai' | 'voice' | 'paste' | 'clear'
  * tests.
  *
  * All of them stay under the standard `input` root so that extensions testing
- * `tr.isUserEvent('input')` (the upcoming spellchecker among them) still see
- * these edits. History only merges `input.type*` and `delete*`, so the custom
+ * `tr.isUserEvent('input')` (including spelling corrections) still see these
+ * edits. History only merges `input.type*` and `delete*`, so the custom
  * suffixes remain separate undo steps
  */
 export const EDIT_USER_EVENT: Record<EditSource, string> = {

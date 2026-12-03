@@ -58,8 +58,7 @@ const posAtPoint = (view: EditorView, x: number, y: number): number | null => {
 /**
  * Context menu on right click.
  *
- * The native menu is always suppressed: inside the Tauri webview it is useless
- * anyway, and correction suggestions come from our own dictionary
+ * TyCo supplies the menu and any suggestions from the configured dictionary.
  */
 export const editorMenusExtension = (
   options: EditorMenusOptions = {}

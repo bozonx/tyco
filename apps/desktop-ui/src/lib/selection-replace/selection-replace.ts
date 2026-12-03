@@ -13,12 +13,14 @@ import {
   type UserConfig,
   parseSelectionAction,
 } from '@tyco/shared'
+import { ensureSafeCorrection } from '../correction/safe-replacement'
 import { historyFailureOf } from '../history/history-failure'
 
 /** Why a result went to the clipboard instead of replacing the selection */
 const CLIPBOARD_MESSAGE_KEYS: Partial<Record<SelectionFinishStatus, string>> = {
   clipboard: 'selection.focusChanged',
   selectionChanged: 'selection.selectionChanged',
+  unverifiedSelection: 'selection.unverifiedSelection',
   terminal: 'selection.terminalSelection',
 }
 
@@ -155,6 +157,7 @@ export function createSelectionReplace(deps: SelectionReplaceDependencies) {
     let result: string
     try {
       result = await deps.run(action, event.text, controller.signal)
+      if (result.trim()) ensureSafeCorrection(event.text, result)
     } catch (error) {
       // the backend has given back what a cancelled or replaced run held; a
       // finish of it is told apart as stale

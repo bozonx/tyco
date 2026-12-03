@@ -2,10 +2,7 @@
   <div ref="containerRef" class="write-mode-container">
     <WriteLivePreview
       v-if="
-        isLiveMode &&
-        (textCorrectionStore.liveStatus === 'loading' ||
-          textCorrectionStore.liveStatus === 'error' ||
-          textCorrectionStore.liveCorrectedText)
+        isLiveMode && !isComposing && textCorrectionStore.liveStatus !== 'idle'
       "
       ref="livePreviewRef"
       :status="textCorrectionStore.liveStatus"
@@ -18,6 +15,9 @@
         ref="inputRef"
         class="flex-1"
         :max-height="inputMaxHeight"
+        @compositionstart="startComposition"
+        @compositionend="isComposing = false"
+        @blur="isComposing = false"
       />
     </div>
     <!-- mousedown.prevent keeps the focus and the caret in the input -->
@@ -110,6 +110,7 @@ const frameRef = ref<HTMLElement | null>(null)
 const hintRef = ref<HTMLElement | null>(null)
 // the input grows up to the top of the window, then scrolls
 const inputMaxHeight = ref(200)
+const isComposing = ref(false)
 
 const px = (value: string) => Number.parseFloat(value) || 0
 
@@ -145,6 +146,12 @@ function resetNav() {
 resetNav()
 
 function handleAcceptLiveCorrection(corrected: string) {
+  if (!acceptsInput() || menuModalsStore.pendingModal) return
+  if (
+    textCorrectionStore.getCachedLiveCorrection(quickInputStore.value) !==
+    corrected
+  )
+    return
   quickInputStore.setValue(corrected)
   inputRef.value?.focus()
 }
@@ -157,6 +164,7 @@ watch(
 watch(
   () => desktopStore.desktopState?.activationId,
   () => {
+    isComposing.value = false
     correctionWorkflowStore.cancelInsert()
     textCorrectionStore.resetLive()
     const { isWindowShown, mode } = desktopStore.desktopState
@@ -173,40 +181,48 @@ watch(
   { immediate: true }
 )
 
+function startComposition() {
+  isComposing.value = true
+  correctionWorkflowStore.cancelInsert()
+  correctionWorkflowStore.cancelPrecorrection()
+  textCorrectionStore.cancelLive()
+}
+
 watch(
-  () => quickInputStore.value,
-  (text) => {
-    if (menuModalsStore.pendingModal) correctionWorkflowStore.cancelInsert()
-    if (isLiveMode.value) {
+  [
+    () => quickInputStore.value,
+    correctionMode,
+    prefetch,
+    isComposing,
+    () => desktopStore.desktopState.activationId,
+  ],
+  ([text, mode, canPrefetch, composing], [previousText]) => {
+    if (text !== previousText && menuModalsStore.pendingModal)
+      correctionWorkflowStore.cancelInsert()
+    if (
+      composing ||
+      !desktopStore.desktopState.isWindowShown ||
+      desktopStore.desktopState.mode !== 'quickInput'
+    )
+      return
+    if (mode === 'live') {
+      correctionWorkflowStore.cancelPrecorrection()
       textCorrectionStore.handleLiveInput(text)
-    } else if (correctionMode.value === 'onSubmit') {
+    } else {
+      textCorrectionStore.resetLive()
       correctionWorkflowStore.schedulePrecorrection(
-        prefetch.value && canCorrect(text) ? text : null
+        mode === 'onSubmit' && canPrefetch && canCorrect(text) ? text : null
       )
     }
-  }
+  },
+  { immediate: true }
 )
-
-watch(correctionMode, (mode) => {
-  const text = quickInputStore.value
-  if (mode === 'live') {
-    correctionWorkflowStore.cancelPrecorrection()
-    textCorrectionStore.handleLiveInput(text)
-  } else if (mode === 'onSubmit') {
-    textCorrectionStore.resetLive()
-    correctionWorkflowStore.schedulePrecorrection(
-      prefetch.value && canCorrect(text) ? text : null
-    )
-  } else {
-    textCorrectionStore.resetLive()
-    correctionWorkflowStore.cancelPrecorrection()
-  }
-})
 
 watch(
   () => desktopStore.desktopState?.isWindowShown,
   (isShown) => {
     if (!isShown) {
+      isComposing.value = false
       correctionWorkflowStore.cancelInsert()
       correctionWorkflowStore.cancelPrecorrection()
       textCorrectionStore.resetLive()
@@ -232,6 +248,7 @@ function cancelAndClose() {
 
 /** Whether the input takes commands: not while a modal is over it. */
 const acceptsInput = () =>
+  !isComposing.value &&
   desktopStore.desktopState.isWindowShown &&
   desktopStore.desktopState.mode === 'quickInput' &&
   !menuModalsStore.hasOpenModal

@@ -44,6 +44,49 @@ test.describe('quick input', () => {
     await expect(input).toHaveValue('')
   })
 
+  test('protects live input during composition and applies only the current preview by keyboard', async ({
+    page,
+    desktop,
+  }) => {
+    installQuickWindow(desktop)
+    desktop.userConfig.quickWindow.correctionMode = 'live'
+    const llm = installLlm(desktop)
+    await page.goto('/')
+    const input = page.getByRole('textbox', { name: 'Enter text...' })
+    const apply = page.getByRole('button', { name: 'Click to apply' })
+    await page.clock.install()
+    await input.evaluate((node) => {
+      const field = node as HTMLTextAreaElement
+      field.dispatchEvent(
+        new CompositionEvent('compositionstart', { bubbles: true })
+      )
+      field.value = 'A partial composition.'
+      field.dispatchEvent(
+        new InputEvent('input', { bubbles: true, isComposing: true })
+      )
+    })
+    await page.clock.runFor(1_000)
+    await expect(apply).toHaveCount(0)
+    expect(llm.requests).toHaveLength(0)
+    await input.evaluate((node) => {
+      const field = node as HTMLTextAreaElement
+      field.value = 'A sentense.'
+      field.dispatchEvent(
+        new CompositionEvent('compositionend', { bubbles: true })
+      )
+    })
+    await llm.answer('A sentence.')
+    expect(llm.requests[0]?.body).toContain('A sentense.')
+    await expect(apply).toBeVisible()
+    await input.fill('A sentense. Extra words.')
+    await expect(apply).toHaveCount(0)
+    await llm.answer('A sentence. Extra words.', 1)
+    await apply.focus()
+    await page.keyboard.press('Enter')
+    await expect(input).toHaveValue('A sentence. Extra words.')
+    expect(desktop.callsOf('paste_into_target_and_hide')).toEqual([])
+  })
+
   test('keeps a discarded draft only in the history', async ({
     page,
     desktop,
@@ -203,7 +246,9 @@ test.describe('command configuration', () => {
     await command.getByRole('button', { name: /^Advanced/ }).click()
     await command.getByRole('combobox', { name: 'Action', exact: true }).click()
     await page.getByRole('option', { name: 'Show result', exact: true }).click()
-    await page.getByRole('button', { name: 'Actions', exact: true }).click()
+    await page
+      .getByRole('button', { name: 'Actions window', exact: true })
+      .click()
     const slot = page.locator('.shortcut-slot').first()
     await slot.getByRole('button', { name: 'Add', exact: true }).click()
     await expect

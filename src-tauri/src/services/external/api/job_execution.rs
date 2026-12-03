@@ -363,6 +363,9 @@ pub fn complete(app: &AppHandle, id: &str, mut completion: JobCompletion) {
             Ok(selection_replace::SelectionFinishStatus::SelectionChanged) if replace => {
                 Some("The selection changed; result is in the clipboard".into())
             }
+            Ok(selection_replace::SelectionFinishStatus::UnverifiedSelection) if replace => {
+                Some("Selection position could not be verified; result is in the clipboard".into())
+            }
             Ok(selection_replace::SelectionFinishStatus::TerminalClipboard) if replace => {
                 Some("A terminal selection cannot be replaced; result is in the clipboard".into())
             }

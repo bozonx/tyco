@@ -246,9 +246,9 @@ describe('createLiveCorrection', () => {
     expect(firstSignal.aborted).toBe(false)
     expect(deps.correct).toHaveBeenCalledTimes(1)
 
-    // First request finishes -> shows intermediate result and schedules follow-up
+    // First request finishes, but its result is already outdated.
     firstRequest.resolve('Fixed: Part1')
-    await vi.waitFor(() => expect(model.status.value).toBe('ready'))
+    await vi.waitFor(() => expect(model.status.value).toBe('idle'))
     expect(model.correctedText.value).toBe('Fixed: Part1')
 
     advanceTime(DEFAULT_LIVE_DEBOUNCE_MS)
@@ -291,6 +291,27 @@ describe('createLiveCorrection', () => {
     expect(deps.correct).toHaveBeenCalledOnce()
   })
 
+  it('keeps the preview unavailable after changing or shortening its source', async () => {
+    const { model } = setup()
+    await model.getFinalCorrection('Original text')
+    for (const text of ['Original text plus more', 'Hi']) {
+      model.handleInput(text)
+      expect(model.status.value).toBe('idle')
+      expect(model.getCachedCorrection(text)).toBeUndefined()
+    }
+  })
+
+  it('does not reschedule old input after an explicit request for newer text', async () => {
+    const { model, deps, hasDebounceTimer } = setup()
+    model.handleInput('Older text')
+    await model.getFinalCorrection('Current text')
+    expect(deps.correct).toHaveBeenCalledExactlyOnceWith(
+      'Current text',
+      expect.any(AbortSignal)
+    )
+    expect(hasDebounceTimer()).toBe(false)
+  })
+
   it('awaits in-flight request on getFinalCorrection', async () => {
     const { deps, model, fireTimer, advanceTime } = setup()
     const inFlight = deferred<string>()
@@ -302,6 +323,11 @@ describe('createLiveCorrection', () => {
 
     expect(model.status.value).toBe('loading')
     const finalPromise = model.getFinalCorrection('Pending input')
+    expect(deps.setTimer).toHaveBeenLastCalledWith(
+      expect.any(Function),
+      DEFAULT_FINAL_REQUEST_TIMEOUT_MS
+    )
+    expect(deps.correct).toHaveBeenCalledOnce()
     inFlight.resolve('Fixed: Pending input')
 
     const result = await finalPromise
@@ -395,7 +421,7 @@ describe('createLiveCorrection', () => {
     expect(deps.correct).toHaveBeenCalledOnce()
 
     fireRequestTimeout()
-    await vi.waitFor(() => expect(model.status.value).toBe('error'))
+    await vi.waitFor(() => expect(model.status.value).toBe('idle'))
     expect(hasDebounceTimer()).toBe(true)
     fireTimer()
     expect(deps.correct).toHaveBeenLastCalledWith(

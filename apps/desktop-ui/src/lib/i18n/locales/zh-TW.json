@@ -505,6 +505,15 @@
     "uppercase": "轉為大寫"
   },
   "editor": {
+    "spelling": {
+      "title": "拼字檢查",
+      "interfaceLanguage": "介面語言",
+      "off": "關閉",
+      "add": "新增至字典",
+      "ignore": "忽略單字",
+      "unavailable": "無法使用拼字檢查",
+      "saveFailed": "無法儲存拼字設定"
+    },
     "appliesToSelection": "{action}（僅限選取文字）",
     "askAi": "向 AI 詢問此文字",
     "case": "大小寫",
@@ -696,6 +705,7 @@
     "zh-TW": "中文（繁體）"
   },
   "llmErrors": {
+    "unsafeCorrection": "修正大幅變更了原文結構或受保護的內容",
     "auth": "提供者拒絕了金鑰，或尚未儲存該提供者的金鑰",
     "contentFilter": "提供者拒絕回覆",
     "contextLength": "文字長度超出此模型的上限",
@@ -788,6 +798,7 @@
     "openEditorSettings": "開啟編輯器設定"
   },
   "selection": {
+    "unverifiedSelection": "無法驗證選取範圍的位置。結果已複製到剪貼簿。",
     "cancelled": "已取消",
     "done": "完成",
     "emptyResult": "模型傳回了空白結果",
@@ -1043,7 +1054,7 @@
     "imageQualityEconomy": "省流 — 最高 1024 像素",
     "imageQualityOriginal": "最高品質 — 最高 8000 像素",
     "inlineCorrectionExternalHint": "從指令碼或系統快捷鍵執行此命令。D-Bus：org.tyco.Interface 的 CorrectSelection 方法。",
-    "inlineCorrectionHint": "校對在任何應用程式中選取的文字並就地取代，無需開啟 Tyco 視窗。再次按下快捷鍵可取消操作。",
+    "inlineCorrectionHint": "無須開啟 Tyco 視窗即可修正選取的文字。若能驗證選取範圍的位置，便直接取代文字，否則將結果複製到剪貼簿。再次按下快捷鍵即可取消。",
     "installPluginPackage": "安裝外掛程式套件",
     "installTrustedPlugin": "安裝外掛程式",
     "invalidBaseUrl": "請先輸入有效的 http(s) 位址",

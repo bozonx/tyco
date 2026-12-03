@@ -505,6 +505,15 @@
     "uppercase": "MAJUSCULE"
   },
   "editor": {
+    "spelling": {
+      "title": "Ortografie",
+      "interfaceLanguage": "Limba interfeței",
+      "off": "Dezactivată",
+      "add": "Adaugă în dicționar",
+      "ignore": "Ignoră cuvântul",
+      "unavailable": "Verificarea ortografică nu este disponibilă",
+      "saveFailed": "Preferințele de ortografie nu au putut fi salvate"
+    },
     "appliesToSelection": "{action} (doar selecția)",
     "askAi": "Întreabă AI despre text",
     "case": "Majuscule/minuscule",
@@ -696,6 +705,7 @@
     "zh-TW": "Chineză (tradițională)"
   },
   "llmErrors": {
+    "unsafeCorrection": "Corectura a schimbat semnificativ structura sau conținutul protejat al originalului",
     "auth": "Furnizorul a respins cheia sau nu există o cheie salvată pentru el",
     "contentFilter": "Furnizorul a refuzat să răspundă",
     "contextLength": "Textul este prea lung pentru acest model",
@@ -788,6 +798,7 @@
     "openEditorSettings": "Deschide setările editorului"
   },
   "selection": {
+    "unverifiedSelection": "Poziția selecției nu a putut fi verificată. Rezultatul a fost copiat în clipboard.",
     "cancelled": "Anulat",
     "done": "Gata",
     "emptyResult": "Modelul a returnat un rezultat gol",
@@ -1043,7 +1054,7 @@
     "imageQualityEconomy": "Economică – până la 1024 px",
     "imageQualityOriginal": "Maximă – până la 8000 px",
     "inlineCorrectionExternalHint": "Rulați această comandă dintr-un script sau dintr-o comandă rapidă de sistem. D-Bus: metoda CorrectSelection din org.tyco.Interface.",
-    "inlineCorrectionHint": "Corectează textul selectat în orice aplicație și îl înlocuiește pe loc, fără a deschide fereastra Tyco. Apăsarea din nou a comenzii rapide anulează operația.",
+    "inlineCorrectionHint": "Corectează textul selectat fără a deschide fereastra Tyco. Dacă poziția selecției poate fi verificată, textul este înlocuit. În caz contrar, rezultatul este copiat în clipboard. Apasă din nou scurtătura pentru a anula.",
     "installPluginPackage": "Instalează un pachet de plugin",
     "installTrustedPlugin": "Instalează pluginul",
     "invalidBaseUrl": "Mai întâi introduceți o adresă http(s) validă",

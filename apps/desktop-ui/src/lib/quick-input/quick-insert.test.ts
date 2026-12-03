@@ -55,6 +55,41 @@ describe('quick correction and insertion', () => {
     expect(deps.reportError).not.toHaveBeenCalled()
   })
 
+  it('does not send a cancelled submission after saving its source', async () => {
+    const { deps } = setup()
+    const history = deferred<string>()
+    const saveSource = vi.fn(() => history.promise)
+    const saveSourceFailure = vi.fn()
+    const model = createQuickInsert({ ...deps, saveSource, saveSourceFailure })
+    const pending = model.start('Original')
+    model.cancel()
+    history.resolve('source-id')
+    await pending
+    expect(deps.correct).not.toHaveBeenCalled()
+    expect(deps.insert).not.toHaveBeenCalled()
+    expect(saveSourceFailure).toHaveBeenCalledWith('source-id', {
+      kind: 'cancelled',
+    })
+  })
+
+  it.each([
+    ['First paragraph.\n\nSecond paragraph.', 'First paragraph.'],
+    ['The port is 1234.', 'The port is 1235.'],
+    ['# Title\nParagrph.', 'Title\nParagraph.'],
+    ['Run `git pull`.', 'Run `git push`.'],
+  ])(
+    'blocks a destructive correction of %s before inserting',
+    async (text, result) => {
+      const { deps, model } = setup()
+      deps.correct.mockResolvedValue(result)
+      await model.start(text)
+      expect(deps.insert).not.toHaveBeenCalled()
+      expect(deps.reportError).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: 'unsafe_correction' })
+      )
+    }
+  )
+
   it('inserts without waiting for the history write', async () => {
     const { deps, model } = setup()
     deps.saveOutput.mockReturnValue(new Promise<void>(() => {}))
@@ -71,6 +106,7 @@ describe('quick correction and insertion', () => {
       .mockReturnValueOnce(old.promise)
       .mockReturnValueOnce(current.promise)
     const first = model.start('First')
+    await vi.waitFor(() => expect(deps.correct).toHaveBeenCalledWith('First'))
     model.cancel()
     const second = model.start('Second')
     deps.clearPending.mockClear()

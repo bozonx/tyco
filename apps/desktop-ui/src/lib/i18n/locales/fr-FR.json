@@ -505,6 +505,15 @@
     "uppercase": "MAJUSCULES"
   },
   "editor": {
+    "spelling": {
+      "title": "Orthographe",
+      "interfaceLanguage": "Langue de l’interface",
+      "off": "Désactivée",
+      "add": "Ajouter au dictionnaire",
+      "ignore": "Ignorer le mot",
+      "unavailable": "La vérification orthographique est indisponible",
+      "saveFailed": "Impossible d’enregistrer les préférences orthographiques"
+    },
     "appliesToSelection": "{action} (sélection uniquement)",
     "askAi": "Interroger l’IA sur le texte",
     "case": "Casse",
@@ -696,6 +705,7 @@
     "zh-TW": "Chinois (traditionnel)"
   },
   "llmErrors": {
+    "unsafeCorrection": "La correction a sensiblement modifié la structure ou le contenu protégé du texte original",
     "auth": "Le fournisseur a refusé la clé, ou aucune clé n’est enregistrée pour lui",
     "contentFilter": "Le fournisseur a refusé de répondre",
     "contextLength": "Le texte est trop long pour ce modèle",
@@ -788,6 +798,7 @@
     "openEditorSettings": "Ouvrir les paramètres de l’éditeur"
   },
   "selection": {
+    "unverifiedSelection": "La position de la sélection n’a pas pu être vérifiée. Le résultat a été copié dans le presse-papiers.",
     "cancelled": "Annulé",
     "done": "Terminé",
     "emptyResult": "Le modèle a renvoyé un résultat vide",
@@ -1043,7 +1054,7 @@
     "imageQualityEconomy": "Économique : jusqu’à 1024 px",
     "imageQualityOriginal": "Maximale : jusqu’à 8000 px",
     "inlineCorrectionExternalHint": "Lancez cette commande depuis un script ou un raccourci système. D-Bus : méthode CorrectSelection de org.tyco.Interface.",
-    "inlineCorrectionHint": "Corrige le texte sélectionné dans n’importe quelle application et le remplace sur place, sans ouvrir la fenêtre de Tyco. Appuyer de nouveau sur le raccourci annule l’opération.",
+    "inlineCorrectionHint": "Corrige le texte sélectionné sans ouvrir la fenêtre de Tyco. Le texte est remplacé si la position de la sélection peut être vérifiée. Sinon, le résultat est copié dans le presse-papiers. Appuyez de nouveau sur le raccourci pour annuler.",
     "installPluginPackage": "Installer un paquet de plugin",
     "installTrustedPlugin": "Installer le plugin",
     "invalidBaseUrl": "Saisissez d’abord une adresse http(s) valide",

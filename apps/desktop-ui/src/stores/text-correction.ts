@@ -59,6 +59,7 @@ export const useTextCorrectionStore = defineStore('textCorrection', () => {
     schedulePrecorrection: corrector.schedulePrecorrection,
     cancel: corrector.cancel,
 
+    getCachedLiveCorrection: liveCorrector.getCachedCorrection,
     liveStatus: liveCorrector.status,
     liveCorrectedText: liveCorrector.correctedText,
     handleLiveInput: liveCorrector.handleInput,

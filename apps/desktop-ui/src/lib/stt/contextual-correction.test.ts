@@ -127,6 +127,20 @@ describe('contextual correction', () => {
     )
   })
 
+  it('rebuilds a recognizer revision instead of mixing it with a corrected word', async () => {
+    const { model } = setup(
+      vi
+        .fn()
+        .mockResolvedValueOnce(response('Call Jon.', 'Call John.'))
+        .mockResolvedValue({ edits: [] })
+    )
+    model.update('Call Jon.')
+    await vi.waitFor(() => expect(model.text).toBe('Call John.'))
+    expect(await model.finish('Call Jonathan tomorrow.')).toBe(
+      'Call Jonathan tomorrow.'
+    )
+  })
+
   it('aborts cancellation and suppresses late delivery', async () => {
     let resolve!: (value: unknown) => void
     const { model, onText, onError, request } = setup(

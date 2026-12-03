@@ -82,6 +82,23 @@ describe('createCorrectionStep', () => {
     expect(deps.saveResult).toHaveBeenCalledWith('helo', 'hello')
   })
 
+  it('does not reopen an old correction or execute its action after saving to history', async () => {
+    const history = deferred<void>()
+    const saveResult = vi.fn(() => history.promise)
+    const executeBufferedIntent = vi.fn()
+    const { menu, request, step } = setup({ saveResult, executeBufferedIntent })
+    const done = step.start('helo')
+    menu.setBufferedIntent('copy')
+    request.resolve('hello')
+    await vi.waitFor(() => expect(saveResult).toHaveBeenCalledOnce())
+    menu.startScenario(MenuModals.INSERT, { text: 'New scenario' })
+    history.resolve()
+    await done
+    expect(menu.currentModalParams.value).toEqual({ text: 'New scenario' })
+    expect(menu.menuBreadcrumbs.value).toHaveLength(1)
+    expect(executeBufferedIntent).not.toHaveBeenCalled()
+  })
+
   it('opens a correction made in advance without waiting', async () => {
     const { menu, deps, step } = setup({ getCachedCorrection: () => 'hello' })
 

@@ -87,6 +87,7 @@ export interface CreateEditorStateOptions
   extends EditorCallbacks, EditorMenusOptions {
   getEditorShortcuts?: () => EditorShortcuts
   doc?: string
+  spellcheck?: Extension
   placeholder?: string
   /** Convert pasted HTML into Markdown; if omitted, paste remains native */
   paste?: boolean
@@ -145,6 +146,8 @@ export const createEditorExtensions = (
   highlightSpecialChars(),
   EditorView.contentAttributes.of({
     spellcheck: 'false',
+    autocorrect: 'off',
+    autocapitalize: 'off',
     ...(options.ariaLabel ? { 'aria-label': options.ariaLabel } : {}),
   }),
   placeholderCompartment.of(placeholder(options.placeholder ?? '')),
@@ -153,6 +156,7 @@ export const createEditorExtensions = (
   syntaxHighlighting(editorHighlightStyle),
   markdownPreview(options.markdownPreview ?? false),
   editorTheme,
+  ...(options.spellcheck ? [options.spellcheck] : []),
   ...(options.paste
     ? [pasteExtension(options.getMarkdownSettings, options.onPastePlain)]
     : []),

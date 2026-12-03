@@ -42,6 +42,7 @@ interface ActiveRun {
   text: string
   controller: AbortController
   promise: Promise<string>
+  extendDeadline: () => void
 }
 
 /**
@@ -136,18 +137,27 @@ export function createLiveCorrection(deps: LiveCorrectionDependencies) {
     let isTimedOut = false
 
     // a hung connection may ignore the abort: the timeout rejects on its own
+    let onTimeout!: () => void
     const request = new Promise<string>((resolve, reject) => {
-      requestTimer.start(() => {
+      controller.signal.addEventListener(
+        'abort',
+        () => reject(new CorrectionAbortedError()),
+        { once: true }
+      )
+      onTimeout = () => {
         isTimedOut = true
         reject(new LiveCorrectionTimeoutError())
         controller.abort()
-      }, timeoutMs)
+      }
+      requestTimer.start(onTimeout, timeoutMs)
       deps.correct(text, controller.signal).then(resolve, reject)
     })
 
     const run: ActiveRun = {
       text,
       controller,
+      extendDeadline: () =>
+        requestTimer.start(onTimeout, finalRequestTimeoutMs),
       promise: request.then(
         (result) => {
           // a request layer may resolve with a partial or empty text on abort
@@ -158,7 +168,7 @@ export function createLiveCorrection(deps: LiveCorrectionDependencies) {
             lastResolvedText = text
             lastFailedText = ''
             correctedText.value = result
-            status.value = 'ready'
+            status.value = text === latestText ? 'ready' : 'idle'
             schedulePending()
           }
           return result
@@ -172,7 +182,7 @@ export function createLiveCorrection(deps: LiveCorrectionDependencies) {
             lastRequestedText = lastResolvedText
             lastFailedText = text
             error.value = err
-            status.value = 'error'
+            status.value = text === latestText ? 'error' : 'idle'
             // the user kept typing meanwhile: the newer text gets its chance
             schedulePending()
           }
@@ -202,6 +212,11 @@ export function createLiveCorrection(deps: LiveCorrectionDependencies) {
       correctedText.value = cached
       status.value = 'ready'
       return
+    }
+
+    if (status.value !== 'loading' && text !== lastFailedText) {
+      status.value = 'idle'
+      error.value = null
     }
 
     if (text.trim().length < minLength) {
@@ -240,14 +255,18 @@ export function createLiveCorrection(deps: LiveCorrectionDependencies) {
 
   const getFinalCorrection = async (text: string): Promise<string> => {
     if (!text.trim()) return ''
+    latestText = text
+    timer.stop()
     const cached = getCachedCorrection(text)
     if (cached !== undefined) {
+      abortActive()
+      status.value = 'ready'
       return cached
     }
-    if (text === lastRequestedText && activeRun) {
+    if (activeRun?.text === text) {
+      activeRun.extendDeadline()
       return await activeRun.promise
     }
-    timer.stop()
     // the user asked for it: a text that failed before is tried again
     return await sendRequest(text, finalRequestTimeoutMs)
   }
@@ -256,7 +275,8 @@ export function createLiveCorrection(deps: LiveCorrectionDependencies) {
     timer.stop()
     abortActive()
     if (status.value === 'loading') {
-      status.value = lastResolvedText ? 'ready' : 'idle'
+      status.value =
+        getCachedCorrection(latestText) === undefined ? 'idle' : 'ready'
     }
   }
 

@@ -24,6 +24,52 @@ test('reviews a correction and applies the result to the editor', async ({
     .toBe('A sentence with a typo.')
 })
 
+test('checks spelling offline, applies a suggestion and allows undo', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const editor = page.getByRole('textbox', { name: 'Text editor' })
+  await editor.fill('An example with a sentense. `sentense`')
+  const misspelled = editor.locator('.tyco-misspelled')
+  await expect(misspelled).toHaveCount(1)
+  await expect(misspelled).toHaveText('sentense')
+  await misspelled.click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'sentence', exact: true }).click()
+  await expect(editor).toContainText('An example with a sentence.')
+  await page.keyboard.press('Control+z')
+  await expect(misspelled).toHaveText('sentense')
+  await misspelled.click({ button: 'right' })
+  await page
+    .getByRole('menuitem', { name: 'Add to dictionary', exact: true })
+    .click()
+  await expect(misspelled).toHaveCount(0)
+  await page.reload()
+  await editor.fill('Another sentense.')
+  await expect(editor).toHaveText('Another sentense.')
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        performance
+          .getEntriesByType('resource')
+          .some(({ name }) => name.includes('.dic'))
+      )
+    )
+    .toBe(true)
+  await expect(misspelled).toHaveCount(0)
+})
+
+test('switches to the Russian dictionary and leaves English words alone', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const editor = page.getByRole('textbox', { name: 'Text editor' })
+  await editor.fill('Привт, мир. Hello.')
+  await editor.click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Spelling', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Russian', exact: true }).click()
+  await expect(editor.locator('.tyco-misspelled')).toHaveText('Привт')
+})
+
 test('enables a plugin, uses its editor action and disables it', async ({
   page,
   desktop,

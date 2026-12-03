@@ -36,6 +36,7 @@ export type LlmErrorKind =
   | 'unknown'
   | 'image_unsupported'
   | 'output_truncated'
+  | 'unsafe_correction'
   /** The tool loop used up its steps while the model still called tools */
   | 'step_limit'
 

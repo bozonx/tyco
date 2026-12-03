@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { protectedTextTokens } from '../text/protected-text-tokens'
 import { joinWords } from '../text/word-spacing'
 
 export const CONTEXTUAL_CORRECTION_SCHEMA = z.strictObject({
@@ -28,18 +29,6 @@ export interface ContextualCorrectionDependencies {
   onText: (text: string) => void
   onError: (error: unknown) => void
   timeoutMs?: number
-}
-
-/**
- * Syntax and numeric tokens remain immutable in the initial conservative
- * policy.
- */
-function protectedTokens(text: string): string[] {
-  return (
-    text.match(
-      /```[\s\S]*?```|`[^`]*`|\b(?:sudo|pnpm|npm|yarn|git|cargo|python|python3|node|curl|docker)\s+[^\n.!?]+|\d+(?:[.,]\d+)*|\b[a-z]+[A-Z][a-zA-Z]*\b|\S*(?:[/\\_=]|--|\.[a-zA-Z])\S*/g
-    ) ?? []
-  )
 }
 
 /** Conservative initial guard; tune against human-verified recordings. */
@@ -94,7 +83,8 @@ export function createContextualCorrectionModel(
   let lastError: unknown
   let pending: Promise<void> | undefined
   let controller: AbortController | undefined
-  let protectedRanges: Array<{ from: number; to: number }> = []
+  let manualText = ''
+  let manualSourceLength = 0
 
   function apply(response: CorrectionResponse, snapshot: string) {
     const replacements: Array<{ from: number; to: number; text: string }> = []
@@ -110,12 +100,11 @@ export function createContextualCorrectionModel(
         continue
       const candidate = text.slice(0, from) + edit.new + text.slice(to)
       if (
-        JSON.stringify(protectedTokens(text)) !==
-        JSON.stringify(protectedTokens(candidate))
+        JSON.stringify(protectedTextTokens(text)) !==
+        JSON.stringify(protectedTextTokens(candidate))
       )
         continue
-      if (protectedRanges.some((range) => from < range.to && to > range.from))
-        continue
+      if (from < manualText.length) continue
       if (replacements.some((range) => from < range.to && to > range.from))
         continue
       replacements.push({ from, to, text: edit.new })
@@ -126,13 +115,6 @@ export function createContextualCorrectionModel(
         text.slice(0, replacement.from) +
         replacement.text +
         text.slice(replacement.to)
-      const delta =
-        replacement.text.length - (replacement.to - replacement.from)
-      protectedRanges = protectedRanges.map((range) =>
-        range.from >= replacement.to
-          ? { from: range.from + delta, to: range.to + delta }
-          : range
-      )
     }
     deps.onText(text)
   }
@@ -146,6 +128,7 @@ export function createContextualCorrectionModel(
     )
       return Promise.resolve()
     const requestRevision = revision
+    const requestSource = source
     const snapshot = text
     lastRequestedRevision = requestRevision
     lastRequestedSnapshot = snapshot
@@ -175,7 +158,12 @@ export function createContextualCorrectionModel(
           deps.request(snapshot, current.signal),
           aborted,
         ])
-        if (cancelled || current.signal.aborted) return
+        if (
+          cancelled ||
+          current.signal.aborted ||
+          !source.startsWith(requestSource)
+        )
+          return
         apply(CONTEXTUAL_CORRECTION_SCHEMA.parse(response), snapshot)
       } catch (error) {
         lastError = error
@@ -208,34 +196,19 @@ export function createContextualCorrectionModel(
     if (raw.startsWith(source)) {
       text += raw.slice(source.length)
     } else {
-      let commonLen = 0
-      while (
-        commonLen < source.length &&
-        commonLen < raw.length &&
-        source[commonLen] === raw[commonLen]
+      // The recognizer revised words already shown. Rebuild the machine-owned
+      // suffix from the new source instead of appending a partial word to it.
+      const appendedTo = source.trimEnd()
+      if (
+        raw.startsWith(appendedTo) &&
+        text.endsWith(source.slice(appendedTo.length))
       ) {
-        commonLen++
-      }
-      if (commonLen < source.length && source.trimEnd().length <= commonLen) {
-        commonLen = source.trimEnd().length
-      }
-      const rawAdded = raw.slice(commonLen)
-      if (commonLen === 0 && !protectedRanges.length && text === source) {
-        text = raw
+        text = text.trimEnd() + raw.slice(appendedTo.length)
       } else {
-        const removedFromSource = source.length - commonLen
-        const safeSliceEnd = Math.max(0, text.length - removedFromSource)
-        const canTrimText = !protectedRanges.some((r) => r.to > safeSliceEnd)
-        if (
-          canTrimText &&
-          removedFromSource > 0 &&
-          text.endsWith(source.slice(commonLen))
-        ) {
-          text = text.slice(0, text.length - removedFromSource) + rawAdded
-        } else if (rawAdded.trim()) {
-          text = joinWords(text, rawAdded)
-        }
+        manualSourceLength = Math.min(manualSourceLength, raw.length)
+        text = joinWords(manualText, raw.slice(manualSourceLength))
       }
+      lastRequestedSnapshot = ''
     }
     source = raw
     revision += 1
@@ -260,7 +233,8 @@ export function createContextualCorrectionModel(
     editText(next: string) {
       if (cancelled || next === text) return
       text = next
-      protectedRanges = [{ from: 0, to: next.length }]
+      manualText = next
+      manualSourceLength = source.length
       revision += 1
       deps.onText(text)
     },

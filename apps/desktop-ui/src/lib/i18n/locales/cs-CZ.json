@@ -505,6 +505,15 @@
     "uppercase": "VELKÁ PÍSMENA"
   },
   "editor": {
+    "spelling": {
+      "title": "Pravopis",
+      "interfaceLanguage": "Jazyk rozhraní",
+      "off": "Vypnuto",
+      "add": "Přidat do slovníku",
+      "ignore": "Ignorovat slovo",
+      "unavailable": "Kontrola pravopisu není dostupná",
+      "saveFailed": "Nastavení pravopisu se nepodařilo uložit"
+    },
     "appliesToSelection": "{action} (jen výběr)",
     "askAi": "Zeptat se AI na text",
     "case": "Velikost písmen",
@@ -696,6 +705,7 @@
     "zh-TW": "Čínština (tradiční)"
   },
   "llmErrors": {
+    "unsafeCorrection": "Oprava výrazně změnila strukturu nebo chráněný obsah původního textu",
     "auth": "Poskytovatel klíč odmítl, nebo pro něj není uložen žádný klíč",
     "contentFilter": "Poskytovatel odmítl odpovědět",
     "contextLength": "Text je pro tento model příliš dlouhý",
@@ -788,6 +798,7 @@
     "openEditorSettings": "Otevřít nastavení editoru"
   },
   "selection": {
+    "unverifiedSelection": "Polohu výběru se nepodařilo ověřit. Výsledek je ve schránce.",
     "cancelled": "Zrušeno",
     "done": "Hotovo",
     "emptyResult": "Model vrátil prázdný výsledek",
@@ -1043,7 +1054,7 @@
     "imageQualityEconomy": "Úsporná – do 1024 px",
     "imageQualityOriginal": "Maximální – do 8000 px",
     "inlineCorrectionExternalHint": "Spouštějte tento příkaz ze skriptu nebo systémové zkratky. D-Bus: metoda CorrectSelection rozhraní org.tyco.Interface.",
-    "inlineCorrectionHint": "Opraví text vybraný v libovolné aplikaci a nahradí ho na místě bez otevření okna Tyco. Opětovné stisknutí zkratky operaci zruší.",
+    "inlineCorrectionHint": "Opraví vybraný text bez otevření okna Tyco. Když lze polohu výběru ověřit, text nahradí. Jinak výsledek zkopíruje do schránky. Opětovným stisknutím zkratky operaci zrušíte.",
     "installPluginPackage": "Nainstalovat balíček pluginu",
     "installTrustedPlugin": "Nainstalovat plugin",
     "invalidBaseUrl": "Nejprve zadejte platnou adresu http(s)",

@@ -505,6 +505,15 @@
     "uppercase": "BÜYÜK HARF"
   },
   "editor": {
+    "spelling": {
+      "title": "Yazım denetimi",
+      "interfaceLanguage": "Arayüz dili",
+      "off": "Kapalı",
+      "add": "Sözlüğe ekle",
+      "ignore": "Sözcüğü yoksay",
+      "unavailable": "Yazım denetimi kullanılamıyor",
+      "saveFailed": "Yazım tercihleri kaydedilemedi"
+    },
     "appliesToSelection": "{action} (yalnızca seçim)",
     "askAi": "Metin hakkında yapay zekâya sor",
     "case": "Harf biçimi",
@@ -696,6 +705,7 @@
     "zh-TW": "Çince (Geleneksel)"
   },
   "llmErrors": {
+    "unsafeCorrection": "Düzeltme özgün metnin yapısını veya korunan içeriğini önemli ölçüde değiştirdi",
     "auth": "Sağlayıcı anahtarı reddetti veya bunun için kayıtlı anahtar yok",
     "contentFilter": "Sağlayıcı yanıt vermeyi reddetti",
     "contextLength": "Metin bu model için çok uzun",
@@ -788,6 +798,7 @@
     "openEditorSettings": "Düzenleyici ayarlarını aç"
   },
   "selection": {
+    "unverifiedSelection": "Seçimin konumu doğrulanamadı. Sonuç panoya kopyalandı.",
     "cancelled": "İptal edildi",
     "done": "Tamam",
     "emptyResult": "Model boş bir sonuç döndürdü",
@@ -1043,7 +1054,7 @@
     "imageQualityEconomy": "Ekonomik — en fazla 1024 px",
     "imageQualityOriginal": "En yüksek — 8000 px’e kadar",
     "inlineCorrectionExternalHint": "Bu komutu bir betikten veya sistem kısayolundan çalıştırın. D-Bus: org.tyco.Interface arayüzünün CorrectSelection yöntemi.",
-    "inlineCorrectionHint": "Herhangi bir uygulamada seçilen metni düzeltir ve Tyco penceresini açmadan anında yerine koyar. Kısayola tekrar basıldığında işlem iptal edilir.",
+    "inlineCorrectionHint": "Tyco penceresini açmadan seçili metni düzeltir. Seçimin konumu doğrulanabilirse metni değiştirir. Aksi halde sonucu panoya kopyalar. İptal etmek için kısayola tekrar basın.",
     "installPluginPackage": "Eklenti paketi yükle",
     "installTrustedPlugin": "Eklentiyi yükle",
     "invalidBaseUrl": "Önce geçerli bir http(s) adresi girin",

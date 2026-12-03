@@ -505,6 +505,15 @@
     "uppercase": "大文字に変換"
   },
   "editor": {
+    "spelling": {
+      "title": "スペルチェック",
+      "interfaceLanguage": "インターフェースの言語",
+      "off": "オフ",
+      "add": "辞書に追加",
+      "ignore": "単語を無視",
+      "unavailable": "スペルチェックは利用できません",
+      "saveFailed": "スペルチェックの設定を保存できませんでした"
+    },
     "appliesToSelection": "{action} (選択範囲のみ)",
     "askAi": "選択テキストについてAIに質問",
     "case": "大文字/小文字",
@@ -696,6 +705,7 @@
     "zh-TW": "中国語 (繁体字)"
   },
   "llmErrors": {
+    "unsafeCorrection": "修正によって元の文章の構造または保護対象の内容が大きく変わりました",
     "auth": "プロバイダーがキーを拒否したか、キーが保存されていません",
     "contentFilter": "プロバイダーが応答を拒否しました",
     "contextLength": "テキストがこのモデルの上限を超えています",
@@ -788,6 +798,7 @@
     "openEditorSettings": "エディター設定を開く"
   },
   "selection": {
+    "unverifiedSelection": "選択範囲の位置を確認できなかったため、結果をクリップボードにコピーしました。",
     "cancelled": "キャンセルされました",
     "done": "完了",
     "emptyResult": "モデルが空の結果を返しました",
@@ -1043,7 +1054,7 @@
     "imageQualityEconomy": "エコノミー — 最大 1024 px",
     "imageQualityOriginal": "最大 — 最大 8000 px",
     "inlineCorrectionExternalHint": "スクリプトまたはシステムのショートカットからこのコマンドを実行します。D-Bus: org.tyco.Interface の CorrectSelection メソッド。",
-    "inlineCorrectionHint": "Tycoウィンドウを開かずに、任意のアプリで選択されたテキストを直接校正して置換します。ショートカットをもう一度押すと処理をキャンセルします。",
+    "inlineCorrectionHint": "Tyco のウィンドウを開かずに選択したテキストを修正します。選択範囲の位置を確認できれば置き換え、確認できなければ結果をクリップボードにコピーします。ショートカットをもう一度押すとキャンセルできます。",
     "installPluginPackage": "プラグインパッケージをインストール",
     "installTrustedPlugin": "プラグインをインストール",
     "invalidBaseUrl": "有効な http(s) アドレスを入力してください",

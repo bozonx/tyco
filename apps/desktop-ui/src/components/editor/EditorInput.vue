@@ -13,7 +13,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 
 import { useEditorActions } from '../../composables/use-editor-actions'
 import { useI18n } from '../../composables/use-i18n'
@@ -46,6 +46,18 @@ import type {
 } from '../../lib/editor/menu-builder'
 import { actionIcon, buildContextMenu } from '../../lib/editor/menu-builder'
 import type { EditorMenuItem, MenuPlacement } from '../../lib/editor/menu-item'
+import { createEditorSpellcheck } from '../../lib/editor/spellcheck'
+import {
+  SPELLCHECK_LANGUAGES,
+  type SpellcheckPreference,
+  spellcheckLanguage,
+} from '../../lib/editor/spellcheck-language'
+import {
+  addSpellcheckWord,
+  readSpellcheckPreference,
+  readSpellcheckWords,
+  writeSpellcheckPreference,
+} from '../../lib/editor/spellcheck-preferences'
 import type { ActionItem } from '../../stores/action-menu'
 import { useActionMenuStore } from '../../stores/action-menu'
 import { useDesktopStore } from '../../stores/desktop'
@@ -54,7 +66,13 @@ import { useEditMenuStore } from '../../stores/edit-menu'
 import { useEditorInputStore } from '../../stores/editor-input'
 import { MenuModals, useMenuModalsStore } from '../../stores/menu-modals'
 import EditorContextMenu from './EditorContextMenu.vue'
-import { redo, redoDepth, undo, undoDepth } from '@codemirror/commands'
+import {
+  isolateHistory,
+  redo,
+  redoDepth,
+  undo,
+  undoDepth,
+} from '@codemirror/commands'
 import { EditorView } from '@codemirror/view'
 
 const editorInputStore = useEditorInputStore()
@@ -63,7 +81,14 @@ const actionMenuStore = useActionMenuStore()
 const editMenuStore = useEditMenuStore()
 const desktopStore = useDesktopStore()
 const { toastKey } = useToast()
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const spellingPreference = ref(readSpellcheckPreference())
+const spellingLanguage = computed(() =>
+  spellcheckLanguage(spellingPreference.value, locale.value)
+)
+const spellcheck = createEditorSpellcheck(() =>
+  toastKey('editor.spelling.unavailable', 'error')
+)
 const { getLabel, doAction, doEdit } = useEditorActions()
 
 const hostRef = ref<HTMLElement | null>(null)
@@ -168,31 +193,139 @@ const menuGroups = (): EditorMenuGroups => ({
   }),
 })
 
-/**
- * Word correction suggestions. Spellchecker will appear in a later stage
- * (`dev_docs/plan-spellcheck.md`) — until then, these menu items are omitted.
- */
-const spellcheckItems = (_request: ContextMenuRequest): EditorMenuItem[] => []
+function configureSpelling() {
+  if (!view) return
+  const language = spellingLanguage.value
+  spellcheck.configure(
+    view,
+    language,
+    language ? readSpellcheckWords(language) : []
+  )
+}
 
-const openContextMenu = (request: ContextMenuRequest): void => {
+function selectSpellingLanguage(preference: SpellcheckPreference) {
+  spellingPreference.value = preference
+  try {
+    writeSpellcheckPreference(preference)
+  } catch {
+    toastKey('editor.spelling.saveFailed', 'error')
+  }
+}
+
+function spellingMenu(): EditorMenuItem {
+  const names = new Intl.DisplayNames(locale.value, { type: 'language' })
+  return {
+    id: 'spelling',
+    label: t('editor.spelling.title'),
+    icon: 'mdi:spellcheck',
+    children: [
+      {
+        id: 'auto',
+        label: t('editor.spelling.interfaceLanguage'),
+        action: () => selectSpellingLanguage('auto'),
+      },
+      ...SPELLCHECK_LANGUAGES.map((language) => ({
+        id: language,
+        label: names.of(language) ?? language,
+        action: () => selectSpellingLanguage(language),
+      })),
+      {
+        id: 'off',
+        label: t('editor.spelling.off'),
+        action: () => selectSpellingLanguage('off'),
+      },
+    ].map((item) => ({
+      ...item,
+      icon: item.id === spellingPreference.value ? 'mdi:check' : undefined,
+    })),
+  }
+}
+
+function openContextMenu(request: ContextMenuRequest): void {
   if (!view) return
 
+  const target = view
+  const document = target.state.doc
+  const language = spellingLanguage.value
+  const word = language && spellcheck.misspellingAt(request.pos)
+  const isCurrent = () =>
+    view === target &&
+    target.state.doc === document &&
+    spellingLanguage.value === language
+  const suggestions: EditorMenuItem[] = []
+  if (word && language) {
+    suggestions.push(
+      {
+        id: 'spelling-add',
+        label: t('editor.spelling.add'),
+        action: () => {
+          if (!isCurrent()) return
+          try {
+            spellcheck.configure(
+              target,
+              language,
+              addSpellcheckWord(language, word.text)
+            )
+          } catch {
+            toastKey('editor.spelling.saveFailed', 'error')
+          }
+        },
+      },
+      {
+        id: 'spelling-ignore',
+        label: t('editor.spelling.ignore'),
+        action: () => {
+          if (isCurrent()) spellcheck.ignore(target, word.text)
+        },
+      }
+    )
+  }
+  const items = buildContextMenu({
+    t,
+    commands,
+    groups: menuGroups(),
+    selected: Boolean(request.selectedText),
+    canUndo: undoDepth(target.state) > 0,
+    canRedo: redoDepth(target.state) > 0,
+    suggestions: [...suggestions, spellingMenu()],
+  })
   menu.value = {
     x: request.x,
     y: request.y,
     bottom: request.bottom,
     placement: 'point',
-    items: buildContextMenu({
-      t,
-      commands,
-      groups: menuGroups(),
-      selected: Boolean(request.selectedText),
-      canUndo: undoDepth(view.state) > 0,
-      canRedo: redoDepth(view.state) > 0,
-      suggestions: spellcheckItems(request),
-    }),
+    items,
   }
+  const openedMenu = menu.value
+  if (!word) return
+  void spellcheck.suggestions(word.text).then((replacements) => {
+    if (!isCurrent() || menu.value !== openedMenu || !replacements.length)
+      return
+    openedMenu.items = [
+      ...replacements.map((replacement, index) => ({
+        id: `spelling-replace-${index}`,
+        label: replacement,
+        accent: index === 0,
+        action: () => {
+          if (!isCurrent()) {
+            toastKey('toast.textTransformStale', 'warn')
+            return
+          }
+          target.dispatch({
+            changes: { from: word.from, to: word.to, insert: replacement },
+            selection: { anchor: word.from + replacement.length },
+            annotations: isolateHistory.of('full'),
+            userEvent: 'input.spellcheck',
+          })
+          target.focus()
+        },
+      })),
+      ...items,
+    ]
+  })
 }
+
+watch([spellingLanguage, spellingPreference], configureSpelling)
 
 function openInsertMenu(): void {
   if (menuModalsStore.hasOpenModal || menuModalsStore.pendingModal) return
@@ -213,6 +346,7 @@ onMounted(() => {
       ariaLabel: t('editor.inputLabel'),
       t,
       paste: true,
+      spellcheck: spellcheck.extensions,
       getMarkdownSettings: () => desktopStore.userConfig.markdown.format,
       onPastePlain: () => void commands.pastePlain(),
       markdownPreview: !isMarkupShown.value,
@@ -227,6 +361,7 @@ onMounted(() => {
     }),
   })
 
+  configureSpelling()
   editorInputStore.requestFocus()
 })
 

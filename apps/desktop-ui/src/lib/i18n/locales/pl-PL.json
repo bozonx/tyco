@@ -505,6 +505,15 @@
     "uppercase": "WIELKIE LITERY"
   },
   "editor": {
+    "spelling": {
+      "title": "Pisownia",
+      "interfaceLanguage": "Język interfejsu",
+      "off": "Wyłączona",
+      "add": "Dodaj do słownika",
+      "ignore": "Zignoruj słowo",
+      "unavailable": "Sprawdzanie pisowni jest niedostępne",
+      "saveFailed": "Nie udało się zapisać ustawień pisowni"
+    },
     "appliesToSelection": "{action} (tylko zaznaczenie)",
     "askAi": "Zapytaj AI o tekst",
     "case": "Wielkość liter",
@@ -696,6 +705,7 @@
     "zh-TW": "Chiński (tradycyjny)"
   },
   "llmErrors": {
+    "unsafeCorrection": "Korekta znacznie zmieniła strukturę lub chronioną treść oryginału",
     "auth": "Dostawca odrzucił klucz lub nie zapisano dla niego klucza",
     "contentFilter": "Dostawca odmówił odpowiedzi",
     "contextLength": "Tekst jest za długi dla tego modelu",
@@ -788,6 +798,7 @@
     "openEditorSettings": "Otwórz ustawienia edytora"
   },
   "selection": {
+    "unverifiedSelection": "Nie udało się sprawdzić położenia zaznaczenia. Wynik skopiowano do schowka.",
     "cancelled": "Anulowano",
     "done": "Gotowe",
     "emptyResult": "Model zwrócił pusty wynik",
@@ -1043,7 +1054,7 @@
     "imageQualityEconomy": "Oszczędna — do 1024 px",
     "imageQualityOriginal": "Maksymalna — do 8000 px",
     "inlineCorrectionExternalHint": "Uruchamiaj to polecenie ze skryptu lub skrótu systemowego. D-Bus: metoda CorrectSelection interfejsu org.tyco.Interface.",
-    "inlineCorrectionHint": "Poprawia tekst zaznaczony w dowolnej aplikacji i zastępuje go w miejscu, bez otwierania okna Tyco. Ponowne naciśnięcie skrótu anuluje operację.",
+    "inlineCorrectionHint": "Koryguje zaznaczony tekst bez otwierania okna Tyco. Jeśli można sprawdzić położenie zaznaczenia, tekst zostanie zastąpiony. W przeciwnym razie wynik trafi do schowka. Naciśnij skrót ponownie, aby anulować.",
     "installPluginPackage": "Zainstaluj pakiet wtyczki",
     "installTrustedPlugin": "Zainstaluj wtyczkę",
     "invalidBaseUrl": "Najpierw wpisz prawidłowy adres http(s)",

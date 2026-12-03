@@ -14,6 +14,7 @@ import {
   CONTEXTUAL_CORRECTION_SCHEMA,
   CONTEXTUAL_CORRECTION_INSTRUCTION,
 } from '../stt/contextual-correction'
+import { LlmError } from './llm-client'
 import { cleanLlmOutput } from './llm-output'
 
 type TextTaskKind =
@@ -144,7 +145,17 @@ export function createLlmActions(deps: LlmActionsDependencies) {
       instructions: deps.getAppConfig().aiInstructions[kind],
       rules,
     })
-    return result ? cleanLlmOutput(result, text) : result
+    const cleaned = result ? cleanLlmOutput(result, text) : result
+    if (
+      kind === LlmInstructionKind.CORRECTION &&
+      !cleaned.trim() &&
+      !options.signal?.aborted
+    )
+      throw new LlmError(
+        'invalid_output',
+        'The model returned an empty correction'
+      )
+    return cleaned
   }
 
   /** Runs a task under an own instruction, which must not be empty */

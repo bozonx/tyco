@@ -154,6 +154,16 @@ pub fn read_primary() -> Option<String> {
     String::from_utf8(output).ok()
 }
 
+pub(crate) fn x11_primary_timestamp() -> Option<u32> {
+    if !session::current().is_x11() {
+        return None;
+    }
+    let output = command_output("xclip", &["-selection", "primary", "-o", "-t", "TIMESTAMP"])?;
+    // xclip prints a TIMESTAMP target as an unsigned decimal number.
+    let timestamp = std::str::from_utf8(&output).ok()?.trim().parse().ok()?;
+    (timestamp != 0).then_some(timestamp)
+}
+
 /// Empties the clipboard; used when there is no snapshot to put back.
 pub fn clear() {
     let run = |binary: &str, args: &[&str]| {

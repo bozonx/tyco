@@ -5,6 +5,7 @@ import { defineConfig, loadEnv, mergeConfig } from 'vite'
 
 import { parseDevPort } from '../../scripts/lib/dev-config.js'
 import { offlinePdfAssetsPlugin } from './build/offline-pdf-assets-plugin.ts'
+import { spellingLicensesPlugin } from './build/spelling-licenses-plugin.ts'
 import { createUiConfig, envDir, rootDir } from './build/ui-config.ts'
 
 export default defineConfig(({ command, mode }) => {
@@ -16,7 +17,11 @@ export default defineConfig(({ command, mode }) => {
     process.env.TAURI_ENV_PLATFORM === 'windows' ? 'chrome105' : 'safari13'
 
   return mergeConfig(createUiConfig(mode, command === 'serve'), {
-    plugins: [tailwindcss(), offlinePdfAssetsPlugin()],
+    plugins: [
+      tailwindcss(),
+      offlinePdfAssetsPlugin(),
+      spellingLicensesPlugin(),
+    ],
     base: './',
     clearScreen: false,
     envPrefix: ['VITE_', 'TAURI_ENV_'],

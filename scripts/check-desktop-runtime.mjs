@@ -347,16 +347,24 @@ try {
     }, 'quiet command execution')
   }
   await runQuietSmoke()
-  await runFile(ctl, ['open', 'editor', '--text', 'CLI smoke input'], {
-    env: appEnv,
-    timeout: 20000,
-  })
+  await runFile(
+    ctl,
+    ['open', 'editor', '--text', 'CLI smoke input with a sentense'],
+    cliOptions
+  )
   await waitFor(
     () =>
       execute(
         "return document.querySelector('.cm-content')?.textContent.includes('CLI smoke input')"
       ),
     'CLI editor input'
+  )
+  await waitFor(
+    () =>
+      execute(
+        "return [...document.querySelectorAll('.tyco-misspelled')].some(word => word.textContent === 'sentense')"
+      ),
+    'bundled spelling dictionary under the desktop CSP'
   )
   if (!isWindows) {
     await runFile(
@@ -471,6 +479,10 @@ try {
   await waitFor(
     () => execute("return Boolean(document.querySelector('.settings-panel'))"),
     'lazy settings route'
+  )
+  await execute(
+    `[...document.querySelectorAll('.settings-panel button')]
+      .find(button => button.textContent.trim() === 'General').click()`
   )
   // Change a setting through the actual UI, then restart the native process.
   await waitFor(
@@ -612,15 +624,16 @@ try {
       await execute(
         "document.querySelector('.write-hint-actions button').click()"
       )
+      const insertButton = '.shortcuts-primary button.is-primary:not(:disabled)'
       await waitFor(
         () =>
           execute(
-            `return [...document.querySelectorAll('button')].some(button => button.textContent.includes('Insert into window'))`
+            `return Boolean(document.querySelector(${JSON.stringify(insertButton)}))`
           ),
-        'insert action'
+        'enabled insert action'
       )
       await execute(
-        `const button = [...document.querySelectorAll('button')].find(button => button.textContent.includes('Insert into window')); button.click()`
+        `document.querySelector(${JSON.stringify(insertButton)}).click()`
       )
       await waitFor(
         async () =>

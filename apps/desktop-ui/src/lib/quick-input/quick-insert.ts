@@ -1,5 +1,7 @@
 import type { EditorHistoryFailure } from '@tyco/shared'
 
+import { ensureSafeCorrection } from '../correction/safe-replacement'
+import { CorrectionAbortedError } from './quick-correction'
 import { historyFailureOf } from '../history/history-failure'
 import type { BufferedPendingAction } from '../modals/menu-modal-params'
 
@@ -130,6 +132,7 @@ export function createQuickInsert(deps: QuickInsertDependencies) {
   ): Promise<{ result: string; sourceId: string | null }> => {
     const sourceId = await saveSource(text)
     run.sourceId = sourceId
+    if (active !== run) throw new CorrectionAbortedError()
     const result = customCorrect
       ? await customCorrect(text)
       : await deps.correct(text)
@@ -154,9 +157,9 @@ export function createQuickInsert(deps: QuickInsertDependencies) {
         await saveFailure(run)
         return
       }
-      if (!result.trim()) throw new Error('Correction returned empty text')
+      ensureSafeCorrection(text, result)
       await saveSourceResult(sourceId, result)
-      if (active !== run) {
+      if (active !== run || deps.isPending?.(run.owner) === false) {
         return
       }
       try {
@@ -230,6 +233,13 @@ export function createQuickInsert(deps: QuickInsertDependencies) {
     active = null
     deps.clearPending(run.owner)
     if (buffered && deps.executeBufferedIntent) {
+      try {
+        ensureSafeCorrection(text, step.text)
+      } catch (error) {
+        deps.reportError(error)
+        deps.openStep?.(step)
+        return
+      }
       if (typeof buffered === 'object' && buffered !== null) {
         if (showResult) deps.openStep?.(step)
         await deps.executeBufferedIntent(buffered, step.text, text)

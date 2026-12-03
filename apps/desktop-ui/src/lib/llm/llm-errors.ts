@@ -4,6 +4,8 @@ import type { LlmError, LlmErrorKind } from './llm-client'
 /** The i18n key that tells the user what went wrong and what to do about it */
 export function llmErrorKey(kind: LlmErrorKind): string {
   switch (kind) {
+    case 'unsafe_correction':
+      return 'llmErrors.unsafeCorrection'
     case 'output_truncated':
       return 'llmErrors.outputTruncated'
     case 'image_unsupported':

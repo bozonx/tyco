@@ -505,6 +505,15 @@
     "uppercase": "MAIUSCOLO"
   },
   "editor": {
+    "spelling": {
+      "title": "Ortografia",
+      "interfaceLanguage": "Lingua dell’interfaccia",
+      "off": "Disattivata",
+      "add": "Aggiungi al dizionario",
+      "ignore": "Ignora parola",
+      "unavailable": "Il controllo ortografico non è disponibile",
+      "saveFailed": "Impossibile salvare le preferenze ortografiche"
+    },
     "appliesToSelection": "{action} (solo selezione)",
     "askAi": "Chiedi all’IA sul testo",
     "case": "Maiuscole/minuscole",
@@ -696,6 +705,7 @@
     "zh-TW": "Cinese (tradizionale)"
   },
   "llmErrors": {
+    "unsafeCorrection": "La correzione ha cambiato notevolmente la struttura o il contenuto protetto dell’originale",
     "auth": "Il provider ha rifiutato la chiave, oppure non è salvata alcuna chiave per esso",
     "contentFilter": "Il provider si è rifiutato di rispondere",
     "contextLength": "Il testo è troppo lungo per questo modello",
@@ -788,6 +798,7 @@
     "openEditorSettings": "Apri impostazioni dell’editor"
   },
   "selection": {
+    "unverifiedSelection": "Non è stato possibile verificare la posizione della selezione. Il risultato è stato copiato negli appunti.",
     "cancelled": "Annullato",
     "done": "Fatto",
     "emptyResult": "Il modello ha restituito un risultato vuoto",
@@ -1043,7 +1054,7 @@
     "imageQualityEconomy": "Economica: fino a 1024 px",
     "imageQualityOriginal": "Massima: fino a 8000 px",
     "inlineCorrectionExternalHint": "Esegui questo comando da uno script o da una scorciatoia di sistema. D-Bus: metodo CorrectSelection di org.tyco.Interface.",
-    "inlineCorrectionHint": "Corregge il testo selezionato in qualsiasi applicazione e lo sostituisce sul posto senza aprire la finestra di Tyco. Premere di nuovo la scorciatoia annulla l’operazione.",
+    "inlineCorrectionHint": "Corregge il testo selezionato senza aprire la finestra di Tyco. Se è possibile verificare la posizione della selezione, il testo viene sostituito. Altrimenti il risultato viene copiato negli appunti. Premi di nuovo la scorciatoia per annullare.",
     "installPluginPackage": "Installa un pacchetto plugin",
     "installTrustedPlugin": "Installa plugin",
     "invalidBaseUrl": "Inserisci prima un indirizzo http(s) valido",

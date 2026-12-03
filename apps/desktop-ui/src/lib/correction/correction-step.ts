@@ -1,5 +1,6 @@
 import type { EditorHistoryFailure } from '@tyco/shared'
 
+import { ensureSafeCorrection } from './safe-replacement'
 import { historyFailureOf } from '../history/history-failure'
 import type {
   BufferedPendingAction,
@@ -105,7 +106,7 @@ export function createCorrectionStep(deps: CorrectionStepDependencies) {
     controllers.set(controller, owner)
 
     const sourceId = deps.saveSource ? await deps.saveSource(text) : null
-    if (controller.signal.aborted) {
+    if (controller.signal.aborted || deps.isPending?.(owner) === false) {
       deps.clearPending(owner)
       await deps.saveSourceFailure?.(sourceId, { kind: 'cancelled' })
       return
@@ -132,13 +133,8 @@ export function createCorrectionStep(deps: CorrectionStepDependencies) {
       deps.reportError(error)
       return
     }
-    const showResult = deps.isPending?.(owner) ?? true
-    const buffered = showResult
-      ? (deps.consumeBufferedIntent?.() ?? null)
-      : null
-    deps.clearPending(owner)
-
     if (controller.signal.aborted) {
+      deps.clearPending(owner)
       await deps.saveSourceFailure?.(sourceId, { kind: 'cancelled' })
       return
     }
@@ -147,8 +143,20 @@ export function createCorrectionStep(deps: CorrectionStepDependencies) {
     } else {
       await deps.saveResult?.(text, result)
     }
-    if (controller.signal.aborted) return
+    const showResult =
+      !controller.signal.aborted && (deps.isPending?.(owner) ?? true)
+    const buffered = showResult
+      ? (deps.consumeBufferedIntent?.() ?? null)
+      : null
+    deps.clearPending(owner)
     if (showResult && buffered && deps.executeBufferedIntent) {
+      try {
+        ensureSafeCorrection(text, result)
+      } catch (error) {
+        deps.reportError(error)
+        deps.openStep({ ...base, ...resultParams(text, result) })
+        return
+      }
       if (typeof buffered === 'object' && buffered !== null) {
         deps.openStep({ ...base, ...resultParams(text, result) })
         await deps.executeBufferedIntent(buffered, result, text, extra)

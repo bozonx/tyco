@@ -505,6 +505,15 @@
     "uppercase": "NAGYBETŰS"
   },
   "editor": {
+    "spelling": {
+      "title": "Helyesírás",
+      "interfaceLanguage": "A felület nyelve",
+      "off": "Kikapcsolva",
+      "add": "Hozzáadás a szótárhoz",
+      "ignore": "Szó kihagyása",
+      "unavailable": "A helyesírás-ellenőrzés nem érhető el",
+      "saveFailed": "A helyesírási beállításokat nem sikerült menteni"
+    },
     "appliesToSelection": "{action} (csak a kijelölés)",
     "askAi": "Kérdezze az MI-t a szövegről",
     "case": "Kis- és nagybetűk",
@@ -696,6 +705,7 @@
     "zh-TW": "Kínai (hagyományos)"
   },
   "llmErrors": {
+    "unsafeCorrection": "A javítás jelentősen módosította az eredeti szerkezetét vagy védett tartalmát",
     "auth": "A szolgáltató elutasította a kulcsot, vagy nincs hozzá mentett kulcs",
     "contentFilter": "A szolgáltató megtagadta a választ",
     "contextLength": "A szöveg túl hosszú ehhez a modellhez",
@@ -788,6 +798,7 @@
     "openEditorSettings": "Szerkesztő beállításainak megnyitása"
   },
   "selection": {
+    "unverifiedSelection": "A kijelölés helyét nem sikerült ellenőrizni. Az eredmény a vágólapra került.",
     "cancelled": "Megszakítva",
     "done": "Kész",
     "emptyResult": "A modell üres eredményt adott",
@@ -1043,7 +1054,7 @@
     "imageQualityEconomy": "Takarékos – legfeljebb 1024 px",
     "imageQualityOriginal": "Maximális – legfeljebb 8000 px",
     "inlineCorrectionExternalHint": "Futtassa ezt a parancsot szkriptből vagy rendszerszintű billentyűparancsból. D-Bus: az org.tyco.Interface CorrectSelection metódusa.",
-    "inlineCorrectionHint": "Kijavítja a bármely alkalmazásban kijelölt szöveget, és helyben lecseréli, a Tyco ablakának megnyitása nélkül. A billentyűparancs ismételt megnyomása megszakítja a műveletet.",
+    "inlineCorrectionHint": "A Tyco ablak megnyitása nélkül javítja a kijelölt szöveget. Ha a kijelölés helye ellenőrizhető, lecseréli a szöveget. Egyébként az eredményt a vágólapra másolja. A megszakításhoz nyomja meg újra a gyorsbillentyűt.",
     "installPluginPackage": "Bővítménycsomag telepítése",
     "installTrustedPlugin": "Bővítmény telepítése",
     "invalidBaseUrl": "Először adjon meg érvényes http(s)-címet",

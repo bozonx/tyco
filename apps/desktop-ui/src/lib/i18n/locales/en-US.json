@@ -505,6 +505,15 @@
     "uppercase": "UPPERCASE"
   },
   "editor": {
+    "spelling": {
+      "title": "Spelling",
+      "interfaceLanguage": "Interface language",
+      "off": "Off",
+      "add": "Add to dictionary",
+      "ignore": "Ignore word",
+      "unavailable": "Spellcheck is unavailable",
+      "saveFailed": "Spelling preferences could not be saved"
+    },
     "appliesToSelection": "{action} (selection only)",
     "askAi": "Ask AI about the text",
     "case": "Case",
@@ -696,6 +705,7 @@
     "zh-TW": "Chinese (Traditional)"
   },
   "llmErrors": {
+    "unsafeCorrection": "The correction substantially changed the structure or protected content of the original",
     "auth": "The provider rejected the key, or no key is saved for it",
     "contentFilter": "The provider refused to answer",
     "contextLength": "The text is too long for this model",
@@ -788,6 +798,7 @@
     "openEditorSettings": "Open editor settings"
   },
   "selection": {
+    "unverifiedSelection": "The selection position could not be verified. The result was copied to the clipboard.",
     "cancelled": "Cancelled",
     "done": "Done",
     "emptyResult": "The model returned an empty result",
@@ -1043,7 +1054,7 @@
     "imageQualityEconomy": "Economy — up to 1024 px",
     "imageQualityOriginal": "Maximum — up to 8000 px",
     "inlineCorrectionExternalHint": "Run this command from a script or a system shortcut. D-Bus: method CorrectSelection of org.tyco.Interface.",
-    "inlineCorrectionHint": "Corrects text selected in any application and replaces it in-place without opening the Tyco window. Pressing the shortcut again cancels the operation.",
+    "inlineCorrectionHint": "Corrects selected text without opening the Tyco window. Tyco replaces the text when it can verify the selection position. Otherwise, it copies the result to the clipboard. Press the shortcut again to cancel.",
     "installPluginPackage": "Install plugin package",
     "installTrustedPlugin": "Install plugin",
     "invalidBaseUrl": "Enter a valid http(s) address first",

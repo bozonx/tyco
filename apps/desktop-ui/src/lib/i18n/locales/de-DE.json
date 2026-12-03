@@ -505,6 +505,15 @@
     "uppercase": "GROSSBUCHSTABEN"
   },
   "editor": {
+    "spelling": {
+      "title": "Rechtschreibung",
+      "interfaceLanguage": "Oberflächensprache",
+      "off": "Aus",
+      "add": "Zum Wörterbuch hinzufügen",
+      "ignore": "Wort ignorieren",
+      "unavailable": "Die Rechtschreibprüfung ist nicht verfügbar",
+      "saveFailed": "Die Rechtschreibeinstellungen konnten nicht gespeichert werden"
+    },
     "appliesToSelection": "{action} (nur Auswahl)",
     "askAi": "KI zum Text fragen",
     "case": "Groß-/Kleinschreibung",
@@ -696,6 +705,7 @@
     "zh-TW": "Chinesisch (traditionell)"
   },
   "llmErrors": {
+    "unsafeCorrection": "Die Korrektur hat die Struktur oder geschützte Inhalte des Originals wesentlich verändert",
     "auth": "Der Anbieter hat den Schlüssel abgelehnt, oder für ihn ist kein Schlüssel gespeichert",
     "contentFilter": "Der Anbieter hat die Antwort verweigert",
     "contextLength": "Der Text ist für dieses Modell zu lang",
@@ -788,6 +798,7 @@
     "openEditorSettings": "Editor-Einstellungen öffnen"
   },
   "selection": {
+    "unverifiedSelection": "Die Position der Auswahl ließ sich nicht prüfen. Das Ergebnis wurde in die Zwischenablage kopiert.",
     "cancelled": "Abgebrochen",
     "done": "Fertig",
     "emptyResult": "Das Modell hat ein leeres Ergebnis geliefert",
@@ -1043,7 +1054,7 @@
     "imageQualityEconomy": "Sparsam – bis 1024 px",
     "imageQualityOriginal": "Maximal – bis 8000 px",
     "inlineCorrectionExternalHint": "Führen Sie diesen Befehl aus einem Skript oder über ein Systemkürzel aus. D-Bus: Methode CorrectSelection von org.tyco.Interface.",
-    "inlineCorrectionHint": "Korrigiert in einer beliebigen Anwendung ausgewählten Text und ersetzt ihn direkt, ohne das Tyco-Fenster zu öffnen. Erneutes Drücken des Kürzels bricht den Vorgang ab.",
+    "inlineCorrectionHint": "Korrigiert markierten Text, ohne das Tyco-Fenster zu öffnen. Wenn sich die Auswahlposition prüfen lässt, wird der Text ersetzt. Andernfalls kommt das Ergebnis in die Zwischenablage. Erneutes Drücken bricht den Vorgang ab.",
     "installPluginPackage": "Plugin-Paket installieren",
     "installTrustedPlugin": "Plugin installieren",
     "invalidBaseUrl": "Geben Sie zuerst eine gültige http(s)-Adresse ein",

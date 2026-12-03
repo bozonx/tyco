@@ -32,6 +32,17 @@ Enter continues a list, task list or quote; Backspace removes its markup. Tab
 stays in the editor. To leave the editor with the keyboard, press Escape and
 then Tab.
 
+## Spelling
+
+TyCo underlines suspected spelling mistakes in the editor. Right-click an
+underlined word to apply a suggestion, add it to your dictionary, or ignore it
+until the editor closes. You can undo a replacement with **Ctrl+Z**.
+
+The **Spelling** submenu lets you select English, Spanish, Russian, the
+interface language, or **Off**. The first three languages ship with the app and
+work offline. If the interface language has no bundled dictionary, pick a
+supported language in the submenu.
+
 ## Formatting from the menu
 
 The context menu has a **Markup** submenu with the same commands, plus headings

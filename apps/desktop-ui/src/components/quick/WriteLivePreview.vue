@@ -38,9 +38,16 @@
       <span v-else-if="status === 'error'" class="write-live-status is-error">
         {{ t('write.liveCorrectionFailed') }}
       </span>
-      <span v-else-if="text && isChanged" class="write-live-hint">
+      <button
+        v-else-if="canAccept"
+        type="button"
+        class="write-live-hint"
+        @keydown.enter.stop
+        @keydown.space.stop
+        @click.stop="handleClick"
+      >
         {{ t('write.clickToApply') }}
-      </span>
+      </button>
       <span v-else-if="text && !isChanged" class="write-live-status text-muted">
         {{ t('write.alreadyCorrected') }}
       </span>
@@ -82,7 +89,7 @@ const emit = defineEmits<{ (e: 'accept', text: string): void }>()
 const { t } = useI18n()
 
 const isChanged = computed(() => {
-  return props.text.trim() !== props.originalText.trim()
+  return props.text !== props.originalText
 })
 
 const canAccept = computed(() => {

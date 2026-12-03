@@ -107,6 +107,21 @@ actions, followed by the built-in actions and the Actions (Esc) button.
 Dividers separate plugin contributions from built-in controls on each side
 when the corresponding plugin group is present.
 
+## Spellcheck
+
+The main editor uses Hunspell in a worker with bundled English, Spanish and
+Russian dictionaries. The worker starts with the first visible text to check.
+The editor debounces document and viewport changes, skips code and link
+destinations, and discards replies for outdated revisions. CodeMirror renders
+the marks and applies a selected suggestion as one undo step. The context
+menu keeps its suggestions tied to the document and dictionary that produced
+them.
+
+The language preference and per-language user dictionaries are local to the
+device. Ignored words live in the current editor instance. Dictionaries and
+their licenses ship in the desktop bundle. The webview loads these packaged
+assets from its own origin.
+
 ## Applied result feedback
 
 `change-feedback.ts` marks the minimal inserted/replaced range of store edits

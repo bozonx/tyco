@@ -63,6 +63,39 @@ fn focused_control_of(window: HWND) -> Option<isize> {
     }
 }
 
+/// Get the selection offsets for native edit controls that support EM_GETSEL.
+pub(crate) fn selection_position(
+    target_id: &str,
+) -> Option<crate::services::selection_replace::SelectionPosition> {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{SendMessageTimeoutW, SMTO_ABORTIFHUNG};
+
+    let window = target_id.parse::<isize>().ok()? as HWND;
+    let handle = focused_control_of(window)?;
+    let control = handle as HWND;
+    if !foreground_tracker::class_name(control).eq_ignore_ascii_case("Edit") {
+        return None;
+    }
+    const EM_GETSEL: u32 = 0x00b0;
+    let mut start = 0u32;
+    let mut end = 0u32;
+    // SAFETY: the system marshals EM_GETSEL across processes. Both output
+    // pointers are valid for the duration of the synchronous call.
+    let success = unsafe {
+        SendMessageTimeoutW(
+            control,
+            EM_GETSEL,
+            (&mut start as *mut u32) as usize,
+            (&mut end as *mut u32) as isize,
+            SMTO_ABORTIFHUNG,
+            100,
+            std::ptr::null_mut(),
+        )
+    };
+    (success != 0 && start < end).then_some(
+        crate::services::selection_replace::SelectionPosition::EditControl { handle, start, end },
+    )
+}
+
 fn remembered_focused_control(target: isize) -> isize {
     let (remembered_target, control) = *FOCUSED_CONTROL.locked();
     if remembered_target == target && control != 0 && unsafe { IsWindow(control as HWND) } != 0 {

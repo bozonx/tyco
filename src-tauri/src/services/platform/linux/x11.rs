@@ -265,6 +265,21 @@ const ACTIVATION_POLL_INTERVAL: Duration = Duration::from_millis(10);
 /// hand another client's window the focus.
 const SOURCE_PAGER: u32 = 2;
 
+/// Read the window currently owning PRIMARY. Zero means no owner.
+pub(crate) fn primary_owner() -> Option<u32> {
+    with_display(|display| {
+        let reply = display
+            .connection
+            .get_selection_owner(AtomEnum::PRIMARY.into())
+            .map_err(x11_error)?
+            .reply()
+            .map_err(x11_error)?;
+        Ok(reply.owner)
+    })
+    .ok()
+    .filter(|owner| *owner != 0)
+}
+
 /// The focused window, as the window manager publishes it.
 pub(crate) fn active_window() -> Option<String> {
     with_display(|display| Ok(display.active_window()))
