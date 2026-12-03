@@ -706,7 +706,7 @@
     "zh-TW": "Chino (tradicional)"
   },
   "llmErrors": {
-    "unsafeCorrection": "La corrección cambió considerablemente la estructura o el contenido protegido del original",
+    "unsafeCorrection": "Revisa la corrección antes de insertarla",
     "auth": "El proveedor rechazó la clave o no hay ninguna clave guardada para él",
     "contentFilter": "El proveedor se negó a responder",
     "contextLength": "El texto es demasiado largo para este modelo",
@@ -1770,7 +1770,7 @@
     "livePreview": "Corrección en vivo",
     "clickToApply": "Clic para aplicar",
     "liveCorrectionFailed": "Error en la corrección en vivo",
-    "liveCorrectionFailedHint": "El modelo no respondió. El texto se insertará tal como se escribió."
+    "insertOriginal": "Insertar el texto original"
   },
   "variables": {
     "browse": "Examinar…",

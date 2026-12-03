@@ -1,6 +1,12 @@
-import type { EditorHistoryFailure } from '@tyco/shared'
+import {
+  keepSurroundingWhitespace,
+  type EditorHistoryFailure,
+} from '@tyco/shared'
 
-import { ensureSafeCorrection } from '../correction/safe-replacement'
+import {
+  ensureSafeCorrection,
+  isUnsafeCorrection,
+} from '../correction/safe-replacement'
 import { CorrectionAbortedError } from './quick-correction'
 import { historyFailureOf } from '../history/history-failure'
 import type { BufferedPendingAction } from '../modals/menu-modal-params'
@@ -157,19 +163,38 @@ export function createQuickInsert(deps: QuickInsertDependencies) {
         await saveFailure(run)
         return
       }
-      ensureSafeCorrection(text, result)
-      await saveSourceResult(sourceId, result)
+      const replacement = result.trim()
+        ? keepSurroundingWhitespace(text, result)
+        : result
+      try {
+        ensureSafeCorrection(text, replacement)
+      } catch (error) {
+        if (!isUnsafeCorrection(error) || !deps.openStep) throw error
+        await saveSourceResult(sourceId, replacement)
+        if (active === run && deps.isPending?.(run.owner) !== false) {
+          active = null
+          deps.clearPending(run.owner)
+          deps.reportError(error)
+          deps.openStep({
+            text: replacement,
+            oldText: text,
+            isCorrectionUnchanged: false,
+          })
+        }
+        return
+      }
+      await saveSourceResult(sourceId, replacement)
       if (active !== run || deps.isPending?.(run.owner) === false) {
         return
       }
       try {
-        await deps.insert(result)
+        await deps.insert(replacement)
       } catch (error) {
         if (active === run && !deps.isAborted?.(error)) deps.reportError(error)
         return
       }
       // recorded once it left the app; the write does not hold up the insertion
-      void saveOutput(result)
+      void saveOutput(replacement)
     } catch (error) {
       if (active === run && !deps.isAborted?.(error)) deps.reportError(error)
       await saveFailure(run, error)

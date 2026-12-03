@@ -78,11 +78,13 @@ describe('WriteLivePreview.vue', () => {
 
     expect(wrapper.classes()).toContain('status-error')
     expect(wrapper.text()).toContain('write.liveCorrectionFailed')
-    expect(wrapper.text()).toContain('write.liveCorrectionFailedHint')
+    expect(wrapper.get('button').text()).toBe('write.insertOriginal')
     expect(wrapper.classes()).not.toContain('is-clickable')
 
     await wrapper.trigger('click')
     expect(wrapper.emitted('accept')).toBeUndefined()
+    await wrapper.get('button').trigger('click')
+    expect(wrapper.emitted('insertOriginal')).toHaveLength(1)
   })
 
   it('renders stale text with error indication when error happens after a successful run', () => {

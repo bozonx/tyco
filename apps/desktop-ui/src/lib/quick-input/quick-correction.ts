@@ -3,7 +3,6 @@ import {
   createSingleTimer,
 } from '../timers/single-timer'
 
-/** A pause in typing this long starts a correction ahead of time, by default */
 const DEFAULT_PRECORRECTION_DELAY_MS = 1000
 
 export interface QuickCorrectionDependencies extends TimerDependencies {
@@ -23,116 +22,131 @@ export const isCorrectionAborted = (error: unknown): boolean =>
   error instanceof CorrectionAbortedError
 
 interface CorrectionRun {
-  text: string
   controller: AbortController
   promise: Promise<string>
+  callerCount: number
 }
 
-/**
- * Corrects the text of the quick input. One text is corrected at a time: a
- * request for another text aborts the running one, while a request for the same
- * text shares it, or gets the finished result right away
- */
+/** Shares requests for the same text while giving each caller its own lifetime. */
 export function createQuickCorrection(deps: QuickCorrectionDependencies) {
   const timer = createSingleTimer(deps)
   const precorrectionDelayMs =
     deps.precorrectionDelayMs ?? DEFAULT_PRECORRECTION_DELAY_MS
 
-  let isDisposed = false
-  let activeRun: CorrectionRun | null = null
+  const runs = new Map<string, CorrectionRun>()
+  let speculativeText: string | null = null
   let cachedCorrection: { text: string; result: string } | null = null
+  let isDisposed = false
 
-  const abort = () => {
-    activeRun?.controller.abort()
-    activeRun = null
-  }
-
-  /** Resolves to the corrected text; rejects when aborted or failed. */
-  const request = (text: string): Promise<string> => {
-    if (isDisposed) return Promise.reject(new CorrectionAbortedError())
-    timer.stop()
-    if (cachedCorrection?.text === text)
-      return Promise.resolve(cachedCorrection.result)
-    if (activeRun?.text === text) return activeRun.promise
-    abort()
-
-    const controller = new AbortController()
-    const current: CorrectionRun = {
-      text,
-      controller,
-      promise: deps.correct(text, controller.signal).then(
-        (result) => {
-          // a request layer may resolve with a partial text on abort
-          if (controller.signal.aborted) throw new CorrectionAbortedError()
-          if (activeRun === current) activeRun = null
-          cachedCorrection = { text, result }
-          return result
-        },
-        (error: unknown) => {
-          if (activeRun === current) activeRun = null
-          throw controller.signal.aborted ? new CorrectionAbortedError() : error
-        }
-      ),
-    }
-    activeRun = current
-
-    return current.promise
-  }
-
-  /** A completed caller must never cancel a newer correction. */
-  const correct = async (
-    text: string,
-    signal: AbortSignal
-  ): Promise<string> => {
-    if (signal.aborted) throw new CorrectionAbortedError()
-    const promise = request(text)
-    const ownedRun = activeRun
-    const onAbort = () => {
-      if (ownedRun && activeRun === ownedRun) cancel()
-    }
-    signal.addEventListener('abort', onAbort, { once: true })
-    try {
-      const result = await promise
-      if (signal.aborted) throw new CorrectionAbortedError()
-      return result
-    } finally {
-      signal.removeEventListener('abort', onAbort)
-    }
-  }
-
-  /** The finished correction of exactly this text, if there is one. */
   const getCachedCorrection = (text: string): string | undefined =>
     cachedCorrection?.text === text ? cachedCorrection.result : undefined
 
-  /**
-   * The text was edited: drop work for older texts and correct this one once
-   * the user pauses. Pass null when the text should not be corrected
-   */
-  const schedulePrecorrection = (text: string | null) => {
-    if (isDisposed) return
+  const abort = (text: string, run: CorrectionRun) => {
+    runs.delete(text)
+    run.controller.abort()
+  }
+
+  const getRun = (text: string): CorrectionRun => {
+    const existing = runs.get(text)
+    if (existing) return existing
+
+    const controller = new AbortController()
+    const finish = () => {
+      if (runs.get(text) === run) {
+        runs.delete(text)
+        if (speculativeText === text) speculativeText = null
+      }
+    }
+    const response = new Promise<string>((resolve, reject) => {
+      controller.signal.addEventListener(
+        'abort',
+        () => reject(new CorrectionAbortedError()),
+        { once: true }
+      )
+      deps.correct(text, controller.signal).then(resolve, reject)
+    })
+    const run: CorrectionRun = {
+      controller,
+      callerCount: 0,
+      promise: response
+        .then((result) => {
+          if (controller.signal.aborted) throw new CorrectionAbortedError()
+          cachedCorrection = { text, result }
+          return result
+        })
+        .finally(finish),
+    }
+    runs.set(text, run)
+    return run
+  }
+
+  const correct = async (
+    text: string,
+    signal?: AbortSignal
+  ): Promise<string> => {
+    if (isDisposed || signal?.aborted) throw new CorrectionAbortedError()
     timer.stop()
-    if (activeRun && activeRun.text !== text) abort()
+    const cached = getCachedCorrection(text)
+    if (cached !== undefined) return cached
+
+    const run = getRun(text)
+    run.callerCount++
+    // A submitted correction takes ownership from the speculative request.
+    if (speculativeText === text) speculativeText = null
+
+    let onAbort: (() => void) | undefined
+    try {
+      if (!signal) return await run.promise
+      const result = await new Promise<string>((resolve, reject) => {
+        onAbort = () => reject(new CorrectionAbortedError())
+        signal.addEventListener('abort', onAbort, { once: true })
+        if (signal.aborted) onAbort()
+        run.promise.then(resolve, reject)
+      })
+      if (signal.aborted) throw new CorrectionAbortedError()
+      return result
+    } finally {
+      if (onAbort) signal?.removeEventListener('abort', onAbort)
+      run.callerCount--
+      if (
+        !run.callerCount &&
+        speculativeText !== text &&
+        runs.get(text) === run
+      )
+        abort(text, run)
+    }
+  }
+
+  const cancelPrecorrection = () => {
+    timer.stop()
+    if (speculativeText === null) return
+    const text = speculativeText
+    speculativeText = null
+    const run = runs.get(text)
+    if (run && !run.callerCount) abort(text, run)
+  }
+
+  const schedulePrecorrection = (text: string | null) => {
+    if (isDisposed || (text !== null && speculativeText === text)) return
+    cancelPrecorrection()
     if (
       text === null ||
-      cachedCorrection?.text === text ||
-      activeRun?.text === text
+      getCachedCorrection(text) !== undefined ||
+      runs.has(text)
     )
       return
 
     timer.start(() => {
-      // failures are reported by the request that needs the result
-      request(text).catch(() => {})
+      if (getCachedCorrection(text) !== undefined || runs.has(text)) return
+      speculativeText = text
+      // The submission reports its own failure.
+      void getRun(text).promise.catch(() => {})
     }, precorrectionDelayMs)
   }
 
-  /** Aborts the running correction; a finished one stays reusable. */
-  const cancel = () => {
-    timer.stop()
-    abort()
-  }
-
   const invalidate = () => {
-    cancel()
+    cancelPrecorrection()
+    for (const [text, run] of runs) abort(text, run)
     cachedCorrection = null
   }
 
@@ -142,11 +156,10 @@ export function createQuickCorrection(deps: QuickCorrectionDependencies) {
   }
 
   return {
-    request,
     correct,
     getCachedCorrection,
     schedulePrecorrection,
-    cancel,
+    cancelPrecorrection,
     invalidate,
     dispose,
   }

@@ -88,34 +88,35 @@ export function createContextualCorrectionModel(
 
   function apply(response: CorrectionResponse, snapshot: string) {
     const replacements: Array<{ from: number; to: number; text: string }> = []
+    const protectedTokens = JSON.stringify(protectedTextTokens(text))
     for (const edit of response.edits) {
       if (!snapshot.includes(edit.old)) continue
       const from = text.indexOf(edit.old)
       const to = from + edit.old.length
       if (
-        from < 0 ||
+        from < manualText.length ||
         text.indexOf(edit.old, from + 1) !== -1 ||
         !isMinimalEdit(edit.old, edit.new)
       )
         continue
       const candidate = text.slice(0, from) + edit.new + text.slice(to)
-      if (
-        JSON.stringify(protectedTextTokens(text)) !==
-        JSON.stringify(protectedTextTokens(candidate))
-      )
+      if (protectedTokens !== JSON.stringify(protectedTextTokens(candidate)))
         continue
-      if (from < manualText.length) continue
       if (replacements.some((range) => from < range.to && to > range.from))
         continue
       replacements.push({ from, to, text: edit.new })
     }
     if (replacements.length === 0) return
+    let corrected = text
     for (const replacement of replacements.sort((a, b) => b.from - a.from)) {
-      text =
-        text.slice(0, replacement.from) +
+      corrected =
+        corrected.slice(0, replacement.from) +
         replacement.text +
-        text.slice(replacement.to)
+        corrected.slice(replacement.to)
     }
+    if (protectedTokens !== JSON.stringify(protectedTextTokens(corrected)))
+      return
+    text = corrected
     deps.onText(text)
   }
 

@@ -706,7 +706,7 @@
     "zh-TW": "Chineză (tradițională)"
   },
   "llmErrors": {
-    "unsafeCorrection": "Corectura a schimbat semnificativ structura sau conținutul protejat al originalului",
+    "unsafeCorrection": "Verificați corectura înainte de a o insera",
     "auth": "Furnizorul a respins cheia sau nu există o cheie salvată pentru el",
     "contentFilter": "Furnizorul a refuzat să răspundă",
     "contextLength": "Textul este prea lung pentru acest model",
@@ -1770,7 +1770,7 @@
     "livePreview": "Corectare în direct",
     "clickToApply": "Faceți clic pentru a aplica",
     "liveCorrectionFailed": "Corectarea în timp real a eșuat",
-    "liveCorrectionFailedHint": "Modelul nu a răspuns. Textul va fi inserat așa cum a fost tastat."
+    "insertOriginal": "Inserează textul original"
   },
   "variables": {
     "browse": "Răsfoiește…",

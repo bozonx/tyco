@@ -3,7 +3,10 @@ import { onScopeDispose, watch } from 'vue'
 import { useDesktopStore } from './desktop'
 
 import { useLlmStore } from './llm'
-import { createQuickCorrection } from '../lib/quick-input/quick-correction'
+import {
+  CorrectionAbortedError,
+  createQuickCorrection,
+} from '../lib/quick-input/quick-correction'
 import { createLiveCorrection } from '../lib/quick-input/live-correction'
 
 /**
@@ -33,6 +36,7 @@ export const useTextCorrectionStore = defineStore('textCorrection', () => {
     text: string,
     signal: AbortSignal
   ): Promise<string> => {
+    if (signal.aborted) throw new CorrectionAbortedError()
     const liveCached = liveCorrector.getCachedCorrection(text)
     if (liveCached !== undefined) return liveCached
     return corrector.correct(text, signal)
@@ -57,7 +61,7 @@ export const useTextCorrectionStore = defineStore('textCorrection', () => {
     correct,
     getCachedCorrection,
     schedulePrecorrection: corrector.schedulePrecorrection,
-    cancel: corrector.cancel,
+    cancelPrecorrection: corrector.cancelPrecorrection,
 
     getCachedLiveCorrection: liveCorrector.getCachedCorrection,
     liveStatus: liveCorrector.status,

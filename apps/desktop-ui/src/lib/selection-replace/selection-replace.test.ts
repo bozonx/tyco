@@ -131,6 +131,23 @@ describe('createSelectionReplace', () => {
     )
   })
 
+  it('keeps a substantial correction in history for review without replacing the selection', async () => {
+    const saveSourceResult = vi.fn()
+    const { request, deps, model } = setup({
+      saveSource: async () => 'source-id',
+      saveSourceResult,
+    })
+    const done = model.handleRun(event({ text: 'Do not delete the backup.' }))
+    request.resolve('Delete the backup.')
+    await done
+    expect(deps.finish).toHaveBeenCalledExactlyOnceWith(1, null)
+    expect(saveSourceResult).toHaveBeenCalledWith(
+      'source-id',
+      'Delete the backup.'
+    )
+    expect(deps.notify).toHaveBeenCalledOnce()
+  })
+
   it('takes Windows line breaks for unchanged text', async () => {
     const { request, deps, model } = setup()
     const done = model.handleRun(event({ text: 'first\r\nsecond' }))

@@ -9,6 +9,7 @@
       :text="textCorrectionStore.liveCorrectedText"
       :original-text="quickInputStore.value"
       @accept="handleAcceptLiveCorrection"
+      @insert-original="insertOriginal"
     />
     <div ref="frameRef" class="write-frame">
       <WriteModeInput
@@ -256,6 +257,17 @@ const acceptsInput = () =>
 function submitFromHint() {
   if (!acceptsInput() || menuModalsStore.pendingModal) return
   submit()
+}
+
+function insertOriginal() {
+  if (
+    !acceptsInput() ||
+    menuModalsStore.pendingModal ||
+    !isLiveMode.value ||
+    textCorrectionStore.liveStatus !== 'error'
+  )
+    return
+  void correctionWorkflowStore.insertDirect(quickInputStore.value)
 }
 
 function nextFromHint() {

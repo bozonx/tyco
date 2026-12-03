@@ -706,7 +706,7 @@
     "zh-TW": "중국어 (번체)"
   },
   "llmErrors": {
-    "unsafeCorrection": "교정 결과가 원문의 구조 또는 보호된 내용을 크게 바꿨습니다",
+    "unsafeCorrection": "삽입하기 전에 교정 내용을 확인하세요",
     "auth": "제공자가 키를 거부했거나 저장된 키가 없습니다",
     "contentFilter": "제공자가 응답을 거부했습니다",
     "contextLength": "텍스트가 이 모델의 제한보다 너무 깁니다",
@@ -1770,7 +1770,7 @@
     "livePreview": "실시간 교정",
     "clickToApply": "클릭하여 적용",
     "liveCorrectionFailed": "실시간 교정 실패",
-    "liveCorrectionFailedHint": "모델이 응답하지 않았습니다. 입력한 텍스트 그대로 삽입됩니다."
+    "insertOriginal": "원본 텍스트 삽입"
   },
   "variables": {
     "browse": "찾아보기…",

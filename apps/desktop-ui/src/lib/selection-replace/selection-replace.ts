@@ -157,7 +157,6 @@ export function createSelectionReplace(deps: SelectionReplaceDependencies) {
     let result: string
     try {
       result = await deps.run(action, event.text, controller.signal)
-      if (result.trim()) ensureSafeCorrection(event.text, result)
     } catch (error) {
       // the backend has given back what a cancelled or replaced run held; a
       // finish of it is told apart as stale
@@ -207,6 +206,15 @@ export function createSelectionReplace(deps: SelectionReplaceDependencies) {
     }
 
     const replacement = keepSurroundingWhitespace(event.text, result)
+    try {
+      ensureSafeCorrection(event.text, replacement)
+    } catch (error) {
+      await finishQuietly(event.runId)
+      // The quick window stays hidden. History keeps the diff available.
+      await deps.saveSourceResult?.(sourceId, replacement)
+      if (!active) fail(action, deps.describeError(error))
+      return
+    }
     await deps.saveSourceResult?.(sourceId, replacement)
     let status: SelectionFinishStatus
     try {

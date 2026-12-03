@@ -46,8 +46,8 @@ describe('createQuickCorrection', () => {
   it('shares a running correction of the same text', async () => {
     const { model, correct, calls } = setup()
 
-    const first = model.request('text')
-    const second = model.request('text')
+    const first = model.correct('text')
+    const second = model.correct('text')
     calls[0].result.resolve('fixed')
 
     await expect(first).resolves.toBe('fixed')
@@ -58,36 +58,32 @@ describe('createQuickCorrection', () => {
   it('reuses a finished correction without a new request', async () => {
     const { model, correct, calls } = setup()
 
-    const first = model.request('text')
+    const first = model.correct('text')
     calls[0].result.resolve('fixed')
     await first
 
-    await expect(model.request('text')).resolves.toBe('fixed')
+    await expect(model.correct('text')).resolves.toBe('fixed')
     expect(model.getCachedCorrection('text')).toBe('fixed')
     expect(model.getCachedCorrection('other')).toBeUndefined()
     expect(correct).toHaveBeenCalledTimes(1)
   })
 
-  it('aborts the running correction when another text is requested', async () => {
+  it('keeps explicit corrections for different texts independent', async () => {
     const { model, calls } = setup()
-
-    const first = model.request('old')
-    const second = model.request('new')
-
-    expect(calls[0].signal.aborted).toBe(true)
-    calls[0].result.resolve('partial')
-    await expect(first).rejects.toSatisfy(isCorrectionAborted)
-
+    const first = model.correct('old')
+    const second = model.correct('new')
+    expect(calls[0].signal.aborted).toBe(false)
+    calls[0].result.resolve('fixed old')
     calls[1].result.resolve('fixed new')
+    await expect(first).resolves.toBe('fixed old')
     await expect(second).resolves.toBe('fixed new')
-    expect(model.getCachedCorrection('old')).toBeUndefined()
   })
 
   it('rejects an aborted run even when the request layer resolves', async () => {
     const { model, calls } = setup()
 
-    const pending = model.request('text')
-    model.cancel()
+    const pending = model.correct('text')
+    model.invalidate()
     calls[0].result.resolve('partial')
 
     await expect(pending).rejects.toSatisfy(isCorrectionAborted)
@@ -97,11 +93,11 @@ describe('createQuickCorrection', () => {
   it('passes real failures through and allows a retry', async () => {
     const { model, correct, calls } = setup()
 
-    const pending = model.request('text')
+    const pending = model.correct('text')
     calls[0].result.reject(new Error('offline'))
     await expect(pending).rejects.toThrow('offline')
 
-    void model.request('text')
+    void model.correct('text')
     expect(correct).toHaveBeenCalledTimes(2)
   })
 
@@ -126,7 +122,7 @@ describe('createQuickCorrection', () => {
 
     model.schedulePrecorrection('text')
     fireTimer()
-    const submitted = model.request('text')
+    const submitted = model.correct('text')
     calls[0].result.resolve('fixed')
 
     await expect(submitted).resolves.toBe('fixed')
@@ -135,6 +131,32 @@ describe('createQuickCorrection', () => {
 })
 
 describe('correction caller cancellation', () => {
+  it('rejects only the caller that cancels a shared correction', async () => {
+    const { model, calls } = setup()
+    const controller = new AbortController()
+    const cancelled = model.correct('Same text', controller.signal)
+    const remaining = model.correct('Same text')
+    controller.abort()
+    await expect(cancelled).rejects.toSatisfy(isCorrectionAborted)
+    expect(calls[0].signal.aborted).toBe(false)
+    calls[0].result.resolve('Same text.')
+    await expect(remaining).resolves.toBe('Same text.')
+  })
+
+  it('keeps a submitted correction running when the next draft is scheduled', async () => {
+    const { model, calls, fireTimer } = setup()
+    model.schedulePrecorrection('Draft')
+    fireTimer()
+    const submitted = model.correct('Draft')
+    model.schedulePrecorrection('Next draft')
+    fireTimer()
+    model.cancelPrecorrection()
+    expect(calls[0].signal.aborted).toBe(false)
+    expect(calls[1].signal.aborted).toBe(true)
+    calls[0].result.resolve('Draft.')
+    await expect(submitted).resolves.toBe('Draft.')
+  })
+
   it('does not start a correction for an already aborted signal', async () => {
     const { model, correct } = setup()
     const controller = new AbortController()
@@ -152,7 +174,7 @@ describe('correction caller cancellation', () => {
     const first = model.correct('first', controller.signal)
     calls[0].result.resolve('fixed')
     await first
-    const second = model.request('second')
+    const second = model.correct('second')
     controller.abort()
     expect(calls[1].signal.aborted).toBe(false)
     expect(remove).toHaveBeenCalledWith('abort', expect.any(Function))
@@ -167,7 +189,7 @@ describe('correction caller cancellation', () => {
     const rejected = expect(first).rejects.toMatchObject({
       name: 'CorrectionAbortedError',
     })
-    const second = model.request('second')
+    const second = model.correct('second')
     controller.abort()
     expect(calls[1].signal.aborted).toBe(false)
     calls[0].result.resolve('obsolete')
@@ -180,21 +202,21 @@ describe('correction caller cancellation', () => {
 describe('correction cache invalidation', () => {
   it('drops cached results and aborts an in-flight request', async () => {
     const { model, calls, correct } = setup()
-    const first = model.request('text')
+    const first = model.correct('text')
     calls[0].result.resolve('old rules')
     await first
-    model.cancel()
+    model.cancelPrecorrection()
     expect(model.getCachedCorrection('text')).toBe('old rules')
     model.invalidate()
     expect(model.getCachedCorrection('text')).toBeUndefined()
-    const pending = model.request('text')
+    const pending = model.correct('text')
     const rejected = expect(pending).rejects.toThrow('Correction aborted')
     model.invalidate()
     expect(calls[1].signal.aborted).toBe(true)
     calls[1].result.resolve('late result')
     await rejected
     expect(model.getCachedCorrection('text')).toBeUndefined()
-    const fresh = model.request('text')
+    const fresh = model.correct('text')
     calls[2].result.resolve('new rules')
     expect(await fresh).toBe('new rules')
     expect(correct).toHaveBeenCalledTimes(3)

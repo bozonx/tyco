@@ -3,6 +3,7 @@ import { APP_CONFIG, DEFAULT_USER_CONFIG, type ChatMessage } from '@tyco/shared'
 import { createLlmActions, voiceCorrectionRules } from './llm-actions'
 import { CHAT_TITLE_INSTRUCTIONS } from '../chat/chat-title'
 import { chatAnswer } from '../chat/testing'
+import { LlmError } from './llm-client'
 
 function fixture() {
   const userConfig = structuredClone(DEFAULT_USER_CONFIG)
@@ -78,7 +79,9 @@ describe('LLM application actions', () => {
     const f = fixture()
     f.userConfig.llm.tasks.voiceCorrection.rule = 'Keep domain terms'
     f.aiRequest
-      .mockRejectedValueOnce(new Error('Structured output schema unsupported'))
+      .mockRejectedValueOnce(
+        new LlmError('invalid_request', 'Structured output schema unsupported')
+      )
       .mockResolvedValueOnce(
         '```json\n{"edits":[{"old":"a","new":"b","reason":"typo"}]}\n```'
       )
@@ -102,6 +105,28 @@ describe('LLM application actions', () => {
       (lastCall?.[2] as { schema?: unknown } | undefined)?.schema
     ).toBeUndefined()
   })
+
+  it.each([
+    'auth',
+    'rate_limit',
+    'provider_unavailable',
+    'timeout',
+    'content_filter',
+  ] as const)(
+    'preserves %s without another correction request',
+    async (kind) => {
+      const f = fixture()
+      const error = new LlmError(kind, 'Provider failure')
+      f.aiRequest.mockRejectedValueOnce(error)
+      await expect(
+        f.actions.contextualVoiceCorrection(
+          'Transcript',
+          new AbortController().signal
+        )
+      ).rejects.toBe(error)
+      expect(f.aiRequest).toHaveBeenCalledOnce()
+    }
+  )
 
   it('preserves chat history, model and streaming options without mutating messages', async () => {
     const f = fixture()

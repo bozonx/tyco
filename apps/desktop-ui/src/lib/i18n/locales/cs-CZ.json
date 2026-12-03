@@ -706,7 +706,7 @@
     "zh-TW": "Čínština (tradiční)"
   },
   "llmErrors": {
-    "unsafeCorrection": "Oprava výrazně změnila strukturu nebo chráněný obsah původního textu",
+    "unsafeCorrection": "Před vložením zkontrolujte opravený text",
     "auth": "Poskytovatel klíč odmítl, nebo pro něj není uložen žádný klíč",
     "contentFilter": "Poskytovatel odmítl odpovědět",
     "contextLength": "Text je pro tento model příliš dlouhý",
@@ -1770,7 +1770,7 @@
     "livePreview": "Živá oprava",
     "clickToApply": "Kliknutím použijete",
     "liveCorrectionFailed": "Živá oprava selhala",
-    "liveCorrectionFailedHint": "Model neodpověděl. Text bude vložen v původní podobě."
+    "insertOriginal": "Vložit původní text"
   },
   "variables": {
     "browse": "Procházet…",

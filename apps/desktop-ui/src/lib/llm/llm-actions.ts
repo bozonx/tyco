@@ -1,4 +1,5 @@
 import type { AppConfig, UserConfig, ChatMessage } from '@tyco/shared'
+import { ZodError } from 'zod'
 import { LlmInstructionKind } from '../../types'
 import {
   CHAT_TITLE_INSTRUCTIONS,
@@ -34,6 +35,18 @@ export function extractJsonFromResponse(raw: string): unknown {
   const fenceMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)\s*```/)
   const candidate = fenceMatch ? fenceMatch[1].trim() : trimmed
   return JSON.parse(candidate)
+}
+
+function canRetryWithoutCorrectionSchema(error: unknown): boolean {
+  if (error instanceof SyntaxError || error instanceof ZodError) return true
+  return (
+    error instanceof LlmError &&
+    (error.kind === 'invalid_output' ||
+      (error.kind === 'invalid_request' &&
+        /\b(?:response_format|json[_ -]schema|structured output)\b/i.test(
+          error.message
+        )))
+  )
 }
 
 /**
@@ -204,7 +217,8 @@ export function createLlmActions(deps: LlmActionsDependencies) {
         })
         return CONTEXTUAL_CORRECTION_SCHEMA.parse(JSON.parse(response))
       } catch (error) {
-        if (signal.aborted) throw error
+        if (signal.aborted || !canRetryWithoutCorrectionSchema(error))
+          throw error
         const fallbackResponse = await aiRequest('correction', text, {
           instructions: `${CONTEXTUAL_CORRECTION_INSTRUCTION}\nReturn a valid raw JSON object with the format: {"edits": [{"old": "...", "new": "...", "reason": "..."}]}`,
           rules,

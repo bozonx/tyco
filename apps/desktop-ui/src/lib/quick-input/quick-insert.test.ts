@@ -11,7 +11,7 @@ function deferred<T>() {
 
 function setup() {
   const deps = {
-    correct: vi.fn(async (_text: string) => 'Corrected text'),
+    correct: vi.fn(async (text: string) => text + '.'),
     cancelCorrection: vi.fn(),
     saveOutput: vi.fn(async (_text: string) => {}),
     insert: vi.fn(async (_text: string) => {}),
@@ -28,8 +28,8 @@ describe('quick correction and insertion', () => {
     const { deps, model } = setup()
     await model.start('hi')
     expect(deps.correct).toHaveBeenCalledWith('hi')
-    expect(deps.saveOutput).toHaveBeenCalledWith('Corrected text')
-    expect(deps.insert).toHaveBeenCalledExactlyOnceWith('Corrected text')
+    expect(deps.saveOutput).toHaveBeenCalledWith('hi.')
+    expect(deps.insert).toHaveBeenCalledExactlyOnceWith('hi.')
     expect(deps.clearPending).toHaveBeenCalledOnce()
   })
 
@@ -77,6 +77,8 @@ describe('quick correction and insertion', () => {
     ['The port is 1234.', 'The port is 1235.'],
     ['# Title\nParagrph.', 'Title\nParagraph.'],
     ['Run `git pull`.', 'Run `git push`.'],
+    ['Не удаляйте резервную копию.', 'Удаляйте резервную копию.'],
+    ['Code:\n    return value', 'Code:\nreturn value'],
   ])(
     'blocks a destructive correction of %s before inserting',
     async (text, result) => {
@@ -84,18 +86,30 @@ describe('quick correction and insertion', () => {
       deps.correct.mockResolvedValue(result)
       await model.start(text)
       expect(deps.insert).not.toHaveBeenCalled()
+      expect(deps.openStep).toHaveBeenCalledWith({
+        text: result,
+        oldText: text,
+        isCorrectionUnchanged: false,
+      })
       expect(deps.reportError).toHaveBeenCalledWith(
         expect.objectContaining({ kind: 'unsafe_correction' })
       )
     }
   )
 
+  it('inserts punctuation after a URL and preserves surrounding whitespace', async () => {
+    const { deps, model } = setup()
+    deps.correct.mockResolvedValue('Visit https://example.org.')
+    await model.start('  Visit https://example.org\n')
+    expect(deps.insert).toHaveBeenCalledWith('  Visit https://example.org.\n')
+  })
+
   it('inserts without waiting for the history write', async () => {
     const { deps, model } = setup()
     deps.saveOutput.mockReturnValue(new Promise<void>(() => {}))
     await model.start('Original')
-    expect(deps.insert).toHaveBeenCalledExactlyOnceWith('Corrected text')
-    expect(deps.saveOutput).toHaveBeenCalledWith('Corrected text')
+    expect(deps.insert).toHaveBeenCalledExactlyOnceWith('Original.')
+    expect(deps.saveOutput).toHaveBeenCalledWith('Original.')
   })
 
   it('keeps a newer pending operation intact when an older one finishes', async () => {
@@ -113,9 +127,9 @@ describe('quick correction and insertion', () => {
     old.resolve('Stale')
     await first
     expect(deps.clearPending).not.toHaveBeenCalled()
-    current.resolve('Current')
+    current.resolve('Second.')
     await second
-    expect(deps.insert).toHaveBeenCalledExactlyOnceWith('Current')
+    expect(deps.insert).toHaveBeenCalledExactlyOnceWith('Second.')
   })
 
   it('reports failures, never inserts a fallback, and permits retry', async () => {
@@ -138,11 +152,11 @@ describe('quick correction and insertion', () => {
 
   it('uses custom correct function when provided', async () => {
     const { deps, model } = setup()
-    const custom = vi.fn(async (t: string) => `Custom: ${t}`)
+    const custom = vi.fn(async (t: string) => `${t}!`)
     await model.start('test', custom)
     expect(custom).toHaveBeenCalledWith('test')
     expect(deps.correct).not.toHaveBeenCalled()
-    expect(deps.insert).toHaveBeenCalledWith('Custom: test')
+    expect(deps.insert).toHaveBeenCalledWith('test!')
   })
 
   it('supports insertDirect without calling correction', async () => {
@@ -181,10 +195,10 @@ describe('quick correction and insertion', () => {
       consumeBufferedIntent: () => 'insert',
       executeBufferedIntent,
     })
-    await model.next('Raw live text', async () => 'Fixed live text')
+    await model.next('Raw live text', async () => 'Raw live text.')
     expect(executeBufferedIntent).toHaveBeenCalledWith(
       'insert',
-      'Fixed live text',
+      'Raw live text.',
       'Raw live text'
     )
     expect(deps.openStep).not.toHaveBeenCalled()
@@ -263,14 +277,14 @@ describe('quick insertion history', () => {
     const { deps, model } = setupWithHistory()
     deps.correct.mockImplementationOnce(async () => {
       expect(deps.saveSource).toHaveBeenCalledWith('Typed text')
-      return 'Corrected text'
+      return 'Typed text.'
     })
     await model.start('Typed text')
     expect(deps.saveSourceResult).toHaveBeenCalledWith(
       'source-1',
-      'Corrected text'
+      'Typed text.'
     )
-    expect(deps.insert).toHaveBeenCalledWith('Corrected text')
+    expect(deps.insert).toHaveBeenCalledWith('Typed text.')
   })
 
   it('keeps the typed text in the history when the correction fails', async () => {
@@ -331,8 +345,8 @@ describe('quick insertion history', () => {
     await model.start('Typed text')
     expect(deps.reportHistoryError).toHaveBeenCalledExactlyOnceWith(failure)
     expect(deps.reportError).not.toHaveBeenCalled()
-    expect(deps.saveSourceResult).toHaveBeenCalledWith(null, 'Corrected text')
-    expect(deps.insert).toHaveBeenCalledWith('Corrected text')
+    expect(deps.saveSourceResult).toHaveBeenCalledWith(null, 'Typed text.')
+    expect(deps.insert).toHaveBeenCalledWith('Typed text.')
   })
 
   it('saves the typed text before next opens the actions step', async () => {
@@ -371,7 +385,7 @@ describe('quick insertion disposal', () => {
     const { deps, model } = setup()
     deps.saveOutput.mockRejectedValue(new Error('disk full'))
     await model.start('Original')
-    expect(deps.insert).toHaveBeenCalledExactlyOnceWith('Corrected text')
+    expect(deps.insert).toHaveBeenCalledExactlyOnceWith('Original.')
     expect(deps.reportError).not.toHaveBeenCalled()
   })
 

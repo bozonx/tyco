@@ -379,6 +379,13 @@ after the surface is gone, with Open settings as the toast action when it helps.
 result; its status is shown in a toast rather than the result header. Empty
 correction responses are failures and must not replace the source text.
 
+Quick input offers an explicit Insert original text action after a failed
+live correction. The primary correction action can still retry the model.
+Automatic correction insertion accepts small spelling and punctuation edits
+that preserve the line structure and protected tokens. More extensive results
+open the quick input diff for review. When the selection hotkey runs with the
+window hidden, the result stays with its source in history for review.
+
 ## Overlay navigation
 
 Overlay headers separate Back (Esc) from the close cross (Shift+Esc). Escape

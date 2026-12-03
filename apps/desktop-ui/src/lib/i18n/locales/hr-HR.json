@@ -706,7 +706,7 @@
     "zh-TW": "Kineski (tradicionalni)"
   },
   "llmErrors": {
-    "unsafeCorrection": "Ispravak je znatno promijenio strukturu ili zaštićeni sadržaj izvornika",
+    "unsafeCorrection": "Pregledajte ispravak prije umetanja",
     "auth": "Pružatelj je odbio ključ ili za njega nije spremljen ključ",
     "contentFilter": "Pružatelj je odbio odgovoriti",
     "contextLength": "Tekst je predug za ovaj model",
@@ -1770,7 +1770,7 @@
     "livePreview": "Ispravak uživo",
     "clickToApply": "Kliknite za primjenu",
     "liveCorrectionFailed": "Ispravak uživo nije uspio",
-    "liveCorrectionFailedHint": "Model nije odgovorio. Tekst će biti umetnut kako je upisan."
+    "insertOriginal": "Umetni izvorni tekst"
   },
   "variables": {
     "browse": "Pregledaj…",

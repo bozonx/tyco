@@ -706,7 +706,7 @@
     "zh-TW": "Çince (Geleneksel)"
   },
   "llmErrors": {
-    "unsafeCorrection": "Düzeltme özgün metnin yapısını veya korunan içeriğini önemli ölçüde değiştirdi",
+    "unsafeCorrection": "Eklemeden önce düzeltmeyi gözden geçirin",
     "auth": "Sağlayıcı anahtarı reddetti veya bunun için kayıtlı anahtar yok",
     "contentFilter": "Sağlayıcı yanıt vermeyi reddetti",
     "contextLength": "Metin bu model için çok uzun",
@@ -1766,7 +1766,7 @@
     "livePreview": "Canlı düzeltme",
     "clickToApply": "Uygulamak için tıklayın",
     "liveCorrectionFailed": "Canlı düzeltme başarısız oldu",
-    "liveCorrectionFailedHint": "Model yanıt vermedi. Metin yazıldığı gibi eklenecektir."
+    "insertOriginal": "Özgün metni ekle"
   },
   "variables": {
     "browse": "Gözat…",

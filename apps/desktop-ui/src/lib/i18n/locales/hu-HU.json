@@ -706,7 +706,7 @@
     "zh-TW": "Kínai (hagyományos)"
   },
   "llmErrors": {
-    "unsafeCorrection": "A javítás jelentősen módosította az eredeti szerkezetét vagy védett tartalmát",
+    "unsafeCorrection": "Beszúrás előtt ellenőrizze a javítást",
     "auth": "A szolgáltató elutasította a kulcsot, vagy nincs hozzá mentett kulcs",
     "contentFilter": "A szolgáltató megtagadta a választ",
     "contextLength": "A szöveg túl hosszú ehhez a modellhez",
@@ -1770,7 +1770,7 @@
     "livePreview": "Élő javítás",
     "clickToApply": "Kattintson az alkalmazáshoz",
     "liveCorrectionFailed": "Az élő javítás sikertelen",
-    "liveCorrectionFailedHint": "A modell nem válaszolt. A szöveg úgy lesz beillesztve, ahogy beírta."
+    "insertOriginal": "Eredeti szöveg beszúrása"
   },
   "variables": {
     "browse": "Tallózás…",

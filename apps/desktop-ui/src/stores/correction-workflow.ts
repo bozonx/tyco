@@ -176,7 +176,7 @@ export const useCorrectionWorkflowStore = defineStore(
       /** Corrects `text` in advance once the user pauses; null drops it. */
       schedulePrecorrection: corrector.schedulePrecorrection,
       /** Stops a correction made in advance; a finished one stays reusable. */
-      cancelPrecorrection: corrector.cancel,
+      cancelPrecorrection: corrector.cancelPrecorrection,
     }
   }
 )

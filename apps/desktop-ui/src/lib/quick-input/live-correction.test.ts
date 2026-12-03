@@ -94,6 +94,23 @@ function setup(options: TestSetupOptions = {}) {
 }
 
 describe('createLiveCorrection', () => {
+  it('keeps the ready preview when the draft returns to its cached text', async () => {
+    const { deps, model, fireTimer } = setup()
+    const later = deferred<string>()
+    deps.correct.mockResolvedValueOnce('First correction.')
+    deps.correct.mockReturnValueOnce(later.promise)
+    await model.getFinalCorrection('First draft.')
+    model.handleInput('Second draft.')
+    fireTimer()
+    model.handleInput('First draft.')
+    expect(deps.correct.mock.calls[1]?.[1].aborted).toBe(true)
+    later.resolve('Second correction.')
+    await Promise.resolve()
+    expect(model.status.value).toBe('ready')
+    expect(model.getCachedCorrection('First draft.')).toBe('First correction.')
+    expect(fireTimer()).toBe(false)
+  })
+
   it('starts in idle status with empty corrected text', () => {
     const { model } = setup()
     expect(model.status.value).toBe('idle')
@@ -164,6 +181,9 @@ describe('createLiveCorrection', () => {
     expect(model.getCachedCorrection('Fixed: Helo world')).toBe(
       'Fixed: Helo world'
     )
+    model.handleInput('Helo world')
+    expect(model.getCachedCorrection('Helo world')).toBe('Fixed: Helo world')
+    expect(fireTimer()).toBe(false)
   })
 
   it('triggers early on sentence punctuation followed by a space', async () => {

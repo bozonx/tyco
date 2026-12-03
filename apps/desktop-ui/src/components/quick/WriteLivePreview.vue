@@ -35,9 +35,20 @@
       <span v-if="status === 'loading'" class="write-live-status">
         {{ t('write.liveCorrecting') }}
       </span>
-      <span v-else-if="status === 'error'" class="write-live-status is-error">
-        {{ t('write.liveCorrectionFailed') }}
-      </span>
+      <div v-else-if="status === 'error'" class="write-live-error">
+        <span class="write-live-status is-error">
+          {{ t('write.liveCorrectionFailed') }}
+        </span>
+        <button
+          type="button"
+          class="write-live-hint"
+          @keydown.enter.stop
+          @keydown.space.stop
+          @click.stop="emit('insertOriginal')"
+        >
+          {{ t('write.insertOriginal') }}
+        </button>
+      </div>
       <button
         v-else-if="canAccept"
         type="button"
@@ -53,7 +64,7 @@
       </span>
     </div>
 
-    <div class="write-live-body">
+    <div v-if="text || status !== 'error'" class="write-live-body">
       <!-- a failed request leaves the earlier correction, now outdated -->
       <span
         v-if="text"
@@ -61,9 +72,6 @@
         :class="{ 'is-stale': status === 'error' }"
         >{{ text }}</span
       >
-      <span v-else-if="status === 'error'" class="write-live-placeholder">
-        {{ t('write.liveCorrectionFailedHint') }}
-      </span>
       <span v-else class="write-live-placeholder">
         {{ t('write.liveCorrecting') }}
       </span>
@@ -84,7 +92,10 @@ const props = defineProps<{
   originalText: string
 }>()
 
-const emit = defineEmits<{ (e: 'accept', text: string): void }>()
+const emit = defineEmits<{
+  (e: 'accept', text: string): void
+  (e: 'insertOriginal'): void
+}>()
 
 const { t } = useI18n()
 
@@ -163,6 +174,13 @@ function handleClick() {
 
 .write-live-status.is-error {
   color: var(--color-warning);
+}
+
+.write-live-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
 }
 
 .write-live-body {

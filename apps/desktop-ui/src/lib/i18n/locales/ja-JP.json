@@ -706,7 +706,7 @@
     "zh-TW": "中国語 (繁体字)"
   },
   "llmErrors": {
-    "unsafeCorrection": "修正によって元の文章の構造または保護対象の内容が大きく変わりました",
+    "unsafeCorrection": "挿入する前に修正内容を確認してください",
     "auth": "プロバイダーがキーを拒否したか、キーが保存されていません",
     "contentFilter": "プロバイダーが応答を拒否しました",
     "contextLength": "テキストがこのモデルの上限を超えています",
@@ -1766,7 +1766,7 @@
     "livePreview": "リアルタイム校正",
     "clickToApply": "クリックして適用",
     "liveCorrectionFailed": "リアルタイム校正に失敗しました",
-    "liveCorrectionFailedHint": "モデルが応答しませんでした。入力されたテキストがそのまま挿入されます。"
+    "insertOriginal": "元のテキストを挿入"
   },
   "variables": {
     "browse": "参照…",

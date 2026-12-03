@@ -208,8 +208,8 @@ export function createLiveCorrection(deps: LiveCorrectionDependencies) {
     const cached = getCachedCorrection(text)
     if (cached !== undefined) {
       timer.stop()
-      lastResolvedText = text
-      correctedText.value = cached
+      abortActive()
+      error.value = null
       status.value = 'ready'
       return
     }

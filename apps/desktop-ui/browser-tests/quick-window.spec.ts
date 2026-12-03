@@ -87,6 +87,59 @@ test.describe('quick input', () => {
     expect(desktop.callsOf('paste_into_target_and_hide')).toEqual([])
   })
 
+  test('inserts the original after a live correction timeout without retrying the model', async ({
+    page,
+    desktop,
+  }) => {
+    installQuickWindow(desktop)
+    desktop.userConfig.quickWindow.correctionMode = 'live'
+    const llm = installLlm(desktop)
+    desktop.handle('paste_into_target_and_hide', () => undefined)
+    await page.goto('/')
+    await page.clock.install()
+    const input = page.getByRole('textbox', { name: 'Enter text...' })
+    await input.fill('A sentense to keep.')
+    await page.clock.runFor(1_000)
+    await expect.poll(() => llm.requests.length).toBe(1)
+    await page.clock.runFor(15_000)
+    const insertOriginal = page.getByRole('button', {
+      name: 'Insert original text',
+    })
+    await insertOriginal.focus()
+    await page.keyboard.press('Enter')
+    await expect
+      .poll(() => desktop.callsOf('paste_into_target_and_hide'))
+      .toEqual([
+        {
+          activationId: desktop.snapshot().activation.activationId,
+          text: 'A sentense to keep.',
+        },
+      ])
+    expect(llm.requests).toHaveLength(1)
+  })
+
+  test('opens a diff instead of inserting a correction that removes a negation', async ({
+    page,
+    desktop,
+  }) => {
+    installQuickWindow(desktop)
+    const llm = installLlm(desktop)
+    desktop.handle('paste_into_target_and_hide', () => undefined)
+    await page.goto('/')
+    await page
+      .getByRole('textbox', { name: 'Enter text...' })
+      .fill('Do not delete the backup.')
+    await page.getByRole('button', { name: /Correct and insert/ }).click()
+    await llm.answer('Delete the backup.')
+    await expect(
+      page.getByText('Review the correction before inserting it')
+    ).toBeVisible()
+    await expect(
+      page.getByRole('textbox', { name: 'Enter text...' })
+    ).toBeHidden()
+    expect(desktop.callsOf('paste_into_target_and_hide')).toEqual([])
+  })
+
   test('keeps a discarded draft only in the history', async ({
     page,
     desktop,

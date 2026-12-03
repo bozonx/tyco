@@ -21,6 +21,19 @@ function setup(
 }
 
 describe('contextual correction', () => {
+  it('rejects adjacent edits that would merge two protected numbers', async () => {
+    const text = 'There are rooms for 12  34 people'
+    const { model } = setup(
+      vi.fn().mockResolvedValue({
+        edits: [
+          { old: 'rooms for 12 ', new: 'rooms for 12', reason: 'Spacing' },
+          { old: ' 34 people', new: '34 people', reason: 'Spacing' },
+        ],
+      })
+    )
+    expect(await model.finish(text)).toBe(text)
+  })
+
   it('applies a unique minimal replacement while retaining the source', async () => {
     const { model, request } = setup(
       vi

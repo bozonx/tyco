@@ -706,7 +706,7 @@
     "zh-TW": "Chiński (tradycyjny)"
   },
   "llmErrors": {
-    "unsafeCorrection": "Korekta znacznie zmieniła strukturę lub chronioną treść oryginału",
+    "unsafeCorrection": "Sprawdź poprawiony tekst przed wstawieniem",
     "auth": "Dostawca odrzucił klucz lub nie zapisano dla niego klucza",
     "contentFilter": "Dostawca odmówił odpowiedzi",
     "contextLength": "Tekst jest za długi dla tego modelu",
@@ -1770,7 +1770,7 @@
     "livePreview": "Korekta na żywo",
     "clickToApply": "Kliknij, aby zastosować",
     "liveCorrectionFailed": "Korekta na żywo nie powiodła się",
-    "liveCorrectionFailedHint": "Model nie odpowiedział. Tekst zostanie wstawiony w wpisanej postaci."
+    "insertOriginal": "Wstaw tekst oryginalny"
   },
   "variables": {
     "browse": "Przeglądaj…",

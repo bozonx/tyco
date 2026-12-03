@@ -706,7 +706,7 @@
     "zh-TW": "繁体中文"
   },
   "llmErrors": {
-    "unsafeCorrection": "更正大幅改动了原文结构或受保护的内容",
+    "unsafeCorrection": "请在插入前检查更正内容",
     "auth": "提供商拒绝了密钥，或者未保存密钥",
     "contentFilter": "提供商拒绝回答",
     "contextLength": "文本超出该模型的上下文长度限制",
@@ -1766,7 +1766,7 @@
     "livePreview": "实时修正",
     "clickToApply": "点击应用",
     "liveCorrectionFailed": "实时纠错失败",
-    "liveCorrectionFailedHint": "模型未响应。文本将按键入的内容插入。"
+    "insertOriginal": "插入原文"
   },
   "variables": {
     "browse": "浏览…",

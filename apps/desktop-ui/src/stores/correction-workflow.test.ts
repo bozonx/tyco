@@ -80,7 +80,7 @@ describe('useCorrectionWorkflowStore', () => {
 
     vi.spyOn(invocations, 'call').mockImplementation(async (operationId) => {
       if (operationId === 'core.correct') {
-        return { ok: true, content: 'quick corrected' }
+        return { ok: true, content: 'Raw input.' }
       }
       if (operationId === 'core.insert') {
         return { ok: true }
@@ -99,11 +99,8 @@ describe('useCorrectionWorkflowStore', () => {
       'raw input',
       expect.any(Object)
     )
-    expect(saveOutputSpy).toHaveBeenCalledWith('quick corrected', 'quickInput')
-    expect(invocations.call).toHaveBeenCalledWith(
-      'core.insert',
-      'quick corrected'
-    )
+    expect(saveOutputSpy).toHaveBeenCalledWith('Raw input.', 'quickInput')
+    expect(invocations.call).toHaveBeenCalledWith('core.insert', 'Raw input.')
   })
 
   it('executes insertDirect without calling correction', async () => {

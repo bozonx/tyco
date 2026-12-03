@@ -36,14 +36,14 @@ describe('selection replace store wiring', () => {
 
     const callSpy = vi
       .spyOn(invocations, 'call')
-      .mockResolvedValue({ ok: true, content: 'corrected text' })
+      .mockResolvedValue({ ok: true, content: 'That text.' })
 
     const store = useSelectionReplaceStore()
 
     const event: SelectionRunEvent = {
       runId: 42,
       action: 'correction',
-      text: 'teh text',
+      text: 'Taht text',
       userConfig: desktop.desktopState.userConfig,
     }
 
@@ -51,12 +51,12 @@ describe('selection replace store wiring', () => {
 
     expect(callSpy).toHaveBeenCalledWith(
       'core.correct',
-      'teh text',
+      'Taht text',
       expect.objectContaining({ source: 'selection' })
     )
     expect(ipcCallSpy).toHaveBeenCalledWith('finish_selection_run', {
       runId: 42,
-      text: 'corrected text',
+      text: 'That text.',
     })
   })
 
