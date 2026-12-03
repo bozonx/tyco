@@ -365,6 +365,58 @@ in the run was explicitly granted in the command's `tools` whitelist
 memory; a profile command has read-only access to the profile's memory and the
 files/projects configured on the command.
 
+### MCP tool names and recipient changes
+
+`mcpChatToolName` builds the model-facing name from a readable prefix of the
+original tool name, the first 128 bits of SHA-256 over the UTF-8 JSON tuple
+`["mcp", serverId, toolName]` as lowercase hex, and the fixed suffix `_mcp`.
+The tuple preserves part boundaries and hashes the original, case-sensitive
+strings. The prefix replaces characters outside `[a-zA-Z0-9_-]` with underscores
+and truncates to fit the 64-character limit. The suffix reserves a namespace
+disjoint from the hex-ending command and plugin names. Catalog keys and
+`ToolRef` use the original tool name under the MCP source identified by
+`serverId`.
+
+`idempotentHint` is accepted for compatibility. Automatic retries based on
+the hint are deferred.
+
+MCP configuration must bind trust and grants to a recipient revision as well as
+`serverId`. Editing the display name preserves both. Disabling and re-enabling
+an unchanged server preserves its revision, with normal availability checks
+while disabled. The following edits create a fresh revision:
+
+- Switching transports or changing the configured remote URL, including its
+  scheme, host, port, path, query or any configured credential reference.
+  Compare the validated URL representation used by the client. Normalize only
+  forms the client treats identically and keep path and query ordering.
+- Changing the local executable, ordered arguments (including empty arguments),
+  working directory, or configured environment (including inheritance settings
+  and overrides). Compare configured environment entries by variable name and
+  value, ignoring map order and using the platform's variable-name semantics.
+  Include changes to secret references
+  and rotations of configured secrets at the same reference in the revision
+  check. Use secret-store metadata for rotation and keep raw secret values out
+  of grants and history.
+
+Apply the configuration change and revision together. A replacement starts
+untrusted and the user must confirm trust again. Keep restrictive settings
+such as `off`. Prior profile `allow` overrides require explicit reapproval.
+An enabled tool with a stale override requires a prompt until that override
+is reconfirmed or cleared. Profile source selection remains an availability
+setting. When commands support MCP, each whitelist grant must also match the
+recipient revision and require explicit reapproval on replacement. Missing or
+stale revisions confer no approval, including for chat grants restored from
+history. Retain historical tool calls and their results for display. Every new
+approval for a chat call, including approval to send personal data, is scoped
+to the current recipient revision.
+
+Deleting and recreating a server or restoring a previous configuration must
+issue a fresh revision so old grants cannot become active again. A call or
+pending confirmation resolved against an older revision cannot be dispatched
+to the replacement. Configuration must invalidate the cached connection and
+tools on replacement and check the revision again before dispatch. These
+checks belong to the MCP configuration and execution paths when they are added.
+
 ## Backend and trust boundaries
 
 `commands/` adapts IPC to services and holds no workflow of its own.
