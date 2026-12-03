@@ -606,6 +606,7 @@
     "filterProblems": "Problematisch",
     "filterProblemsHint": "Unfertige Eingaben, fehlgeschlagene oder abgebrochene KI-Anfragen und Ergebnisse, die nie eingefügt oder kopiert wurden",
     "interrupted": "unterbrochen",
+    "unfinished": "unvollständig",
     "itemRemoved": "Eintrag entfernt",
     "kindAiTask": "KI-Befehl",
     "kindBeforeAiTask": "Vor dem KI-Befehl",

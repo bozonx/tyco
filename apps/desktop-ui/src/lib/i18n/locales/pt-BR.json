@@ -606,6 +606,7 @@
     "filterProblems": "Com problemas",
     "filterProblemsHint": "Entradas inacabadas, solicitações de IA com falha ou canceladas e resultados que nunca foram inseridos nem copiados",
     "interrupted": "interrompido",
+    "unfinished": "incompleto",
     "itemRemoved": "Entrada removida",
     "kindAiTask": "Comando de IA",
     "kindBeforeAiTask": "Antes do comando de IA",

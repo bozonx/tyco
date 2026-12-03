@@ -137,7 +137,7 @@ describe('DialogView.vue', () => {
     )
   })
 
-  it('recovers an old pending translation and preserves its saved language', async () => {
+  it('loads an old pending translation as interrupted and preserves its saved language', async () => {
     desktop.backend.dialogs.push({
       id: 'saved-dialog',
       title: '',
@@ -158,7 +158,7 @@ describe('DialogView.vue', () => {
     })
     const dialog = useDialogStore()
     expect(await dialog.openDialog('saved-dialog')).toBe(true)
-    expect(dialog.segments[0].translationState).toBe('failed')
+    expect(dialog.segments[0].translationState).toBe('interrupted')
     await dialog.updateConfig({ translationTargetLanguage: 'es' })
     expect(dialog.effectiveTranslationLanguage).toBe('ru')
     expect(dialog.startsNewDialogForLanguage).toBe(true)

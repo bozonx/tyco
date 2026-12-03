@@ -127,7 +127,7 @@ describe('chat model boundaries', () => {
     release('Late answer')
     expect(await pending).toBe('')
     expect(state.messages.value).toEqual([
-      { role: 'user', content: 'Question' },
+      { role: 'user', content: 'Question', status: 'stopped' },
     ])
     expect(cancelTitle).toHaveBeenCalledOnce()
   })

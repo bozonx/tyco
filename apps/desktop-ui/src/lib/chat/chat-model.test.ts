@@ -155,7 +155,9 @@ describe('chat-model', () => {
     const result = await store.sendMessage('Hello')
 
     expect(result).toBe('')
-    expect(store.messages.value).toEqual([{ role: 'user', content: 'Hello' }])
+    expect(store.messages.value).toEqual([
+      { role: 'user', content: 'Hello', status: 'failed' },
+    ])
     expect(store.error.value).toBeTruthy()
     expect(store.lastFailedTurn.value?.message).toBe('Hello')
     vi.mocked(deps.sendChatMessage).mockResolvedValueOnce(
@@ -176,7 +178,7 @@ describe('chat-model', () => {
     await store.sendMessage('Keep this question')
 
     expect(store.messages.value).toEqual([
-      { role: 'user', content: 'Keep this question' },
+      { role: 'user', content: 'Keep this question', status: 'failed' },
     ])
     expect(store.error.value).toBe('Provider unavailable')
 
@@ -296,11 +298,10 @@ describe('chat-model', () => {
     await pending
 
     expect(store.messages.value).toEqual([])
-    // only the question was written, before the answer came
-    expect(deps.saveChat).toHaveBeenCalledOnce()
-    expect(deps.saveChat).toHaveBeenCalledWith(
+    expect(deps.saveChat).toHaveBeenCalledTimes(2)
+    expect(deps.saveChat).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        messages: [{ role: 'user', content: 'Old chat' }],
+        messages: [{ role: 'user', content: 'Old chat', status: 'stopped' }],
       })
     )
   })
@@ -408,7 +409,7 @@ describe('chat-model', () => {
     expect(deps.saveChat).toHaveBeenCalledWith(
       expect.objectContaining({
         title: 'Hello',
-        messages: [{ role: 'user', content: 'Hello' }],
+        messages: [{ role: 'user', content: 'Hello', status: 'failed' }],
       })
     )
   })
@@ -707,7 +708,7 @@ describe('image retry validation', () => {
     canUseImages = false
     await store.retryLastTurn()
     expect(store.messages.value).toEqual([
-      { role: 'user', content: '', images: [image] },
+      { role: 'user', content: '', images: [image], status: 'failed' },
     ])
   })
 })
@@ -752,7 +753,7 @@ describe('file and image context policies', () => {
     expect(
       store.messages.value.filter((message) => message.role === 'user')
     ).toEqual([
-      { role: 'user', content: '', attachments: [first] },
+      { role: 'user', content: '', attachments: [first], status: 'failed' },
       { role: 'user', content: '', attachments: [second] },
     ])
   })

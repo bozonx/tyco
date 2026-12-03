@@ -116,7 +116,11 @@ pub fn supply_input_for_window(
     text: String,
 ) -> Result<(), crate::errors::AppError> {
     ensure_job_window(window_label, "provides command run input")?;
-    jobs.supply_input(id, text);
+    if !jobs.supply_input(id, text) {
+        return Err(crate::errors::AppError::InvalidInput(
+            "The command is no longer accepting text input".into(),
+        ));
+    }
     Ok(())
 }
 

@@ -341,12 +341,21 @@ export function createCommandRunSession(deps: CommandRunSessionDependencies) {
     await proceed(run)
   }
 
-  const submitText = async (text: string) => {
+  const submitText = async (
+    text: string,
+    waitForDraft?: () => Promise<unknown>
+  ) => {
     const run = active
     if (!run || state.value.phase !== 'input') return
     update(run, { phase: 'running' })
     try {
-      await deps.supplyInput?.(run.request.jobId, text)
+      await waitForDraft?.()
+      if (!isCurrent(run) || run.isDismissed) {
+        end(run, { phase: 'cancelled' })
+        return
+      }
+      if (!run.controller.signal.aborted)
+        await deps.supplyInput?.(run.request.jobId, text)
     } catch (error) {
       reportError(error)
       await fail(run, errorMessage(error))

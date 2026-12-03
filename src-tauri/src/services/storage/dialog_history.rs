@@ -747,6 +747,7 @@ mod tests {
                 end_ms: updated_at_ms,
                 text: text.into(),
                 translation: Some("Привет мир".into()),
+                is_incomplete: None,
                 translation_state: DialogTranslationState::Complete,
             }],
             session_breaks: vec![DialogSessionBreak {

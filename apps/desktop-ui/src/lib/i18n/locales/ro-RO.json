@@ -606,6 +606,7 @@
     "filterProblems": "Problematice",
     "filterProblemsHint": "Introduceri neterminate, solicitări AI eșuate sau anulate și rezultate care nu au fost inserate sau copiate",
     "interrupted": "întrerupt",
+    "unfinished": "neterminat",
     "itemRemoved": "Intrare eliminată",
     "kindAiTask": "Comandă AI",
     "kindBeforeAiTask": "Înainte de comanda AI",

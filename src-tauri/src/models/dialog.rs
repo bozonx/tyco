@@ -26,6 +26,7 @@ pub enum DialogTranslationState {
     Pending,
     Complete,
     Failed,
+    Interrupted,
 }
 
 /// One settled piece of recognized speech in a saved dialog.
@@ -39,6 +40,10 @@ pub struct DialogSegment {
     #[serde(rename = "endMs")]
     pub end_ms: u64,
     pub text: String,
+    /// The last recognition hypothesis when the stream ended mid-segment.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub is_incomplete: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub translation: Option<String>,
@@ -217,6 +222,7 @@ mod tests {
                     end_ms: 5_000,
                     text: "Hello everyone".into(),
                     translation: Some("Всем привет".into()),
+                    is_incomplete: None,
                     translation_state: DialogTranslationState::Complete,
                 },
                 DialogSegment {
@@ -226,6 +232,7 @@ mod tests {
                     end_ms: 9_000,
                     text: "Привет!".into(),
                     translation: None,
+                    is_incomplete: None,
                     translation_state: DialogTranslationState::Idle,
                 },
             ],

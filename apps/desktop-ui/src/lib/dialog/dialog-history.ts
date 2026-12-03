@@ -86,19 +86,20 @@ function toStoredSegments(
   segments: readonly DialogSegment[]
 ): StoredDialogSegment[] {
   return segments
-    .filter((segment) => segment.isFinal)
+    .filter((segment) => segment.text.trim())
     .map((segment) => ({
       id: segment.id,
       side: segment.side,
       startMs: segment.startMs,
       endMs: segment.endMs,
       text: segment.text,
+      ...((!segment.isFinal || segment.isIncomplete) && { isIncomplete: true }),
       ...(segment.translation !== undefined && {
         translation: segment.translation,
       }),
       translationState:
         segment.translationState === 'pending'
-          ? 'failed'
+          ? 'interrupted'
           : segment.translationState,
     }))
 }
@@ -142,7 +143,7 @@ function computePayloadFingerprint(payload: {
 
 /**
  * Checkpoints a dialog session into `dialogs/<id>.json`. A session without
- * settled speech is saved only when it has a recording, so the recording stays
+ * recognized text is saved only when it has a recording, so the recording stays
  * reachable.
  */
 export function createDialogHistory(

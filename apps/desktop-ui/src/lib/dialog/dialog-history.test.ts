@@ -78,19 +78,21 @@ describe('dialog history', () => {
     expect(saved).toEqual([])
   })
 
-  it('checkpoints on the interval only when settled segments changed', async () => {
+  it('checkpoints only when the transcript changes and marks interim speech', async () => {
     const { history, saved, setSegments } = setup()
     await history.begin(baseInit)
     setSegments([
       { ...finalSegment('interim', 'still speaking'), isFinal: false },
     ])
     await vi.advanceTimersByTimeAsync(15_000)
-    expect(saved).toHaveLength(0)
+    expect(saved[0].segments).toMatchObject([
+      { text: 'still speaking', isIncomplete: true },
+    ])
 
     setSegments([finalSegment('1', 'hello')])
     await vi.advanceTimersByTimeAsync(15_000)
-    expect(saved).toHaveLength(1)
-    expect(saved[0]).toMatchObject({
+    expect(saved).toHaveLength(2)
+    expect(saved[1]).toMatchObject({
       id: baseInit.id,
       startedAt: 1_000,
       source: 'microphoneAndSystem',
@@ -98,12 +100,12 @@ describe('dialog history', () => {
     })
 
     await vi.advanceTimersByTimeAsync(15_000)
-    expect(saved).toHaveLength(1)
+    expect(saved).toHaveLength(2)
 
     setSegments([finalSegment('1', 'hello'), finalSegment('2', 'hi')])
     await vi.advanceTimersByTimeAsync(15_000)
-    expect(saved).toHaveLength(2)
-    expect(saved[1].segments).toHaveLength(2)
+    expect(saved).toHaveLength(3)
+    expect(saved[2].segments).toHaveLength(2)
   })
 
   it('persists interrupted translations as retryable', async () => {
@@ -117,7 +119,7 @@ describe('dialog history', () => {
       },
     ])
     await history.end()
-    expect(saved[0].segments[0].translationState).toBe('failed')
+    expect(saved[0].segments[0].translationState).toBe('interrupted')
   })
 
   it('writes the last turns on end and stops the interval', async () => {

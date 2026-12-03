@@ -16,6 +16,18 @@ vi.mock('../../composables/use-toast', () => ({
   default: () => ({ toastKey: vi.fn() }),
 }))
 
+it.each([
+  ['assistant', 'failed', 'history.requestFailed'],
+  ['assistant', 'interrupted', 'history.unfinished'],
+  ['user', 'stopped', 'chat.stopped'],
+] as const)('shows %s status %s from history', (role, status, label) => {
+  const wrapper = shallowMount(ChatMessageItem, {
+    props: { message: { role, content: 'Saved text', status } },
+  })
+  expect(wrapper.get('.message-status').text()).toBe(label)
+  wrapper.unmount()
+})
+
 it('offers regeneration only for assistant messages when enabled', async () => {
   const wrapper = shallowMount(ChatMessageItem, {
     props: {

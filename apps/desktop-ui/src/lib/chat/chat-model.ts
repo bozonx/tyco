@@ -71,6 +71,7 @@ export function createChatModel(deps: ChatModelDependencies) {
     sendMessage: (...args: Parameters<typeof generation.sendMessage>) =>
       disposed ? Promise.resolve('') : generation.sendMessage(...args),
     stopGeneration: generation.stopGeneration,
+    checkpointGeneration: generation.checkpointGeneration,
     retryLastTurn: () =>
       disposed ? Promise.resolve('') : generation.retryLastTurn(),
     regenerateMessage: (index: number) =>

@@ -436,7 +436,7 @@ impl ExternalJobs {
         Some((job, history))
     }
 
-    pub fn supply_input(&self, id: &str, text: String) {
+    pub fn supply_input(&self, id: &str, text: String) -> bool {
         if let Some(entry) = self.lock_entries().get_mut(id) {
             if entry.job.state == JobState::Running
                 && !entry.request.quiet
@@ -445,8 +445,10 @@ impl ExternalJobs {
                 && entry.pending_completion.is_none()
             {
                 entry.request.text = Some(text);
+                return true;
             }
         }
+        false
     }
 
     pub fn selection_input(&self, id: &str) -> Option<String> {

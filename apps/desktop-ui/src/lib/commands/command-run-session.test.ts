@@ -119,7 +119,15 @@ describe('createCommandRunSession', () => {
     await flush()
     expect(session.state.value.phase).toBe('input')
     expect(runMock).not.toHaveBeenCalled()
-    await session.submitText('typed')
+    let finishCheckpoint!: () => void
+    const checkpoint = new Promise<void>((resolve) => {
+      finishCheckpoint = resolve
+    })
+    const submission = session.submitText('typed', () => checkpoint)
+    await flush()
+    expect(supplyInput).not.toHaveBeenCalled()
+    finishCheckpoint()
+    await submission
     expect(supplyInput).toHaveBeenCalledExactlyOnceWith('job', 'typed')
     expect(supplyInput).toHaveBeenCalledBefore(runMock)
     expect(runMock.mock.calls[0]?.[1]).toBe('typed')

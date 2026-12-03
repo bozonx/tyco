@@ -307,7 +307,7 @@ export const useDialogStore = defineStore('dialog', () => {
     }
   }
 
-  // Drop stale selection IDs if a draft turn disappears (e.g. dropDraft)
+  // Drop stale selection IDs if a draft turn disappears
   watch(turns, (nextTurns) => {
     if (selectedTurnIds.value.length === 0) return
     const validIds = new Set(nextTurns.map((turn) => turn.id))
@@ -680,7 +680,7 @@ export const useDialogStore = defineStore('dialog', () => {
       )
       if (settled) translationQueue.enqueue(settled)
     },
-    onDraftLost: (side) => transcript.dropDraft(side),
+    onDraftLost: (side) => transcript.finishDraft(side),
     onError: (error, failure) => {
       const dictationError = asDictationError(
         failure.side ? 'provider' : 'microphoneLost',
@@ -932,7 +932,7 @@ export const useDialogStore = defineStore('dialog', () => {
           isFinal: true,
           translationState:
             segment.translationState === 'pending'
-              ? 'failed'
+              ? 'interrupted'
               : segment.translationState,
         }))
       )
@@ -968,7 +968,12 @@ export const useDialogStore = defineStore('dialog', () => {
 
   function retryTranslation(id: string) {
     const segment = segments.value.find((item) => item.id === id)
-    if (segment?.translationState === 'failed' && translationModel.value)
+    if (
+      segment &&
+      (segment.translationState === 'failed' ||
+        segment.translationState === 'interrupted') &&
+      translationModel.value
+    )
       translationQueue.retry(segment)
   }
 

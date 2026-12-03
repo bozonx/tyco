@@ -606,6 +606,7 @@
     "filterProblems": "문제 있음",
     "filterProblemsHint": "완료되지 않은 입력, 실패하거나 취소된 AI 요청, 삽입하거나 복사하지 않은 결과",
     "interrupted": "중단됨",
+    "unfinished": "미완료",
     "itemRemoved": "항목이 삭제되었습니다",
     "kindAiTask": "AI 명령",
     "kindBeforeAiTask": "AI 명령 전",

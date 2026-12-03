@@ -24,6 +24,8 @@ export type ChatTurnResult =
   | { status: 'aborted' }
   /** Never started: nothing to send, no model, too long */
   | { status: 'rejected' }
+const ANSWER_CHECKPOINT_INTERVAL_MS = 5_000
+
 const REJECTED: ChatTurnResult = { status: 'rejected' }
 const ABORTED: ChatTurnResult = { status: 'aborted' }
 const FAILED: ChatTurnResult = { status: 'failed', content: '' }
@@ -70,11 +72,23 @@ export function createChatGenerationModel(
   })
   let abortController: AbortController | null = null
   let generationId = 0
+  let checkpointTimer: ReturnType<typeof setTimeout> | undefined
+  let writeCheckpoint: (() => Promise<boolean>) | undefined
+  let savesUnansweredTurn = false
+  const stopCheckpointing = () => {
+    clearTimeout(checkpointTimer)
+    checkpointTimer = undefined
+    writeCheckpoint = undefined
+  }
+  const checkpointGeneration = () =>
+    writeCheckpoint?.() ?? Promise.resolve(true)
+
   /** A turn is reading what it needs before it starts */
   let isPreparing = false
   /** Stops the answer; `save` keeps what came of it in the history */
   const halt = (save: boolean) => {
     generationId += 1
+    stopCheckpointing()
     cancelTitle()
     if (abortController) {
       abortController.abort()
@@ -89,11 +103,12 @@ export function createChatGenerationModel(
     const answered = hasAnswer(last)
     if (!answered) messages.value.pop()
     const user = messages.value.at(answered ? -2 : -1)
-    if (user?.role === 'user') lastFailedTurn.value = failedTurnOf(user)
-    if (answered) {
-      last.status = 'stopped'
-      if (save) void persist(messages.value)
+    if (user?.role === 'user') {
+      lastFailedTurn.value = failedTurnOf(user)
+      if (!answered && savesUnansweredTurn) user.status = 'stopped'
     }
+    if (answered) last.status = 'stopped'
+    if (save && (answered || savesUnansweredTurn)) void persist(messages.value)
   }
 
   const stopGeneration = () => halt(true)
@@ -186,17 +201,38 @@ export function createChatGenerationModel(
     isGenerating.value = true
     abortController = new AbortController()
     const currentGenerationId = ++generationId
+    savesUnansweredTurn = saveQuestion
+    writeCheckpoint = () => {
+      clearTimeout(checkpointTimer)
+      checkpointTimer = undefined
+      const question = messages.value.slice(0, userMessageIndex + 1)
+      if (!hasAnswer(assistantMessage)) {
+        return saveQuestion
+          ? persist([
+              ...question.slice(0, -1),
+              { ...userMessage, status: 'interrupted' },
+            ])
+          : Promise.resolve(true)
+      }
+      const partial: ChatMessage = {
+        ...assistantMessage,
+        status: 'interrupted',
+        ...(assistantMessage.parts && {
+          parts: assistantMessage.parts.map((part) => ({ ...part })),
+        }),
+      }
+      settleUnfinishedToolCalls(partial)
+      return persist([...question, partial])
+    }
 
     // the question is kept even when no answer comes
     const chatId = currentChatParams.value.id
     if (saveQuestion)
-      void persist(messages.value.slice(0, userMessageIndex + 1)).then(
-        (saved) => {
-          if (saved && chatId && currentChatParams.value.id === chatId) {
-            void deps.saveSessionState({ lastChatId: chatId })
-          }
+      void checkpointGeneration().then((saved) => {
+        if (saved && chatId && currentChatParams.value.id === chatId) {
+          void deps.saveSessionState({ lastChatId: chatId })
         }
-      )
+      })
 
     let result: Awaited<ReturnType<typeof deps.sendChatMessage>>
 
@@ -214,6 +250,11 @@ export function createChatGenerationModel(
           onUpdate: (answer) => {
             if (currentGenerationId === generationId) {
               applyAnswerState(assistantMessage, answer)
+              if (!checkpointTimer && hasAnswer(assistantMessage)) {
+                checkpointTimer = setTimeout(() => {
+                  void checkpointGeneration()
+                }, ANSWER_CHECKPOINT_INTERVAL_MS)
+              }
             }
           },
         }
@@ -238,8 +279,11 @@ export function createChatGenerationModel(
         if (!hasAnswer(assistantMessage)) {
           messages.value.splice(userMessageIndex + 1, 1)
           lastFailedTurn.value = { message, attachments, images }
-          isGenerating.value = false
-          abortController = null
+          if (saveQuestion) {
+            stopCheckpointing()
+            messages.value[userMessageIndex].status = 'failed'
+            await persist(messages.value)
+          }
           return FAILED
         }
         assistantMessage.status = 'failed'
@@ -247,6 +291,7 @@ export function createChatGenerationModel(
       }
     } finally {
       if (currentGenerationId === generationId) {
+        stopCheckpointing()
         isGenerating.value = false
         abortController = null
       }
@@ -352,7 +397,8 @@ export function createChatGenerationModel(
     }
     if (
       result.status === 'rejected' ||
-      (result.status === 'failed' && !result.content)
+      (result.status === 'failed' &&
+        !hasAnswer(messages.value[userIndex + 1] ?? { content: '' }))
     ) {
       // the old answer comes back; a retry would ask the question once more
       // after it, so the failure is only told
@@ -369,6 +415,7 @@ export function createChatGenerationModel(
 
   return {
     halt,
+    checkpointGeneration,
     stopGeneration,
     runTurn,
     sendMessage,

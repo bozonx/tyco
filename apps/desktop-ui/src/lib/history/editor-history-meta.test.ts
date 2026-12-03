@@ -178,21 +178,21 @@ describe('getEditorHistoryNote', () => {
     })
   })
 
-  it('marks failed or cancelled AI requests in red', () => {
+  it('marks sources without an outcome as unfinished', () => {
     expect(
       getEditorHistoryNote({ kind: 'source', operation: 'aiTask' })
     ).toEqual({
-      labelKey: 'history.requestFailed',
-      tone: 'error',
-      icon: 'mdi:alert-circle-outline',
+      labelKey: 'history.unfinished',
+      tone: 'muted',
+      icon: 'mdi:clock-outline',
     })
 
     expect(
       getEditorHistoryNote({ kind: 'source', operation: 'voiceCorrection' })
     ).toEqual({
-      labelKey: 'history.interrupted',
-      tone: 'error',
-      icon: 'mdi:alert-circle-outline',
+      labelKey: 'history.unfinished',
+      tone: 'muted',
+      icon: 'mdi:clock-outline',
     })
   })
 

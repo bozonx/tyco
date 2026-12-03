@@ -228,6 +228,12 @@ back to; see `config-storage.md`.
 
 ## Quick request
 
+Ordinary chats checkpoint the question when a turn starts, then checkpoint a
+streaming answer every five seconds while new content arrives. A checkpoint
+carries `interrupted` on the answer, or on the question while no answer has
+arrived. The final save records the stopped or failed status on whichever
+message holds the turn's outcome.
+
 The quick request owns one conversation session: its chat id, files and tool
 permissions. Opening it in the full chat hands over the same chat id with its
 messages and file references.

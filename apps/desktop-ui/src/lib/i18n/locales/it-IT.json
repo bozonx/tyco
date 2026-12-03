@@ -606,6 +606,7 @@
     "filterProblems": "Problematici",
     "filterProblemsHint": "Input incompleti, richieste IA non riuscite o annullate e risultati mai inseriti né copiati",
     "interrupted": "interrotto",
+    "unfinished": "incompleto",
     "itemRemoved": "Voce rimossa",
     "kindAiTask": "Comando IA",
     "kindBeforeAiTask": "Prima del comando IA",

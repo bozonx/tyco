@@ -606,6 +606,7 @@
     "filterProblems": "Problematični",
     "filterProblemsHint": "Nedovršen unos, neuspjeli ili otkazani AI zahtjevi i rezultati koji nikad nisu umetnuti ni kopirani",
     "interrupted": "prekinuto",
+    "unfinished": "nedovršeno",
     "itemRemoved": "Unos je uklonjen",
     "kindAiTask": "AI naredba",
     "kindBeforeAiTask": "Prije AI naredbe",

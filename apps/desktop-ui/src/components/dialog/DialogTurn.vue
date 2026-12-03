@@ -69,6 +69,17 @@
         >{{ ' ' }}
       </template>
     </p>
+    <p v-if="hasIncompleteSpeech" class="dialog-turn-status">
+      {{ t('history.unfinished') }}
+    </p>
+    <p v-if="hasInterruptedTranslation" class="dialog-turn-status">
+      {{ t('dialog.translationLabel') }} · {{ t('history.unfinished') }}
+      <InlineAction
+        v-if="canRetryTranslation ?? true"
+        @click="emit('retry', interruptedIds)"
+        >{{ t('dialog.retryTranslation') }}</InlineAction
+      >
+    </p>
     <p v-if="hasFailedTranslation" class="dialog-turn-status is-error">
       {{ translationFailureText }}
       <InlineAction
@@ -177,6 +188,17 @@ const translatedParts = computed(() =>
 const showsOriginal = computed(
   () =>
     !showsTranslation.value || !props.isTranslationOnly || !hasTranslation.value
+)
+const hasIncompleteSpeech = computed(() =>
+  props.turn.segments.some((segment) => segment.isIncomplete)
+)
+const interruptedIds = computed(() =>
+  props.turn.segments
+    .filter((segment) => segment.translationState === 'interrupted')
+    .map((segment) => segment.id)
+)
+const hasInterruptedTranslation = computed(
+  () => showsTranslation.value && interruptedIds.value.length > 0
 )
 const failedIds = computed(() =>
   props.turn.segments

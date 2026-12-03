@@ -143,7 +143,7 @@ describe('createChatGenerationModel', () => {
     })
 
     it('cleans up assistant message when error occurs before any content arrives', async () => {
-      const { generation, state, deps } = setup()
+      const { generation, state, deps, persist } = setup()
       deps.sendChatMessage.mockRejectedValueOnce(new Error('Network error'))
 
       const res = await generation.sendMessage('No-chunk request')
@@ -155,6 +155,60 @@ describe('createChatGenerationModel', () => {
       expect(
         state.messages.value.find((m) => m.role === 'assistant')
       ).toBeUndefined()
+      expect(persist).toHaveBeenLastCalledWith([
+        expect.objectContaining({ role: 'user', status: 'failed' }),
+      ])
+    })
+
+    it('checkpoints a streamed answer independently of its final state', async () => {
+      vi.useFakeTimers()
+      try {
+        const { generation, deps, persist } = setup()
+        let complete!: (answer: ChatToolLoopState) => void
+        deps.sendChatMessage.mockImplementationOnce(
+          async (_msg, _hist, _instructions, options) => {
+            streamChunk(options, 'Unfinished text')
+            return new Promise((resolve) => {
+              complete = resolve
+            })
+          }
+        )
+        const turn = generation.sendMessage('Question')
+        expect(persist).toHaveBeenCalledWith([
+          expect.objectContaining({ role: 'user', status: 'interrupted' }),
+        ])
+        await vi.advanceTimersByTimeAsync(5_000)
+        const checkpoint = persist.mock.lastCall
+        expect(checkpoint).toEqual([
+          [
+            expect.objectContaining({ role: 'user' }),
+            expect.objectContaining({
+              role: 'assistant',
+              content: 'Unfinished text',
+              status: 'interrupted',
+            }),
+          ],
+        ])
+        generation.stopGeneration()
+        complete(chatAnswer('Late response'))
+        await turn
+        expect(persist).toHaveBeenLastCalledWith([
+          expect.objectContaining({ role: 'user' }),
+          expect.objectContaining({
+            role: 'assistant',
+            content: 'Unfinished text',
+            status: 'stopped',
+          }),
+        ])
+        expect(checkpoint).toEqual([
+          [
+            expect.objectContaining({ role: 'user' }),
+            expect.objectContaining({ status: 'interrupted' }),
+          ],
+        ])
+      } finally {
+        vi.useRealTimers()
+      }
     })
   })
 

@@ -103,8 +103,8 @@ export const useVoiceCommandsStore = defineStore('voiceCommands', () => {
       // the transcript is taken once: a second run is an entry of its own
       const transcriptText = lastDraftText
       lastDraftText = ''
-      const transcriptId = (await draftSession.claim()) ?? null
-      const historyText = text.trim() || transcriptText || label
+      const transcript = await draftSession.claim()
+      const historyText = text.trim() ? text : transcriptText || label
       const operation = historyOperationOf(current.operationId)
       const profileId =
         current.operationId === PROFILE_COMMAND_OPERATION_ID
@@ -114,7 +114,7 @@ export const useVoiceCommandsStore = defineStore('voiceCommands', () => {
           : undefined
       const sourceId = await history
         .saveEditorHistory({
-          ...(transcriptId ? { id: transcriptId } : {}),
+          ...(transcript.id && { id: transcript.id }),
           text: historyText,
           kind: 'source',
           ...(operation ? { operation } : {}),
@@ -122,7 +122,14 @@ export const useVoiceCommandsStore = defineStore('voiceCommands', () => {
           instruction,
           ...(profileId ? { profileId } : {}),
         })
-        .catch(() => null)
+        .then((id) => {
+          transcript.finish(true)
+          return id
+        })
+        .catch(() => {
+          transcript.finish(false)
+          return null
+        })
       if (signal.aborted) {
         await history
           .saveSourceFailure(sourceId, { kind: 'cancelled' })
@@ -167,9 +174,9 @@ export const useVoiceCommandsStore = defineStore('voiceCommands', () => {
         source: 'voice',
         output: tools.get(current.operationId)?.voiceOutputAction,
       })
-      const outputText = (producedOutput ?? outcome.output)?.trim()
+      const outputText = producedOutput ?? outcome.output
       if (outcome.success) {
-        if (outputText) {
+        if (outputText?.trim()) {
           await history
             .saveSourceResult(sourceId, outputText)
             .catch(() => undefined)

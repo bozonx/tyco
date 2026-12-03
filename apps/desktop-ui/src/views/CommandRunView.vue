@@ -164,6 +164,7 @@ import { useCommandRunStore } from '../stores/command-run'
 import { useHistoryStore } from '../stores/history'
 import { MenuModals, useMenuModalsStore } from '../stores/menu-modals'
 import { useNavPanelStore } from '../stores/nav-panel'
+import { useToastStore } from '../stores/toast'
 
 const { t } = useI18n()
 const store = useCommandRunStore()
@@ -183,12 +184,19 @@ const title = computed(() =>
 )
 
 const inputText = ref('')
-const inputHistory = historyStore.createInputSession(() => undefined)
-watch(inputText, (text) => {
-  if (state.value.phase !== 'input') return
-  if (text.trim()) inputHistory.update(text)
-  else inputHistory.handleEmpty()
-})
+const toast = useToastStore()
+const reportHistoryError = () =>
+  toast.toastKey('history.operationFailed', 'error')
+const inputHistory = historyStore.createInputSession(reportHistoryError)
+watch(
+  inputText,
+  (text) => {
+    if (state.value.phase !== 'input') return
+    if (text.trim()) inputHistory.update(text)
+    else inputHistory.handleEmpty()
+  },
+  { flush: 'sync' }
+)
 // each run asks anew
 watch(
   () => state.value.jobId,
@@ -206,8 +214,10 @@ const cancel = () => {
   void store.cancel()
 }
 const submit = () => {
-  inputHistory.abandon()
-  void store.submitText(inputText.value)
+  if (state.value.phase !== 'input') return
+  const text = inputText.value
+  inputHistory.end()
+  void store.submitText(text, inputHistory.whenSettled)
 }
 const onInputKeydown = (event: KeyboardEvent) => {
   if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {

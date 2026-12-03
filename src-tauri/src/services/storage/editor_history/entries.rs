@@ -35,7 +35,7 @@ pub(super) fn push_editor_history(
     mut item: EditorHistoryItem,
     limit: usize,
 ) -> String {
-    let text = item.text.trim();
+    let text = item.text.as_str();
 
     let keeps_own_output_entry = item.kind == EditorHistoryKind::Output
         && (item.chat_id.is_some()
@@ -48,10 +48,10 @@ pub(super) fn push_editor_history(
     if item.kind != EditorHistoryKind::Source && !keeps_own_output_entry {
         if let Some(index) = history.iter().position(|existing| {
             existing.kind == EditorHistoryKind::Source
-                && (existing.result.as_deref().map(str::trim) == Some(text)
+                && (existing.result.as_deref() == Some(text)
                     || (item.kind == EditorHistoryKind::Output
                         && existing.result.is_none()
-                        && existing.text.trim() == text))
+                        && existing.text.as_str() == text))
         }) {
             let mut source = history.remove(index);
             source.is_result_applied |= item.kind == EditorHistoryKind::Output;
@@ -60,7 +60,7 @@ pub(super) fn push_editor_history(
             source.profile_id = source.profile_id.or(item.profile_id);
             source.created_at_ms = item.created_at_ms;
             history.retain(|existing| {
-                existing.kind == EditorHistoryKind::Source || existing.text.trim() != text
+                existing.kind == EditorHistoryKind::Source || existing.text.as_str() != text
             });
 
             let id = source.id.clone();
@@ -73,13 +73,13 @@ pub(super) fn push_editor_history(
     let duplicates: Vec<EditorHistoryItem> = history
         .iter()
         .filter(|existing| {
-            existing.text.trim() == text && collapses_duplicate(item.kind, existing.kind)
+            existing.text.as_str() == text && collapses_duplicate(item.kind, existing.kind)
         })
         .cloned()
         .collect();
 
     history.retain(|existing| {
-        existing.text.trim() != text || !collapses_duplicate(item.kind, existing.kind)
+        existing.text.as_str() != text || !collapses_duplicate(item.kind, existing.kind)
     });
 
     if let Some(stronger) = duplicates
@@ -177,10 +177,9 @@ pub(super) fn apply_editor_history_applied(
         history
             .iter_mut()
             .find(|item| item.id == id && item.kind == EditorHistoryKind::Source)
-    } else if let Some(trimmed) = result_text.map(str::trim).filter(|text| !text.is_empty()) {
+    } else if let Some(text) = result_text.filter(|text| !text.trim().is_empty()) {
         history.iter_mut().find(|item| {
-            item.kind == EditorHistoryKind::Source
-                && item.result.as_deref().map(str::trim) == Some(trimmed)
+            item.kind == EditorHistoryKind::Source && item.result.as_deref() == Some(text)
         })
     } else {
         None
@@ -206,11 +205,11 @@ pub(super) fn insert_restored_item(
     item: EditorHistoryItem,
     limit: usize,
 ) -> bool {
-    let text = item.text.trim();
+    let text = item.text.as_str();
 
     if history.iter().any(|existing| {
         existing.id == item.id
-            || (existing.text.trim() == text && collapses_duplicate(existing.kind, item.kind))
+            || (existing.text.as_str() == text && collapses_duplicate(existing.kind, item.kind))
     }) {
         return false;
     }
@@ -236,7 +235,7 @@ mod tests {
     use crate::services::storage::test_support::{history_item, history_texts};
 
     #[test]
-    fn push_editor_history_moves_a_duplicate_to_the_top() {
+    fn push_editor_history_keeps_texts_with_distinct_whitespace() {
         let mut history = vec![
             history_item("b", "second", EditorHistoryKind::Draft),
             history_item("a", "first", EditorHistoryKind::Draft),
@@ -248,7 +247,10 @@ mod tests {
             10,
         );
 
-        assert_eq!(history_texts(&history), vec!["  first\n", "second"]);
+        assert_eq!(
+            history_texts(&history),
+            vec!["  first\n", "second", "first"]
+        );
         assert_eq!(history[0].id, "c");
         assert_eq!(history[0].kind, EditorHistoryKind::Source);
     }
@@ -375,7 +377,7 @@ mod tests {
             history_item("o", "older", EditorHistoryKind::Output),
             source,
         ];
-        let mut output = history_item("b", "Text.\n", EditorHistoryKind::Output);
+        let mut output = history_item("b", "Text.", EditorHistoryKind::Output);
         output.created_at_ms = 5;
 
         let id = push_editor_history(&mut history, output, 10);
@@ -405,6 +407,22 @@ mod tests {
         assert_eq!(id, "a");
         assert_eq!(history_texts(&history), vec!["text", "older"]);
         assert!(!history[0].is_result_applied);
+    }
+
+    #[test]
+    fn a_draft_with_indentation_does_not_disappear_into_an_ai_result() {
+        let mut source = history_item("a", "original", EditorHistoryKind::Source);
+        source.result = Some("line".into());
+        let mut history = vec![source];
+
+        let id = push_editor_history(
+            &mut history,
+            history_item("draft", "  line\n", EditorHistoryKind::Draft),
+            10,
+        );
+
+        assert_eq!(id, "draft");
+        assert_eq!(history_texts(&history), vec!["  line\n", "original"]);
     }
 
     #[test]
@@ -504,7 +522,7 @@ mod tests {
 
         assert!(!insert_restored_item(
             &mut history,
-            history_item("r", " same ", EditorHistoryKind::Output),
+            history_item("r", "same", EditorHistoryKind::Output),
             10
         ));
         assert_eq!(history.len(), 1);
@@ -637,7 +655,7 @@ mod input_completion_tests {
         assert!(apply_editor_history_applied(
             &mut history,
             None,
-            Some(" Result 2\n")
+            Some("Result 2")
         ));
         assert!(history[1].is_result_applied);
         assert!(!apply_editor_history_applied(

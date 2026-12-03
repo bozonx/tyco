@@ -111,7 +111,7 @@ export function getEditorHistoryView(
   }
 
   const hasDistinctOriginal =
-    Boolean(item.text.trim()) && item.text.trim() !== item.result.trim()
+    Boolean(item.text.trim()) && item.text !== item.result
 
   return {
     ...meta,
@@ -188,12 +188,9 @@ export function getEditorHistoryNote(
   if (item.kind === 'source') {
     if (!item.result) {
       return {
-        labelKey:
-          item.operation === 'voiceCorrection'
-            ? 'history.interrupted'
-            : 'history.requestFailed',
-        tone: 'error',
-        icon: 'mdi:alert-circle-outline',
+        labelKey: 'history.unfinished',
+        tone: 'muted',
+        icon: 'mdi:clock-outline',
       }
     }
   }

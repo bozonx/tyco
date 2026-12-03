@@ -606,6 +606,7 @@
     "filterProblems": "Problemy",
     "filterProblemsHint": "Niedokończone wpisy, nieudane lub anulowane żądania AI oraz wyniki, które nie zostały wstawione ani skopiowane",
     "interrupted": "przerwano",
+    "unfinished": "nieukończone",
     "itemRemoved": "Usunięto wpis",
     "kindAiTask": "Polecenie AI",
     "kindBeforeAiTask": "Przed poleceniem AI",

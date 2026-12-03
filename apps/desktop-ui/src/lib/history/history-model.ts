@@ -49,6 +49,8 @@ export function createHistoryModel(
       }
     },
     flushInputs: async () => {
+      // A failed promotion can return a draft to its input session.
+      await editor.flushWrites()
       const results = await Promise.allSettled(
         [...inputFlushes].map((flush) => flush())
       )

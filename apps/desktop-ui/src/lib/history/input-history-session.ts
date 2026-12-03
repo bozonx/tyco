@@ -11,6 +11,11 @@ import type {
  */
 export const INPUT_HISTORY_INTERVAL_MS = 5_000
 
+export interface InputHistoryClaim {
+  id?: string
+  finish: (saved: boolean) => void
+}
+
 interface InputRecord {
   id?: string
   text: string
@@ -65,6 +70,11 @@ export function createInputHistorySession(deps: {
   let retryDelayMs = 1000
   let disposed = false
   let stopped = false
+  let pendingClaims = 0
+  const notifyDrained = () => {
+    if (disposed && records.size === 0 && pendingClaims === 0)
+      deps.onDrained?.()
+  }
 
   const stopTimer = () => {
     clearTimeout(timer)
@@ -143,7 +153,7 @@ export function createInputHistorySession(deps: {
         clearTimeout(retryTimer)
         retryTimer = undefined
         retryDelayMs = 1000
-        if (disposed && records.size === 0) deps.onDrained?.()
+        notifyDrained()
         return target.savedId
       })
     pending = next
@@ -202,13 +212,26 @@ export function createInputHistorySession(deps: {
    * Claims the active draft record so a caller (e.g. `saveOutput` or
    * `saveSource`) can promote it in place without leaving a duplicate draft.
    */
-  const claim = async (): Promise<string | undefined> => {
+  const claim = async (): Promise<InputHistoryClaim> => {
     stopTimer()
     const target = current
     records.delete(target)
     current = createRecord()
+    pendingClaims++
     await pending.catch(() => null)
-    return target.id
+    return {
+      id: target.id,
+      finish: (saved) => {
+        pendingClaims--
+        if (saved) {
+          notifyDrained()
+        } else {
+          target.ended = true
+          records.add(target)
+          checkpoint()
+        }
+      },
+    }
   }
   /** Resolves once any in-flight write has settled. */
   const whenSettled = () => pending.catch(() => null)

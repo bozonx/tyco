@@ -28,18 +28,18 @@ export const useQuickInputStore = defineStore('quickInput', () => {
   // finishes it; a failed or cancelled insertion leaves the text in place
   const stopOutput = history.onOutputClaim(async (text) => {
     if (desktop.desktopState.mode !== 'quickInput') return undefined
-    const matches = Boolean(
-      text.trim() && text.trim() === model.value.value.trim()
-    )
-    const id = matches ? await session.claim() : undefined
-    if (matches) model.finish()
-    else finish()
-    return matches ? { id, origin: 'quickInput' as const } : undefined
+    const matches = Boolean(text.trim() && text === model.value.value)
+    if (matches) {
+      model.finish()
+      const claim = await session.claim()
+      return { ...claim, origin: 'quickInput' as const }
+    }
+    finish()
+    return undefined
   })
   const stopSource = history.onSourceClaim(async (text) => {
     if (desktop.desktopState.mode !== 'quickInput') return undefined
-    if (!text.trim() || text.trim() !== model.value.value.trim())
-      return undefined
+    if (!text.trim() || text !== model.value.value) return undefined
     return await session.claim()
   })
 

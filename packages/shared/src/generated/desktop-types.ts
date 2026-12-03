@@ -1,6 +1,6 @@
 // Generated from src-tauri by scripts/generate-desktop-commands.mjs.
 // Do not edit: run pnpm generate:desktop.
-// Source hash: 215dc2d01f2212b0efe62dae1fae10eb511ca33f33f93da680339619186e5b3b
+// Source hash: e1a7cbaada7539b9a1ba00ad0a8afc70ec79d09b5d5bbc252ea6dcc95904e84d
 import type { PluginManifest } from '@tyco/plugin-sdk'
 import type { ChatMessagePart } from '../desktop/chat'
 import type { UserConfig } from '../user-config'
@@ -455,7 +455,8 @@ export type ChatMessage = {
   status?: ChatMessageStatus
 }
 
-export type ChatMessageStatus = 'complete' | 'stopped' | 'failed'
+export type ChatMessageStatus =
+  'complete' | 'stopped' | 'failed' | 'interrupted'
 
 export type ChatRole = 'user' | 'assistant' | 'developer'
 
@@ -697,6 +698,8 @@ export type DialogSegment = {
   startMs: number
   endMs: number
   text: string
+  /** The last recognition hypothesis when the stream ended mid-segment. */
+  isIncomplete?: boolean
   translation?: string
   translationState: DialogTranslationState
 }
@@ -736,7 +739,8 @@ export type DialogSummary = {
 }
 
 /** Translation state of a recognized dialog segment. */
-export type DialogTranslationState = 'idle' | 'pending' | 'complete' | 'failed'
+export type DialogTranslationState =
+  'idle' | 'pending' | 'complete' | 'failed' | 'interrupted'
 
 /**
  * The dialog history changed in storage: windows reload their list, and a

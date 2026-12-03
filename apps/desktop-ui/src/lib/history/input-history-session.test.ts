@@ -243,7 +243,7 @@ it('claims the active draft id so output/source can promote it in place', async 
   save.mockResolvedValueOnce('draft-1')
   session.update('Editor text')
   await session.flush()
-  await expect(session.claim()).resolves.toBe('draft-1')
+  await expect(session.claim()).resolves.toMatchObject({ id: 'draft-1' })
   await vi.advanceTimersByTimeAsync(5000)
   expect(save).toHaveBeenCalledOnce()
   session.dispose()

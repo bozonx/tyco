@@ -606,6 +606,7 @@
     "filterProblems": "Sorunlu",
     "filterProblemsHint": "Tamamlanmamış girişler, başarısız veya iptal edilmiş yapay zekâ istekleri ve hiç eklenmemiş ya da kopyalanmamış sonuçlar",
     "interrupted": "kesildi",
+    "unfinished": "tamamlanmadı",
     "itemRemoved": "Kayıt silindi",
     "kindAiTask": "Yapay zekâ komutu",
     "kindBeforeAiTask": "Yapay zekâ komutundan önce",

@@ -67,12 +67,11 @@ export function createEditorHistoryModel(historyApi: HistoryApi) {
   }
 
   const outputListeners = new Set<(text: string) => void>()
+  type HistoryClaim = { id?: string; finish?: (saved: boolean) => void }
+  type OutputClaim = HistoryClaim & { origin?: EditorHistoryOrigin }
   type OutputClaimer = (
     text: string
-  ) =>
-    | Promise<{ id?: string; origin?: EditorHistoryOrigin } | void>
-    | { id?: string; origin?: EditorHistoryOrigin }
-    | void
+  ) => Promise<OutputClaim | void> | OutputClaim | void
   const outputClaimers = new Set<OutputClaimer>()
 
   /**
@@ -89,17 +88,15 @@ export function createEditorHistoryModel(historyApi: HistoryApi) {
     if (!text.trim()) return Promise.resolve(null)
     return track(
       (async () => {
-        let claimedId: string | undefined
-        let claimedOrigin: EditorHistoryOrigin | undefined
+        let claimed: OutputClaim | void = undefined
         for (const claimer of outputClaimers) {
-          const claimed = await claimer(text)
-          if (claimed?.id && !claimedId) claimedId = claimed.id
-          if (claimed?.origin && !claimedOrigin) claimedOrigin = claimed.origin
+          claimed = await claimer(text)
+          if (claimed) break
         }
-        const resolvedOrigin = origin ?? claimedOrigin
+        const resolvedOrigin = origin ?? claimed?.origin
         const saved = await call('add_editor_history_item', {
           entry: {
-            ...(claimedId && { id: claimedId }),
+            ...(claimed?.id && { id: claimed.id }),
             text,
             kind: 'output',
             ...(resolvedOrigin && { origin: resolvedOrigin }),
@@ -107,7 +104,11 @@ export function createEditorHistoryModel(historyApi: HistoryApi) {
             ...(link?.chatId && { chatId: link.chatId }),
             ...(link?.profileId && { profileId: link.profileId }),
           },
+        }).catch((error: unknown) => {
+          claimed?.finish?.(false)
+          throw error
         })
+        claimed?.finish?.(true)
         return typeof saved === 'string' ? saved : null
       })()
     )
@@ -135,7 +136,7 @@ export function createEditorHistoryModel(historyApi: HistoryApi) {
   const sourceListeners = new Set<(text: string) => void>()
   type SourceClaimer = (
     text: string
-  ) => Promise<string | undefined> | string | undefined
+  ) => Promise<HistoryClaim | undefined> | HistoryClaim | undefined
   const sourceClaimers = new Set<SourceClaimer>()
 
   /** The text is about to be replaced by the result of an AI operation. */
@@ -150,14 +151,14 @@ export function createEditorHistoryModel(historyApi: HistoryApi) {
     if (!text.trim()) return Promise.resolve(null)
     return track(
       (async () => {
-        let claimedId: string | undefined
+        let claimed: HistoryClaim | undefined
         for (const claimer of sourceClaimers) {
-          const id = await claimer(text)
-          if (id && !claimedId) claimedId = id
+          claimed = await claimer(text)
+          if (claimed) break
         }
         const saved = await call('add_editor_history_item', {
           entry: {
-            ...(claimedId && { id: claimedId }),
+            ...(claimed?.id && { id: claimed.id }),
             text,
             kind: 'source',
             operation,
@@ -165,7 +166,11 @@ export function createEditorHistoryModel(historyApi: HistoryApi) {
             ...(instruction && { instruction }),
             ...(profileId && { profileId }),
           },
+        }).catch((error: unknown) => {
+          claimed?.finish?.(false)
+          throw error
         })
+        claimed?.finish?.(true)
         return typeof saved === 'string' ? saved : null
       })()
     )

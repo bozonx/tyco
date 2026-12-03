@@ -1,7 +1,9 @@
 /** Who spoke: the user at the microphone, or the other side of the call */
 export type DialogSide = 'me' | 'remote'
 
-export type DialogTranslationState = 'idle' | 'pending' | 'complete' | 'failed'
+import type { DialogTranslationState } from '@tyco/shared'
+
+export type { DialogTranslationState } from '@tyco/shared'
 
 /** One piece of recognized speech of one side, on the dialog's clock */
 export interface DialogSegment {
@@ -13,6 +15,7 @@ export interface DialogSegment {
   text: string
   /** `false`: the provider's current guess, which it still revises */
   isFinal: boolean
+  isIncomplete?: boolean
   translation?: string
   translationState: DialogTranslationState
 }
@@ -202,8 +205,8 @@ export interface DialogTranscript {
     part: DialogTranscriptPart,
     offsetMs: number
   ) => DialogSegment | undefined
-  /** Drops the guess of `side`: its connection is gone */
-  dropDraft: (side: DialogSide) => void
+  /** Keeps the last guess of a side whose stream ended without a final part. */
+  finishDraft: (side: DialogSide) => void
   update: (
     id: string,
     patch: Partial<Pick<DialogSegment, 'translation' | 'translationState'>>
@@ -235,6 +238,19 @@ export function createDialogTranscript(
     if (!draftId) return segments
     existingIds.delete(draftId)
     return segments.filter((item) => item.id !== draftId)
+  }
+
+  const finishDraft = (side: DialogSide) => {
+    const id = draftIds.get(side)
+    if (!id) return
+    draftIds.delete(side)
+    commit(
+      segments.map((segment) =>
+        segment.id === id
+          ? { ...segment, isFinal: true, isIncomplete: true }
+          : segment
+      )
+    )
   }
 
   const allocateId = () => {
@@ -291,12 +307,12 @@ export function createDialogTranscript(
         })
         return undefined
       }
-      const rest = withoutDraft(side)
       const text = part.segment.text.trim()
       if (!text) {
-        if (rest !== segments) commit(rest)
+        finishDraft(side)
         return undefined
       }
+      const rest = withoutDraft(side)
       const startMs = Math.max(offsetMs, part.segment.startMs + offsetMs)
       const endMs = Math.max(startMs, part.segment.endMs + offsetMs)
       const segment: DialogSegment = {
@@ -311,10 +327,7 @@ export function createDialogTranscript(
       insert(rest, segment)
       return segment
     },
-    dropDraft(side) {
-      const rest = withoutDraft(side)
-      if (rest !== segments) commit(rest)
-    },
+    finishDraft,
     update(id, patch) {
       if (!segments.some((segment) => segment.id === id)) return
       commit(

@@ -153,7 +153,16 @@ function createChatStoreSetup(profileId: string | null) {
         desktopClient.listen(DESKTOP_EVENTS.CHATS_CHANGED, handler),
     })
 
-    onScopeDispose(dispose)
+    const unregisterCheckpoint = useHistoryStore().registerInputFlush(
+      async () => {
+        if (!(await runtime.checkpointGeneration()))
+          throw new Error('Could not save the chat before quitting')
+      }
+    )
+    onScopeDispose(() => {
+      unregisterCheckpoint()
+      dispose()
+    })
 
     watch(
       () => desktopStore.desktopState.isWindowShown,

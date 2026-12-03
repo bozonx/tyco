@@ -250,6 +250,8 @@ pub enum ChatMessageStatus {
     Stopped,
     /// An error cut the answer short.
     Failed,
+    /// A saved snapshot of a turn that had not finished.
+    Interrupted,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]

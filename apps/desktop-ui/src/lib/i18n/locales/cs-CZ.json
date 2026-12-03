@@ -606,6 +606,7 @@
     "filterProblems": "Problémové",
     "filterProblemsHint": "Nedokončený vstup, neúspěšné nebo zrušené požadavky AI a výsledky, které nebyly vloženy ani zkopírovány",
     "interrupted": "přerušeno",
+    "unfinished": "nedokončeno",
     "itemRemoved": "Záznam odstraněn",
     "kindAiTask": "AI příkaz",
     "kindBeforeAiTask": "Před AI příkazem",

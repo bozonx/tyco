@@ -2,13 +2,14 @@ import type { EditorInputSnapshot } from '@tyco/plugin-sdk'
 import { computed, ref, watch } from 'vue'
 
 import type { EditSource } from '../editor/edit-source'
+import type { InputHistoryClaim } from '../history/input-history-session'
 
 export interface EditorInputHistorySession {
   update: (text: string) => void
   checkpoint: () => void
   end: () => void
   abandon: () => void
-  claim?: () => Promise<string | undefined>
+  claim?: () => Promise<InputHistoryClaim>
   handleEmpty?: () => void
 }
 
@@ -139,6 +140,8 @@ export function createEditorInputModel(history?: EditorInputHistorySession) {
     source: EditSource = 'ai'
   ): boolean => {
     if (!isSnapshotCurrent(snapshot)) return false
+    if (text !== (scope === 'selection' ? selectedText.value : value.value))
+      history?.end()
     if (scope === 'selection') {
       replaceSelection(text, source)
       return true
@@ -178,7 +181,9 @@ export function createEditorInputModel(history?: EditorInputHistorySession) {
     const leading = selected.match(/^\s*/)?.[0] ?? ''
     const trailing = selected.match(/\s*$/)?.[0] ?? ''
 
-    replaceSelection(leading + result.trim() + trailing, source)
+    const replacement = leading + result.trim() + trailing
+    if (replacement !== selected) history?.end()
+    replaceSelection(replacement, source)
     resultSources.delete(trimmedSource)
     return true
   }
@@ -212,14 +217,14 @@ export function createEditorInputModel(history?: EditorInputHistorySession) {
 
   /** Claims the active draft id when the full editor text leaves the app. */
   const claimOutput = async (text: string) => {
-    if (!text.trim() || text.trim() !== value.value.trim()) return undefined
-    const id = await history?.claim?.()
-    return { id, origin: 'editor' as const }
+    if (!text.trim() || text !== value.value) return undefined
+    const claim = await history?.claim?.()
+    return { ...claim, origin: 'editor' as const }
   }
 
   /** Claims the active draft id when the full editor text starts an AI op. */
   const claimSource = async (text: string) => {
-    if (!text.trim() || text.trim() !== value.value.trim()) return undefined
+    if (!text.trim() || text !== value.value) return undefined
     return await history?.claim?.()
   }
 

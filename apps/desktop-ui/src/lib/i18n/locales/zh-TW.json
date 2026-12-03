@@ -606,6 +606,7 @@
     "filterProblems": "有問題",
     "filterProblemsHint": "未完成的輸入、失敗或已取消的 AI 請求，以及從未插入或複製的結果",
     "interrupted": "已中斷",
+    "unfinished": "未完成",
     "itemRemoved": "已移除項目",
     "kindAiTask": "AI 指令",
     "kindBeforeAiTask": "AI 指令前",

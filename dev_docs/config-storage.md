@@ -513,7 +513,10 @@ own journal (`delete`, `result`, `clear`, and `device` with the host name,
 written when it changes; the latest one names the journal); no journal of another device is
 rewritten. The limits apply to the merged history when it is read; a device
 compacts its own journal, keeping the records that still name an entry and its
-latest `clear`. Times are the clocks of the devices: a clock that is off moves
+latest `clear`. Text comparison for merging includes whitespace. Input
+checkpoints keep the draft available for retry if promoting it to an operation
+source or output fails. A source without a result or a reported failure is
+shown as unfinished. Times are the clocks of the devices: a clock that is off moves
 entries in the order, nothing more.
 
 Changing a history setting never deletes the history and never asks to:
@@ -547,7 +550,9 @@ text takes its place. Unlike a draft it is not shown as interrupted.
 A dialog has its own history (`storage::dialog_history`), independent of editor
 history: one structured JSON file per session in `dialogs/<id>.json` (id format
 `YYYY-MM-DD_HH-MM-SS_<6 hex>`), with a derived index in `index/dialogs-v1.json`
-of the state folder. `lib/dialog/dialog-history.ts` checkpoints settled segments,
+of the state folder. `lib/dialog/dialog-history.ts` checkpoints the transcript
+including current speech hypotheses, with `isIncomplete` on hypotheses and
+`interrupted` on translations that had no outcome yet. It saves segments,
 session breaks, and recording file names every 15 s while it changed, on Stop,
 when the window hides, and on quit (`registerInputFlush` stops capture and drains
 the speech providers first). Session-mode saves may overlay an existing disk

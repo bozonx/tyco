@@ -79,8 +79,8 @@
         class="message-actions"
         :class="{ 'is-completed': justCompleted }"
       >
-        <span v-if="message.status === 'stopped'" class="message-status">
-          {{ t('chat.stopped') }}
+        <span v-if="statusLabel" class="message-status">
+          {{ t(statusLabel) }}
         </span>
         <IconButton
           v-if="isReplyBlocksOnly && canRegenerate"
@@ -211,10 +211,21 @@ useFeedbackMotion(
   { distancePx: 0, durationMs: 140 }
 )
 
-const hasMessageActions = computed(() => {
-  if (isReplyBlocksOnly.value) {
-    return props.message.status === 'stopped' || Boolean(props.canRegenerate)
+const statusLabel = computed(() => {
+  switch (props.message.status) {
+    case 'stopped':
+      return 'chat.stopped'
+    case 'failed':
+      return 'history.requestFailed'
+    case 'interrupted':
+      return 'history.unfinished'
+    default:
+      return undefined
   }
+})
+const hasMessageActions = computed(() => {
+  if (statusLabel.value) return true
+  if (isReplyBlocksOnly.value) return Boolean(props.canRegenerate)
   return Boolean(
     props.message.content || props.message.images?.length || steps.value
   )

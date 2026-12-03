@@ -143,14 +143,16 @@ describe('createDialogTranscript', () => {
     expect(settled?.id).toBe(firstDraftId)
   })
 
-  it('drops an empty guess and a lost one', () => {
+  it('drops an empty guess and preserves the last guess from a lost stream', () => {
     const { model } = transcript()
     model.apply('me', { type: 'partial', text: 'um', startMs: 0 }, 0)
     model.apply('me', { type: 'partial', text: ' ', startMs: 0 }, 0)
     expect(model.segments).toEqual([])
     model.apply('me', { type: 'partial', text: 'so', startMs: 0 }, 0)
-    model.dropDraft('me')
-    expect(model.segments).toEqual([])
+    model.finishDraft('me')
+    expect(model.segments).toMatchObject([
+      { text: 'so', isFinal: true, isIncomplete: true },
+    ])
   })
 
   it('updates the translation of a segment and clears everything', () => {

@@ -606,6 +606,7 @@
     "filterProblems": "პრობლემური",
     "filterProblemsHint": "დაუსრულებელი შეყვანა, წარუმატებელი ან გაუქმებული AI მოთხოვნები და შედეგები, რომლებიც არ ჩასმულა და არ დაკოპირებულა",
     "interrupted": "შეწყდა",
+    "unfinished": "დაუსრულებელი",
     "itemRemoved": "ჩანაწერი მოცილდა",
     "kindAiTask": "AI ბრძანება",
     "kindBeforeAiTask": "AI ბრძანებამდე",

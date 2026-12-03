@@ -606,6 +606,7 @@
     "filterProblems": "Problems",
     "filterProblemsHint": "Unfinished input, failed or cancelled AI requests, and results that were never inserted or copied",
     "interrupted": "interrupted",
+    "unfinished": "unfinished",
     "itemRemoved": "Entry removed",
     "kindAiTask": "AI command",
     "kindBeforeAiTask": "Before AI command",

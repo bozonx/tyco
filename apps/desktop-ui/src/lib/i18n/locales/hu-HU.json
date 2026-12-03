@@ -606,6 +606,7 @@
     "filterProblems": "Problémás",
     "filterProblemsHint": "Befejezetlen bevitel, sikertelen vagy megszakított AI-kérések, valamint soha be nem illesztett vagy ki nem másolt eredmények",
     "interrupted": "megszakítva",
+    "unfinished": "befejezetlen",
     "itemRemoved": "Bejegyzés eltávolítva",
     "kindAiTask": "MI-parancs",
     "kindBeforeAiTask": "MI-parancs előtt",
