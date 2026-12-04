@@ -1,16 +1,12 @@
-# Кроссплатформенность: поддержка, особенности систем, тестирование
+# Кроссплатформенность: поддержка и особенности систем
 
-> External CLI/D-Bus invocation rules and transport details are maintained in
-> [External control API](../docs/external-control.md). External selection tests below
-> require the master selection permission and an individual command grant.
+Как Tyco работает на разных ОС и сессиях. Правила вызова CLI/D-Bus —
+[External control API](../docs/external-control.md), проверка в настоящих
+сессиях — [vm-testing.md](vm-testing.md). Что ещё не сделано —
+[plan-cross-platform.md](plans/plan-cross-platform.md).
 
-Native quick-window selection is implemented on Windows through UI Automation
-and on macOS through Accessibility. macOS captures the source application PID
-and verifies its activation before pasting. Both native backends still need
-verification on their operating systems; Linux checks do not exercise them.
-Updated: 2026-10-30. macOS is not a supported platform for now: its
-backend stays in the tree and compiles in CI, but it is not tested, released
-or required to work.
+macOS сейчас не поддерживается: её бэкенд остаётся в дереве и собирается в
+CI, но не тестируется и не выпускается.
 
 ## 1. Целевые платформы
 
@@ -25,7 +21,7 @@ or required to work.
 
 ARM64 (Windows on ARM, Apple Silicon, Linux aarch64) API не меняет: те же
 Win32, AppKit/Quartz, Wayland/X11/D-Bus. Отличаются только сборка и
-упаковка — см. §6.
+упаковка; ARM-сборок пока нет.
 
 ### Почему X11 остаётся
 
@@ -121,7 +117,6 @@ platform/
   или `WM_CLASS`, чужое — по `_NET_WM_WINDOW_TYPE` NORMAL/DIALOG. Id окна
   десятичный. При потере соединения перезапускается с растущей
   паузой.
-- **macOS** — пока нет.
 
 Пустой отчёт «фокуса нет ни у кого» композиторы шлют мимоходом между двумя
 окнами; он не стирает последнее чужое окно, это делает только фокус на окне
@@ -237,7 +232,7 @@ KWin-активатор своего окна.
 Порталы (RemoteDesktop, GlobalShortcuts) доступны без отдельных прав.
 Сам манифест Flatpak пока не написан.
 
-### Звук компьютера (режим «Слушание»)
+### Звук компьютера («Слушание» и «Диалог»)
 
 - Linux: только PipeWire (`pipewire-rs`, сборка требует `libpipewire-0.3-dev`
   и `libclang-dev`). Чистый PulseAudio не поддерживается: без сервера
@@ -245,6 +240,12 @@ KWin-активатор своего окна.
 - Windows: process loopback (сборка 19041+), до неё — loopback устройства
   вывода через CPAL, без выбора приложения (`canListenToApps = false`).
 - Оверлей перетаскивается (`canMoveOverlay`) везде, кроме layer-shell.
+
+### Снимок экрана
+
+Снимается один монитор — тот, где указатель. X11 — через x11rb и RandR,
+Wayland — через портал Screenshot без диалога (старые порталы так не умеют и
+отказывают), Windows — свой бэкенд (`platform/screenshot/`).
 
 ## 3. Linux: особенности окружений
 
@@ -261,48 +262,42 @@ KWin-активатор своего окна.
 `wl-paste` открывает своё окно и забирает фокус. Поэтому на таком
 композиторе Tyco буфер не читает: ни снимка, ни PRIMARY.
 
-Направления на будущее:
-
-1. **wlroots** — ввод через `wtype` (virtual-keyboard). COSMIC: свой
-   протокол `cosmic-toplevel-management`.
-2. **GNOME** — чужие окна недоступны без расширения Shell. Остаётся честная
-   деградация: вставка через буфер обмена и уведомление.
-3. **UI по возможностям**: отдавать во фронтенд набор доступных функций
-   (сессия, наличие трекера, способ ввода), чтобы UI скрывал недоступное, а не
-   показывал ошибку.
+На GNOME чужие окна недоступны без расширения Shell, поэтому Tyco честно
+деградирует: `TextInsertionStatus.target = focusReturn`, вставка в окно,
+получившее фокус, без снимка буфера и без замены выделения.
 
 Известные проблемы окружения:
 
 - NVIDIA + WebKitGTK: артефакты отрисовки, обход —
   `WEBKIT_DISABLE_DMABUF_RENDERER=1`.
 - AppImage на Wayland иногда ломается из-за вшитых библиотек (EGL, Mesa).
-- Flatpak: см. «Вставка в другие окна» ниже.
+- Flatpak: см. «Вставка в другие окна» выше.
 
-## 4. Windows и macOS: что сделать
+## 4. Windows
 
-### Windows
-
-- Трекер окон сделан (`windows/foreground_tracker.rs`, см. §2).
+- Трекер окон — `windows/foreground_tracker.rs`, см. §2.
 - Активация: Windows отдаёт `SetForegroundWindow` только процессу, у которого
   фокус. Поэтому Tyco передаёт фокус цели, пока его окно ещё активно, и
   только потом прячется (`platform::focus_paste_target`,
   `RESTORES_FOCUS_BEFORE_HIDING`). `AttachThreadInput` не используем:
   Microsoft не рекомендует этот приём, потоки начинают делить состояние
   ввода и могут зависнуть вместе с целевым окном.
-- UIPI: ввод в окна, запущенные от администратора, недоступен — сообщать об
-  этом, а не молча ничего не делать.
-- Буфер обмена: нативный API вместо запуска `powershell` (300+ мс на старт).
+- UIPI: ввод в окна с более высоким уровнем целостности (запущенные от
+  администратора) невозможен; `ensure_not_elevated` сообщает об этом ошибкой,
+  а не молча ничего не делает.
+- Буфер обмена — нативный Win32 API, без запуска `powershell`.
 - Замена выделения: Ctrl+Insert / Ctrl+V через `SendInput`, снимок буфера —
   через Win32 Clipboard API (без синтезируемого текста и OLE-форматов
   встраивания, которые заставляют Excel рендерить всю книгу). Перед
   отпусканием зажатых Alt/Win отправляется неназначенная клавиша `0xE8`,
   иначе отпущенный Alt открыл бы меню окна, а Win — меню «Пуск».
-- Контекст при активации: UI Automation начинает поиск выделения с
-  контрола, у которого был фокус (`GetGUIThreadInfo` в момент захвата цели),
-  а не со всего окна; в Constrained Language Mode PowerShell это
+- Контекст при активации: выделение читается через UI Automation
+  скриптом PowerShell, начиная с контрола, у которого был фокус
+  (`GetGUIThreadInfo` в момент захвата цели), а не со всего окна. В
+  Constrained Language Mode PowerShell UI Automation запрещена, и это
   сообщается в лог.
-- Secrets use the platform keychain (`keyring`): Windows Credential Manager,
-  macOS Keychain, and Linux Secret Service. The webview receives references only.
+- Секреты — системное хранилище (`keyring`): Credential Manager на Windows,
+  Secret Service на Linux. Webview получает только ссылки.
 - Папки (`services/storage/app_paths.rs`): папка пользователя по умолчанию —
   перемещаемый `%APPDATA%\com.tyco.app`, состояние, кэш и логи —
   `%LOCALAPPDATA%\com.tyco.app`, а файлы устройства (`device.json`,
@@ -316,22 +311,9 @@ KWin-активатор своего окна.
 - `machineId` для распознавания копии `device.json` на другой машине —
   `HKLM\SOFTWARE\Microsoft\Cryptography\MachineGuid` (на Linux —
   `/etc/machine-id`), `platform/machine.rs`.
-- Бандл: `nsis` или `msi`, подпись кода (иначе SmartScreen).
+- Системные уведомления на Windows не реализованы.
 
-### macOS
-
-- Трекер: `NSWorkspace.didActivateApplicationNotification`, активное
-  приложение — `frontmostApplication`; возврат — `activate` у
-  `NSRunningApplication`.
-- Ввод: `CGEventPost` с Cmd+V/Cmd+C вместо `osascript`.
-- Разрешения: Accessibility (`AXIsProcessTrustedWithOptions` с запросом),
-  микрофон (`NSMicrophoneUsageDescription` в Info.plist).
-- Выделение: AX API (`kAXSelectedTextAttribute`), запасной путь — Cmd+C.
-- Сочетания: во фронтенде «Ctrl» зашит в i18n и в `Settings.vue` — на macOS
-  нужен ⌘ и Cmd+Enter.
-- Бандл: `dmg`/`app`, подпись и нотаризация обязательны на практике.
-
-### Для всех ОС
+## 5. Для всех ОС
 
 - Хранилище webview на Linux лежит в `~/.local/state/com.tyco.app/webview`, как
   на Windows — в папке состояния, а не в папке пользователя: та может
@@ -341,24 +323,7 @@ KWin-активатор своего окна.
 - Local control uses the authenticated transport in `tyco-activation-protocol`.
   The platform implementations and end-to-end transport tests are maintained
   in that crate, rather than an unauthenticated fixed TCP port.
-- Уведомления вне Linux не реализованы.
-
-## 5. Тестирование
-
-Unit-тесты платформенного слоя, адаптерные тесты в контейнерах, native smoke и
-VM-стенды описаны в [vm-testing.md](vm-testing.md).
-
-## 6. ARM и сборка
-
-- API на ARM не отличаются; отличаются артефакты: отдельный бандл на
-  архитектуру, на macOS — universal binary
-  (`--target universal-apple-darwin`).
-- Linux ARM собирать нативно на ARM-раннерах: кросс-компиляция GTK и
-  WebKitGTK неудобна. `build.rs` уже смотрит на целевую ОС
-  (`CARGO_CFG_TARGET_OS`), а не на хост.
-- Если появится локальный инференс (Whisper, LLM) — проверять
-  производительность на железе: NEON против AVX, Metal на macOS.
-- Бандлы сейчас только `appimage` и `deb`; добавить `rpm`, `nsis`/`msi`,
-  `dmg`, а также подпись для Windows и macOS.
+- Пакеты: `appimage` и `deb` (`bundle.targets` в `tauri.conf.json`).
+  `build.rs` смотрит на целевую ОС (`CARGO_CFG_TARGET_OS`), а не на хост.
 
 For the current dependency boundaries and automated desktop smoke workflow, see [architecture.md](architecture.md).
