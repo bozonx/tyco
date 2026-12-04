@@ -136,6 +136,22 @@ describe('createLiveDictation', () => {
     })
   })
 
+  it('tells the sound of the computer that could not be recorded as such', async () => {
+    const t = setup()
+    vi.mocked(t.capture.start).mockRejectedValueOnce(
+      new Error('PipeWire did not answer in time')
+    )
+    await expect(
+      t.dictation.start({
+        source: { kind: 'systemMix' },
+        model,
+        hasApiKey: true,
+        onText: () => undefined,
+        onError: () => undefined,
+      })
+    ).rejects.toMatchObject({ kind: 'soundStart' })
+  })
+
   it('tells a microphone lost while recording as such, not as the provider saw it', async () => {
     const t = setup()
     // a provider that reads the audio and fails in words of its own

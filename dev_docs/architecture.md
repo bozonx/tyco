@@ -528,9 +528,14 @@ and registration adapters, including rollback after a shortcut conflict.
 Voice capture accepts an audio source, level output and polling runtime;
 `platform/audio.rs` opens the microphone and the sound the computer plays
 natively: PipeWire on Linux (`audio/pipewire.rs`: a source node, the monitors
-of all audio sinks, or every output stream of one application, mixed by
+of the device sinks, or every output stream of one application, mixed by
 `voice/mixer.rs`) and WASAPI on Windows (`audio/wasapi.rs`: a capture
-endpoint, process loopback or every active render endpoint). The microphone
+endpoint, process loopback or every active render endpoint). PipeWire takes
+the sinks with a `device.id`: a virtual sink (an equalizer such as
+EasyEffects, a filter chain) feeds a device sink, and both monitors would
+hear the same sound a little apart. Virtual sinks count only when there is
+no device sink. A node or endpoint that keeps failing is left out while it
+exists; the capture fails only when nothing it should record works. The microphone
 list is what the system sound settings show: PipeWire source nodes (`Audio/Source`,
 `Audio/Source/Virtual`, `Audio/Duplex`) by `node.name` and description, or
 active WASAPI capture endpoints by endpoint id and friendly name; the saved
@@ -556,6 +561,18 @@ switching, and closing the device. When disabled, channel zero is silent
 and the device stays closed. A successful mute command acknowledges release
 of the stream handle. An open or capture failure mutes the channel and emits
 `microphoneFailed`; the playback clock continues filling gaps when needed.
+While the user keeps the microphone on, the worker tries a failed one again
+(after 2 s, doubling up to 30 s) and emits `microphoneRestored` once it
+records; the webview turns the channel back on. Any mute or unmute request
+from the user ends these retries.
+A microphone that delivers only digital zeros (below -120 dBFS) for 3 s while
+unmuted, typically one muted in hardware or blocked by the system's privacy
+settings, emits `inputSilent` once; the webview shows a warning and the
+capture goes on. A capture that ends with an error says what failed in
+`kind`: `microphone`, `playback` (the sound of the computer) or `backlog`
+(the buffers filled because the receiver stalled); the webview tells the user
+accordingly. Only `backlog` marks a recording incomplete: after any other
+failure the file holds everything up to it.
 A dialog capture is never superseded:
 another capture fails with `AppError::CaptureBusy` (`captureBusy`), which
 voice input, voice commands and listening show as "the sound is busy with the
@@ -628,9 +645,22 @@ publishes a ready-to-render `SubtitlesView` (`publish_subtitles`; with
 `recordingStartedAt` while a recording runs),
 `app://subtitles-changed`); the strip loads only `subtitles.html` without the
 stores and hands its buttons back (`app://subtitles-action-requested`).
+A new capture is set up before the one it replaces stops, and is activated
+once it does: what the microphone heard meanwhile is kept for the new
+capture, whose first words they are. A device that cannot be opened twice
+(a bare ALSA device, an exclusive driver) fails that setup; it is then
+retried once the current capture has let go. A capture whose thread does not
+stop within `STOP_TIMEOUT` is abandoned (`VoiceSessionState::abandon`): it
+leaves the slot and ends on its own, so that a device stuck while closing
+cannot block every later capture.
 A playback source delivers nothing while nothing plays, so the capture loop
-fills the gap with silence (`voice/source.rs`), switches the source in place
-(`switch_capture_source`) and waits for the same application when it quits.
+fills the gap with silence (`voice/source.rs`). Samples that arrive late,
+after silence stood in for them, put the stream ahead of real time; runs of
+digital silence of at least 40 ms in what is not sent yet are then shortened
+(`trim_silence`), so that the stream does not drift. The source is switched
+in place (`switch_capture_source`): the new one opens on a thread of its own
+(`AudioSource::begin_open`) while the old one goes on delivering audio and
+levels. The capture waits for the same application when it quits.
 Recording other applications requires an explicit source selection. The new
 stream's overlapping setup audio is discarded at handover, so that it cannot
 repeat the old stream's tail. An application is identified by its binary (Flatpak app
@@ -644,7 +674,9 @@ consumer stalls long enough to reach that limit. PipeWire retries failed
 playback streams while their node is still present and reports persistent
 failures. Windows prefers system process loopback that excludes TyCo. The
 endpoint fallback also follows playback routed to non-default devices but
-can include TyCo's own sounds. WASAPI polls process-loopback
+can include TyCo's own sounds. A process tree whose loopback fails is tried again after a
+delay that doubles up to 10 s. Process image paths are cached between
+snapshots by id, parent and executable name. WASAPI polls process-loopback
 activation while continuing to read open streams and fills measurable
 discontinuities based on the device frame position.
 `integration_records_the_system_sound_and_one_application` runs
@@ -655,7 +687,7 @@ PipeWire round trip with a one-second deadline rather than caching login-time
 availability. Capture stream errors are reported, including asynchronous
 PipeWire stream failures. Windows probes process-loopback activation and stream
 initialization instead of guessing from an OS build number; system capture uses default-device WASAPI loopback, following endpoint
-changes, matching Linux default-sink capture. It includes Tyco playback. Application capture mixes all matching independent process trees.
+changes, matching Linux default-sink capture. It includes TyCo playback. Application capture mixes all matching independent process trees.
 Session meters enumerate all active render endpoints on each poll, including
 applications routed away from the default device. Opening and dropping source
 watches runs on the blocking pool, not the async executor.

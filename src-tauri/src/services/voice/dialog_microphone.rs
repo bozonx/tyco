@@ -10,7 +10,7 @@ use crate::locks::MutexExt;
 use super::audio_processing::Biquad;
 use super::microphone_mix::Upsampler;
 use super::session::{MicrophoneSwitch, MicrophoneSwitchSlot};
-use super::{OpenedCapture, StreamContext, CALLBACK_TIMEOUT, STREAM_ERROR_GRACE};
+use super::{join_within, OpenedCapture, StreamContext, CALLBACK_TIMEOUT, STREAM_ERROR_GRACE};
 
 const PUMP_INTERVAL: Duration = Duration::from_millis(20);
 
@@ -25,13 +25,40 @@ impl Drop for DialogMicrophone {
     fn drop(&mut self) {
         self.quit.store(true, Ordering::SeqCst);
         if let Some(thread) = self.thread.take() {
-            let deadline = Instant::now() + Duration::from_secs(1);
-            while !thread.is_finished() && Instant::now() < deadline {
-                thread::sleep(Duration::from_millis(5));
-            }
-            if thread.is_finished() {
-                let _ = thread.join();
-            }
+            join_within(thread, Duration::from_secs(1), "dialog microphone");
+        }
+    }
+}
+
+/// How long the worker waits before it tries a microphone that failed
+/// again, at first...
+const FIRST_RETRY_DELAY: Duration = if cfg!(test) {
+    Duration::from_millis(20)
+} else {
+    Duration::from_secs(2)
+};
+/// ...and at most, while it keeps failing.
+const MAX_RETRY_DELAY: Duration = Duration::from_secs(30);
+
+/// When a microphone the user wants is opened again after it failed.
+struct Retry {
+    at: Instant,
+    delay: Duration,
+}
+
+impl Retry {
+    fn first() -> Self {
+        Self {
+            at: Instant::now() + FIRST_RETRY_DELAY,
+            delay: FIRST_RETRY_DELAY,
+        }
+    }
+
+    fn after_failure(&self) -> Self {
+        let delay = (self.delay * 2).min(MAX_RETRY_DELAY);
+        Self {
+            at: Instant::now() + delay,
+            delay,
         }
     }
 }
@@ -46,6 +73,7 @@ pub(crate) fn open_dialog_microphone<M>(
     let context = StreamContext::new(stop_flag, rate, rate);
     let pending = Arc::clone(&context.pending_samples);
     let microphone_error = Arc::clone(&context.microphone_error);
+    let microphone_restored = Arc::clone(&context.microphone_restored);
     let stop = Arc::clone(stop_flag);
     let quit = Arc::new(AtomicBool::new(false));
     let worker_quit = Arc::clone(&quit);
@@ -58,6 +86,10 @@ pub(crate) fn open_dialog_microphone<M>(
                 open(&Arc::new(AtomicBool::new(false)))
                     .and_then(|opened| LiveMicrophone::new(opened, rate))
             };
+            // A microphone the user wants but that failed is tried again
+            // until it records or the user turns it off: a headset that
+            // reconnects comes back by itself.
+            let mut retry: Option<Retry> = None;
             let mut active = if muted.load(Ordering::SeqCst) {
                 None
             } else {
@@ -66,6 +98,7 @@ pub(crate) fn open_dialog_microphone<M>(
                     Err(error) => {
                         muted.store(true, Ordering::SeqCst);
                         *microphone_error.locked() = Some(error.to_string());
+                        retry = Some(Retry::first());
                         None
                     }
                 }
@@ -74,6 +107,8 @@ pub(crate) fn open_dialog_microphone<M>(
             while !worker_quit.load(Ordering::SeqCst) {
                 match requests.recv_timeout(PUMP_INTERVAL) {
                     Ok(request) => {
+                        // the user decided: no retry behind their back
+                        retry = None;
                         let result = if request.is_muted {
                             muted.store(true, Ordering::SeqCst);
                             pending.locked().clear();
@@ -104,6 +139,29 @@ pub(crate) fn open_dialog_microphone<M>(
                     Err(mpsc::RecvTimeoutError::Timeout) => {}
                     Err(mpsc::RecvTimeoutError::Disconnected) => break,
                 }
+                if active.is_none() && !stop.load(Ordering::SeqCst) {
+                    if let Some(due) = retry.take() {
+                        if Instant::now() < due.at {
+                            retry = Some(due);
+                        } else {
+                            match open_input() {
+                                Ok(microphone) => {
+                                    log::info!("The dialog microphone records again");
+                                    active = Some(microphone);
+                                    microphone_error.locked().take();
+                                    muted.store(false, Ordering::SeqCst);
+                                    microphone_restored.store(true, Ordering::SeqCst);
+                                }
+                                Err(error) => {
+                                    log::debug!(
+                                        "The dialog microphone is still unavailable: {error}"
+                                    );
+                                    retry = Some(due.after_failure());
+                                }
+                            }
+                        }
+                    }
+                }
                 if let Some(microphone) = active.as_mut() {
                     converted.clear();
                     if let Err(message) = microphone.read(&mut converted) {
@@ -111,6 +169,7 @@ pub(crate) fn open_dialog_microphone<M>(
                         pending.locked().clear();
                         *microphone_error.locked() = Some(message);
                         drop(active.take());
+                        retry = Some(Retry::first());
                     } else {
                         pending.locked().extend_from_slice(&converted);
                     }
@@ -261,5 +320,45 @@ mod tests {
         assert!(muted.load(Ordering::SeqCst));
         assert_eq!(active_count.load(Ordering::SeqCst), 0);
         drop(opened);
+    }
+
+    #[test]
+    fn a_failed_microphone_is_opened_again_until_it_records() {
+        use std::sync::atomic::AtomicUsize;
+
+        let attempts = Arc::new(AtomicUsize::new(0));
+        let count = Arc::clone(&attempts);
+        let stop = Arc::default();
+        let muted = Arc::new(AtomicBool::new(false));
+        let slot = MicrophoneSwitchSlot::default();
+        let opened = open_dialog_microphone(
+            move |_stop| {
+                // unplugged at first, back on the third attempt
+                if count.fetch_add(1, Ordering::SeqCst) < 2 {
+                    return Err(AppError::ServiceUnavailable("not connected".into()));
+                }
+                Ok(OpenedCapture {
+                    stream: (),
+                    context: StreamContext::new(&Arc::default(), RATE, RATE),
+                    output_sample_rate_hz: RATE,
+                })
+            },
+            RATE,
+            &stop,
+            Arc::clone(&muted),
+            &slot,
+        )
+        .unwrap();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while !opened.context.microphone_restored.load(Ordering::SeqCst) {
+            assert!(
+                Instant::now() < deadline,
+                "the microphone was not tried again"
+            );
+            thread::sleep(Duration::from_millis(5));
+        }
+        assert!(!muted.load(Ordering::SeqCst));
+        assert!(opened.context.microphone_error.locked().is_none());
+        assert_eq!(attempts.load(Ordering::SeqCst), 3);
     }
 }

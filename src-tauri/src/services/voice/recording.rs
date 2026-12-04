@@ -335,6 +335,25 @@ impl Drop for FinishGuard {
 /// A recording the capture loop feeds without waiting for the disk: the
 /// encoder runs on a thread of its own. A failed write ends the recording
 /// only; the capture goes on.
+/// Writers that outlived their capture's stop and still finalize a file.
+static BACKGROUND_WRITERS: Mutex<Vec<thread::JoinHandle<()>>> = Mutex::new(Vec::new());
+
+/// Lets the writers still finalizing a recording finish before the app
+/// quits, but no later than `deadline`.
+pub fn wait_for_background_writers(deadline: Instant) {
+    let writers = std::mem::take(&mut *BACKGROUND_WRITERS.locked());
+    for writer in writers {
+        while !writer.is_finished() && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(5));
+        }
+        if writer.is_finished() {
+            let _ = writer.join();
+        } else {
+            log::warn!("A call recording was still being written when the app quit");
+        }
+    }
+}
+
 pub struct RecordingSink {
     /// The file name, for diagnostic logs.
     name: String,
@@ -603,6 +622,8 @@ impl RecordingSink {
                     "The call recording writer for {} did not finish in time; it will finalize in the background",
                     self.name
                 );
+                // quitting waits for it, so that the file is not cut short
+                BACKGROUND_WRITERS.locked().push(thread);
                 let mut failure = self.failure.locked();
                 failure
                     .get_or_insert_with(|| "The recording writer timed out while closing".into());

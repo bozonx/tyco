@@ -69,6 +69,16 @@ impl EventSink for Channel<InvokeResponseBody> {
     }
 }
 
+impl<T: EventSink> EventSink for std::sync::Arc<T> {
+    fn send_event<E: Serialize>(&self, event: &E) -> bool {
+        (**self).send_event(event)
+    }
+
+    fn send_bytes(&self, bytes: Vec<u8>) -> bool {
+        (**self).send_bytes(bytes)
+    }
+}
+
 #[derive(Default)]
 struct TaskActivity {
     active_count: Mutex<usize>,

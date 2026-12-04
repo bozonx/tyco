@@ -154,6 +154,9 @@ impl AudioSource for TestSource {
                 channel_count: 1,
                 status: Arc::default(),
                 unprocessed_samples: None,
+                failure_kind: CaptureFailureKind::Microphone,
+                stream_error_kind: Arc::default(),
+                microphone_restored: Arc::default(),
             },
         })
     }
@@ -250,7 +253,7 @@ fn stream_failure_sends_the_final_audio_then_an_error_instead_of_end() {
             "drop-stream",
             "level:0",
             "bytes:3202",
-            r#"{"type":"error","message":"stream failed"}"#
+            r#"{"type":"error","message":"stream failed","kind":"microphone"}"#
         ]
     );
 }
@@ -327,7 +330,7 @@ fn a_device_that_stops_callbacks_emits_error_and_releases_the_stream() {
             "drop-stream",
             "level:0",
             "bytes:3202",
-            r#"{"type":"error","message":"Audio input stopped delivering samples"}"#
+            r#"{"type":"error","message":"Audio input stopped delivering samples","kind":"microphone"}"#
         ]
     );
 }
@@ -426,7 +429,7 @@ fn device_setup_errors_are_returned_without_a_tauri_runtime() {
         ..TestSource::default()
     };
     let error = create_capture_session(
-        source,
+        Arc::new(source),
         CaptureSource::Microphone,
         Trace::default(),
         Trace::default(),
@@ -468,7 +471,7 @@ fn setup_timeout_signals_stop_without_joining_a_blocked_device() {
         done: done_tx,
     };
     let error = create_capture_session(
-        source,
+        Arc::new(source),
         CaptureSource::Microphone,
         Trace::default(),
         Trace::default(),
@@ -543,8 +546,86 @@ async fn new_capture_replaces_the_old_one_and_a_stale_stop_leaves_it_running() {
     assert!(second_open < first_end);
 }
 
+/// A device that opens only once at a time, like a bare ALSA device.
+struct ExclusiveSource {
+    open_count: Arc<std::sync::atomic::AtomicUsize>,
+    trace: Trace,
+}
+
+struct ExclusiveStream {
+    _stream: TestStream,
+    open_count: Arc<std::sync::atomic::AtomicUsize>,
+}
+
+impl Drop for ExclusiveStream {
+    fn drop(&mut self) {
+        self.open_count.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+impl AudioSource for ExclusiveSource {
+    type Stream = ExclusiveStream;
+    fn open(
+        &self,
+        source: &CaptureSource,
+        stop_flag: &Arc<AtomicBool>,
+    ) -> Result<OpenedCapture<ExclusiveStream>, AppError> {
+        if self.open_count.load(Ordering::SeqCst) > 0 {
+            self.trace.push("busy");
+            return Err(AppError::ServiceUnavailable(
+                "Device or resource busy".into(),
+            ));
+        }
+        let opened = TestSource {
+            trace: self.trace.clone(),
+            ..TestSource::default()
+        }
+        .open(source, stop_flag)?;
+        self.open_count.fetch_add(1, Ordering::SeqCst);
+        Ok(OpenedCapture {
+            stream: ExclusiveStream {
+                _stream: opened.stream,
+                open_count: Arc::clone(&self.open_count),
+            },
+            context: opened.context,
+            output_sample_rate_hz: opened.output_sample_rate_hz,
+        })
+    }
+}
+
 #[tokio::test]
-async fn a_failed_replacement_leaves_the_current_capture_running() {
+async fn a_device_busy_with_the_current_capture_opens_once_it_is_released() {
+    let state = VoiceSessionState::default();
+    let trace = Trace::default();
+    let open_count = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let start = || {
+        start_capture_with(
+            ExclusiveSource {
+                open_count: Arc::clone(&open_count),
+                trace: trace.clone(),
+            },
+            CaptureSource::Microphone,
+            trace.clone(),
+            &state,
+            None,
+            Arc::new(AtomicBool::new(false)),
+            trace.clone(),
+        )
+    };
+    let first = start().await.unwrap();
+    let second = start().await.unwrap();
+    assert_ne!(first.session_id, second.session_id);
+    let values = trace.values();
+    // the first attempt met the busy device, the second opened it
+    assert_eq!(values.iter().filter(|value| *value == "busy").count(), 1);
+    assert!(values.iter().any(|value| value.contains("superseded")));
+    assert_eq!(open_count.load(Ordering::SeqCst), 1);
+    stop_capture(&state, Some(second.session_id)).await.unwrap();
+    assert_eq!(open_count.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn a_replacement_that_cannot_open_fails_without_a_capture_left() {
     let state = VoiceSessionState::default();
     let trace = Trace::default();
     let start = |source| {
@@ -558,18 +639,33 @@ async fn a_failed_replacement_leaves_the_current_capture_running() {
             trace.clone(),
         )
     };
-    let first = start(TestSource::default()).await.unwrap();
+    start(TestSource::default()).await.unwrap();
     assert!(start(TestSource {
         fail: true,
         ..TestSource::default()
     })
     .await
     .is_err());
+    // a new capture was asked for: the one it replaces ended either way
+    assert!(!state.has_session());
+}
 
-    let session = state.take(Some(first.session_id)).unwrap();
-    assert!(!session.stop_flag.load(Ordering::SeqCst));
-    assert!(state.install(session).is_ok());
-    stop_capture(&state, Some(first.session_id)).await.unwrap();
+#[test]
+fn a_microphone_of_digital_silence_is_reported_once() {
+    let mut watch = DigitalSilenceWatch::new(1_000);
+    assert!(!watch.feed(std::iter::repeat_n(0.0, 2_000)));
+    assert!(watch.feed(std::iter::repeat_n(0.0, 1_000)));
+    assert!(!watch.feed(std::iter::repeat_n(0.0, 5_000)));
+    // unmuted again: watched anew
+    watch.reset();
+    assert!(watch.feed(std::iter::repeat_n(0.0, 3_000)));
+}
+
+#[test]
+fn a_microphone_that_hears_its_noise_is_never_reported() {
+    let mut watch = DigitalSilenceWatch::new(1_000);
+    assert!(!watch.feed([0.0, 0.0, 0.000_1].into_iter()));
+    assert!(!watch.feed(std::iter::repeat_n(0.0, 10_000)));
 }
 
 #[test]
@@ -633,10 +729,15 @@ fn serializes_control_events() {
     );
     assert_eq!(
         serde_json::to_string(&CaptureEvent::Error {
-            message: "boom".into()
+            message: "boom".into(),
+            kind: CaptureFailureKind::Playback,
         })
         .unwrap(),
-        r#"{"type":"error","message":"boom"}"#
+        r#"{"type":"error","message":"boom","kind":"playback"}"#
+    );
+    assert_eq!(
+        serde_json::to_string(&CaptureEvent::InputSilent).unwrap(),
+        r#"{"type":"inputSilent"}"#
     );
 }
 
@@ -774,7 +875,7 @@ fn a_stream_error_without_samples_after_it_ends_the_capture_with_that_error() {
     assert!(stop.load(Ordering::SeqCst));
     assert_eq!(
         *sink.events.locked(),
-        [r#"{"type":"error","message":"Audio input stream failed: read"}"#]
+        [r#"{"type":"error","message":"Audio input stream failed: read","kind":"microphone"}"#]
     );
 }
 

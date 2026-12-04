@@ -33,11 +33,16 @@ TyCo remembers your choice.
   podcast, or listening to a call without transcribing yourself). When turned off during
   an active dialog, TyCo releases the microphone and closes its speech recognition
   connection after collecting the final words. Computer audio continues
-  recording and transcribing. If the microphone disconnects, the dialog can
-  continue with computer audio. Turn the microphone back on once it is available.
+  recording and transcribing. If the microphone disconnects, the dialog
+  continues with computer audio and turns the microphone back on by itself
+  once it is available again, unless you turn it off or on yourself meanwhile.
+  If the microphone hears nothing but silence, TyCo warns you: it is likely
+  muted on the device or blocked in the system's privacy settings.
 
 Computer audio includes sound sent to non-default outputs, such as a call
-routed to a headset while other apps use speakers. On Windows, when process
+routed to a headset while other apps use speakers. On Linux, sound passing
+through a virtual output, such as an equalizer, is taken once, from the
+device it ends up on. On Windows, when process
 loopback is unavailable, endpoint capture can also pick up TyCo's own sounds.
 
 Hover over a bubble to see who spoke and when.

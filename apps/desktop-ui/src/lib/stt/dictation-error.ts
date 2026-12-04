@@ -5,6 +5,8 @@ import { errorMessage } from '@tyco/shared/value-guards'
  *
  * - `microphone`: the microphone did not start;
  * - `microphoneLost`: it stopped while recording, e.g. the device went away;
+ * - `soundStart`: the sound of the computer could not be recorded;
+ * - `soundLost`: recording the sound of the computer stopped;
  * - `overflow`: the speech service fell behind the recording;
  * - `provider`: the speech service failed;
  * - `connection`: could not reach the speech recognition service;
@@ -21,6 +23,8 @@ import { errorMessage } from '@tyco/shared/value-guards'
 export type DictationErrorKind =
   | 'microphone'
   | 'microphoneLost'
+  | 'soundStart'
+  | 'soundLost'
   | 'overflow'
   | 'provider'
   | 'connection'
@@ -52,6 +56,8 @@ export class DictationError extends Error {
 const DICTATION_ERROR_KEYS: Record<DictationErrorKind, string> = {
   microphone: 'toast.microphoneStartFailed',
   microphoneLost: 'toast.microphoneStopped',
+  soundStart: 'toast.soundStartFailed',
+  soundLost: 'toast.soundStopped',
   overflow: 'toast.dictationOverflow',
   provider: 'toast.sttServiceFailed',
   connection: 'toast.sttConnectionFailed',
@@ -142,7 +148,10 @@ export function asDictationError(
 ): DictationError {
   if (error instanceof DictationError) return error
   const details = errorMessage(error)
-  if (kind === 'microphone' && isCaptureBusyError(error))
+  if (
+    (kind === 'microphone' || kind === 'soundStart') &&
+    isCaptureBusyError(error)
+  )
     return new DictationError('captureBusy', details, details)
   const resolvedKind =
     kind === 'provider' ? classifyProviderError(details) : kind

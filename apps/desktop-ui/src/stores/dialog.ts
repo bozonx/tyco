@@ -467,6 +467,12 @@ export const useDialogStore = defineStore('dialog', () => {
   let isRecordingFailedEarly = false
   /** The history entry of the session names `recordingFile` */
   let isRecordingLinked = false
+  /**
+   * The microphone failed while the user wanted it: it is turned back on when
+   * it records again. Its notice is cleared then too.
+   */
+  let isMicrophoneLost = false
+  let microphoneLostText = ''
   let captureGeneration = 0
   /**
    * When the running session began recording: the segments are on the clock, so
@@ -540,8 +546,22 @@ export const useDialogStore = defineStore('dialog', () => {
           {
             onMicrophoneFailed: (message) => {
               if (!isCurrentCapture()) return
+              isMicrophoneLost = true
               applyMicrophoneState(false)
               showError(asDictationError('microphoneLost', new Error(message)))
+              microphoneLostText = errorText.value
+            },
+            onMicrophoneRestored: () => {
+              // back by itself only when it was lost, never against the
+              // user's own choice
+              if (!isCurrentCapture() || !isMicrophoneLost) return
+              isMicrophoneLost = false
+              applyMicrophoneState(true)
+              if (errorText.value === microphoneLostText) errorText.value = ''
+            },
+            onInputSilent: () => {
+              if (!isCurrentCapture()) return
+              useToastStore().toastKey('toast.microphoneSilent', 'warn')
             },
             onRecordingFailed: (message) => {
               if (!isCurrentCapture()) return
@@ -765,6 +785,8 @@ export const useDialogStore = defineStore('dialog', () => {
     )
       return
     const isEnabled = !hasMicrophone.value
+    // the user decided: a lost microphone no longer comes back by itself
+    isMicrophoneLost = false
     if (status.value === 'running') {
       isMicrophoneSwitching.value = true
       if (!isEnabled) {
@@ -855,6 +877,7 @@ export const useDialogStore = defineStore('dialog', () => {
         recordingFile = undefined
         isRecordingFailedEarly = false
         isRecordingLinked = false
+        isMicrophoneLost = false
         currentDialogId.value ??= createDialogId(Date.now())
         const source = currentDialogSource.value ?? config.value.source
         hasMicrophone.value = source === 'microphoneAndSystem'
@@ -864,7 +887,9 @@ export const useDialogStore = defineStore('dialog', () => {
         })
       } catch (error) {
         if (!hasContent.value) currentDialogId.value = null
-        showError(asDictationError('microphone', error))
+        // the dialog stands on the sound of the computer: its microphone
+        // failing alone does not fail the start
+        showError(asDictationError('soundStart', error))
       } finally {
         isPreparing.value = false
       }

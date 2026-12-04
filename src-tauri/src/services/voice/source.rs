@@ -102,6 +102,56 @@ pub fn silence_gap(expected_samples: u64, delivered_samples: u64, sample_rate_hz
     usize::try_from((behind - slack).min(max_step)).unwrap_or(usize::MAX)
 }
 
+/// How far a playback source runs ahead of real time beyond the tolerance:
+/// samples that came late, after silence already stood in for them. Gap
+/// filling only adds silence; this is what is taken back out of it.
+pub fn silence_excess(expected_samples: u64, delivered_samples: u64, sample_rate_hz: u32) -> usize {
+    let tolerance = u64::from(sample_rate_hz) * GAP_TOLERANCE_MS / 1_000;
+    let slack = u64::from(sample_rate_hz) * GAP_SLACK_MS / 1_000;
+    let ahead = delivered_samples.saturating_sub(expected_samples);
+    if ahead <= tolerance {
+        return 0;
+    }
+    usize::try_from(ahead - slack).unwrap_or(usize::MAX)
+}
+
+/// Removes up to `limit` samples from runs of digital silence of at least
+/// `min_run` samples, keeping half a run of each so that what surrounds it
+/// stays apart. Returns how many were removed.
+pub fn trim_silence(samples: &mut Vec<f32>, limit: usize, min_run: usize) -> usize {
+    if limit == 0 || min_run == 0 {
+        return 0;
+    }
+    let keep = min_run / 2;
+    let mut removed = 0;
+    let mut trimmed = Vec::with_capacity(samples.len());
+    let mut index = 0;
+    while index < samples.len() {
+        if samples[index] != 0.0 {
+            trimmed.push(samples[index]);
+            index += 1;
+            continue;
+        }
+        let end = samples[index..]
+            .iter()
+            .position(|sample| *sample != 0.0)
+            .map_or(samples.len(), |offset| index + offset);
+        let run = end - index;
+        let cut = if run >= min_run {
+            (run - keep).min(limit - removed)
+        } else {
+            0
+        };
+        trimmed.extend(std::iter::repeat_n(0.0, run - cut));
+        removed += cut;
+        index = end;
+    }
+    if removed > 0 {
+        *samples = trimmed;
+    }
+    removed
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -149,6 +199,41 @@ mod tests {
         assert_eq!(silence_gap(16_000, 12_000, 16_000), 0);
         assert_eq!(silence_gap(16_000, 16_000, 16_000), 0);
         assert_eq!(silence_gap(16_000, 20_000, 16_000), 0);
+    }
+
+    #[test]
+    fn a_stream_ahead_of_real_time_gives_back_its_silence() {
+        assert_eq!(silence_excess(16_000, 16_000, 16_000), 0);
+        assert_eq!(silence_excess(16_000, 20_000, 16_000), 0);
+        assert_eq!(silence_excess(16_000, 32_000, 16_000), 16_000 - 1_600);
+    }
+
+    #[test]
+    fn only_long_runs_of_silence_are_shortened() {
+        let mut samples = [
+            vec![0.5; 4],
+            vec![0.0; 3],
+            vec![0.5; 4],
+            vec![0.0; 10],
+            vec![0.5],
+        ]
+        .concat();
+        // the short run stays, the long one keeps half of a minimum run
+        assert_eq!(trim_silence(&mut samples, 100, 8), 6);
+        assert_eq!(
+            samples,
+            [
+                vec![0.5; 4],
+                vec![0.0; 3],
+                vec![0.5; 4],
+                vec![0.0; 4],
+                vec![0.5]
+            ]
+            .concat()
+        );
+        let mut samples = vec![0.0; 10];
+        assert_eq!(trim_silence(&mut samples, 2, 8), 2);
+        assert_eq!(samples.len(), 8);
     }
 
     #[test]

@@ -11,7 +11,7 @@ use crate::services::voice::dialog_microphone::open_dialog_microphone;
 use crate::services::voice::microphone_mix::{self, MixLayout};
 use crate::services::voice::session::MicrophoneSwitchSlot;
 use crate::services::voice::{
-    AudioApp, AudioInputDevice, AudioSource, CaptureSource, OpenedCapture,
+    AudioApp, AudioInputDevice, AudioSource, CaptureSource, OpenedCapture, PendingOpen,
 };
 
 mod microphone;
@@ -88,6 +88,46 @@ impl AudioSource for SystemAudioSource {
             playback => open_playback(playback, stop_flag),
         }
     }
+
+    /// A playback source opens on a thread of its own: opening one can take
+    /// seconds, and the running capture goes on delivering meanwhile.
+    fn begin_open(
+        &self,
+        source: &CaptureSource,
+        stop_flag: &Arc<AtomicBool>,
+    ) -> PendingOpen<Self::Stream> {
+        if !matches!(
+            source,
+            CaptureSource::SystemMix | CaptureSource::Application { .. }
+        ) {
+            let mut opened = Some(self.open(source, stop_flag));
+            return Box::new(move || opened.take());
+        }
+        let (sender, receiver) = std::sync::mpsc::sync_channel(1);
+        let source = source.clone();
+        let stop_flag = Arc::clone(stop_flag);
+        let spawned = std::thread::Builder::new()
+            .name("tyco-open-playback".into())
+            .spawn(move || {
+                // a result nobody waits for any more drops its stream here
+                let _ = sender.send(open_playback_stream(&source, &stop_flag));
+            });
+        let mut failed = spawned
+            .err()
+            .map(|error| AppError::Failed(format!("cannot start the opening thread: {error}")));
+        Box::new(move || {
+            if let Some(error) = failed.take() {
+                return Some(Err(error));
+            }
+            match receiver.try_recv() {
+                Ok(opened) => Some(opened.map(boxed)),
+                Err(std::sync::mpsc::TryRecvError::Empty) => None,
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => Some(Err(AppError::Failed(
+                    "The playback source failed to open".into(),
+                ))),
+            }
+        })
+    }
 }
 
 /// The microphones as the system settings show them; their ids are what
@@ -126,15 +166,17 @@ fn open_microphone(
     }
     #[cfg(target_os = "windows")]
     {
-        wasapi::open_microphone(microphone_id, stop_flag).or_else(|error| {
-            // CPAL opens the device in its own mix format, which an odd
-            // driver may need; a chosen microphone is never swapped for it
-            if microphone_id.is_some() {
-                return Err(error);
-            }
-            log::warn!("WASAPI microphone failed, using the default through CPAL: {error}");
-            microphone::open_microphone(None, stop_flag).map(boxed)
-        })
+        wasapi::open_microphone(microphone_id, stop_flag)
+            .map(boxed)
+            .or_else(|error| {
+                // CPAL opens the device in its own mix format, which an odd
+                // driver may need; a chosen microphone is never swapped for it
+                if microphone_id.is_some() {
+                    return Err(error);
+                }
+                log::warn!("WASAPI microphone failed, using the default through CPAL: {error}");
+                microphone::open_microphone(None, stop_flag).map(boxed)
+            })
     }
     #[cfg(not(any(target_os = "linux", target_os = "windows")))]
     microphone::open_microphone(microphone_id, stop_flag).map(boxed)
@@ -148,27 +190,43 @@ fn boxed<T: 'static>(opened: OpenedCapture<T>) -> OpenedCapture<CaptureStream> {
     }
 }
 
+/// What keeps a capture of playback running; unlike a microphone's, it can
+/// be opened on another thread.
 #[cfg(target_os = "linux")]
+type PlaybackStream = pipewire::LoopThread;
+#[cfg(target_os = "windows")]
+type PlaybackStream = wasapi::CaptureThread;
+#[cfg(not(any(target_os = "linux", target_os = "windows")))]
+type PlaybackStream = ();
+
 fn open_playback(
     source: &CaptureSource,
     stop_flag: &Arc<AtomicBool>,
 ) -> Result<OpenedCapture<CaptureStream>, AppError> {
-    pipewire::open_playback(source, stop_flag).map(boxed)
+    open_playback_stream(source, stop_flag).map(boxed)
+}
+
+#[cfg(target_os = "linux")]
+fn open_playback_stream(
+    source: &CaptureSource,
+    stop_flag: &Arc<AtomicBool>,
+) -> Result<OpenedCapture<PlaybackStream>, AppError> {
+    pipewire::open_playback(source, stop_flag)
 }
 
 #[cfg(target_os = "windows")]
-fn open_playback(
+fn open_playback_stream(
     source: &CaptureSource,
     stop_flag: &Arc<AtomicBool>,
-) -> Result<OpenedCapture<CaptureStream>, AppError> {
+) -> Result<OpenedCapture<PlaybackStream>, AppError> {
     wasapi::open_playback(source, stop_flag)
 }
 
 #[cfg(not(any(target_os = "linux", target_os = "windows")))]
-fn open_playback(
+fn open_playback_stream(
     _source: &CaptureSource,
     _stop_flag: &Arc<AtomicBool>,
-) -> Result<OpenedCapture<CaptureStream>, AppError> {
+) -> Result<OpenedCapture<PlaybackStream>, AppError> {
     Err(unsupported())
 }
 

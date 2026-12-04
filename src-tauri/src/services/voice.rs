@@ -21,7 +21,8 @@ pub mod session;
 pub mod source;
 
 pub use source::{
-    silence_gap, AudioApp, AudioAppId, AudioInputDevice, CaptureSource, SourceStatus,
+    silence_excess, silence_gap, trim_silence, AudioApp, AudioAppId, AudioInputDevice,
+    CaptureSource, SourceStatus,
 };
 
 use audio_processing::{
@@ -113,32 +114,95 @@ pub enum CaptureEvent {
     Superseded,
     Error {
         message: String,
+        /// What failed, so that the user is told the right cause.
+        kind: CaptureFailureKind,
     },
     /// The application a playback source records plays nothing yet, or has
     /// started to.
     #[serde(rename_all = "camelCase")]
-    SourceStatus {
-        is_waiting: bool,
-    },
+    SourceStatus { is_waiting: bool },
     /// The application quit: capture waits for the same source without
     /// recording other applications.
-    SourceLost {
-        source: CaptureSource,
-    },
+    SourceLost { source: CaptureSource },
     /// The recording to a file stopped, e.g. the disk is full; the capture
     /// goes on.
-    RecordingFailed {
-        message: String,
-    },
+    RecordingFailed { message: String },
     /// The microphone disconnected while system capture continued.
-    MicrophoneFailed {
-        message: String,
-    },
+    MicrophoneFailed { message: String },
+    /// The microphone that failed records again: it came back by itself.
+    MicrophoneRestored,
+    /// The microphone delivers nothing but digital silence: it is likely
+    /// muted in hardware or blocked by the system's privacy settings.
+    InputSilent,
+}
+
+/// What ended a capture with an error.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+pub enum CaptureFailureKind {
+    /// The microphone stopped working.
+    #[default]
+    Microphone,
+    /// The sound the computer plays could no longer be recorded.
+    Playback,
+    /// The receiver did not keep up and the audio buffers filled up.
+    Backlog,
+}
+
+/// How long a microphone may deliver nothing but digital zeros before the
+/// user is told: a working one hears at least its own noise.
+const DIGITAL_SILENCE_MS: u64 = 3_000;
+/// Below it a sample counts as a digital zero: far under any microphone's
+/// noise (-120 dBFS).
+const DIGITAL_ZERO: f32 = 1e-6;
+
+/// Watches the microphone for a run of digital silence, see `InputSilent`.
+struct DigitalSilenceWatch {
+    silent_samples: u64,
+    limit_samples: u64,
+    is_reported: bool,
+}
+
+impl DigitalSilenceWatch {
+    fn new(sample_rate_hz: u32) -> Self {
+        Self {
+            silent_samples: 0,
+            limit_samples: u64::from(sample_rate_hz) * DIGITAL_SILENCE_MS / 1_000,
+            is_reported: false,
+        }
+    }
+
+    /// Starts over, e.g. once the microphone is unmuted.
+    fn reset(&mut self) {
+        self.silent_samples = 0;
+        self.is_reported = false;
+    }
+
+    /// Feeds samples of the microphone; true once when the silence is long
+    /// enough to report.
+    fn feed(&mut self, samples: impl Iterator<Item = f32>) -> bool {
+        if self.is_reported {
+            return false;
+        }
+        for sample in samples {
+            if sanitize_sample(sample).abs() >= DIGITAL_ZERO {
+                // a working microphone: nothing to report for this capture
+                self.is_reported = true;
+                return false;
+            }
+            self.silent_samples += 1;
+        }
+        if self.silent_samples >= self.limit_samples {
+            self.is_reported = true;
+            return true;
+        }
+        false
+    }
 }
 
 /// Device setup is separate from the capture lifecycle and its outputs.
 pub(crate) trait AudioSource {
-    type Stream;
+    type Stream: 'static;
     fn microphone_switch(&self) -> Option<MicrophoneSwitchSlot> {
         None
     }
@@ -147,7 +211,22 @@ pub(crate) trait AudioSource {
         source: &CaptureSource,
         stop_flag: &Arc<AtomicBool>,
     ) -> Result<OpenedCapture<Self::Stream>, AppError>;
+
+    /// Starts opening `source` for a switch of the running capture: the
+    /// capture keeps delivering audio while the new source opens. The result
+    /// is polled; by default the source opens at once.
+    fn begin_open(
+        &self,
+        source: &CaptureSource,
+        stop_flag: &Arc<AtomicBool>,
+    ) -> PendingOpen<Self::Stream> {
+        let mut opened = Some(self.open(source, stop_flag));
+        Box::new(move || opened.take())
+    }
 }
+
+/// Polled until it returns the opened source, see `AudioSource::begin_open`.
+pub(crate) type PendingOpen<T> = Box<dyn FnMut() -> Option<Result<OpenedCapture<T>, AppError>>>;
 
 pub(crate) struct OpenedCapture<T> {
     pub stream: T,
@@ -163,6 +242,29 @@ impl AudioLevelSink for AppHandle {
     fn publish(&self, payload: VoiceAudioLevelPayload) {
         let _ = crate::events::emit::<crate::events::VoiceAudioLevel, _>(self, payload);
     }
+}
+
+impl<T: AudioLevelSink + ?Sized> AudioLevelSink for Arc<T> {
+    fn publish(&self, payload: VoiceAudioLevelPayload) {
+        (**self).publish(payload);
+    }
+}
+
+/// Waits up to `timeout` for a worker thread to end. One that does not is
+/// left to finish on its own: a stuck device must not hang its owner.
+pub(crate) fn join_within(thread: thread::JoinHandle<()>, timeout: Duration, name: &str) -> bool {
+    let deadline = Instant::now() + timeout;
+    while !thread.is_finished() && Instant::now() < deadline {
+        thread::sleep(Duration::from_millis(5));
+    }
+    if !thread.is_finished() {
+        log::warn!("The {name} worker did not stop before its deadline");
+        return false;
+    }
+    if thread.join().is_err() {
+        log::warn!("The {name} worker panicked");
+    }
+    true
 }
 
 pub fn list_input_devices() -> Result<Vec<AudioInputDevice>, AppError> {
@@ -195,7 +297,11 @@ pub async fn start_capture<S: EventSink>(
     };
     let is_microphone_muted = Arc::new(AtomicBool::new(is_microphone_muted.unwrap_or(false)));
     let want_unprocessed = recording.as_ref().is_some_and(|r| !r.is_processed);
-    start_capture_with(
+    let recording_dir = recording
+        .as_ref()
+        .and_then(|recording| recording.target.active_path.parent())
+        .map(std::path::Path::to_path_buf);
+    let started = start_capture_with(
         super::platform::audio::SystemAudioSource {
             microphone_id,
             is_microphone_muted: Arc::clone(&is_microphone_muted),
@@ -209,7 +315,14 @@ pub async fn start_capture<S: EventSink>(
         is_microphone_muted,
         sink,
     )
-    .await
+    .await;
+    if started.is_err() {
+        // the folder made for the recording stays only when it holds a file
+        if let Some(dir) = recording_dir {
+            let _ = std::fs::remove_dir(dir);
+        }
+    }
+    started
 }
 
 /// A recording belongs to its dialog history entry: while new dialogs are
@@ -269,8 +382,8 @@ async fn start_capture_with<A, L, S>(
     sink: S,
 ) -> Result<VoiceCaptureInfo, AppError>
 where
-    A: AudioSource + Send + 'static,
-    L: AudioLevelSink + Send + 'static,
+    A: AudioSource + Send + Sync + 'static,
+    L: AudioLevelSink + Send + Sync + 'static,
     S: EventSink,
 {
     let _operation = state.lock_capture_operation().await;
@@ -287,36 +400,41 @@ where
             "The sound is taken by the dialog".into(),
         ));
     }
-    if state.has_stopping_capture() {
-        return Err(AppError::ServiceUnavailable(
-            "The previous audio capture is still stopping".into(),
-        ));
-    }
-    // Set up the replacement before ending the current capture. Until
-    // activated, the replacement does not publish levels or write audio.
-    let (activate, activation) = std_mpsc::channel::<bool>();
     let session_id = state.allocate_session_id();
     let recording_file = recording
         .as_ref()
         .map(|recording| recording.target.name.clone());
-    let (session, format) = tokio::task::spawn_blocking(move || {
-        create_capture_session(
-            source,
-            capture_source,
-            levels,
-            sink,
-            CaptureSessionOptions {
-                id: session_id,
-                setup_timeout: SETUP_TIMEOUT,
-                activation: Some(activation),
-                recording,
-                is_microphone_muted,
-            },
-        )
-    })
-    .await
-    .map_err(|error| AppError::Failed(format!("capture setup task failed: {error}")))??;
-    let replaced = stop_capture_unlocked(state, None, true).await?;
+    let setup = CaptureSetup {
+        source: Arc::new(source),
+        capture_source,
+        levels: Arc::new(levels),
+        sink: Arc::new(sink),
+        session_id,
+        recording,
+        is_microphone_muted,
+    };
+    // Set up the replacement before ending the current capture, so that
+    // the words spoken meanwhile are recorded. Until activated, the
+    // replacement does not publish levels or send audio.
+    let prepared = match setup.prepare().await {
+        Ok(prepared) => prepared,
+        // A device that cannot be opened twice (a bare ALSA device, an
+        // exclusive driver) opens once the current capture lets it go.
+        Err(error) if state.has_session() => {
+            log::info!(
+                "Capture setup failed beside the running capture, retrying after it: {error}"
+            );
+            end_replaced_capture(state).await;
+            setup.prepare().await?
+        }
+        Err(error) => return Err(error),
+    };
+    end_replaced_capture(state).await;
+    let PreparedCapture {
+        session,
+        format,
+        activate,
+    } = prepared;
     if let Err(session) = state.install(session) {
         drop(activate);
         let _ =
@@ -326,13 +444,72 @@ where
             "Voice service is stopping".into(),
         ));
     }
-    let _ = activate.send(replaced);
+    let _ = activate.send(());
     Ok(VoiceCaptureInfo {
         sample_rate_hz: format.sample_rate_hz,
         channels: format.channels,
         session_id,
         recording_file,
     })
+}
+
+/// Ends the capture a new one takes over. One that does not stop in time is
+/// abandoned rather than failing the new one: its device lets go on its own.
+async fn end_replaced_capture(state: &VoiceSessionState) {
+    if let Err(error) = stop_capture_unlocked(state, None, true).await {
+        log::warn!("The previous voice capture did not stop in time: {error}");
+    }
+}
+
+/// What a capture is started with; `prepare` may run twice, see
+/// `start_capture_with`.
+struct CaptureSetup<A, L, S> {
+    source: Arc<A>,
+    capture_source: CaptureSource,
+    levels: Arc<L>,
+    sink: Arc<S>,
+    session_id: u64,
+    recording: Option<RecordingRequest>,
+    is_microphone_muted: Arc<AtomicBool>,
+}
+
+/// A capture that records and waits for `activate` to deliver.
+struct PreparedCapture {
+    session: VoiceCaptureSession,
+    format: CaptureFormat,
+    activate: std_mpsc::Sender<()>,
+}
+
+impl<A, L, S> CaptureSetup<A, L, S>
+where
+    A: AudioSource + Send + Sync + 'static,
+    L: AudioLevelSink + Send + Sync + 'static,
+    S: EventSink,
+{
+    async fn prepare(&self) -> Result<PreparedCapture, AppError> {
+        let (activate, activation) = std_mpsc::channel::<()>();
+        let source = Arc::clone(&self.source);
+        let capture_source = self.capture_source.clone();
+        let levels = Arc::clone(&self.levels);
+        let sink = Arc::clone(&self.sink);
+        let options = CaptureSessionOptions {
+            id: self.session_id,
+            setup_timeout: SETUP_TIMEOUT,
+            activation: Some(activation),
+            recording: self.recording.clone(),
+            is_microphone_muted: Arc::clone(&self.is_microphone_muted),
+        };
+        let (session, format) = tokio::task::spawn_blocking(move || {
+            create_capture_session(source, capture_source, levels, sink, options)
+        })
+        .await
+        .map_err(|error| AppError::Failed(format!("capture setup task failed: {error}")))??;
+        Ok(PreparedCapture {
+            session,
+            format,
+            activate,
+        })
+    }
 }
 
 /// Stops the microphone; returns once the last chunk and `end` are sent.
@@ -401,6 +578,7 @@ async fn stop_capture_unlocked(
         }
         let remaining = deadline.saturating_duration_since(Instant::now());
         if remaining.is_zero() {
+            state.abandon(id);
             return Err(AppError::ServiceUnavailable(
                 "Voice capture stop deadline expired".into(),
             ));
@@ -416,6 +594,7 @@ pub fn stop_capture_on_shutdown(state: &VoiceSessionState, deadline: Instant) {
             log::warn!("Could not finish voice capture during shutdown: {error}");
         }
     }
+    recording::wait_for_background_writers(deadline);
 }
 
 /// What a capture delivers, known once it records.
@@ -426,7 +605,7 @@ struct CaptureFormat {
 }
 
 struct CaptureSessionOptions {
-    activation: Option<std_mpsc::Receiver<bool>>,
+    activation: Option<std_mpsc::Receiver<()>>,
     id: u64,
     setup_timeout: Duration,
     is_microphone_muted: Arc<AtomicBool>,
@@ -435,14 +614,14 @@ struct CaptureSessionOptions {
 }
 
 fn create_capture_session<A, L, S>(
-    source: A,
+    source: Arc<A>,
     capture_source: CaptureSource,
     levels: L,
     sink: S,
     options: CaptureSessionOptions,
 ) -> Result<(VoiceCaptureSession, CaptureFormat), AppError>
 where
-    A: AudioSource + Send + 'static,
+    A: AudioSource + Send + Sync + 'static,
     L: AudioLevelSink + Send + 'static,
     S: EventSink,
 {
@@ -477,7 +656,7 @@ where
             recording,
         };
         if let Err(error) = run_capture_thread(
-            &source,
+            &*source,
             capture_source,
             &levels,
             &SystemClock,
@@ -524,7 +703,7 @@ where
 
 /// What the capture thread is told from outside while it records.
 struct CaptureControl<'a> {
-    activation: Option<std_mpsc::Receiver<bool>>,
+    activation: Option<std_mpsc::Receiver<()>>,
     stop_flag: &'a Arc<AtomicBool>,
     setup_cancelled: &'a AtomicBool,
     superseded: &'a AtomicBool,
@@ -532,6 +711,18 @@ struct CaptureControl<'a> {
     is_microphone_muted: &'a AtomicBool,
     recording: Option<RecordingRequest>,
 }
+
+/// A switch of the source whose new source is still opening.
+struct PendingSwitch<T> {
+    open: PendingOpen<T>,
+    deadline: Instant,
+    source: CaptureSource,
+    reply: std_mpsc::SyncSender<Result<(), AppError>>,
+}
+
+/// The shortest run of digital silence a drifting playback source is
+/// shortened in, so that words are never glued together.
+const TRIM_MIN_RUN_MS: u32 = 40;
 
 fn run_capture_thread<A: AudioSource, L: AudioLevelSink, S: EventSink>(
     source: &A,
@@ -580,27 +771,21 @@ fn run_capture_thread<A: AudioSource, L: AudioLevelSink, S: EventSink>(
         return Ok(());
     }
 
+    // What the microphone heard while the capture it replaces stopped is
+    // kept: those are the first words meant for this capture.
     if let Some(activation) = &control.activation {
-        let Ok(replaced) = activation.recv() else {
+        if activation.recv().is_err() {
             return Ok(());
-        };
-        if replaced {
-            let mut pending = context.pending_samples.locked();
-            if let Some(unprocessed) = &context.unprocessed_samples {
-                let mut raw = unprocessed.locked();
-                let discard = pending.len().min(raw.len());
-                raw.drain(..discard);
-            }
-            pending.clear();
-            context.missed_input_samples.store(0, Ordering::Relaxed);
         }
     }
     let mut dump = CaptureDump::from_env(output_sample_rate_hz, channel_count);
     let mut active_source = capture_source;
     let channels = usize::from(channel_count);
     let chunk_samples = output_sample_rate_hz as usize * CHUNK_MS / 1_000 * channels;
+    let trim_min_run = (output_sample_rate_hz * TRIM_MIN_RUN_MS / 1_000) as usize;
     let mut channel_levels = ChannelLevels::new(channels);
-    let mut measured_pending = 0usize;
+    // how much of the pending samples was already measured and watched
+    let mut scanned_pending = 0usize;
     let started = clock.now();
     let mut delivered_samples: u64 = 0;
     let mut last_level = started;
@@ -609,70 +794,88 @@ fn run_capture_thread<A: AudioSource, L: AudioLevelSink, S: EventSink>(
     let mut callback_count = context.callback_count.load(Ordering::Relaxed);
     let mut reported_status = SourceStatus::default();
     let mut has_reported_status = !active_source.is_playback();
+    let mut silence_watch = DigitalSilenceWatch::new(output_sample_rate_hz);
+    let mut was_muted = control.is_microphone_muted.load(Ordering::Relaxed);
+    let mut pending_switch: Option<PendingSwitch<A::Stream>> = None;
     while !stop_flag.load(Ordering::SeqCst) {
         clock.sleep(POLL_INTERVAL);
 
-        let requested = control.switch.locked().take();
-        let lost = context.status.locked().is_lost;
-        if lost {
+        let is_lost = std::mem::take(&mut context.status.locked().is_lost);
+        if is_lost {
             // Losing an application must not expand recording to other apps.
-            context.status.locked().is_lost = false;
             sink.send_event(&CaptureEvent::SourceLost {
                 source: active_source.clone(),
             });
         }
-        if let Some(SourceSwitch {
-            deadline,
-            source: next_source,
-            reply,
-        }) = requested
-        {
+        if let Some(request) = control.switch.locked().take() {
+            if let Some(previous) = pending_switch.take() {
+                let _ = previous.reply.send(Err(AppError::Stale(
+                    "A newer source switch replaced this one".into(),
+                )));
+            }
             if !active_source.is_playback() || active_source.is_dialog() {
-                let _ = reply.send(Err(AppError::InvalidInput(
+                let _ = request.reply.send(Err(AppError::InvalidInput(
                     "Only a playback capture can switch sources".into(),
                 )));
-            } else if Instant::now() >= deadline || stop_flag.load(Ordering::SeqCst) {
-                let _ = reply.send(Err(AppError::Stale("Source switch expired".into())));
+            } else if Instant::now() >= request.deadline || stop_flag.load(Ordering::SeqCst) {
+                let _ = request
+                    .reply
+                    .send(Err(AppError::Stale("Source switch expired".into())));
             } else {
-                match source.open(&next_source, stop_flag) {
-                    Ok(opened)
-                        if Instant::now() >= deadline || stop_flag.load(Ordering::SeqCst) =>
-                    {
-                        drop(opened);
-                        let _ = reply.send(Err(AppError::Stale("Source switch expired".into())));
-                    }
-                    Ok(opened)
-                        if opened.output_sample_rate_hz == output_sample_rate_hz
-                            && opened.context.channel_count.max(1) == channel_count =>
-                    {
-                        if reply.send(Ok(())).is_err() {
-                            continue;
-                        }
+                // the new source opens while this one goes on delivering
+                pending_switch = Some(PendingSwitch {
+                    open: source.begin_open(&request.source, stop_flag),
+                    deadline: request.deadline,
+                    source: request.source,
+                    reply: request.reply,
+                });
+            }
+        }
+        if let Some(mut switch) = pending_switch.take() {
+            match (switch.open)() {
+                None if Instant::now() >= switch.deadline => {
+                    let _ = switch
+                        .reply
+                        .send(Err(AppError::Stale("Source switch expired".into())));
+                }
+                None => pending_switch = Some(switch),
+                Some(Ok(opened))
+                    if Instant::now() >= switch.deadline || stop_flag.load(Ordering::SeqCst) =>
+                {
+                    drop(opened);
+                    let _ = switch
+                        .reply
+                        .send(Err(AppError::Stale("Source switch expired".into())));
+                }
+                Some(Ok(opened))
+                    if opened.output_sample_rate_hz == output_sample_rate_hz
+                        && opened.context.channel_count.max(1) == channel_count =>
+                {
+                    if switch.reply.send(Ok(())).is_ok() {
                         // Stop the old stream first so its final tail is complete, then
                         // atomically replace the new stream's overlap buffer with that tail.
                         drop(std::mem::replace(&mut stream, opened.stream));
-                        active_source = next_source;
+                        active_source = switch.source;
                         let old = std::mem::replace(&mut context, opened.context);
                         let tail = old.take_input_samples();
                         let mut pending = context.pending_samples.locked();
                         context.missed_input_samples.store(0, Ordering::Relaxed);
                         *pending = tail;
                         drop(pending);
-                        measured_pending = 0;
+                        scanned_pending = 0;
                         callback_count = context.callback_count.load(Ordering::Relaxed);
                         last_callback = clock.now();
                         recoverable_error_since = None;
                         reported_status = SourceStatus::default();
                         has_reported_status = false;
                     }
-                    Ok(_) => {
-                        let error =
-                            AppError::Failed("The new source records at another rate".into());
-                        let _ = reply.send(Err(error));
-                    }
-                    Err(error) => {
-                        let _ = reply.send(Err(error));
-                    }
+                }
+                Some(Ok(_)) => {
+                    let error = AppError::Failed("The new source records at another rate".into());
+                    let _ = switch.reply.send(Err(error));
+                }
+                Some(Err(error)) => {
+                    let _ = switch.reply.send(Err(error));
                 }
             }
         }
@@ -734,25 +937,48 @@ fn run_capture_thread<A: AudioSource, L: AudioLevelSink, S: EventSink>(
                 + context.missed_input_samples.load(Ordering::Relaxed))
                 / channels as u64;
             let gap = silence_gap(expected, frames, output_sample_rate_hz);
-            pending.extend(std::iter::repeat_n(0.0, gap * channels));
+            if gap > 0 {
+                pending.extend(std::iter::repeat_n(0.0, gap * channels));
+            } else if channels == 1 {
+                // samples that came late, after silence stood in for them,
+                // put the stream ahead of real time: its silence is shortened
+                let excess = silence_excess(expected, frames, output_sample_rate_hz);
+                if trim_silence(&mut pending, excess, trim_min_run) > 0 {
+                    scanned_pending = scanned_pending.min(pending.len());
+                }
+            }
         }
 
         let is_muted = control.is_microphone_muted.load(Ordering::Relaxed);
+        if was_muted && !is_muted {
+            silence_watch.reset();
+        }
+        was_muted = is_muted;
         let can_mute_mono = matches!(active_source, CaptureSource::Microphone);
-        if channels > 1 {
-            let mut pending = context.pending_samples.locked();
-            if is_muted {
-                for sample in pending[measured_pending..].iter_mut().step_by(channels) {
-                    *sample = 0.0;
-                }
+        // the microphone alone, or the first channel of a dialog
+        let watches_microphone = can_mute_mono || (active_source.is_dialog() && channels > 1);
+        let is_input_silent = {
+            let pending = context.pending_samples.locked();
+            let fresh = &pending[scanned_pending.min(pending.len())..];
+            if channels > 1 && !fresh.is_empty() {
+                channel_levels.measure(fresh);
             }
-            if pending.len() > measured_pending {
-                channel_levels.measure(&pending[measured_pending..]);
-                measured_pending = pending.len();
-            }
+            let is_silent = watches_microphone
+                && !is_muted
+                && silence_watch.feed(fresh.iter().step_by(channels).copied());
+            scanned_pending = pending.len();
+            is_silent
+        };
+        if is_input_silent {
+            log::warn!("The microphone delivers only digital silence");
+            sink.send_event(&CaptureEvent::InputSilent);
         }
         if let Some(message) = context.microphone_error.locked().take() {
             sink.send_event(&CaptureEvent::MicrophoneFailed { message });
+        }
+        if context.microphone_restored.swap(false, Ordering::SeqCst) {
+            silence_watch.reset();
+            sink.send_event(&CaptureEvent::MicrophoneRestored);
         }
         if let Some(message) = recording.as_mut().and_then(RecordingSink::take_failure) {
             sink.send_event(&CaptureEvent::RecordingFailed { message });
@@ -769,7 +995,7 @@ fn run_capture_thread<A: AudioSource, L: AudioLevelSink, S: EventSink>(
             Some(sent) => {
                 if sent > 0 {
                     delivered_samples += sent as u64;
-                    measured_pending = 0;
+                    scanned_pending = 0;
                 }
             }
             None => {
@@ -795,8 +1021,13 @@ fn run_capture_thread<A: AudioSource, L: AudioLevelSink, S: EventSink>(
         }
     }
     // a switch that came too late is answered: the capture is over
-    if let Some(request) = control.switch.locked().take() {
-        let _ = request.reply.send(Err(AppError::Stale(
+    let late_switches = pending_switch
+        .take()
+        .map(|switch| switch.reply)
+        .into_iter()
+        .chain(control.switch.locked().take().map(|request| request.reply));
+    for reply in late_switches {
+        let _ = reply.send(Err(AppError::Stale(
             "The capture stopped before the source switched".into(),
         )));
     }
@@ -824,12 +1055,21 @@ fn run_capture_thread<A: AudioSource, L: AudioLevelSink, S: EventSink>(
     )
     .is_some();
     let stream_error = context.stream_error.locked().take();
-    if recording.is_some() && is_delivered {
-        if let Some(message) = &stream_error {
-            sink.send_event(&CaptureEvent::RecordingFailed {
-                message: message.clone(),
-            });
-        }
+    let failure_kind = context
+        .stream_error_kind
+        .locked()
+        .take()
+        .unwrap_or(context.failure_kind);
+    // a recording misses audio only when the buffers overflowed; after any
+    // other failure it holds everything up to it
+    if recording.is_some()
+        && is_delivered
+        && stream_error.is_some()
+        && failure_kind == CaptureFailureKind::Backlog
+    {
+        sink.send_event(&CaptureEvent::RecordingFailed {
+            message: stream_error.clone().unwrap_or_default(),
+        });
     }
     // the file is finalized whether or not anyone still listens
     let late_failure = recording.and_then(RecordingSink::finish);
@@ -841,7 +1081,10 @@ fn run_capture_thread<A: AudioSource, L: AudioLevelSink, S: EventSink>(
         sink.send_event(&CaptureEvent::RecordingFailed { message });
     }
     let event = match stream_error {
-        Some(message) => CaptureEvent::Error { message },
+        Some(message) => CaptureEvent::Error {
+            message,
+            kind: failure_kind,
+        },
         None if control.superseded.load(Ordering::SeqCst) => CaptureEvent::Superseded,
         None => CaptureEvent::End,
     };
@@ -969,6 +1212,14 @@ pub(crate) struct StreamContext {
     /// The same samples before the echo gate and the limiter, for a call
     /// recording that is not processed; allocated only when requested.
     pub unprocessed_samples: Option<Arc<Mutex<Vec<f32>>>>,
+    /// What an error in `stream_error` means, unless `stream_error_kind`
+    /// says otherwise.
+    pub failure_kind: CaptureFailureKind,
+    /// Set beside `stream_error` by whoever knows better, e.g. a mix that
+    /// hands a playback error on.
+    pub stream_error_kind: Arc<Mutex<Option<CaptureFailureKind>>>,
+    /// Set when a failed microphone records again, see `MicrophoneRestored`.
+    pub microphone_restored: Arc<AtomicBool>,
 }
 
 /// Turns the interleaved float frames of a native capture, playback or a
@@ -1122,6 +1373,9 @@ impl StreamContext {
             channel_count: 1,
             status: Arc::default(),
             unprocessed_samples: None,
+            failure_kind: CaptureFailureKind::Microphone,
+            stream_error_kind: Arc::default(),
+            microphone_restored: Arc::default(),
         }
     }
 }

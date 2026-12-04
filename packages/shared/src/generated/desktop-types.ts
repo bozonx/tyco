@@ -1,6 +1,6 @@
 // Generated from src-tauri by scripts/generate-desktop-commands.mjs.
 // Do not edit: run pnpm generate:desktop.
-// Source hash: e1a7cbaada7539b9a1ba00ad0a8afc70ec79d09b5d5bbc252ea6dcc95904e84d
+// Source hash: bd3f34623121763c9de8315f123da78289286da91671453a24aa1256a4a45cd7
 import type { PluginManifest } from '@tyco/plugin-sdk'
 import type { ChatMessagePart } from '../desktop/chat'
 import type { UserConfig } from '../user-config'
@@ -369,6 +369,9 @@ export type AudioAppsEvent = { type: 'apps'; apps: Array<AudioApp> }
 
 /** An input device (microphone) available on this machine. */
 export type AudioInputDevice = { id: string; label: string; isDefault: boolean }
+
+/** What ended a capture with an error. */
+export type CaptureFailureKind = 'microphone' | 'playback' | 'backlog'
 
 /** Where the audio of a capture comes from. */
 export type CaptureSource =
@@ -1642,11 +1645,18 @@ export type VoiceAudioLevelPayload = {
 export type VoiceCaptureEvent =
   | { type: 'end' }
   | { type: 'superseded' }
-  | { type: 'error'; message: string }
+  | {
+      type: 'error'
+      message: string
+      /** What failed, so that the user is told the right cause. */
+      kind: CaptureFailureKind
+    }
   | { type: 'sourceStatus'; isWaiting: boolean }
   | { type: 'sourceLost'; source: CaptureSource }
   | { type: 'recordingFailed'; message: string }
   | { type: 'microphoneFailed'; message: string }
+  | { type: 'microphoneRestored' }
+  | { type: 'inputSilent' }
 
 export type VoiceCaptureInfo = {
   /** Rate of the PCM16 chunks that follow. */

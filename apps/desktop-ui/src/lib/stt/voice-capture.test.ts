@@ -121,11 +121,66 @@ describe('createVoiceCaptureControl', () => {
 
     const capture = await createVoiceCaptureControl(fake.ipc).start()
     fake.emit(pcm(1, 2))
-    fake.emit({ type: 'error', message: 'Audio input stream failed' })
+    fake.emit({
+      type: 'error',
+      message: 'Audio input stream failed',
+      kind: 'microphone',
+    })
 
     await expect(collect(capture.audio)).rejects.toThrow(
       'Audio input stream failed'
     )
+  })
+
+  it.each([
+    ['microphone', 'microphoneLost'],
+    ['playback', 'soundLost'],
+    ['backlog', 'overflow'],
+  ] as const)('tells a %s failure as %s', async (kind, expected) => {
+    const fake = createFakeNetIpc({
+      ['start_voice_capture']: () => ({
+        sampleRate: 16_000,
+        channels: 1,
+        sessionId: 7,
+      }),
+    })
+
+    const capture = await createVoiceCaptureControl(fake.ipc).start({
+      kind: 'systemMix',
+    })
+    fake.emit({ type: 'error', message: 'failed', kind })
+
+    await expect(collect(capture.audio)).rejects.toMatchObject({
+      kind: expected,
+    })
+  })
+
+  it('tells about a silent microphone and its return', async () => {
+    const fake = createFakeNetIpc({
+      ['start_voice_capture']: () => ({
+        sampleRate: 16_000,
+        channels: 2,
+        sessionId: 7,
+      }),
+    })
+    const seen: string[] = []
+    const control = createVoiceCaptureControl(fake.ipc, {
+      onInputSilent: () => seen.push('default silent'),
+    })
+
+    await control.start()
+    fake.emit({ type: 'inputSilent' })
+    await control.start(
+      { kind: 'dialog', isMicrophoneEnabled: true },
+      {
+        onInputSilent: () => seen.push('silent'),
+        onMicrophoneRestored: () => seen.push('restored'),
+      }
+    )
+    fake.emit({ type: 'inputSilent' })
+    fake.emit({ type: 'microphoneRestored' })
+
+    expect(seen).toEqual(['default silent', 'silent', 'restored'])
   })
 
   it('reports a microphone that cannot be opened', async () => {

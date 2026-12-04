@@ -21,7 +21,7 @@ use super::audio_processing::{compute_audio_level_f32, sanitize_sample, Biquad};
 use super::echo_gate::EchoGate;
 use super::limiter::PeakLimiter;
 use super::mixer::StreamMixer;
-use super::{silence_gap, OpenedCapture, StreamContext};
+use super::{join_within, silence_gap, CaptureFailureKind, OpenedCapture, StreamContext};
 use crate::errors::AppError;
 use crate::locks::MutexExt;
 
@@ -65,6 +65,8 @@ const GAIN_SMOOTHING_S: f32 = 0.05;
 /// playback delivers nothing while nothing plays.
 const MAX_LAG_MS: u64 = 300;
 const PUMP_INTERVAL: Duration = Duration::from_millis(20);
+/// The pump mixes what is left and ends within a few steps.
+const MIX_STOP_TIMEOUT: Duration = Duration::from_secs(2);
 
 const MICROPHONE: u32 = 0;
 const PLAYBACK: u32 = 1;
@@ -262,6 +264,18 @@ struct MixOutput {
     unprocessed: Option<Arc<Mutex<Vec<f32>>>>,
     level: Arc<Mutex<(f32, f32)>>,
     stream_error: Arc<Mutex<Option<String>>>,
+    stream_error_kind: Arc<Mutex<Option<CaptureFailureKind>>>,
+}
+
+impl MixOutput {
+    /// Records the first failure of the mixed stream with what it means.
+    fn fail(&self, kind: CaptureFailureKind, message: impl FnOnce() -> String) {
+        let mut error = self.stream_error.locked();
+        if error.is_none() {
+            *error = Some(message());
+            *self.stream_error_kind.locked() = Some(kind);
+        }
+    }
 }
 
 /// Deadband before clock-drift compensation nudges the microphone rate (30 ms).
@@ -405,7 +419,7 @@ impl Mix {
         // the microphone's errors are the mixed stream's own; playback's
         // are handed over
         if let Some(message) = self.playback.stream_error.locked().take() {
-            self.output.stream_error.locked().get_or_insert(message);
+            self.output.fail(CaptureFailureKind::Playback, || message);
         }
 
         let mut mixed = if is_final {
@@ -432,9 +446,7 @@ impl Mix {
             let mut raw = unprocessed.locked();
             if raw.len() + mixed.len() > max_samples {
                 self.output
-                    .stream_error
-                    .locked()
-                    .get_or_insert_with(audio_backlog_error);
+                    .fail(CaptureFailureKind::Backlog, audio_backlog_error);
                 return;
             }
             raw.extend_from_slice(&mixed);
@@ -481,10 +493,9 @@ impl Mix {
         }
         let mut pending = self.output.pending.locked();
         if pending.len() + mixed.len() > max_samples {
+            drop(pending);
             self.output
-                .stream_error
-                .locked()
-                .get_or_insert_with(audio_backlog_error);
+                .fail(CaptureFailureKind::Backlog, audio_backlog_error);
             return;
         }
         pending.extend_from_slice(&mixed);
@@ -517,7 +528,7 @@ impl<M, P> Drop for MixedStream<M, P> {
         drop(self.streams.take());
         self.quit.store(true, Ordering::SeqCst);
         if let Some(pump) = self.pump.take() {
-            let _ = pump.join();
+            join_within(pump, MIX_STOP_TIMEOUT, "microphone mix");
         }
     }
 }
@@ -560,12 +571,21 @@ pub(crate) fn mix_captures<M, P>(
         status: Arc::clone(&playback.context.status),
         allows_idle: is_dynamic_microphone,
         unprocessed_samples: (layout == MixLayout::Separate && want_unprocessed).then(Arc::default),
+        // a dialog lives on the computer sound, its microphone may come and go
+        failure_kind: if is_dynamic_microphone {
+            CaptureFailureKind::Playback
+        } else {
+            CaptureFailureKind::Microphone
+        },
+        stream_error_kind: Arc::clone(&microphone.context.stream_error_kind),
+        microphone_restored: Arc::clone(&microphone.context.microphone_restored),
     };
     let output = MixOutput {
         pending: Arc::clone(&context.pending_samples),
         unprocessed: context.unprocessed_samples.clone(),
         level: Arc::clone(&context.current_level),
         stream_error: Arc::clone(&context.stream_error),
+        stream_error_kind: Arc::clone(&context.stream_error_kind),
     };
     let mut mix = Mix::new(
         microphone.context,
@@ -825,6 +845,7 @@ mod tests {
             unprocessed: None,
             level: Arc::default(),
             stream_error: Arc::clone(&stream_error),
+            stream_error_kind: Arc::default(),
         };
         (
             Mix::new(
@@ -884,6 +905,11 @@ mod tests {
         assert_eq!(
             stream_error.locked().as_deref(),
             Some("PipeWire capture failed")
+        );
+        // told as the computer sound, not as the microphone
+        assert_eq!(
+            *mix.output.stream_error_kind.locked(),
+            Some(CaptureFailureKind::Playback)
         );
     }
 

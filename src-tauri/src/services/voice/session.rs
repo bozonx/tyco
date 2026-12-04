@@ -84,14 +84,32 @@ impl VoiceSessionState {
         !self.session.locked().is_stopping
     }
 
-    pub(crate) fn has_stopping_capture(&self) -> bool {
-        self.session
-            .locked()
+    /// Whether a capture holds the slot, running or stopping.
+    pub(crate) fn has_session(&self) -> bool {
+        self.session.locked().session.is_some()
+    }
+
+    /// Gives up on capture `id` whose thread did not finish by its stop
+    /// deadline: it leaves the slot and finishes on its own, so that a device
+    /// stuck while closing cannot block every later capture.
+    pub(crate) fn abandon(&self, id: u64) -> bool {
+        let mut guard = self.session.locked();
+        if !guard
             .session
             .as_ref()
-            .is_some_and(|session| {
-                session.stop_flag.load(Ordering::SeqCst) && !session.thread.is_finished()
-            })
+            .is_some_and(|session| session.id == id)
+        {
+            return false;
+        }
+        if let Some(session) = guard.session.take() {
+            session.stop_flag.store(true, Ordering::SeqCst);
+            log::warn!(
+                "Voice capture {id} did not stop in time; it is left to finish in the background"
+            );
+            // dropping the handle detaches the thread
+            drop(session);
+        }
+        true
     }
 
     /// Recheck under the shutdown lock after potentially slow device setup.
@@ -318,6 +336,23 @@ mod tests {
         capture
             .stop_until(std::time::Instant::now() + std::time::Duration::from_secs(1))
             .unwrap();
+    }
+
+    #[test]
+    fn a_stuck_capture_is_abandoned_and_frees_the_slot() {
+        let state = VoiceSessionState::default();
+        let (release, waiting) = mpsc::channel::<()>();
+        let mut capture = session(1);
+        capture.thread = std::thread::spawn(move || {
+            let _ = waiting.recv();
+        });
+        assert!(state.install(capture).is_ok());
+        assert_eq!(state.request_stop(None, false), Some(1));
+        assert!(!state.abandon(2));
+        assert!(state.abandon(1));
+        assert!(!state.has_session());
+        assert!(state.install(session(2)).is_ok());
+        release.send(()).unwrap();
     }
 
     #[test]

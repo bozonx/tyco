@@ -9,9 +9,10 @@ import {
 import type { SttClient } from './stt-client'
 import type { SttModel } from './stt-config'
 import type { CaptureSource } from '@tyco/shared'
-import type {
-  CaptureSourceHandlers,
-  VoiceCaptureControl,
+import {
+  type CaptureSourceHandlers,
+  isMicrophoneSource,
+  type VoiceCaptureControl,
 } from './voice-capture'
 import { asDictationError, DictationError } from './dictation-error'
 
@@ -116,7 +117,10 @@ export function createLiveDictation(
         )
       } catch (error) {
         if (previous && active === run) await stopQuietly()
-        throw asDictationError('microphone', error)
+        throw asDictationError(
+          isMicrophoneSource(request.source) ? 'microphone' : 'soundStart',
+          error
+        )
       }
       const { sampleRate, isSuperseded } = capture
       // the provider reports a broken audio stream in words of its own: the
@@ -177,9 +181,16 @@ export function createLiveDictation(
           }
         } catch (error) {
           if (controller.signal.aborted) return
+          // the capture already says what stopped: the microphone or the
+          // sound of the computer
           run.failure =
             captureFailure !== undefined
-              ? asDictationError('microphoneLost', captureFailure)
+              ? asDictationError(
+                  isMicrophoneSource(request.source)
+                    ? 'microphoneLost'
+                    : 'soundLost',
+                  captureFailure
+                )
               : asDictationError('provider', error)
           if (!run.isFinishing) await stopQuietly()
           if (!controller.signal.aborted) request.onError(run.failure)

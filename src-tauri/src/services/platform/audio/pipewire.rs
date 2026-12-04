@@ -1,5 +1,5 @@
-//! The sound the computer plays, through PipeWire: all sink monitors for the
-//! whole sound, the output streams of one application for it
+//! The sound the computer plays, through PipeWire: the monitors of the
+//! hardware sinks for the whole sound, the output streams of one application for it
 //! alone. CPAL reaches neither. Plain PulseAudio is not supported, see
 //! `dev_docs/cross-platform.md`.
 //!
@@ -23,8 +23,8 @@ use crate::errors::AppError;
 use crate::locks::MutexExt;
 use crate::services::voice::mixer::StreamMixer;
 use crate::services::voice::{
-    AudioApp, AudioAppId, AudioInputDevice, CaptureSource, FrameConverter, OpenedCapture,
-    SourceStatus, StreamContext, TARGET_SAMPLE_RATE_HZ,
+    join_within, AudioApp, AudioAppId, AudioInputDevice, CaptureFailureKind, CaptureSource,
+    FrameConverter, OpenedCapture, SourceStatus, StreamContext, TARGET_SAMPLE_RATE_HZ,
 };
 
 const SETUP_TIMEOUT: Duration = Duration::from_secs(5);
@@ -152,15 +152,7 @@ impl Drop for LoopThread {
             let _ = quit.send(());
         }
         if let Some(thread) = self.thread.take() {
-            let deadline = std::time::Instant::now() + Duration::from_secs(1);
-            while !thread.is_finished() && std::time::Instant::now() < deadline {
-                std::thread::sleep(Duration::from_millis(5));
-            }
-            if thread.is_finished() {
-                let _ = thread.join();
-            } else {
-                log::warn!("Audio worker did not stop before its deadline");
-            }
+            join_within(thread, Duration::from_secs(1), "PipeWire audio");
         }
     }
 }
@@ -331,6 +323,7 @@ pub(super) fn open_playback(
 ) -> Result<OpenedCapture<LoopThread>, AppError> {
     let mut context = StreamContext::new(stop_flag, TARGET_SAMPLE_RATE_HZ, TARGET_SAMPLE_RATE_HZ);
     context.fills_gaps = true;
+    context.failure_kind = CaptureFailureKind::Playback;
     let output = Output::of(
         &context,
         FrameConverter::new(TARGET_SAMPLE_RATE_HZ, TARGET_SAMPLE_RATE_HZ, 1),
@@ -728,8 +721,14 @@ struct NodeEntry {
 struct Directory {
     clients: RefCell<HashMap<u32, ClientEntry>>,
     nodes: RefCell<HashMap<u32, NodeEntry>>,
-    sinks: RefCell<HashMap<u32, String>>,
+    sinks: RefCell<HashMap<u32, SinkEntry>>,
     on_change: RefCell<Option<Box<dyn Fn()>>>,
+}
+
+struct SinkEntry {
+    serial: String,
+    /// A sink of a device (`device.id`), not a virtual one.
+    is_hardware: bool,
 }
 
 impl Directory {
@@ -756,6 +755,12 @@ impl Directory {
                 (!app.is_own).then(|| (*id, node.serial.clone(), app, node.icon_name.clone()))
             })
             .collect()
+    }
+
+    /// The sinks whose monitors are the sound of the computer, see
+    /// `system_sinks`.
+    fn system_sinks(&self) -> HashMap<u32, String> {
+        system_sinks(&self.sinks.borrow())
     }
 
     fn has_client_of(&self, app_id: &str) -> bool {
@@ -828,10 +833,13 @@ fn follow_graph(
                 }
                 ObjectType::Node if props.get(*pw::keys::MEDIA_CLASS) == Some(SINK_CLASS) => {
                     if let Some(serial) = props.get("object.serial") {
-                        directory
-                            .sinks
-                            .borrow_mut()
-                            .insert(global.id, serial.to_owned());
+                        directory.sinks.borrow_mut().insert(
+                            global.id,
+                            SinkEntry {
+                                serial: serial.to_owned(),
+                                is_hardware: props.get(*pw::keys::DEVICE_ID).is_some(),
+                            },
+                        );
                         directory.notify();
                     }
                 }
@@ -882,6 +890,10 @@ struct PlaybackCapture {
     streams: RefCell<HashMap<u32, CaptureStreamEntry>>,
     failed_streams: RefCell<HashSet<u32>>,
     failed_attempts: RefCell<HashMap<u32, u8>>,
+    /// The nodes the capture should record now.
+    wanted: RefCell<HashSet<u32>>,
+    /// Nodes that failed too often to try again while they exist.
+    given_up: RefCell<HashSet<u32>>,
     has_seen_client: Cell<bool>,
     last_audio: Cell<Option<Instant>>,
 }
@@ -903,8 +915,12 @@ impl PlaybackCapture {
                 .map(|(id, serial, _, _)| (id, serial))
                 .collect()
         } else {
-            directory.sinks.borrow().clone()
+            directory.system_sinks()
         };
+        *self.wanted.borrow_mut() = wanted.keys().copied().collect();
+        self.given_up
+            .borrow_mut()
+            .retain(|id| wanted.contains_key(id));
         self.failed_attempts
             .borrow_mut()
             .retain(|id, _| wanted.contains_key(id));
@@ -922,6 +938,7 @@ impl PlaybackCapture {
         for (id, serial) in wanted {
             if !self.streams.borrow().contains_key(&id)
                 && !self.failed_streams.borrow().contains(&id)
+                && !self.given_up.borrow().contains(&id)
             {
                 self.add(id, &serial);
             }
@@ -962,10 +979,18 @@ impl PlaybackCapture {
         let count = attempts.entry(id).or_default();
         *count += 1;
         if *count >= MAX_CAPTURE_ATTEMPTS {
-            self.output.fail(format!(
-                "Cannot capture PipeWire playback node {id} after {count} attempts"
-            ));
+            // one broken node is left out; the capture fails only when
+            // nothing it should record can be recorded
+            log::warn!("Giving up on PipeWire playback node {id} after {count} attempts");
+            let mut given_up = self.given_up.borrow_mut();
+            given_up.insert(id);
+            if self.wanted.borrow().iter().all(|id| given_up.contains(id)) {
+                self.output.fail(format!(
+                    "Cannot capture PipeWire playback node {id} after {count} attempts"
+                ));
+            }
         }
+        drop(attempts);
         self.report_waiting();
     }
 
@@ -1085,7 +1110,7 @@ fn wait_for_playback_graph(
     }
 }
 
-/// Every monitor, or every output stream of one application.
+/// The monitors of the hardware sinks, or every output stream of one application.
 fn capture_playback(
     main_loop: &pw::main_loop::MainLoopRc,
     core: &pw::core::CoreRc,
@@ -1105,6 +1130,8 @@ fn capture_playback(
         streams: RefCell::default(),
         failed_streams: RefCell::default(),
         failed_attempts: RefCell::default(),
+        wanted: RefCell::default(),
+        given_up: RefCell::default(),
         has_seen_client: Cell::new(false),
         last_audio: Cell::new(None),
     });
@@ -1165,6 +1192,20 @@ fn capture_playback(
 }
 
 /// The applications of `nodes`, the loudest stream of each giving its level.
+/// The sinks whose monitors are the sound of the computer: those of the
+/// devices, a call routed to a headset included. A virtual sink (an
+/// equalizer, a filter chain) feeds a device sink: both monitors would hear
+/// the same sound, a little apart. Virtual sinks count only when there is no
+/// device sink at all.
+fn system_sinks(sinks: &HashMap<u32, SinkEntry>) -> HashMap<u32, String> {
+    let has_hardware = sinks.values().any(|sink| sink.is_hardware);
+    sinks
+        .iter()
+        .filter(|(_, sink)| sink.is_hardware || !has_hardware)
+        .map(|(id, sink)| (*id, sink.serial.clone()))
+        .collect()
+}
+
 fn group_apps<'a>(
     nodes: impl Iterator<Item = (&'a AudioAppId, &'a str, Option<&'a str>, f32)>,
 ) -> Vec<AudioApp> {
@@ -1316,6 +1357,24 @@ fn peak_stream(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn virtual_sinks_are_left_out_beside_device_sinks() {
+        let sink = |serial: &str, is_hardware| SinkEntry {
+            serial: serial.into(),
+            is_hardware,
+        };
+        let sinks = HashMap::from([
+            (1, sink("speakers", true)),
+            (2, sink("headset", true)),
+            (3, sink("easyeffects", false)),
+        ]);
+        let mut chosen: Vec<String> = system_sinks(&sinks).into_values().collect();
+        chosen.sort();
+        assert_eq!(chosen, ["headset", "speakers"]);
+        let only_virtual = HashMap::from([(3, sink("null", false))]);
+        assert_eq!(system_sinks(&only_virtual).len(), 1);
+    }
 
     fn lookup(pairs: &'static [(&'static str, &'static str)]) -> impl Fn(&str) -> Option<String> {
         move |key| {

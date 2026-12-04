@@ -44,14 +44,13 @@ use windows::Win32::System::Threading::{
 use windows::Win32::System::Variant::VT_BLOB;
 
 use super::process_tree::{app_label, app_root, app_roots, is_in_tree, ProcessEntry};
-use super::CaptureStream;
 use crate::errors::AppError;
 use crate::locks::MutexExt;
 use crate::services::voice::audio_processing::ChannelDownmix;
 use crate::services::voice::mixer::StreamMixer;
 use crate::services::voice::{
-    AudioApp, AudioInputDevice, CaptureSource, FrameConverter, OpenedCapture, StreamContext,
-    TARGET_SAMPLE_RATE_HZ,
+    join_within, AudioApp, AudioInputDevice, CaptureFailureKind, CaptureSource, FrameConverter,
+    OpenedCapture, StreamContext, TARGET_SAMPLE_RATE_HZ,
 };
 
 /// `WAVE_FORMAT_IEEE_FLOAT` of `mmreg.h`.
@@ -126,33 +125,65 @@ impl Drop for ComScope {
     }
 }
 
-/// Every running process, for the trees of the applications.
-fn process_snapshot() -> Vec<ProcessEntry> {
-    let mut processes = Vec::new();
-    // Reuse a single path buffer across all processes instead of allocating
-    // 64 KiB per process every poll cycle.
-    let mut path_buffer = vec![0u16; 32768];
-    // SAFETY: the snapshot handle is closed below; the entry size is set
-    unsafe {
-        let Ok(snapshot) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else {
-            return processes;
-        };
-        let mut entry = PROCESSENTRY32W {
-            dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32,
-            ..Default::default()
-        };
-        let mut found = Process32FirstW(snapshot, &mut entry).is_ok();
-        while found {
-            processes.push(ProcessEntry {
-                pid: entry.th32ProcessID,
-                parent_pid: entry.th32ParentProcessID,
-                exe_name: process_image(entry.th32ProcessID, &mut path_buffer).unwrap_or_default(),
-            });
-            found = Process32NextW(snapshot, &mut entry).is_ok();
+/// The full image paths of the running processes, kept between snapshots:
+/// a process is opened once instead of on every poll. An id that comes back
+/// with another parent or executable belongs to a new process and is looked
+/// up again.
+#[derive(Default)]
+struct ProcessImages {
+    known: HashMap<u32, (u32, String, String)>,
+}
+
+impl ProcessImages {
+    /// Every running process, for the trees of the applications.
+    fn snapshot(&mut self) -> Vec<ProcessEntry> {
+        let mut processes = Vec::new();
+        let mut seen = HashMap::new();
+        // Reuse a single path buffer across all processes instead of allocating
+        // 64 KiB per process every poll cycle.
+        let mut path_buffer = vec![0u16; 32768];
+        // SAFETY: the snapshot handle is closed below; the entry size is set
+        unsafe {
+            let Ok(snapshot) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else {
+                return processes;
+            };
+            let mut entry = PROCESSENTRY32W {
+                dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32,
+                ..Default::default()
+            };
+            let mut found = Process32FirstW(snapshot, &mut entry).is_ok();
+            while found {
+                let pid = entry.th32ProcessID;
+                let parent_pid = entry.th32ParentProcessID;
+                let exe_file = wide_name(&entry.szExeFile);
+                let image = match self.known.get(&pid) {
+                    Some((parent, file, image)) if *parent == parent_pid && *file == exe_file => {
+                        image.clone()
+                    }
+                    _ => process_image(pid, &mut path_buffer).unwrap_or_default(),
+                };
+                seen.insert(pid, (parent_pid, exe_file, image.clone()));
+                processes.push(ProcessEntry {
+                    pid,
+                    parent_pid,
+                    exe_name: image,
+                });
+                found = Process32NextW(snapshot, &mut entry).is_ok();
+            }
+            let _ = CloseHandle(snapshot);
         }
-        let _ = CloseHandle(snapshot);
+        self.known = seen;
+        processes
     }
-    processes
+}
+
+/// A zero-terminated UTF-16 name of a fixed buffer.
+fn wide_name(buffer: &[u16]) -> String {
+    let length = buffer
+        .iter()
+        .position(|&unit| unit == 0)
+        .unwrap_or(buffer.len());
+    String::from_utf16_lossy(&buffer[..length])
 }
 
 /// Resolve an executable without falling back to an ambiguous basename.
@@ -498,7 +529,7 @@ impl Drop for WasapiStream {
 }
 
 /// The handle of a capture thread; dropping it ends the capture.
-struct CaptureThread {
+pub(super) struct CaptureThread {
     quit: Arc<AtomicBool>,
     thread: Option<thread::JoinHandle<()>>,
 }
@@ -507,15 +538,7 @@ impl Drop for CaptureThread {
     fn drop(&mut self) {
         self.quit.store(true, Ordering::SeqCst);
         if let Some(thread) = self.thread.take() {
-            let deadline = std::time::Instant::now() + Duration::from_secs(1);
-            while !thread.is_finished() && std::time::Instant::now() < deadline {
-                std::thread::sleep(Duration::from_millis(5));
-            }
-            if thread.is_finished() {
-                let _ = thread.join();
-            } else {
-                log::warn!("Audio worker did not stop before its deadline");
-            }
+            join_within(thread, Duration::from_secs(1), "WASAPI audio");
         }
     }
 }
@@ -524,7 +547,7 @@ impl Drop for CaptureThread {
 pub(super) fn open_playback(
     source: &CaptureSource,
     stop_flag: &Arc<AtomicBool>,
-) -> Result<OpenedCapture<CaptureStream>, AppError> {
+) -> Result<OpenedCapture<CaptureThread>, AppError> {
     let target = match source {
         CaptureSource::Application { app_id } if has_process_loopback() => {
             Target::Application(app_id.clone())
@@ -539,6 +562,7 @@ pub(super) fn open_playback(
     };
     let mut context = StreamContext::new(stop_flag, LOOPBACK_RATE_HZ, TARGET_SAMPLE_RATE_HZ);
     context.fills_gaps = true;
+    context.failure_kind = CaptureFailureKind::Playback;
     spawn_capture(target, context)
 }
 
@@ -547,7 +571,7 @@ pub(super) fn open_playback(
 pub(super) fn open_microphone(
     microphone_id: Option<&str>,
     stop_flag: &Arc<AtomicBool>,
-) -> Result<OpenedCapture<CaptureStream>, AppError> {
+) -> Result<OpenedCapture<CaptureThread>, AppError> {
     let endpoint = match microphone_id {
         Some(id) => Endpoint::Input(id.to_owned()),
         None => Endpoint::DefaultInput,
@@ -559,7 +583,7 @@ pub(super) fn open_microphone(
 fn spawn_capture(
     target: Target,
     context: StreamContext,
-) -> Result<OpenedCapture<CaptureStream>, AppError> {
+) -> Result<OpenedCapture<CaptureThread>, AppError> {
     let shared = SharedContext::of(&context);
     let quit = Arc::new(AtomicBool::new(false));
     let thread_quit = Arc::clone(&quit);
@@ -582,7 +606,7 @@ fn spawn_capture(
             Ok(result) => {
                 result?;
                 return Ok(OpenedCapture {
-                    stream: Box::new(handle),
+                    stream: handle,
                     context,
                     output_sample_rate_hz: TARGET_SAMPLE_RATE_HZ,
                 });
@@ -889,6 +913,9 @@ impl SharedContext {
                 channel_count: context.channel_count,
                 status: Arc::clone(&context.status),
                 unprocessed_samples: context.unprocessed_samples.clone(),
+                failure_kind: context.failure_kind,
+                stream_error_kind: Arc::clone(&context.stream_error_kind),
+                microphone_restored: Arc::clone(&context.microphone_restored),
             },
         }
     }
@@ -993,6 +1020,9 @@ fn run_system_excluding_self(
     }
 }
 
+/// How often an endpoint may fail before it is left out while present.
+const MAX_ENDPOINT_ATTEMPTS: u8 = 6;
+
 struct RenderCapture {
     mixer_id: u32,
     stream: WasapiStream,
@@ -1039,7 +1069,12 @@ fn run_system_endpoints(
                 if quit.load(Ordering::SeqCst) {
                     return;
                 }
-                if captures.contains_key(&id) {
+                // an endpoint that keeps failing is left out while present
+                if captures.contains_key(&id)
+                    || failed_attempts
+                        .get(&id)
+                        .is_some_and(|&count| count >= MAX_ENDPOINT_ATTEMPTS)
+                {
                     continue;
                 }
                 match device_stream(&device, false) {
@@ -1109,14 +1144,34 @@ fn run_system_endpoints(
         } else {
             output.deliver(context, &mixer.drain());
         }
-        if failed_attempts.values().any(|&count| count >= 6) {
+        // one broken endpoint does not end the capture: only none working
+        if captures.is_empty()
+            && !failed_attempts.is_empty()
+            && failed_attempts
+                .values()
+                .all(|&count| count >= MAX_ENDPOINT_ATTEMPTS)
+        {
             *context.stream_error.locked() =
-                Some("WASAPI could not capture all playback endpoints".into());
+                Some("WASAPI could not capture any playback endpoint".into());
             break;
         }
         thread::sleep(Duration::from_millis(10));
     }
     output.deliver(context, &mixer.finish());
+}
+
+/// How long a process tree whose loopback failed waits before it is tried
+/// again, at first and at most.
+const APP_RETRY_DELAY: Duration = Duration::from_millis(500);
+const MAX_APP_RETRY_DELAY: Duration = Duration::from_secs(10);
+
+/// Schedules the next attempt at the loopback of tree `pid`, later each
+/// time it fails again.
+fn fail_tree(retries: &mut HashMap<u32, (Instant, Duration)>, pid: u32) {
+    let delay = retries.get(&pid).map_or(APP_RETRY_DELAY, |(_, delay)| {
+        (*delay * 2).min(MAX_APP_RETRY_DELAY)
+    });
+    retries.insert(pid, (Instant::now() + delay, delay));
 }
 
 /// Records the tree of `app_id` while it runs: waits for it to start and
@@ -1137,11 +1192,14 @@ fn run_application_capture(app_id: &str, context: &StreamContext, quit: &AtomicB
     let mut downmix = ChannelDownmix::new(channels);
     let mut mono = Vec::new();
     let mut has_seen = false;
+    let mut images = ProcessImages::default();
+    // trees whose loopback failed: when to try again, and the next delay
+    let mut retries: HashMap<u32, (Instant, Duration)> = HashMap::new();
     let mut last_check: Option<Instant> = None;
     while !quit.load(Ordering::SeqCst) {
         if last_check.is_none_or(|checked| checked.elapsed() >= APP_CHECK_INTERVAL) {
             last_check = Some(Instant::now());
-            let processes = process_snapshot();
+            let processes = images.snapshot();
             let roots = app_roots(&processes, app_id);
             recordings.retain(|pid, _| {
                 if roots.contains(pid) {
@@ -1160,8 +1218,13 @@ fn run_application_capture(app_id: &str, context: &StreamContext, quit: &AtomicB
                 has_seen = true;
             }
             activations.retain(|pid, _| roots.contains(pid));
+            retries.retain(|pid, _| roots.contains(pid));
             for root in roots {
-                if recordings.contains_key(&root) {
+                if recordings.contains_key(&root)
+                    || retries
+                        .get(&root)
+                        .is_some_and(|(at, _)| Instant::now() < *at)
+                {
                     continue;
                 }
                 if let std::collections::hash_map::Entry::Vacant(entry) = activations.entry(root) {
@@ -1172,9 +1235,12 @@ fn run_application_capture(app_id: &str, context: &StreamContext, quit: &AtomicB
                         Ok(activation) => {
                             entry.insert(activation);
                         }
-                        Err(error) => log::warn!(
-                            "Could not request process loopback for {app_id} (pid {root}): {error}"
-                        ),
+                        Err(error) => {
+                            log::warn!(
+                                "Could not request process loopback for {app_id} (pid {root}): {error}"
+                            );
+                            fail_tree(&mut retries, root);
+                        }
                     }
                 }
             }
@@ -1201,9 +1267,12 @@ fn run_application_capture(app_id: &str, context: &StreamContext, quit: &AtomicB
                     recordings.insert(pid, stream);
                     mixer.add_stream(pid);
                 }
-                Err(error) => log::warn!(
-                    "Could not activate process loopback for {app_id} (pid {pid}): {error}"
-                ),
+                Err(error) => {
+                    log::warn!(
+                        "Could not activate process loopback for {app_id} (pid {pid}): {error}"
+                    );
+                    fail_tree(&mut retries, pid);
+                }
             }
             false
         });
@@ -1230,7 +1299,8 @@ fn run_application_capture(app_id: &str, context: &StreamContext, quit: &AtomicB
         for pid in failed_pids {
             recordings.remove(&pid);
             mixer.remove_stream(pid);
-            last_check = None;
+            // tried again after a delay that grows while it keeps failing
+            fail_tree(&mut retries, pid);
         }
         converter.deliver(context, &mixer.drain());
         thread::sleep(Duration::from_millis(10));
@@ -1358,6 +1428,7 @@ pub(super) fn watch_apps(
             };
             let _ = setup_tx.send(Ok(()));
             let mut last: Option<Vec<AudioApp>> = None;
+            let mut images = ProcessImages::default();
             while !thread_quit.load(Ordering::SeqCst) {
                 let sessions = match meter.active_sessions() {
                     Ok(sessions) => sessions,
@@ -1366,7 +1437,7 @@ pub(super) fn watch_apps(
                         Vec::new()
                     }
                 };
-                let apps = playing_apps(&sessions, &process_snapshot());
+                let apps = playing_apps(&sessions, &images.snapshot());
                 if last.as_ref() != Some(&apps) {
                     if !on_change(apps.clone()) {
                         break;

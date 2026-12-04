@@ -1,9 +1,25 @@
 import type { AudioChunk } from '@bozonx/ai-kit'
-import { type CaptureSource, type VoiceCaptureEvent } from '@tyco/shared'
+import {
+  type CaptureFailureKind,
+  type CaptureSource,
+  type VoiceCaptureEvent,
+} from '@tyco/shared'
 
 import { createAsyncQueue } from '../net/async-queue'
 import { errorMessage, isArrayBuffer, type NetIpc } from '../net/net-ipc'
-import { DictationError } from './dictation-error'
+import { DictationError, type DictationErrorKind } from './dictation-error'
+
+/** How each failure of a running capture is told to the user */
+const FAILURE_KINDS: Record<CaptureFailureKind, DictationErrorKind> = {
+  microphone: 'microphoneLost',
+  playback: 'soundLost',
+  backlog: 'overflow',
+}
+
+/** Whether `source` records the microphone alone, see `CaptureSource` */
+export function isMicrophoneSource(source: CaptureSource | undefined): boolean {
+  return !source || source.kind === 'microphone'
+}
 
 /** What a playback source reports while it records */
 export interface CaptureSourceHandlers {
@@ -14,6 +30,18 @@ export interface CaptureSourceHandlers {
   /** The recording to a file stopped; the capture goes on */
   onRecordingFailed?: (message: string) => void
   onMicrophoneFailed?: (message: string) => void
+  /** The microphone that failed records again by itself */
+  onMicrophoneRestored?: () => void
+  /**
+   * The microphone delivers nothing but digital silence: likely muted in
+   * hardware or blocked by the system's privacy settings
+   */
+  onInputSilent?: () => void
+}
+
+export interface VoiceCaptureOptions {
+  /** For captures started without an `onInputSilent` handler of their own */
+  onInputSilent?: () => void
 }
 
 export interface CapturedAudioChunk extends AudioChunk {
@@ -62,7 +90,10 @@ export interface VoiceCaptureControl {
 }
 
 /** The microphone in Rust, streamed as it records; see `services/voice.rs`. */
-export function createVoiceCaptureControl(ipc: NetIpc): VoiceCaptureControl {
+export function createVoiceCaptureControl(
+  ipc: NetIpc,
+  options: VoiceCaptureOptions = {}
+): VoiceCaptureControl {
   // the microphone is shared by the windows: a stop names the capture it ends,
   // so a late one leaves a capture started since, here or in another window
   let sessionId: number | undefined
@@ -86,6 +117,8 @@ export function createVoiceCaptureControl(ipc: NetIpc): VoiceCaptureControl {
       const isDialog = source?.kind === 'dialog'
       const queue = createAsyncQueue<CapturedAudioChunk>({
         dropOldest: isDialog,
+        // the bytes are the limit, not the number of chunks
+        maxCount: Number.MAX_SAFE_INTEGER,
         maxBytes: 4 * 1024 * 1024,
         sizeOf: (chunk) => chunk.data.byteLength,
         onOverflow: () => {
@@ -119,6 +152,10 @@ export function createVoiceCaptureControl(ipc: NetIpc): VoiceCaptureControl {
           handlers.onRecordingFailed?.(event.message)
         else if (event.type === 'microphoneFailed')
           handlers.onMicrophoneFailed?.(event.message)
+        else if (event.type === 'microphoneRestored')
+          handlers.onMicrophoneRestored?.()
+        else if (event.type === 'inputSilent')
+          (handlers.onInputSilent ?? options.onInputSilent)?.()
         else if (event.type === 'end') {
           clearSessionId()
           queue.end()
@@ -130,7 +167,11 @@ export function createVoiceCaptureControl(ipc: NetIpc): VoiceCaptureControl {
         } else if (event.type === 'error') {
           clearSessionId()
           queue.fail(
-            new DictationError('microphoneLost', event.message, event.message)
+            new DictationError(
+              FAILURE_KINDS[event.kind],
+              event.message,
+              event.message
+            )
           )
         }
       }
