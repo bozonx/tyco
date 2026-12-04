@@ -262,8 +262,10 @@ describe('createSttClient', () => {
 
   it('connects to Gemini Live and passes the secret and system prompt', async () => {
     let openedUrl = ''
-    const openSocket: SocketOpener = async (url) => {
+    let openedHeaders: Record<string, string> | undefined
+    const openSocket: SocketOpener = async (url, options) => {
       openedUrl = url
+      openedHeaders = options?.headers
       const messages = createAsyncQueue<string>()
       return {
         messages: messages.values,
@@ -300,7 +302,11 @@ describe('createSttClient', () => {
       })
     )
 
-    expect(openedUrl).toContain('key=tyco-secret:llm.google')
+    // the key goes in a header only: a URL ends up in logs
+    expect(openedUrl).not.toContain('key=')
+    expect(openedHeaders).toMatchObject({
+      'x-goog-api-key': 'tyco-secret:llm.google',
+    })
     expect(parts.filter((part) => part.type === 'final')).toMatchObject([
       { segment: { text: 'Code transcribed' } },
     ])

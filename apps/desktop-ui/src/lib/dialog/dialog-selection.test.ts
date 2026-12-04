@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { ref } from 'vue'
 
 import {
+  createDialogTurnSelection,
   formatSelectedTurns,
   getTurnContent,
   getTurnRange,
@@ -195,5 +197,37 @@ describe('dialog-selection', () => {
       const result = selectRangeUpTo(['1'], '3', turns, '1')
       expect(result).toEqual({ selectedIds: ['1', '2', '3'], anchorId: '1' })
     })
+  })
+})
+
+describe('createDialogTurnSelection', () => {
+  const turn = (id: string, side: 'me' | 'remote') =>
+    ({ id, side, startMs: 0, endMs: 0, segments: [] }) as DialogTurn
+
+  it('selects ranges, leaves out own turns when asked and drops gone turns', () => {
+    const turns = ref<DialogTurn[]>([
+      turn('a', 'me'),
+      turn('b', 'remote'),
+      turn('c', 'remote'),
+    ])
+    const includeMe = ref(true)
+    const selection = createDialogTurnSelection({
+      turns,
+      includeMe: () => includeMe.value,
+    })
+    // a plain click selects nothing until a selection exists
+    selection.toggleTurnSelection('a', false)
+    expect(selection.hasSelection.value).toBe(false)
+    selection.toggleTurnSelection('a', true)
+    selection.toggleTurnSelection('c', true)
+    expect(selection.selectedTurnIds.value).toEqual(['a', 'b', 'c'])
+    includeMe.value = false
+    expect(selection.activeSelectedCount.value).toBe(2)
+    turns.value = [turn('a', 'me'), turn('c', 'remote')]
+    selection.pruneSelection(turns.value)
+    expect(selection.selectedTurnIds.value).toEqual(['a', 'c'])
+    expect(selection.selectionAnchorId.value).toBe('a')
+    selection.clearSelection()
+    expect(selection.selectedCount.value).toBe(0)
   })
 })

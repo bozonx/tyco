@@ -1122,6 +1122,7 @@
     "microphoneLevel": "მიკროფონის დონე",
     "microphoneSystemDefault": "სისტემის ნაგულისხმევი",
     "microphoneTestHint": "ისაუბრეთ სიგნალის დონის შესამოწმებლად.",
+    "microphoneTestBusy": "TyCo ახლა ხმას იწერს. მიკროფონის შესამოწმებლად შეაჩერეთ ეს ჩანაწერი.",
     "microphoneUnavailableHint": "არჩეული მიკროფონი ამჟამად გამორთულია; გამოყენებული იქნება სისტემის ნაგულისხმევი მოწყობილობა.",
     "microphoneUnavailableTag": "არ არის შეერთებული",
     "model": "მოდელი",

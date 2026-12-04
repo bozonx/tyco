@@ -1122,6 +1122,7 @@
     "microphoneLevel": "Nível do microfone",
     "microphoneSystemDefault": "Padrão do sistema",
     "microphoneTestHint": "Fale para verificar o nível de entrada.",
+    "microphoneTestBusy": "O TyCo está gravando som agora. Pare essa gravação para testar o microfone.",
     "microphoneUnavailableHint": "O microfone selecionado está desconectado; o dispositivo padrão do sistema será usado.",
     "microphoneUnavailableTag": "desconectado",
     "model": "Modelo",

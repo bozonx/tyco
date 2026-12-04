@@ -99,8 +99,15 @@ export function isRetryableDictationError(error: unknown): boolean {
 
 const AUTH_ERROR_RE =
   /\b(?:401|403|unauthorized|forbidden|authentication|api_key_invalid)\b|invalid.{0,20}(?:api.?key|token|credentials)|api.?key.{0,20}(?:not valid|invalid)/i
+/*
+ * The system's own words are in the user's language on Windows; the codes
+ * Rust adds, `(os error N)`, are not: errno on Linux, WSA codes on Windows.
+ */
 const LOCAL_REFUSED_RE =
-  /connection refused|econnrefused|os error 10061|actively refused/i
+  /connection refused|econnrefused|os error (?:111|10061)\b|actively refused/i
+/** Timed out, reset, unreachable, unknown host (Linux errno, then WSA) */
+const OS_CONNECTION_ERROR_RE =
+  /os error (?:101|104|110|113|10050|10051|10054|10060|10065|11001|11004)\b/i
 const FINAL_TIMEOUT_RE =
   /timed out waiting for the final speech recognition result/i
 const CONNECTION_ERROR_RE =
@@ -110,7 +117,8 @@ function classifyProviderError(message: string): DictationErrorKind {
   if (AUTH_ERROR_RE.test(message)) return 'auth'
   if (LOCAL_REFUSED_RE.test(message)) return 'localServerUnavailable'
   if (FINAL_TIMEOUT_RE.test(message)) return 'timeout'
-  if (CONNECTION_ERROR_RE.test(message)) return 'connection'
+  if (CONNECTION_ERROR_RE.test(message) || OS_CONNECTION_ERROR_RE.test(message))
+    return 'connection'
   return 'provider'
 }
 

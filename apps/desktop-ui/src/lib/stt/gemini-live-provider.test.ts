@@ -211,9 +211,7 @@ describe('gemini-live-provider', () => {
       false
     )
     // Speech, its trailing silence, the bounded onset buffer, then speech.
-    expect(
-      sent.filter((frame) => frame.realtimeInput?.mediaChunks)
-    ).toHaveLength(4)
+    expect(sent.filter((frame) => frame.realtimeInput?.audio)).toHaveLength(4)
   })
 
   it.each(['audio', 'send', 'setup', 'abort'] as const)(
@@ -302,7 +300,7 @@ describe('gemini-live-provider', () => {
           close: () => queue.end(),
           send: (raw) => {
             const frame = JSON.parse(raw as string)
-            const data = frame.realtimeInput?.mediaChunks?.[0]?.data
+            const data = frame.realtimeInput?.audio?.data
             if (data) {
               chunks[index].push(Buffer.from(data, 'base64')[0])
               if (index === 0) firstSent()
@@ -367,7 +365,7 @@ describe('gemini-live-provider', () => {
           send: (raw) => {
             const frame = JSON.parse(raw as string)
             frames[index].push(frame)
-            const data = frame.realtimeInput?.mediaChunks?.[0]?.data
+            const data = frame.realtimeInput?.audio?.data
             if (data) chunks[index].push(Buffer.from(data, 'base64')[0])
             if (frame.realtimeInput?.activityEnd)
               messages.push(
@@ -487,10 +485,10 @@ describe('gemini-live-provider', () => {
 
     // Verify audio chunk was sent
     const chunkMessage = JSON.parse(sent[2])
-    expect(chunkMessage.realtimeInput.mediaChunks[0].mimeType).toBe(
+    expect(chunkMessage.realtimeInput.audio.mimeType).toBe(
       'audio/pcm;rate=16000'
     )
-    expect(chunkMessage.realtimeInput.mediaChunks[0].data).toBe(
+    expect(chunkMessage.realtimeInput.audio.data).toBe(
       uint8ArrayToBase64(audioChunk)
     )
 
@@ -504,7 +502,8 @@ describe('gemini-live-provider', () => {
       { type: 'partial', text: 'Hello world', startMs: 0 },
       {
         type: 'final',
-        segment: { startMs: 0, endMs: 1000, text: 'Hello world' },
+        // two samples of audio at 16 kHz
+        segment: { startMs: 0, endMs: 0.125, text: 'Hello world' },
       },
     ])
     expect(close).toHaveBeenCalled()
@@ -601,7 +600,7 @@ describe('gemini-live-provider', () => {
       { type: 'partial', text: 'Fresh start', startMs: 0 },
       {
         type: 'final',
-        segment: { startMs: 0, endMs: 1000, text: 'Fresh start' },
+        segment: { startMs: 0, endMs: 0.0625, text: 'Fresh start' },
       },
     ])
   })
@@ -650,9 +649,73 @@ describe('gemini-live-provider', () => {
       { type: 'partial', text: 'test speech', startMs: 0 },
       {
         type: 'final',
-        segment: { startMs: 0, endMs: 1000, text: 'test speech finalized' },
+        segment: { startMs: 0, endMs: 0.0625, text: 'test speech finalized' },
       },
     ])
+  })
+
+  it('stamps each turn with the time of its audio', async () => {
+    let turnsEnded = 0
+    let onTurnsEnded: () => void = () => undefined
+    const bothTurnsEnded = new Promise<void>((resolve) => {
+      onTurnsEnded = resolve
+    })
+    const send = vi.fn((data: string) => {
+      if (JSON.parse(data).realtimeInput?.activityEnd && ++turnsEnded === 2)
+        onTurnsEnded()
+    })
+    const provider = createGeminiLiveProvider()({
+      apiKey: 'test-key',
+      openSocket: async () => ({
+        messages: {
+          async *[Symbol.asyncIterator]() {
+            yield JSON.stringify({ setupComplete: {} })
+            await bothTurnsEnded
+            for (const text of ['one', 'two'])
+              yield JSON.stringify({
+                serverContent: {
+                  inputTranscription: { text },
+                  turnComplete: true,
+                },
+              })
+          },
+        },
+        send,
+        close: vi.fn(),
+      }),
+    })
+    // 100 ms chunks at 16 kHz: speech, a long pause, speech again
+    const chunk = (sample: number) => {
+      const data = new Uint8Array(3_200)
+      const view = new DataView(data.buffer)
+      for (let i = 0; i < 1_600; i += 1) view.setInt16(i * 2, sample, true)
+      return data
+    }
+    const pattern = [
+      ...Array(5).fill(8_000),
+      ...Array(30).fill(0),
+      ...Array(5).fill(8_000),
+    ]
+    const events = await provider.transcribeStream!({
+      modelId: 'gemini-3.5-transcribe-live',
+      options: {},
+      sampleRate: 16000,
+      signal: new AbortController().signal,
+      audio: {
+        async *[Symbol.asyncIterator]() {
+          for (const sample of pattern) yield { data: chunk(sample) }
+        },
+      },
+    })
+    const finals: { startMs: number; endMs: number }[] = []
+    for await (const event of events)
+      if (event.type === 'final') finals.push(event.segment)
+
+    expect(finals).toHaveLength(2)
+    expect(finals[0].startMs).toBe(0)
+    // the second turn began after the three-second pause, not a second later
+    expect(finals[1].startMs).toBeGreaterThanOrEqual(3_000)
+    expect(finals[1].endMs).toBe(4_000)
   })
 
   it('throws when server sends an error message', async () => {

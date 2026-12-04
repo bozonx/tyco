@@ -48,6 +48,14 @@ export function parseGeminiLiveMessage(raw: string): GeminiLiveMessage {
   }
 }
 
+/**
+ * Whether a Gemini model is a dedicated speech model: it transcribes with
+ * `SMART` mode and needs no instruction, see `inputAudioTranscription`
+ */
+export function isGeminiTranscriptionModel(modelId: string): boolean {
+  return modelId.includes('transcribe')
+}
+
 /** Rotate before Google's approximately ten-minute WebSocket lifetime. */
 export const GEMINI_CONNECTION_MS = 8 * 60_000
 
@@ -97,9 +105,8 @@ const createGeminiConnection =
           throw new Error('Gemini Live requires the desktop socket transport')
         }
 
-        const baseUrl = init.baseUrl?.trim() || DEFAULT_GEMINI_LIVE_URL
-        const separator = baseUrl.includes('?') ? '&' : '?'
-        const socketUrl = `${baseUrl}${separator}key=${init.apiKey}`
+        // the key goes in the header only: a URL ends up in logs and proxies
+        const socketUrl = init.baseUrl?.trim() || DEFAULT_GEMINI_LIVE_URL
 
         const session = await init.openSocket(socketUrl, {
           signal: request.signal,
@@ -112,15 +119,42 @@ const createGeminiConnection =
           ? rawModelId
           : `models/${rawModelId}`
 
-        const isTranscriptionModel = rawModelId.includes('transcribe')
+        const isTranscriptionModel = isGeminiTranscriptionModel(rawModelId)
         const manualEndpointing = isTranscriptionModel || isContinuous
         const endpoint = createSmartEndpoint(request.sampleRate, {
           isContinuous,
         })
         let pendingTurns = 0
+        /**
+         * The time of the recognized text is that of the audio, not of the
+         * messages: the dialog orders the speech of its channels by it.
+         * `positionMs`: the audio read so far, sent or skipped as silence.
+         */
+        const bytesPerMs = (request.sampleRate * 2) / 1000
+        let positionMs = 0
+        /** Where the next segment begins */
+        let cursorMs = 0
+        /**
+         * The turns marked by `activityStart` whose `turnComplete` has not come
+         * yet, the oldest first; `endMs` once `activityEnd` was sent
+         */
+        const turns: { startMs: number; endMs?: number }[] = []
         const sendActivity = (activity: 'activityStart' | 'activityEnd') => {
           session.send(JSON.stringify({ realtimeInput: { [activity]: {} } }))
-          if (activity === 'activityEnd') pendingTurns += 1
+          if (activity === 'activityEnd') {
+            pendingTurns += 1
+            const turn = turns.at(-1)
+            if (turn && turn.endMs === undefined) turn.endMs = positionMs
+          }
+        }
+        const segmentStartMs = () =>
+          Math.max(cursorMs, turns[0]?.startMs ?? cursorMs)
+        /** A segment recognized now: from the cursor to its turn's end */
+        const takeSegment = () => {
+          const startMs = segmentStartMs()
+          const endMs = Math.max(startMs, turns[0]?.endMs ?? positionMs)
+          cursorMs = endMs
+          return { startMs, endMs }
         }
 
         const language = request.options?.language?.trim()
@@ -148,9 +182,7 @@ const createGeminiConnection =
 
         const effectiveInstruction =
           systemInstruction?.trim() ||
-          (rawModelId.includes('transcribe')
-            ? undefined
-            : DEFAULT_STT_FALLBACK_INSTRUCTION)
+          (isTranscriptionModel ? undefined : DEFAULT_STT_FALLBACK_INSTRUCTION)
 
         if (effectiveInstruction) {
           ;(setupPayload.setup as Record<string, unknown>).systemInstruction = {
@@ -230,17 +262,17 @@ const createGeminiConnection =
               session.send(
                 JSON.stringify({
                   realtimeInput: {
-                    mediaChunks: [
-                      {
-                        mimeType: `audio/pcm;rate=${request.sampleRate}`,
-                        data: uint8ArrayToBase64(data),
-                      },
-                    ],
+                    audio: {
+                      mimeType: `audio/pcm;rate=${request.sampleRate}`,
+                      data: uint8ArrayToBase64(data),
+                    },
                   },
                 })
               )
             for await (const chunk of request.audio) {
               if (request.signal.aborted || closed) break
+              const chunkStartMs = positionMs
+              positionMs += chunk.data.length / bytesPerMs
               const boundary = manualEndpointing
                 ? endpoint.push(chunk.data)
                 : undefined
@@ -257,6 +289,12 @@ const createGeminiConnection =
                 continue
               }
               if (boundary?.start) {
+                turns.push({
+                  startMs: Math.max(
+                    0,
+                    chunkStartMs - prefix.length / bytesPerMs
+                  ),
+                })
                 sendActivity('activityStart')
                 if (prefix.length) sendAudio(prefix)
                 prefix = new Uint8Array(0)
@@ -284,7 +322,6 @@ const createGeminiConnection =
 
         return {
           async *[Symbol.asyncIterator]() {
-            let startMs = 0
             let accumulatedTurnText = ''
 
             try {
@@ -351,7 +388,11 @@ const createGeminiConnection =
 
                 if (content.interrupted) {
                   accumulatedTurnText = ''
-                  yield { type: 'partial' as const, text: '', startMs }
+                  yield {
+                    type: 'partial' as const,
+                    text: '',
+                    startMs: segmentStartMs(),
+                  }
                   continue
                 }
 
@@ -360,16 +401,15 @@ const createGeminiConnection =
                   yield {
                     type: 'partial' as const,
                     text: content.interimInputTranscription.text,
-                    startMs,
+                    startMs: segmentStartMs(),
                   }
                 }
                 if (content.inputTranscription?.text) {
                   const text = content.inputTranscription.text
                   yield {
                     type: 'final' as const,
-                    segment: { startMs, endMs: startMs + 1000, text },
+                    segment: { ...takeSegment(), text },
                   }
-                  startMs += 1000
                 }
 
                 // 2. Multimodal text turn (e.g. gemini-2.0-flash with TEXT modality)
@@ -380,7 +420,7 @@ const createGeminiConnection =
                       yield {
                         type: 'partial' as const,
                         text: accumulatedTurnText,
-                        startMs,
+                        startMs: segmentStartMs(),
                       }
                     }
                   }
@@ -391,13 +431,17 @@ const createGeminiConnection =
                     yield {
                       type: 'final' as const,
                       segment: {
-                        startMs,
-                        endMs: startMs + 1000,
+                        ...takeSegment(),
                         text: accumulatedTurnText.trim(),
                       },
                     }
                     accumulatedTurnText = ''
-                    startMs += 1000
+                  }
+                  // the next words belong to the next turn
+                  if (manualEndpointing) {
+                    const done = turns.shift()
+                    if (done?.endMs !== undefined)
+                      cursorMs = Math.max(cursorMs, done.endMs)
                   }
                   // Turns during recording must not terminate the session.
                   if (isLastTurn) return
@@ -409,8 +453,7 @@ const createGeminiConnection =
                 yield {
                   type: 'final' as const,
                   segment: {
-                    startMs,
-                    endMs: startMs + 1000,
+                    ...takeSegment(),
                     text: accumulatedTurnText.trim(),
                   },
                 }

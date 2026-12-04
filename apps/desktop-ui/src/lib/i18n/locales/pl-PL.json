@@ -1122,6 +1122,7 @@
     "microphoneLevel": "Poziom mikrofonu",
     "microphoneSystemDefault": "Domyślny systemowy",
     "microphoneTestHint": "Powiedz coś, aby sprawdzić poziom sygnału.",
+    "microphoneTestBusy": "TyCo właśnie nagrywa dźwięk. Zatrzymaj to nagranie, aby przetestować mikrofon.",
     "microphoneUnavailableHint": "Wybrany mikrofon jest obecnie odłączony; użyte zostanie domyślne urządzenie systemowe.",
     "microphoneUnavailableTag": "niepodłączony",
     "model": "Model",

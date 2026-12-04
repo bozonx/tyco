@@ -41,74 +41,93 @@ const MAX_CAPTURE_ATTEMPTS: u8 = 6;
 /// capture startup do not spawn multiple PipeWire threads and connections.
 pub(super) fn is_available() -> bool {
     static CACHE: OnceLock<Mutex<Option<(Instant, bool)>>> = OnceLock::new();
+    /// One probe at a time: callers that come meanwhile take its answer.
+    static PROBE: Mutex<()> = Mutex::new(());
     let cache = CACHE.get_or_init(|| Mutex::new(None));
-    {
-        let guard = cache.locked();
-        if let Some((checked_at, available)) = *guard {
-            let ttl = if available {
-                Duration::from_secs(5)
-            } else {
-                Duration::from_secs(2)
-            };
-            if checked_at.elapsed() < ttl {
-                return available;
-            }
-        }
+    let cached = || {
+        let (checked_at, available) = (*cache.locked())?;
+        let ttl = if available {
+            Duration::from_secs(5)
+        } else {
+            Duration::from_secs(2)
+        };
+        (checked_at.elapsed() < ttl).then_some(available)
+    };
+    if let Some(available) = cached() {
+        return available;
+    }
+    let _probe = PROBE.locked();
+    if let Some(available) = cached() {
+        return available;
     }
     let available = probe_available();
     *cache.locked() = Some((Instant::now(), available));
     available
 }
 
+/// How long a probe may take, connecting included: a server that hangs is
+/// one that is not available.
+const PROBE_TIMEOUT: Duration = Duration::from_secs(2);
+
 fn probe_available() -> bool {
-    thread::spawn(|| {
-        pw::init();
-        let Ok(main_loop) = pw::main_loop::MainLoopRc::new(None) else {
-            return false;
-        };
-        let Ok(context) = pw::context::ContextRc::new(&main_loop, None) else {
-            return false;
-        };
-        let Ok(core) = context.connect_rc(None) else {
-            return false;
-        };
-        let available = Rc::new(std::cell::Cell::new(false));
-        let done_available = Rc::clone(&available);
-        let done_loop = main_loop.downgrade();
-        let error_loop = main_loop.downgrade();
-        let _listener = core
-            .add_listener_local()
-            .done(move |_, _| {
-                done_available.set(true);
-                if let Some(main_loop) = done_loop.upgrade() {
-                    main_loop.quit();
-                }
-            })
-            .error(move |_, _, _, _| {
-                if let Some(main_loop) = error_loop.upgrade() {
-                    main_loop.quit();
-                }
-            })
-            .register();
-        let timeout_loop = main_loop.downgrade();
-        let timer = main_loop.loop_().add_timer(move |_| {
-            if let Some(main_loop) = timeout_loop.upgrade() {
+    let (reply, answer) = mpsc::sync_channel(1);
+    let spawned = thread::Builder::new()
+        .name("tyco-pw-probe".into())
+        .spawn(move || {
+            let _ = reply.send(probe_server());
+        });
+    if spawned.is_err() {
+        return false;
+    }
+    // a probe stuck connecting is left to end on its own
+    answer.recv_timeout(PROBE_TIMEOUT).unwrap_or(false)
+}
+
+fn probe_server() -> bool {
+    pw::init();
+    let Ok(main_loop) = pw::main_loop::MainLoopRc::new(None) else {
+        return false;
+    };
+    let Ok(context) = pw::context::ContextRc::new(&main_loop, None) else {
+        return false;
+    };
+    let Ok(core) = context.connect_rc(None) else {
+        return false;
+    };
+    let available = Rc::new(std::cell::Cell::new(false));
+    let done_available = Rc::clone(&available);
+    let done_loop = main_loop.downgrade();
+    let error_loop = main_loop.downgrade();
+    let _listener = core
+        .add_listener_local()
+        .done(move |_, _| {
+            done_available.set(true);
+            if let Some(main_loop) = done_loop.upgrade() {
                 main_loop.quit();
             }
-        });
-        if timer
-            .update_timer(Some(Duration::from_secs(1)), None)
-            .into_result()
-            .is_err()
-            || core.sync(0).is_err()
-        {
-            return false;
+        })
+        .error(move |_, _, _, _| {
+            if let Some(main_loop) = error_loop.upgrade() {
+                main_loop.quit();
+            }
+        })
+        .register();
+    let timeout_loop = main_loop.downgrade();
+    let timer = main_loop.loop_().add_timer(move |_| {
+        if let Some(main_loop) = timeout_loop.upgrade() {
+            main_loop.quit();
         }
-        main_loop.run();
-        available.get()
-    })
-    .join()
-    .unwrap_or(false)
+    });
+    if timer
+        .update_timer(Some(Duration::from_secs(1)), None)
+        .into_result()
+        .is_err()
+        || core.sync(0).is_err()
+    {
+        return false;
+    }
+    main_loop.run();
+    available.get()
 }
 
 /// The identity of the application a node or client belongs to, see

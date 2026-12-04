@@ -1122,6 +1122,7 @@
     "microphoneLevel": "Razina mikrofona",
     "microphoneSystemDefault": "Zadano u sustavu",
     "microphoneTestHint": "Govorite kako biste provjerili razinu signala.",
+    "microphoneTestBusy": "TyCo upravo snima zvuk. Zaustavite to snimanje da biste testirali mikrofon.",
     "microphoneUnavailableHint": "Odabrani mikrofon trenutno nije povezan; koristit će se zadani uređaj sustava.",
     "microphoneUnavailableTag": "nije povezan",
     "model": "Model",

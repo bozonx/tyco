@@ -1,3 +1,5 @@
+import { computed, type Ref, ref } from 'vue'
+
 import { formatDialogClock } from './dialog-export'
 import { turnText, type DialogTurn } from './dialog-transcript'
 
@@ -158,4 +160,118 @@ export function selectRangeUpTo(
   const effectiveAnchor = anchorId ?? currentSelectedIds[0] ?? targetId
   const range = getTurnRange(allTurns, effectiveAnchor, targetId)
   return { selectedIds: range, anchorId: effectiveAnchor }
+}
+
+export interface DialogTurnSelectionDependencies {
+  turns: Readonly<Ref<readonly DialogTurn[]>>
+  /** Whether the user's own turns count when the selection is used */
+  includeMe: () => boolean
+}
+
+/** The turns the user picked in the dialog feed, with the turn they began at */
+export function createDialogTurnSelection(
+  deps: DialogTurnSelectionDependencies
+) {
+  const selectedTurnIds = ref<string[]>([])
+  const selectionAnchorId = ref<string | null>(null)
+  const apply = (result: {
+    selectedIds: string[]
+    anchorId: string | null
+  }) => {
+    selectedTurnIds.value = result.selectedIds
+    selectionAnchorId.value = result.anchorId
+  }
+
+  const selectedTurns = computed<DialogTurn[]>(() => {
+    if (selectedTurnIds.value.length === 0) return []
+    const selectedSet = new Set(selectedTurnIds.value)
+    return deps.turns.value.filter((turn) => selectedSet.has(turn.id))
+  })
+  /** The selected turns that are used: without the user's own, if so set */
+  const activeSelectedTurns = computed<DialogTurn[]>(() =>
+    deps.includeMe()
+      ? selectedTurns.value
+      : selectedTurns.value.filter((turn) => turn.side !== 'me')
+  )
+
+  function toggleSingleTurn(turnId: string) {
+    apply(
+      toggleSingleTurnSelection(
+        selectedTurnIds.value,
+        turnId,
+        selectionAnchorId.value
+      )
+    )
+  }
+
+  /** A click on a turn: with Shift it extends the selection, else toggles it */
+  function toggleTurnSelection(turnId: string, isShift: boolean) {
+    if (!isShift) {
+      if (selectedTurnIds.value.length === 0) return
+      toggleSingleTurn(turnId)
+      return
+    }
+    apply(
+      toggleShiftTurnSelection(
+        selectedTurnIds.value,
+        turnId,
+        deps.turns.value,
+        selectionAnchorId.value
+      )
+    )
+  }
+
+  function selectRangeUpToTurn(turnId: string) {
+    apply(
+      selectRangeUpTo(
+        selectedTurnIds.value,
+        turnId,
+        deps.turns.value,
+        selectionAnchorId.value
+      )
+    )
+  }
+
+  function clearSelection() {
+    apply({ selectedIds: [], anchorId: null })
+  }
+
+  /** Selects `ids`, keeping `anchorId`, else the current anchor, else the first */
+  function setSelectedTurnIds(ids: string[], anchorId?: string | null) {
+    selectedTurnIds.value = ids
+    if (ids.length === 0) selectionAnchorId.value = null
+    else if (
+      anchorId !== undefined &&
+      anchorId !== null &&
+      ids.includes(anchorId)
+    )
+      selectionAnchorId.value = anchorId
+    else if (!selectionAnchorId.value || !ids.includes(selectionAnchorId.value))
+      selectionAnchorId.value = ids[0]
+  }
+
+  /** Drops the turns that are gone, e.g. a draft that was replaced */
+  function pruneSelection(turns: readonly DialogTurn[]) {
+    if (selectedTurnIds.value.length === 0) return
+    const validIds = new Set(turns.map((turn) => turn.id))
+    const pruned = selectedTurnIds.value.filter((id) => validIds.has(id))
+    if (pruned.length !== selectedTurnIds.value.length)
+      setSelectedTurnIds(pruned)
+  }
+
+  return {
+    selectedTurnIds,
+    selectionAnchorId,
+    hasSelection: computed(() => selectedTurnIds.value.length > 0),
+    selectedTurns,
+    activeSelectedTurns,
+    selectedCount: computed(() => selectedTurnIds.value.length),
+    activeSelectedCount: computed(() => activeSelectedTurns.value.length),
+    toggleTurnSelection,
+    toggleSingleTurn,
+    selectRangeUpToTurn,
+    clearSelection,
+    setSelectedTurnIds,
+    pruneSelection,
+  }
 }

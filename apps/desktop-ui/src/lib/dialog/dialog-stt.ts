@@ -1,11 +1,9 @@
 import type { SttConfig } from '@tyco/shared'
 
 import type { SecretsStatus } from '../net/secrets'
-import { DictationError } from '../stt/dictation-error'
 import { dictationLanguageFor } from '../stt/dictation-language'
-import { buildSttCatalog, isKeyRequiredForSttProvider } from '../stt/stt-client'
-import { activeSttModel, type SttModel } from '../stt/stt-config'
-import { assertSttKeyAvailable } from '../stt/stt-readiness'
+import type { SttModel } from '../stt/stt-config'
+import { resolveReadySttModel } from '../stt/stt-readiness'
 import type { DialogSide } from './dialog-transcript'
 
 /** How the channels of a dialog are transcribed */
@@ -35,24 +33,9 @@ export interface DialogSttDependencies {
 export async function resolveDialogStt(
   deps: DialogSttDependencies
 ): Promise<DialogStt> {
-  const model = activeSttModel(deps.getConfig())
-  try {
-    buildSttCatalog(model)
-  } catch {
-    throw new DictationError(
-      'incompleteConfig',
-      deps.translate('toast.sttModelIncomplete')
-    )
-  }
-  const hasApiKey = isKeyRequiredForSttProvider(model.provider)
-  if (hasApiKey) {
-    try {
-      await deps.refreshSecrets()
-    } catch {
-      throw new Error(deps.translate('toast.voiceKeyCheckFailed'))
-    }
-    assertSttKeyAvailable(deps.getSecrets(), model.provider, deps.translate)
-  }
+  const ready = await resolveReadySttModel(deps.getConfig(), deps)
+  if (!ready) throw new Error('Speech recognition setup was abandoned')
+  const { model, hasApiKey } = ready
   const ownLanguage = dictationLanguageFor(
     deps.getOwnLanguage?.()?.trim() || model.language
   )

@@ -1122,6 +1122,7 @@
     "microphoneLevel": "Úroveň mikrofonu",
     "microphoneSystemDefault": "Výchozí systému",
     "microphoneTestHint": "Promluvte pro kontrolu vstupní úrovně.",
+    "microphoneTestBusy": "TyCo právě nahrává zvuk. Zastavte toto nahrávání, abyste mohli otestovat mikrofon.",
     "microphoneUnavailableHint": "Vybraný mikrofon je momentálně odpojen; použije se výchozí zařízení systému.",
     "microphoneUnavailableTag": "nepřipojeno",
     "model": "Model",

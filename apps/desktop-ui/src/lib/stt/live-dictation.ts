@@ -112,7 +112,14 @@ export function createLiveDictation(
       try {
         capture = await deps.capture.start(
           request.source,
-          { onWaiting: request.onWaiting, onSourceLost: request.onSourceLost },
+          {
+            onWaiting: request.onWaiting,
+            onSourceLost: request.onSourceLost,
+            onRecordingFailed: request.onRecordingFailed,
+            onMicrophoneFailed: request.onMicrophoneFailed,
+            onMicrophoneRestored: request.onMicrophoneRestored,
+            onInputSilent: request.onInputSilent,
+          },
           request.microphoneId
         )
       } catch (error) {

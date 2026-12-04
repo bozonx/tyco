@@ -275,6 +275,9 @@ export function createListenModel(deps: ListenModelDependencies) {
 
   async function cancel() {
     generation += 1
+    // a start or a switch still running belongs to the run given up
+    isStarting.value = false
+    isSwitching.value = false
     session.stopTimer()
     // a closed window, Back or a switch to voice must not drop what was heard
     keepInHistory()

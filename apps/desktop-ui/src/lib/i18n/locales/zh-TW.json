@@ -1122,6 +1122,7 @@
     "microphoneLevel": "麥克風音量",
     "microphoneSystemDefault": "系統預設",
     "microphoneTestHint": "請說話以檢查麥克風輸入音量。",
+    "microphoneTestBusy": "TyCo 正在錄音。請先停止該錄音，再測試麥克風。",
     "microphoneUnavailableHint": "所選麥克風目前未連線，將改用系統預設裝置。",
     "microphoneUnavailableTag": "未連線",
     "model": "模型",

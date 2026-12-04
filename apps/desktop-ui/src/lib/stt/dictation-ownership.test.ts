@@ -58,16 +58,36 @@ describe('dictation ownership', () => {
     expect(dictation.start).toHaveBeenCalledTimes(2)
   })
 
-  it('skips superseded starts and recovers after a failed start', async () => {
+  it('rejects superseded starts and recovers after a failed start', async () => {
     const { dictation, first, second } = setup()
     const superseded = first.start(request)
     const current = second.start(request)
-    await Promise.all([superseded, current])
+    // the input that lost must not think it records
+    await expect(superseded).rejects.toMatchObject({ kind: 'superseded' })
+    await current
     expect(dictation.start).toHaveBeenCalledOnce()
     dictation.start.mockRejectedValueOnce(new Error('Device unavailable'))
     await expect(first.start(request)).rejects.toThrow('Device unavailable')
     await second.start(request)
     expect(await second.finish()).toBe('New words')
+  })
+
+  it('tells an input whose capture another one takes over', async () => {
+    const { first, second } = setup()
+    const onError = vi.fn()
+    await first.start({ ...request, onError })
+    await second.start(request)
+    expect(onError).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'superseded' })
+    )
+  })
+
+  it('stays quiet about a start its own input cancelled', async () => {
+    const { dictation, first } = setup()
+    const starting = first.start(request)
+    await first.cancel()
+    await starting
+    expect(dictation.start).not.toHaveBeenCalled()
   })
 
   it('cancels active capture across all sessions', async () => {

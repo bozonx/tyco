@@ -1122,6 +1122,7 @@
     "microphoneLevel": "Mikrofonszint",
     "microphoneSystemDefault": "Rendszer alapértelmezett",
     "microphoneTestHint": "Beszéljen a bemeneti jelszint ellenőrzéséhez.",
+    "microphoneTestBusy": "A TyCo éppen hangot rögzít. Állítsa le ezt a felvételt a mikrofon teszteléséhez.",
     "microphoneUnavailableHint": "A kiválasztott mikrofon jelenleg nincs csatlakoztatva; a rendszer alapértelmezett eszköze lesz használva.",
     "microphoneUnavailableTag": "nincs csatlakoztatva",
     "model": "Modell",

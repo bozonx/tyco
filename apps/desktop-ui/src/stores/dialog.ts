@@ -13,16 +13,15 @@ import { createDialogHistory } from '../lib/dialog/dialog-history'
 import { isDialogHistoryEnabled } from '../lib/dialog/dialog-history-storage'
 import { createDialogId } from '../lib/dialog/dialog-id'
 import {
+  createDialogTurnSelection,
   formatSelectedTurns,
-  selectRangeUpTo,
-  toggleShiftTurnSelection,
-  toggleSingleTurnSelection,
 } from '../lib/dialog/dialog-selection'
 import {
   createDialogSession,
   type DialogChannelStatus,
   type DialogSessionStatus,
 } from '../lib/dialog/dialog-session'
+import { planDialogRunStart } from '../lib/dialog/dialog-run-start'
 import { resolveDialogStt, type DialogStt } from '../lib/dialog/dialog-stt'
 import { buildSubtitlesView } from '../lib/dialog/dialog-subtitles'
 import {
@@ -198,9 +197,6 @@ export const useDialogStore = defineStore('dialog', () => {
     buildDialogFeedItems(turns.value, sessionBreaks.value)
   )
 
-  const selectedTurnIds = ref<string[]>([])
-  const selectionAnchorId = ref<string | null>(null)
-
   const selectionIncludeMe = computed({
     get: () => config.value.selectionIncludeMe ?? true,
     set: (value: boolean) => {
@@ -215,60 +211,24 @@ export const useDialogStore = defineStore('dialog', () => {
     },
   })
 
-  const hasSelection = computed(() => selectedTurnIds.value.length > 0)
-
-  const selectedTurns = computed<DialogTurn[]>(() => {
-    if (selectedTurnIds.value.length === 0) return []
-    const selectedSet = new Set(selectedTurnIds.value)
-    return turns.value.filter((turn) => selectedSet.has(turn.id))
+  const selection = createDialogTurnSelection({
+    turns,
+    includeMe: () => selectionIncludeMe.value,
   })
-
-  const activeSelectedTurns = computed<DialogTurn[]>(() => {
-    if (!selectionIncludeMe.value) {
-      return selectedTurns.value.filter((turn) => turn.side !== 'me')
-    }
-    return selectedTurns.value
-  })
-
-  const selectedCount = computed(() => selectedTurnIds.value.length)
-  const activeSelectedCount = computed(() => activeSelectedTurns.value.length)
-
-  function toggleTurnSelection(turnId: string, isShift: boolean) {
-    if (!isShift) {
-      if (selectedTurnIds.value.length === 0) return
-      toggleSingleTurn(turnId)
-      return
-    }
-    const result = toggleShiftTurnSelection(
-      selectedTurnIds.value,
-      turnId,
-      turns.value,
-      selectionAnchorId.value
-    )
-    selectedTurnIds.value = result.selectedIds
-    selectionAnchorId.value = result.anchorId
-  }
-
-  function toggleSingleTurn(turnId: string) {
-    const result = toggleSingleTurnSelection(
-      selectedTurnIds.value,
-      turnId,
-      selectionAnchorId.value
-    )
-    selectedTurnIds.value = result.selectedIds
-    selectionAnchorId.value = result.anchorId
-  }
-
-  function selectRangeUpToTurn(turnId: string) {
-    const result = selectRangeUpTo(
-      selectedTurnIds.value,
-      turnId,
-      turns.value,
-      selectionAnchorId.value
-    )
-    selectedTurnIds.value = result.selectedIds
-    selectionAnchorId.value = result.anchorId
-  }
+  const {
+    selectedTurnIds,
+    selectionAnchorId,
+    hasSelection,
+    selectedTurns,
+    activeSelectedTurns,
+    selectedCount,
+    activeSelectedCount,
+    toggleTurnSelection,
+    toggleSingleTurn,
+    selectRangeUpToTurn,
+    clearSelection,
+    setSelectedTurnIds,
+  } = selection
 
   async function copyTurnText(turnId: string) {
     const turn = turns.value.find((t) => t.id === turnId)
@@ -288,38 +248,8 @@ export const useDialogStore = defineStore('dialog', () => {
     if (result.success) useToastStore().toastKey('common.copied', 'success')
   }
 
-  function clearSelection() {
-    selectedTurnIds.value = []
-    selectionAnchorId.value = null
-  }
-
-  function setSelectedTurnIds(ids: string[], anchorId?: string | null) {
-    selectedTurnIds.value = ids
-    if (ids.length === 0) {
-      selectionAnchorId.value = null
-    } else if (
-      anchorId !== undefined &&
-      anchorId !== null &&
-      ids.includes(anchorId)
-    ) {
-      selectionAnchorId.value = anchorId
-    } else if (
-      !selectionAnchorId.value ||
-      !ids.includes(selectionAnchorId.value)
-    ) {
-      selectionAnchorId.value = ids[0]
-    }
-  }
-
   // Drop stale selection IDs if a draft turn disappears
-  watch(turns, (nextTurns) => {
-    if (selectedTurnIds.value.length === 0) return
-    const validIds = new Set(nextTurns.map((turn) => turn.id))
-    const pruned = selectedTurnIds.value.filter((id) => validIds.has(id))
-    if (pruned.length !== selectedTurnIds.value.length) {
-      setSelectedTurnIds(pruned)
-    }
-  })
+  watch(turns, (nextTurns) => selection.pruneSelection(nextTurns))
   const isActive = computed(
     () => status.value === 'starting' || status.value === 'running'
   )
@@ -641,47 +571,28 @@ export const useDialogStore = defineStore('dialog', () => {
             ...recordingExists.value,
             [recordingFile]: true,
           }
-          if (!isRecordingFailedEarly) {
-            recording.value = {
-              file: recordingFile,
-              startedAtMs: sessionStartedAtMs,
-            }
-            isRecordEnabled.value = true
-          } else if (!incompleteRecordingFiles.value.includes(recordingFile)) {
-            incompleteRecordingFiles.value = [
-              ...incompleteRecordingFiles.value,
-              recordingFile,
-            ]
-          }
         }
+        const plan = planDialogRunStart({
+          startedAtMs: sessionStartedAtMs,
+          breakId: `break-${sessionStartedAtMs}-${(nextBreakId += 1)}`,
+          recordingFile,
+          isRecordingFailedEarly,
+          sessionBreaks: sessionBreaks.value,
+          hasSegments: segments.value.length > 0,
+          incompleteRecordingFiles: incompleteRecordingFiles.value,
+        })
+        if (plan.activeRecording) {
+          recording.value = plan.activeRecording
+          isRecordEnabled.value = true
+        }
+        if (
+          plan.incompleteRecordingFiles.length !==
+          incompleteRecordingFiles.value.length
+        )
+          incompleteRecordingFiles.value = plan.incompleteRecordingFiles
         isRecordingLinked = Boolean(recordingFile)
-        const hasRecordingFile = Boolean(recordingFile)
-        const isFirstRun =
-          segments.value.length === 0 && sessionBreaks.value.length === 0
-        if (isFirstRun) {
-          sessionBreaks.value = [
-            {
-              id: `break-${sessionStartedAtMs}-${(nextBreakId += 1)}`,
-              timestampMs: sessionStartedAtMs,
-              isRecording: hasRecordingFile,
-              recordingFile,
-              action: 'started',
-            },
-          ]
-        } else {
-          const hadRecordingBefore = sessionBreaks.value.some(
-            (b) => b.isRecording
-          )
-          const action =
-            hasRecordingFile && !hadRecordingBefore ? 'started' : 'resumed'
-          sessionBreaks.value.push({
-            id: `break-${sessionStartedAtMs}-${(nextBreakId += 1)}`,
-            timestampMs: sessionStartedAtMs,
-            isRecording: hasRecordingFile,
-            recordingFile,
-            action,
-          })
-        }
+        const isFirstRun = plan.isFirstRun
+        sessionBreaks.value = plan.sessionBreaks
         if (!isFirstRun && dialogHistory.resume()) {
           if (hasMicrophone.value)
             dialogHistory.setSource('microphoneAndSystem')
@@ -739,7 +650,7 @@ export const useDialogStore = defineStore('dialog', () => {
       const settled = transcript.apply(
         side,
         part,
-        Math.max(sessionStartedAtMs, sessionStartedAtMs + Math.max(0, offsetMs))
+        sessionStartedAtMs + Math.max(0, offsetMs)
       )
       if (settled) translationQueue.enqueue(settled)
     },

@@ -1122,6 +1122,7 @@
     "microphoneLevel": "Микрофон деңгейі",
     "microphoneSystemDefault": "Жүйелік әдепкі",
     "microphoneTestHint": "Сигнал деңгейін тексеру үшін сөйлеп көріңіз.",
+    "microphoneTestBusy": "TyCo қазір дыбыс жазып жатыр. Микрофонды тексеру үшін бұл жазбаны тоқтатыңыз.",
     "microphoneUnavailableHint": "Таңдалған микрофон қазір қосылмаған; жүйенің әдепкі құрылғысы пайдаланылады.",
     "microphoneUnavailableTag": "қосылмаған",
     "model": "Модель",

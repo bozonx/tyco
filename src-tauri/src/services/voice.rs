@@ -940,6 +940,8 @@ fn run_capture_thread<A: AudioSource, L: AudioLevelSink, S: EventSink>(
             if gap > 0 {
                 pending.extend(std::iter::repeat_n(0.0, gap * channels));
             } else if channels == 1 {
+                // Only a mono playback capture fills gaps: a stereo one is a
+                // dialog, whose mix keeps its own clock (`DialogClock`).
                 // samples that came late, after silence stood in for them,
                 // put the stream ahead of real time: its silence is shortened
                 let excess = silence_excess(expected, frames, output_sample_rate_hz);
@@ -1308,7 +1310,7 @@ impl FrameConverter {
         self.converted.clear();
         self.downmix.prepare(interleaved);
         for frame in interleaved.chunks_exact(self.channels) {
-            let sample = self.fade_in.apply_f32(self.downmix.frame(frame));
+            let sample = self.fade_in.apply_f32(self.downmix.next_frame(frame));
             self.downsampler.push_f32(sample, &mut self.converted);
         }
         if self.converted.is_empty() {
@@ -1319,8 +1321,10 @@ impl FrameConverter {
             let (rms, peak) = compute_audio_level_f32(&self.converted);
             *level = (level.0.max(rms), level.1.max(peak));
         }
-        if let Ok(mut pending) = pending.lock() {
+        {
+            // a panic elsewhere must not silence the microphone for good
             const MAX_PENDING_SAMPLES: usize = TARGET_SAMPLE_RATE_HZ as usize * 30 * 2;
+            let mut pending = pending.locked();
             let missed = missed_input_samples.load(Ordering::Relaxed);
             if missed == 0 && pending.len() + self.converted.len() <= MAX_PENDING_SAMPLES {
                 pending.extend_from_slice(&self.converted);

@@ -1122,6 +1122,7 @@
     "microphoneLevel": "マイク入力レベル",
     "microphoneSystemDefault": "システム既定",
     "microphoneTestHint": "話しかけて入力レベルを確認してください。",
+    "microphoneTestBusy": "TyCo は現在音声を録音しています。マイクをテストするには、その録音を停止してください。",
     "microphoneUnavailableHint": "選択したマイクは現在接続されていません。システム既定のデバイスが使用されます。",
     "microphoneUnavailableTag": "未接続",
     "model": "モデル",

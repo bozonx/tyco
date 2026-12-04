@@ -1122,6 +1122,7 @@
     "microphoneLevel": "Рівень мікрофона",
     "microphoneSystemDefault": "Системний за замовчуванням",
     "microphoneTestHint": "Скажіть щось, щоб перевірити рівень сигналу.",
+    "microphoneTestBusy": "TyCo зараз записує звук. Зупиніть цей запис, щоб перевірити мікрофон.",
     "microphoneUnavailableHint": "Вибраний мікрофон зараз не підключено — використовуватиметься пристрій за замовчуванням.",
     "microphoneUnavailableTag": "не підключено",
     "model": "Модель",

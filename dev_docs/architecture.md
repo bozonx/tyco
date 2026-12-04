@@ -551,7 +551,9 @@ Both the mixed capture and Dialog align them in separate mixer lanes, lower
 likely speaker echo with `voice/echo_gate.rs`, then apply per-source loudness
 normalization and peak limiting. The echo gate compares level envelopes and
 looks back up to 500 ms. It can attenuate near-end speech during double talk.
-Native multi-channel input uses a block-wide, energy-weighted mono downmix.
+Native multi-channel input uses a block-wide, energy-weighted mono downmix;
+the weights of one stream move from block to block across the block, so that a
+change of balance does not step the level.
 Strongly anticorrelated duplicates are polarity-aligned before the sum.
 For mixed Listen, the microphone owns the callback watchdog and a fatal
 error from either source ends the capture.
@@ -568,7 +570,9 @@ from the user ends these retries.
 A microphone that delivers only digital zeros (below -120 dBFS) for 3 s while
 unmuted, typically one muted in hardware or blocked by the system's privacy
 settings, emits `inputSilent` once; the webview shows a warning and the
-capture goes on. A capture that ends with an error says what failed in
+capture goes on. Only from the start: a source with a noise gate (a noise
+suppression filter) delivers zeros in every pause, and a microphone that was
+heard is not suspected again until it is unmuted or comes back. A capture that ends with an error says what failed in
 `kind`: `microphone`, `playback` (the sound of the computer) or `backlog`
 (the buffers filled because the receiver stalled); the webview tells the user
 accordingly. Only `backlog` marks a recording incomplete: after any other
@@ -610,7 +614,8 @@ every capture, dictation included, also writes a WAV of the bytes it sends
 on a thread of its own behind a bounded queue (`RecordingSink`). Chunks that
 do not fit a full queue are owed and sent as silence when it frees or when
 the recording closes. The writer drains queued audio, then writes any owed
-silence and the final limiter samples in order. A gap over one minute or a failed write stops the
+silence and the final limiter samples in order; a recording that failed ends
+at its last audio, without the silence it was owed. A gap over one minute or a failed write stops the
 recording only and sends `recordingFailed` on the audio channel, and the
 webview names the file in `incompleteRecordingFiles` of its history entry. A file whose
 headers fail, or that received no audio, is removed. The capture's end, a stop or quit
@@ -696,6 +701,12 @@ Session meters enumerate all active render endpoints on each poll, including
 applications routed away from the default device. Opening and dropping source
 watches runs on the blocking pool, not the async executor.
 
+Every provider stamps its text with the time of the audio it heard, which the
+dialog orders the speech of its two channels by. Gemini Live sends no times of
+its own: its text gets the time of the turn it closes, counted on the audio
+read, silence skipped by its endpointing included. Its key goes in the
+`x-goog-api-key` header only, never in the URL.
+
 Live STT connection policy is separate from capture lifetime. Gemini rotates
 connections gracefully after eight minutes of wall time or audio, and earlier
 on `goAway`. The capture and its bounded in-memory queue remain alive while the
@@ -722,6 +733,14 @@ are bounded to thirty seconds while capture continues. A voice reply passes the
 heard message to correction and, when an AI request is chosen in the result menu
 or through a buffered shortcut, uses it as context and the dictated text as the
 request. This context belongs to one activation only.
+
+In the quick window a voice input shares the microphone with others through
+`createDictationOwnership`: an input whose start or capture another input takes
+over is told `superseded`, so that none shows a recording that does not run.
+The desktop sends the release of a held voice hotkey (Push-to-Talk) once the
+window shows, possibly before the input it ends listens: `stores/voice-signals.ts`
+listens from the start of the window and keeps a release nobody took for the
+next input of that activation (`lib/voice/voice-release-signals.ts`).
 
 Retention and polling tests supply timestamps or virtual time instead of sleeping.
 The remaining device and compositor behavior belongs to desktop smoke tests.

@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted } from 'vue'
 import { desktopClient } from '../lib/desktop/client'
 import { useGlobalHotkeysStore } from '../stores/global-hotkeys'
 import { useDesktopStore } from '../stores/desktop'
+import { useVoiceSignalsStore } from '../stores/voice-signals'
 import { DESKTOP_EVENTS } from '@tyco/shared'
 
 /**
@@ -19,6 +20,9 @@ export function useVoiceFinishSignal(
 ) {
   const desktopStore = useDesktopStore()
   const hotkeys = useGlobalHotkeysStore()
+  // created with the window: a release that comes before this input listens
+  // is kept for it
+  const voiceSignals = release ? useVoiceSignalsStore() : undefined
   const unlisten: (() => void)[] = []
   let unmounted = false
   const isCurrent = (activationId: number) =>
@@ -38,13 +42,14 @@ export function useVoiceFinishSignal(
       })
       .then(keep)
       .catch(() => undefined)
-    if (release)
-      void desktopClient
-        .listen(DESKTOP_EVENTS.VOICE_RELEASE, (activationId) => {
-          if (isCurrent(activationId)) release()
+    if (release && voiceSignals)
+      keep(
+        voiceSignals.subscribeRelease((activationId) => {
+          if (!isCurrent(activationId)) return false
+          release()
+          return true
         })
-        .then(keep)
-        .catch(() => undefined)
+      )
   })
   onUnmounted(() => {
     unmounted = true

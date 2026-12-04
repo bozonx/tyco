@@ -1122,6 +1122,7 @@
     "microphoneLevel": "마이크 입력 레벨",
     "microphoneSystemDefault": "시스템 기본값",
     "microphoneTestHint": "말을 해서 입력 신호 레벨을 확인하세요.",
+    "microphoneTestBusy": "TyCo가 지금 소리를 녹음하고 있습니다. 마이크를 테스트하려면 해당 녹음을 중지하세요.",
     "microphoneUnavailableHint": "선택한 마이크가 현재 연결되어 있지 않아 시스템 기본 장치가 사용됩니다.",
     "microphoneUnavailableTag": "연결 안 됨",
     "model": "모델",

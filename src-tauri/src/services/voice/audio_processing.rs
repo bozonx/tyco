@@ -195,6 +195,12 @@ impl Downsampler {
 pub(crate) struct ChannelDownmix {
     power: Vec<f64>,
     weights: Vec<f64>,
+    /// The weights the previous block ended with, see `next_frame`.
+    previous_weights: Vec<f64>,
+    has_previous: bool,
+    /// Frames of the prepared block, and how many `next_frame` has mixed.
+    block_frames: usize,
+    block_index: usize,
 }
 
 impl ChannelDownmix {
@@ -202,6 +208,10 @@ impl ChannelDownmix {
         Self {
             power: vec![0.0; channels],
             weights: vec![1.0; channels],
+            previous_weights: vec![1.0; channels],
+            has_previous: false,
+            block_frames: 0,
+            block_index: 0,
         }
     }
 
@@ -214,6 +224,17 @@ impl ChannelDownmix {
         if channels < 2 {
             return;
         }
+        if self.has_previous {
+            // where the ramp of the previous block ended
+            if self.block_index < self.block_frames {
+                let weights = self.ramped_weights_at(self.block_index);
+                self.previous_weights = weights;
+            } else {
+                self.previous_weights.clone_from(&self.weights);
+            }
+        }
+        self.block_frames = samples.len() / channels;
+        self.block_index = 0;
         self.power.fill(0.0);
         for frame in samples.chunks_exact(channels) {
             for (&sample, power) in frame.iter().zip(&mut self.power) {
@@ -251,14 +272,58 @@ impl ChannelDownmix {
         }
     }
 
+    /// One frame mixed with the weights of the prepared block, for a
+    /// downmix shared by several streams.
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
     pub(crate) fn frame<T>(&self, frame: &[T]) -> f32
+    where
+        T: Copy,
+        f32: cpal::FromSample<T>,
+    {
+        Self::mix(frame, &self.weights)
+    }
+
+    /// The next frame of the prepared block of one stream, with the weights
+    /// moving from those of the previous block to the new ones across the
+    /// block: a change of balance between blocks does not step the level.
+    pub(crate) fn next_frame<T>(&mut self, frame: &[T]) -> f32
+    where
+        T: Copy,
+        f32: cpal::FromSample<T>,
+    {
+        if self.weights.len() < 2 {
+            return Self::mix(frame, &self.weights);
+        }
+        self.block_index += 1;
+        let mixed = if self.has_previous && self.block_index < self.block_frames {
+            let weights = self.ramped_weights_at(self.block_index);
+            Self::mix(frame, &weights)
+        } else {
+            Self::mix(frame, &self.weights)
+        };
+        if self.block_index >= self.block_frames {
+            self.has_previous = true;
+        }
+        mixed
+    }
+
+    fn ramped_weights_at(&self, index: usize) -> Vec<f64> {
+        let share = index as f64 / self.block_frames.max(1) as f64;
+        self.previous_weights
+            .iter()
+            .zip(&self.weights)
+            .map(|(previous, target)| previous + (target - previous) * share)
+            .collect()
+    }
+
+    fn mix<T>(frame: &[T], weights: &[f64]) -> f32
     where
         T: Copy,
         f32: cpal::FromSample<T>,
     {
         frame
             .iter()
-            .zip(&self.weights)
+            .zip(weights)
             .map(|(&sample, weight)| f64::from(sanitize_sample(f32::from_sample(sample))) * weight)
             .sum::<f64>() as f32
     }
@@ -341,6 +406,25 @@ mod tests {
         downmix.prepare(&independent);
         assert_eq!(downmix.frame(&independent[..2]), 0.25);
         assert_eq!(downmix.frame(&independent[2..]), 0.25);
+    }
+
+    #[test]
+    fn mono_mix_moves_to_a_new_balance_across_a_block() {
+        let mut downmix = ChannelDownmix::new(2);
+        let left = [0.5_f32, 0.0, 0.5, 0.0];
+        downmix.prepare(&left);
+        // the first block starts at its own weights
+        assert_eq!(downmix.next_frame(&left[..2]), 0.5);
+        assert_eq!(downmix.next_frame(&left[2..]), 0.5);
+        let right = [0.0_f32, 0.5, 0.0, 0.5, 0.0, 0.5, 0.0, 0.5];
+        downmix.prepare(&right);
+        let ramp: Vec<f32> = right
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|frame| downmix.next_frame(frame))
+            .collect();
+        assert_eq!(ramp, vec![0.125, 0.25, 0.375, 0.5]);
     }
 
     /// RMS of a sine at `frequency_hz` after downsampling 48 kHz to 16 kHz

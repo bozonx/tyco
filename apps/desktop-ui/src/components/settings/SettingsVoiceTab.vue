@@ -171,6 +171,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 
 import { useI18n } from '../../composables/use-i18n'
 import { useSettingsContext } from '../../composables/use-settings-context'
+import { useSoundCaptureActivity } from '../../composables/use-sound-capture-activity'
 import useToast from '../../composables/use-toast'
 import { useVoiceRecordingMeter } from '../../composables/use-voice-recording-meter'
 import {
@@ -179,6 +180,10 @@ import {
 } from '../../lib/locale/language'
 import { tauriNetIpc } from '../../lib/net/tauri-net'
 import { createSecretKeyEditor } from '../../lib/settings/secret-key-editor'
+import {
+  asDictationError,
+  describeDictationError,
+} from '../../lib/stt/dictation-error'
 import { DICTATION_LANGUAGE_AUTO } from '../../lib/stt/dictation-language'
 import { DEFAULT_GEMINI_LIVE_MODEL } from '../../lib/stt/gemini-live-provider'
 import {
@@ -194,6 +199,7 @@ import {
 } from '../../lib/stt/stt-client'
 import { activeSttModel } from '../../lib/stt/stt-config'
 import type { ControlOption } from '../../lib/ui/control-option'
+import { SOUND_CAPTURE_IDLE_MS } from '../../lib/voice/sound-capture-activity'
 import { useSecretsStore } from '../../stores/secrets'
 import Button from '../common/Button.vue'
 import FieldInput from '../common/FieldInput.vue'
@@ -224,6 +230,16 @@ const hasLoadedDevices = ref(false)
 const isTestingMic = ref(false)
 const micTestError = ref<string>()
 let micTestRun = 0
+/**
+ * Another capture records: a test would take the microphone over from a
+ * dictation, or be refused by a dialog. The test's own levels count for a
+ * moment after it stops.
+ */
+const isSoundCaptureActive = useSoundCaptureActivity()
+let micTestStoppedAtMs = 0
+const isSoundBusyElsewhere = () =>
+  isSoundCaptureActive.value &&
+  Date.now() - micTestStoppedAtMs > SOUND_CAPTURE_IDLE_MS
 const { audioLevel, audioPeak } = useVoiceRecordingMeter(
   () => isTestingMic.value
 )
@@ -263,10 +279,14 @@ const microphoneWarning = computed(() => {
 const micTester = createMicrophoneTester({
   ipc: tauriNetIpc,
   onStopped: () => {
+    micTestStoppedAtMs = Date.now()
     isTestingMic.value = false
   },
   onError: (message) => {
-    micTestError.value = message
+    micTestError.value = describeDictationError(
+      asDictationError('microphoneLost', new Error(message)),
+      t
+    )
     isTestingMic.value = false
   },
 })
@@ -283,18 +303,28 @@ async function refreshInputDevices() {
 async function startMicTest(deviceId = selectedMicrophoneId.value) {
   const run = ++micTestRun
   micTestError.value = undefined
+  if (!isTestingMic.value && isSoundBusyElsewhere()) {
+    micTestError.value = t('settings.microphoneTestBusy')
+    return
+  }
+  // a microphone plugged in since the list was read shows up
+  void refreshInputDevices()
   try {
     isTestingMic.value = true
     await micTester.start(deviceId || undefined)
   } catch (error) {
     if (run !== micTestRun) return
     isTestingMic.value = false
-    micTestError.value = error instanceof Error ? error.message : String(error)
+    micTestError.value = describeDictationError(
+      asDictationError('microphone', error),
+      t
+    )
   }
 }
 
 async function stopMicTest() {
   micTestRun += 1
+  micTestStoppedAtMs = Date.now()
   isTestingMic.value = false
   await micTester.stop()
 }
@@ -320,11 +350,16 @@ function setMicrophoneId(value: string | number | undefined) {
   }
 }
 
+/** Back from the system sound settings: the microphones may have changed */
+const refreshOnFocus = () => void refreshInputDevices()
+
 onMounted(() => {
   void refreshInputDevices()
+  window.addEventListener('focus', refreshOnFocus)
 })
 
 onUnmounted(() => {
+  window.removeEventListener('focus', refreshOnFocus)
   void micTester.stop()
 })
 

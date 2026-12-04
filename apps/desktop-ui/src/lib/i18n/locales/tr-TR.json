@@ -1122,6 +1122,7 @@
     "microphoneLevel": "Mikrofon seviyesi",
     "microphoneSystemDefault": "Sistem varsayılanı",
     "microphoneTestHint": "Giriş seviyesini kontrol etmek için konuşun.",
+    "microphoneTestBusy": "TyCo şu anda ses kaydediyor. Mikrofonu test etmek için bu kaydı durdurun.",
     "microphoneUnavailableHint": "Seçili mikrofon şu anda bağlı değil; sistem varsayılan aygıtı kullanılacak.",
     "microphoneUnavailableTag": "bağlı değil",
     "model": "Model",

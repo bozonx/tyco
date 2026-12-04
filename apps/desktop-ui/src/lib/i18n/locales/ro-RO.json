@@ -1122,6 +1122,7 @@
     "microphoneLevel": "Nivel microfon",
     "microphoneSystemDefault": "Implicit de sistem",
     "microphoneTestHint": "Vorbiți pentru a verifica nivelul de intrare.",
+    "microphoneTestBusy": "TyCo înregistrează sunet chiar acum. Opriți această înregistrare pentru a testa microfonul.",
     "microphoneUnavailableHint": "Microfonul selectat este deconectat; va fi folosit dispozitivul implicit al sistemului.",
     "microphoneUnavailableTag": "neconectat",
     "model": "Model",

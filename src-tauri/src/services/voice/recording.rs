@@ -162,17 +162,24 @@ impl<W: Write> OggOpusWriter<W> {
     pub fn push(&mut self, samples: &[i16]) -> io::Result<()> {
         self.pending.extend_from_slice(samples);
         let frame_len = self.frame_samples * self.channels;
+        // taken out while encoding, so that frames are read in place
+        let mut pending = std::mem::take(&mut self.pending);
         let mut offset = 0;
-        while self.pending.len() - offset >= frame_len * 2 {
-            let frame: Vec<i16> = self.pending[offset..offset + frame_len].to_vec();
-            offset += frame_len;
-            if let Err(error) = self.encode_frame(&frame, self.frame_samples, false) {
-                self.pending.drain(..offset - frame_len);
-                return Err(error);
+        let mut result = Ok(());
+        while pending.len() - offset >= frame_len * 2 {
+            if let Err(error) = self.encode_frame(
+                &pending[offset..offset + frame_len],
+                self.frame_samples,
+                false,
+            ) {
+                result = Err(error);
+                break;
             }
+            offset += frame_len;
         }
-        self.pending.drain(..offset);
-        Ok(())
+        pending.drain(..offset);
+        self.pending = pending;
+        result
     }
 
     /// `samples`: how many of the frame's samples per channel are real; the
@@ -605,8 +612,15 @@ impl RecordingSink {
                         limiter.finish().into_iter().map(float_to_pcm16).collect()
                     })
             };
+            // a failed recording ends where its audio stopped: the silence
+            // owed to a stalled queue would only pad it past the failure
+            let silence_samples = if self.is_failed.load(Ordering::SeqCst) {
+                0
+            } else {
+                self.owed_samples
+            };
             *self.final_audio.locked() = FinalAudio {
-                silence_samples: self.owed_samples,
+                silence_samples,
                 tail,
             };
             // Disconnect after publishing the tail. The writer drains the queue first.
@@ -625,7 +639,10 @@ impl RecordingSink {
                     "The call recording writer for {} did not finish in time; it will finalize in the background",
                     self.name
                 );
-                BACKGROUND_WRITERS.locked().push(thread);
+                let mut writers = BACKGROUND_WRITERS.locked();
+                // the writers that finished meanwhile need no waiting at quit
+                writers.retain(|writer| !writer.is_finished());
+                writers.push(thread);
                 return;
             }
             if thread.join().is_err() {
@@ -937,7 +954,26 @@ mod tests {
     }
 
     #[test]
-    fn stopping_writes_owed_silence_and_reports_an_overlong_stall() {
+    fn stopping_writes_owed_silence() {
+        let folder = temp_folder("owed-at-stop");
+        let recording = target(&folder);
+        let mut sink = RecordingSink::start(request(recording.clone()), 16_000, 1).unwrap();
+        sink.push(&vec![100; 1_000]);
+        sink.max_owed_samples = 600;
+        sink.owe(500);
+        assert!(sink.finish().is_none());
+
+        let bytes = std::fs::read(recording.shared_path).unwrap();
+        let pages = pages(&bytes);
+        let pre_skip = u64::from(u16::from_le_bytes(
+            pages[0].body[10..12].try_into().unwrap(),
+        ));
+        assert_eq!(pages.last().unwrap().granule - pre_skip, 1_500 * 3);
+        let _ = std::fs::remove_dir_all(folder);
+    }
+
+    #[test]
+    fn an_overlong_stall_ends_the_file_at_its_last_audio() {
         let folder = temp_folder("stall-at-stop");
         let recording = target(&folder);
         let mut sink = RecordingSink::start(request(recording.clone()), 16_000, 1).unwrap();
@@ -951,7 +987,8 @@ mod tests {
         let pre_skip = u64::from(u16::from_le_bytes(
             pages[0].body[10..12].try_into().unwrap(),
         ));
-        assert_eq!(pages.last().unwrap().granule - pre_skip, 1_600 * 3);
+        // no silence pads the file past the failure
+        assert_eq!(pages.last().unwrap().granule - pre_skip, 1_000 * 3);
         let _ = std::fs::remove_dir_all(folder);
     }
 

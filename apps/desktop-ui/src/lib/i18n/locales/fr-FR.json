@@ -1122,6 +1122,7 @@
     "microphoneLevel": "Niveau du microphone",
     "microphoneSystemDefault": "Par défaut du système",
     "microphoneTestHint": "Parlez pour vérifier le niveau d’entrée.",
+    "microphoneTestBusy": "TyCo enregistre du son en ce moment. Arrêtez cet enregistrement pour tester le microphone.",
     "microphoneUnavailableHint": "Le microphone sélectionné est actuellement déconnecté ; le périphérique par défaut du système sera utilisé.",
     "microphoneUnavailableTag": "déconnecté",
     "model": "Modèle",

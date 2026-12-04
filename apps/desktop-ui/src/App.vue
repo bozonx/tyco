@@ -41,10 +41,13 @@ import QuickOverlay from './components/quick/QuickOverlay.vue'
 import { useAppRuntime } from './composables/use-app-runtime'
 import { useDesktopStore } from './stores/desktop'
 import { useImageViewerStore } from './stores/image-viewer'
+import { useVoiceSignalsStore } from './stores/voice-signals'
 
 const { settingsShutdown, t, isQuickWindow, navPanelStore } = useAppRuntime()
 const desktop = useDesktopStore()
 const imageViewer = useImageViewerStore()
+// a Push-to-Talk release can come before the voice input that it ends mounts
+if (isQuickWindow) useVoiceSignalsStore()
 /** The data folder is not there or not set up yet: nothing else can work */
 const isUserDataMissing = computed(
   () =>

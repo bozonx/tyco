@@ -48,6 +48,25 @@ describe('dictation-error', () => {
     expect(isRetryableDictationError(refused)).toBe(true)
   })
 
+  it('classifies localized Windows socket errors by their code', () => {
+    // the system's message is in the user's language, its code is not
+    expect(
+      asDictationError(
+        'provider',
+        new Error('IO error: Подключение не установлено (os error 10061)')
+      ).kind
+    ).toBe('localServerUnavailable')
+    expect(
+      asDictationError(
+        'provider',
+        new Error('IO error: Этот хост неизвестен. (os error 11001)')
+      ).kind
+    ).toBe('connection')
+    expect(
+      asDictationError('provider', new Error('code (os error 100610)')).kind
+    ).toBe('provider')
+  })
+
   it('classifies 401/403 credentials failures as auth errors fixable in settings', () => {
     const auth = asDictationError(
       'provider',

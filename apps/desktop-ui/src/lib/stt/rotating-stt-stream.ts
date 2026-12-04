@@ -21,8 +21,8 @@ export async function createRotatingSttStream(
   let carry: AudioChunk | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
 
-  const bytesPerSecond =
-    request.sampleRate * 2 * ((request as { channels?: number }).channels ?? 1)
+  /** Time is counted on the audio: PCM16 mono, as every provider takes it */
+  const bytesPerSecond = request.sampleRate * 2
   const openConnection = async (
     first?: IteratorResult<{ data: Uint8Array }>
   ) => {
@@ -56,8 +56,12 @@ export async function createRotatingSttStream(
     timer = setTimeout(() => {
       rotate = true
     }, maxConnectionMs)
+    // a rotation opens its connection under its own deadline, which the
+    // session's cancellation ends too
     const connectSignal =
-      first !== undefined ? AbortSignal.timeout(20_000) : request.connectSignal
+      first !== undefined
+        ? AbortSignal.any([request.signal, AbortSignal.timeout(20_000)])
+        : request.connectSignal
     try {
       return await open({ ...request, audio, connectSignal }, () => {
         rotate = true

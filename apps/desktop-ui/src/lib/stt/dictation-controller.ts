@@ -1,12 +1,10 @@
 import type { UserConfig } from '@tyco/shared'
 import type { SecretsStatus } from '../net/secrets'
-import { DictationError } from './dictation-error'
-import { assertSttKeyAvailable } from './stt-readiness'
+import { resolveReadySttModel } from './stt-readiness'
 import { dictationLanguageFor } from './dictation-language'
 import type { LiveTranscriptState } from './live-transcript'
 import type { LiveDictation, LiveDictationStart } from './live-dictation'
-import { buildSttCatalog, isKeyRequiredForSttProvider } from './stt-client'
-import { activeSttModel, type SttModel } from './stt-config'
+import type { SttModel } from './stt-config'
 import type { DictationTarget } from './dictation-target'
 
 export interface DictationHandlers extends Pick<
@@ -57,28 +55,14 @@ export function createDictationController(
   }: DictationHandlers) => {
     const runGeneration = ++generation
     const sttConfig = deps.getConfig().stt
-    const model = activeSttModel(sttConfig)
-    try {
-      buildSttCatalog(model)
-    } catch {
-      throw new DictationError(
-        'incompleteConfig',
-        deps.translate('toast.sttModelIncomplete')
-      )
-    }
-    const needsKey = isKeyRequiredForSttProvider(model.provider)
-    if (needsKey) {
-      try {
-        await deps.refreshSecrets()
-      } catch {
-        if (runGeneration !== generation) return
-        throw new Error(deps.translate('toast.voiceKeyCheckFailed'))
-      }
-      if (runGeneration !== generation) return
-      assertSttKeyAvailable(deps.getSecrets(), model.provider, deps.translate)
-    }
-
-    if (runGeneration !== generation) return
+    // a stop or cancel while the key is checked gives this start up
+    const ready = await resolveReadySttModel(
+      sttConfig,
+      deps,
+      () => runGeneration === generation
+    )
+    if (!ready) return
+    const { model, hasApiKey: needsKey } = ready
     await deps.dictation.start({
       model,
       microphoneId: sttConfig.microphoneId,

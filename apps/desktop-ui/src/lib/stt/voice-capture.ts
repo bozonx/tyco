@@ -116,15 +116,17 @@ export function createVoiceCaptureControl(
       let nextCaptureOffset = 0
       const isDialog = source?.kind === 'dialog'
       const queue = createAsyncQueue<CapturedAudioChunk>({
+        // A dialog drops its oldest audio instead: its call recording goes
+        // on, and the byte offsets tell the dialog what its providers missed.
         dropOldest: isDialog,
         // the bytes are the limit, not the number of chunks
         maxCount: Number.MAX_SAFE_INTEGER,
         maxBytes: 4 * 1024 * 1024,
         sizeOf: (chunk) => chunk.data.byteLength,
+        // only a dictation overflows: the provider fell behind, it is stopped
         onOverflow: () => {
           overflowed = true
-          // Do not kill an active call recording just because the STT consumer fell behind.
-          if (!isRecorded && captureSessionId !== undefined)
+          if (captureSessionId !== undefined)
             void ipc
               .invoke('stop_voice_capture', { sessionId: captureSessionId })
               .catch(() => undefined)
@@ -192,7 +194,7 @@ export function createVoiceCaptureControl(
           await ipc
             .invoke('stop_voice_capture', { sessionId: captureSessionId })
             .catch(() => undefined)
-        } else if (overflowed && !isRecorded) {
+        } else if (overflowed) {
           await ipc
             .invoke('stop_voice_capture', { sessionId: captureSessionId })
             .catch(() => undefined)

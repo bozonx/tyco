@@ -238,6 +238,12 @@ export function createVoiceRecognition(deps: VoiceRecognitionDependencies) {
     return describeDictationError(error, t)
   }
 
+  /**
+   * A failed start whose error the caller shows in place (`'keep'`): the input
+   * stays open on it rather than closing
+   */
+  let hasKeptStartError = false
+
   /** The session `onCancelled` was last told about: it is told once */
   let cancelledGeneration: number | undefined
 
@@ -306,7 +312,6 @@ export function createVoiceRecognition(deps: VoiceRecognitionDependencies) {
     const generation = sessionGeneration
     let signal = voiceSession.signal
     const isCurrent = () => generation === sessionGeneration && !signal?.aborted
-    let keptStartError = false
     isFinishing.value = true
     voiceSession.stopTimer()
     contextual?.markFinishing()
@@ -318,7 +323,8 @@ export function createVoiceRecognition(deps: VoiceRecognitionDependencies) {
       signal = voiceSession.signal
       if (!isCurrent()) return
       if (!hasSession || signal?.aborted) {
-        if (!keptStartError) notifyCancelled()
+        // a start error shown in place stays until the user dismisses it
+        if (!hasKeptStartError) notifyCancelled()
         return
       }
       hasSession = false
@@ -567,7 +573,7 @@ export function createVoiceRecognition(deps: VoiceRecognitionDependencies) {
           message || t('toast.voiceRecognitionFailed')
         )
         if (outcome === 'keep') {
-          keptStartError = true
+          hasKeptStartError = true
           return
         }
         if (outcome !== 'handled') {
@@ -582,13 +588,10 @@ export function createVoiceRecognition(deps: VoiceRecognitionDependencies) {
         isStarted.value = false
         isTranscribing.value = false
         isFinishing.value = false
-        if (signal?.aborted && !keptStartError && !hasKeptStartError)
-          notifyCancelled()
+        if (signal?.aborted && !hasKeptStartError) notifyCancelled()
       }
     }
   }
-
-  let hasKeptStartError = false
 
   /**
    * The microphone or the provider failed mid-dictation; the text so far is

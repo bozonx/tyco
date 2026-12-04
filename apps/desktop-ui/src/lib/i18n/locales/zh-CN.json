@@ -1122,6 +1122,7 @@
     "microphoneLevel": "麦克风电平",
     "microphoneSystemDefault": "系统默认",
     "microphoneTestHint": "请说话以检查麦克风输入音量。",
+    "microphoneTestBusy": "TyCo 正在录音。请先停止该录音，再测试麦克风。",
     "microphoneUnavailableHint": "所选麦克风当前未连接，将使用系统默认设备。",
     "microphoneUnavailableTag": "未连接",
     "model": "模型",

@@ -1122,6 +1122,7 @@
     "microphoneLevel": "Mikrofonpegel",
     "microphoneSystemDefault": "Systemstandard",
     "microphoneTestHint": "Sprechen Sie, um den Eingangspegel zu prüfen.",
+    "microphoneTestBusy": "TyCo nimmt gerade Ton auf. Beenden Sie diese Aufnahme, um das Mikrofon zu testen.",
     "microphoneUnavailableHint": "Das ausgewählte Mikrofon ist derzeit getrennt; stattdessen wird das Systemstandardgerät verwendet.",
     "microphoneUnavailableTag": "nicht verbunden",
     "model": "Modell",
