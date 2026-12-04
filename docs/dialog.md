@@ -36,6 +36,10 @@ TyCo remembers your choice.
   recording and transcribing. If the microphone disconnects, the dialog can
   continue with computer audio. Turn the microphone back on once it is available.
 
+Computer audio includes sound sent to non-default outputs, such as a call
+routed to a headset while other apps use speakers. On Windows, when process
+loopback is unavailable, endpoint capture can also pick up TyCo's own sounds.
+
 Hover over a bubble to see who spoke and when.
 
 With speakers, TyCo lowers likely call echo in the microphone. Headphones give

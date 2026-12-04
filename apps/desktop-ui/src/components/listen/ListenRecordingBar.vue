@@ -223,21 +223,17 @@ const transcriptPlaceholder = computed(() =>
     : t('listen.listeningPlaceholder')
 )
 
-const isErrorNotice = computed(
-  () =>
-    !props.model.isSourceLost.value &&
-    !isWaitingForApp.value &&
-    Boolean(props.model.errorText.value)
-)
+const isErrorNotice = computed(() => Boolean(props.model.errorText.value))
 
 const notice = computed(() => {
   const { source, isSourceLost, errorText } = props.model
+  if (errorText.value) return errorText.value
   if (isSourceLost.value) return t('listen.sourceLost')
   if (isWaitingForApp.value && source.value.kind === 'application')
     return t('listen.waitingFor', {
       app: activeAppLabel.value ?? source.value.appId,
     })
-  return errorText.value
+  return ''
 })
 </script>
 

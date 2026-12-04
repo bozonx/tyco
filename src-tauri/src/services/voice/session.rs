@@ -66,6 +66,7 @@ struct CaptureState {
 pub struct VoiceSessionState {
     session: Mutex<CaptureState>,
     capture_operation_lock: tokio::sync::Mutex<()>,
+    pub(crate) source_switch_lock: tokio::sync::Mutex<()>,
     next_id: AtomicU64,
 }
 impl Default for VoiceSessionState {
@@ -73,6 +74,7 @@ impl Default for VoiceSessionState {
         Self {
             session: Mutex::new(CaptureState::default()),
             capture_operation_lock: tokio::sync::Mutex::new(()),
+            source_switch_lock: tokio::sync::Mutex::new(()),
             next_id: AtomicU64::new(1),
         }
     }
@@ -80,6 +82,16 @@ impl Default for VoiceSessionState {
 impl VoiceSessionState {
     pub fn can_start(&self) -> bool {
         !self.session.locked().is_stopping
+    }
+
+    pub(crate) fn has_stopping_capture(&self) -> bool {
+        self.session
+            .locked()
+            .session
+            .as_ref()
+            .is_some_and(|session| {
+                session.stop_flag.load(Ordering::SeqCst) && !session.thread.is_finished()
+            })
     }
 
     /// Recheck under the shutdown lock after potentially slow device setup.
@@ -100,12 +112,44 @@ impl VoiceSessionState {
 
     /// Takes the running capture if it is the one `id` names; `None` takes any.
     /// A late stop from a dictation that is over must not end the next one.
+    #[cfg(test)]
     pub fn take(&self, id: Option<u64>) -> Option<VoiceCaptureSession> {
         let mut guard = self.session.locked();
         match (id, guard.session.as_ref()) {
             (Some(id), Some(session)) if session.id != id => None,
             _ => guard.session.take(),
         }
+    }
+
+    pub(crate) fn request_stop(&self, id: Option<u64>, superseded: bool) -> Option<u64> {
+        let guard = self.session.locked();
+        let session = guard.session.as_ref()?;
+        if id.is_some_and(|id| id != session.id) {
+            return None;
+        }
+        if superseded {
+            session.superseded.store(true, Ordering::SeqCst);
+        }
+        session.stop_flag.store(true, Ordering::SeqCst);
+        Some(session.id)
+    }
+
+    pub(crate) fn poll_stop(&self, id: u64) -> Option<Result<(), AppError>> {
+        let mut guard = self.session.locked();
+        let Some(session) = guard.session.as_ref().filter(|session| session.id == id) else {
+            return Some(Ok(()));
+        };
+        if !session.thread.is_finished() {
+            return None;
+        }
+        let session = guard.session.take()?;
+        drop(guard);
+        Some(
+            session
+                .thread
+                .join()
+                .map_err(|_| AppError::Failed("Voice capture thread panicked".into())),
+        )
     }
 
     /// Whether the running capture is a dialog, which no other capture
@@ -131,14 +175,28 @@ impl VoiceSessionState {
             .is_some_and(|session| session.is_dialog)
     }
 
-    /// Where a switch of the source reaches the running capture `id`.
-    pub fn switch_slot(&self, id: u64) -> Option<SourceSwitchSlot> {
+    pub(crate) fn request_source_switch(
+        &self,
+        id: u64,
+        request: SourceSwitch,
+    ) -> Result<(), AppError> {
         let guard = self.session.locked();
-        guard
+        let session = guard
             .session
             .as_ref()
-            .filter(|session| session.id == id && !session.is_dialog)
-            .map(|session| Arc::clone(&session.switch))
+            .filter(|session| {
+                session.id == id
+                    && !session.is_dialog
+                    && !session.stop_flag.load(Ordering::SeqCst)
+                    && !session.thread.is_finished()
+            })
+            .ok_or_else(|| AppError::Stale("The capture to switch is no longer running".into()))?;
+        let mut slot = session.switch.locked();
+        if session.stop_flag.load(Ordering::SeqCst) {
+            return Err(AppError::Stale("The capture is stopping".into()));
+        }
+        *slot = Some(request);
+        Ok(())
     }
 
     pub fn allocate_session_id(&self) -> u64 {
@@ -242,6 +300,24 @@ mod tests {
         assert!(capture.stop_until(std::time::Instant::now()).is_err());
         assert!(stop_flag.load(Ordering::SeqCst));
         release.send(()).unwrap();
+    }
+
+    #[test]
+    fn a_pending_stop_keeps_ownership_until_the_worker_finishes() {
+        let state = VoiceSessionState::default();
+        let (release, waiting) = mpsc::channel();
+        let mut capture = session(1);
+        capture.thread = std::thread::spawn(move || waiting.recv().unwrap());
+        assert!(state.install(capture).is_ok());
+        assert_eq!(state.request_stop(Some(1), false), Some(1));
+        assert!(state.poll_stop(1).is_none());
+        assert_eq!(state.request_stop(Some(1), false), Some(1));
+        assert!(state.install(session(2)).is_err());
+        release.send(()).unwrap();
+        let capture = state.shutdown().unwrap();
+        capture
+            .stop_until(std::time::Instant::now() + std::time::Duration::from_secs(1))
+            .unwrap();
     }
 
     #[test]

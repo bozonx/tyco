@@ -204,6 +204,47 @@ describe('createLiveDictation', () => {
     expect(t.capture.start).toHaveBeenCalledTimes(2)
   })
 
+  it('ignores late results from an aborted provider after a new start', async () => {
+    const t = setup()
+    const oldParts = t.parts
+    const newParts = createAsyncQueue<TranscriptPart>()
+    const onOldText = vi.fn()
+    const onNewText = vi.fn()
+    const transcribeLive = vi
+      .fn<SttClient['transcribeLive']>()
+      .mockReturnValueOnce(oldParts.values)
+      .mockReturnValueOnce(newParts.values)
+    const dictation = createLiveDictation({
+      capture: t.capture,
+      stt: { transcribeLive },
+      cancelTimeoutMs: 5,
+    })
+    const request = { model, hasApiKey: true, onError: t.onError }
+    await dictation.start({ ...request, onText: onOldText })
+    await dictation.cancel()
+    await dictation.start({ ...request, onText: onNewText })
+    oldParts.push({ type: 'partial', text: 'Old speech', startMs: 0 })
+    newParts.push({ type: 'partial', text: 'New speech', startMs: 0 })
+    await tick()
+    expect(onOldText).not.toHaveBeenCalled()
+    const finishing = dictation.finish()
+    newParts.end()
+    await expect(finishing).resolves.toBe('New speech')
+  })
+
+  it('reports a native stop failure even when the provider closes successfully', async () => {
+    const t = setup()
+    vi.mocked(t.capture.stop).mockImplementation(async () => {
+      t.parts.end()
+      throw new Error('Voice capture stop deadline expired')
+    })
+    await t.start()
+    await expect(t.dictation.finish()).rejects.toThrow(
+      'Voice capture stop deadline expired'
+    )
+    expect(t.onError).toHaveBeenCalledOnce()
+  })
+
   it('cancels quietly', async () => {
     const t = setup()
     await t.start()

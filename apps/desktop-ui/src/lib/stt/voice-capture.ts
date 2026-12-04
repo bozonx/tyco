@@ -210,8 +210,8 @@ export function createVoiceCaptureControl(ipc: NetIpc): VoiceCaptureControl {
         // nothing started here: there is nothing of ours to stop
         if (sessionId === undefined) return
         const id = sessionId
-        sessionId = undefined
         await ipc.invoke('stop_voice_capture', { sessionId: id })
+        if (sessionId === id) sessionId = undefined
       } catch (error) {
         throw new Error(errorMessage(error), { cause: error })
       }

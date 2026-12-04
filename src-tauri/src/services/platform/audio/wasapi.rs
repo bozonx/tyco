@@ -1,5 +1,5 @@
 //! WASAPI capture: the microphones (capture endpoints, by their endpoint id),
-//! default-output loopback for system sound and process loopback for
+//! process or render-endpoint loopback for system sound and process loopback for
 //! application capture. Application support is probed at runtime.
 //! Streams request float32 stereo at 48 kHz, then mix down and resample.
 use std::collections::HashMap;
@@ -193,9 +193,11 @@ pub(super) fn has_device_loopback() -> bool {
         let Ok(_com) = ComScope::enter() else {
             return false;
         };
-        default_output_device()
-            .and_then(|(_, device)| device_stream(&device, false))
-            .is_ok()
+        render_devices().is_ok_and(|devices| {
+            devices
+                .values()
+                .any(|device| device_stream(device, false).is_ok())
+        })
     })
     .join()
     .unwrap_or(false);
@@ -533,7 +535,7 @@ pub(super) fn open_playback(
             ))
         }
         _ if has_process_loopback() => Target::SystemExcludingSelf,
-        _ => Target::Device(Endpoint::DefaultOutput),
+        _ => Target::SystemEndpoints,
     };
     let mut context = StreamContext::new(stop_flag, LOOPBACK_RATE_HZ, TARGET_SAMPLE_RATE_HZ);
     context.fills_gaps = true;
@@ -570,48 +572,45 @@ fn spawn_capture(
         quit,
         thread: Some(thread),
     };
-    match setup_rx.recv_timeout(ACTIVATION_TIMEOUT * 2) {
-        Ok(Ok(())) => Ok(OpenedCapture {
-            stream: Box::new(handle),
-            context,
-            output_sample_rate_hz: TARGET_SAMPLE_RATE_HZ,
-        }),
-        Ok(Err(error)) => Err(error),
-        Err(_) => Err(AppError::ServiceUnavailable(
-            "The audio capture did not start in time".into(),
-        )),
+    let deadline = Instant::now() + ACTIVATION_TIMEOUT * 2;
+    loop {
+        if context.stop_flag.load(Ordering::SeqCst) {
+            return Err(AppError::Stale("WASAPI capture setup was cancelled".into()));
+        }
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        match setup_rx.recv_timeout(remaining.min(Duration::from_millis(20))) {
+            Ok(result) => {
+                result?;
+                return Ok(OpenedCapture {
+                    stream: Box::new(handle),
+                    context,
+                    output_sample_rate_hz: TARGET_SAMPLE_RATE_HZ,
+                });
+            }
+            Err(mpsc::RecvTimeoutError::Timeout) if !remaining.is_zero() => {}
+            Err(_) => {
+                return Err(AppError::ServiceUnavailable(
+                    "The audio capture did not start in time".into(),
+                ))
+            }
+        }
     }
 }
 
 enum Target {
     Application(String),
     SystemExcludingSelf,
+    SystemEndpoints,
     Device(Endpoint),
 }
 
 /// The endpoint a device capture records.
 #[derive(Clone, Debug, PartialEq)]
 enum Endpoint {
-    /// The default output, followed as it changes: the system sound.
-    DefaultOutput,
     /// The default microphone, followed as it changes.
     DefaultInput,
     /// One microphone by its endpoint id.
     Input(String),
-}
-
-impl Endpoint {
-    fn is_input(&self) -> bool {
-        !matches!(self, Self::DefaultOutput)
-    }
-
-    fn default_flow(&self) -> Option<EDataFlow> {
-        match self {
-            Self::DefaultOutput => Some(eRender),
-            Self::DefaultInput => Some(eCapture),
-            Self::Input(_) => None,
-        }
-    }
 }
 
 fn device_enumerator() -> Result<IMMDeviceEnumerator, AppError> {
@@ -640,8 +639,23 @@ fn default_device(
     Ok((endpoint_id(&device)?, device))
 }
 
-fn default_output_device() -> Result<(String, IMMDevice), AppError> {
-    default_device(&device_enumerator()?, eRender)
+fn render_devices() -> Result<HashMap<String, IMMDevice>, AppError> {
+    let enumerator = device_enumerator()?;
+    let mut devices = HashMap::new();
+    // SAFETY: the caller entered COM on this thread.
+    unsafe {
+        let collection = enumerator
+            .EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE)
+            .map_err(com_error)?;
+        for index in 0..collection.GetCount().map_err(com_error)? {
+            if let Ok(device) = collection.Item(index) {
+                if let Ok(id) = endpoint_id(&device) {
+                    devices.insert(id, device);
+                }
+            }
+        }
+    }
+    Ok(devices)
 }
 
 /// The microphone with the endpoint id `id` while it is plugged in.
@@ -714,21 +728,19 @@ pub(super) fn list_microphones() -> Result<Vec<AudioInputDevice>, AppError> {
 /// Resolves `endpoint` and starts recording it.
 fn open_endpoint(endpoint: &Endpoint) -> Result<(String, WasapiStream), AppError> {
     let (id, device) = match endpoint {
-        Endpoint::DefaultOutput => default_output_device()?,
         Endpoint::DefaultInput => default_device(&device_enumerator()?, eCapture)?,
         Endpoint::Input(id) => (id.clone(), input_device(id)?),
     };
-    let stream = device_stream(&device, endpoint.is_input())?;
+    let stream = device_stream(&device, true)?;
     Ok((id, stream))
 }
 
 /// The id of the current default endpoint, when `endpoint` follows one.
 fn current_default_id(endpoint: &Endpoint) -> Option<Result<String, AppError>> {
-    let flow = endpoint.default_flow()?;
-    Some(
+    matches!(endpoint, Endpoint::DefaultInput).then(|| {
         device_enumerator()
-            .and_then(|enumerator| default_device(&enumerator, flow).map(|(id, _)| id)),
-    )
+            .and_then(|enumerator| default_device(&enumerator, eCapture).map(|(id, _)| id))
+    })
 }
 
 fn device_stream(device: &IMMDevice, is_input: bool) -> Result<WasapiStream, AppError> {
@@ -753,13 +765,12 @@ fn device_stream(device: &IMMDevice, is_input: bool) -> Result<WasapiStream, App
     }
 }
 
-fn new_converter(endpoint: &Endpoint, stream: &WasapiStream) -> FrameConverter {
-    let channels = usize::from(stream.channels);
-    if endpoint.is_input() {
-        FrameConverter::microphone(stream.sample_rate_hz, TARGET_SAMPLE_RATE_HZ, channels)
-    } else {
-        FrameConverter::new(stream.sample_rate_hz, TARGET_SAMPLE_RATE_HZ, channels)
-    }
+fn microphone_converter(stream: &WasapiStream) -> FrameConverter {
+    FrameConverter::microphone(
+        stream.sample_rate_hz,
+        TARGET_SAMPLE_RATE_HZ,
+        usize::from(stream.channels),
+    )
 }
 
 /// Retries reopening `endpoint` briefly on transient device transitions (such
@@ -803,7 +814,7 @@ fn run_device_capture(
         }
     };
     let _ = setup_tx.send(Ok(()));
-    let mut converter = new_converter(&endpoint, &stream);
+    let mut converter = microphone_converter(&stream);
     let mut checked = Instant::now();
     while !quit.load(Ordering::SeqCst) {
         if checked.elapsed() >= APP_CHECK_INTERVAL {
@@ -811,7 +822,7 @@ fn run_device_capture(
             match current_default_id(&endpoint) {
                 Some(Ok(next_id)) if next_id != id => match reopen_endpoint(&endpoint, quit) {
                     Ok((next_id, next)) => {
-                        converter = new_converter(&endpoint, &next);
+                        converter = microphone_converter(&next);
                         stream = next;
                         id = next_id;
                     }
@@ -822,7 +833,7 @@ fn run_device_capture(
                 },
                 Some(Err(_)) => match reopen_endpoint(&endpoint, quit) {
                     Ok((next_id, next)) => {
-                        converter = new_converter(&endpoint, &next);
+                        converter = microphone_converter(&next);
                         stream = next;
                         id = next_id;
                     }
@@ -841,7 +852,7 @@ fn run_device_capture(
             // during a Bluetooth profile switch; retry briefly before failing.
             match reopen_endpoint(&endpoint, quit) {
                 Ok((next_id, next)) => {
-                    converter = new_converter(&endpoint, &next);
+                    converter = microphone_converter(&next);
                     id = next_id;
                     stream = next;
                 }
@@ -900,6 +911,7 @@ fn run_capture(
     match target {
         Target::Device(endpoint) => run_device_capture(endpoint, context, quit, setup_tx),
         Target::SystemExcludingSelf => run_system_excluding_self(context, quit, setup_tx),
+        Target::SystemEndpoints => run_system_endpoints(context, quit, setup_tx),
         Target::Application(app_id) => {
             context.status.locked().is_waiting = true;
             let _ = setup_tx.send(Ok(()));
@@ -932,7 +944,7 @@ fn reopen_system_excluding_self(quit: &AtomicBool) -> Result<WasapiStream, AppEr
 
 /// Captures system playback while excluding TyCo's own process tree so the
 /// app's own sounds/playback are not captured back into the dialog. Falls back
-/// to default-output device loopback if process loopback activation fails.
+/// to render endpoint loopback if process loopback activation fails.
 fn run_system_excluding_self(
     context: &StreamContext,
     quit: &AtomicBool,
@@ -947,9 +959,9 @@ fn run_system_excluding_self(
         Ok(stream) => stream,
         Err(error) => {
             log::warn!(
-                "Process-excluding system loopback failed ({error}); falling back to default output"
+                "Process-excluding system loopback failed ({error}); falling back to render endpoint loopback"
             );
-            return run_device_capture(Endpoint::DefaultOutput, context, quit, setup_tx);
+            return run_system_endpoints(context, quit, setup_tx);
         }
     };
     let _ = setup_tx.send(Ok(()));
@@ -979,6 +991,132 @@ fn run_system_excluding_self(
             }
         }
     }
+}
+
+struct RenderCapture {
+    mixer_id: u32,
+    stream: WasapiStream,
+    converter: FrameConverter,
+    context: StreamContext,
+}
+
+/// Compatible loopback for Windows without process loopback. Follow all
+/// active render endpoints, including those selected per application.
+fn run_system_endpoints(
+    context: &StreamContext,
+    quit: &AtomicBool,
+    setup_tx: &mpsc::SyncSender<Result<(), AppError>>,
+) {
+    let mut captures = HashMap::<String, RenderCapture>::new();
+    let mut failed_attempts = HashMap::<String, u8>::new();
+    let mut mixer = StreamMixer::new(u64::from(TARGET_SAMPLE_RATE_HZ) / 5);
+    let mut output = FrameConverter::new(TARGET_SAMPLE_RATE_HZ, TARGET_SAMPLE_RATE_HZ, 1);
+    let mut next_id = 0;
+    let mut last_check: Option<Instant> = None;
+    let mut last_audio: Option<Instant> = None;
+    while !quit.load(Ordering::SeqCst) {
+        if last_check.is_none_or(|checked| checked.elapsed() >= APP_CHECK_INTERVAL) {
+            let devices = match render_devices() {
+                Ok(devices) => devices,
+                Err(error) => {
+                    if last_check.is_none() {
+                        let _ = setup_tx.send(Err(error));
+                    } else {
+                        *context.stream_error.locked() = Some(error.to_string());
+                    }
+                    return;
+                }
+            };
+            captures.retain(|id, capture| {
+                let present = devices.contains_key(id);
+                if !present {
+                    mixer.remove_stream(capture.mixer_id);
+                }
+                present
+            });
+            failed_attempts.retain(|id, _| devices.contains_key(id));
+            for (id, device) in devices {
+                if quit.load(Ordering::SeqCst) {
+                    return;
+                }
+                if captures.contains_key(&id) {
+                    continue;
+                }
+                match device_stream(&device, false) {
+                    Ok(stream) => {
+                        let converter = FrameConverter::new(
+                            stream.sample_rate_hz,
+                            TARGET_SAMPLE_RATE_HZ,
+                            usize::from(stream.channels),
+                        );
+                        mixer.add_stream(next_id);
+                        captures.insert(
+                            id,
+                            RenderCapture {
+                                mixer_id: next_id,
+                                stream,
+                                converter,
+                                context: StreamContext::new(
+                                    &context.stop_flag,
+                                    TARGET_SAMPLE_RATE_HZ,
+                                    TARGET_SAMPLE_RATE_HZ,
+                                ),
+                            },
+                        );
+                        next_id += 1;
+                    }
+                    Err(error) => {
+                        log::warn!("Could not open WASAPI render endpoint {id}: {error}");
+                        *failed_attempts.entry(id).or_default() += 1;
+                    }
+                }
+            }
+            if last_check.is_none() {
+                if captures.is_empty() {
+                    let _ = setup_tx.send(Err(AppError::ServiceUnavailable(
+                        "No Windows playback endpoint could be captured".into(),
+                    )));
+                    return;
+                }
+                let _ = setup_tx.send(Ok(()));
+            }
+            last_check = Some(Instant::now());
+        }
+        captures.retain(|id, capture| {
+            let result = capture.stream.read(0, |frames| {
+                capture.converter.deliver(&capture.context, frames);
+            });
+            let samples = capture.context.take_input_samples();
+            if !samples.is_empty() {
+                last_audio = Some(Instant::now());
+                mixer.push(capture.mixer_id, &samples);
+            }
+            if let Err(error) = result {
+                log::warn!("WASAPI render endpoint {id} stopped: {error}");
+                *failed_attempts.entry(id.clone()).or_default() += 1;
+                mixer.remove_stream(capture.mixer_id);
+                false
+            } else {
+                if !samples.is_empty() {
+                    failed_attempts.remove(id);
+                }
+                true
+            }
+        });
+        if last_audio.is_some_and(|last| last.elapsed() >= Duration::from_millis(60)) {
+            last_audio = None;
+            output.deliver(context, &mixer.flush());
+        } else {
+            output.deliver(context, &mixer.drain());
+        }
+        if failed_attempts.values().any(|&count| count >= 6) {
+            *context.stream_error.locked() =
+                Some("WASAPI could not capture all playback endpoints".into());
+            break;
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+    output.deliver(context, &mixer.finish());
 }
 
 /// Records the tree of `app_id` while it runs: waits for it to start and

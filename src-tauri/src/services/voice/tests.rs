@@ -28,6 +28,7 @@ fn run_capture<A: AudioSource, L: AudioLevelSink, S: EventSink>(
     let is_mic_muted = AtomicBool::new(false);
     let setup_cancelled = AtomicBool::new(false);
     let control = CaptureControl {
+        activation: None,
         stop_flag,
         setup_cancelled: &setup_cancelled,
         superseded,
@@ -430,6 +431,7 @@ fn device_setup_errors_are_returned_without_a_tauri_runtime() {
         Trace::default(),
         Trace::default(),
         CaptureSessionOptions {
+            activation: None,
             id: 1,
             setup_timeout: Duration::from_secs(1),
             is_microphone_muted: Arc::new(AtomicBool::new(false)),
@@ -471,6 +473,7 @@ fn setup_timeout_signals_stop_without_joining_a_blocked_device() {
         Trace::default(),
         Trace::default(),
         CaptureSessionOptions {
+            activation: None,
             id: 1,
             setup_timeout: Duration::ZERO,
             is_microphone_muted: Arc::new(AtomicBool::new(false)),
@@ -490,7 +493,6 @@ async fn new_capture_replaces_the_old_one_and_a_stale_stop_leaves_it_running() {
     let trace = Trace::default();
     let first = start_capture_with(
         TestSource {
-            stop_on_open: true,
             trace: trace.clone(),
             ..TestSource::default()
         },
@@ -534,16 +536,40 @@ async fn new_capture_replaces_the_old_one_and_a_stale_stop_leaves_it_running() {
         .nth(1)
         .unwrap()
         .0;
-    // the test source stops on its own at once, so the first capture may end
-    // before the second one supersedes it
     let first_end = values
         .iter()
         .position(|value| value == r#"{"type":"superseded"}"# || value == r#"{"type":"end"}"#)
         .unwrap();
-    assert!(
-        first_end < second_open,
-        "old capture must finish before the new device opens"
-    );
+    assert!(second_open < first_end);
+}
+
+#[tokio::test]
+async fn a_failed_replacement_leaves_the_current_capture_running() {
+    let state = VoiceSessionState::default();
+    let trace = Trace::default();
+    let start = |source| {
+        start_capture_with(
+            source,
+            CaptureSource::Microphone,
+            trace.clone(),
+            &state,
+            None,
+            Arc::new(AtomicBool::new(false)),
+            trace.clone(),
+        )
+    };
+    let first = start(TestSource::default()).await.unwrap();
+    assert!(start(TestSource {
+        fail: true,
+        ..TestSource::default()
+    })
+    .await
+    .is_err());
+
+    let session = state.take(Some(first.session_id)).unwrap();
+    assert!(!session.stop_flag.load(Ordering::SeqCst));
+    assert!(state.install(session).is_ok());
+    stop_capture(&state, Some(first.session_id)).await.unwrap();
 }
 
 #[test]
@@ -862,6 +888,7 @@ fn silence_keeps_a_silent_playback_source_in_step_with_real_time() {
         &clock,
         &sink,
         &CaptureControl {
+            activation: None,
             stop_flag: &stop,
             setup_cancelled: &AtomicBool::new(false),
             superseded: &AtomicBool::new(false),
@@ -917,6 +944,7 @@ fn a_switch_of_the_source_keeps_one_stream_and_reports_the_wait() {
         &clock,
         &sink,
         &CaptureControl {
+            activation: None,
             stop_flag: &stop,
             setup_cancelled: &AtomicBool::new(false),
             superseded: &AtomicBool::new(false),
@@ -968,6 +996,7 @@ fn a_lost_application_waits_without_expanding_the_recorded_source() {
         &clock,
         &sink,
         &CaptureControl {
+            activation: None,
             stop_flag: &stop,
             setup_cancelled: &AtomicBool::new(false),
             superseded: &AtomicBool::new(false),
@@ -1030,6 +1059,7 @@ fn a_source_switch_discards_audio_recorded_twice_during_setup() {
         &clock,
         &sink,
         &CaptureControl {
+            activation: None,
             stop_flag: &stop,
             setup_cancelled: &AtomicBool::new(false),
             superseded: &AtomicBool::new(false),
@@ -1186,6 +1216,7 @@ fn a_stereo_capture_reports_its_channels_and_their_levels() {
     let (tx, rx) = std_mpsc::sync_channel(1);
     let switch = SourceSwitchSlot::default();
     let control = CaptureControl {
+        activation: None,
         stop_flag: &stop,
         setup_cancelled: &AtomicBool::new(false),
         superseded: &AtomicBool::new(false),
@@ -1272,6 +1303,7 @@ fn record_dialog(is_processed: bool) -> (u64, usize) {
     let is_mic_muted = AtomicBool::new(false);
     let setup_cancelled = AtomicBool::new(false);
     let control = CaptureControl {
+        activation: None,
         stop_flag: &stop,
         setup_cancelled: &setup_cancelled,
         superseded: &AtomicBool::new(false),

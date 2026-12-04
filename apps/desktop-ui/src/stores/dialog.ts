@@ -767,9 +767,13 @@ export const useDialogStore = defineStore('dialog', () => {
     const isEnabled = !hasMicrophone.value
     if (status.value === 'running') {
       isMicrophoneSwitching.value = true
+      if (!isEnabled) {
+        applyMicrophoneState(false)
+        void updateConfig({ source: 'system' })
+      }
       try {
         await capture.setMicrophoneMuted?.(!isEnabled)
-        if (status.value !== 'running') return
+        if (!isEnabled || status.value !== 'running') return
       } catch (error) {
         showError(asDictationError('microphone', error))
         return

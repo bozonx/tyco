@@ -199,7 +199,13 @@ export function createListenModel(deps: ListenModelDependencies) {
           history?.update(liveTranscriptText(transcript.value))
         },
         onError: (error) => {
-          if (run !== generation || phase.value !== 'recording') return
+          if (run !== generation) return
+          if (phase.value === 'finishing') {
+            errorCause.value = error
+            errorText.value = deps.describeError(error)
+            return
+          }
+          if (phase.value !== 'recording') return
           // what was heard before the failure is not lost
           if (liveTranscriptText(transcript.value).trim()) {
             errorCause.value = error
@@ -232,11 +238,15 @@ export function createListenModel(deps: ListenModelDependencies) {
     phase.value = 'finishing'
     session.stopTimer()
     let text: string
-    let interrupted = Boolean(errorText.value)
+    let interrupted = false
     try {
       text = joinWords(carriedText, (await deps.finishDictation()).trim())
     } catch (error) {
       interrupted = true
+      if (run === generation) {
+        errorCause.value = error
+        errorText.value = deps.describeError(error)
+      }
       text = liveTranscriptText(transcript.value).trim()
       if (!text) {
         if (run === generation) fail(error)
@@ -253,7 +263,7 @@ export function createListenModel(deps: ListenModelDependencies) {
     carriedText = ''
     resultText.value = text
     phase.value = 'result'
-    if (interrupted) {
+    if (interrupted || errorCause.value !== undefined) {
       history?.update(text)
       keepInHistory()
     } else {

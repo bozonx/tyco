@@ -79,27 +79,33 @@ export interface LiveDictation {
 export function createLiveDictation(
   deps: LiveDictationDependencies
 ): LiveDictation {
-  let controller: AbortController | undefined
-  let session: Promise<void> | undefined
-  let state = createLiveTranscriptState()
-  let failure: Error | undefined
-  let finishing = false
-  let onError: ((error: Error) => void) | undefined
-
-  const stopCapture = () => deps.capture.stop().catch(() => undefined)
-  const settleSession = () =>
-    settleWithin(session, deps.cancelTimeoutMs ?? CANCEL_TIMEOUT_MS)
+  interface Run {
+    controller: AbortController
+    state: LiveTranscriptState
+    onError: LiveDictationStart['onError']
+    session?: Promise<void>
+    failure?: Error
+    isFinishing: boolean
+  }
+  let active: Run | undefined
+  const settle = (run: Run | undefined) =>
+    settleWithin(run?.session, deps.cancelTimeoutMs ?? CANCEL_TIMEOUT_MS)
+  const stopQuietly = () => deps.capture.stop().catch(() => undefined)
 
   return {
     async start(request) {
-      controller?.abort()
-      await settleSession()
-      const current = new AbortController()
-      controller = current
-      state = createLiveTranscriptState()
-      failure = undefined
-      finishing = false
-      onError = request.onError
+      const previous = active
+      previous?.controller.abort()
+      const controller = new AbortController()
+      const run: Run = {
+        controller,
+        state: createLiveTranscriptState(),
+        onError: request.onError,
+        isFinishing: false,
+      }
+      active = run
+      await settle(previous)
+      if (controller.signal.aborted || run.isFinishing) return
 
       let capture: Awaited<ReturnType<VoiceCaptureControl['start']>>
       try {
@@ -109,6 +115,7 @@ export function createLiveDictation(
           request.microphoneId
         )
       } catch (error) {
+        if (previous && active === run) await stopQuietly()
         throw asDictationError('microphone', error)
       }
       const { sampleRate, isSuperseded } = capture
@@ -124,8 +131,8 @@ export function createLiveDictation(
         }
       })()
       // cancelled while the microphone was starting: it must not stay on
-      if (current.signal.aborted) {
-        await stopCapture()
+      if (controller.signal.aborted || run.isFinishing) {
+        if (active === run) await stopQuietly()
         return
       }
       let parts: AsyncIterable<TranscriptPart>
@@ -137,26 +144,27 @@ export function createLiveDictation(
           language: request.language,
           hasApiKey: request.hasApiKey,
           isContinuous: request.isContinuous,
-          signal: current.signal,
+          signal: controller.signal,
         })
       } catch (error) {
-        await stopCapture()
+        await stopQuietly()
         throw asDictationError('provider', error)
       }
 
-      session = (async () => {
+      run.session = (async () => {
         try {
           for await (const part of parts) {
+            if (controller.signal.aborted) return
             if (part.type === 'error') {
               throw new Error(part.message)
             }
-            const next = applyTranscriptPart(state, part)
-            if (next !== state) {
-              state = next
-              request.onText(state)
+            const next = applyTranscriptPart(run.state, part)
+            if (next !== run.state) {
+              run.state = next
+              request.onText(next)
             }
           }
-          if (!finishing && !current.signal.aborted) {
+          if (!run.isFinishing && !controller.signal.aborted) {
             throw isSuperseded()
               ? new DictationError(
                   'superseded',
@@ -168,48 +176,64 @@ export function createLiveDictation(
                 )
           }
         } catch (error) {
-          if (current.signal.aborted) return
-          failure =
+          if (controller.signal.aborted) return
+          run.failure =
             captureFailure !== undefined
               ? asDictationError('microphoneLost', captureFailure)
               : asDictationError('provider', error)
-          await stopCapture()
-          request.onError(failure)
+          if (!run.isFinishing) await stopQuietly()
+          if (!controller.signal.aborted) request.onError(run.failure)
         }
       })()
     },
 
     async finish() {
-      finishing = true
-      // a microphone that failed to stop must not cost the text: the wait
-      // below is bounded
-      // a provider that never closes must not hold the text hostage
+      const run = active
+      if (!run) return ''
+      run.isFinishing = true
       let timer: ReturnType<typeof setTimeout> | undefined
+      const reportFailure = (error: Error) => {
+        if (run.failure || run.controller.signal.aborted) return
+        run.failure = error
+        run.onError(error)
+      }
       const timedOut = new Promise<void>((resolve) => {
         timer = setTimeout(() => {
-          if (!failure) {
-            failure = new DictationError(
+          reportFailure(
+            new DictationError(
               'timeout',
               'Timed out waiting for the speech recognition result'
             )
-            onError?.(failure)
-          }
-          controller?.abort()
+          )
+          run.controller.abort()
           resolve()
         }, deps.finishTimeoutMs ?? FINISH_TIMEOUT_MS)
       })
-      await Promise.race([stopCapture().then(() => session), timedOut])
-      clearTimeout(timer)
-      if (failure && !liveTranscriptText(state)) throw failure
-      return liveTranscriptText(state)
+      try {
+        await Promise.race([
+          deps.capture
+            .stop()
+            .catch((error: unknown) => {
+              reportFailure(asDictationError('microphoneLost', error))
+            })
+            .then(() => run.session),
+          timedOut,
+        ])
+      } finally {
+        clearTimeout(timer)
+      }
+      const text = liveTranscriptText(run.state)
+      if (run.failure && !text) throw run.failure
+      return text
     },
 
     switchSource: (source) => deps.capture.switchSource(source),
 
     async cancel() {
-      controller?.abort()
-      await stopCapture()
-      await settleSession()
+      const run = active
+      run?.controller.abort()
+      await stopQuietly()
+      await settle(run)
     },
   }
 }

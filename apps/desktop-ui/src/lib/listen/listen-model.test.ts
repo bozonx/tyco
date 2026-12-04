@@ -366,6 +366,24 @@ describe('listen model', () => {
     expect(model.resultText.value).toBe('Partial')
   })
 
+  it('shows a finalization error and saves the partial result as input', async () => {
+    const { model, deps, handlers, save, saved } = setup()
+    vi.mocked(deps.finishDictation).mockImplementationOnce(async () => {
+      handlers().onError(new Error('capture stop timed out'))
+      return 'Partial result'
+    })
+    await model.start()
+    handlers().onText({ committed: 'Partial', draft: '' })
+    await model.stop()
+
+    expect(model.errorText.value).toContain('capture stop timed out')
+    expect(model.resultText.value).toBe('Partial result')
+    expect(await saved()).toEqual(['Partial result'])
+    expect(save).not.toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'transcript' })
+    )
+  })
+
   it('reports a failure with nothing heard', async () => {
     const { model, handlers } = setup()
     await model.start()

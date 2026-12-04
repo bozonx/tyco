@@ -527,11 +527,11 @@ through a supplied backend; clipboard and focused-window effects live in
 and registration adapters, including rollback after a shortcut conflict.
 Voice capture accepts an audio source, level output and polling runtime;
 `platform/audio.rs` opens the microphone and the sound the computer plays
-natively: PipeWire on Linux (`audio/pipewire.rs`: a source node, the default
-sink's monitor, or every output stream of one application, mixed by
+natively: PipeWire on Linux (`audio/pipewire.rs`: a source node, the monitors
+of all audio sinks, or every output stream of one application, mixed by
 `voice/mixer.rs`) and WASAPI on Windows (`audio/wasapi.rs`: a capture
-endpoint, default-output or process loopback). The microphone list is what
-the system sound settings show: PipeWire source nodes (`Audio/Source`,
+endpoint, process loopback or every active render endpoint). The microphone
+list is what the system sound settings show: PipeWire source nodes (`Audio/Source`,
 `Audio/Source/Virtual`, `Audio/Duplex`) by `node.name` and description, or
 active WASAPI capture endpoints by endpoint id and friendly name; the saved
 `stt.microphoneId` is that id, `stt.microphoneLabel` its name for when it is
@@ -638,8 +638,13 @@ id on Linux, the full executable path of its process tree's root on Windows), ne
 a process id. Lifecycle tests use fake streams and outputs to check setup
 failure, timeout, final audio ordering, stale stops, source switches and gap
 filling. At the native input buffer limit, drops become a counted suffix of
-silence so later blocks stay in order. PipeWire retries failed per-application
-streams while their node is still present. WASAPI polls process-loopback
+silence so later blocks stay in order. The mixed PCM queues also have a fixed
+limit. Capture reports an error and marks a recording incomplete if the
+consumer stalls long enough to reach that limit. PipeWire retries failed
+playback streams while their node is still present and reports persistent
+failures. Windows prefers system process loopback that excludes TyCo. The
+endpoint fallback also follows playback routed to non-default devices but
+can include TyCo's own sounds. WASAPI polls process-loopback
 activation while continuing to read open streams and fills measurable
 discontinuities based on the device frame position.
 `integration_records_the_system_sound_and_one_application` runs
@@ -746,6 +751,4 @@ chunk size alone is not an estimate of total memory or startup latency.
 Windows application identity uses full executable paths; inaccessible processes
 are omitted instead of grouped under ambiguous basenames. Helpers in the same
 installation directory belong to their parent application (except System32).
-Helpers installed in separate directories remain separate sources. System sound
-means the default output device on both platforms, including Tyco playback;
-applications routed to other outputs require application capture.
+Helpers installed in separate directories remain separate sources.

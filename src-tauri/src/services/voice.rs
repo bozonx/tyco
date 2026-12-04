@@ -240,16 +240,16 @@ pub async fn switch_capture_source(
             "A capture switches only between playback sources".into(),
         ));
     }
-    let _operation = state.lock_capture_operation().await;
-    let slot = state
-        .switch_slot(session_id)
-        .ok_or_else(|| AppError::Stale("The capture to switch is no longer running".into()))?;
+    let _switch = state.source_switch_lock.lock().await;
     let (reply, receiver) = std_mpsc::sync_channel(1);
-    *slot.locked() = Some(SourceSwitch {
-        deadline: Instant::now() + SWITCH_TIMEOUT,
-        source: capture_source,
-        reply,
-    });
+    state.request_source_switch(
+        session_id,
+        SourceSwitch {
+            deadline: Instant::now() + SWITCH_TIMEOUT,
+            source: capture_source,
+            reply,
+        },
+    )?;
     tokio::task::spawn_blocking(move || {
         receiver
             .recv_timeout(SWITCH_TIMEOUT)
@@ -287,8 +287,14 @@ where
             "The sound is taken by the dialog".into(),
         ));
     }
-    // One microphone: a new dictation ends the previous one.
-    supersede_capture_unlocked(state).await?;
+    if state.has_stopping_capture() {
+        return Err(AppError::ServiceUnavailable(
+            "The previous audio capture is still stopping".into(),
+        ));
+    }
+    // Set up the replacement before ending the current capture. Until
+    // activated, the replacement does not publish levels or write audio.
+    let (activate, activation) = std_mpsc::channel::<bool>();
     let session_id = state.allocate_session_id();
     let recording_file = recording
         .as_ref()
@@ -302,6 +308,7 @@ where
             CaptureSessionOptions {
                 id: session_id,
                 setup_timeout: SETUP_TIMEOUT,
+                activation: Some(activation),
                 recording,
                 is_microphone_muted,
             },
@@ -309,7 +316,9 @@ where
     })
     .await
     .map_err(|error| AppError::Failed(format!("capture setup task failed: {error}")))??;
+    let replaced = stop_capture_unlocked(state, None, true).await?;
     if let Err(session) = state.install(session) {
+        drop(activate);
         let _ =
             tokio::task::spawn_blocking(move || session.stop_until(Instant::now() + STOP_TIMEOUT))
                 .await;
@@ -317,6 +326,7 @@ where
             "Voice service is stopping".into(),
         ));
     }
+    let _ = activate.send(replaced);
     Ok(VoiceCaptureInfo {
         sample_rate_hz: format.sample_rate_hz,
         channels: format.channels,
@@ -331,8 +341,15 @@ pub async fn stop_capture(
     state: &VoiceSessionState,
     session_id: Option<u64>,
 ) -> Result<(), AppError> {
-    let _operation = state.lock_capture_operation().await;
-    stop_capture_unlocked(state, session_id).await
+    // A named capture can stop while a replacement is being prepared.
+    let _operation = if session_id.is_none() {
+        Some(state.lock_capture_operation().await)
+    } else {
+        None
+    };
+    stop_capture_unlocked(state, session_id, false)
+        .await
+        .map(|_| ())
 }
 
 /// Sets whether the microphone channel is muted in the running capture.
@@ -372,32 +389,24 @@ pub async fn set_microphone_muted(
 async fn stop_capture_unlocked(
     state: &VoiceSessionState,
     session_id: Option<u64>,
-) -> Result<(), AppError> {
-    let Some(session) = state.take(session_id) else {
-        return Ok(());
+    superseded: bool,
+) -> Result<bool, AppError> {
+    let Some(id) = state.request_stop(session_id, superseded) else {
+        return Ok(false);
     };
-    tokio::task::spawn_blocking(move || session.stop_until(Instant::now() + STOP_TIMEOUT))
-        .await
-        .map_err(|error| AppError::Failed(format!("capture stop task failed: {error}")))?
-}
-
-/// Stops whatever capture runs, telling its listener that a newer capture
-/// took the microphone over.
-async fn supersede_capture_unlocked(state: &VoiceSessionState) -> Result<(), AppError> {
-    let Some(session) = state.take(None) else {
-        return Ok(());
-    };
-    session.superseded.store(true, Ordering::SeqCst);
-    let stopped =
-        tokio::task::spawn_blocking(move || session.stop_until(Instant::now() + STOP_TIMEOUT))
-            .await
-            .map_err(|error| AppError::Failed(format!("capture stop task failed: {error}")))?;
-    // the old capture has its stop flag set and gives the device up once its
-    // backend lets go: the new one must not fail for that
-    if let Err(error) = stopped {
-        log::warn!("The previous voice capture did not stop in time: {error}");
+    let deadline = Instant::now() + STOP_TIMEOUT;
+    loop {
+        if let Some(result) = state.poll_stop(id) {
+            return result.map(|()| true);
+        }
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            return Err(AppError::ServiceUnavailable(
+                "Voice capture stop deadline expired".into(),
+            ));
+        }
+        tokio::time::sleep(remaining.min(POLL_INTERVAL)).await;
     }
-    Ok(())
 }
 
 /// Shutdown cannot wait indefinitely for a stalled device or event sink.
@@ -417,6 +426,7 @@ struct CaptureFormat {
 }
 
 struct CaptureSessionOptions {
+    activation: Option<std_mpsc::Receiver<bool>>,
     id: u64,
     setup_timeout: Duration,
     is_microphone_muted: Arc<AtomicBool>,
@@ -446,6 +456,7 @@ where
     let thread_switch = Arc::clone(&switch);
     let is_dialog = capture_source.is_dialog();
     let CaptureSessionOptions {
+        activation,
         id,
         setup_timeout,
         is_microphone_muted,
@@ -457,6 +468,7 @@ where
     let thread = thread::spawn(move || {
         // only setup can fail; later failures go through the channel
         let control = CaptureControl {
+            activation,
             stop_flag: &thread_stop_flag,
             setup_cancelled: &thread_setup_cancelled,
             superseded: &thread_superseded,
@@ -512,6 +524,7 @@ where
 
 /// What the capture thread is told from outside while it records.
 struct CaptureControl<'a> {
+    activation: Option<std_mpsc::Receiver<bool>>,
     stop_flag: &'a Arc<AtomicBool>,
     setup_cancelled: &'a AtomicBool,
     superseded: &'a AtomicBool,
@@ -548,7 +561,6 @@ fn run_capture_thread<A: AudioSource, L: AudioLevelSink, S: EventSink>(
         .clone()
         .map(|recording| RecordingSink::start(recording, output_sample_rate_hz, channel_count))
         .transpose()?;
-    let mut dump = CaptureDump::from_env(output_sample_rate_hz, channel_count);
 
     if control.setup_cancelled.load(Ordering::SeqCst) {
         drop(recording);
@@ -568,6 +580,22 @@ fn run_capture_thread<A: AudioSource, L: AudioLevelSink, S: EventSink>(
         return Ok(());
     }
 
+    if let Some(activation) = &control.activation {
+        let Ok(replaced) = activation.recv() else {
+            return Ok(());
+        };
+        if replaced {
+            let mut pending = context.pending_samples.locked();
+            if let Some(unprocessed) = &context.unprocessed_samples {
+                let mut raw = unprocessed.locked();
+                let discard = pending.len().min(raw.len());
+                raw.drain(..discard);
+            }
+            pending.clear();
+            context.missed_input_samples.store(0, Ordering::Relaxed);
+        }
+    }
+    let mut dump = CaptureDump::from_env(output_sample_rate_hz, channel_count);
     let mut active_source = capture_source;
     let channels = usize::from(channel_count);
     let chunk_samples = output_sample_rate_hz as usize * CHUNK_MS / 1_000 * channels;
@@ -603,9 +631,13 @@ fn run_capture_thread<A: AudioSource, L: AudioLevelSink, S: EventSink>(
                 let _ = reply.send(Err(AppError::InvalidInput(
                     "Only a playback capture can switch sources".into(),
                 )));
+            } else if Instant::now() >= deadline || stop_flag.load(Ordering::SeqCst) {
+                let _ = reply.send(Err(AppError::Stale("Source switch expired".into())));
             } else {
                 match source.open(&next_source, stop_flag) {
-                    Ok(opened) if Instant::now() >= deadline => {
+                    Ok(opened)
+                        if Instant::now() >= deadline || stop_flag.load(Ordering::SeqCst) =>
+                    {
                         drop(opened);
                         let _ = reply.send(Err(AppError::Stale("Source switch expired".into())));
                     }
@@ -613,6 +645,9 @@ fn run_capture_thread<A: AudioSource, L: AudioLevelSink, S: EventSink>(
                         if opened.output_sample_rate_hz == output_sample_rate_hz
                             && opened.context.channel_count.max(1) == channel_count =>
                     {
+                        if reply.send(Ok(())).is_err() {
+                            continue;
+                        }
                         // Stop the old stream first so its final tail is complete, then
                         // atomically replace the new stream's overlap buffer with that tail.
                         drop(std::mem::replace(&mut stream, opened.stream));
@@ -629,7 +664,6 @@ fn run_capture_thread<A: AudioSource, L: AudioLevelSink, S: EventSink>(
                         recoverable_error_since = None;
                         reported_status = SourceStatus::default();
                         has_reported_status = false;
-                        let _ = reply.send(Ok(()));
                     }
                     Ok(_) => {
                         let error =

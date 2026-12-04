@@ -1,11 +1,11 @@
-//! The sound the computer plays, through PipeWire: the monitor of the default
-//! sink for the whole sound, the output streams of one application for it
+//! The sound the computer plays, through PipeWire: all sink monitors for the
+//! whole sound, the output streams of one application for it
 //! alone. CPAL reaches neither. Plain PulseAudio is not supported, see
 //! `dev_docs/cross-platform.md`.
 //!
 //! Each capture and each watch of the applications runs a PipeWire main loop
 //! on a thread of its own; dropping its handle quits the loop.
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::atomic::AtomicBool;
@@ -34,6 +34,8 @@ const MIX_MAX_LAG_MS: u64 = 200;
 const PEAK_RATE_HZ: u32 = 25;
 const APPS_EMIT_INTERVAL: Duration = Duration::from_millis(250);
 const OUTPUT_STREAM_CLASS: &str = "Stream/Output/Audio";
+const SINK_CLASS: &str = "Audio/Sink";
+const MAX_CAPTURE_ATTEMPTS: u8 = 6;
 
 /// Probe the server, caching the result briefly so back-to-back checks during
 /// capture startup do not spawn multiple PipeWire threads and connections.
@@ -166,7 +168,7 @@ impl Drop for LoopThread {
 /// Runs `body` on a thread with a PipeWire loop until the handle is dropped.
 /// `body` sets the loop up, calls `ready` and runs the loop; an error before
 /// `ready` is the error of the setup.
-fn spawn_loop<F>(name: &str, body: F) -> Result<LoopThread, AppError>
+fn spawn_loop<F>(name: &str, stop: Option<&AtomicBool>, body: F) -> Result<LoopThread, AppError>
 where
     F: FnOnce(&pw::main_loop::MainLoopRc, &pw::core::CoreRc, &dyn Fn()) -> Result<(), AppError>
         + Send
@@ -212,12 +214,23 @@ where
         quit: Some(quit),
         thread: Some(thread),
     };
-    match setup_rx.recv_timeout(SETUP_TIMEOUT) {
-        Ok(Ok(())) => Ok(handle),
-        Ok(Err(error)) => Err(error),
-        Err(_) => Err(AppError::ServiceUnavailable(
-            "PipeWire did not answer in time".into(),
-        )),
+    let deadline = Instant::now() + SETUP_TIMEOUT;
+    loop {
+        if stop.is_some_and(|stop| stop.load(std::sync::atomic::Ordering::SeqCst)) {
+            return Err(AppError::Stale(
+                "PipeWire capture setup was cancelled".into(),
+            ));
+        }
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        match setup_rx.recv_timeout(remaining.min(Duration::from_millis(20))) {
+            Ok(result) => return result.map(|()| handle),
+            Err(mpsc::RecvTimeoutError::Timeout) if !remaining.is_zero() => {}
+            Err(_) => {
+                return Err(AppError::ServiceUnavailable(
+                    "PipeWire did not answer in time".into(),
+                ))
+            }
+        }
     }
 }
 
@@ -323,16 +336,17 @@ pub(super) fn open_playback(
         FrameConverter::new(TARGET_SAMPLE_RATE_HZ, TARGET_SAMPLE_RATE_HZ, 1),
     );
     let source = source.clone();
-    let stream = spawn_loop("tyco-pw-capture", move |main_loop, core, ready| {
-        if let CaptureSource::Application { app_id } = source {
-            return capture_application(main_loop, core, app_id, output, ready);
-        }
-        let state = capture_system_mix(core, output)?;
-        ready();
-        main_loop.run();
-        drop(state);
-        Ok(())
-    })?;
+    let stream = spawn_loop(
+        "tyco-pw-capture",
+        Some(stop_flag),
+        move |main_loop, core, ready| {
+            let app_id = match source {
+                CaptureSource::Application { app_id } => Some(app_id),
+                _ => None,
+            };
+            capture_playback(main_loop, core, app_id, output, ready)
+        },
+    )?;
     Ok(OpenedCapture {
         stream,
         context,
@@ -401,51 +415,6 @@ fn on_core_error(core: &pw::core::CoreRc, output: Output) -> pw::core::Listener 
         .register()
 }
 
-/// The monitor of the default sink; PipeWire moves the stream along when
-/// the default output changes, from headphones to speakers.
-fn capture_system_mix(
-    core: &pw::core::CoreRc,
-    output: Output,
-) -> Result<Box<dyn std::any::Any>, AppError> {
-    let stream = pw::stream::StreamRc::new(
-        core.clone(),
-        "tyco-listen",
-        properties! {
-            *pw::keys::MEDIA_TYPE => "Audio",
-            *pw::keys::MEDIA_CATEGORY => "Capture",
-            *pw::keys::STREAM_CAPTURE_SINK => "true",
-        },
-    )
-    .map_err(pipewire_error)?;
-    let process_output = output.clone();
-    let error_output = output.clone();
-    let mut samples = Vec::new();
-    let listener = stream
-        .add_local_listener::<()>()
-        .state_changed(move |_, _, old, state| match state {
-            pw::stream::StreamState::Error(message) => {
-                error_output.fail(format!("PipeWire capture failed: {message}"));
-            }
-            pw::stream::StreamState::Unconnected
-                if !matches!(old, pw::stream::StreamState::Unconnected) =>
-            {
-                error_output.fail("PipeWire system audio capture disconnected".into());
-            }
-            _ => {}
-        })
-        .process(move |stream, _| {
-            take_samples(stream, &mut samples);
-            process_output.deliver(&samples);
-        })
-        .register()
-        .map_err(pipewire_error)?;
-    connect_capture(&stream, TARGET_SAMPLE_RATE_HZ)?;
-    let core_listener = on_core_error(core, output);
-    // Drop listeners before `stream` so normal teardown does not fire a
-    // spurious `StreamState::Unconnected` error callback.
-    Ok(Box::new((listener, core_listener, stream)))
-}
-
 /// Starts recording the microphone `node_name`, or the default source when
 /// `None`. PipeWire converts the format and follows the default source as it
 /// changes. A chosen source is that one alone: missing, it does not start,
@@ -468,13 +437,17 @@ pub(super) fn open_microphone(
         }
     }
     let target = node_name.map(str::to_owned);
-    let stream = spawn_loop("tyco-pw-microphone", move |main_loop, core, ready| {
-        let state = capture_microphone(core, target.as_deref(), output)?;
-        ready();
-        main_loop.run();
-        drop(state);
-        Ok(())
-    })?;
+    let stream = spawn_loop(
+        "tyco-pw-microphone",
+        Some(stop_flag),
+        move |main_loop, core, ready| {
+            let state = capture_microphone(core, target.as_deref(), output)?;
+            ready();
+            main_loop.run();
+            drop(state);
+            Ok(())
+        },
+    )?;
     Ok(OpenedCapture {
         stream,
         context,
@@ -755,6 +728,7 @@ struct NodeEntry {
 struct Directory {
     clients: RefCell<HashMap<u32, ClientEntry>>,
     nodes: RefCell<HashMap<u32, NodeEntry>>,
+    sinks: RefCell<HashMap<u32, String>>,
     on_change: RefCell<Option<Box<dyn Fn()>>>,
 }
 
@@ -803,6 +777,7 @@ fn follow_graph(
     let directory = Rc::new(Directory {
         clients: RefCell::default(),
         nodes: RefCell::default(),
+        sinks: RefCell::default(),
         on_change: RefCell::new(None),
     });
     let on_global = Rc::downgrade(&directory);
@@ -851,6 +826,15 @@ fn follow_graph(
                     );
                     directory.notify();
                 }
+                ObjectType::Node if props.get(*pw::keys::MEDIA_CLASS) == Some(SINK_CLASS) => {
+                    if let Some(serial) = props.get("object.serial") {
+                        directory
+                            .sinks
+                            .borrow_mut()
+                            .insert(global.id, serial.to_owned());
+                        directory.notify();
+                    }
+                }
                 ObjectType::Node
                     if props.get(*pw::keys::MEDIA_CLASS) == Some(OUTPUT_STREAM_CLASS) =>
                 {
@@ -878,7 +862,8 @@ fn follow_graph(
             };
             let client = directory.clients.borrow_mut().remove(&id);
             let node = directory.nodes.borrow_mut().remove(&id);
-            if client.is_some() || node.is_some() {
+            let sink = directory.sinks.borrow_mut().remove(&id);
+            if client.is_some() || node.is_some() || sink.is_some() {
                 directory.notify();
             }
             drop(client);
@@ -889,31 +874,40 @@ fn follow_graph(
 
 type CaptureStreamEntry = (pw::stream::StreamRc, pw::stream::StreamListener<()>);
 
-struct AppCapture {
-    app_id: AudioAppId,
+struct PlaybackCapture {
+    app_id: Option<AudioAppId>,
     core: pw::core::CoreRc,
     output: Output,
     mixer: RefCell<StreamMixer>,
     streams: RefCell<HashMap<u32, CaptureStreamEntry>>,
     failed_streams: RefCell<HashSet<u32>>,
-    has_seen_client: std::cell::Cell<bool>,
+    failed_attempts: RefCell<HashMap<u32, u8>>,
+    has_seen_client: Cell<bool>,
+    last_audio: Cell<Option<Instant>>,
 }
 
-impl Drop for AppCapture {
+impl Drop for PlaybackCapture {
     fn drop(&mut self) {
         self.output.deliver(&self.mixer.get_mut().finish());
     }
 }
 
-impl AppCapture {
+impl PlaybackCapture {
     /// Records every stream of the application and lets go of those gone.
     fn reconcile(self: &Rc<Self>, directory: &Directory) {
-        let wanted: HashMap<u32, String> = directory
-            .playing_nodes()
-            .into_iter()
-            .filter(|(_, _, app, _)| app.app_id == self.app_id)
-            .map(|(id, serial, _, _)| (id, serial))
-            .collect();
+        let wanted: HashMap<u32, String> = if let Some(app_id) = &self.app_id {
+            directory
+                .playing_nodes()
+                .into_iter()
+                .filter(|(_, _, app, _)| &app.app_id == app_id)
+                .map(|(id, serial, _, _)| (id, serial))
+                .collect()
+        } else {
+            directory.sinks.borrow().clone()
+        };
+        self.failed_attempts
+            .borrow_mut()
+            .retain(|id, _| wanted.contains_key(id));
         let gone: Vec<u32> = self
             .streams
             .borrow()
@@ -926,15 +920,31 @@ impl AppCapture {
             self.remove(id);
         }
         for (id, serial) in wanted {
-            if !self.streams.borrow().contains_key(&id) {
+            if !self.streams.borrow().contains_key(&id)
+                && !self.failed_streams.borrow().contains(&id)
+            {
                 self.add(id, &serial);
             }
         }
         self.report_waiting();
-        if directory.has_client_of(&self.app_id) {
+        let Some(app_id) = &self.app_id else {
+            return;
+        };
+        if directory.has_client_of(app_id) {
             self.has_seen_client.set(true);
         } else if self.has_seen_client.replace(false) {
             self.output.status.locked().is_lost = true;
+        }
+    }
+
+    fn flush_idle_tail(&self) {
+        if self
+            .last_audio
+            .get()
+            .is_some_and(|last| last.elapsed() >= Duration::from_millis(60))
+        {
+            self.last_audio.set(None);
+            self.output.deliver(&self.mixer.borrow_mut().flush());
         }
     }
 
@@ -944,9 +954,27 @@ impl AppCapture {
             self.streams.borrow().keys().all(|id| failed.contains(id));
     }
 
+    fn mark_failed(&self, id: u32) {
+        if !self.failed_streams.borrow_mut().insert(id) {
+            return;
+        }
+        let mut attempts = self.failed_attempts.borrow_mut();
+        let count = attempts.entry(id).or_default();
+        *count += 1;
+        if *count >= MAX_CAPTURE_ATTEMPTS {
+            self.output.fail(format!(
+                "Cannot capture PipeWire playback node {id} after {count} attempts"
+            ));
+        }
+        self.report_waiting();
+    }
+
     fn add(self: &Rc<Self>, id: u32, serial: &str) {
-        let Ok(stream) = stream_of_target(&self.core, "tyco-listen-app", serial, &[]) else {
+        let monitor = &[(*pw::keys::STREAM_CAPTURE_SINK, "true")];
+        let properties: &[(&str, &str)] = if self.app_id.is_none() { monitor } else { &[] };
+        let Ok(stream) = stream_of_target(&self.core, "tyco-listen", serial, properties) else {
             log::warn!("Could not create a capture stream for PipeWire node {id}");
+            self.mark_failed(id);
             return;
         };
         let failed_capture = Rc::downgrade(self);
@@ -957,7 +985,7 @@ impl AppCapture {
             .state_changed(move |_, _, old, state| {
                 let failed = match state {
                     pw::stream::StreamState::Error(message) => {
-                        log::warn!("PipeWire application stream {id} failed: {message}");
+                        log::warn!("PipeWire playback stream {id} failed: {message}");
                         true
                     }
                     pw::stream::StreamState::Unconnected => {
@@ -967,14 +995,17 @@ impl AppCapture {
                 };
                 if failed {
                     if let Some(capture) = failed_capture.upgrade() {
-                        capture.failed_streams.borrow_mut().insert(id);
-                        capture.report_waiting();
+                        capture.mark_failed(id);
                     }
                 }
             })
             .process(move |stream, _| {
                 take_samples(stream, &mut samples);
                 if let Some(capture) = weak.upgrade() {
+                    if !samples.is_empty() {
+                        capture.last_audio.set(Some(Instant::now()));
+                        capture.failed_attempts.borrow_mut().remove(&id);
+                    }
                     let mixed = {
                         let mut mixer = capture.mixer.borrow_mut();
                         mixer.push(id, &samples);
@@ -986,10 +1017,12 @@ impl AppCapture {
             .register();
         let Ok(listener) = listener else {
             log::warn!("Could not observe PipeWire capture stream {id}");
+            self.mark_failed(id);
             return;
         };
         if let Err(error) = connect_capture(&stream, TARGET_SAMPLE_RATE_HZ) {
             log::warn!("Could not connect to PipeWire node {id}: {error}");
+            self.mark_failed(id);
             return;
         }
         self.mixer.borrow_mut().add_stream(id);
@@ -1011,17 +1044,58 @@ impl AppCapture {
     }
 }
 
-/// Every output stream of `app_id`, now and as it starts new ones.
-fn capture_application(
+fn wait_for_playback_graph(
     main_loop: &pw::main_loop::MainLoopRc,
     core: &pw::core::CoreRc,
-    app_id: AudioAppId,
+) -> Result<(), AppError> {
+    let sequence = core.sync(0).map_err(pipewire_error)?;
+    let is_ready = Rc::new(std::cell::Cell::new(false));
+    let completed = Rc::clone(&is_ready);
+    let weak_loop = main_loop.downgrade();
+    let _listener = core
+        .add_listener_local()
+        .done(move |id, seq| {
+            if id == pw::core::PW_ID_CORE && seq == sequence {
+                completed.set(true);
+                if let Some(main_loop) = weak_loop.upgrade() {
+                    main_loop.quit();
+                }
+            }
+        })
+        .register();
+    let weak_loop = main_loop.downgrade();
+    let timeout = main_loop.loop_().add_timer(move |_| {
+        if let Some(main_loop) = weak_loop.upgrade() {
+            main_loop.quit();
+        }
+    });
+    timeout
+        .update_timer(Some(Duration::from_secs(2)), None)
+        .into_result()
+        .map_err(|error| {
+            AppError::Failed(format!("Cannot schedule PipeWire graph timeout: {error}"))
+        })?;
+    main_loop.run();
+    if is_ready.get() {
+        Ok(())
+    } else {
+        Err(AppError::ServiceUnavailable(
+            "PipeWire playback graph did not answer".into(),
+        ))
+    }
+}
+
+/// Every monitor, or every output stream of one application.
+fn capture_playback(
+    main_loop: &pw::main_loop::MainLoopRc,
+    core: &pw::core::CoreRc,
+    app_id: Option<AudioAppId>,
     output: Output,
     ready: &dyn Fn(),
 ) -> Result<(), AppError> {
     output.status.locked().is_waiting = true;
     let (directory, graph) = follow_graph(core)?;
-    let capture = Rc::new(AppCapture {
+    let capture = Rc::new(PlaybackCapture {
         app_id,
         core: core.clone(),
         output: output.clone(),
@@ -1030,7 +1104,9 @@ fn capture_application(
         )),
         streams: RefCell::default(),
         failed_streams: RefCell::default(),
-        has_seen_client: std::cell::Cell::new(false),
+        failed_attempts: RefCell::default(),
+        has_seen_client: Cell::new(false),
+        last_audio: Cell::new(None),
     });
     let weak_capture = Rc::downgrade(&capture);
     let weak_directory = Rc::downgrade(&directory);
@@ -1059,10 +1135,32 @@ fn capture_application(
         .map_err(|error| {
             AppError::Failed(format!("Cannot schedule PipeWire capture retries: {error}"))
         })?;
+    // Idle monitors should not hold the last syllable from a playing output.
+    let flush_capture = Rc::downgrade(&capture);
+    let flush_timer = main_loop.loop_().add_timer(move |_| {
+        if let Some(capture) = flush_capture.upgrade() {
+            capture.flush_idle_tail();
+        }
+    });
+    let flush_interval = Duration::from_millis(20);
+    flush_timer
+        .update_timer(Some(flush_interval), Some(flush_interval))
+        .into_result()
+        .map_err(|error| {
+            AppError::Failed(format!("Cannot schedule PipeWire mixer drain: {error}"))
+        })?;
     let core_listener = on_core_error(core, output);
+    if capture.app_id.is_none() {
+        wait_for_playback_graph(main_loop, core)?;
+        if capture.streams.borrow().is_empty() {
+            return Err(AppError::ServiceUnavailable(
+                "No PipeWire playback output could be captured".into(),
+            ));
+        }
+    }
     ready();
     main_loop.run();
-    drop((timer, graph, directory, capture, core_listener));
+    drop((timer, flush_timer, graph, directory, capture, core_listener));
     Ok(())
 }
 
@@ -1102,7 +1200,7 @@ struct Meter {
 pub(super) fn watch_apps(
     on_change: Box<dyn Fn(Vec<AudioApp>) -> bool + Send>,
 ) -> Result<LoopThread, AppError> {
-    spawn_loop("tyco-pw-apps", move |main_loop, core, ready| {
+    spawn_loop("tyco-pw-apps", None, move |main_loop, core, ready| {
         let (directory, graph) = follow_graph(core)?;
         let error_loop = main_loop.downgrade();
         let core_listener = core
@@ -1378,10 +1476,11 @@ mod live_tests {
         std::fs::create_dir_all(&dir).unwrap();
         let wav = dir.join("tone.wav");
         tone_wav(&wav);
-        let mut play = std::process::Command::new("pw-play")
-            .arg(&wav)
-            .spawn()
-            .unwrap();
+        let mut player = std::process::Command::new("pw-play");
+        if let Some(target) = std::env::var_os("TYCO_TEST_PLAYBACK_TARGET") {
+            player.arg("--target").arg(target);
+        }
+        let mut play = player.arg(&wav).spawn().unwrap();
         std::thread::sleep(Duration::from_millis(500));
         let stop = Arc::new(AtomicBool::new(false));
         let listed = Arc::new(Mutex::new(Vec::new()));
@@ -1401,7 +1500,13 @@ mod live_tests {
         )
         .unwrap();
         std::thread::sleep(Duration::from_millis(1_000));
-        let mix_samples = mix.context.pending_samples.locked().len();
+        let mix_samples = mix
+            .context
+            .pending_samples
+            .locked()
+            .iter()
+            .filter(|sample| sample.abs() >= 0.01)
+            .count();
         let app_samples = app.context.pending_samples.locked().len();
         let app_level = listed
             .locked()

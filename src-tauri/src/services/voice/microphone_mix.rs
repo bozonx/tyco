@@ -347,6 +347,11 @@ impl Mix {
     /// Mixes what is ready; `is_final` also lets out what waits for the
     /// other source.
     fn step(&mut self, is_final: bool) {
+        // If downstream is stalled, bound both PCM queues. Failing explicitly
+        // keeps the saved recording marked incomplete and preserves its tail.
+        const MAX_BUFFER_SECONDS: usize = 30;
+        let max_samples =
+            self.rate_hz as usize * usize::from(self.layout.channel_count()) * MAX_BUFFER_SECONDS;
         // playback first: when it resumes after silence it joins at the
         // present, which is where the microphone's batch of the same
         // moment begins
@@ -424,7 +429,15 @@ impl Mix {
             }
         }
         if let Some(unprocessed) = &self.output.unprocessed {
-            unprocessed.locked().extend_from_slice(&mixed);
+            let mut raw = unprocessed.locked();
+            if raw.len() + mixed.len() > max_samples {
+                self.output
+                    .stream_error
+                    .locked()
+                    .get_or_insert_with(audio_backlog_error);
+                return;
+            }
+            raw.extend_from_slice(&mixed);
         }
         let (microphone, playback): (Vec<f32>, Vec<f32>) = mixed
             .as_chunks::<2>()
@@ -466,8 +479,20 @@ impl Mix {
             let mut level = self.output.level.locked();
             *level = (level.0.max(rms), level.1.max(peak));
         }
-        self.output.pending.locked().extend_from_slice(&mixed);
+        let mut pending = self.output.pending.locked();
+        if pending.len() + mixed.len() > max_samples {
+            self.output
+                .stream_error
+                .locked()
+                .get_or_insert_with(audio_backlog_error);
+            return;
+        }
+        pending.extend_from_slice(&mixed);
     }
+}
+
+fn audio_backlog_error() -> String {
+    "The mixed audio buffer is full".into()
 }
 
 fn limit(limiter: &mut PeakLimiter, samples: &[f32], is_final: bool) -> Vec<f32> {
