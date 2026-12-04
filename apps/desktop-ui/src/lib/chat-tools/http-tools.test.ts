@@ -225,7 +225,9 @@ describe('http-tools', () => {
     const set = (await setup(
       {
         access: {},
-        variables: [{ name: 'TOKEN', origin: 'https://api.example.com' }],
+        variables: [
+          { id: 'tok', name: 'TOKEN', origin: 'https://api.example.com' },
+        ],
       },
       {
         kind: 'aiCommand',
@@ -250,7 +252,9 @@ describe('http-tools', () => {
     const set = (await setup(
       {
         access: { internetHttps: 'allow' },
-        variables: [{ name: 'TOKEN', origin: 'https://api.example.com' }],
+        variables: [
+          { id: 'tok', name: 'TOKEN', origin: 'https://api.example.com' },
+        ],
       },
       {
         kind: 'profileCommand',
@@ -473,5 +477,130 @@ describe('http-tools before an answer', () => {
       })
     ).toBe(true)
     expect(approve(set)(call(postInput) as never)).toBe('approved')
+  })
+})
+
+describe('http-tools edge cases', () => {
+  const executeOf = async (settings?: HttpToolSettings, scope?: ToolScope) => {
+    const { tools, deps } = setup(settings, scope)
+    const set = (await tools)!
+    const tool = set.definitions.get('http_request')!
+    return { set, deps, tool }
+  }
+  const options = (signal = new AbortController().signal, id = 'e1') => ({
+    signal,
+    toolCallId: id,
+    outputLimitCharacters: 52_000,
+  })
+
+  it('fails an invalid call with its reason without asking or sending', async () => {
+    const { set, deps, tool } = await executeOf()
+    for (const [input, reason] of [
+      [{ method: 'TRACE', url: 'https://a.example/' }, 'Unsupported method'],
+      [{ method: 'GET', url: 'nope' }, 'absolute http'],
+      [{ method: 'GET', url: 'ftp://a.example/' }, 'Only http'],
+      [
+        { method: 'GET', url: 'https://a.example/', headers: { A: {} } },
+        'must be text',
+      ],
+      [
+        { method: 'GET', url: 'https://a.example/', timeoutSeconds: -1 },
+        'timeoutSeconds',
+      ],
+      [{ method: 'POST', url: 'https://a.example/', body: 5 }, 'body must'],
+    ] as const) {
+      expect(approve(set)(call(input) as never)).toBe('approved')
+      await expect(tool.execute(input, options())).rejects.toThrow(reason)
+    }
+    expect(deps.prepare).not.toHaveBeenCalled()
+    expect(deps.run).not.toHaveBeenCalled()
+  })
+
+  it('sends numbers and booleans as header text and an explicit null json', async () => {
+    const { deps, tool } = await executeOf()
+    await tool.execute(
+      {
+        method: 'POST',
+        url: 'https://api.example.com/',
+        headers: { 'X-Count': 5, 'X-On': true },
+        json: null,
+        timeoutSeconds: 0.5,
+      },
+      options()
+    )
+    expect(deps.prepare.mock.calls[0]).toContainEqual({
+      method: 'POST',
+      url: 'https://api.example.com/',
+      headers: { 'X-Count': '5', 'X-On': 'true' },
+      json: null,
+      timeoutSeconds: 1,
+    })
+  })
+
+  it('reports a card Rust refused to prepare without sending anything', async () => {
+    const { deps, tool } = await executeOf()
+    deps.prepare.mockRejectedValueOnce(new Error('"KEY" is not granted here'))
+    const input = { method: 'GET', url: 'https://api.example.com/' }
+    await expect(
+      tool.preview!(input, new AbortController().signal, 'e1')
+    ).rejects.toThrow()
+    await expect(tool.execute(input, options())).rejects.toThrow('not granted')
+    expect(deps.prepare).toHaveBeenCalledTimes(1)
+    expect(deps.run).not.toHaveBeenCalled()
+  })
+
+  it('sends nothing once cancelled while the call is prepared', async () => {
+    const { deps, tool } = await executeOf()
+    let finishPrepare: () => void = () => {}
+    deps.prepare.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishPrepare = () =>
+            resolve({
+              handle: 'h1',
+              method: 'POST',
+              url: 'https://api.example.com/',
+              origin: 'https://api.example.com',
+              addressClass: 'public',
+              isEncrypted: true,
+              headers: [],
+              bodyBytes: 0,
+              secretVariables: [],
+            })
+        })
+    )
+    const controller = new AbortController()
+    const running = tool.execute(
+      { method: 'POST', url: 'https://api.example.com/' },
+      options(controller.signal)
+    )
+    await Promise.resolve()
+    controller.abort()
+    await expect(running).rejects.toThrow('cancelled')
+    finishPrepare()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(deps.run).not.toHaveBeenCalled()
+  })
+
+  it('prepares the shown request again when its handle expired', async () => {
+    const { deps, tool } = await executeOf()
+    const input = { method: 'GET', url: 'https://api.example.com/' }
+    await tool.preview!(input, new AbortController().signal, 'e1')
+    deps.run.mockRejectedValueOnce({
+      code: 'stale',
+      message: 'preparedRequestGone: the prepared request expired',
+    })
+    await expect(tool.execute(input, options())).resolves.toContain('"status"')
+    expect(deps.prepare).toHaveBeenCalledTimes(2)
+    expect(deps.run).toHaveBeenCalledTimes(2)
+  })
+
+  it('gives every run its own id even when a model repeats call ids', async () => {
+    const { deps, tool } = await executeOf()
+    const input = { method: 'GET', url: 'https://api.example.com/' }
+    await tool.execute(input, options())
+    await tool.execute(input, options())
+    const ids = deps.run.mock.calls.map((args) => (args as unknown[])[3])
+    expect(new Set(ids).size).toBe(2)
   })
 })

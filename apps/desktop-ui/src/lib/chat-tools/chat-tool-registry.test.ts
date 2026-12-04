@@ -134,6 +134,31 @@ describe('chat-tool-registry', () => {
     expect(execute).not.toHaveBeenCalled()
   })
 
+  it('blocks an automatic call whose own access stopped allowing it', async () => {
+    const execute = vi.fn(async () => 'note text')
+    let access: 'allow' | 'ask' = 'allow'
+    const registry = createChatToolRegistry({
+      providers: () => [provider([tool({ execute, accessFor: () => access })])],
+      policy: createChatToolPolicy({ canAsk: true }),
+    })
+    const set = (await registry.resolve(
+      context(settings({ notes: { isEnabled: true, access: 'allow' } }))
+    ))!
+    const approve = set.toolApproval as (request: unknown) => unknown
+    const request = (toolCallId: string) => ({
+      toolCall: { toolName: 'read_note', toolCallId, input: {} },
+    })
+    expect(approve(request('c1'))).toBe('approved')
+    expect(approve(request('c2'))).toBe('approved')
+    expect(await run(set, 'read_note', {}, 'c1')).toBe('note text')
+    // e.g. the HTTP row of the destination went from allow to ask
+    access = 'ask'
+    await expect(run(set, 'read_note', {}, 'c2')).rejects.toThrow(
+      /permissions changed/
+    )
+    expect(execute).toHaveBeenCalledTimes(1)
+  })
+
   it('blocks an automatic memory update queued before an external read in the same step', async () => {
     const execute = vi.fn(async () => 'saved')
     const registry = createChatToolRegistry({

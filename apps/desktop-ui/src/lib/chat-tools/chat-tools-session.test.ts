@@ -150,6 +150,43 @@ describe('chat-tools-session', () => {
     )
     session.dispose()
   })
+  it('asks nothing about a call whose preview refused it, when the tool says so', async () => {
+    const refusing = (skips: boolean): ChatToolDefinition => ({
+      ...readNote,
+      preview: async () => {
+        throw new Error('refused')
+      },
+      ...(skips ? { skipsApprovalOnPreviewError: true } : {}),
+    })
+    for (const skips of [true, false]) {
+      const session = createChatToolsSession({
+        getMaxStepCount: () => 3,
+        providers: () => [{ id: 'notes', tools: () => [refusing(skips)] }],
+      })
+      const tools = (await session.toolsFor(request))!
+      const decision = tools.requestApproval(
+        {
+          approvalId: 'a1',
+          toolCallId: 'c1',
+          toolName: 'read_note',
+          input: {},
+          approvalKey: 'read_note',
+        },
+        new AbortController().signal
+      )
+      if (skips) {
+        // its execution reports the refusal; nothing waits for the user
+        expect(await decision).toBe('allow-once')
+        expect(session.pendingApprovals.value).toHaveLength(0)
+      } else {
+        await vi.waitFor(() =>
+          expect(session.pendingApprovals.value).toHaveLength(1)
+        )
+        session.dispose()
+        expect(await decision).toBe('deny')
+      }
+    }
+  })
 })
 
 describe('chat-tools-session reserve', () => {

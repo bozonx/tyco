@@ -249,10 +249,9 @@ export function createDesktopHttpToolProvider(
         const allSecrets = (config?.variables ?? []).filter(
           (item) => item.isSecret
         )
-        const picked = shared?.pickedSecretVariableIds
-        const granted = picked
-          ? allSecrets.filter((item) => picked.includes(item.id))
-          : allSecrets
+        // only the picked ones: a profile gets no secret by default
+        const picked = shared?.pickedSecretVariableIds ?? []
+        const granted = allSecrets.filter((item) => picked.includes(item.id))
         const chatApprovals = mergedProfileHttpApprovals(
           deps.getProfileChatApprovals?.(scope.profileId),
           deviceProfileHttpSettings(config?.tools, scope.profileId)

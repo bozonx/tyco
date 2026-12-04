@@ -5,7 +5,9 @@ use tauri::{AppHandle, Manager, State, WebviewWindow};
 
 use crate::{
     errors::AppError,
-    services::ai_tools::http::{self, HttpPreparedInfo, HttpRuns, HttpToolOutput, HttpToolRequest},
+    services::ai_tools::http::{
+        self, Destination, HttpPreparedInfo, HttpRuns, HttpToolOutput, HttpToolRequest,
+    },
     services::ai_tools::http_policy::HttpContextPolicy,
     services::ai_tools::permissions::ToolCallContext,
     services::net::address::AddressClass,
@@ -53,7 +55,6 @@ pub async fn prepare_ai_http_request(
         assumed_class,
         &has_secret,
     )
-    .await
 }
 
 #[tauri::command]
@@ -68,33 +69,47 @@ pub async fn run_ai_http_request(
 ) -> Result<HttpToolOutput, AppError> {
     ensure_run_context(&app, &window, &context)?;
     let call = runs.take(&handle, &context)?;
-    let (config, policy) = policy_of(&app, &context)?;
-    let ids = secret_ids(&app).await?;
-    http::recheck(&call, &policy, &config, &|id| {
-        ids.iter().any(|known| known == id)
-    })?;
-    // the values are read only now, after every check; this may unlock the
-    // vault
-    let ids = call.secret_ids();
-    let secrets = if ids.is_empty() {
-        Default::default()
-    } else {
-        with_store(&app, move |store: &SecretStore| {
-            let snapshot = store.snapshot();
-            ids.into_iter()
-                .filter_map(|(name, id)| snapshot.get(&id).map(|entry| (name, entry.value.clone())))
-                .collect::<std::collections::BTreeMap<_, _>>()
-        })
-        .await?
+    // cancellable from here on: the checks, the vault and the resolution
+    // take time, and a cancel that comes before the run starts still counts
+    let run = async {
+        let (config, policy) = policy_of(&app, &context)?;
+        let ids = secret_ids(&app).await?;
+        http::recheck(&call, &policy, &config, &|id| {
+            ids.iter().any(|known| known == id)
+        })?;
+        let (addresses, class) = http::resolve(&call, &policy).await?;
+        // the values are read only now, after every check; this may unlock
+        // the vault
+        let ids = call.secret_ids();
+        let secrets = if ids.is_empty() {
+            Default::default()
+        } else {
+            with_store(&app, move |store: &SecretStore| {
+                let snapshot = store.snapshot();
+                ids.into_iter()
+                    .filter_map(|(name, id)| {
+                        snapshot.get(&id).map(|entry| (name, entry.value.clone()))
+                    })
+                    .collect::<std::collections::BTreeMap<_, _>>()
+            })
+            .await?
+        };
+        http::send(
+            call,
+            Destination { addresses, class },
+            secrets,
+            output_limit_characters,
+        )
+        .await
     };
-    runs.run(
-        run_id.as_deref(),
-        http::send(call, secrets, output_limit_characters),
-    )
-    .await
+    runs.run(window.label(), run_id.as_deref(), run).await
 }
 
 #[tauri::command]
-pub fn cancel_ai_http_request(runs: State<'_, HttpRuns>, run_id: String) -> bool {
-    runs.cancel(&run_id)
+pub fn cancel_ai_http_request(
+    window: WebviewWindow,
+    runs: State<'_, HttpRuns>,
+    run_id: String,
+) -> bool {
+    runs.cancel(window.label(), &run_id)
 }

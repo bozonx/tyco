@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
+import addressClasses from '../../../../../packages/shared/fixtures/http-address-classes.json'
+
 import {
   assumedClassOfHost,
   httpAccessOf,
@@ -28,6 +30,16 @@ describe('http-access', () => {
     expect(assumedClassOfHost('8.8.8.8')).toBe('public')
   })
 
+  it('classifies the addresses Rust classifies alike', () => {
+    for (const [expected, addresses] of Object.entries(addressClasses))
+      for (const address of addresses) {
+        const host = address.includes(':') ? `[${address}]` : address
+        // as `URL` writes the host
+        const written = new URL(`http://${host}/`).hostname
+        expect(assumedClassOfHost(written), address).toBe(expected)
+      }
+  })
+
   it('has the defaults of each context', () => {
     for (const [isHttps, addressClass] of [
       [true, 'public'],
@@ -39,7 +51,11 @@ describe('http-access', () => {
         'ask'
       )
     expect(httpAccessOf('profile', undefined, true, 'blocked')).toBe('off')
-    expect(httpAccessOf('aiCommand', undefined, true, 'public')).toBe('allow')
+    // a command reaches nothing until its settings allow it
+    expect(httpAccessOf('aiCommand', undefined, true, 'public')).toBe('off')
+    expect(
+      httpAccessOf('aiCommand', { internetHttps: 'allow' }, true, 'public')
+    ).toBe('allow')
     expect(httpAccessOf('aiCommand', undefined, false, 'public')).toBe('off')
     expect(httpAccessOf('aiCommand', undefined, false, 'loopback')).toBe('off')
     // nobody answers in a command: asking means no
@@ -54,7 +70,7 @@ describe('http-access', () => {
       'allow'
     )
     expect(sharedHttpAccess('profile', { loopback: 'off' })).toBe('mixed')
-    expect(sharedHttpAccess('aiCommand', undefined)).toBe('mixed')
+    expect(sharedHttpAccess('aiCommand', undefined)).toBe('off')
   })
 
   it('keeps local destinations on the device', () => {
@@ -74,15 +90,15 @@ describe('http-access', () => {
   })
 
   it('filters secret variables for a profile and binds origins for a command', () => {
-    // unset means all secret variables are offered
-    expect(isSecretVariablePicked(undefined, 'a')).toBe(true)
-    const picked = withPickedSecretVariables(undefined, ['a', 'b'])
+    // a profile gets no secret variable until it is picked
+    expect(isSecretVariablePicked(undefined, 'a')).toBe(false)
+    const picked = withPickedSecretVariables(undefined, ['a', 'b', 'a'])
     expect(picked.pickedSecretVariableIds).toEqual(['a', 'b'])
     expect(isSecretVariablePicked(picked, 'a')).toBe(true)
     expect(isSecretVariablePicked(picked, 'c')).toBe(false)
-    const cleared = withPickedSecretVariables(picked, undefined)
+    const cleared = withPickedSecretVariables(picked, [])
     expect('pickedSecretVariableIds' in cleared).toBe(false)
-    expect(isSecretVariablePicked(cleared, 'c')).toBe(true)
+    expect(isSecretVariablePicked(cleared, 'a')).toBe(false)
     const command = withCommandSecretVariable(
       withCommandSecretVariable(undefined, 'a', 'https://a.example'),
       'a',

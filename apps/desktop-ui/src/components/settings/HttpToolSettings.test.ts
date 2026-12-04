@@ -44,7 +44,7 @@ describe('HttpToolSettings', () => {
     ])
   })
 
-  it('offers all secret variables in a profile by default and lets the user pick a subset', async () => {
+  it('gives a profile no secret variable until the user checks it', async () => {
     const wrapper = mountWith({
       kind: 'profile',
       secretVariables: [
@@ -55,29 +55,23 @@ describe('HttpToolSettings', () => {
     })
     expect(wrapper.text()).toContain('chatTools.http.noValueHere')
     expect(wrapper.find('input[type="text"]').exists()).toBe(false)
-    // in "all" mode, no checkboxes are rendered
-    expect(wrapper.find('input[type="checkbox"]').exists()).toBe(false)
-
-    // switch to "selected" mode
-    const pickControl = wrapper.findAllComponents({
-      name: 'SegmentedControl',
-    })[4]
-    pickControl.vm.$emit('update:modelValue', 'some')
-    expect(wrapper.emitted('update')?.[0]).toEqual([
-      { access: {}, pickedSecretVariableIds: ['v1', 'v2'] },
-      undefined,
-    ])
-
-    await wrapper.setProps({
-      shared: { access: {}, pickedSecretVariableIds: ['v1', 'v2'] },
-    })
     const checkboxes = wrapper.findAll('input[type="checkbox"]')
     expect(checkboxes).toHaveLength(2)
-    await checkboxes[0].setValue(false)
-    expect(wrapper.emitted('update')?.[1]).toEqual([
+    expect(
+      checkboxes.map((box) => (box.element as HTMLInputElement).checked)
+    ).toEqual([false, false])
+
+    await checkboxes[1].setValue(true)
+    expect(wrapper.emitted('update')?.[0]).toEqual([
       { access: {}, pickedSecretVariableIds: ['v2'] },
       undefined,
     ])
+    await wrapper.setProps({
+      shared: { access: {}, pickedSecretVariableIds: ['v2'] },
+    })
+    await wrapper.findAll('input[type="checkbox"]')[1].setValue(false)
+    // nothing picked is nothing to keep
+    expect(wrapper.emitted('update')?.[1]).toEqual([undefined, undefined])
   })
 
   it('gives a secret variable out in a command once its origin is valid', async () => {
@@ -131,13 +125,23 @@ describe('HttpToolSettings', () => {
       .findAll('button')
       .find((button) => button.text().includes('chatTools.http.remove'))!
     await remove.trigger('click')
-    expect(wrapper.emitted('update')?.[0]).toEqual([
-      { access: {}, pickedSecretVariableIds: [] },
-      undefined,
-    ])
+    expect(wrapper.emitted('update')?.[0]).toEqual([undefined, undefined])
   })
 
   it('shows nothing to fix for a complete setup', () => {
+    const wrapper = mountWith({
+      shared: {
+        access: { internetHttps: 'allow' },
+        secretVariables: [
+          { variableId: 'v', origin: 'https://api.example.com' },
+        ],
+      },
+      secretVariables: [{ id: 'v', name: 'KEY' }],
+    })
+    expect(wrapper.find('[role="status"]').exists()).toBe(false)
+  })
+
+  it('warns that a command reaches no site until its access allows it', () => {
     const wrapper = mountWith({
       shared: {
         access: {},
@@ -147,6 +151,8 @@ describe('HttpToolSettings', () => {
       },
       secretVariables: [{ id: 'v', name: 'KEY' }],
     })
-    expect(wrapper.find('[role="status"]').exists()).toBe(false)
+    expect(wrapper.find('[role="status"]').text()).toContain(
+      'chatTools.http.warnAccessOff'
+    )
   })
 })

@@ -1,14 +1,18 @@
 //! The `http_request` tool: an HTTP API call as the model gives it, the
 //! response as it comes. A call goes in two steps. `prepare` validates the
-//! request, resolves and classifies its destination and checks the policy
-//! of its context, without reading a secret or connecting; the webview shows
-//! the prepared request on the approval card. `execute` takes the same
-//! immutable request by its single-use handle, checks the policy again, reads
-//! the granted secret variables the headers name as `{{var:NAME}}` and sends
-//! them through a client pinned to the checked addresses. See `dev_docs/architecture.md`, "The http_request tool".
+//! request and checks the policy of its context for the destination class
+//! the webview's approval assumed, without resolving the host, reading a
+//! secret or connecting: nothing leaves the computer before the user allows
+//! the call, not even a DNS query whose name could carry data. The webview
+//! shows the prepared request on the approval card. `run` takes the same
+//! immutable request by its single-use handle, checks the policy again,
+//! resolves and classifies the host, reads the granted secret variables the
+//! headers name as `{{var:NAME}}` and sends them through a client pinned to
+//! the checked addresses. See `dev_docs/architecture.md`, "The http_request
+//! tool".
 
 use std::collections::{BTreeMap, HashMap};
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -19,7 +23,7 @@ use serde_json::Value;
 use url::Url;
 
 use super::http_policy::{
-    check_header_name, is_read_method, GrantedSecret, HttpContextPolicy, FORBIDDEN_HEADERS, METHODS,
+    check_header_name, is_read_method, GrantedSecret, HttpContextPolicy, METHODS,
 };
 use super::permissions::ToolCallContext;
 use crate::errors::AppError;
@@ -41,9 +45,19 @@ const MAX_REDIRECTS: usize = 5;
 const MAX_HEADER_OUTPUT_CHARACTERS: usize = 300;
 const DNS_TIMEOUT: Duration = Duration::from_secs(10);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
-/// How long a prepared request waits for its approval.
+/// How long a prepared request waits for its approval; the webview prepares
+/// it again after that, see `PREPARED_GONE`.
 const PREPARED_TTL: Duration = Duration::from_secs(15 * 60);
 const MAX_PREPARED: usize = 64;
+/// How long a cancel waits for a run that has not started yet.
+const CANCELLED_TTL: Duration = Duration::from_secs(60);
+const MAX_CANCELLED: usize = 256;
+/// The start of the error of a handle that expired or was dropped: the
+/// webview prepares the same request again.
+pub const PREPARED_GONE: &str = "preparedRequestGone";
+/// The start of the error of a host that resolved to another class than its
+/// approval assumed: the webview drops that approval and asks again.
+pub const CLASS_CHANGED: &str = "addressClassChanged";
 const BODY_PREVIEW_CHARACTERS: usize = 2000;
 const ENCODED_REF_PREFIX: &str = "tyco-secret%3a";
 const USER_AGENT: &str = concat!("TyCo/", env!("CARGO_PKG_VERSION"));
@@ -71,7 +85,12 @@ pub struct HttpToolRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub headers: Option<BTreeMap<String, String>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// A JSON body; an explicit `null` is the body `null`, not none.
+    #[serde(
+        default,
+        deserialize_with = "present_json",
+        skip_serializing_if = "Option::is_none"
+    )]
     #[ts(optional, type = "unknown")]
     pub json: Option<Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -141,6 +160,13 @@ struct ValidatedRequest {
     /// The secret variables the header values name, each once.
     secret_variables: Vec<String>,
     timeout: Duration,
+}
+
+/// A field that is present is a body, `null` included.
+fn present_json<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<Value>, D::Error> {
+    Value::deserialize(deserializer).map(Some)
 }
 
 fn invalid(message: impl Into<String>) -> AppError {
@@ -258,14 +284,20 @@ fn validate(request: &HttpToolRequest) -> Result<ValidatedRequest, AppError> {
     if given.len() > MAX_HEADERS {
         return Err(invalid(format!("At most {MAX_HEADERS} headers")));
     }
-    let mut headers = Vec::new();
+    let mut headers: Vec<(String, String)> = Vec::new();
     let mut secret_variables: Vec<String> = Vec::new();
     for (name, value) in given {
         let name = name.trim().to_string();
-        if FORBIDDEN_HEADERS.contains(&name.to_ascii_lowercase().as_str()) {
-            continue;
-        }
+        // refused, not dropped: the model learns why its header is missing
         check_header_name(&name)?;
+        if headers
+            .iter()
+            .any(|(known, _)| known.eq_ignore_ascii_case(&name))
+        {
+            return Err(invalid(format!(
+                "The header \"{name}\" is given more than once"
+            )));
+        }
         if value.len() > MAX_HEADER_VALUE_LEN
             || value.chars().any(|c| c.is_control() && c != '\t')
             || reqwest::header::HeaderValue::from_str(&value).is_err()
@@ -311,13 +343,15 @@ fn validate(request: &HttpToolRequest) -> Result<ValidatedRequest, AppError> {
     })
 }
 
-/// A request ready to send: checked, its destination resolved and pinned.
+/// A request checked for the destination class its approval assumed; the
+/// host is resolved only when it is sent.
 #[derive(Debug, Clone)]
 pub struct PreparedHttpCall {
     context: ToolCallContext,
     request: ValidatedRequest,
+    /// The class the approval was given for: an IP literal's own, else the
+    /// one the webview assumed.
     class: AddressClass,
-    addresses: Vec<SocketAddr>,
     secrets: Vec<GrantedSecret>,
     created: Instant,
 }
@@ -368,10 +402,14 @@ fn check(
 /// drops that approval and asks again.
 fn class_changed(assumed: AddressClass, actual: AddressClass) -> AppError {
     AppError::Stale(format!(
-        "addressClassChanged: the host resolves to {}, not {} as the approval assumed",
+        "{CLASS_CHANGED}: the host resolves to {}, not {} as the approval assumed; nothing was sent. Call again to ask the user for this destination",
         class_name(actual),
         class_name(assumed)
     ))
+}
+
+fn prepared_gone(message: &str) -> AppError {
+    AppError::Stale(format!("{PREPARED_GONE}: {message}"))
 }
 
 fn class_name(class: AddressClass) -> &'static str {
@@ -441,14 +479,22 @@ fn prepared_info(handle: &str, call: &PreparedHttpCall) -> HttpPreparedInfo {
     }
 }
 
+/// The IP address the URL names itself, known without resolving.
+fn literal_ip(request: &ValidatedRequest) -> Option<IpAddr> {
+    match request.url.host() {
+        Some(url::Host::Ipv4(ip)) => Some(ip.into()),
+        Some(url::Host::Ipv6(ip)) => Some(ip.into()),
+        _ => None,
+    }
+}
+
 /// The addresses of the request's host, all of one class.
 async fn resolve_destination(
     request: &ValidatedRequest,
 ) -> Result<(Vec<SocketAddr>, AddressClass), AppError> {
-    let addresses = match request.url.host() {
-        Some(url::Host::Ipv4(ip)) => vec![SocketAddr::new(ip.into(), request.port)],
-        Some(url::Host::Ipv6(ip)) => vec![SocketAddr::new(ip.into(), request.port)],
-        _ => address::resolve(&request.host, request.port, DNS_TIMEOUT).await?,
+    let addresses = match literal_ip(request) {
+        Some(ip) => vec![SocketAddr::new(ip, request.port)],
+        None => address::resolve(&request.host, request.port, DNS_TIMEOUT).await?,
     };
     let class = address::shared_class(&addresses).ok_or_else(|| {
         AppError::PermissionDenied(
@@ -458,21 +504,30 @@ async fn resolve_destination(
     Ok((addresses, class))
 }
 
+/// A run of a window: the run ids of different windows never meet.
+type RunKey = (String, String);
+
 /// The prepared requests waiting for their approval, and the calls in
 /// flight, so that the chat can stop them.
 #[derive(Default)]
 pub struct HttpRuns {
-    /// The abort handles of the calls in flight, by run id: aborting drops
-    /// the resolution or the transfer where it is.
-    runs: Mutex<HashMap<String, futures_util::future::AbortHandle>>,
+    /// The abort handles of the calls in flight, by window and run id:
+    /// aborting drops the resolution or the transfer where it is.
+    runs: Mutex<HashMap<RunKey, futures_util::future::AbortHandle>>,
+    /// Cancels that came before their run started: the run then ends at once.
+    cancelled: Mutex<HashMap<RunKey, Instant>>,
     prepared: Mutex<HashMap<String, PreparedHttpCall>>,
+}
+
+fn cancelled_error() -> AppError {
+    AppError::Failed("The tool call was cancelled".into())
 }
 
 impl HttpRuns {
     /// Prepares a call in `context`: what the approval card shows, and the
     /// handle that sends exactly that. `assumed` is the address class the
     /// webview's approval key assumed.
-    pub async fn prepare(
+    pub fn prepare(
         &self,
         context: ToolCallContext,
         policy: &HttpContextPolicy,
@@ -482,7 +537,11 @@ impl HttpRuns {
         has_secret: &(dyn Fn(&str) -> bool + Sync),
     ) -> Result<HttpPreparedInfo, AppError> {
         let request = validate(request)?;
-        let (addresses, class) = resolve_destination(&request).await?;
+        // an IP literal is known now; a name is resolved only when it is sent
+        let class = match literal_ip(&request) {
+            Some(ip) => address::classify(ip),
+            None => assumed,
+        };
         if class != assumed {
             return Err(class_changed(assumed, class));
         }
@@ -491,7 +550,6 @@ impl HttpRuns {
             context,
             request,
             class,
-            addresses,
             secrets,
             created: Instant::now(),
         };
@@ -519,48 +577,96 @@ impl HttpRuns {
         handle: &str,
         context: &ToolCallContext,
     ) -> Result<PreparedHttpCall, AppError> {
-        let call = self.prepared.locked().remove(handle).ok_or_else(|| {
-            AppError::Stale("The prepared request is gone; prepare it again".into())
-        })?;
+        let call = self
+            .prepared
+            .locked()
+            .remove(handle)
+            .ok_or_else(|| prepared_gone("the prepared request is gone; prepare it again"))?;
         if &call.context != context {
             return Err(AppError::PermissionDenied(
                 "The request was prepared for another context".into(),
             ));
         }
         if call.created.elapsed() >= PREPARED_TTL {
-            return Err(AppError::Stale(
-                "The prepared request expired; prepare it again".into(),
+            return Err(prepared_gone(
+                "the prepared request expired; prepare it again",
             ));
         }
         Ok(call)
     }
 
-    /// Runs `future` until it ends or `cancel(run_id)` is called.
+    /// Runs `future` of the window `owner` until it ends or
+    /// `cancel(owner, run_id)` is called, also before it started.
     pub async fn run<T>(
         &self,
+        owner: &str,
         run_id: Option<&str>,
         future: impl std::future::Future<Output = Result<T, AppError>>,
     ) -> Result<T, AppError> {
         let Some(run_id) = run_id else {
             return future.await;
         };
+        let key = (owner.to_string(), run_id.to_string());
         let (handle, registration) = futures_util::future::AbortHandle::new_pair();
-        self.runs.locked().insert(run_id.to_string(), handle);
+        {
+            // one lock order everywhere: `cancelled`, then `runs`
+            let mut cancelled = self.cancelled.locked();
+            if cancelled.remove(&key).is_some() {
+                return Err(cancelled_error());
+            }
+            let mut runs = self.runs.locked();
+            if runs.contains_key(&key) {
+                return Err(AppError::InvalidInput(format!(
+                    "The run id \"{run_id}\" is already running"
+                )));
+            }
+            runs.insert(key.clone(), handle);
+        }
         let result = futures_util::future::Abortable::new(future, registration).await;
-        self.runs.locked().remove(run_id);
-        result.unwrap_or_else(|_| Err(AppError::Failed("The tool call was cancelled".into())))
+        self.runs.locked().remove(&key);
+        result.unwrap_or_else(|_| Err(cancelled_error()))
     }
 
-    /// Stops a run; false when it is not running.
-    pub fn cancel(&self, run_id: &str) -> bool {
-        match self.runs.locked().remove(run_id) {
-            Some(handle) => {
-                handle.abort();
-                true
-            }
-            None => false,
+    /// Stops a run of the window `owner`; false when it is not running yet,
+    /// and then it ends as soon as it starts.
+    pub fn cancel(&self, owner: &str, run_id: &str) -> bool {
+        let key = (owner.to_string(), run_id.to_string());
+        let mut cancelled = self.cancelled.locked();
+        if let Some(handle) = self.runs.locked().remove(&key) {
+            handle.abort();
+            return true;
         }
+        cancelled.retain(|_, at| at.elapsed() < CANCELLED_TTL);
+        if cancelled.len() >= MAX_CANCELLED {
+            if let Some(oldest) = cancelled
+                .iter()
+                .min_by_key(|(_, at)| **at)
+                .map(|(key, _)| key.clone())
+            {
+                cancelled.remove(&oldest);
+            }
+        }
+        cancelled.insert(key, Instant::now());
+        false
     }
+}
+
+/// Resolves the host of a call checked by `recheck` and checks what it
+/// resolves to: the addresses to pin and their class. In a profile chat a
+/// class other than the approved one asks the user again; in a command,
+/// where nobody is asked, the access of the actual class decides.
+pub async fn resolve(
+    call: &PreparedHttpCall,
+    policy: &HttpContextPolicy,
+) -> Result<(Vec<SocketAddr>, AddressClass), AppError> {
+    let (addresses, class) = resolve_destination(&call.request).await?;
+    if class != call.class {
+        if policy.can_ask() {
+            return Err(class_changed(call.class, class));
+        }
+        policy.ensure_allowed(call.request.is_https, class)?;
+    }
+    Ok((addresses, class))
 }
 
 /// Checks a prepared call again right before it is sent: a rule, a grant or
@@ -697,20 +803,33 @@ fn filled_headers(
         .collect()
 }
 
-/// Sends a prepared call with the values of its secret variables, by name.
+/// Where `send` connects: the addresses `resolve` checked and their class.
+#[derive(Debug, Clone)]
+pub struct Destination {
+    pub addresses: Vec<SocketAddr>,
+    pub class: AddressClass,
+}
+
+/// Sends a prepared call to its resolved destination with the values of its
+/// secret variables, by name.
 pub async fn send(
     call: PreparedHttpCall,
+    destination: Destination,
     secrets: BTreeMap<String, String>,
     output_limit_characters: usize,
 ) -> Result<HttpToolOutput, AppError> {
     let timeout = call.request.timeout;
-    tokio::time::timeout(timeout, send_within(call, secrets, output_limit_characters))
-        .await
-        .map_err(|_| AppError::Failed("The request timed out".into()))?
+    tokio::time::timeout(
+        timeout,
+        send_within(call, destination, secrets, output_limit_characters),
+    )
+    .await
+    .map_err(|_| AppError::Failed("The request timed out".into()))?
 }
 
 async fn send_within(
     call: PreparedHttpCall,
+    destination: Destination,
     values: BTreeMap<String, String>,
     output_limit_characters: usize,
 ) -> Result<HttpToolOutput, AppError> {
@@ -746,7 +865,7 @@ async fn send_within(
     // proxy; the hostname stays for routing and TLS verification
     let client = crate::services::net::client_builder()
         .no_proxy()
-        .resolve_to_addrs(host, &call.addresses)
+        .resolve_to_addrs(host, &destination.addresses)
         .redirect(reqwest::redirect::Policy::none())
         .connect_timeout(CONNECT_TIMEOUT)
         .user_agent(USER_AGENT)
@@ -785,17 +904,27 @@ async fn send_within(
         hops += 1;
         url = next;
     };
-    read_response(response, &url, &call, secrets, output_limit_characters).await
+    read_response(
+        response,
+        &url,
+        &call,
+        destination.class,
+        secrets,
+        output_limit_characters,
+    )
+    .await
 }
 
 async fn read_response(
     response: reqwest::Response,
     url: &Url,
     call: &PreparedHttpCall,
+    class: AddressClass,
     secrets: &[&str],
     output_limit_characters: usize,
 ) -> Result<HttpToolOutput, AppError> {
     let status = response.status();
+    let content_length = response.content_length();
     let mut headers = BTreeMap::new();
     for (name, value) in response.headers() {
         let name = name.as_str().to_ascii_lowercase();
@@ -821,6 +950,31 @@ async fn read_response(
             .or_insert(value);
     }
     let content_type = headers.get("content-type").cloned();
+    let is_sensitive =
+        !call.secrets.is_empty() || matches!(class, AddressClass::Loopback | AddressClass::Private);
+
+    // a body the model is not shown is not kept, and with its length known
+    // not even read
+    let is_binary_type = content_type
+        .as_deref()
+        .is_some_and(|kind| !is_text_type(kind));
+    if is_binary_type {
+        let (body_bytes, is_cut) = match content_length {
+            Some(length) => (length, false),
+            None => count_body(response, &call.request.origin, secrets).await?,
+        };
+        return Ok(HttpToolOutput {
+            status: status.as_u16(),
+            status_text: status.canonical_reason().unwrap_or_default().to_string(),
+            headers,
+            body: None,
+            is_truncated: is_cut,
+            body_bytes,
+            content_type,
+            is_binary: true,
+            is_sensitive,
+        });
+    }
 
     let mut bytes = Vec::new();
     let mut is_cut = false;
@@ -839,8 +993,7 @@ async fn read_response(
     drop(stream);
 
     let text = match &content_type {
-        Some(kind) if is_text_type(kind) => Some(String::from_utf8_lossy(&bytes).to_string()),
-        Some(_) => None,
+        Some(_) => Some(String::from_utf8_lossy(&bytes).to_string()),
         None => match std::str::from_utf8(&bytes) {
             Ok(text) => Some(text.to_string()),
             // a cut may split the last character
@@ -871,9 +1024,27 @@ async fn read_response(
         is_truncated,
         body_bytes: bytes.len() as u64,
         content_type,
-        is_sensitive: !call.secrets.is_empty()
-            || matches!(call.class, AddressClass::Loopback | AddressClass::Private),
+        is_sensitive,
     })
+}
+
+/// The length of a body of unknown length, read up to the cap and dropped:
+/// the bytes and whether there was more.
+async fn count_body(
+    response: reqwest::Response,
+    origin: &str,
+    secrets: &[&str],
+) -> Result<(u64, bool), AppError> {
+    let mut count = 0usize;
+    let mut stream = response.bytes_stream();
+    while let Some(chunk) = stream.next().await {
+        let chunk = chunk.map_err(|error| sanitized_error(&error, origin, secrets))?;
+        count += chunk.len();
+        if count > MAX_RESPONSE_BYTES {
+            return Ok((MAX_RESPONSE_BYTES as u64, true));
+        }
+    }
+    Ok((count as u64, false))
 }
 
 #[cfg(test)]

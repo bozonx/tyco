@@ -112,21 +112,56 @@ fn json_sets_its_content_type_unless_a_header_does() {
 }
 
 #[test]
-fn drops_hop_by_hop_cookie_and_proxy_headers() {
+fn refuses_hop_by_hop_cookie_proxy_and_encoding_headers() {
+    for name in [
+        "Cookie",
+        "Proxy-Authorization",
+        "Connection",
+        "Accept-Encoding",
+        "host",
+    ] {
+        let mut call = request("GET", "https://api.example.com");
+        call.headers = Some(BTreeMap::from([
+            (name.into(), "x".into()),
+            ("Accept".into(), "application/json".into()),
+        ]));
+        let error = validate(&call).unwrap_err();
+        assert!(
+            error.to_string().contains("cannot be set"),
+            "{name}: {error}"
+        );
+    }
     let mut call = request("GET", "https://api.example.com");
-    call.headers = Some(BTreeMap::from([
-        ("Cookie".into(), "a=b".into()),
-        ("Proxy-Authorization".into(), "x".into()),
-        ("Connection".into(), "close".into()),
-        ("Accept".into(), "application/json".into()),
-    ]));
-    let validated = validate(&call).unwrap();
-    assert_eq!(
-        validated.headers,
-        vec![("Accept".into(), "application/json".into())]
-    );
     call.headers = Some(BTreeMap::from([("X-A".into(), "a\r\nb".into())]));
     assert!(validate(&call).is_err());
+}
+
+#[test]
+fn refuses_a_header_given_twice_in_another_case() {
+    let mut call = request("GET", "https://api.example.com");
+    call.headers = Some(BTreeMap::from([
+        ("Authorization".into(), "a".into()),
+        ("authorization".into(), "b".into()),
+    ]));
+    assert!(validate(&call)
+        .unwrap_err()
+        .to_string()
+        .contains("more than once"));
+}
+
+#[test]
+fn an_explicit_null_json_is_a_body() {
+    let call: HttpToolRequest = serde_json::from_value(json!({
+        "method": "POST", "url": "https://api.example.com", "json": null
+    }))
+    .unwrap();
+    assert_eq!(call.json, Some(Value::Null));
+    assert_eq!(validate(&call).unwrap().body.as_deref(), Some(&b"null"[..]));
+    let call: HttpToolRequest = serde_json::from_value(json!({
+        "method": "POST", "url": "https://api.example.com"
+    }))
+    .unwrap();
+    assert_eq!(call.json, None);
 }
 
 #[test]
@@ -243,7 +278,6 @@ fn the_card_obscures_sensitive_values_and_names_the_variables() {
         context: command(),
         request: validated,
         class: AddressClass::Loopback,
-        addresses: vec![],
         secrets,
         created: Instant::now(),
     };
@@ -273,7 +307,6 @@ async fn a_handle_is_single_use_and_bound_to_its_context() {
             AddressClass::Loopback,
             &has_all,
         )
-        .await
         .unwrap();
     assert_eq!(info.address_class, AddressClass::Loopback);
     let other = ToolCallContext::AiCommand {
@@ -292,7 +325,6 @@ async fn a_handle_is_single_use_and_bound_to_its_context() {
             AddressClass::Loopback,
             &has_all,
         )
-        .await
         .unwrap();
     assert!(runs.take(&info.handle, &command()).is_ok());
     assert!(matches!(
@@ -313,7 +345,6 @@ async fn an_approval_for_another_class_is_refused() {
             AddressClass::Public,
             &has_all,
         )
-        .await
         .unwrap_err();
     assert!(
         matches!(&error, AppError::Stale(message) if message.starts_with("addressClassChanged"))
@@ -332,7 +363,6 @@ async fn a_blocked_address_is_refused_before_any_connection() {
             AddressClass::Blocked,
             &has_all,
         )
-        .await
         .unwrap_err();
     assert!(matches!(error, AppError::PermissionDenied(_)));
 }
@@ -354,7 +384,6 @@ fn a_revoked_grant_or_a_changed_site_is_refused_at_execution() {
         context: command(),
         request: validated,
         class: AddressClass::Loopback,
-        addresses: vec![],
         secrets,
         created: Instant::now(),
     };
@@ -457,22 +486,33 @@ fn response(status: &str, headers: &[(&str, &str)], body: &[u8]) -> Vec<u8> {
     bytes
 }
 
-async fn prepare_local(
+/// Sends a call prepared by `prepare_local` to this computer.
+async fn send_local(
+    call: PreparedHttpCall,
+    values: BTreeMap<String, String>,
+    output_limit_characters: usize,
+) -> Result<HttpToolOutput, AppError> {
+    let destination = Destination {
+        addresses: vec![SocketAddr::from(([127, 0, 0, 1], call.request.port))],
+        class: AddressClass::Loopback,
+    };
+    send(call, destination, values, output_limit_characters).await
+}
+
+fn prepare_local(
     runs: &HttpRuns,
     port: u16,
     call: HttpToolRequest,
 ) -> Result<PreparedHttpCall, AppError> {
     let config = config(port);
-    let info = runs
-        .prepare(
-            command(),
-            &policy(&config),
-            &config,
-            &call,
-            AddressClass::Loopback,
-            &has_all,
-        )
-        .await?;
+    let info = runs.prepare(
+        command(),
+        &policy(&config),
+        &config,
+        &call,
+        AddressClass::Loopback,
+        &has_all,
+    )?;
     runs.take(&info.handle, &command())
 }
 
@@ -496,10 +536,10 @@ async fn integration_http_sends_the_secret_variables_and_redacts_them() {
         .as_mut()
         .unwrap()
         .insert("X-Key".into(), "{{var:KEY}}".into());
-    let prepared = prepare_local(&runs, port, call).await.unwrap();
+    let prepared = prepare_local(&runs, port, call).unwrap();
     // preparing connects nowhere
     assert_eq!(count.load(Ordering::SeqCst), 0);
-    let output = send(
+    let output = send_local(
         prepared,
         values(&[("TOKEN", "top-secret-1"), ("KEY", "second-key")]),
         1000,
@@ -528,8 +568,8 @@ async fn integration_http_refuses_a_value_too_short_to_hide() {
     let (port, count, _) = serve(|_| response("200 OK", &[], b"")).await;
     let runs = HttpRuns::default();
     let call = with_token(request("GET", &format!("http://127.0.0.1:{port}/")));
-    let prepared = prepare_local(&runs, port, call).await.unwrap();
-    assert!(send(prepared, values(&[("TOKEN", "abc")]), 100)
+    let prepared = prepare_local(&runs, port, call).unwrap();
+    assert!(send_local(prepared, values(&[("TOKEN", "abc")]), 100)
         .await
         .is_err());
     assert_eq!(count.load(Ordering::SeqCst), 0);
@@ -555,10 +595,8 @@ async fn integration_http_follows_same_origin_redirects_only() {
     .await;
     let runs = HttpRuns::default();
     let base = format!("http://127.0.0.1:{port}");
-    let output = send(
-        prepare_local(&runs, port, request("GET", &format!("{base}/old")))
-            .await
-            .unwrap(),
+    let output = send_local(
+        prepare_local(&runs, port, request("GET", &format!("{base}/old"))).unwrap(),
         BTreeMap::new(),
         1000,
     )
@@ -573,8 +611,8 @@ async fn integration_http_follows_same_origin_redirects_only() {
     // a POST that a 302 would turn into a GET is returned as it is
     let mut post = request("POST", &format!("{base}/post"));
     post.body = Some("x".into());
-    let output = send(
-        prepare_local(&runs, port, post).await.unwrap(),
+    let output = send_local(
+        prepare_local(&runs, port, post).unwrap(),
         BTreeMap::new(),
         1000,
     )
@@ -585,10 +623,8 @@ async fn integration_http_follows_same_origin_redirects_only() {
 
     // another origin is returned, never followed
     let before = count.load(Ordering::SeqCst);
-    let output = send(
-        prepare_local(&runs, port, request("GET", &format!("{base}/away")))
-            .await
-            .unwrap(),
+    let output = send_local(
+        prepare_local(&runs, port, request("GET", &format!("{base}/away"))).unwrap(),
         BTreeMap::new(),
         1000,
     )
@@ -608,13 +644,12 @@ async fn integration_http_caps_the_response_and_cuts_the_output() {
     let (port, _, _) =
         serve(move |_| response("200 OK", &[("Content-Type", "text/plain")], &body)).await;
     let runs = HttpRuns::default();
-    let output = send(
+    let output = send_local(
         prepare_local(
             &runs,
             port,
             request("GET", &format!("http://127.0.0.1:{port}/")),
         )
-        .await
         .unwrap(),
         BTreeMap::new(),
         100,
@@ -646,10 +681,8 @@ async fn integration_http_reports_an_error_status_and_a_binary_body() {
     .await;
     let runs = HttpRuns::default();
     let base = format!("http://127.0.0.1:{port}");
-    let missing = send(
-        prepare_local(&runs, port, request("GET", &format!("{base}/missing")))
-            .await
-            .unwrap(),
+    let missing = send_local(
+        prepare_local(&runs, port, request("GET", &format!("{base}/missing"))).unwrap(),
         BTreeMap::new(),
         1000,
     )
@@ -657,10 +690,8 @@ async fn integration_http_reports_an_error_status_and_a_binary_body() {
     .unwrap();
     assert_eq!(missing.status, 404);
     assert_eq!(missing.body.as_deref(), Some(r#"{"error":"nope"}"#));
-    let image = send(
-        prepare_local(&runs, port, request("GET", &format!("{base}/img")))
-            .await
-            .unwrap(),
+    let image = send_local(
+        prepare_local(&runs, port, request("GET", &format!("{base}/img"))).unwrap(),
         BTreeMap::new(),
         1000,
     )
@@ -684,9 +715,11 @@ async fn integration_http_times_out_and_cancels() {
     let runs = Arc::new(HttpRuns::default());
     let mut slow = request("GET", &format!("http://127.0.0.1:{port}/"));
     slow.timeout_seconds = Some(1);
-    let prepared = prepare_local(&runs, port, slow).await.unwrap();
+    let prepared = prepare_local(&runs, port, slow).unwrap();
     let started = Instant::now();
-    let error = send(prepared, BTreeMap::new(), 100).await.unwrap_err();
+    let error = send_local(prepared, BTreeMap::new(), 100)
+        .await
+        .unwrap_err();
     assert!(error.to_string().contains("timed out"));
     assert!(started.elapsed() < Duration::from_secs(5));
 
@@ -695,15 +728,18 @@ async fn integration_http_times_out_and_cancels() {
         port,
         request("GET", &format!("http://127.0.0.1:{port}/")),
     )
-    .await
     .unwrap();
     let cancelling = runs.clone();
     tokio::spawn(async move {
         tokio::time::sleep(Duration::from_millis(100)).await;
-        cancelling.cancel("r1");
+        cancelling.cancel("main", "r1");
     });
     let error = runs
-        .run(Some("r1"), send(prepared, BTreeMap::new(), 100))
+        .run(
+            "main",
+            Some("r1"),
+            send_local(prepared, BTreeMap::new(), 100),
+        )
         .await
         .unwrap_err();
     assert!(error.to_string().contains("cancelled"));
@@ -716,16 +752,150 @@ async fn integration_http_refuses_a_call_whose_access_is_off_without_connecting(
     config["tools"]["httpLocal"]["commands"]["cmd"]["access"]["loopback"] = json!("off");
     let mut call = request("DELETE", &format!("http://127.0.0.1:{port}/x"));
     call.body = None;
-    let result = HttpRuns::default()
+    let result = HttpRuns::default().prepare(
+        command(),
+        &policy(&config),
+        &config,
+        &call,
+        AddressClass::Loopback,
+        &has_all,
+    );
+    assert!(matches!(result, Err(AppError::PermissionDenied(_))));
+    assert_eq!(count.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn preparing_a_name_resolves_nothing_and_takes_the_assumed_class() {
+    let config = config(8080);
+    // a name that would fail to resolve: preparing does not try
+    let info = HttpRuns::default()
         .prepare(
             command(),
             &policy(&config),
             &config,
-            &call,
+            &request("GET", "http://unresolvable.invalid:8080/"),
             AddressClass::Loopback,
             &has_all,
         )
+        .unwrap();
+    assert_eq!(info.address_class, AddressClass::Loopback);
+}
+
+#[tokio::test]
+async fn a_name_off_for_its_assumed_class_is_refused_before_resolving() {
+    let config = config(8080);
+    // internet access is off for a command by default
+    let error = HttpRuns::default()
+        .prepare(
+            command(),
+            &policy(&config),
+            &config,
+            &request("GET", "https://unresolvable.invalid/"),
+            AddressClass::Public,
+            &has_all,
+        )
+        .unwrap_err();
+    assert!(matches!(error, AppError::PermissionDenied(_)));
+}
+
+/// A profile with the tool on by default.
+fn chat_profile() -> crate::services::ai_workspace::AiProfile {
+    serde_json::from_value(json!({
+        "id": "p", "name": "Profile", "createdAt": 1, "updatedAt": 1
+    }))
+    .unwrap()
+}
+
+fn prepared_for(context: ToolCallContext, url: &str, class: AddressClass) -> PreparedHttpCall {
+    PreparedHttpCall {
+        context,
+        request: validate(&request("GET", url)).unwrap(),
+        class,
+        secrets: Vec::new(),
+        created: Instant::now(),
+    }
+}
+
+#[tokio::test]
+async fn another_class_on_resolution_asks_again_in_a_chat_and_follows_the_access_in_a_command() {
+    // a command: the access of the actual class decides
+    let config = config(8080);
+    let call = prepared_for(command(), "http://localhost:8080/", AddressClass::Public);
+    let (_, class) = resolve(&call, &policy(&config)).await.unwrap();
+    assert_eq!(class, AddressClass::Loopback);
+    let mut off = config.clone();
+    off["tools"]["httpLocal"]["commands"]["cmd"]["access"]["loopback"] = json!("off");
+    assert!(matches!(
+        resolve(&call, &policy(&off)).await,
+        Err(AppError::PermissionDenied(_))
+    ));
+
+    // a profile chat: the approval was for another class, so it asks again
+    let profile_policy = HttpContextPolicy::of(
+        &ToolCallContext::Profile {
+            profile_id: "p".into(),
+        },
+        &json!({}),
+        Some(&chat_profile()),
+    )
+    .unwrap();
+    let call = prepared_for(
+        ToolCallContext::Profile {
+            profile_id: "p".into(),
+        },
+        "http://localhost:8080/",
+        AddressClass::Public,
+    );
+    let error = resolve(&call, &profile_policy).await.unwrap_err();
+    assert!(error.to_string().starts_with(CLASS_CHANGED), "{error}");
+}
+
+#[tokio::test]
+async fn a_cancel_before_the_run_starts_ends_it_and_run_ids_are_per_window() {
+    let runs = HttpRuns::default();
+    assert!(!runs.cancel("main", "r1"));
+    let started = Arc::new(AtomicUsize::new(0));
+    let counter = started.clone();
+    let result = runs
+        .run("main", Some("r1"), async move {
+            counter.fetch_add(1, Ordering::SeqCst);
+            Ok::<_, AppError>(())
+        })
         .await;
-    assert!(matches!(result, Err(AppError::PermissionDenied(_))));
-    assert_eq!(count.load(Ordering::SeqCst), 0);
+    assert!(result.unwrap_err().to_string().contains("cancelled"));
+    assert_eq!(started.load(Ordering::SeqCst), 0);
+    // the cancel was used up, and another window's id is another run
+    assert!(runs
+        .run("main", Some("r1"), async { Ok::<_, AppError>(()) })
+        .await
+        .is_ok());
+    assert!(!runs.cancel("quick", "r2"));
+    assert!(runs
+        .run("main", Some("r2"), async { Ok::<_, AppError>(()) })
+        .await
+        .is_ok());
+}
+
+#[tokio::test]
+async fn integration_http_does_not_keep_a_binary_body_of_unknown_length() {
+    let (port, _, _) = serve(|_| {
+        b"HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nConnection: close\r\n\r\nabcdef".to_vec()
+    })
+    .await;
+    let runs = HttpRuns::default();
+    let output = send_local(
+        prepare_local(
+            &runs,
+            port,
+            request("GET", &format!("http://127.0.0.1:{port}/")),
+        )
+        .unwrap(),
+        BTreeMap::new(),
+        100,
+    )
+    .await
+    .unwrap();
+    assert!(output.is_binary);
+    assert_eq!(output.body_bytes, 6);
+    assert!(!output.is_truncated);
 }

@@ -40,47 +40,37 @@
         {{ t('chatTools.http.noSecretVariables') }}
       </p>
       <template v-else>
-        <div v-if="kind === 'profile'" class="http-settings-pick-actions">
-          <SegmentedControl
-            size="sm"
-            :label="t('chatTools.http.secretVariables')"
-            :model-value="isPicking ? 'some' : 'all'"
-            :options="pickModeOptions"
-            @update:model-value="setPicking($event === 'some')"
-          />
-          <template v-if="isPicking && secretVariables.length > 1">
-            <Button
-              size="xs"
-              variant="ghost"
-              type="button"
-              :disabled="allSelected"
-              @click="selectAll"
-            >
-              {{ t('chatTools.commands.selectAll') }}
-            </Button>
-            <Button
-              size="xs"
-              variant="ghost"
-              type="button"
-              :disabled="noneSelected"
-              @click="deselectAll"
-            >
-              {{ t('chatTools.commands.deselectAll') }}
-            </Button>
-          </template>
+        <div
+          v-if="kind === 'profile' && secretVariables.length > 1"
+          class="http-settings-pick-actions"
+        >
+          <Button
+            size="xs"
+            variant="ghost"
+            type="button"
+            :disabled="allSelected"
+            @click="selectAll"
+          >
+            {{ t('chatTools.commands.selectAll') }}
+          </Button>
+          <Button
+            size="xs"
+            variant="ghost"
+            type="button"
+            :disabled="noneSelected"
+            @click="deselectAll"
+          >
+            {{ t('chatTools.commands.deselectAll') }}
+          </Button>
         </div>
         <ul class="http-settings-list">
           <li v-for="variable in secretVariables" :key="variable.id">
             <div class="http-settings-variable">
               <FieldCheckbox
-                v-if="kind === 'aiCommand' || isPicking"
                 :model-value="isChecked(variable.id)"
                 :label="variable.name"
                 @update:model-value="setChecked(variable.id, $event)"
               />
-              <span v-else class="http-settings-variable-name">
-                {{ variable.name }}
-              </span>
               <span class="http-settings-grow" />
               <Badge v-if="!hasValue(variable.id)" tone="warning">
                 {{ t('chatTools.http.noValueHere') }}
@@ -181,9 +171,9 @@ import type {
 
 /**
  * The network access of `http_request` by kind of destination and the secret
- * variables it is given: a profile exposes all or selected secret variables
- * (binding each variable to an origin on first approval in chat); an AI
- * command, where nobody is asked, names the only origin each one goes to
+ * variables it is given: a profile gets the checked ones (each bound to an
+ * origin on its first approval in chat), none by default; an AI command, where
+ * nobody is asked, names the only origin each one goes to
  */
 const props = defineProps<{
   kind: HttpContextKind
@@ -261,17 +251,6 @@ const accessOptions = computed(() => [
   { id: 'allow', name: t('settings.accessAllow') },
 ])
 
-const pickModeOptions = computed(() => [
-  { id: 'all', name: t('chatTools.commands.pickAll') },
-  { id: 'some', name: t('chatTools.commands.pickSome') },
-])
-
-const isPicking = computed(
-  () =>
-    props.kind === 'profile' &&
-    profileShared.value?.pickedSecretVariableIds !== undefined
-)
-
 const existingPickedIds = () => {
   const ids = new Set(props.secretVariables.map((variable) => variable.id))
   return (profileShared.value?.pickedSecretVariableIds ?? []).filter((id) =>
@@ -279,15 +258,8 @@ const existingPickedIds = () => {
   )
 }
 
-const pickSecrets = (variableIds: readonly string[] | undefined) =>
+const pickSecrets = (variableIds: readonly string[]) =>
   saveShared(withPickedSecretVariables(profileShared.value, variableIds))
-
-function setPicking(isOn: boolean) {
-  if (isOn === isPicking.value) return
-  pickSecrets(
-    isOn ? props.secretVariables.map((variable) => variable.id) : undefined
-  )
-}
 
 const allSelected = computed(() =>
   props.secretVariables.every((variable) =>

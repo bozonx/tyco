@@ -195,18 +195,28 @@ as the model gives it, the response as it comes; never offered in "Ask AI".
   their IPv4). A resolution mixing classes is refused. The client has no
   ambient proxy, pins the checked addresses (`resolve_to_addrs`), follows
   same-origin redirects that keep the method and body (at most five) and
-  returns the rest; it reads at most 5 MB.
+  returns the rest; it reads at most 5 MB, and a body the model is not shown
+  (binary by its content type) is not kept, nor read when its length is
+  known. The host is resolved only when the call runs, after its approval: a
+  DNS query could carry data in the name, so showing a card must not make
+  one. `prepare` checks the access of the class the webview assumed (an IP
+  literal's own) and refuses what is off without resolving. When the host
+  resolves to another class, a profile chat gets `addressClassChanged` and
+  asks again; a command, where nobody is asked, follows the access of the
+  actual class.
 - Network access (`access`: `internetHttps`, `internetHttp`, `localNetwork`,
   `loopback`, each `off`, `ask` or `allow`). Defaults: a profile `ask`
-  everywhere; an AI command or profile command `allow` for internet HTTPS and
-  `off` for the rest, and `ask` counts as `off` there (its editor offers
-  "Off / Allow" only). Local network and loopback live in
+  everywhere; an AI command or profile command `off` everywhere, since nobody
+  is asked there and the text it works on may steer the model, and `ask`
+  counts as `off` there (its editor offers "Off / Allow" only). Settings that
+  do not deserialize refuse the call (`unreadable`) rather than fall back to
+  the defaults; an AI command that is switched off grants nothing. Local network and loopback live in
   `tools.httpLocal.{profiles,commands}.<id>` of the device, the internet rows
   in `AiProfile.http` or `operationConfig.http` of the command
   (`validate_settings` splits them by access key only).
-- Secret variables: in a profile chat, all secret variables are offered by
-  name by default unless filtered by `HttpSettings.pickedSecretVariableIds`;
-  no manual origin binding is required in profile settings — a secret is bound
+- Secret variables: in a profile chat, only the secret variables in
+  `HttpSettings.pickedSecretVariableIds` are offered by name, none by
+  default; no manual origin binding is required in profile settings — a secret is bound
   to an `origin` lazily when the user approves a call on the card. An AI
   command or profile command, where nobody is asked, grants secret variables
   for one origin each (`HttpCommandSettings.secretVariables: [{ variableId,
@@ -222,7 +232,9 @@ origin }]`) and Rust sends a command secret there only. The model writes
   `http://`), an HTTPS approval never matches plain HTTP. In a profile chat,
   Rust enforces `pickedSecretVariableIds`, the four network rows and all
   header/redaction/DNS invariants, while the trusted webview enforces per-call
-  and remembered `origin` approvals; for autonomous commands (`core.aiTask`,
+  and remembered `origin` approvals (Rust cannot check them: the webview both
+  shows the card and saves the approvals, so only a native dialog could, and
+  picking the variables is what limits a compromised webview); for autonomous commands (`core.aiTask`,
   `core.profileTask`), Rust continues to check the exact `origin`.
 - Profile approvals and `HttpOriginApproval`: the profile shows the tool in a
   section of its own, `SettingsProfileHttpSection`, with an "Off / Ask /
@@ -244,8 +256,10 @@ origin }]`) and Rust sends a command secret there only. The model writes
   `learnedClasses` so local domains (`*.local`, LAN) are not misclassified as
   `public` before Rust's `prepare` resolves DNS. If `prepare` reports
   `addressClassChanged`, the chat drops the session approval and keys the host
-  by the reported class from then on; if `prepare` fails (no `preview`),
-  "Always allow" is not offered.
+  by the reported class from then on. If `prepare` refuses a call, its card is
+  not shown (`skipsApprovalOnPreviewError`): the call fails with Rust's reason
+  without sending anything. An invalid call (method, URL, header values,
+  `timeoutSeconds`) is not asked about either; it fails with its reason.
 - Commands: an AI command or profile command gets `http_request` only when it
   is listed in its own `tools` whitelist, reads its shared HTTP settings from
   `operationConfig.http` and device-local rows from
@@ -256,17 +270,28 @@ origin }]`) and Rust sends a command secret there only. The model writes
   as holding personal data (`notePersonalData` of the call); a stored result
   without `"isSensitive": false` counts as personal on restore
   (`isPersonalResult`).
-- Enforcement: `prepare_ai_http_request` validates, resolves, classifies and
-  checks the policy of the `ToolCallContext` without reading a secret or
-  connecting, and keeps the immutable request behind a single-use handle
-  bound to the context (15 minutes); the approval card shows it.
+- Enforcement: `prepare_ai_http_request` validates and checks the policy of
+  the `ToolCallContext` without resolving, reading a secret or connecting,
+  and keeps the immutable request behind a single-use handle bound to the
+  context (15 minutes); the approval card shows it. A handle that expired or
+  was pushed out (`preparedRequestGone`) is prepared again from the same
+  input by the webview. A header a caller may not set (hop-by-hop, `Cookie`,
+  `Proxy-Authorization`, `Accept-Encoding`: the client decodes no compressed
+  body) or one given twice in any case is refused, not dropped.
   `run_ai_http_request` takes the handle, checks the policy and the grants
-  again, then reads the secrets (`var.<id>`, which may unlock the
+  again, resolves the host, then reads the secrets (`var.<id>`, which may unlock the
   vault; preparing only reads the stored ids) and puts them into the header
   values. The card shows the `{{var:NAME}}` and the names. Every value is
   redacted from headers, body and errors before truncation, at the size
-  boundary too; a value shorter than 4 characters is refused, since it could
-  not be hidden. A run is stopped through its abort handle. A grant never binds the variable for the proxy
+  boundary too, also URL encoded, JSON escaped or in Base64 where it starts an
+  encoded run (a best effort: a service may echo it in another form); a value
+  shorter than 4 characters is refused, since it could not be hidden. A run
+  is stopped through its abort handle, keyed by window and run id; a cancel
+  that comes before the run registered is kept for a minute, so the run ends
+  as it starts, and the webview checks its signal between preparing and
+  running. A call that ran without asking is checked again when it runs
+  (`decide` over its current access), so a row changed in the same turn takes
+  effect. A grant never binds the variable for the proxy
   (`NetworkPolicy::bind_variable_secrets`).
 
 **Two levels.** Globally (`tools.sources` and `tools.tools` in the user

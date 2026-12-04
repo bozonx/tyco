@@ -82,6 +82,13 @@
       "access": {},
       "granted": true,
       "offered": true,
+      "expected": false
+    },
+    {
+      "destination": "internetHttps",
+      "access": { "internetHttps": "allow" },
+      "granted": true,
+      "offered": true,
       "expected": true
     },
     {

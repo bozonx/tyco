@@ -1,6 +1,6 @@
 // Generated from src-tauri by scripts/generate-desktop-commands.mjs.
 // Do not edit: run pnpm generate:desktop.
-// Source hash: fd836a62c0890d60f5f2ad376896711307f45f9c437590945952b1f40378d3a7
+// Source hash: d2d04045e7f6c7ec952c694f6295d016ce21ca4d542ee9a5d4d2846065209015
 import type { PluginManifest } from '@tyco/plugin-sdk'
 import type { ChatMessagePart } from '../desktop/chat'
 import type { UserConfig } from '../user-config'
@@ -1063,6 +1063,7 @@ export type HttpToolRequest = {
    * request's origin; Tyco puts the value in.
    */
   headers?: { [key in string]: string }
+  /** A JSON body; an explicit `null` is the body `null`, not none. */
   json?: unknown
   body?: string
   timeoutSeconds?: number

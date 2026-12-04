@@ -47,7 +47,11 @@ export const DEVICE_ACCESS_KEYS: ReadonlySet<HttpAccessKey> = new Set([
 
 export type HttpContextKind = 'profile' | 'aiCommand'
 
-/** Keep in sync with `own_access` in `http_policy.rs` */
+/**
+ * A profile asks; a command, where nobody is asked and what it reads may try to
+ * steer the model, reaches nothing until its settings allow it. Keep in sync
+ * with `own_access` in `http_policy.rs` (`profile-command-access.json`)
+ */
 const DEFAULTS: Record<HttpContextKind, Record<HttpAccessKey, HttpAccess>> = {
   profile: {
     internetHttps: 'ask',
@@ -56,7 +60,7 @@ const DEFAULTS: Record<HttpContextKind, Record<HttpAccessKey, HttpAccess>> = {
     loopback: 'ask',
   },
   aiCommand: {
-    internetHttps: 'allow',
+    internetHttps: 'off',
     internetHttp: 'off',
     localNetwork: 'off',
     loopback: 'off',
@@ -311,25 +315,22 @@ export const isEmptyHttpCommandSettings = (
     settings.secretVariables.length === 0)
 
 /**
- * Whether `variableId` is available in the profile's HTTP settings: all secret
- * variables are available when `pickedSecretVariableIds` is unset
+ * Whether `variableId` is given to the profile's chats: only a picked secret
+ * variable is, none by default
  */
 export const isSecretVariablePicked = (
   settings: HttpSettings | undefined,
   variableId: string
-) => settings?.pickedSecretVariableIds?.includes(variableId) ?? true
+) => settings?.pickedSecretVariableIds?.includes(variableId) ?? false
 
-/**
- * The profile HTTP settings with a picked subset of secret variables, or
- * `undefined` to offer every secret variable
- */
+/** The profile HTTP settings with the secret variables picked; none clears */
 export function withPickedSecretVariables(
   settings: HttpSettings | undefined,
-  variableIds: readonly string[] | undefined
+  variableIds: readonly string[]
 ): HttpSettings {
   const { pickedSecretVariableIds: _previous, ...current } =
     settings ?? emptyHttpSettings()
-  return variableIds !== undefined
+  return variableIds.length
     ? { ...current, pickedSecretVariableIds: [...new Set(variableIds)] }
     : current
 }

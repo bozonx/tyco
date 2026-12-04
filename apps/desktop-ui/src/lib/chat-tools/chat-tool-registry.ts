@@ -213,12 +213,20 @@ export interface ChatToolDefinition {
    * the file may hold passwords
    */
   approvalNoticeKey?(input: unknown): string | undefined
-  /** Shown with the approval request; a failure only leaves it out */
+  /**
+   * Shown with the approval request; a failure only leaves it out, unless
+   * `skipsApprovalOnPreviewError`
+   */
   preview?(
     input: unknown,
     signal: AbortSignal,
     toolCallId?: string
   ): Promise<ChatToolPreview | undefined>
+  /**
+   * A failed `preview` means the call cannot run: the user is not asked, and
+   * `execute` reports why without doing anything
+   */
+  skipsApprovalOnPreviewError?: boolean
   /**
    * The input the chat keeps once the call ran, e.g. without what the user
    * asked to forget; the input itself when absent
@@ -415,11 +423,20 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
           const current = currentStateOf(tool)
           const original = policies.get(tool.name)
           if (abortSignal?.aborted) throw abortSignal.reason
+          // a call that ran without asking runs only while it still would:
+          // the tool's state, or the access of the call itself, may have
+          // changed since it was approved
           if (
             current === 'off' ||
             (original === 'allow' &&
               current === 'ask' &&
-              automaticCalls.has(toolCallId))
+              automaticCalls.has(toolCallId)) ||
+            (automaticCalls.has(toolCallId) &&
+              deps.policy.decide(
+                approvalKey(tool.name, input),
+                accessOf(tool, input),
+                isAllowedForSessionOf(tool, input)
+              ) !== 'approved')
           )
             throw new Error('The tool permissions changed during this turn')
           if (

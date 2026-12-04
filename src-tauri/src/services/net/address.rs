@@ -138,57 +138,25 @@ mod tests {
         classify(ip.parse().unwrap())
     }
 
+    /// The cases `assumedClassOfHost` in `lib/chat-tools/http-access.ts`
+    /// shares, so that both sides classify an address alike.
     #[test]
-    fn classifies_the_ranges() {
-        for ip in ["127.0.0.1", "127.8.9.10", "::1", "::ffff:127.0.0.1"] {
-            assert_eq!(class(ip), AddressClass::Loopback, "{ip}");
-        }
-        for ip in [
-            "10.0.0.1",
-            "172.16.0.1",
-            "172.31.255.255",
-            "192.168.1.10",
-            "100.64.0.1",
-            "fc00::1",
-            "fd12:3456::1",
-            "::ffff:192.168.0.1",
+    fn classifies_the_shared_cases() {
+        let fixture: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../packages/shared/fixtures/http-address-classes.json"
+        ))
+        .unwrap();
+        for (name, expected) in [
+            ("loopback", AddressClass::Loopback),
+            ("private", AddressClass::Private),
+            ("blocked", AddressClass::Blocked),
+            ("public", AddressClass::Public),
         ] {
-            assert_eq!(class(ip), AddressClass::Private, "{ip}");
+            for ip in fixture[name].as_array().unwrap() {
+                let ip = ip.as_str().unwrap();
+                assert_eq!(class(ip), expected, "{ip}");
+            }
         }
-        for ip in [
-            "0.0.0.0",
-            "169.254.169.254",
-            "224.0.0.1",
-            "255.255.255.255",
-            "192.0.2.1",
-            "198.18.0.1",
-            "203.0.113.1",
-            "fe80::1",
-            "::",
-            "ff02::1",
-            "2001:db8::1",
-        ] {
-            assert_eq!(class(ip), AddressClass::Blocked, "{ip}");
-        }
-        for ip in ["8.8.8.8", "172.32.0.1", "2606:4700::1111"] {
-            assert_eq!(class(ip), AddressClass::Public, "{ip}");
-        }
-    }
-
-    #[test]
-    fn classifies_embedded_ipv4_as_that_address() {
-        // NAT64
-        assert_eq!(class("64:ff9b::7f00:1"), AddressClass::Loopback);
-        assert_eq!(class("64:ff9b::a9fe:a9fe"), AddressClass::Blocked);
-        assert_eq!(class("64:ff9b::808:808"), AddressClass::Public);
-        // 6to4
-        assert_eq!(class("2002:7f00:1::"), AddressClass::Loopback);
-        assert_eq!(class("2002:c0a8:101::1"), AddressClass::Private);
-        // Teredo: 127.0.0.1 inverted is 80ff:fffe
-        assert_eq!(
-            class("2001:0:4136:e378:8000:63bf:80ff:fffe"),
-            AddressClass::Loopback
-        );
     }
 
     #[test]

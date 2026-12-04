@@ -94,11 +94,13 @@ something new.
   write level per origin rather than per HTTP method. You can review and
   revoke remembered origins in the profile's HTTP settings. The local network,
   this computer, and remembered local origins are stored per device.
-  Link-local and cloud metadata addresses are never reached.
+  Link-local and cloud metadata addresses are never reached. Nothing is sent
+  before you allow a request, not even a lookup of its address. Stopping the
+  answer stops a request that has not been sent yet.
 - Keys and tokens for those requests: create a **secret variable** in
-  Settings → Variables. By default a profile can see the names of all secret
-  variables (or you can restrict a profile to selected ones in its HTTP
-  settings) without binding them to addresses ahead of time. The assistant
+  Settings → Variables, then tick it in the profile's HTTP settings. A
+  profile gets no secret variable until you tick it, and sees only the names
+  of the ticked ones; they are not bound to addresses ahead of time. The assistant
   writes a variable into a header (e.g. `Authorization: Bearer
 {{var:API_KEY}}`) and TyCo puts the value in; the assistant never sees the
   value. The first time a secret is sent to an origin, TyCo always asks on an
@@ -170,9 +172,10 @@ asks for confirmation, whether the command runs with a window or as a
 [quiet external run](external-control.md#quiet-runs-and-scheduling). The text
 the command works on — a selection from a web page or an email — can steer the
 model, so add only tools you trust with that text. An AI command has no files
-or memory. With HTTP on its list it reaches the internet over HTTPS; plain
-HTTP, the local network and this computer are off until you allow them in
-the command's HTTP settings. A secret variable ticked there needs the one
+or memory. With HTTP on its list it still reaches nothing until you allow the
+internet over HTTPS, plain HTTP, the local network or this computer in the
+command's HTTP settings: a command asks nobody, so text that steers the model
+could otherwise send what it reads anywhere it is allowed to. A secret variable ticked there needs the one
 address its value may be sent to, and TyCo sends it nowhere else. A call
 outside these settings is refused without connecting.
 

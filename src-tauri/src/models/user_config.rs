@@ -76,17 +76,9 @@ pub fn is_ask_ai_web_search_enabled(config: &Value) -> bool {
 }
 
 /// The tool whitelist of the AI command `command_id`, as stored; empty when
-/// there is no such AI command.
+/// there is no such AI command or it is switched off.
 pub fn ai_command_tools(config: &Value, command_id: &str) -> Vec<Value> {
-    config
-        .get("commands")
-        .and_then(Value::as_array)
-        .and_then(|commands| {
-            commands.iter().find(|command| {
-                command.get("id").and_then(Value::as_str) == Some(command_id)
-                    && command.get("operationId").and_then(Value::as_str) == Some("core.aiTask")
-            })
-        })
+    enabled_ai_command(config, command_id)
         .and_then(|command| command.pointer("/operationConfig/tools"))
         .and_then(Value::as_array)
         .cloned()
@@ -95,6 +87,14 @@ pub fn ai_command_tools(config: &Value, command_id: &str) -> Vec<Value> {
 
 /// `operationConfig.http` of the AI command `command_id`, as stored.
 pub fn ai_command_http(config: &Value, command_id: &str) -> Option<Value> {
+    enabled_ai_command(config, command_id)?
+        .pointer("/operationConfig/http")
+        .cloned()
+}
+
+/// The AI command `command_id`, unless it is switched off: a command that is
+/// off grants nothing, as a profile command that is off.
+fn enabled_ai_command<'a>(config: &'a Value, command_id: &str) -> Option<&'a Value> {
     config
         .get("commands")
         .and_then(Value::as_array)?
@@ -102,9 +102,8 @@ pub fn ai_command_http(config: &Value, command_id: &str) -> Option<Value> {
         .find(|command| {
             command.get("id").and_then(Value::as_str) == Some(command_id)
                 && command.get("operationId").and_then(Value::as_str) == Some("core.aiTask")
-        })?
-        .pointer("/operationConfig/http")
-        .cloned()
+                && command.get("isEnabled").and_then(Value::as_bool) != Some(false)
+        })
 }
 
 /// `editor.history`.

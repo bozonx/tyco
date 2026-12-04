@@ -18,6 +18,7 @@ import type {
   ChatToolProvider,
 } from './chat-tool-registry'
 import {
+  HTTP_METHODS,
   assumedClassOfHost,
   httpAccessOf,
   isHttpMethod,
@@ -37,8 +38,8 @@ export const HTTP_TOOL_NAME = 'http_request'
 
 /** A secret variable given out, as the model is told of it */
 export interface HttpGrantedVariable {
-  /** Stable variable id; falls back to `name` in unit tests */
-  id?: string
+  /** Stable variable id */
+  id: string
   name: string
   /**
    * The only origin it is sent to, in an AI command; in a profile chat, bound
@@ -101,7 +102,11 @@ const text = (value: unknown) => (typeof value === 'string' ? value : '')
 const OUTPUT_FRAME_CHARACTERS = 2000
 const MAX_BODY_CHARACTERS = 50_000
 
+/** Error prefixes of `services/ai_tools/http.rs` */
 const CLASS_CHANGED = 'addressClassChanged'
+const PREPARED_GONE = 'preparedRequestGone'
+/** Prepared calls and failed previews kept per provider, as Rust keeps them */
+const MAX_KEPT_CALLS = 64
 const CLASS_NAMES: readonly AddressClass[] = [
   'public',
   'loopback',
@@ -109,63 +114,113 @@ const CLASS_NAMES: readonly AddressClass[] = [
   'blocked',
 ]
 
+const messageOf = (error: unknown) =>
+  error instanceof Error
+    ? error.message
+    : typeof error === 'object' && error && 'message' in error
+      ? String((error as { message: unknown }).message)
+      : String(error)
+
+const asError = (error: unknown) =>
+  error instanceof Error ? error : new Error(messageOf(error))
+
+/** Whether Rust dropped a prepared call: it expired or was pushed out */
+const isPreparedGone = (error: unknown) =>
+  messageOf(error).startsWith(PREPARED_GONE)
+
 /** The class Rust resolved, from an `addressClassChanged` error */
 export function changedClassOf(error: unknown): AddressClass | undefined {
-  const message =
-    error instanceof Error
-      ? error.message
-      : typeof error === 'object' && error && 'message' in error
-        ? String((error as { message: unknown }).message)
-        : String(error)
+  const message = messageOf(error)
   if (!message.includes(CLASS_CHANGED)) return undefined
   const match = /resolves to (\w+)/.exec(message)
   const name = match?.[1] as AddressClass | undefined
   return name && CLASS_NAMES.includes(name) ? name : undefined
 }
 
-const stringRecord = (value: unknown): Record<string, string> | undefined => {
-  if (!value || typeof value !== 'object' || Array.isArray(value))
-    return undefined
-  const entries = Object.entries(value as Input).filter(
-    (entry): entry is [string, string] => typeof entry[1] === 'string'
-  )
-  return entries.length ? Object.fromEntries(entries) : undefined
+const MAX_TIMEOUT_SECONDS = 120
+
+/**
+ * The headers the model gave: numbers and booleans as their text, anything else
+ * refused rather than dropped, so that the model learns of it
+ */
+function headersOf(
+  value: unknown
+): { headers?: Record<string, string> } | { error: string } {
+  if (value === undefined || value === null) return {}
+  if (typeof value !== 'object' || Array.isArray(value))
+    return { error: 'headers must be an object of header names and values' }
+  const headers: Record<string, string> = {}
+  for (const [name, item] of Object.entries(value as Input)) {
+    if (typeof item === 'string') headers[name] = item
+    else if (
+      typeof item === 'boolean' ||
+      (typeof item === 'number' && Number.isFinite(item))
+    )
+      headers[name] = String(item)
+    else return { error: `The value of the header "${name}" must be text` }
+  }
+  return Object.keys(headers).length ? { headers } : {}
 }
 
-/** The request the model gave, as Rust takes it */
-export function httpRequestOf(input: unknown): HttpToolRequest {
+/** The request the model gave, as Rust takes it, or why it is not one */
+export function parseHttpRequest(
+  input: unknown
+): { request: HttpToolRequest } | { error: string } {
   const args = asInput(input)
-  const headers = stringRecord(args.headers)
+  const parsedHeaders = headersOf(args.headers)
+  if ('error' in parsedHeaders) return parsedHeaders
+  if (args.body !== undefined && typeof args.body !== 'string')
+    return { error: 'body must be text; give a JSON body as json' }
   const timeout = args.timeoutSeconds
+  if (
+    timeout !== undefined &&
+    (typeof timeout !== 'number' ||
+      !Number.isFinite(timeout) ||
+      timeout <= 0 ||
+      timeout > MAX_TIMEOUT_SECONDS)
+  )
+    return {
+      error: `timeoutSeconds must be a number from 1 to ${MAX_TIMEOUT_SECONDS}`,
+    }
   return {
-    method: text(args.method).trim().toUpperCase() || 'GET',
-    url: text(args.url).trim(),
-    ...(headers ? { headers } : {}),
-    ...(args.json !== undefined ? { json: args.json } : {}),
-    ...(typeof args.body === 'string' ? { body: args.body } : {}),
-    ...(typeof timeout === 'number' && Number.isFinite(timeout)
-      ? { timeoutSeconds: Math.floor(timeout) }
-      : {}),
+    request: {
+      method: text(args.method).trim().toUpperCase() || 'GET',
+      url: text(args.url).trim(),
+      ...parsedHeaders,
+      // an explicit null is the JSON body `null`
+      ...('json' in args && args.json !== undefined ? { json: args.json } : {}),
+      ...(typeof args.body === 'string' ? { body: args.body } : {}),
+      // a fraction of a second more is still within the limit
+      ...(typeof timeout === 'number'
+        ? { timeoutSeconds: Math.ceil(timeout) }
+        : {}),
+    },
   }
 }
 
 /**
- * What the approvals decide a call by. `learnedClass` is the class Rust
- * reported for the host before, in place of the assumed one
+ * What the approvals decide a call by, or why it is no call. `learnedClass` is
+ * the class Rust reported for the host before, in place of the assumed one
  */
-export function httpCallOf(
+export function parseHttpCall(
   input: unknown,
   learnedClass?: (host: string) => AddressClass | undefined
-): HttpCall | undefined {
-  const request = httpRequestOf(input)
-  if (!isHttpMethod(request.method)) return undefined
+): HttpCall | { error: string } {
+  const parsed = parseHttpRequest(input)
+  if ('error' in parsed) return parsed
+  const request = parsed.request
+  if (!isHttpMethod(request.method))
+    return {
+      error: `Unsupported method "${request.method}"; use one of ${HTTP_METHODS.join(', ')}`,
+    }
   let url: URL
   try {
     url = new URL(request.url)
   } catch {
-    return undefined
+    return { error: 'The url must be an absolute http or https URL' }
   }
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') return undefined
+  if (url.protocol !== 'http:' && url.protocol !== 'https:')
+    return { error: 'Only http and https URLs are supported' }
   return {
     method: request.method,
     url,
@@ -179,6 +234,15 @@ export function httpCallOf(
     ].sort(),
     request,
   }
+}
+
+/** What the approvals decide a call by; undefined when it is no call */
+export function httpCallOf(
+  input: unknown,
+  learnedClass?: (host: string) => AddressClass | undefined
+): HttpCall | undefined {
+  const call = parseHttpCall(input, learnedClass)
+  return 'error' in call ? undefined : call
 }
 
 /** The response as the model reads it, with a stable shape */
@@ -275,17 +339,23 @@ const inputSchema = (
   required: ['method', 'url'],
 })
 
+const cancelled = () => new Error('The tool call was cancelled')
+
+/**
+ * Runs `start` until it ends or `signal` aborts. `start` gets the signal to
+ * stop between its steps: rejecting the caller alone would leave it running
+ */
 const withAbort = async <T>(
-  start: () => Promise<T>,
+  start: (signal: AbortSignal) => Promise<T>,
   signal: AbortSignal,
   onAbort?: () => void
 ): Promise<T> => {
-  if (signal.aborted) throw new Error('The tool call was cancelled')
-  const promise = start()
+  if (signal.aborted) throw cancelled()
+  const promise = start(signal)
   return new Promise<T>((resolve, reject) => {
     const onAbortSignal = () => {
       onAbort?.()
-      reject(new Error('The tool call was cancelled'))
+      reject(cancelled())
     }
     signal.addEventListener('abort', onAbortSignal, { once: true })
     promise.then(
@@ -301,6 +371,13 @@ const withAbort = async <T>(
   })
 }
 
+/** Keeps the latest `limit` entries: a call that is never run is dropped */
+function setBounded<K, V>(map: Map<K, V>, key: K, value: V, limit: number) {
+  map.delete(key)
+  map.set(key, value)
+  while (map.size > limit) map.delete(map.keys().next().value as K)
+}
+
 /** The `http_request` tool of profile chats and AI commands */
 export function createHttpToolProvider(
   deps: HttpToolsDependencies
@@ -309,8 +386,13 @@ export function createHttpToolProvider(
   const learnedClasses = new Map<string, AddressClass>()
   /** The calls prepared for their approval card, by tool call id */
   const preparedHandles = new Map<string, string>()
-  /** The calls whose card found another class than their approval assumed */
-  const classChangedCalls = new Map<string, unknown>()
+  /**
+   * The calls Rust refused while preparing their card: they are not shown, and
+   * their execution reports the refusal
+   */
+  const previewErrors = new Map<string, Error>()
+  /** Makes run ids unique even when a model repeats its tool call ids */
+  let runCount = 0
 
   return {
     id: HTTP_SOURCE.id,
@@ -358,7 +440,7 @@ export function createHttpToolProvider(
         for (const name of call.secretVariables) {
           const variable = variables.find((item) => item.name === name)
           if (!variable) return undefined
-          ids.push(variable.id ?? variable.name)
+          ids.push(variable.id)
         }
         return ids
       }
@@ -375,6 +457,13 @@ export function createHttpToolProvider(
         }
       }
 
+      /** Learns the class Rust found for the host from its error */
+      const learnFrom = (call: HttpCall, error: unknown) => {
+        const actual = changedClassOf(error)
+        if (actual) learnedClasses.set(call.url.host, actual)
+        return actual
+      }
+
       const prepare = async (call: HttpCall) => {
         try {
           return await deps.prepare(
@@ -383,8 +472,7 @@ export function createHttpToolProvider(
             call.addressClass
           )
         } catch (error) {
-          const actual = changedClassOf(error)
-          if (actual) learnedClasses.set(call.url.host, actual)
+          learnFrom(call, error)
           throw error
         }
       }
@@ -406,12 +494,17 @@ export function createHttpToolProvider(
             const call = callOf(input)
             return call ? `origin:${call.origin}` : undefined
           },
+          // a card Rust refused to prepare is not shown: the call fails
+          // with its reason, see `previewErrors`
+          skipsApprovalOnPreviewError: true,
           accessFor: (input) => {
             const call = callOf(input)
             // a command never asks: what does not run there, Rust refuses
             // with its reason for the model
             if (!isProfile) return 'allow'
-            if (!call) return 'ask'
+            // no call to ask about: it fails with its reason before sending
+            // anything
+            if (!call) return 'allow'
             const access = accessOf(call)
             if (access === 'off') return 'deny'
             const req = requirementOf(call)
@@ -529,9 +622,10 @@ export function createHttpToolProvider(
               canAllowAlways: Boolean(req),
             }
           },
+          // an invalid call reaches nobody
           leakTarget: (input) => {
             const call = callOf(input)
-            return `origin:${call?.origin ?? text(asInput(input).url)}`
+            return call ? `origin:${call.origin}` : undefined
           },
           asksAfterUntrustedContent: (input) => {
             const call = callOf(input)
@@ -563,21 +657,32 @@ export function createHttpToolProvider(
             if (!call) return undefined
             try {
               const info = await prepare(call)
-              if (toolCallId) preparedHandles.set(toolCallId, info.handle)
+              if (toolCallId)
+                setBounded(
+                  preparedHandles,
+                  toolCallId,
+                  info.handle,
+                  MAX_KEPT_CALLS
+                )
               return { kind: 'http-request', request: info }
             } catch (error) {
-              if (toolCallId && changedClassOf(error))
-                classChangedCalls.set(toolCallId, error)
+              if (toolCallId)
+                setBounded(
+                  previewErrors,
+                  toolCallId,
+                  asError(error),
+                  MAX_KEPT_CALLS
+                )
               throw error
             }
           },
           execute: async (input: unknown, options: ChatToolExecuteOptions) => {
-            const call = callOf(input)
-            if (!call)
-              throw new Error(
-                'The request needs a supported method and an http(s) URL'
-              )
-            const runId = `http-${options.toolCallId}`
+            const call = parseHttpCall(input, (host) =>
+              learnedClasses.get(host)
+            )
+            if ('error' in call) throw new Error(call.error)
+            runCount += 1
+            const runId = `http-${options.toolCallId}-${runCount}`
             const limit = Math.min(
               MAX_BODY_CHARACTERS,
               Math.max(
@@ -585,30 +690,40 @@ export function createHttpToolProvider(
                 options.outputLimitCharacters - OUTPUT_FRAME_CHARACTERS
               )
             )
-            const changed = classChangedCalls.get(options.toolCallId)
-            classChangedCalls.delete(options.toolCallId)
-            if (changed) {
-              // allowed on a card for another class: ask again with this one
-              options.forgetApproval?.()
-              throw changed instanceof Error
-                ? changed
-                : new Error(String(changed))
-            }
+            const refused = previewErrors.get(options.toolCallId)
+            previewErrors.delete(options.toolCallId)
             const shown = preparedHandles.get(options.toolCallId)
             preparedHandles.delete(options.toolCallId)
+            if (refused) {
+              // the class Rust found is not the one asked about: ask again
+              if (changedClassOf(refused)) options.forgetApproval?.()
+              throw refused
+            }
+            const runHandle = (handle: string) =>
+              deps.run(callContext, handle, limit, runId)
             let output: HttpToolOutput
             try {
               output = await withAbort(
-                async () => {
+                async (signal) => {
                   const handle = shown ?? (await prepare(call)).handle
-                  return deps.run(callContext, handle, limit, runId)
+                  if (signal.aborted) throw cancelled()
+                  try {
+                    return await runHandle(handle)
+                  } catch (error) {
+                    // the card waited past the life of its handle: the same
+                    // request, prepared and checked again, is what was shown
+                    if (!shown || !isPreparedGone(error)) throw error
+                    const again = (await prepare(call)).handle
+                    if (signal.aborted) throw cancelled()
+                    return await runHandle(again)
+                  }
                 },
                 options.signal,
                 () => deps.cancel?.(runId)
               )
             } catch (error) {
               // the approval was given for another destination: ask again
-              if (changedClassOf(error)) options.forgetApproval?.()
+              if (learnFrom(call, error)) options.forgetApproval?.()
               throw error
             }
             if (output.isSensitive) options.notePersonalData?.()

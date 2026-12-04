@@ -116,10 +116,18 @@ export function createChatToolsSession(deps: ChatToolsSessionDependencies) {
       policy,
       // the user decides on what the call would change, when the tool can tell
       requestApproval: async (approval, signal) => {
-        const preview = await tools.definitions
-          .get(approval.toolName)
+        const tool = tools.definitions.get(approval.toolName)
+        let isPreviewRefused = false
+        const preview = await tool
           ?.preview?.(approval.input, signal, approval.toolCallId)
-          .catch(() => undefined)
+          .catch(() => {
+            isPreviewRefused = true
+            return undefined
+          })
+        // the call cannot run: the user is not asked about it, and its
+        // execution tells the model why without doing anything
+        if (isPreviewRefused && tool?.skipsApprovalOnPreviewError)
+          return 'allow-once'
         // "always allow" only where it can be saved; for HTTP, require a
         // successful Rust `prepare` preview and use its resolved origin/class.
         const { alwaysAllow, ...rest } = approval
