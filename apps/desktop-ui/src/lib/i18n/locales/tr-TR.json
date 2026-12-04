@@ -624,6 +624,7 @@
     "loadFailed": "Geçmiş yüklenemedi.",
     "nothingFound": "Hiçbir şey bulunamadı",
     "operationFailed": "Geçmiş işlemi başarısız oldu. Verileriniz değiştirilmedi.",
+    "shutdownCancelled": "Çıkış iptal edildi: geçmiş kaydedilemedi. Yeniden deneyin.",
     "original": "Orijinal",
     "originalToEditor": "Orijinali editöre yerleştir",
     "originalTranscript": "Ham transkript",

@@ -424,10 +424,6 @@ export interface DesktopCommands {
     args: { id: string; profileId?: string | null }
     result: ArrayBuffer
   }
-  read_dialog_recording: {
-    args: { dialogId: string; file: string }
-    result: ArrayBuffer
-  }
   read_dropped_file: { args: { path: string }; result: ArrayBuffer }
   rebind_hotkeys: { args: undefined; result: void }
   reclaim_quick_keyboard: { args: { activationId: number }; result: void }
@@ -614,10 +610,6 @@ export interface DesktopCommands {
   }
   show_desktop_notification: {
     args: { summary: string; body: string }
-    result: void
-  }
-  show_dialog_recording: {
-    args: { dialogId: string; file: string }
     result: void
   }
   show_status_overlay: {

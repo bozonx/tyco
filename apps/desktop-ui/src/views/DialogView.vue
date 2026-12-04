@@ -22,8 +22,8 @@
     <InlineNotice
       v-if="dialog.errorText"
       class="dialog-error"
-      kind="error"
-      announcement="assertive"
+      :kind="dialog.errorKind"
+      :announcement="dialog.errorKind === 'error' ? 'assertive' : 'polite'"
       density="compact"
       :message="dialog.errorText"
     >
@@ -33,6 +33,14 @@
         @click="openSttSettings"
         >{{ t('common.openSettings') }}</Button
       >
+      <IconButton
+        class="dialog-error-dismiss"
+        size="xs"
+        icon="mdi:close"
+        :label="t('common.close')"
+        :title="t('common.close')"
+        @click="dialog.dismissError()"
+      />
     </InlineNotice>
     <div class="dialog-content">
       <div ref="dialogBodyRef" class="dialog-body">
@@ -113,6 +121,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import AppIcon from '../components/common/AppIcon.vue'
 import Button from '../components/common/Button.vue'
 import ContentSearchBar from '../components/common/ContentSearchBar.vue'
+import IconButton from '../components/common/IconButton.vue'
 import InlineNotice from '../components/common/InlineNotice.vue'
 import StateMessage from '../components/common/StateMessage.vue'
 import DialogFeed from '../components/dialog/DialogFeed.vue'
@@ -124,6 +133,8 @@ import { useI18n } from '../composables/use-i18n'
 import { preventMouseFocus } from '../lib/ui/focus'
 import { appNavigation } from '../navigation'
 import { useDialogStore } from '../stores/dialog'
+
+const RECORDING_CHECK_INTERVAL_MS = 15_000
 
 const dialog = useDialogStore()
 // history open when the page opens does not take the focus; opened later, its search does
@@ -148,7 +159,8 @@ watch(contentSearch.isOpen, (open) => {
   }
 })
 
-// Linked recordings can synchronize outside the storage watcher's roots.
+// Linked recordings can synchronize outside the storage watcher's roots: a
+// slow check finds them, and every return to the window does.
 watch(
   () =>
     !dialog.areLanguagesLocked &&
@@ -164,8 +176,15 @@ watch(
       } finally {
         isChecking = false
       }
-    }, 3000)
-    onCleanup(() => clearInterval(timer))
+    }, RECORDING_CHECK_INTERVAL_MS)
+    const onVisible = () => {
+      if (!document.hidden) void dialog.refreshRecordingExists()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    onCleanup(() => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+    })
   },
   { immediate: true }
 )
@@ -253,6 +272,10 @@ function closeMobileHistory() {
 
 .dialog-history-drawer {
   flex-shrink: 0;
+}
+
+.dialog-error-dismiss {
+  margin-inline-start: auto;
 }
 
 .dialog-error,

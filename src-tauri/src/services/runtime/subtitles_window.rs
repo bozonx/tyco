@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
 use crate::errors::AppError;
-use crate::events::{self, SubtitlesActionRequested, SubtitlesChanged};
+use crate::events::{self, SubtitlesActionRequested, SubtitlesChanged, SubtitlesHidden};
 use crate::locks::MutexExt;
 
 pub const SUBTITLES_WINDOW_LABEL: &str = "subtitles";
@@ -261,7 +261,8 @@ pub fn hide(
 }
 
 /// Hides the strip on the main thread without touching the main window.
-/// Used when the main window is explicitly shown via tray, CLI, or D-Bus.
+/// Used when the main window is explicitly shown via tray, CLI, or D-Bus;
+/// the main window is told, with where the strip was.
 pub(crate) fn hide_strip_on_main_thread(app: &AppHandle) {
     let Some(state) = app.try_state::<SubtitlesState>() else {
         return;
@@ -269,12 +270,32 @@ pub(crate) fn hide_strip_on_main_thread(app: &AppHandle) {
     if !state.is_shown() {
         return;
     }
+    let mut geometry = None;
     if let Some(window) = app.get_webview_window(SUBTITLES_WINDOW_LABEL) {
+        if !*state.is_anchored.locked() {
+            geometry = window_geometry(&window).ok();
+        }
         if let Err(error) = window.hide() {
             log::warn!("Could not hide the subtitles strip: {error}");
         }
     }
     state.mark_hidden();
+    if let Err(error) =
+        events::emit_to::<SubtitlesHidden, _>(app, super::MAIN_WINDOW_LABEL, geometry)
+    {
+        log::warn!("Could not announce the hidden subtitles: {error}");
+    }
+}
+
+fn window_geometry(window: &tauri::WebviewWindow) -> Result<WindowGeometry, AppError> {
+    let position = window.outer_position()?;
+    let size = window.inner_size()?;
+    Ok(WindowGeometry {
+        x: position.x,
+        y: position.y,
+        width: size.width,
+        height: size.height,
+    })
 }
 
 /// Keeps what the strip shows and sends it there when it changed.
@@ -373,17 +394,7 @@ impl SubtitlesHost for TauriSubtitlesHost<'_> {
         if *self.app.state::<SubtitlesState>().is_anchored.locked() {
             return None;
         }
-        self.on_window(SUBTITLES_WINDOW_LABEL, |window| {
-            let position = window.outer_position()?;
-            let size = window.inner_size()?;
-            Ok(WindowGeometry {
-                x: position.x,
-                y: position.y,
-                width: size.width,
-                height: size.height,
-            })
-        })
-        .ok()
+        self.on_window(SUBTITLES_WINDOW_LABEL, window_geometry).ok()
     }
 
     fn hide_strip(&self) -> Result<(), AppError> {

@@ -162,8 +162,36 @@ fn read_dialog_bytes(path: &Path) -> Result<Option<Vec<u8>>, AppError> {
     }
 }
 
+/// A recording name the app does not make, e.g. of a newer version on
+/// another device, is left out: the transcript stays readable and nothing
+/// outside the recordings folder is ever named.
+fn without_unknown_recordings(path: &Path, dialog: &mut Dialog) {
+    let mut dropped = 0usize;
+    let mut keep = |name: &String| {
+        let is_known = recordings::is_recording_name(name);
+        if !is_known {
+            dropped += 1;
+        }
+        is_known
+    };
+    dialog.recording_files.retain(&mut keep);
+    dialog.incomplete_recording_files.retain(&mut keep);
+    for item in &mut dialog.session_breaks {
+        if item.recording_file.as_ref().is_some_and(|name| !keep(name)) {
+            item.recording_file = None;
+        }
+    }
+    if dropped > 0 {
+        log::warn!(
+            "Dialog file {} names {dropped} unknown recording(s); they are ignored",
+            path.display()
+        );
+    }
+}
+
 fn parse_stored_dialog(path: &Path, raw: &[u8]) -> Result<Dialog, AppError> {
-    let dialog: Dialog = serde_json::from_slice(raw)?;
+    let mut dialog: Dialog = serde_json::from_slice(raw)?;
+    without_unknown_recordings(path, &mut dialog);
     validate_stored_dialog(path, &dialog)?;
     Ok(dialog)
 }
@@ -314,7 +342,9 @@ pub fn save_dialog(
 
     crate::services::atomic_file::create_private_dir(&dirs.dialogs)?;
     let path = dialog_path(&dirs.dialogs, &dialog.id)?;
-    let mut removed = if policy.retention_days == 0 {
+    // the history is checked once a dialog, not at every checkpoint of a
+    // running one; settings changes and the start check it too
+    let mut removed = if policy.retention_days == 0 || path.try_exists()? {
         Vec::new()
     } else {
         policy.drop_expired(&mut list_dialogs(dirs)?, now_ms())
@@ -902,6 +932,67 @@ mod tests {
         assert_eq!(removed, vec![old_id]);
         assert!(!dirs.recordings.shared.join(old_id).exists());
         assert!(dirs.recordings.shared.join(fresh_id).exists());
+    }
+
+    #[test]
+    fn a_dialog_naming_an_unknown_recording_stays_readable() {
+        let root = TestDir::new("dialog-history-unknown-recording");
+        let dirs = test_dirs(&root);
+        let id = "2026-11-25_14-03-05_a1b2c3";
+        let mut dialog = sample_dialog(id, now_ms(), "hello");
+        dialog.recording_files.push("../notes.txt".into());
+        dialog
+            .incomplete_recording_files
+            .push("future name.ogg".into());
+        dialog.session_breaks[0].recording_file = Some("future name.ogg".into());
+        fs::create_dir_all(&dirs.dialogs).unwrap();
+        fs::write(
+            dirs.dialogs.join(format!("{id}.json")),
+            serde_json::to_vec(&dialog).unwrap(),
+        )
+        .unwrap();
+
+        let opened = open_dialog(&dirs, id).unwrap().unwrap();
+        assert_eq!(
+            opened.recording_files,
+            vec!["2026-11-25 14-03-05 a1b2c3.opus"]
+        );
+        assert!(opened.incomplete_recording_files.is_empty());
+        assert_eq!(opened.session_breaks[0].recording_file, None);
+        assert_eq!(list_dialogs(&dirs).unwrap().len(), 1);
+        assert!(dirs.dialogs.join(format!("{id}.json")).is_file());
+    }
+
+    #[test]
+    fn a_running_dialog_saved_again_does_not_scan_the_history() {
+        let root = TestDir::new("dialog-history-resave");
+        let dirs = test_dirs(&root);
+        let now = now_ms();
+        let old_id = "2026-10-01_10-00-00_000001";
+        let id = "2026-11-25_10-00-00_000002";
+        let keep = DialogHistoryPolicy {
+            is_session: false,
+            retention_days: 0,
+        };
+        let thirty_days = DialogHistoryPolicy {
+            is_session: false,
+            retention_days: 30,
+        };
+        save_dialog(&dirs, keep, sample_dialog(id, now, "first")).unwrap();
+        save_dialog(&dirs, keep, sample_dialog(old_id, now - 40 * DAY_MS, "old")).unwrap();
+        // a checkpoint of a dialog already saved leaves the others
+        assert!(
+            save_dialog(&dirs, thirty_days, sample_dialog(id, now, "more"))
+                .unwrap()
+                .is_empty()
+        );
+        assert_eq!(list_dialogs(&dirs).unwrap().len(), 2);
+        // a new one drops what expired
+        let new_id = "2026-11-26_10-00-00_000003";
+        assert_eq!(
+            save_dialog(&dirs, thirty_days, sample_dialog(new_id, now, "new")).unwrap(),
+            vec![old_id]
+        );
     }
 
     #[test]

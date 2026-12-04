@@ -624,6 +624,7 @@
     "loadFailed": "履歴を読み込めませんでした。",
     "nothingFound": "見つかりませんでした",
     "operationFailed": "履歴の操作に失敗しました。データは変更されていません。",
+    "shutdownCancelled": "終了を取り消しました: 履歴を保存できませんでした。もう一度お試しください。",
     "original": "元のテキスト",
     "originalToEditor": "元のテキストをエディターに挿入",
     "originalTranscript": "音声文字起こし（未加工）",

@@ -205,8 +205,11 @@ export interface DialogTranscript {
     part: DialogTranscriptPart,
     offsetMs: number
   ) => DialogSegment | undefined
-  /** Keeps the last guess of a side whose stream ended without a final part. */
-  finishDraft: (side: DialogSide) => void
+  /**
+   * Keeps the last guess of a side whose stream ended without a final part;
+   * returns it, settled and marked incomplete.
+   */
+  finishDraft: (side: DialogSide) => DialogSegment | undefined
   update: (
     id: string,
     patch: Partial<Pick<DialogSegment, 'translation' | 'translationState'>>
@@ -242,15 +245,17 @@ export function createDialogTranscript(
 
   const finishDraft = (side: DialogSide) => {
     const id = draftIds.get(side)
-    if (!id) return
+    if (!id) return undefined
     draftIds.delete(side)
+    let finished: DialogSegment | undefined
     commit(
-      segments.map((segment) =>
-        segment.id === id
-          ? { ...segment, isFinal: true, isIncomplete: true }
-          : segment
-      )
+      segments.map((segment) => {
+        if (segment.id !== id) return segment
+        finished = { ...segment, isFinal: true, isIncomplete: true }
+        return finished
+      })
     )
+    return finished
   }
 
   const allocateId = () => {
@@ -309,7 +314,9 @@ export function createDialogTranscript(
       }
       const text = part.segment.text.trim()
       if (!text) {
-        finishDraft(side)
+        // the provider settled on nothing: its guess was noise
+        const rest = withoutDraft(side)
+        if (rest !== segments) commit(rest)
         return undefined
       }
       const rest = withoutDraft(side)

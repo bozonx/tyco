@@ -7,6 +7,11 @@ import type { DialogStorageDriver } from './dialog-history-storage'
 export interface DialogHistoryModelDependencies {
   storage: DialogStorageDriver
   reportError: (error: unknown) => void
+  /**
+   * The list is reloaded on every change the desktop announces, also the saves
+   * of this window: a save does not reload it again
+   */
+  isRefreshedOnChange?: boolean
   timeoutMs?: number
 }
 
@@ -51,7 +56,7 @@ export function createDialogHistoryModel(deps: DialogHistoryModelDependencies) {
 
   const saveDialog = async (dialog: Dialog): Promise<void> => {
     await track(deps.storage.saveDialog(dialog))
-    void loadDialogs().catch(deps.reportError)
+    if (!deps.isRefreshedOnChange) void loadDialogs().catch(deps.reportError)
   }
 
   const renameDialog = async (id: string, title: string): Promise<void> => {
@@ -78,7 +83,7 @@ export function createDialogHistoryModel(deps: DialogHistoryModelDependencies) {
     restore: async (dialog) => {
       await track(deps.storage.saveDialog(dialog, true))
       restoredIds.add(dialog.id)
-      void loadDialogs().catch(deps.reportError)
+      if (!deps.isRefreshedOnChange) void loadDialogs().catch(deps.reportError)
     },
     release: (dialog) => {
       if (restoredIds.delete(dialog.id)) return Promise.resolve()

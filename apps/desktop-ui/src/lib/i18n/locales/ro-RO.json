@@ -624,6 +624,7 @@
     "loadFailed": "Istoricul nu a putut fi încărcat.",
     "nothingFound": "Nu s-a găsit nimic",
     "operationFailed": "Operația din istoric a eșuat. Datele dvs. nu au fost modificate.",
+    "shutdownCancelled": "Ieșire anulată: istoricul nu a putut fi salvat. Încercați din nou.",
     "original": "Original",
     "originalToEditor": "Pune originalul în editor",
     "originalTranscript": "Transcriere brută",

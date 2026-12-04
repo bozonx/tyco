@@ -15,6 +15,11 @@ export interface DialogHistorySnapshot {
   translationTargetLanguage: string
   segments: readonly DialogSegment[]
   sessionBreaks: readonly DialogSessionBreak[]
+  /**
+   * Changes with every change of `segments` or `sessionBreaks`: compared
+   * instead of the whole transcript. Absent: the transcript is compared.
+   */
+  revision?: number
 }
 
 export interface DialogHistoryDependencies {
@@ -58,6 +63,8 @@ export interface DialogHistory {
   checkpoint: () => Promise<boolean>
   /** A last checkpoint; the session stays closed until `begin` or `resume` */
   end: () => Promise<boolean>
+  /** Who the dialog records, e.g. once the microphone is turned on */
+  setSource: (source: DialogSource) => void
   /** Marks a recording as incomplete and checkpoints */
   markRecordingIncomplete: (file: string) => Promise<boolean>
   /** Forgets both the open and closed sessions (e.g. starting a new dialog) */
@@ -73,7 +80,8 @@ interface Session {
   recordingFiles: string[]
   incompleteRecordingFiles: string[]
   savedFingerprint?: string
-  queued?: { fingerprint: string }
+  /** The write that waits its turn; it saves what is there once it runs */
+  queued?: Promise<boolean>
   isSaved: boolean
   isUnlinkReported?: boolean
 }
@@ -116,29 +124,60 @@ function toStoredBreaks(
   }))
 }
 
-function computePayloadFingerprint(payload: {
+interface FingerprintInput {
   id: string
   title: string
   startedAt: number
   source: DialogSource
   translationTargetLanguage: string
-  segments: readonly StoredDialogSegment[]
-  sessionBreaks: readonly StoredDialogSessionBreak[]
   recordingFiles: readonly string[]
   incompleteRecordingFiles: readonly string[]
-}): string {
+}
+
+/** What decides whether a write is needed, without `updatedAt` */
+function computeFingerprint(
+  input: FingerprintInput,
+  transcript:
+    | { revision: number }
+    | {
+        segments: readonly StoredDialogSegment[]
+        sessionBreaks: readonly StoredDialogSessionBreak[]
+      }
+): string {
   return JSON.stringify({
-    id: payload.id,
-    title: payload.title,
-    startedAt: payload.startedAt,
-    updatedAt: 0,
-    source: payload.source,
-    translationTargetLanguage: payload.translationTargetLanguage,
-    segments: payload.segments,
-    sessionBreaks: payload.sessionBreaks,
-    recordingFiles: payload.recordingFiles,
-    incompleteRecordingFiles: payload.incompleteRecordingFiles,
+    id: input.id,
+    title: input.title,
+    startedAt: input.startedAt,
+    source: input.source,
+    translationTargetLanguage: input.translationTargetLanguage,
+    recordingFiles: input.recordingFiles,
+    incompleteRecordingFiles: input.incompleteRecordingFiles,
+    ...transcript,
   })
+}
+
+function snapshotFingerprint(
+  target: Session,
+  snapshot: DialogHistorySnapshot
+): string {
+  const input = {
+    id: target.id,
+    title: snapshot.title,
+    startedAt: target.startedAt,
+    source: target.source,
+    translationTargetLanguage: snapshot.translationTargetLanguage,
+    recordingFiles: target.recordingFiles,
+    incompleteRecordingFiles: target.incompleteRecordingFiles,
+  }
+  return computeFingerprint(
+    input,
+    snapshot.revision !== undefined
+      ? { revision: snapshot.revision }
+      : {
+          segments: toStoredSegments(snapshot.segments),
+          sessionBreaks: toStoredBreaks(snapshot.sessionBreaks),
+        }
+  )
 }
 
 /**
@@ -183,15 +222,14 @@ export function createDialogHistory(
     deps.onRecordingUnlinked?.()
   }
 
-  const write = (target: Session | undefined): Promise<boolean> => {
-    if (!target || areWritesPaused) return Promise.resolve(true)
-    const snapshot = deps.getSnapshot()
+  const toPayload = (
+    target: Session,
+    snapshot: DialogHistorySnapshot
+  ): Dialog | undefined => {
     const segments = toStoredSegments(snapshot.segments)
-    const sessionBreaks = toStoredBreaks(snapshot.sessionBreaks)
-    const hasContent = segments.length > 0 || target.recordingFiles.length > 0
-    if (!hasContent) return Promise.resolve(true)
-
-    const payload: Dialog = {
+    if (segments.length === 0 && target.recordingFiles.length === 0)
+      return undefined
+    return {
       id: target.id,
       title: snapshot.title,
       startedAt: target.startedAt,
@@ -199,52 +237,49 @@ export function createDialogHistory(
       source: target.source,
       translationTargetLanguage: snapshot.translationTargetLanguage,
       segments,
-      sessionBreaks,
+      sessionBreaks: toStoredBreaks(snapshot.sessionBreaks),
       recordingFiles: [...target.recordingFiles],
       incompleteRecordingFiles: [...target.incompleteRecordingFiles],
     }
-    const fingerprint = computePayloadFingerprint({
-      id: target.id,
-      title: snapshot.title,
-      startedAt: target.startedAt,
-      source: target.source,
-      translationTargetLanguage: snapshot.translationTargetLanguage,
-      segments,
-      sessionBreaks,
-      recordingFiles: target.recordingFiles,
-      incompleteRecordingFiles: target.incompleteRecordingFiles,
-    })
-    if (target.queued?.fingerprint === fingerprint) return pending
-    if (!target.queued && target.savedFingerprint === fingerprint)
+  }
+
+  const hasContent = (target: Session, snapshot: DialogHistorySnapshot) =>
+    target.recordingFiles.length > 0 ||
+    snapshot.segments.some((segment) => segment.text.trim())
+
+  const write = (target: Session | undefined): Promise<boolean> => {
+    if (!target || areWritesPaused) return Promise.resolve(true)
+    // one write waits at a time: it takes what is there when it runs, so a
+    // title renamed or a turn added meanwhile is not overwritten by an older one
+    if (target.queued) return target.queued
+    const snapshot = deps.getSnapshot()
+    if (
+      !hasContent(target, snapshot) ||
+      snapshotFingerprint(target, snapshot) === target.savedFingerprint
+    )
       return Promise.resolve(true)
 
-    const queued = { fingerprint }
-    target.queued = queued
     const writeGeneration = generation
-    const run = pending.then(async () => {
-      if (writeGeneration !== generation) {
-        if (target.queued === queued) {
-          target.queued = undefined
-        }
-        return true
-      }
+    const run: Promise<boolean> = pending.then(async () => {
+      if (target.queued === run) target.queued = undefined
+      if (writeGeneration !== generation) return true
+      const latest = deps.getSnapshot()
+      const fingerprint = snapshotFingerprint(target, latest)
+      if (fingerprint === target.savedFingerprint) return true
+      const payload = toPayload(target, latest)
+      if (!payload) return true
       try {
         await deps.save(payload)
         target.isSaved = true
         target.savedFingerprint = fingerprint
-        if (target.queued === queued) {
-          target.queued = undefined
-        }
         return true
       } catch (error) {
-        if (target.queued === queued) {
-          target.queued = undefined
-        }
         deps.reportError(error)
         reportUnlinked(target)
         return false
       }
     })
+    target.queued = run
     pending = run
     return run
   }
@@ -269,32 +304,36 @@ export function createDialogHistory(
     load(dialog) {
       stopTimer()
       session = undefined
-      const recordingFiles = [...(dialog.recordingFiles ?? [])]
-      const incompleteRecordingFiles = [
-        ...(dialog.incompleteRecordingFiles ?? []),
-      ]
-      const fingerprint = computePayloadFingerprint({
-        id: dialog.id,
-        title: dialog.title,
-        startedAt: dialog.startedAt,
-        source: dialog.source,
-        translationTargetLanguage: dialog.translationTargetLanguage,
-        segments: toStoredSegments(
-          dialog.segments.map((s) => ({ ...s, isFinal: true }))
-        ),
-        sessionBreaks: toStoredBreaks(dialog.sessionBreaks ?? []),
-        recordingFiles,
-        incompleteRecordingFiles,
-      })
-      closed = {
+      const loaded: Session = {
         id: dialog.id,
         startedAt: dialog.startedAt,
         source: dialog.source,
-        recordingFiles,
-        incompleteRecordingFiles,
-        savedFingerprint: fingerprint,
+        recordingFiles: [...(dialog.recordingFiles ?? [])],
+        incompleteRecordingFiles: [...(dialog.incompleteRecordingFiles ?? [])],
         isSaved: true,
       }
+      // the live state is the loaded dialog: it is saved as it is
+      const snapshot = deps.getSnapshot()
+      loaded.savedFingerprint =
+        snapshot.revision !== undefined
+          ? snapshotFingerprint(loaded, snapshot)
+          : computeFingerprint(
+              {
+                ...loaded,
+                title: dialog.title,
+                translationTargetLanguage: dialog.translationTargetLanguage,
+              },
+              {
+                segments: toStoredSegments(
+                  dialog.segments.map((segment) => ({
+                    ...segment,
+                    isFinal: true,
+                  }))
+                ),
+                sessionBreaks: toStoredBreaks(dialog.sessionBreaks ?? []),
+              }
+            )
+      closed = loaded
     },
     resume() {
       if (session || !closed) return false
@@ -324,6 +363,10 @@ export function createDialogHistory(
       session = undefined
       if (current) closed = current
       return write(current ?? closed)
+    },
+    setSource(source) {
+      const target = session ?? closed
+      if (target) target.source = source
     },
     async markRecordingIncomplete(file) {
       const target = session ?? closed

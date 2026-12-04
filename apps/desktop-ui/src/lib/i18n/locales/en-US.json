@@ -624,6 +624,7 @@
     "loadFailed": "Could not load history.",
     "nothingFound": "Nothing found",
     "operationFailed": "The history operation failed. Your data was not changed.",
+    "shutdownCancelled": "Exit cancelled: the history could not be saved. Try again.",
     "original": "Original",
     "originalToEditor": "Put the original into the editor",
     "originalTranscript": "Raw transcript",

@@ -624,6 +624,7 @@
     "loadFailed": "無法載入歷史記錄。",
     "nothingFound": "查無結果",
     "operationFailed": "歷史記錄操作失敗。您的資料未變更。",
+    "shutdownCancelled": "已取消結束：無法儲存歷程記錄。請再試一次。",
     "original": "原始內容",
     "originalToEditor": "將原文放入編輯器",
     "originalTranscript": "原始逐字稿",

@@ -50,6 +50,8 @@ export const DESKTOP_EVENTS = {
   SUBTITLES_CHANGED: 'app://subtitles-changed',
   /** A button of the subtitles; to the main window, where the dialog runs */
   SUBTITLES_ACTION_REQUESTED: 'app://subtitles-action-requested',
+  /** The strip hidden by the desktop, with where it was; to the main window */
+  SUBTITLES_HIDDEN: 'app://subtitles-hidden',
 } as const satisfies Record<string, DesktopEventName>
 
 export type DesktopEventName = keyof DesktopEventPayloads

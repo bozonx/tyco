@@ -624,6 +624,7 @@
     "loadFailed": "Az előzményeket nem sikerült betölteni.",
     "nothingFound": "Nincs találat",
     "operationFailed": "Az előzményekkel kapcsolatos művelet sikertelen. Az adatai nem változtak.",
+    "shutdownCancelled": "A kilépés megszakadt: az előzményeket nem sikerült menteni. Próbálja újra.",
     "original": "Eredeti",
     "originalToEditor": "Eredeti betöltése a szerkesztőbe",
     "originalTranscript": "Nyers átirat",

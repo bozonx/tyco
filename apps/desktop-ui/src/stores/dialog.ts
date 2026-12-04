@@ -130,6 +130,8 @@ export const useDialogStore = defineStore('dialog', () => {
   const segments = shallowRef<readonly DialogSegment[]>([])
   const sessionBreaks = ref<DialogSessionBreak[]>([])
   const errorText = ref('')
+  /** `warning`: the dialog goes on, e.g. some audio was skipped */
+  const errorKind = ref<'error' | 'warning'>('error')
   const canFixInSettings = ref(false)
   /** Whether the subtitles window is shown, with the main window minimized */
   const isSubtitlesShown = ref(false)
@@ -360,6 +362,16 @@ export const useDialogStore = defineStore('dialog', () => {
     { immediate: true }
   )
 
+  /** Changes with the transcript: the history compares it, not the turns */
+  let transcriptRevision = 0
+  watch(
+    sessionBreaks,
+    () => {
+      transcriptRevision += 1
+    },
+    { deep: true, flush: 'sync' }
+  )
+
   let nextSegmentId = 0
   let nextBreakId = 0
   const advanceSegmentCounter = (loaded: readonly { id: string }[]) => {
@@ -374,6 +386,7 @@ export const useDialogStore = defineStore('dialog', () => {
   const transcript = createDialogTranscript({
     createId: () => `segment-${(nextSegmentId += 1)}`,
     onChange: (next) => {
+      transcriptRevision += 1
       segments.value = next
     },
   })
@@ -413,9 +426,10 @@ export const useDialogStore = defineStore('dialog', () => {
           )
           .join('\n'),
       })
+      // an answer in the target language comes back as it was said: that is
+      // its translation, not a failure
       const problem = result.quality.remainingProblems.find(
         ({ code }) =>
-          code === 'untranslated' ||
           code === 'foreign_script' ||
           code === 'looping' ||
           code === 'empty_output'
@@ -482,8 +496,20 @@ export const useDialogStore = defineStore('dialog', () => {
 
   const showError = (error: unknown) => {
     errorText.value = describeDictationError(error, translate)
+    errorKind.value = 'error'
     canFixInSettings.value = isSettingsFixableDictationError(error)
   }
+  const showNotice = (text: string, kind: 'error' | 'warning') => {
+    errorText.value = text
+    errorKind.value = kind
+    canFixInSettings.value = false
+  }
+  function dismissError() {
+    errorText.value = ''
+    canFixInSettings.value = false
+  }
+  /** What a channel that keeps reconnecting showed, cleared once it hears */
+  const channelTroubleText: Partial<Record<DialogSide, string>> = {}
 
   let recordingCheckGeneration = 0
 
@@ -571,8 +597,7 @@ export const useDialogStore = defineStore('dialog', () => {
               )
               recording.value = undefined
               isRecordEnabled.value = false
-              errorText.value = translate('dialog.recordingFailed')
-              canFixInSettings.value = false
+              showNotice(translate('dialog.recordingFailed'), 'error')
               markActiveRecordingIncomplete()
               if (!recordingFile) isRecordingFailedEarly = true
             },
@@ -658,6 +683,8 @@ export const useDialogStore = defineStore('dialog', () => {
           })
         }
         if (!isFirstRun && dialogHistory.resume()) {
+          if (hasMicrophone.value)
+            dialogHistory.setSource('microphoneAndSystem')
           if (recordingFile) {
             void dialogHistory.addRecording(recordingFile, {
               isIncomplete: isRecordingFailedEarly,
@@ -693,10 +720,8 @@ export const useDialogStore = defineStore('dialog', () => {
     onCaptureAbandoned: () => discardUnlinkedRecording(),
     onCaptureStopFailed: () => markActiveRecordingIncomplete(),
     onAudioDropped: (side, droppedMs) => {
-      if (!errorText.value) {
-        errorText.value = translate('dialog.audioSkipped')
-        canFixInSettings.value = false
-      }
+      if (!errorText.value)
+        showNotice(translate('dialog.audioSkipped'), 'warning')
       clientLogger.warn(
         `Dialog ${side} channel dropped ${Math.round(droppedMs)} ms of audio its speech provider did not read`,
         'dialog'
@@ -704,6 +729,11 @@ export const useDialogStore = defineStore('dialog', () => {
     },
     onChannelStatus: (side, next) => {
       channelStatus[side] = next
+      // the channel hears again: its reconnection notice is over
+      if (next === 'live' && channelTroubleText[side] !== undefined) {
+        if (errorText.value === channelTroubleText[side]) dismissError()
+        delete channelTroubleText[side]
+      }
     },
     onPart: (side, part, offsetMs) => {
       const settled = transcript.apply(
@@ -713,12 +743,26 @@ export const useDialogStore = defineStore('dialog', () => {
       )
       if (settled) translationQueue.enqueue(settled)
     },
-    onDraftLost: (side) => transcript.finishDraft(side),
+    // the last words of a broken connection are kept, and translated
+    onDraftLost: (side) => {
+      const finished = transcript.finishDraft(side)
+      if (finished) translationQueue.enqueue(finished)
+    },
     onError: (error, failure) => {
       const dictationError = asDictationError(
         failure.side ? 'provider' : 'microphoneLost',
         error
       )
+      if (failure.isRetrying && failure.side) {
+        clientLogger.warn(
+          `Dialog channel ${failure.side} keeps reconnecting: ${String(error)}`,
+          'dialog'
+        )
+        if (errorText.value && errorKind.value === 'error') return
+        showNotice(describeDictationError(dictationError, translate), 'warning')
+        channelTroubleText[failure.side] = errorText.value
+        return
+      }
       clientLogger.warn(
         `Dialog ${failure.isFatal ? 'stopped' : `channel ${failure.side} stopped`}: ${String(error)}`,
         'dialog'
@@ -772,6 +816,9 @@ export const useDialogStore = defineStore('dialog', () => {
     hasMicrophone.value = isEnabled
     const source: DialogSource = isEnabled ? 'microphoneAndSystem' : 'system'
     if (currentDialogSource.value !== null) currentDialogSource.value = source
+    // a dialog the user spoke in is a call, also when the microphone came later
+    if (isEnabled && isActive.value)
+      dialogHistory.setSource('microphoneAndSystem')
     session.setMicrophoneMuted(!isEnabled)
     if (!isEnabled) levels.me = 0
   }
@@ -872,7 +919,10 @@ export const useDialogStore = defineStore('dialog', () => {
           resetLocalState()
         }
         currentTranslationLanguage.value = translationTargetLanguage
-        for (const side of ['me', 'remote'] as const) delete channelStatus[side]
+        for (const side of ['me', 'remote'] as const) {
+          delete channelStatus[side]
+          delete channelTroubleText[side]
+        }
         isRecordEnabled.value = isRecordingRequested
         recordingFile = undefined
         isRecordingFailedEarly = false
@@ -945,20 +995,26 @@ export const useDialogStore = defineStore('dialog', () => {
     isDeletingDialog.value ||
     isFinishingHistory.value
 
-  /** Loads a saved dialog from history into the dialog view. */
-  async function openDialog(id: string): Promise<boolean> {
-    if (isLifecycleBusy()) return false
+  /**
+   * Loads a saved dialog from history into the dialog view. `missing`: there is
+   * no such dialog; `cancelled`: the current one could not be saved first (that
+   * failure is reported), or something else took over meanwhile.
+   */
+  async function openDialog(
+    id: string
+  ): Promise<'opened' | 'missing' | 'cancelled'> {
+    if (isLifecycleBusy()) return 'cancelled'
     const token = ++openDialogToken
     isOpeningDialog.value = true
     try {
       const saved = await finishDialogHistory()
       if (!saved || token !== openDialogToken || isLifecycleBusy()) {
-        return false
+        return 'cancelled'
       }
       const loaded: Dialog | null = await dialogHistoryStore.getDialog(id)
-      if (!loaded || token !== openDialogToken || isLifecycleBusy()) {
-        return false
-      }
+      if (token !== openDialogToken || isLifecycleBusy()) return 'cancelled'
+      if (!loaded) return 'missing'
+      const canTranslate = Boolean(loaded.translationTargetLanguage)
       clearSelection()
       translationQueue.clear()
       clearTranslationErrors()
@@ -977,7 +1033,14 @@ export const useDialogStore = defineStore('dialog', () => {
           ...segment,
           isFinal: true,
           translationState:
-            segment.translationState === 'pending'
+            segment.translationState === 'pending' ||
+            // the last words of a broken connection, saved before they
+            // were translated, can be translated again
+            (canTranslate &&
+              segment.side === 'remote' &&
+              segment.isIncomplete &&
+              segment.translationState === 'idle' &&
+              !segment.translation)
               ? 'interrupted'
               : segment.translationState,
         }))
@@ -990,7 +1053,7 @@ export const useDialogStore = defineStore('dialog', () => {
       isRecordEnabled.value = false
       dialogHistory.load(loaded)
       await refreshRecordingExists()
-      return token === openDialogToken
+      return token === openDialogToken ? 'opened' : 'cancelled'
     } finally {
       if (openDialogToken === token) isOpeningDialog.value = false
     }
@@ -1089,13 +1152,23 @@ export const useDialogStore = defineStore('dialog', () => {
         'ownLanguage' in patch)
     )
       return
-    await desktopStore.updateUserConfig({
+    const response = await desktopStore.updateUserConfig({
       dialog: { ...config.value, ...patch },
     })
+    if (!response.success) {
+      clientLogger.warn(
+        `Could not save the dialog settings: ${response.error}`,
+        'dialog'
+      )
+      useToastStore().toastKey('toast.settingsSaveFailed', 'error')
+    }
+    return response.success
   }
 
-  async function copyTranscript() {
-    return useIpcStore().callOrNotify('copy_text', { text: exportText() })
+  /** Renames a stored dialog; the open one keeps its new title from now on */
+  async function renameDialog(id: string, title: string) {
+    if (id === currentDialogId.value) currentDialogTitle.value = title.trim()
+    await dialogHistoryStore.renameDialog(id, title)
   }
 
   function formatSelectedText(): string {
@@ -1158,16 +1231,10 @@ export const useDialogStore = defineStore('dialog', () => {
     })
   }
 
-  async function showRecording(dialogId: string, file: string) {
-    return useIpcStore().callOrNotify('show_dialog_recording', {
-      dialogId,
-      file,
-    })
-  }
-
   const dialogHistory = createDialogHistory({
     save: dialogHistoryStore.saveDialog,
     getSnapshot: () => ({
+      revision: transcriptRevision,
       title: currentDialogTitle.value,
       translationTargetLanguage: effectiveTranslationLanguage.value,
       segments: segments.value,
@@ -1217,17 +1284,19 @@ export const useDialogStore = defineStore('dialog', () => {
   )
 
   // a recording goes where the history keeps the dialog: one running when
-  // that changes is stopped, so that it is finished where it began
-  watch(isHistoryOnDisk, () => {
+  // that changes is stopped, so that it is finished where it began; the
+  // dialog goes on listening without it
+  watch(isHistoryOnDisk, async () => {
     if (
       !recording.value &&
       !((isActive.value || isPreparing.value) && isRecordingRequested)
     ) {
       return
     }
-    void stopAndSave()
-    errorText.value = translate('dialog.recordingStoppedBySettings')
-    canFixInSettings.value = false
+    await stopAndSave()
+    if (isEnabled.value) await start({ isRecording: false })
+    if (!errorText.value)
+      showNotice(translate('dialog.recordingStoppedBySettings'), 'warning')
   })
 
   // if the currently viewed idle dialog is deleted or cleared, reset the view
@@ -1253,6 +1322,32 @@ export const useDialogStore = defineStore('dialog', () => {
     .then((unlisten) => {
       if (isDisposed) unlisten()
       else unlistenDialogsChanged = unlisten
+    })
+    .catch(() => undefined)
+
+  // the open dialog changed on another device: what is shown follows it,
+  // unless it runs, then what it records wins
+  let unlistenStorage: (() => void) | undefined
+  void desktopClient
+    .listen(DESKTOP_EVENTS.STORAGE_CHANGED, (event) => {
+      const id = currentDialogId.value
+      if (
+        !id ||
+        !event.paths.includes(`dialogs/${id}.json`) ||
+        isLifecycleBusy() ||
+        isOpeningDialog.value
+      )
+        return
+      void openDialog(id).then((result) => {
+        if (result === 'missing' && currentDialogId.value === id) {
+          dialogHistory.reset()
+          resetLocalState()
+        }
+      })
+    })
+    .then((unlisten) => {
+      if (isDisposed) unlisten()
+      else unlistenStorage = unlisten
     })
     .catch(() => undefined)
 
@@ -1289,10 +1384,13 @@ export const useDialogStore = defineStore('dialog', () => {
     void Promise.all([stopAndSave(), hideSubtitles()])
   })
   let unlistenSubtitlesAction: (() => void) | undefined
+  let unlistenSubtitlesHidden: (() => void) | undefined
   onScopeDispose(() => {
     isDisposed = true
     unlistenAudioLevel?.()
     unlistenDialogsChanged?.()
+    unlistenStorage?.()
+    unlistenSubtitlesHidden?.()
     unregisterDeleteGuard()
     unlistenSubtitlesAction?.()
     unregisterFlush()
@@ -1331,10 +1429,14 @@ export const useDialogStore = defineStore('dialog', () => {
   const publishSubtitles = () =>
     useIpcStore().call('publish_subtitles', { view: subtitlesView.value })
 
-  // the subtitles window renders what the dialog publishes while it is shown
-  watch(subtitlesView, () => {
-    if (isSubtitlesShown.value) void publishSubtitles()
-  })
+  // the subtitles window renders what the dialog publishes while it is
+  // shown; hidden, nothing of it is built
+  watch(
+    () => (isSubtitlesShown.value ? subtitlesView.value : undefined),
+    (view) => {
+      if (view) void publishSubtitles()
+    }
+  )
 
   let subtitlesTransition = Promise.resolve()
   let subtitlesRequest = 0
@@ -1392,6 +1494,20 @@ export const useDialogStore = defineStore('dialog', () => {
     })
     .catch(() => undefined)
 
+  // the strip hidden by the desktop, e.g. the window shown from the tray
+  void desktopClient
+    .listen(DESKTOP_EVENTS.SUBTITLES_HIDDEN, (geometry) => {
+      subtitlesRequest += 1
+      mayHaveSubtitlesWindow = false
+      isSubtitlesShown.value = false
+      if (geometry) void updateConfig({ compactGeometry: geometry })
+    })
+    .then((unlisten) => {
+      if (isDisposed) unlisten()
+      else unlistenSubtitlesHidden = unlisten
+    })
+    .catch(() => undefined)
+
   return {
     isEnabled,
     isHistoryOnDisk,
@@ -1421,8 +1537,11 @@ export const useDialogStore = defineStore('dialog', () => {
     openSearch,
     closeSearch,
     errorText,
+    errorKind,
+    dismissError,
     canFixInSettings,
     isActive,
+    isPreparing,
     isDialogTransitioning,
     isSubtitlesShown,
     hasMicrophone,
@@ -1439,6 +1558,7 @@ export const useDialogStore = defineStore('dialog', () => {
     start,
     clear,
     openDialog,
+    renameDialog,
     stop,
     stopAndSave,
     stopAndExpand,
@@ -1448,10 +1568,8 @@ export const useDialogStore = defineStore('dialog', () => {
     exportDialog,
     exportText,
     updateConfig,
-    copyTranscript,
     sendToActionMenu,
     openRecordingsFolder,
-    showRecording,
     showSubtitles,
     hideSubtitles,
     selectedTurnIds,

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { exportDialogTranscript, formatDialogClock } from './dialog-export'
+import {
+  exportDialogTranscript,
+  formatDialogClock,
+  formatDialogDateTime,
+} from './dialog-export'
 import type { DialogSegment } from './dialog-transcript'
 
 const labels = { me: 'Me', remote: 'Remote', translation: 'Translation' }
@@ -76,6 +80,25 @@ describe('exportDialogTranscript', () => {
         { labels, formatTime, includeTranslation: true }
       )
     ).toBe('[00:00] Remote: Settled')
+  })
+
+  it('adds the date when the dialog spans several days', () => {
+    const day = new Date(2026, 11, 4, 23, 59, 0).getTime()
+    const nextDay = new Date(2026, 11, 5, 0, 1, 0).getTime()
+    const text = exportDialogTranscript(
+      [
+        segment({ id: 'late', side: 'remote', startMs: day }),
+        segment({ id: 'early', side: 'me', startMs: nextDay }),
+      ],
+      { includeTranslation: false, labels }
+    )
+    expect(text).toBe(
+      [
+        `[${formatDialogDateTime(day)}] Remote: late`,
+        `[${formatDialogDateTime(nextDay)}] Me: early`,
+      ].join('\n')
+    )
+    expect(formatDialogDateTime(day)).toBe('2026-12-04 23:59:00')
   })
 
   it('writes the clock time of a turn', () => {

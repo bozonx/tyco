@@ -617,7 +617,7 @@ headers fail, or that received no audio, is removed. The capture's end, a stop o
 closes the file and moves it into the data folder. The webview's history
 names a recording by its file name (a `Dialog` entry with a `recordingFile`
 is stored even without text, so the file stays reachable);
-`check_dialog_recordings`, `show_dialog_recording` and
+`check_dialog_recordings` and
 `discard_dialog_recording` accept only names of that pattern.
 The history plays a recording inline with `<audio>`. On Windows,
 `services/media_protocol.rs` serves `http://tyco-media.localhost` with range
@@ -645,6 +645,10 @@ publishes a ready-to-render `SubtitlesView` (`publish_subtitles`; with
 `recordingStartedAt` while a recording runs),
 `app://subtitles-changed`); the strip loads only `subtitles.html` without the
 stores and hands its buttons back (`app://subtitles-action-requested`).
+When the desktop hides the strip itself (the main window shown from the tray,
+CLI or D-Bus), it tells the main window with `app://subtitles-hidden`, which
+carries where the strip was so that the place is remembered. The dialog builds
+the view only while the strip is shown.
 A new capture is set up before the one it replaces stops, and is activated
 once it does: what the microphone heard meanwhile is kept for the new
 capture, whose first words they are. A device that cannot be opened twice

@@ -10,8 +10,11 @@ const SAMPLE_BYTES = 2
 const MAX_BUFFERED_MS = 30_000
 /** The waits between reconnections of a channel, the last one repeated */
 const RECONNECT_DELAYS_MS = [1_000, 2_000, 5_000, 10_000]
-/** Failures in a row, without any speech in between, before a channel gives up */
-const MAX_FAILURES_IN_ROW = 6
+/**
+ * Failures in a row, without any speech in between, after which a channel that
+ * keeps reconnecting is reported; it gives up only on a permanent error
+ */
+const FAILURES_BEFORE_NOTICE = 6
 /** How long the providers may take for their last words once the audio ends */
 const FINISH_TIMEOUT_MS = 10_000
 
@@ -76,11 +79,12 @@ export interface DialogSessionDependencies {
   onAudioDropped?: (side: DialogSide, droppedMs: number) => void
   /**
    * The dialog or one channel of it failed. `isFatal`: the dialog is over;
-   * otherwise only `side` stopped.
+   * otherwise only `side` stopped, or, with `isRetrying`, keeps failing while
+   * it reconnects.
    */
   onError: (
     error: unknown,
-    failure: { isFatal: boolean; side?: DialogSide }
+    failure: { isFatal: boolean; side?: DialogSide; isRetrying?: boolean }
   ) => void
   /**
    * The dialog was stopped while its capture started: the capture is stopped
@@ -471,19 +475,21 @@ export function createDialogSession(
       }
 
       failures += 1
-      if (
-        failures >= MAX_FAILURES_IN_ROW ||
-        (failure !== undefined && deps.isPermanentError?.(failure))
-      ) {
-        const channelError =
-          failure ?? new Error('The speech recognition session keeps closing')
-        failedSides.set(side, channelError)
+      // a dialog runs for hours: a network that comes back is reconnected to
+      // however long it was gone; only an error no retry fixes ends the channel
+      if (failure !== undefined && deps.isPermanentError?.(failure)) {
+        failedSides.set(side, failure)
         pipe.drain()
         deps.onChannelStatus(side, 'failed')
         if (stopIfNoTranscription()) return
-        deps.onError(channelError, { isFatal: false, side })
+        deps.onError(failure, { isFatal: false, side })
         return
       }
+      if (failures === FAILURES_BEFORE_NOTICE)
+        deps.onError(
+          failure ?? new Error('The speech recognition session keeps closing'),
+          { isFatal: false, side, isRetrying: true }
+        )
       deps.onChannelStatus(side, 'reconnecting')
       await sleep(
         delays[Math.min(failures - 1, delays.length - 1)],

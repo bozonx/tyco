@@ -244,8 +244,8 @@ export function createInputHistorySession(deps: {
     end()
   }
   /**
-   * Ends the record, and the next one starts from `text`, which the input
-   * shows now and which is kept elsewhere: e.g. a text put in from outside
+   * Ends the record, and the next one starts from `text`, which the input shows
+   * now and which is kept elsewhere: e.g. a text put in from outside
    */
   const startFrom = (text: string) => {
     end()
@@ -254,9 +254,9 @@ export function createInputHistorySession(deps: {
   /**
    * Called when the user deletes the document down to empty (e.g. holding
    * Backspace). Restores the text before the deletions before sealing, so
-   * char-by-char deletion does not overwrite the saved draft with a fragment.
-   * A record that only deleted from its baseline restores nothing: that text
-   * is kept already.
+   * char-by-char deletion does not overwrite the saved draft with a fragment. A
+   * record that only deleted from its baseline restores nothing: that text is
+   * kept already.
    */
   const handleEmpty = () => {
     if (current.ended) return

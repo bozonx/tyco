@@ -624,6 +624,7 @@
     "loadFailed": "无法加载历史记录。",
     "nothingFound": "未找到内容",
     "operationFailed": "历史记录操作失败。您的数据未发生更改。",
+    "shutdownCancelled": "已取消退出：无法保存历史记录。请重试。",
     "original": "原始",
     "originalToEditor": "将原始内容放入编辑器",
     "originalTranscript": "原始转录文本",

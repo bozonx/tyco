@@ -14,6 +14,8 @@
     ]"
     :title="hoverText"
     :aria-label="isBubble ? sideLabel : undefined"
+    tabindex="0"
+    @keydown.space.self.prevent="onSpace"
     @mousedown="onMouseDown"
     @click="onClick"
     @contextmenu.prevent="emit('contextmenu', $event)"
@@ -51,7 +53,6 @@
         <span
           :class="{ 'is-untranslated': part.isOriginal }"
           :lang="part.isOriginal ? undefined : translationLang"
-          :aria-hidden="part.isOriginal ? 'true' : undefined"
           >{{ part.text }}</span
         >{{ ' ' }}
       </template>
@@ -126,8 +127,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   /** Translate these segments again */
   (e: 'retry', ids: string[]): void
-  /** Shift+click on this turn */
-  (e: 'select', event: MouseEvent): void
+  /** Shift+click (or Shift+Space) on this turn */
+  (e: 'select', event: MouseEvent | KeyboardEvent): void
   /** Toggle single turn selection (Ctrl/Cmd click or checkbox click) */
   (e: 'toggle-single'): void
   /** Right-click context menu */
@@ -138,6 +139,12 @@ function onMouseDown(event: MouseEvent) {
   if (event.shiftKey || event.ctrlKey || event.metaKey) {
     event.preventDefault()
   }
+}
+
+// Space selects the focused turn, Shift+Space extends the selection to it
+function onSpace(event: KeyboardEvent) {
+  if (event.shiftKey) emit('select', event)
+  else emit('toggle-single')
 }
 
 function onClick(event: MouseEvent) {
@@ -233,6 +240,12 @@ const hasFailedTranslation = computed(
   flex-direction: column;
   gap: 0.25rem;
   max-width: 100%;
+}
+
+.dialog-turn:focus-visible {
+  outline: var(--app-focus-outline-width) solid var(--color-primary);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
 }
 
 .dialog-turn-checkbox {

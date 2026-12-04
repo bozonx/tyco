@@ -83,14 +83,21 @@ export function useAppRuntime() {
   const route = useRoute()
   const { toastKey } = useToast()
   const historyStore = useHistoryStore()
+  /**
+   * The last exit failed only because the inputs or the running dialog were not
+   * saved: the settings are not the place to look then
+   */
+  let isInputShutdownFailure = false
   const settingsShutdown = createSettingsShutdown({
     flush: async () => {
-      // every draft: the config and those kept apart, e.g. of an AI profile
-      const results = await Promise.all([
+      // every draft: the config and those kept apart, e.g. of an AI profile;
+      // the inputs and the running dialog
+      const [areSettingsSaved, areInputsSaved] = await Promise.all([
         useSettingsSessionStore().flushAll(),
         historyStore.flushInputs(),
       ])
-      return results.every(Boolean)
+      isInputShutdownFailure = areSettingsSaved && !areInputsSaved
+      return areSettingsSaved && areInputsSaved
     },
     acknowledge: async (requestId, saved) => {
       const result = await desktopClient.invoke(
@@ -103,6 +110,11 @@ export function useAppRuntime() {
       // the main window shows the settings that block the exit; the quick
       // window has none to show
       if (isQuickWindow) return
+      if (isInputShutdownFailure) {
+        isInputShutdownFailure = false
+        toastKey('history.shutdownCancelled', 'error')
+        return
+      }
       toastKey('settings.shutdownCancelled', 'error')
       if (!appNavigation.isCurrent(APP_ROUTES.CONFIG.path))
         void appNavigation.goToConfig()

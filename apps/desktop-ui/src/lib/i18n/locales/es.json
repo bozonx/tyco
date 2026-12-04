@@ -624,6 +624,7 @@
     "loadFailed": "No se pudo cargar el historial.",
     "nothingFound": "No se encontró nada",
     "operationFailed": "La operación del historial falló. Tus datos no se modificaron.",
+    "shutdownCancelled": "Salida cancelada: no se pudo guardar el historial. Inténtalo de nuevo.",
     "original": "Original",
     "originalToEditor": "Poner el original en el editor",
     "originalTranscript": "Transcripción sin procesar",

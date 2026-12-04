@@ -68,8 +68,6 @@
     "allow-clear-dialogs",
     "allow-open-recordings-folder",
     "allow-check-dialog-recordings",
-    "allow-show-dialog-recording",
-    "allow-read-dialog-recording",
     "allow-dialog-recording-stream-url",
     "allow-discard-dialog-recording",
     "allow-hide-subtitles",

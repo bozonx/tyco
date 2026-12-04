@@ -86,7 +86,7 @@
       </Button>
     </div>
 
-    <div v-if="!isIdle" class="dialog-toolbar-levels">
+    <div v-if="!isIdle && !dialog.isPreparing" class="dialog-toolbar-levels">
       <DialogLevel
         v-if="dialog.hasMicrophone"
         icon="mdi:microphone"
@@ -212,8 +212,12 @@ import DialogLevel from './DialogLevel.vue'
 const dialog = useDialogStore()
 const { t } = useI18n()
 
+// a start that checks its settings or saves the previous dialog first can
+// already be cancelled with Stop
 const isIdle = computed(
-  () => dialog.status === 'idle' || dialog.status === 'failed'
+  () =>
+    (dialog.status === 'idle' || dialog.status === 'failed') &&
+    !dialog.isPreparing
 )
 const isStopping = computed(() => dialog.status === 'stopping')
 const isEmpty = computed(

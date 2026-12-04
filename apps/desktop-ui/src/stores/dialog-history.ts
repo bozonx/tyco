@@ -14,6 +14,8 @@ export const useDialogHistoryStore = defineStore('dialog-history', () => {
 
   const model = createDialogHistoryModel({
     storage: createIpcDialogStorageDriver({ call: ipcStore.call }),
+    // the desktop announces every save on `DIALOGS_CHANGED`, see below
+    isRefreshedOnChange: true,
     reportError: (error) => {
       clientLogger.warn(
         `A dialog history operation failed: ${String(error)}`,

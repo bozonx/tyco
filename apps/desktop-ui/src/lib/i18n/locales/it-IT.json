@@ -624,6 +624,7 @@
     "loadFailed": "Impossibile caricare la cronologia.",
     "nothingFound": "Nessun risultato",
     "operationFailed": "L’operazione sulla cronologia non è riuscita. I tuoi dati non sono stati modificati.",
+    "shutdownCancelled": "Uscita annullata: impossibile salvare la cronologia. Riprova.",
     "original": "Originale",
     "originalToEditor": "Metti l’originale nell’editor",
     "originalTranscript": "Trascrizione grezza",

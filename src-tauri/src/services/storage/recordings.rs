@@ -422,30 +422,6 @@ pub fn playable_file_in_any(
         .ok_or_else(|| AppError::NotFound("The recording file is not found".into()))
 }
 
-/// The folder that holds the recording `(dialog_id, name)`.
-#[cfg(test)]
-pub fn folder_of(dirs: &RecordingDirs, dialog_id: &str, name: &str) -> Result<PathBuf, AppError> {
-    folder_of_in_any(std::slice::from_ref(dirs), dialog_id, name)
-}
-
-/// The folder that holds `(dialog_id, name)` across multiple recording stores.
-pub fn folder_of_in_any(
-    dirs: &[RecordingDirs],
-    dialog_id: &str,
-    name: &str,
-) -> Result<PathBuf, AppError> {
-    let dialog_id = validate_dialog_id(dialog_id)?;
-    let name = checked_name(name)?;
-    let (file, fallback) = dirs
-        .iter()
-        .find_map(|d| find(d, dialog_id, name).map(|path| (path, &d.shared)))
-        .ok_or_else(|| AppError::NotFound("The recording file is not found".into()))?;
-    Ok(file
-        .parent()
-        .map(Path::to_path_buf)
-        .unwrap_or_else(|| fallback.join(dialog_id)))
-}
-
 /// The recordings folder of the data folder (or of one dialog), created when
 /// it is not there.
 pub fn shared_folder(dirs: &RecordingDirs, dialog_id: Option<&str>) -> Result<PathBuf, AppError> {
@@ -486,31 +462,6 @@ pub fn check(app: &AppHandle, dialog_id: &str, names: &[String]) -> Result<Vec<b
         dialog_id,
         names,
     ))
-}
-
-/// Opens the folder that holds the recording `(dialog_id, name)` in the file
-/// manager.
-pub fn show(app: &AppHandle, dialog_id: &str, name: &str) -> Result<(), AppError> {
-    crate::services::platform::open_dir(&folder_of_in_any(
-        &RecordingDirs::search_dirs(app),
-        dialog_id,
-        name,
-    )?)
-}
-
-/// Upper bound on whole-file recording reads over IPC (matches `media_protocol.rs`).
-const MAX_READ_BYTES: u64 = 64 * 1024 * 1024;
-
-/// The bytes of a finished recording `(dialog_id, name)`.
-pub fn read_file(app: &AppHandle, dialog_id: &str, name: &str) -> Result<Vec<u8>, AppError> {
-    let path = playable_file_in_any(&RecordingDirs::search_dirs(app), dialog_id, name)?;
-    let size = fs::metadata(&path)?.len();
-    if size > MAX_READ_BYTES {
-        return Err(AppError::Failed(
-            "The recording file is too large to load into memory".into(),
-        ));
-    }
-    Ok(fs::read(path)?)
 }
 
 /// Removes a single recording `(dialog_id, name)` wherever it is, and cleans up
@@ -713,18 +664,10 @@ mod tests {
             exist(&dirs, DIALOG_ID, std::slice::from_ref(&recording.name)),
             [true]
         );
-        assert_eq!(
-            folder_of(&dirs, DIALOG_ID, &recording.name).unwrap(),
-            dirs.active.join(DIALOG_ID)
-        );
 
         publish(&recording.active_path, &recording.shared_path).unwrap();
         assert!(!recording.active_path.exists());
         assert!(recording.shared_path.is_file());
-        assert_eq!(
-            folder_of(&dirs, DIALOG_ID, &recording.name).unwrap(),
-            dirs.shared.join(DIALOG_ID)
-        );
         assert!(new_recording(&dirs, DIALOG_ID, "not a time").is_err());
         assert!(new_recording(&dirs, "../bad", "2026-11-21 10-00-00").is_err());
     }
@@ -741,7 +684,7 @@ mod tests {
     }
 
     #[test]
-    fn only_recordings_are_checked_shown_or_discarded() {
+    fn only_recordings_are_checked_or_discarded() {
         let root = TestDir::new("recordings-checked");
         let dirs = RecordingDirs::at(&root);
         write(&dirs.shared.join(DIALOG_ID).join("notes.txt"));
@@ -749,7 +692,7 @@ mod tests {
             exist(&dirs, DIALOG_ID, &["notes.txt".into(), NAME.into()]),
             [false, false]
         );
-        assert!(folder_of(&dirs, DIALOG_ID, "../notes.txt").is_err());
+        assert_eq!(exist(&dirs, DIALOG_ID, &["../notes.txt".into()]), [false]);
         assert!(discard(&dirs, DIALOG_ID, "notes.txt").is_err());
         assert!(dirs.shared.join(DIALOG_ID).join("notes.txt").exists());
         discard(&dirs, DIALOG_ID, NAME).unwrap();

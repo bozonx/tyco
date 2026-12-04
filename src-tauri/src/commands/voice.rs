@@ -117,19 +117,6 @@ pub async fn check_dialog_recordings(
     .await?
 }
 
-/// Opens the folder of the recording `(dialog_id, file)` in the file manager.
-#[tauri::command]
-pub async fn show_dialog_recording(
-    app: tauri::AppHandle,
-    dialog_id: String,
-    file: String,
-) -> Result<(), AppError> {
-    crate::services::background::run_blocking(move || {
-        crate::services::storage::recordings::show(&app, &dialog_id, &file)
-    })
-    .await?
-}
-
 /// A seekable media URL for a finished recording on Linux.
 #[tauri::command]
 pub async fn dialog_recording_stream_url(
@@ -146,20 +133,6 @@ pub async fn dialog_recording_stream_url(
             "The Linux recording stream is not available here".into(),
         ))
     }
-}
-
-/// The bytes of a finished call recording `(dialog_id, file)`.
-#[tauri::command]
-pub async fn read_dialog_recording(
-    app: tauri::AppHandle,
-    dialog_id: String,
-    file: String,
-) -> Result<tauri::ipc::Response, AppError> {
-    crate::services::background::run_blocking(move || {
-        crate::services::storage::recordings::read_file(&app, &dialog_id, &file)
-            .map(tauri::ipc::Response::new)
-    })
-    .await?
 }
 
 /// Removes an unlinked recording `(dialog_id, file)` unless the saved dialog

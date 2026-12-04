@@ -70,12 +70,16 @@ async function translateWithinDeadline(
   translate: DialogTranslationDependencies['translate'],
   request: DialogTranslationRequest
 ): Promise<string> {
-  const deadline = new AbortController()
-  const signal = AbortSignal.any([request.signal, deadline.signal])
-  signal.throwIfAborted()
+  request.signal.throwIfAborted()
+  // one signal for the caller and the deadline; `AbortSignal.any` is missing
+  // in older WebKitGTK
+  const combined = new AbortController()
+  const signal = combined.signal
+  const forwardAbort = () => combined.abort(request.signal.reason)
+  request.signal.addEventListener('abort', forwardAbort, { once: true })
   const timer = setTimeout(
     () =>
-      deadline.abort(
+      combined.abort(
         new DOMException('Dialog translation timed out', 'TimeoutError')
       ),
     DIALOG_TRANSLATION_TIMEOUT_MS
@@ -89,6 +93,7 @@ async function translateWithinDeadline(
     return await Promise.race([cancelled, translate({ ...request, signal })])
   } finally {
     clearTimeout(timer)
+    request.signal.removeEventListener('abort', forwardAbort)
     signal.removeEventListener('abort', onAbort)
   }
 }

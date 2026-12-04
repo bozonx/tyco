@@ -20,7 +20,10 @@ export interface DialogExportOptions {
   }
   /** Breaks between resumed sessions */
   breaks?: readonly DialogSessionBreak[]
-  /** How the start of a turn is written; the clock time by default */
+  /**
+   * How the start of a turn is written; by default the clock time, with the
+   * date when the dialog spans several days
+   */
   formatTime?: (startMs: number) => string
 }
 
@@ -29,6 +32,18 @@ export function formatDialogClock(epochMs: number): string {
   const date = new Date(epochMs)
   const pad = (value: number) => String(value).padStart(2, '0')
   return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
+}
+
+/** The local date and time a turn began, `YYYY-MM-DD hh:mm:ss` */
+export function formatDialogDateTime(epochMs: number): string {
+  const date = new Date(epochMs)
+  const pad = (value: number) => String(value).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${formatDialogClock(epochMs)}`
+}
+
+function localDay(epochMs: number): string {
+  const date = new Date(epochMs)
+  return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`
 }
 
 /**
@@ -40,12 +55,20 @@ export function exportDialogTranscript(
   segments: readonly DialogSegment[],
   options: DialogExportOptions
 ): string {
-  const formatTime = options.formatTime ?? formatDialogClock
   const turns = buildDialogTurns(
     segments.filter((segment) => segment.isFinal),
     undefined,
     options.breaks
   )
+  const days = new Set(
+    [
+      ...turns.map((turn) => turn.startMs),
+      ...(options.breaks ?? []).map((item) => item.timestampMs),
+    ].map(localDay)
+  )
+  const formatTime =
+    options.formatTime ??
+    (days.size > 1 ? formatDialogDateTime : formatDialogClock)
   type ExportItem =
     | { type: 'turn'; timestampMs: number; lines: string[] }
     | { type: 'break'; timestampMs: number; text: string }

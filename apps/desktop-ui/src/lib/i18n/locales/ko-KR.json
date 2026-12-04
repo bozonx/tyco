@@ -624,6 +624,7 @@
     "loadFailed": "기록을 불러올 수 없습니다.",
     "nothingFound": "결과 없음",
     "operationFailed": "기록 작업에 실패했습니다. 데이터는 변경되지 않았습니다.",
+    "shutdownCancelled": "종료가 취소되었습니다: 기록을 저장할 수 없습니다. 다시 시도하세요.",
     "original": "원본",
     "originalToEditor": "원본을 편집기에 넣기",
     "originalTranscript": "원시 전사 텍스트",

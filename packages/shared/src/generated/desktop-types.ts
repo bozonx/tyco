@@ -1,6 +1,6 @@
 // Generated from src-tauri by scripts/generate-desktop-commands.mjs.
 // Do not edit: run pnpm generate:desktop.
-// Source hash: c2dcf77c9daa7f4b4ffb2d142e99c3f289e45846c5c8178c4e43e00fad3ab569
+// Source hash: fd836a62c0890d60f5f2ad376896711307f45f9c437590945952b1f40378d3a7
 import type { PluginManifest } from '@tyco/plugin-sdk'
 import type { ChatMessagePart } from '../desktop/chat'
 import type { UserConfig } from '../user-config'
@@ -1811,4 +1811,5 @@ export interface DesktopEventPayloads {
   'app://end-visible-work': number
   'app://subtitles-changed': SubtitlesView
   'app://subtitles-action-requested': SubtitlesAction
+  'app://subtitles-hidden': WindowGeometry | null
 }

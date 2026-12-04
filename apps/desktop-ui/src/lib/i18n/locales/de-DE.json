@@ -624,6 +624,7 @@
     "loadFailed": "Der Verlauf konnte nicht geladen werden.",
     "nothingFound": "Nichts gefunden",
     "operationFailed": "Der Vorgang im Verlauf ist fehlgeschlagen. Ihre Daten wurden nicht geändert.",
+    "shutdownCancelled": "Beenden abgebrochen: Der Verlauf konnte nicht gespeichert werden. Versuchen Sie es erneut.",
     "original": "Original",
     "originalToEditor": "Original in den Editor übernehmen",
     "originalTranscript": "Rohtranskript",

@@ -41,13 +41,18 @@ function harness(
     stopError?: unknown
     terminalAudioError?: Error
     keepCaptureOnSttFailure?: boolean
+    isPermanentError?: (error: unknown) => boolean
+    sleep?: DialogSessionDependencies['sleep']
   } = {}
 ) {
   const audio = createAsyncQueue<CapturedAudioChunk>()
   const sources: CaptureSource[] = []
   const events: string[] = []
   const parts: [DialogSide, DialogTranscriptPart, number][] = []
-  const errors: [unknown, { isFatal: boolean; side?: DialogSide }][] = []
+  const errors: [
+    unknown,
+    { isFatal: boolean; side?: DialogSide; isRetrying?: boolean },
+  ][] = []
   const heard = new Map<DialogSide, number[]>()
   const defaultTranscribe: DialogTranscribe = async function* ({
     side,
@@ -89,7 +94,8 @@ function harness(
     onCaptureAbandoned: () => events.push('abandoned'),
     onCaptureStopFailed: () => events.push('stop-failed'),
     keepCaptureOnSttFailure: () => options.keepCaptureOnSttFailure ?? false,
-    sleep: async () => undefined,
+    isPermanentError: options.isPermanentError ?? (() => false),
+    sleep: options.sleep ?? (async () => undefined),
     finishTimeoutMs: 1000,
   }
   return {
@@ -191,6 +197,7 @@ describe('createDialogSession', () => {
     const test = harness({
       channels: 1,
       keepCaptureOnSttFailure: true,
+      isPermanentError: () => true,
       transcribe: () => {
         throw new Error('Speech service offline')
       },
@@ -216,6 +223,7 @@ describe('createDialogSession', () => {
 
   it('releases capture when muting leaves only a failed channel', async () => {
     const { session, events } = harness({
+      isPermanentError: () => true,
       transcribe: async function* ({ side, audio }) {
         if (side === 'remote') throw new Error('Speech service offline')
         for await (const chunk of audio) {
@@ -345,8 +353,9 @@ describe('createDialogSession', () => {
     expect(test.errors).toEqual([])
   })
 
-  it('gives a channel up after failures in a row and keeps the other', async () => {
+  it('gives a channel up on a permanent error and keeps the other', async () => {
     const test = harness({
+      isPermanentError: (error) => String(error).includes('401'),
       // eslint-disable-next-line require-yield
       transcribe: async function* ({ side, audio }) {
         if (side === 'me') throw new Error('401 unauthorized')
@@ -357,6 +366,35 @@ describe('createDialogSession', () => {
     for (let index = 0; index < 10; index += 1) await flush()
     expect(test.events).toContain('me:failed')
     expect(test.errors[0][1]).toEqual({ isFatal: false, side: 'me' })
+    expect(test.session.status).toBe('running')
+    await test.session.stop()
+  })
+
+  it('keeps reconnecting a channel through transient failures and reports them once', async () => {
+    let attempts = 0
+    const test = harness({
+      isPermanentError: () => false,
+      sleep: () => new Promise((resolve) => setTimeout(resolve, 0)),
+      // eslint-disable-next-line require-yield
+      transcribe: async function* ({ side, audio }) {
+        if (side === 'remote') {
+          attempts += 1
+          throw new Error('Network is unreachable')
+        }
+        for await (const chunk of audio) void chunk
+      },
+    })
+    await test.session.start({ isMicrophoneEnabled: true })
+    for (let index = 0; index < 40; index += 1) await flush()
+    expect(attempts).toBeGreaterThan(10)
+    expect(test.events).not.toContain('remote:failed')
+    expect(test.events).toContain('remote:reconnecting')
+    expect(test.errors).toHaveLength(1)
+    expect(test.errors[0][1]).toEqual({
+      isFatal: false,
+      side: 'remote',
+      isRetrying: true,
+    })
     expect(test.session.status).toBe('running')
     await test.session.stop()
   })

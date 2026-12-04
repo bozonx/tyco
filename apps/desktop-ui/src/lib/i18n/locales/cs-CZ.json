@@ -624,6 +624,7 @@
     "loadFailed": "Historii se nepodařilo načíst.",
     "nothingFound": "Nic nenalezeno",
     "operationFailed": "Operace s historií selhala. Vaše data nebyla změněna.",
+    "shutdownCancelled": "Ukončení zrušeno: historii se nepodařilo uložit. Zkuste to znovu.",
     "original": "Originál",
     "originalToEditor": "Vložit originál do editoru",
     "originalTranscript": "Surový přepis",

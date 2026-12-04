@@ -70,7 +70,15 @@ helps to translate what the other side answers to. A phrase that could not be tr
 TyCo prioritizes newer speech and marks skipped phrases so you can retry them.
 When you switch to another dialog or quit, TyCo gives the current translations
 up to 15 more seconds to finish. Unfinished phrases keep their original text
-and can be retried from the saved transcript.
+and can be retried from the saved transcript. The last words heard before the
+connection of speech recognition broke or the dialog stopped are kept and
+translated too, marked as unfinished. When the other side speaks the language
+you translate into, the phrase is shown as it was said.
+
+If the network goes away, speech recognition reconnects by itself however long
+it takes; when it keeps failing for a while, TyCo says so and goes on trying.
+Only an error no retry fixes, such as a rejected key, ends a side of the dialog.
+A notice above the dialog can be closed with its **×** button.
 
 Stop listening or recording before changing the languages. If you select a
 different translation language and start listening again, TyCo starts a new
@@ -150,7 +158,8 @@ toggle is enabled. While a session is paused, the toggle remains in the state it
 The first time you turn on recording, TyCo shows a prompt reminding you to tell the other person
 before you record a conversation with them; **Got it** dismisses the reminder. Recording follows the dialog history
 on (**Settings → History**): a recording belongs to its dialog and is kept as long
-as it is. Changing that setting stops a recording that runs.
+as it is. Changing that setting stops a recording that runs; the dialog goes
+on listening without it.
 
 While recording, the toolbar shows a red dot with the time
 recorded, and the system tray icon displays a recording indicator badge. The file is an Opus audio file (`.opus`) that any modern player

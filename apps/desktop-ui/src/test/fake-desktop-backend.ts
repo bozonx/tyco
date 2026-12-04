@@ -1,4 +1,6 @@
+import { emit } from '@tauri-apps/api/event'
 import {
+  DESKTOP_EVENTS,
   DEFAULT_SESSION_STATE,
   DEFAULT_USER_CONFIG,
   DEFAULT_USER_DATA_STATE,
@@ -346,15 +348,23 @@ export class FakeDesktopBackend {
     this.handle('get_dialog', ({ id }) =>
       structuredClone(this.dialogs.find((dialog) => dialog.id === id) ?? null)
     )
+    // like the desktop, every change is announced on `DIALOGS_CHANGED`
+    const announceDialogs = () =>
+      void emit(DESKTOP_EVENTS.DIALOGS_CHANGED, {
+        removedDialogIds: [],
+        isCleared: false,
+      })
     this.handle('save_dialog', ({ dialog }) => {
       this.dialogs = [
         structuredClone(dialog),
         ...this.dialogs.filter((item) => item.id !== dialog.id),
       ]
+      announceDialogs()
     })
     this.handle('rename_dialog', ({ id, title }) => {
       const dialog = this.dialogs.find((item) => item.id === id)
       if (dialog) dialog.title = title.trim()
+      announceDialogs()
     })
     this.handle('delete_dialog', ({ id }) => {
       const removed = this.dialogs.find((dialog) => dialog.id === id) ?? null
@@ -374,8 +384,6 @@ export class FakeDesktopBackend {
     )
     this.handle('open_recordings_folder', noop)
     this.handle('check_dialog_recordings', ({ files }) => files.map(() => true))
-    this.handle('show_dialog_recording', noop)
-    this.handle('read_dialog_recording', () => new ArrayBuffer(0))
     this.handle(
       'dialog_recording_stream_url',
       () =>

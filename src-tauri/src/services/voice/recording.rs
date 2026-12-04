@@ -618,16 +618,14 @@ impl RecordingSink {
                 thread::sleep(Duration::from_millis(5));
             }
             if !thread.is_finished() {
+                // a slow disk is not a failed recording: the writer finishes
+                // the whole file, and quitting waits for it so that it is not
+                // cut short; a failure of its own it logs
                 log::warn!(
                     "The call recording writer for {} did not finish in time; it will finalize in the background",
                     self.name
                 );
-                // quitting waits for it, so that the file is not cut short
                 BACKGROUND_WRITERS.locked().push(thread);
-                let mut failure = self.failure.locked();
-                failure
-                    .get_or_insert_with(|| "The recording writer timed out while closing".into());
-                self.is_failed.store(true, Ordering::SeqCst);
                 return;
             }
             if thread.join().is_err() {

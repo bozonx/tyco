@@ -624,6 +624,7 @@
     "loadFailed": "Nie udało się wczytać historii.",
     "nothingFound": "Nic nie znaleziono",
     "operationFailed": "Operacja na historii nie powiodła się. Twoje dane nie zostały zmienione.",
+    "shutdownCancelled": "Zamykanie anulowane: nie udało się zapisać historii. Spróbuj ponownie.",
     "original": "Oryginał",
     "originalToEditor": "Wstaw oryginał do edytora",
     "originalTranscript": "Surowa transkrypcja",

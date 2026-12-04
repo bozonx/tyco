@@ -624,6 +624,7 @@
     "loadFailed": "Povijest se nije mogla učitati.",
     "nothingFound": "Ništa nije pronađeno",
     "operationFailed": "Radnja s poviješću nije uspjela. Vaši podaci nisu promijenjeni.",
+    "shutdownCancelled": "Izlaz je otkazan: povijest nije moguće spremiti. Pokušajte ponovno.",
     "original": "Izvornik",
     "originalToEditor": "Stavi izvornik u uređivač",
     "originalTranscript": "Neobrađeni transkript",

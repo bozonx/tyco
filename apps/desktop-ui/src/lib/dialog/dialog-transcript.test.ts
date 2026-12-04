@@ -149,10 +149,27 @@ describe('createDialogTranscript', () => {
     model.apply('me', { type: 'partial', text: ' ', startMs: 0 }, 0)
     expect(model.segments).toEqual([])
     model.apply('me', { type: 'partial', text: 'so', startMs: 0 }, 0)
-    model.finishDraft('me')
+    expect(model.finishDraft('me')).toMatchObject({
+      text: 'so',
+      isFinal: true,
+      isIncomplete: true,
+    })
     expect(model.segments).toMatchObject([
       { text: 'so', isFinal: true, isIncomplete: true },
     ])
+    expect(model.finishDraft('me')).toBeUndefined()
+  })
+
+  it('drops a guess that the provider settles on nothing', () => {
+    const { model } = transcript()
+    model.apply('remote', { type: 'partial', text: 'mm', startMs: 0 }, 0)
+    const settled = model.apply(
+      'remote',
+      { type: 'final', segment: { text: ' ', startMs: 0, endMs: 10 } },
+      0
+    )
+    expect(settled).toBeUndefined()
+    expect(model.segments).toEqual([])
   })
 
   it('updates the translation of a segment and clears everything', () => {

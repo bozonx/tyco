@@ -132,7 +132,6 @@ import { useCopyValue } from '../../composables/use-copy-value'
 import { useI18n } from '../../composables/use-i18n'
 import { useNow } from '../../composables/use-now'
 import useToast from '../../composables/use-toast'
-import { exportDialogTranscript } from '../../lib/dialog/dialog-export'
 import {
   filterDialogHistory,
   formatDialogDuration,
@@ -258,9 +257,9 @@ function itemTooltip(item: DialogSummary): string {
 async function selectDialog(id: string) {
   if (isNavigationLocked.value) return
   try {
-    const opened = await dialog.openDialog(id)
-    if (!opened) toastKey('dialog.notFound', 'error')
-    else emit('navigate')
+    const result = await dialog.openDialog(id)
+    if (result === 'missing') toastKey('dialog.notFound', 'error')
+    else if (result === 'opened') emit('navigate')
   } catch (error) {
     clientLogger.warn(`Could not open dialog ${id}: ${String(error)}`, 'dialog')
     toastKey('history.operationFailed', 'error')
@@ -301,7 +300,7 @@ async function finishRename(item: DialogSummary) {
   renamingId.value = null
   try {
     if (nextTitle !== item.title) {
-      await dialogHistory.renameDialog(item.id, nextTitle)
+      await dialog.renameDialog(item.id, nextTitle)
     }
   } catch (error) {
     clientLogger.warn(
@@ -323,30 +322,14 @@ async function resolveDialogTranscriptText(id: string): Promise<string | null> {
     toastKey('dialog.notFound', 'error')
     return null
   }
-  return exportDialogTranscript(
-    loaded.segments.map((segment) => ({ ...segment, isFinal: true })),
-    {
-      includeTranslation: Boolean(loaded.translationTargetLanguage),
-      breaks: loaded.sessionBreaks,
-      labels: {
-        me: t('dialog.sideMe'),
-        remote: t('dialog.sideRemote'),
-        translation: t('dialog.translationLabel'),
-        sessionResumed: t('dialog.sessionResumedListening'),
-        sessionResumedRecording: t('dialog.sessionResumedRecording'),
-        sessionStartedListening: t('dialog.sessionStartedListening'),
-        sessionStartedRecording: t('dialog.sessionStartedRecording'),
-        sessionResumedListening: t('dialog.sessionResumedListening'),
-      },
-    }
-  )
+  return dialog.exportDialog(loaded)
 }
 
 async function copyDialogTranscript(id: string) {
   try {
     const text = await resolveDialogTranscriptText(id)
     if (text === null) return
-    if (await copyValue.copy(text)) toastKey('common.copied', 'info')
+    if (await copyValue.copy(text)) toastKey('common.copied', 'success')
   } catch (error) {
     clientLogger.warn(
       `Could not copy dialog transcript ${id}: ${String(error)}`,

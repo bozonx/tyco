@@ -119,6 +119,11 @@ desktop_events! {
     /// A button of the subtitles; to the main window, where the dialog runs.
     SubtitlesActionRequested = "app://subtitles-action-requested" =>
         crate::services::runtime::subtitles_window::SubtitlesAction;
+    /// The strip was hidden without the main window asking, e.g. the window
+    /// shown from the tray; carries where it was, to be remembered. To the
+    /// main window.
+    SubtitlesHidden = "app://subtitles-hidden" =>
+        Option<crate::services::runtime::subtitles_window::WindowGeometry>;
 }
 
 /// A text handed over to the editor of the main window.

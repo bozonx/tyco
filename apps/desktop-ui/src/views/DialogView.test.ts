@@ -6,6 +6,8 @@ import { i18n } from '../lib/i18n'
 import { useDesktopStore } from '../stores/desktop'
 import { useDialogHistoryStore } from '../stores/dialog-history'
 import { useDialogStore } from '../stores/dialog'
+import { useToastStore } from '../stores/toast'
+import { FakeDesktopError } from '../test/fake-desktop-backend'
 import { loadFakeDesktop, type TestDesktop } from '../test/install-fake-desktop'
 import DialogView from './DialogView.vue'
 
@@ -157,12 +159,82 @@ describe('DialogView.vue', () => {
       ],
     })
     const dialog = useDialogStore()
-    expect(await dialog.openDialog('saved-dialog')).toBe(true)
+    expect(await dialog.openDialog('saved-dialog')).toBe('opened')
     expect(dialog.segments[0].translationState).toBe('interrupted')
     await dialog.updateConfig({ translationTargetLanguage: 'es' })
     expect(dialog.effectiveTranslationLanguage).toBe('ru')
     expect(dialog.startsNewDialogForLanguage).toBe(true)
     expect(desktop.backend.dialogs[0].translationTargetLanguage).toBe('ru')
+  })
+
+  it('offers to translate the last words of a broken connection again', async () => {
+    desktop.backend.dialogs.push({
+      id: 'cut-dialog',
+      title: '',
+      source: 'system',
+      startedAt: 1000,
+      updatedAt: 2000,
+      translationTargetLanguage: 'ru',
+      segments: [
+        {
+          id: 'segment-1',
+          side: 'remote',
+          startMs: 1000,
+          endMs: 2000,
+          text: 'So the release',
+          isIncomplete: true,
+          translationState: 'idle',
+        },
+        {
+          id: 'segment-2',
+          side: 'me',
+          startMs: 3000,
+          endMs: 4000,
+          text: 'Mine',
+          isIncomplete: true,
+          translationState: 'idle',
+        },
+      ],
+    })
+    const dialog = useDialogStore()
+    expect(await dialog.openDialog('cut-dialog')).toBe('opened')
+    expect(dialog.segments.map((segment) => segment.translationState)).toEqual([
+      'interrupted',
+      'idle',
+    ])
+  })
+
+  it('tells of dialog settings that could not be saved', async () => {
+    const dialog = useDialogStore()
+    desktop.backend.handle('save_user_config', () => {
+      throw new FakeDesktopError({
+        code: 'operationFailed',
+        message: 'disk full',
+      })
+    })
+    expect(await dialog.updateConfig({ isTranslationOnly: true })).toBe(false)
+    expect(useToastStore().toasts.map((toast) => toast.message)).toContain(
+      i18n.global.t('toast.settingsSaveFailed')
+    )
+  })
+
+  it('closes a notice and remembers where the desktop hid the subtitles', async () => {
+    const dialog = useDialogStore()
+    dialog.errorText = 'Some audio was skipped'
+    const wrapper = mount(DialogView, {
+      global: { plugins: [i18n, desktop.pinia] },
+    })
+    await wrapper.find('.dialog-error-dismiss').trigger('click')
+    expect(dialog.errorText).toBe('')
+    expect(wrapper.find('.dialog-error').exists()).toBe(false)
+
+    dialog.isSubtitlesShown = true
+    const geometry = { x: 10, y: 20, width: 600, height: 120 }
+    await desktop.emit('app://subtitles-hidden', geometry)
+    await flushPromises()
+    expect(dialog.isSubtitlesShown).toBe(false)
+    expect(desktop.backend.userConfig.dialog?.compactGeometry).toEqual(geometry)
+    wrapper.unmount()
   })
 
   it('hides a subtitles window whose show command finished after disabling the dialog', async () => {
@@ -219,10 +291,10 @@ describe('DialogView.vue', () => {
     })
     try {
       const dialog = useDialogStore()
-      expect(await dialog.openDialog('recorded-dialog')).toBe(true)
+      expect(await dialog.openDialog('recorded-dialog')).toBe('opened')
       expect(dialog.recordingExists[file]).toBe(false)
       exists = true
-      await vi.advanceTimersByTimeAsync(3000)
+      await vi.advanceTimersByTimeAsync(15_000)
       expect(dialog.recordingExists[file]).toBe(true)
     } finally {
       wrapper.unmount()
@@ -243,7 +315,7 @@ describe('DialogView.vue', () => {
       recordingFiles: ['call.opus'],
     })
     const dialog = useDialogStore()
-    expect(await dialog.openDialog(id)).toBe(true)
+    expect(await dialog.openDialog(id)).toBe('opened')
     dialog.currentDialogTitle = 'Changed'
     const { promise, resolve } = deferred()
     desktop.backend.handle('save_dialog', () => promise)
@@ -258,7 +330,7 @@ describe('DialogView.vue', () => {
 
     await flushPromises()
     expect(remove).not.toHaveBeenCalled()
-    expect(await dialog.openDialog(id)).toBe(false)
+    expect(await dialog.openDialog(id)).toBe('cancelled')
     resolve()
     await expect(removing).resolves.toBe(true)
     expect(remove).toHaveBeenCalledOnce()

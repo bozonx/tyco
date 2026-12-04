@@ -108,6 +108,59 @@ describe('dialog history', () => {
     expect(saved[2].segments).toHaveLength(2)
   })
 
+  it('saves what is there when a queued write runs, not when it was asked', async () => {
+    let release!: () => void
+    const blocked = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const saved: Dialog[] = []
+    const { history, setSegments, setSnapshot } = setup({
+      save: async (dialog) => {
+        saved.push(dialog)
+        if (saved.length === 1) await blocked
+      },
+    })
+    await history.begin(baseInit)
+    setSegments([finalSegment('1', 'hello')])
+    const first = history.checkpoint()
+    await vi.advanceTimersByTimeAsync(0)
+    setSnapshot({ title: 'old' })
+    const second = history.checkpoint()
+    setSnapshot({ title: 'Renamed' })
+    expect(history.checkpoint()).toBe(second)
+    release()
+    await Promise.all([first, second])
+    expect(saved.map((dialog) => dialog.title)).toEqual(['', 'Renamed'])
+  })
+
+  it('compares the revision instead of the transcript when there is one', async () => {
+    const { history, saved, setSnapshot } = setup()
+    await history.begin(baseInit)
+    setSnapshot({ segments: [finalSegment('1', 'hello')], revision: 1 })
+    await history.checkpoint()
+    // the same revision: nothing changed, whatever the segments are
+    setSnapshot({ segments: [finalSegment('1', 'hello!')] })
+    await history.checkpoint()
+    expect(saved).toHaveLength(1)
+    setSnapshot({ revision: 2 })
+    await history.checkpoint()
+    expect(saved).toHaveLength(2)
+    expect(saved[1].segments[0].text).toBe('hello!')
+  })
+
+  it('saves another source once the microphone is turned on', async () => {
+    const { history, saved, setSegments } = setup()
+    await history.begin({ ...baseInit, source: 'system' })
+    setSegments([finalSegment('1', 'hello')])
+    await history.checkpoint()
+    history.setSource('microphoneAndSystem')
+    await history.end()
+    expect(saved.map((dialog) => dialog.source)).toEqual([
+      'system',
+      'microphoneAndSystem',
+    ])
+  })
+
   it('persists interrupted translations as retryable', async () => {
     const { history, saved, setSegments } = setup()
     await history.begin(baseInit)

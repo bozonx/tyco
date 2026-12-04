@@ -624,6 +624,7 @@
     "loadFailed": "Impossible de charger l’historique.",
     "nothingFound": "Aucun résultat",
     "operationFailed": "L’opération sur l’historique a échoué. Vos données n’ont pas été modifiées.",
+    "shutdownCancelled": "Fermeture annulée : l’historique n’a pas pu être enregistré. Réessayez.",
     "original": "Original",
     "originalToEditor": "Placer l’original dans l’éditeur",
     "originalTranscript": "Transcription brute",
