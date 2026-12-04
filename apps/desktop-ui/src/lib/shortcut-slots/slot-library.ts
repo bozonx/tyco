@@ -1,4 +1,4 @@
-import { SHORTCUT_SLOT_KEYS, type ShortcutSlots } from '@tyco/shared'
+import type { ShortcutSlots } from '@tyco/shared'
 
 import { moveShortcutSlot, slotList, slotsFromList } from './shortcut-slots'
 import { firstFreeSlotIndex, nameFromPrompt } from './slot-prompt'
@@ -51,19 +51,15 @@ export function placeNewSlotItem<
   }
 }
 
-/** Removes the item of the slot at `index` from the menu and the library */
-export function removeSlotItemAt<
+/** Takes the item of the slot at `index` off the menu; it stays in the library */
+export function unassignSlotAt<
   T extends SlotLibraryItem,
   L extends SlotLibrary<T>,
 >(library: L, index: number): L {
-  const itemId = library.slots[SHORTCUT_SLOT_KEYS[index]!]
   const ids = slotList(library.slots)
+  if (index < 0 || index >= ids.length) return library
   ids[index] = null
-  return {
-    ...library,
-    items: library.items.filter((item) => item.id !== itemId),
-    slots: slotsFromList(ids),
-  }
+  return { ...library, slots: slotsFromList(ids) }
 }
 
 /** Moves an item to another slot of the menu */
@@ -89,22 +85,14 @@ export function updateSlotItem<
   }
 }
 
-/** Drops the items with neither a name nor a rule, with their slots */
-export function withoutEmptySlotItems<
-  T extends SlotLibraryItem,
-  L extends SlotLibrary<T>,
->(library: L): L {
-  const kept = library.items.filter(
-    (item) => item.name.trim() || item.rule.trim()
-  )
-  const ids = new Set(kept.map((item) => item.id))
-  return {
-    ...library,
-    items: kept,
-    slots: Object.fromEntries(
-      Object.entries(library.slots).filter(([, id]) => id && ids.has(id))
-    ),
-  }
+/** Whether an item has neither a name nor a rule */
+export function isSlotItemEmpty(item: SlotLibraryItem): boolean {
+  return !item.name.trim() && !item.rule.trim()
+}
+
+/** Whether an item has a name but no rule, so no menu shows it */
+export function isSlotItemWithoutRule(item: SlotLibraryItem): boolean {
+  return Boolean(item.name.trim()) && !item.rule.trim()
 }
 
 /** Removes the item `itemId` from the library and clears any slot pointing to it */

@@ -781,7 +781,8 @@
     "transformationsEmpty": "Δεν έχουν ρυθμιστεί μετασχηματισμοί",
     "transformationsEmptyHint": "Προσθέστε μετασχηματισμούς κειμένου στις ρυθμίσεις.",
     "stylingEmpty": "Δεν έχουν ρυθμιστεί στυλ",
-    "stylingEmptyHint": "Προσθέστε στυλ κειμένου στις ρυθμίσεις."
+    "stylingEmptyHint": "Προσθέστε στυλ κειμένου στις ρυθμίσεις.",
+    "rulesWithoutKeyHint": "Κανένας κανόνας δεν έχει πλήκτρο. Αντιστοιχίστε πλήκτρα στους κανόνες στις ρυθμίσεις."
   },
   "nav": {
     "aiChat": "Ρωτήστε την ΤΝ",
@@ -1555,7 +1556,9 @@
     "deleteRuleConfirmTitle": "Διαγραφή κανόνα;",
     "deleteRuleConfirmMessage": "Διαγραφή «{name}»;",
     "unslottedRulesTitle": "Χωρίς αντιστοιχισμένη συντόμευση",
-    "assignFreeSlot": "Αντιστοίχιση πλήκτρου"
+    "assignFreeSlot": "Αντιστοίχιση πλήκτρου",
+    "unassignShortcut": "Αφαίρεση από το πλήκτρο",
+    "itemWithoutTextHint": "Χωρίς κείμενο δεν εμφανίζεται στο μενού."
   },
   "shortcuts": { "insertIntoEditor": "Εισαγωγή στον επεξεργαστή" },
   "theme": {
@@ -1883,7 +1886,8 @@
     "deleteConfirmTitle": "Διαγραφή prompt;",
     "deleteConfirmMessage": "Διαγραφή του prompt «{name}»;",
     "workspaceDisconnected": "Αποσυνδεδεμένος χώρος εργασίας",
-    "workspaceDisconnectedHint": "Αυτό το prompt ανήκει σε χώρο εργασίας που είναι αποσυνδεδεμένος αυτήν τη στιγμή."
+    "workspaceDisconnectedHint": "Αυτό το prompt ανήκει σε χώρο εργασίας που είναι αποσυνδεδεμένος αυτήν τη στιγμή.",
+    "notFound": "Αυτό το prompt δεν υπάρχει πλέον"
   },
   "listen": {
     "title": "Ήχος συστήματος",

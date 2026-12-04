@@ -781,7 +781,8 @@
     "transformationsEmpty": "Nincsenek beállított átalakítások",
     "transformationsEmptyHint": "Adjon hozzá szövegátalakításokat a beállításokban.",
     "stylingEmpty": "Nincsenek beállított stílusok",
-    "stylingEmptyHint": "Adjon hozzá szövegstílusokat a beállításokban."
+    "stylingEmptyHint": "Adjon hozzá szövegstílusokat a beállításokban.",
+    "rulesWithoutKeyHint": "Egyik szabályhoz sincs billentyű rendelve. Rendeljen billentyűket a szabályokhoz a beállításokban."
   },
   "nav": {
     "aiChat": "Kérdezze az MI-t",
@@ -1555,7 +1556,9 @@
     "deleteRuleConfirmTitle": "Törli a szabályt?",
     "deleteRuleConfirmMessage": "Törli a következőt: „{name}”?",
     "unslottedRulesTitle": "Nincs billentyűhöz rendelve",
-    "assignFreeSlot": "Billentyű hozzárendelése"
+    "assignFreeSlot": "Billentyű hozzárendelése",
+    "unassignShortcut": "Eltávolítás a billentyűről",
+    "itemWithoutTextHint": "Szöveg nélkül nem jelenik meg a menüben."
   },
   "shortcuts": { "insertIntoEditor": "Beillesztés a szerkesztőbe" },
   "theme": {
@@ -1883,7 +1886,8 @@
     "deleteConfirmTitle": "Prompt törlése?",
     "deleteConfirmMessage": "Törli a(z) „{name}” promptot?",
     "workspaceDisconnected": "Leválasztott munkaterület",
-    "workspaceDisconnectedHint": "Ez a prompt egy olyan munkaterülethez tartozik, amely jelenleg le van választva."
+    "workspaceDisconnectedHint": "Ez a prompt egy olyan munkaterülethez tartozik, amely jelenleg le van választva.",
+    "notFound": "Ez a prompt már nem létezik"
   },
   "listen": {
     "title": "Rendszerhang",

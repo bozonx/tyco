@@ -781,7 +781,8 @@
     "transformationsEmpty": "ტრანსფორმაციები არ არის დაყენებული",
     "transformationsEmptyHint": "დაამატეთ ტექსტის ტრანსფორმაციები პარამეტრებში.",
     "stylingEmpty": "სტილები არ არის დაყენებული",
-    "stylingEmptyHint": "დაამატეთ ტექსტის სტილები პარამეტრებში."
+    "stylingEmptyHint": "დაამატეთ ტექსტის სტილები პარამეტრებში.",
+    "rulesWithoutKeyHint": "არცერთ წესს არ აქვს მინიჭებული კლავიში. მიანიჭეთ კლავიშები წესებს პარამეტრებში."
   },
   "nav": {
     "aiChat": "ჰკითხეთ AI-ს",
@@ -1555,7 +1556,9 @@
     "deleteRuleConfirmTitle": "წავშალოთ წესი?",
     "deleteRuleConfirmMessage": "წავშალოთ „{name}“?",
     "unslottedRulesTitle": "მალსახმობის გარეშე",
-    "assignFreeSlot": "ღილაკის მინიჭება"
+    "assignFreeSlot": "ღილაკის მინიჭება",
+    "unassignShortcut": "კლავიშიდან მოხსნა",
+    "itemWithoutTextHint": "ტექსტის გარეშე მენიუში არ გამოჩნდება."
   },
   "shortcuts": { "insertIntoEditor": "რედაქტორში ჩასმა" },
   "theme": {
@@ -1883,7 +1886,8 @@
     "deleteConfirmTitle": "წაიშალოს მითითება?",
     "deleteConfirmMessage": "წაიშალოს მითითება «{name}»?",
     "workspaceDisconnected": "გათიშული სივრცე",
-    "workspaceDisconnectedHint": "ეს პრომპტი ეკუთვნის სივრცეს, რომელიც ამჟამად გათიშულია."
+    "workspaceDisconnectedHint": "ეს პრომპტი ეკუთვნის სივრცეს, რომელიც ამჟამად გათიშულია.",
+    "notFound": "ეს პრომპტი აღარ არსებობს"
   },
   "listen": {
     "title": "სისტემის ხმა",

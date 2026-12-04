@@ -781,7 +781,8 @@
     "transformationsEmpty": "설정된 변환이 없습니다",
     "transformationsEmptyHint": "설정에서 텍스트 변환을 추가하세요.",
     "stylingEmpty": "설정된 스타일이 없습니다",
-    "stylingEmptyHint": "설정에서 텍스트 스타일을 추가하세요."
+    "stylingEmptyHint": "설정에서 텍스트 스타일을 추가하세요.",
+    "rulesWithoutKeyHint": "키가 지정된 규칙이 없습니다. 설정에서 규칙에 키를 지정하세요."
   },
   "nav": {
     "aiChat": "AI에게 질문",
@@ -1555,7 +1556,9 @@
     "deleteRuleConfirmTitle": "규칙을 삭제할까요?",
     "deleteRuleConfirmMessage": "“{name}”을(를) 삭제할까요?",
     "unslottedRulesTitle": "단축키가 지정되지 않음",
-    "assignFreeSlot": "키 지정"
+    "assignFreeSlot": "키 지정",
+    "unassignShortcut": "키에서 제거",
+    "itemWithoutTextHint": "텍스트가 없으면 메뉴에 표시되지 않습니다."
   },
   "shortcuts": { "insertIntoEditor": "편집기에 삽입" },
   "theme": {
@@ -1883,7 +1886,8 @@
     "deleteConfirmTitle": "프롬프트를 삭제하시겠습니까?",
     "deleteConfirmMessage": "“{name}” 프롬프트를 삭제하시겠습니까?",
     "workspaceDisconnected": "연결 해제된 작업 공간",
-    "workspaceDisconnectedHint": "이 프롬프트는 현재 연결이 끊긴 작업 공간에 속해 있습니다."
+    "workspaceDisconnectedHint": "이 프롬프트는 현재 연결이 끊긴 작업 공간에 속해 있습니다.",
+    "notFound": "이 프롬프트는 더 이상 존재하지 않습니다"
   },
   "listen": {
     "title": "시스템 오디오",

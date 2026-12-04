@@ -1,37 +1,38 @@
 <template>
   <div class="settings-stack">
-    <SettingsSection
-      v-if="props.task || props.titleKey || props.hintKey"
-      :title="props.titleKey ? t(props.titleKey) : undefined"
-      :info="props.hintKey ? t(props.hintKey) : undefined"
-    >
-      <SettingsTaskModel v-if="props.task" :task="props.task" />
+    <SettingsSection :title="t(props.titleKey)" :info="t(props.hintKey)">
+      <SettingsTaskModel :task="props.task" />
     </SettingsSection>
     <SettingsSection bare>
       <ShortcutSlots
         :items="slots"
         stacked
+        :remove-label="t('settings.unassignShortcut')"
+        remove-icon="mdi:keyboard-off-outline"
         @move="moveItem"
         @add="addItem"
-        @remove="removeItem"
+        @remove="unassignItem"
       >
-        <template #item="{ item, index }">
+        <template #item="{ item }">
           <div class="flex flex-col gap-2 w-full">
             <FieldInput
               :model-value="item.name"
               :placeholder="t('settings.name')"
               :aria-label="t('settings.name')"
               class="font-medium"
-              @update:model-value="updateItem(index, 'name', $event)"
+              @update:model-value="updateItem(item.id, 'name', $event)"
             />
             <FieldPromptTextArea
               :model-value="item.rule"
-              :placeholder="t(props.promptPlaceholderKey ?? 'settings.rule')"
-              :aria-label="t(props.promptPlaceholderKey ?? 'settings.rule')"
-              :modal-title="
-                item.name || t(props.promptPlaceholderKey ?? 'settings.rule')
-              "
-              @update:model-value="updateItem(index, 'rule', $event)"
+              :placeholder="t('settings.rule')"
+              :aria-label="t('settings.rule')"
+              :modal-title="item.name || t('settings.rule')"
+              @update:model-value="updateItem(item.id, 'rule', $event)"
+            />
+            <InlineNotice
+              v-if="isSlotItemWithoutRule(item)"
+              kind="info"
+              :message="t('settings.itemWithoutTextHint')"
             />
           </div>
         </template>
@@ -50,16 +51,19 @@
               :placeholder="t('settings.name')"
               :aria-label="t('settings.name')"
               class="font-medium"
-              @update:model-value="updateItemById(item.id, 'name', $event)"
+              @update:model-value="updateItem(item.id, 'name', $event)"
             />
             <FieldPromptTextArea
               :model-value="item.rule"
-              :placeholder="t(props.promptPlaceholderKey ?? 'settings.rule')"
-              :aria-label="t(props.promptPlaceholderKey ?? 'settings.rule')"
-              :modal-title="
-                item.name || t(props.promptPlaceholderKey ?? 'settings.rule')
-              "
-              @update:model-value="updateItemById(item.id, 'rule', $event)"
+              :placeholder="t('settings.rule')"
+              :aria-label="t('settings.rule')"
+              :modal-title="item.name || t('settings.rule')"
+              @update:model-value="updateItem(item.id, 'rule', $event)"
+            />
+            <InlineNotice
+              v-if="isSlotItemWithoutRule(item)"
+              kind="info"
+              :message="t('settings.itemWithoutTextHint')"
             />
           </div>
           <div class="unslotted-card-actions">
@@ -77,7 +81,7 @@
               variant="ghost"
               icon="mdi:trash-can-outline"
               :label="t('common.delete')"
-              @click="requestDeleteById(item)"
+              @click="requestDelete(item)"
             />
           </div>
         </div>
@@ -92,7 +96,6 @@
         })
       "
       :confirm-text="t('common.delete')"
-      danger
       @confirm="confirmDelete"
       @cancel="itemToDelete = null"
     />
@@ -100,23 +103,26 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onUnmounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 
 import { useI18n } from '../../composables/use-i18n'
 import { useSettingsContext } from '../../composables/use-settings-context'
 import {
-  type SlotLibrary,
+  type RuleLibraryKey,
+  withoutRuleItems,
+} from '../../lib/shortcut-slots/rule-libraries'
+import {
   type SlotLibraryItem,
   assignSlotItemToFreeSlot,
-  findSlotItem,
+  isSlotItemEmpty,
+  isSlotItemWithoutRule,
   moveSlotItem,
   placeNewSlotItem,
-  removeSlotItemById,
   slotItemLabel,
   slotItemList,
+  unassignSlotAt,
   unslottedSlotItems,
   updateSlotItem,
-  withoutEmptySlotItems,
 } from '../../lib/shortcut-slots/slot-library'
 import {
   createLibraryItemId,
@@ -127,83 +133,39 @@ import ConfirmModal from '../common/ConfirmModal.vue'
 import FieldInput from '../common/FieldInput.vue'
 import FieldPromptTextArea from '../common/FieldPromptTextArea.vue'
 import IconButton from '../common/IconButton.vue'
+import InlineNotice from '../common/InlineNotice.vue'
 import SettingsSection from './SettingsSection.vue'
 import SettingsTaskModel from './SettingsTaskModel.vue'
 import ShortcutSlots from './ShortcutSlots.vue'
-import {
-  type LlmTask,
-  type MainActionConfig,
-  SHORTCUT_SLOT_KEYS,
-} from '@tyco/shared'
-
-type Library = SlotLibrary<SlotLibraryItem>
-type MainAction = MainActionConfig
+import type { LlmTask, StylingsConfig } from '@tyco/shared'
 
 /**
- * The settings of a rule library: the styles, the transformations, or the
- * prompts of a prompt page
+ * The settings of a rule library: the styles or the transformations. A rule
+ * taken off its key stays in the library, under the rules without a key; it is
+ * deleted from there. Rules left without a name and a text are dropped when the
+ * settings are saved, see `settings-config.ts`
  */
 const props = defineProps<{
-  task?: LlmTask
-  titleKey?: string
-  hintKey?: string
+  task: LlmTask
+  titleKey: string
+  hintKey: string
   /** The config key of the library */
-  libraryKey?: 'styling' | 'transformations'
-  /**
-   * The library itself, in place of `libraryKey`; changes go to
-   * `update:library`, and the owner drops its empty items
-   */
-  library?: Library
+  libraryKey: RuleLibraryKey
   /** The start of a new item id */
   idPrefix: string
-  promptPlaceholderKey?: string
-  /** Whether a main action runs the item `id` */
-  isMainActionOf?: (action: MainAction, id: string) => boolean
 }>()
-
-const emit = defineEmits<{ (e: 'update:library', library: Library): void }>()
 
 const { t } = useI18n()
 const { draft: userConfig } = useSettingsContext()
 
-const library = (): Library =>
-  props.library ??
-  (props.libraryKey
-    ? userConfig.value[props.libraryKey]
-    : { items: [], slots: {} })
+// both libraries have the same shape
+const library = (): StylingsConfig => userConfig.value[props.libraryKey]
 const slots = computed(() => slotItemList(library()))
 const unslotted = computed(() => unslottedSlotItems(library()))
 const hasFreeSlot = computed(() => firstFreeSlotIndex(library().slots) >= 0)
 
-function setLibrary(next: Library) {
-  if (props.library) emit('update:library', next)
-  else if (props.libraryKey) userConfig.value[props.libraryKey] = next
-}
-
-/** Main actions of removed items would point nowhere */
-function dropMainActions(removedIds: readonly string[]) {
-  if (!removedIds.length || !props.isMainActionOf) return
-  if (userConfig.value.actionPages) {
-    for (const page of userConfig.value.actionPages) {
-      if (!page.slots) continue
-      page.slots = Object.fromEntries(
-        Object.entries(page.slots).filter(
-          ([, action]) =>
-            !action ||
-            !removedIds.some((id) => props.isMainActionOf!(action, id))
-        )
-      )
-    }
-  }
-  if (userConfig.value.customActionSlots) {
-    userConfig.value.customActionSlots = userConfig.value.customActionSlots.map(
-      (slot) =>
-        slot.action &&
-        removedIds.some((id) => props.isMainActionOf!(slot.action!, id))
-          ? { ...slot, action: null }
-          : slot
-    )
-  }
+function setLibrary(next: StylingsConfig) {
+  userConfig.value[props.libraryKey] = next
 }
 
 function moveItem(from: number, to: number) {
@@ -222,14 +184,24 @@ function addItem(index: number) {
 
 const itemToDelete = ref<{ id: string; label: string } | null>(null)
 
-function deleteById(itemId: string) {
-  setLibrary(removeSlotItemById(library(), itemId))
-  dropMainActions([itemId])
+function deleteItem(itemId: string) {
+  Object.assign(
+    userConfig.value,
+    withoutRuleItems(userConfig.value, props.libraryKey, [itemId])
+  )
 }
 
-function requestDeleteById(item: SlotLibraryItem) {
-  if (!item.name.trim() && !item.rule.trim()) {
-    deleteById(item.id)
+/** An empty item goes at once: there is nothing to keep */
+function unassignItem(index: number) {
+  const item = slots.value[index]
+  if (!item) return
+  if (isSlotItemEmpty(item)) deleteItem(item.id)
+  else setLibrary(unassignSlotAt(library(), index))
+}
+
+function requestDelete(item: SlotLibraryItem) {
+  if (isSlotItemEmpty(item)) {
+    deleteItem(item.id)
     return
   }
   itemToDelete.value = { id: item.id, label: slotItemLabel(item) }
@@ -238,31 +210,10 @@ function requestDeleteById(item: SlotLibraryItem) {
 function confirmDelete() {
   const target = itemToDelete.value
   itemToDelete.value = null
-  if (target) deleteById(target.id)
-}
-
-function removeItem(index: number) {
-  const itemId = library().slots[SHORTCUT_SLOT_KEYS[index]!]
-  if (!itemId) return
-  const item = findSlotItem(library().items, itemId)
-  if (!item) {
-    deleteById(itemId)
-    return
-  }
-  requestDeleteById(item)
+  if (target) deleteItem(target.id)
 }
 
 function updateItem(
-  index: number,
-  field: keyof SlotLibraryItem,
-  value: unknown
-) {
-  const item = slots.value[index]
-  if (typeof value !== 'string' || !item) return
-  setLibrary(updateSlotItem(library(), item.id, { [field]: value }))
-}
-
-function updateItemById(
   itemId: string,
   field: keyof SlotLibraryItem,
   value: unknown
@@ -274,18 +225,6 @@ function updateItemById(
 function assignToFreeSlot(itemId: string) {
   setLibrary(assignSlotItemToFreeSlot(library(), itemId))
 }
-
-onUnmounted(() => {
-  if (props.library || !props.libraryKey) return
-  const current = library()
-  const cleaned = withoutEmptySlotItems(current)
-  if (cleaned.items.length === current.items.length) return
-  const keptIds = new Set(cleaned.items.map((item) => item.id))
-  setLibrary(cleaned)
-  dropMainActions(
-    current.items.filter((item) => !keptIds.has(item.id)).map((item) => item.id)
-  )
-})
 </script>
 
 <style scoped>

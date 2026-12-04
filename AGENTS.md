@@ -40,7 +40,8 @@ Rust backend and a Vue 3 frontend, organized as a pnpm + Turborepo monorepo.
   and sync), `external-control.md` (CLI/D-Bus API), `editor.md` (editor keys
   and formatting), `plugins.md` (writing and installing plugins),
   `assistant-capabilities.md` (what assistants can and cannot do), `dialog.md`
-  (the call transcript with live translation). Keep them
+  (the call transcript with live translation), `text-libraries.md` (styles,
+  transformations, prompts and favorites). Keep them
   free of implementation details and link to `dev_docs/` for those.
 
 Toolchain: Node.js 24 (`.node-version`), pnpm 11, Rust pinned by

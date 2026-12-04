@@ -781,7 +781,8 @@
     "transformationsEmpty": "Nejsou nastaveny žádné transformace",
     "transformationsEmptyHint": "Přidejte transformace textu v nastavení.",
     "stylingEmpty": "Nejsou nastaveny žádné styly",
-    "stylingEmptyHint": "Přidejte styly textu v nastavení."
+    "stylingEmptyHint": "Přidejte styly textu v nastavení.",
+    "rulesWithoutKeyHint": "Žádné pravidlo nemá přiřazenou klávesu. Přiřaďte pravidlům klávesy v nastavení."
   },
   "nav": {
     "aiChat": "Zeptat se AI",
@@ -1555,7 +1556,9 @@
     "deleteRuleConfirmTitle": "Smazat pravidlo?",
     "deleteRuleConfirmMessage": "Smazat „{name}“?",
     "unslottedRulesTitle": "Bez přiřazené klávesy",
-    "assignFreeSlot": "Přiřadit klávesu"
+    "assignFreeSlot": "Přiřadit klávesu",
+    "unassignShortcut": "Odebrat z klávesy",
+    "itemWithoutTextHint": "Bez textu se nezobrazí v nabídce."
   },
   "shortcuts": { "insertIntoEditor": "Vložit do editoru" },
   "theme": {
@@ -1883,7 +1886,8 @@
     "deleteConfirmTitle": "Smazat výzvu?",
     "deleteConfirmMessage": "Smazat výzvu „{name}“?",
     "workspaceDisconnected": "Odpojený pracovní prostor",
-    "workspaceDisconnectedHint": "Tento prompt patří do pracovního prostoru, který je momentálně odpojen."
+    "workspaceDisconnectedHint": "Tento prompt patří do pracovního prostoru, který je momentálně odpojen.",
+    "notFound": "Tento prompt už neexistuje"
   },
   "listen": {
     "title": "Systémový zvuk",

@@ -237,13 +237,16 @@ export function createActionMenuModel(deps: ActionMenuDependencies) {
       icon: 'mdi:lightning-bolt-outline',
       action: async (text: string) => {
         const current = runnableChatPrompt(promptId)
-        if (current) {
-          deps.openChatPrompt?.(
-            text ?? '',
-            current.prompt.rule.trim(),
-            current.runProfileId
-          )
+        if (!current) {
+          // e.g. removed in the settings while the menu was open
+          deps.showToast('chatPrompts.notFound', 'warn')
+          return
         }
+        deps.openChatPrompt?.(
+          text ?? '',
+          current.prompt.rule.trim(),
+          current.runProfileId
+        )
       },
     }
   }

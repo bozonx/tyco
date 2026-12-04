@@ -46,6 +46,7 @@
       <IconButton
         v-if="props.allowFavorite"
         tabindex="-1"
+        :disabled="!activeText.trim()"
         class="preview-action-btn"
         size="sm"
         :label="
@@ -78,17 +79,15 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject, onUnmounted, ref } from 'vue'
+import { computed, inject } from 'vue'
 
 import { useI18n } from '../../composables/use-i18n'
-import useToast from '../../composables/use-toast'
+import { useSaveFavorite } from '../../composables/use-save-favorite'
 import type { DiffViewMode } from '../../lib/diff/diff-model'
-import { addFavorite } from '../../lib/favorites/favorites-model'
 import {
   type PreviewAppearance,
   previewAppearanceKey,
 } from '../../lib/ui/preview-context'
-import { useDesktopStore } from '../../stores/desktop'
 import AppIcon from '../common/AppIcon.vue'
 import Button from '../common/Button.vue'
 import CopyButton from '../common/CopyButton.vue'
@@ -135,38 +134,11 @@ const resolvedAppearance = computed(
 )
 
 const { t } = useI18n()
-const { toastKey, toastError } = useToast()
-const desktopStore = useDesktopStore()
-
-const isSavedAsFavorite = ref(false)
-let savedTimer: ReturnType<typeof setTimeout> | null = null
+const { isSavedAsFavorite, saveFavorite } = useSaveFavorite()
 
 const activeText = computed(() => props.text)
 
-async function saveAsFavorite() {
-  const result = addFavorite(
-    desktopStore.userConfig.favorites.items,
-    activeText.value
-  )
-  if (!result.success) {
-    if (result.reason === 'duplicate')
-      toastKey('toast.favoriteAlreadyExists', 'warn')
-    return
-  }
-
-  const response = await desktopStore.updateUserConfig({
-    favorites: { items: result.items },
-  })
-  if (!response.success) {
-    toastError(response.error)
-    return
-  }
-  isSavedAsFavorite.value = true
-  if (savedTimer) clearTimeout(savedTimer)
-  savedTimer = setTimeout(() => {
-    isSavedAsFavorite.value = false
-  }, 1500)
-}
+const saveAsFavorite = () => saveFavorite(activeText.value)
 
 function handleRemove() {
   emit('update:disabled', true)
@@ -177,10 +149,6 @@ function handleRestore() {
   emit('update:disabled', false)
   emit('restore')
 }
-
-onUnmounted(() => {
-  if (savedTimer) clearTimeout(savedTimer)
-})
 </script>
 
 <style scoped>

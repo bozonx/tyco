@@ -761,6 +761,23 @@ describe('createActionMenuModel', () => {
     expect(openChatPrompt).toHaveBeenLastCalledWith('text', 'Lost', null)
   })
 
+  it('tells that a prompt removed while the menu was open is gone', async () => {
+    const openChatPrompt = vi.fn()
+    const { deps } = setup()
+    let prompts = [{ id: 'fix', name: 'Fix', rule: 'Fix it', profileId: '' }]
+    const store = createActionMenuModel({
+      ...deps,
+      openChatPrompt,
+      chatPrompts: () => prompts,
+      mainActions: () => ({ q: { type: 'chatPrompt', promptId: 'fix' } }),
+    })
+    const [slot] = store.getShortcutActions()
+    prompts = []
+    await slot?.action('text')
+    expect(openChatPrompt).not.toHaveBeenCalled()
+    expect(deps.showToast).toHaveBeenCalledWith('chatPrompts.notFound', 'warn')
+  })
+
   it('hides chatPrompt slots from disconnected workspaces without taking a place', () => {
     const { deps } = setup()
     let connected = ['connected-ws']

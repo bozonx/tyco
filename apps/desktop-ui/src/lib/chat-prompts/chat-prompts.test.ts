@@ -6,13 +6,10 @@ import {
   chatPromptsOfProfile,
   describeChatPrompt,
   describeChatPrompts,
-  emptyChatPromptIds,
   filterChatPrompts,
   moveChatPrompt,
   newChatPrompt,
-  withoutPromptActions,
   withoutChatPrompts,
-  withoutPromptCustomActions,
 } from './chat-prompts'
 import type { ChatPromptConfig, UserConfig } from '@tyco/shared'
 
@@ -167,38 +164,6 @@ describe('editing', () => {
     ])
     expect(moveChatPrompt(items, 0, 5)).toEqual(items)
   })
-
-  it('drops the actions of removed prompts', () => {
-    const ids = new Set(['a'])
-    expect(
-      withoutPromptActions(
-        {
-          q: { type: 'chatPrompt', promptId: 'a' },
-          w: { type: 'chatPrompt', promptId: 'b' },
-          e: { type: 'standard', actionId: 'copyToClipboard' },
-        },
-        ids
-      )
-    ).toEqual({
-      w: { type: 'chatPrompt', promptId: 'b' },
-      e: { type: 'standard', actionId: 'copyToClipboard' },
-    })
-    expect(
-      withoutPromptCustomActions(
-        [
-          {
-            action: { type: 'chatPrompt', promptId: 'a' },
-            takesSelection: true,
-          },
-          { action: null, takesSelection: false },
-        ],
-        ids
-      )
-    ).toEqual([
-      { action: null, takesSelection: true },
-      { action: null, takesSelection: false },
-    ])
-  })
 })
 
 describe('chatPromptProfileOptions', () => {
@@ -263,11 +228,5 @@ describe('withoutChatPrompts', () => {
     expect(result.chatPrompts).toEqual({ items: [prompt('b')] })
     expect(result.actionPages[0]?.slots).toEqual({})
     expect(result.customActionSlots[0]?.action).toBeNull()
-  })
-
-  it('finds the prompts left without a name and a text', () => {
-    expect(
-      emptyChatPromptIds([prompt('a', '', ' ', ' '), prompt('b', '', '', 'x')])
-    ).toEqual(['a'])
   })
 })

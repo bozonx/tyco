@@ -781,7 +781,8 @@
     "transformationsEmpty": "No transformations configured",
     "transformationsEmptyHint": "Add text transformations in the settings.",
     "stylingEmpty": "No styles configured",
-    "stylingEmptyHint": "Add text styles in the settings."
+    "stylingEmptyHint": "Add text styles in the settings.",
+    "rulesWithoutKeyHint": "No rule is on a key. Assign keys to the rules in the settings."
   },
   "nav": {
     "aiChat": "Ask AI",
@@ -1555,7 +1556,9 @@
     "deleteRuleConfirmTitle": "Delete rule?",
     "deleteRuleConfirmMessage": "Delete “{name}”?",
     "unslottedRulesTitle": "Not assigned to a shortcut",
-    "assignFreeSlot": "Assign shortcut"
+    "assignFreeSlot": "Assign shortcut",
+    "unassignShortcut": "Remove from key",
+    "itemWithoutTextHint": "Without a text it does not appear in the menu."
   },
   "shortcuts": { "insertIntoEditor": "Insert into editor" },
   "theme": {
@@ -1883,7 +1886,8 @@
     "deleteConfirmTitle": "Delete prompt?",
     "deleteConfirmMessage": "Delete the prompt “{name}”?",
     "workspaceDisconnected": "Disconnected workspace",
-    "workspaceDisconnectedHint": "This prompt belongs to a workspace that is currently disconnected."
+    "workspaceDisconnectedHint": "This prompt belongs to a workspace that is currently disconnected.",
+    "notFound": "This prompt no longer exists"
   },
   "listen": {
     "title": "System audio",

@@ -781,7 +781,8 @@
     "transformationsEmpty": "Yapılandırılmış dönüştürme yok",
     "transformationsEmptyHint": "Ayarlardan metin dönüştürmeleri ekleyin.",
     "stylingEmpty": "Yapılandırılmış stil yok",
-    "stylingEmptyHint": "Ayarlardan metin stilleri ekleyin."
+    "stylingEmptyHint": "Ayarlardan metin stilleri ekleyin.",
+    "rulesWithoutKeyHint": "Hiçbir kurala tuş atanmamış. Ayarlardan kurallara tuş atayın."
   },
   "nav": {
     "aiChat": "Yapay Zekâya Sor",
@@ -1555,7 +1556,9 @@
     "deleteRuleConfirmTitle": "Kural silinsin mi?",
     "deleteRuleConfirmMessage": "“{name}” silinsin mi?",
     "unslottedRulesTitle": "Kısayol atanmamış",
-    "assignFreeSlot": "Tuş ata"
+    "assignFreeSlot": "Tuş ata",
+    "unassignShortcut": "Tuştan kaldır",
+    "itemWithoutTextHint": "Metin olmadan menüde görünmez."
   },
   "shortcuts": { "insertIntoEditor": "Editöre ekle" },
   "theme": {
@@ -1879,7 +1882,8 @@
     "deleteConfirmTitle": "İstem silinsin mi?",
     "deleteConfirmMessage": "“{name}” istemi silinsin mi?",
     "workspaceDisconnected": "Bağlantısı kesilmiş çalışma alanı",
-    "workspaceDisconnectedHint": "Bu istem şu anda bağlantısı kesilmiş bir çalışma alanına ait."
+    "workspaceDisconnectedHint": "Bu istem şu anda bağlantısı kesilmiş bir çalışma alanına ait.",
+    "notFound": "Bu istem artık yok"
   },
   "listen": {
     "title": "Sistem sesi",

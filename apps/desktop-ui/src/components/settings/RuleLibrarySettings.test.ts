@@ -31,10 +31,11 @@ describe('RuleLibrarySettings', () => {
     const context = createTestSettingsContext(config)
     const wrapper = mount(RuleLibrarySettings, {
       props: {
+        task: 'rewrite',
+        titleKey: 'settings.transformationsTab',
+        hintKey: 'settings.transformationsHint',
         libraryKey: 'transformations',
         idPrefix: 'transform',
-        isMainActionOf: (action, id) =>
-          action.type === 'transformation' && action.transformationId === id,
       },
       global: {
         plugins: [desktop.pinia],
@@ -84,17 +85,31 @@ describe('RuleLibrarySettings', () => {
     expect(context.draft.value.transformations.slots).toEqual({})
   })
 
-  it('confirms deletion of a non-empty item and drops dangling main and custom actions', async () => {
+  it('takes a rule off its key and keeps it in the library', async () => {
+    const { context, wrapper } = mountSettings({
+      transformations: {
+        items: [{ id: 't-1', name: 'Polish', rule: 'Improve clarity' }],
+        slots: { [SHORTCUT_SLOT_KEYS[0]!]: 't-1' },
+      },
+    })
+
+    await wrapper.get('.delete-btn').trigger('click')
+
+    expect(context.draft.value.transformations.items).toEqual([
+      { id: 't-1', name: 'Polish', rule: 'Improve clarity' },
+    ])
+    expect(context.draft.value.transformations.slots).toEqual({})
+    expect(wrapper.findAll('.unslotted-card')).toHaveLength(1)
+  })
+
+  it('confirms deletion of a rule without a key and drops dangling main and custom actions', async () => {
     const { context, wrapper } = mountSettings({
       transformations: {
         items: [
           { id: 't-1', name: 'Polish', rule: 'Improve clarity' },
           { id: 't-2', name: 'Shorten', rule: 'Make shorter' },
         ],
-        slots: {
-          [SHORTCUT_SLOT_KEYS[0]!]: 't-1',
-          [SHORTCUT_SLOT_KEYS[1]!]: 't-2',
-        },
+        slots: { [SHORTCUT_SLOT_KEYS[1]!]: 't-2' },
       },
       actionPages: [
         {
@@ -117,7 +132,11 @@ describe('RuleLibrarySettings', () => {
       ],
     })
 
-    await wrapper.get('.delete-btn').trigger('click')
+    const deleteButton = wrapper
+      .get('.unslotted-card')
+      .findAll('button')
+      .find((button) => button.attributes('aria-label') === 'common.delete')
+    await deleteButton!.trigger('click')
 
     // Still present until confirmed
     expect(
@@ -145,6 +164,16 @@ describe('RuleLibrarySettings', () => {
       type: 'transformation',
       transformationId: 't-2',
     })
+  })
+
+  it('tells that a named rule without a text is not in the menu', () => {
+    const { wrapper } = mountSettings({
+      transformations: {
+        items: [{ id: 't-1', name: 'Polish', rule: ' ' }],
+        slots: { [SHORTCUT_SLOT_KEYS[0]!]: 't-1' },
+      },
+    })
+    expect(wrapper.text()).toContain('settings.itemWithoutTextHint')
   })
 
   it('shows unslotted rules, edits them, and assigns one to a free slot', async () => {
@@ -178,48 +207,5 @@ describe('RuleLibrarySettings', () => {
       [SHORTCUT_SLOT_KEYS[1]!]: 't-extra',
     })
     expect(wrapper.findAll('.unslotted-card')).toHaveLength(0)
-  })
-
-  it('drops empty items and their dangling actions on unmount', () => {
-    const { context, wrapper } = mountSettings({
-      transformations: {
-        items: [
-          { id: 'empty-1', name: ' ', rule: ' ' },
-          { id: 't-2', name: '', rule: 'Keep me' },
-        ],
-        slots: {
-          [SHORTCUT_SLOT_KEYS[0]!]: 'empty-1',
-          [SHORTCUT_SLOT_KEYS[1]!]: 't-2',
-        },
-      },
-      actionPages: [
-        {
-          inputMode: 'selection',
-          slots: {
-            q: { type: 'transformation', transformationId: 'empty-1' },
-            w: { type: 'transformation', transformationId: 't-2' },
-          },
-        },
-      ],
-      customActionSlots: [
-        {
-          action: { type: 'transformation', transformationId: 'empty-1' },
-          takesSelection: true,
-        },
-      ],
-    })
-
-    wrapper.unmount()
-
-    expect(
-      context.draft.value.transformations.items.map((item) => item.id)
-    ).toEqual(['t-2'])
-    expect(context.draft.value.transformations.slots).toEqual({
-      [SHORTCUT_SLOT_KEYS[1]!]: 't-2',
-    })
-    expect(context.draft.value.actionPages[0]?.slots).toEqual({
-      w: { type: 'transformation', transformationId: 't-2' },
-    })
-    expect(context.draft.value.customActionSlots[0]?.action).toBeNull()
   })
 })

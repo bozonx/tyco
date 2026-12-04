@@ -215,24 +215,18 @@ describe('SettingsFavoritesTab', () => {
     )
   })
 
-  it('warns on duplicate favorite texts and drops empty favorites on unmount', () => {
-    const { wrapper, context } = mountTab({
+  it('warns on duplicate favorite texts and on a named favorite without a text', () => {
+    const { wrapper } = mountTab({
       favorites: {
         items: [
           { id: 'favorite-1', text: 'Same text' },
           { id: 'favorite-2', text: ' Same text ' },
-          { id: 'favorite-empty', text: '   ', name: ' ' },
+          { id: 'favorite-named', text: '   ', name: 'Signature' },
         ],
       },
     })
 
     expect(wrapper.text()).toContain('toast.favoriteAlreadyExists')
-
-    wrapper.unmount()
-
-    expect(context.draft.value.favorites.items.map((item) => item.id)).toEqual([
-      'favorite-1',
-      'favorite-2',
-    ])
+    expect(wrapper.text()).toContain('settings.itemWithoutTextHint')
   })
 })

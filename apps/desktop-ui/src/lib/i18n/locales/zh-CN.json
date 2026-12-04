@@ -781,7 +781,8 @@
     "transformationsEmpty": "尚未配置转换规则",
     "transformationsEmptyHint": "请在设置中添加文本转换规则。",
     "stylingEmpty": "尚未配置样式",
-    "stylingEmptyHint": "请在设置中添加文本样式。"
+    "stylingEmptyHint": "请在设置中添加文本样式。",
+    "rulesWithoutKeyHint": "没有规则分配了按键。请在设置中为规则分配按键。"
   },
   "nav": {
     "aiChat": "询问 AI",
@@ -1555,7 +1556,9 @@
     "deleteRuleConfirmTitle": "删除规则？",
     "deleteRuleConfirmMessage": "确定要删除“{name}”吗？",
     "unslottedRulesTitle": "未分配快捷键",
-    "assignFreeSlot": "分配按键"
+    "assignFreeSlot": "分配按键",
+    "unassignShortcut": "从按键移除",
+    "itemWithoutTextHint": "没有文本时不会显示在菜单中。"
   },
   "shortcuts": { "insertIntoEditor": "插入到编辑器" },
   "theme": {
@@ -1879,7 +1882,8 @@
     "deleteConfirmTitle": "删除提示词？",
     "deleteConfirmMessage": "删除提示词“{name}”？",
     "workspaceDisconnected": "已断开的工作区",
-    "workspaceDisconnectedHint": "此提示词属于当前已断开连接的工作区。"
+    "workspaceDisconnectedHint": "此提示词属于当前已断开连接的工作区。",
+    "notFound": "此提示词已不存在"
   },
   "listen": {
     "title": "系统音频",

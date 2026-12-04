@@ -76,7 +76,7 @@ const query = ref('')
 const { handleEsc } = useOverlayNav()
 
 const allFavorites = computed<FavoriteConfig[]>(() =>
-  (desktopStore.userConfig.favorites?.items ?? []).filter((item) =>
+  desktopStore.userConfig.favorites.items.filter((item) =>
     Boolean(item.text.trim())
   )
 )

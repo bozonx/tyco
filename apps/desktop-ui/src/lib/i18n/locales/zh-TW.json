@@ -781,7 +781,8 @@
     "transformationsEmpty": "尚未設定轉換規則",
     "transformationsEmptyHint": "請在設定中新增文字轉換規則。",
     "stylingEmpty": "尚未設定樣式",
-    "stylingEmptyHint": "請在設定中新增文字樣式。"
+    "stylingEmptyHint": "請在設定中新增文字樣式。",
+    "rulesWithoutKeyHint": "沒有規則指派了按鍵。請在設定中為規則指派按鍵。"
   },
   "nav": {
     "aiChat": "詢問 AI",
@@ -1555,7 +1556,9 @@
     "deleteRuleConfirmTitle": "刪除規則？",
     "deleteRuleConfirmMessage": "確定要刪除「{name}」嗎？",
     "unslottedRulesTitle": "未指派快速鍵",
-    "assignFreeSlot": "指派按鍵"
+    "assignFreeSlot": "指派按鍵",
+    "unassignShortcut": "從按鍵移除",
+    "itemWithoutTextHint": "沒有文字時不會顯示在選單中。"
   },
   "shortcuts": { "insertIntoEditor": "插入至編輯器" },
   "theme": {
@@ -1879,7 +1882,8 @@
     "deleteConfirmTitle": "刪除提示詞？",
     "deleteConfirmMessage": "刪除提示詞「{name}」？",
     "workspaceDisconnected": "已中斷連線的工作區",
-    "workspaceDisconnectedHint": "此提示詞屬於目前尚未連線的工作區。"
+    "workspaceDisconnectedHint": "此提示詞屬於目前尚未連線的工作區。",
+    "notFound": "此提示詞已不存在"
   },
   "listen": {
     "title": "系統音訊",

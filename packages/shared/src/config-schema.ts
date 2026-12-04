@@ -560,9 +560,7 @@ export function normalizeUserConfig(
   )
   config.chatPrompts.items = deduplicate(config.chatPrompts.items)
   const promptIds = new Set(config.chatPrompts.items.map((item) => item.id))
-  if (config.favorites?.items) {
-    config.favorites.items = deduplicate(config.favorites.items)
-  }
+  config.favorites.items = deduplicate(config.favorites.items)
   const commands = new Set(config.commands.map((command) => command.id))
   if (!Array.isArray(config.actionPages) || config.actionPages.length === 0) {
     config.actionPages = DEFAULT_ACTION_PAGES

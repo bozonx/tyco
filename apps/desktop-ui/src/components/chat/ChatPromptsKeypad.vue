@@ -110,7 +110,7 @@ const filteredItems = computed(() =>
 )
 
 function handleSelect(rule: string) {
-  emit('select', rule)
+  emit('select', rule.trim())
   emit('close')
 }
 

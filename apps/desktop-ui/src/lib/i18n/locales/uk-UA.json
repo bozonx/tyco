@@ -781,7 +781,8 @@
     "transformationsEmpty": "Трансформації не налаштовані",
     "transformationsEmptyHint": "Додайте трансформації тексту в налаштуваннях.",
     "stylingEmpty": "Стилі не налаштовані",
-    "stylingEmptyHint": "Додайте стилі тексту в налаштуваннях."
+    "stylingEmptyHint": "Додайте стилі тексту в налаштуваннях.",
+    "rulesWithoutKeyHint": "Жодному правилу не призначено клавішу. Призначте клавіші в налаштуваннях."
   },
   "nav": {
     "aiChat": "Запитати ШІ",
@@ -1555,7 +1556,9 @@
     "deleteRuleConfirmTitle": "Видалити правило?",
     "deleteRuleConfirmMessage": "Видалити «{name}»?",
     "unslottedRulesTitle": "Без гарячої клавіші",
-    "assignFreeSlot": "Призначити клавішу"
+    "assignFreeSlot": "Призначити клавішу",
+    "unassignShortcut": "Зняти клавішу",
+    "itemWithoutTextHint": "Без тексту це не з’явиться в меню."
   },
   "shortcuts": { "insertIntoEditor": "Вставити в редактор" },
   "theme": {
@@ -1883,7 +1886,8 @@
     "deleteConfirmTitle": "Видалити промпт?",
     "deleteConfirmMessage": "Видалити промпт «{name}»?",
     "workspaceDisconnected": "Вимкнений простір",
-    "workspaceDisconnectedHint": "Цей промпт належить до простору, який зараз вимкнено."
+    "workspaceDisconnectedHint": "Цей промпт належить до простору, який зараз вимкнено.",
+    "notFound": "Цього промпту більше немає"
   },
   "listen": {
     "title": "Звук системи",

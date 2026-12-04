@@ -725,24 +725,15 @@ fn normalize_with_defaults(config: &mut Value, defaults: &Value) -> bool {
             *config = repair(config, schema, defaults);
         }
     }
+    repair_library_slots(config);
     let transformation_ids: HashSet<String> = ids(config, "/transformations/items")
         .into_iter()
         .map(str::to_owned)
         .collect();
-    let mut slotted_transformations = HashSet::new();
-    retain_slots(&mut config["transformations"]["slots"], |id| {
-        let id = id.as_str().unwrap_or_default();
-        transformation_ids.contains(id) && slotted_transformations.insert(id.to_owned())
-    });
     let styling_ids: HashSet<String> = ids(config, "/styling/items")
         .into_iter()
         .map(str::to_owned)
         .collect();
-    let mut slotted_stylings = HashSet::new();
-    retain_slots(&mut config["styling"]["slots"], |id| {
-        let id = id.as_str().unwrap_or_default();
-        styling_ids.contains(id) && slotted_stylings.insert(id.to_owned())
-    });
     let prompt_ids: HashSet<String> = ids(config, "/chatPrompts/items")
         .into_iter()
         .map(str::to_owned)
@@ -1174,6 +1165,32 @@ fn deduplicate_by_id(collection: &mut Value) {
 
 /// Keeps the slots of a shortcut grid that pass `keep`, visited in the order
 /// of the shortcut keys, so that the first of two duplicates stays.
+/// Keeps in the shortcut menus of the transformations and the stylings only
+/// the slots of existing items, each item in its first slot. A merge of two
+/// windows or devices may leave an item in two slots, or a slot of an item
+/// the other side removed; the merged config is repaired rather than refused.
+/// Returns whether a slot was dropped.
+pub fn repair_library_slots(config: &mut Value) -> bool {
+    let mut is_repaired = false;
+    for (items, slots) in [
+        ("/transformations/items", "/transformations/slots"),
+        ("/styling/items", "/styling/slots"),
+    ] {
+        let item_ids: HashSet<String> = ids(config, items).into_iter().map(str::to_owned).collect();
+        let Some(slots) = config.pointer_mut(slots) else {
+            continue;
+        };
+        let before = slots.as_object().map_or(0, serde_json::Map::len);
+        let mut slotted = HashSet::new();
+        retain_slots(slots, |id| {
+            let id = id.as_str().unwrap_or_default();
+            item_ids.contains(id) && slotted.insert(id.to_owned())
+        });
+        is_repaired |= slots.as_object().map_or(0, serde_json::Map::len) != before;
+    }
+    is_repaired
+}
+
 fn retain_slots(slots: &mut Value, mut keep: impl FnMut(&Value) -> bool) {
     let Some(slots) = slots.as_object_mut() else {
         return;

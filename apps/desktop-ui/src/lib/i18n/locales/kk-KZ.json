@@ -781,7 +781,8 @@
     "transformationsEmpty": "Түрлендірулер бапталмаған",
     "transformationsEmptyHint": "Баптауларда мәтінді түрлендірулерді қосыңыз.",
     "stylingEmpty": "Стильдер бапталмаған",
-    "stylingEmptyHint": "Баптауларда мәтін стильдерін қосыңыз."
+    "stylingEmptyHint": "Баптауларда мәтін стильдерін қосыңыз.",
+    "rulesWithoutKeyHint": "Ешбір ережеге перне тағайындалмаған. Баптауларда ережелерге пернелер тағайындаңыз."
   },
   "nav": {
     "aiChat": "ЖИ-ден сұрау",
@@ -1555,7 +1556,9 @@
     "deleteRuleConfirmTitle": "Ережені жою керек пе?",
     "deleteRuleConfirmMessage": "«{name}» жойылсын ба?",
     "unslottedRulesTitle": "Перне тағайындалмаған",
-    "assignFreeSlot": "Перне тағайындау"
+    "assignFreeSlot": "Перне тағайындау",
+    "unassignShortcut": "Пернеден алып тастау",
+    "itemWithoutTextHint": "Мәтінсіз мәзірде көрінбейді."
   },
   "shortcuts": { "insertIntoEditor": "Редакторға кірістіру" },
   "theme": {
@@ -1883,7 +1886,8 @@
     "deleteConfirmTitle": "Нұсқаулықты жою керек пе?",
     "deleteConfirmMessage": "«{name}» нұсқаулығын жою керек пе?",
     "workspaceDisconnected": "Ажыратылған кеңістік",
-    "workspaceDisconnectedHint": "Бұл промпт қазір ажыратылған кеңістікке тиесілі."
+    "workspaceDisconnectedHint": "Бұл промпт қазір ажыратылған кеңістікке тиесілі.",
+    "notFound": "Бұл промпт енді жоқ"
   },
   "listen": {
     "title": "Жүйе дыбысы",

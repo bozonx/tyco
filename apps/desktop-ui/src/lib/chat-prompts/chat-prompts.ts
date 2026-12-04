@@ -1,17 +1,14 @@
-import type {
-  ChatPromptConfig,
-  ChatPromptsConfig,
-  CustomActionSlotConfig,
-  MainActionConfig,
-  ShortcutSlots,
-  UserConfig,
-} from '@tyco/shared'
+import type { ChatPromptConfig, UserConfig } from '@tyco/shared'
 
 import {
   createLibraryItemId,
   nameFromPrompt,
 } from '../shortcut-slots/slot-prompt'
 import { configProfileKey } from '../ai-profiles/profile-ref'
+import {
+  type ActionConfigPart,
+  withoutActions,
+} from '../action-menu/action-references'
 
 const ID_PREFIX = 'chat-prompt'
 
@@ -186,33 +183,6 @@ export function moveChatPrompt(
   return result
 }
 
-const runsPromptOf = (
-  action: MainActionConfig | null | undefined,
-  promptIds: ReadonlySet<string>
-) => action?.type === 'chatPrompt' && promptIds.has(action.promptId)
-
-/** The action slots without the actions that run one of `promptIds` */
-export function withoutPromptActions(
-  slots: ShortcutSlots<MainActionConfig>,
-  promptIds: ReadonlySet<string>
-): ShortcutSlots<MainActionConfig> {
-  return Object.fromEntries(
-    Object.entries(slots).filter(
-      ([, action]) => !runsPromptOf(action, promptIds)
-    )
-  ) as ShortcutSlots<MainActionConfig>
-}
-
-/** The custom action slots with the actions that run one of `promptIds` cleared */
-export function withoutPromptCustomActions(
-  slots: readonly CustomActionSlotConfig[],
-  promptIds: ReadonlySet<string>
-): CustomActionSlotConfig[] {
-  return slots.map((slot) =>
-    runsPromptOf(slot.action, promptIds) ? { ...slot, action: null } : slot
-  )
-}
-
 /** The labels of the profile choices the model cannot translate itself */
 export interface ChatPromptProfileLabels {
   everyProfile: string
@@ -260,17 +230,7 @@ export function isChatPromptEmpty(
   return !prompt.name.trim() && !prompt.rule.trim()
 }
 
-/** The ids of the prompts left without a name and a text */
-export function emptyChatPromptIds(
-  items: readonly ChatPromptConfig[]
-): string[] {
-  return items.filter(isChatPromptEmpty).map((item) => item.id)
-}
-
-type PromptConfigPart = Pick<
-  UserConfig,
-  'chatPrompts' | 'actionPages' | 'customActionSlots'
->
+type PromptConfigPart = Pick<UserConfig, 'chatPrompts'> & ActionConfigPart
 
 /**
  * The parts of the config without the prompts of `promptIds` and the actions
@@ -281,19 +241,14 @@ export function withoutChatPrompts(
   promptIds: readonly string[]
 ): PromptConfigPart {
   const removed = new Set(promptIds)
-  const chatPrompts: ChatPromptsConfig = {
-    ...config.chatPrompts,
-    items: config.chatPrompts.items.filter((item) => !removed.has(item.id)),
-  }
   return {
-    chatPrompts,
-    actionPages: config.actionPages.map((page) => ({
-      ...page,
-      slots: withoutPromptActions(page.slots ?? {}, removed),
-    })),
-    customActionSlots: withoutPromptCustomActions(
-      config.customActionSlots,
-      removed
+    chatPrompts: {
+      ...config.chatPrompts,
+      items: config.chatPrompts.items.filter((item) => !removed.has(item.id)),
+    },
+    ...withoutActions(
+      config,
+      (action) => action.type === 'chatPrompt' && removed.has(action.promptId)
     ),
   }
 }

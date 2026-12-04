@@ -47,7 +47,7 @@
       <IconButton
         size="sm"
         variant="ghost"
-        :disabled="!editorInputStore.actionText()"
+        :disabled="!editorInputStore.actionText().trim()"
         :label="
           scoped(
             isSavedAsFavorite
@@ -111,15 +111,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onUnmounted, ref } from 'vue'
+import { computed } from 'vue'
 
 import { useEditorActions } from '../../composables/use-editor-actions'
 import { useI18n } from '../../composables/use-i18n'
 import { useInsertTarget } from '../../composables/use-insert-target'
 import { useMarkupMode } from '../../composables/use-markup-mode'
-import useToast from '../../composables/use-toast'
+import { useSaveFavorite } from '../../composables/use-save-favorite'
 import { scopedActionLabel } from '../../lib/editor/editor-toolbar-item'
-import { addFavorite } from '../../lib/favorites/favorites-model'
 import { useDesktopStore } from '../../stores/desktop'
 import type { EditItem } from '../../stores/edit-menu'
 import { useEditMenuStore } from '../../stores/edit-menu'
@@ -152,36 +151,11 @@ const insertLabel = computed(() =>
 )
 const { t } = useI18n()
 const actionsLabel = computed(() => `${t('menu.actions')} (Esc)`)
-const { toastKey, toastError } = useToast()
+const { isSavedAsFavorite, saveFavorite: saveTextAsFavorite } =
+  useSaveFavorite()
 
-const isSavedAsFavorite = ref(false)
-let savedFavoriteTimer: ReturnType<typeof setTimeout> | null = null
+const saveFavorite = () => saveTextAsFavorite(editorInputStore.actionText())
 
-async function saveFavorite() {
-  const text = editorInputStore.actionText()
-  const result = addFavorite(desktopStore.userConfig.favorites.items, text)
-  if (!result.success) {
-    if (result.reason === 'duplicate')
-      toastKey('toast.favoriteAlreadyExists', 'warn')
-    return
-  }
-  const response = await desktopStore.updateUserConfig({
-    favorites: { items: result.items },
-  })
-  if (!response.success) {
-    toastError(response.error)
-    return
-  }
-  isSavedAsFavorite.value = true
-  if (savedFavoriteTimer) clearTimeout(savedFavoriteTimer)
-  savedFavoriteTimer = setTimeout(() => {
-    isSavedAsFavorite.value = false
-  }, 1500)
-}
-
-onUnmounted(() => {
-  if (savedFavoriteTimer) clearTimeout(savedFavoriteTimer)
-})
 const { getLabel, doEdit } = useEditorActions()
 const { isMarkupShown, toggleShowMarkup } = useMarkupMode()
 

@@ -781,7 +781,8 @@
     "transformationsEmpty": "Nema konfiguriranih transformacija",
     "transformationsEmptyHint": "Dodajte transformacije teksta u postavkama.",
     "stylingEmpty": "Nema konfiguriranih stilova",
-    "stylingEmptyHint": "Dodajte stilove teksta u postavkama."
+    "stylingEmptyHint": "Dodajte stilove teksta u postavkama.",
+    "rulesWithoutKeyHint": "Nijedno pravilo nema dodijeljenu tipku. Dodijelite tipke pravilima u postavkama."
   },
   "nav": {
     "aiChat": "Pitaj AI",
@@ -1555,7 +1556,9 @@
     "deleteRuleConfirmTitle": "Izbrisati pravilo?",
     "deleteRuleConfirmMessage": "Izbrisati „{name}”?",
     "unslottedRulesTitle": "Bez dodijeljenog prečaca",
-    "assignFreeSlot": "Dodijeli tipku"
+    "assignFreeSlot": "Dodijeli tipku",
+    "unassignShortcut": "Ukloni s tipke",
+    "itemWithoutTextHint": "Bez teksta neće se pojaviti u izborniku."
   },
   "shortcuts": { "insertIntoEditor": "Umetni u uređivač" },
   "theme": {
@@ -1883,7 +1886,8 @@
     "deleteConfirmTitle": "Obrisati upit?",
     "deleteConfirmMessage": "Obrisati upit „{name}“?",
     "workspaceDisconnected": "Odspojeni radni prostor",
-    "workspaceDisconnectedHint": "Ovaj prompt pripada radnom prostoru koji je trenutačno odspojen."
+    "workspaceDisconnectedHint": "Ovaj prompt pripada radnom prostoru koji je trenutačno odspojen.",
+    "notFound": "Ovaj prompt više ne postoji"
   },
   "listen": {
     "title": "Zvuk sustava",

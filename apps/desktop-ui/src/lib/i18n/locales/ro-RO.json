@@ -781,7 +781,8 @@
     "transformationsEmpty": "Nicio transformare configurată",
     "transformationsEmptyHint": "Adaugă transformări de text în setări.",
     "stylingEmpty": "Niciun stil configurat",
-    "stylingEmptyHint": "Adaugă stiluri de text în setări."
+    "stylingEmptyHint": "Adaugă stiluri de text în setări.",
+    "rulesWithoutKeyHint": "Nicio regulă nu are o tastă. Atribuiți taste regulilor în setări."
   },
   "nav": {
     "aiChat": "Întreabă AI",
@@ -1555,7 +1556,9 @@
     "deleteRuleConfirmTitle": "Ștergi regula?",
     "deleteRuleConfirmMessage": "Ștergi „{name}”?",
     "unslottedRulesTitle": "Fără tastă atribuită",
-    "assignFreeSlot": "Atribuie tastă"
+    "assignFreeSlot": "Atribuie tastă",
+    "unassignShortcut": "Elimină de pe tastă",
+    "itemWithoutTextHint": "Fără text nu apare în meniu."
   },
   "shortcuts": { "insertIntoEditor": "Inserează în editor" },
   "theme": {
@@ -1883,7 +1886,8 @@
     "deleteConfirmTitle": "Ștergeți promptul?",
     "deleteConfirmMessage": "Ștergeți promptul „{name}”?",
     "workspaceDisconnected": "Spațiu deconectat",
-    "workspaceDisconnectedHint": "Acest prompt aparține unui spațiu de lucru care este momentan deconectat."
+    "workspaceDisconnectedHint": "Acest prompt aparține unui spațiu de lucru care este momentan deconectat.",
+    "notFound": "Acest prompt nu mai există"
   },
   "listen": {
     "title": "Sunet sistem",

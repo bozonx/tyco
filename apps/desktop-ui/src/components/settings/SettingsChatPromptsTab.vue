@@ -4,6 +4,15 @@
       :title="t('settings.chatPromptsTab')"
       :info="t('settings.chatPromptsHint')"
     >
+      <InlineNotice
+        v-if="aiProfilesStore.profileLoadError"
+        kind="error"
+        :message="aiProfilesStore.profileLoadError"
+      >
+        <Button size="sm" variant="ghost" @click="loadProfiles">
+          {{ t('common.retry') }}
+        </Button>
+      </InlineNotice>
     </SettingsSection>
     <SettingsSection bare>
       <template #actions>
@@ -68,6 +77,11 @@
               :modal-title="prompt.name || t('settings.prompt')"
               @update:model-value="updatePrompt(index, { rule: $event })"
             />
+            <InlineNotice
+              v-if="isSlotItemWithoutRule(prompt)"
+              kind="info"
+              :message="t('settings.itemWithoutTextHint')"
+            />
           </div>
           <div class="chat-prompt-card-actions">
             <IconButton
@@ -89,7 +103,6 @@
           })
         "
         :confirm-text="t('common.delete')"
-        danger
         @confirm="confirmDeletePrompt"
         @cancel="promptToDelete = null"
       />
@@ -98,7 +111,7 @@
 </template>
 
 <script setup lang="ts">
-import { type CSSProperties, computed, nextTick, onUnmounted, ref } from 'vue'
+import { type CSSProperties, computed, nextTick, ref } from 'vue'
 
 import { useI18n } from '../../composables/use-i18n'
 import { useSettingsContext } from '../../composables/use-settings-context'
@@ -111,12 +124,12 @@ import {
   chatPromptLabel,
   chatPromptProfileOptions,
   describeChatPrompt,
-  emptyChatPromptIds,
   isChatPromptEmpty,
   moveChatPrompt,
   newChatPrompt,
   withoutChatPrompts,
 } from '../../lib/chat-prompts/chat-prompts'
+import { isSlotItemWithoutRule } from '../../lib/shortcut-slots/slot-library'
 import { useAiProfilesStore } from '../../stores/ai-profiles'
 import Button from '../common/Button.vue'
 import ConfirmModal from '../common/ConfirmModal.vue'
@@ -134,7 +147,11 @@ const { t } = useI18n()
 const { draft: userConfig } = useSettingsContext()
 const aiProfilesStore = useAiProfilesStore()
 
-if (!aiProfilesStore.isLoaded) void aiProfilesStore.loadAll()
+/** Loads the profiles the prompts may be given, again after a failure */
+const loadProfiles = () => {
+  void aiProfilesStore.ensurePromptProfilesLoaded()
+}
+loadProfiles()
 
 const listRef = ref<HTMLElement | null>(null)
 
@@ -232,10 +249,7 @@ function confirmDeletePrompt() {
   }
 }
 
-/** A prompt left without a name and a text is dropped */
-onUnmounted(() => {
-  removePrompts(emptyChatPromptIds(prompts.value))
-})
+// a prompt left without a name and a text is not saved, see `settings-config.ts`
 </script>
 
 <style scoped>

@@ -9,6 +9,7 @@ import {
   reorderFavorites,
   favoritePreview,
   isFavoriteEmpty,
+  isFavoriteWithoutText,
   updateFavorite,
 } from './favorites-model'
 import type { FavoriteConfig } from '@tyco/shared'
@@ -100,11 +101,9 @@ describe('favorites-model', () => {
 
   describe('updateFavorite', () => {
     it('updates text of matching id', () => {
-      const updated = updateFavorite(
-        sampleFavorites,
-        'favorite-2',
-        'Updated text'
-      )
+      const updated = updateFavorite(sampleFavorites, 'favorite-2', {
+        text: 'Updated text',
+      })
       expect(updated.find((s) => s.id === 'favorite-2')?.text).toBe(
         'Updated text'
       )
@@ -157,6 +156,16 @@ describe('favorites-model', () => {
       const preview = favoritePreview(long, 20)
       expect(preview.length).toBe(20)
       expect(preview.endsWith('…')).toBe(true)
+    })
+  })
+
+  describe('isFavoriteWithoutText', () => {
+    it('is true only for a named favorite without a text', () => {
+      expect(isFavoriteWithoutText({ text: ' ', name: 'Signature' })).toBe(true)
+      expect(isFavoriteWithoutText({ text: 'Hi', name: 'Signature' })).toBe(
+        false
+      )
+      expect(isFavoriteWithoutText({ text: '' })).toBe(false)
     })
   })
 

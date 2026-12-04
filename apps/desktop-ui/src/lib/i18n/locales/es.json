@@ -781,7 +781,8 @@
     "transformationsEmpty": "No hay transformaciones configuradas",
     "transformationsEmptyHint": "Añade transformaciones de texto en la configuración.",
     "stylingEmpty": "No hay estilos configurados",
-    "stylingEmptyHint": "Añade estilos de texto en la configuración."
+    "stylingEmptyHint": "Añade estilos de texto en la configuración.",
+    "rulesWithoutKeyHint": "Ninguna regla tiene una tecla. Asigna teclas a las reglas en la configuración."
   },
   "nav": {
     "aiChat": "Preguntar a la IA",
@@ -1555,7 +1556,9 @@
     "deleteRuleConfirmTitle": "¿Eliminar regla?",
     "deleteRuleConfirmMessage": "¿Eliminar «{name}»?",
     "unslottedRulesTitle": "Sin atajo asignado",
-    "assignFreeSlot": "Asignar tecla"
+    "assignFreeSlot": "Asignar tecla",
+    "unassignShortcut": "Quitar de la tecla",
+    "itemWithoutTextHint": "Sin texto no aparece en el menú."
   },
   "shortcuts": { "insertIntoEditor": "Insertar en el editor" },
   "theme": {
@@ -1883,7 +1886,8 @@
     "deleteConfirmTitle": "¿Eliminar prompt?",
     "deleteConfirmMessage": "¿Eliminar el prompt «{name}»?",
     "workspaceDisconnected": "Espacio desconectado",
-    "workspaceDisconnectedHint": "Este prompt pertenece a un espacio de trabajo que actualmente está desconectado."
+    "workspaceDisconnectedHint": "Este prompt pertenece a un espacio de trabajo que actualmente está desconectado.",
+    "notFound": "Este prompt ya no existe"
   },
   "listen": {
     "title": "Audio del sistema",

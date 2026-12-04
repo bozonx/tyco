@@ -113,6 +113,14 @@ describe('RuleLibraryMenu', () => {
     ])
   })
 
+  it('tells that the rules have no keys when none is on a key', () => {
+    setTransformations([{ id: 't-1', name: 'Polish', rule: 'Improve' }], {})
+
+    const wrapper = mountMenu()
+    expect(wrapper.text()).toContain('menu.rulesWithoutKeyHint')
+    expect(wrapper.text()).not.toContain('menu.transformationsEmptyHint')
+  })
+
   it('runs a rule, preserves source and result whitespace verbatim, and records instruction in history', async () => {
     setTransformations([
       { id: 't-1', name: 'Polish', rule: '  Make it concise  ' },

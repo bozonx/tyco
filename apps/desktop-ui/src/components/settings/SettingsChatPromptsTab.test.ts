@@ -152,19 +152,28 @@ describe('SettingsChatPromptsTab', () => {
     ).toEqual(['b'])
   })
 
-  it('drops the prompts left empty when it closes', async () => {
-    const { context, wrapper } = mountTab({
+  it('tells that a named prompt without a text is not in the menu', async () => {
+    const { wrapper } = mountTab({
       chatPrompts: {
-        items: [
-          { id: 'a', name: '', rule: ' ', profileId: '' },
-          { id: 'b', name: 'B', rule: '', profileId: '' },
-        ],
+        items: [{ id: 'b', name: 'B', rule: ' ', profileId: '' }],
       },
     })
-    wrapper.unmount()
-    expect(
-      context.draft.value.chatPrompts.items.map((item) => item.id)
-    ).toEqual(['b'])
+    await flushPromises()
+    expect(wrapper.text()).toContain('settings.itemWithoutTextHint')
+  })
+
+  it('shows a failed profile load with a retry', async () => {
+    desktop.backend.handle('list_ai_profiles', () => {
+      throw new Error('Workspace unavailable')
+    })
+    const { wrapper } = mountTab({
+      chatPrompts: {
+        items: [{ id: 'a', name: 'A', rule: 'Do', profileId: 'writer' }],
+      },
+    })
+    await flushPromises()
+    expect(wrapper.text()).toContain('Workspace unavailable')
+    expect(wrapper.text()).toContain('common.retry')
   })
 
   it('shows workspaceDisconnectedHint instead of profileMissing for disconnected workspaces', async () => {

@@ -56,11 +56,10 @@ export function addFavorite(
 export function updateFavorite(
   favorites: readonly FavoriteConfig[],
   id: string,
-  patch: string | Partial<Pick<FavoriteConfig, 'text' | 'name'>>
+  patch: Partial<Pick<FavoriteConfig, 'text' | 'name'>>
 ): FavoriteConfig[] {
-  const fields = typeof patch === 'string' ? { text: patch } : patch
   return favorites.map((item) =>
-    item.id === id ? { ...item, ...fields } : item
+    item.id === id ? { ...item, ...patch } : item
   )
 }
 
@@ -97,6 +96,13 @@ export function isFavoriteEmpty(
   item: Pick<FavoriteConfig, 'text'> & { name?: string }
 ): boolean {
   return !item.text.trim() && !item.name?.trim()
+}
+
+/** Whether a favorite has a name but no text, so the menu does not show it */
+export function isFavoriteWithoutText(
+  item: Pick<FavoriteConfig, 'text'> & { name?: string }
+): boolean {
+  return Boolean(item.name?.trim()) && !item.text.trim()
 }
 
 /** Moves a favorite from one index to another (drag-and-drop reordering). */

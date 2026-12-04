@@ -781,7 +781,8 @@
     "transformationsEmpty": "変換ルールが設定されていません",
     "transformationsEmptyHint": "設定でテキスト変換ルールを追加してください。",
     "stylingEmpty": "スタイルが設定されていません",
-    "stylingEmptyHint": "設定でテキストスタイルを追加してください。"
+    "stylingEmptyHint": "設定でテキストスタイルを追加してください。",
+    "rulesWithoutKeyHint": "キーが割り当てられたルールがありません。設定でルールにキーを割り当ててください。"
   },
   "nav": {
     "aiChat": "AIに質問",
@@ -1555,7 +1556,9 @@
     "deleteRuleConfirmTitle": "ルールを削除しますか？",
     "deleteRuleConfirmMessage": "「{name}」を削除しますか？",
     "unslottedRulesTitle": "ショートカット未割り当て",
-    "assignFreeSlot": "キーを割り当てる"
+    "assignFreeSlot": "キーを割り当てる",
+    "unassignShortcut": "キーから外す",
+    "itemWithoutTextHint": "テキストがないとメニューに表示されません。"
   },
   "shortcuts": { "insertIntoEditor": "エディターに挿入" },
   "theme": {
@@ -1879,7 +1882,8 @@
     "deleteConfirmTitle": "プロンプトを削除しますか？",
     "deleteConfirmMessage": "プロンプト「{name}」を削除しますか？",
     "workspaceDisconnected": "未接続のワークスペース",
-    "workspaceDisconnectedHint": "このプロンプトは現在接続されていないワークスペースに属しています。"
+    "workspaceDisconnectedHint": "このプロンプトは現在接続されていないワークスペースに属しています。",
+    "notFound": "このプロンプトはもう存在しません"
   },
   "listen": {
     "title": "システム音声",

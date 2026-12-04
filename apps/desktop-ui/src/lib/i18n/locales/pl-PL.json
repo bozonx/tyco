@@ -781,7 +781,8 @@
     "transformationsEmpty": "Brak skonfigurowanych transformacji",
     "transformationsEmptyHint": "Dodaj transformacje tekstu w ustawieniach.",
     "stylingEmpty": "Brak skonfigurowanych stylów",
-    "stylingEmptyHint": "Dodaj style tekstu w ustawieniach."
+    "stylingEmptyHint": "Dodaj style tekstu w ustawieniach.",
+    "rulesWithoutKeyHint": "Żadna reguła nie ma przypisanego klawisza. Przypisz klawisze regułom w ustawieniach."
   },
   "nav": {
     "aiChat": "Zapytaj AI",
@@ -1555,7 +1556,9 @@
     "deleteRuleConfirmTitle": "Usunąć regułę?",
     "deleteRuleConfirmMessage": "Usunąć „{name}”?",
     "unslottedRulesTitle": "Bez przypisanego skrótu",
-    "assignFreeSlot": "Przypisz klawisz"
+    "assignFreeSlot": "Przypisz klawisz",
+    "unassignShortcut": "Usuń z klawisza",
+    "itemWithoutTextHint": "Bez tekstu nie pojawi się w menu."
   },
   "shortcuts": { "insertIntoEditor": "Wstaw do edytora" },
   "theme": {
@@ -1883,7 +1886,8 @@
     "deleteConfirmTitle": "Usunąć prompt?",
     "deleteConfirmMessage": "Usunąć prompt „{name}”?",
     "workspaceDisconnected": "Odłączony obszar roboczy",
-    "workspaceDisconnectedHint": "Ten prompt należy do obszaru roboczego, który jest obecnie odłączony."
+    "workspaceDisconnectedHint": "Ten prompt należy do obszaru roboczego, który jest obecnie odłączony.",
+    "notFound": "Ten prompt już nie istnieje"
   },
   "listen": {
     "title": "Dźwięk systemu",

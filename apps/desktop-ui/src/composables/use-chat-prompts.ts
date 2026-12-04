@@ -18,7 +18,7 @@ export function useChatPrompts() {
     void aiProfilesStore.ensurePromptProfilesLoaded()
 
   const views = computed<ChatPromptView[]>(() =>
-    describeChatPrompts(desktopStore.userConfig.chatPrompts?.items, {
+    describeChatPrompts(desktopStore.userConfig.chatPrompts.items, {
       profiles: aiProfilesStore.profiles,
       areProfilesLoaded: aiProfilesStore.areProfilesLoaded,
       confirmedMissingProfileIds: aiProfilesStore.confirmedMissingProfileIds,

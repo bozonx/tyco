@@ -26,8 +26,8 @@
           size="xs"
           variant="ghost"
           @click="$emit('remove', index)"
-          :label="t('common.delete')"
-          icon="mdi:trash-can-outline"
+          :label="removeLabel ?? t('common.delete')"
+          :icon="removeIcon ?? 'mdi:trash-can-outline'"
         />
       </template>
 
@@ -62,6 +62,9 @@ const props = defineProps<{
   items: readonly (T | null | undefined)[]
   /** Pin the key to the top with the drag handle under it (multi-field items). */
   stacked?: boolean
+  /** What the button of a filled slot says and shows; deleting by default */
+  removeLabel?: string
+  removeIcon?: string
 }>()
 
 const emit = defineEmits<{

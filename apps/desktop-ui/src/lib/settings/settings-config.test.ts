@@ -26,6 +26,47 @@ describe('settings config preparation', () => {
     expect(result).toHaveProperty('aiRules', { chat: 'old' })
     expect(result.markdown).toBeDefined()
   })
+  it('drops library items left empty, with their slots and actions', () => {
+    const input = {
+      ...structuredClone(DEFAULT_USER_CONFIG),
+      styling: {
+        items: [
+          { id: 'empty', name: ' ', rule: ' ' },
+          { id: 'named', name: 'Formal', rule: '' },
+        ],
+        slots: { q: 'empty', w: 'named' },
+      },
+      chatPrompts: {
+        items: [
+          { id: 'p-empty', name: '', rule: '', profileId: '' },
+          { id: 'p-kept', name: '', rule: 'Explain', profileId: '' },
+        ],
+      },
+      favorites: {
+        items: [
+          { id: 'f-empty', text: ' ' },
+          { id: 'f-named', text: '', name: 'Signature' },
+        ],
+      },
+      actionPages: [
+        {
+          inputMode: 'selection',
+          slots: {
+            q: { type: 'styling', stylingId: 'empty' },
+            w: { type: 'chatPrompt', promptId: 'p-empty' },
+          },
+        },
+      ],
+    }
+    const result = model().prepare(input)
+    expect(result.styling).toEqual({
+      items: [{ id: 'named', name: 'Formal', rule: '' }],
+      slots: { w: 'named' },
+    })
+    expect(result.chatPrompts.items.map((item) => item.id)).toEqual(['p-kept'])
+    expect(result.favorites.items.map((item) => item.id)).toEqual(['f-named'])
+    expect(result.actionPages[0]?.slots).toEqual({})
+  })
   it('normalizes malformed nested settings and filters invalid library items', () => {
     const input = {
       ...structuredClone(DEFAULT_USER_CONFIG),
@@ -65,11 +106,8 @@ describe('settings config preparation', () => {
     const result = model().prepare(input)
     expect(input).toEqual(original)
     expect(result.transformations).toEqual({
-      items: [
-        { id: 'empty', name: ' ', rule: '' },
-        { id: 'kept', name: '', rule: 'Shorten' },
-      ],
-      slots: { q: 'empty', t: 'kept' },
+      items: [{ id: 'kept', name: '', rule: 'Shorten' }],
+      slots: { t: 'kept' },
     })
     expect(result.llm.tasks).toEqual({
       ...DEFAULT_USER_CONFIG.llm.tasks,

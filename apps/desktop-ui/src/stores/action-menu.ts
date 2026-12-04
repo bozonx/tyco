@@ -149,7 +149,7 @@ export const useActionMenuStore = defineStore('actionMenu', () => {
     areProfilesLoaded: () => aiProfilesStore.areProfilesLoaded,
     confirmedMissingProfileIds: () =>
       aiProfilesStore.confirmedMissingProfileIds,
-    chatPrompts: () => desktopStore.userConfig.chatPrompts?.items,
+    chatPrompts: () => desktopStore.userConfig.chatPrompts.items,
     openProfileChat: async (profileId, text, newChat) => {
       const profileChat = useProfileChatStore(profileId)
       if (newChat) await profileChat.attachToNewChat(text)

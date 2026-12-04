@@ -23,7 +23,13 @@
         <InlineNotice
           class="rule-library-notice"
           kind="info"
-          :message="t(props.kind.emptyHintKey)"
+          :message="
+            t(
+              hasRulesWithoutKey
+                ? 'menu.rulesWithoutKeyHint'
+                : props.kind.emptyHintKey
+            )
+          "
         >
           <Button size="sm" variant="ghost" tabindex="-1" @click="openSettings">
             {{ t('common.openSettings') }}
@@ -47,6 +53,7 @@ import {
   findSlotItem,
   slotItemLabel,
   slotItemList,
+  unslottedSlotItems,
 } from '../../lib/shortcut-slots/slot-library'
 import type { ActionItem } from '../../stores/action-menu'
 import { useDesktopStore } from '../../stores/desktop'
@@ -117,6 +124,10 @@ const leftLetterKeys = computed<(ActionItem | undefined)[]>(() =>
   )
 )
 const hasRules = computed(() => leftLetterKeys.value.some(Boolean))
+/** The menu shows only the rules on keys; the others are in the settings */
+const hasRulesWithoutKey = computed(() =>
+  unslottedSlotItems(library()).some((item) => item.rule.trim())
+)
 
 function openSettings() {
   void ipcStore.callOrNotify('activate_mode', {

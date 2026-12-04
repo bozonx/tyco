@@ -96,6 +96,7 @@ import { describeError } from '../../lib/errors/describe-error'
 import { clientLogger } from '../../lib/logger'
 import type { VoiceMenuParams } from '../../lib/modals/menu-modal-params'
 import { isModeOfWindow } from '../../lib/navigation/routes'
+import { slotItemList } from '../../lib/shortcut-slots/slot-library'
 import {
   isRetryableDictationError,
   isSettingsFixableDictationError,
@@ -104,7 +105,6 @@ import { resolveDictationTarget } from '../../lib/stt/dictation-target'
 import { liveTranscriptText } from '../../lib/stt/live-transcript'
 import type { VoiceFinishIntent } from '../../lib/stt/voice-finish-intent'
 import { createVoiceRecognition } from '../../lib/stt/voice-recognition'
-import { stylingSlotList } from '../../lib/styling/styling-library'
 import { joinWords } from '../../lib/text/word-spacing'
 import { createKeyPressTracker } from '../../lib/ui/key-press-tracker'
 import { isTextEntryTarget } from '../../lib/ui/text-entry-target'
@@ -464,7 +464,7 @@ const isStylingBarEnabled = computed(
   () => desktopStore.userConfig.stt?.isStylingBarEnabled ?? false
 )
 const stylingPresets = computed(() =>
-  stylingSlotList(desktopStore.userConfig.styling)
+  slotItemList(desktopStore.userConfig.styling)
 )
 const hasConfiguredStyles = computed(() =>
   stylingPresets.value.some((item) => Boolean(item?.rule.trim()))

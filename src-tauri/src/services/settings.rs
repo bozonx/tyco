@@ -268,7 +268,13 @@ fn save_attempt(
     if version::is_newer_than_supported(&previous) {
         return Err(persist::newer_config_error());
     }
-    let mut next = merge::merge_config(&previous, &base, &next)?;
+    let mut merged = merge::merge_config(&previous, &base, &next)?;
+    if merged != next {
+        // edits of another window may leave a rule in two slots; what this
+        // window sent alone is validated as it is
+        schema::repair_library_slots(&mut merged);
+    }
+    let mut next = merged;
     schema::prune_device_references(&mut next);
     schema::validate_user_config(&next)?;
     // what another device synced comes first: the history settings, among
@@ -454,6 +460,34 @@ mod tests {
             ["prepare", "write", "cleanup", "publish"]
         );
     }
+    #[test]
+    fn a_rule_two_windows_moved_apart_keeps_one_slot() {
+        let state = state();
+        let base = Value::clone(&state.user_config());
+        let host = Host::default();
+        let moved_to = |key: &str| {
+            let mut next = base.clone();
+            next["transformations"]["slots"] = serde_json::json!({ key: "deep-edit" });
+            next
+        };
+        save_with(&state, &host, moved_to("w"), base.clone()).unwrap();
+        let saved = save_with(&state, &host, moved_to("e"), base).unwrap();
+        assert_eq!(
+            saved.settings.user_config["transformations"]["slots"],
+            serde_json::json!({ "w": "deep-edit" })
+        );
+    }
+
+    #[test]
+    fn a_rule_in_two_slots_from_one_window_is_refused() {
+        let state = state();
+        let base = Value::clone(&state.user_config());
+        let mut next = base.clone();
+        next["transformations"]["slots"] =
+            serde_json::json!({ "q": "deep-edit", "w": "deep-edit" });
+        assert!(save_with(&state, &Host::default(), next, base).is_err());
+    }
+
     #[test]
     fn a_failed_save_neither_cleans_up_nor_publishes() {
         let state = state();

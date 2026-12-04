@@ -781,7 +781,8 @@
     "transformationsEmpty": "Keine Transformationen eingerichtet",
     "transformationsEmptyHint": "Fügen Sie Texttransformationen in den Einstellungen hinzu.",
     "stylingEmpty": "Keine Stile eingerichtet",
-    "stylingEmptyHint": "Fügen Sie Textstile in den Einstellungen hinzu."
+    "stylingEmptyHint": "Fügen Sie Textstile in den Einstellungen hinzu.",
+    "rulesWithoutKeyHint": "Keiner Regel ist eine Taste zugewiesen. Weisen Sie den Regeln in den Einstellungen Tasten zu."
   },
   "nav": {
     "aiChat": "KI fragen",
@@ -1555,7 +1556,9 @@
     "deleteRuleConfirmTitle": "Regel löschen?",
     "deleteRuleConfirmMessage": "„{name}“ löschen?",
     "unslottedRulesTitle": "Ohne Tastenkürzel",
-    "assignFreeSlot": "Tastenkürzel zuweisen"
+    "assignFreeSlot": "Tastenkürzel zuweisen",
+    "unassignShortcut": "Von der Taste entfernen",
+    "itemWithoutTextHint": "Ohne Text erscheint es nicht im Menü."
   },
   "shortcuts": { "insertIntoEditor": "In den Editor einfügen" },
   "theme": {
@@ -1883,7 +1886,8 @@
     "deleteConfirmTitle": "Prompt löschen?",
     "deleteConfirmMessage": "Prompt „{name}“ löschen?",
     "workspaceDisconnected": "Getrennter Arbeitsbereich",
-    "workspaceDisconnectedHint": "Dieser Prompt gehört zu einem Arbeitsbereich, der derzeit getrennt ist."
+    "workspaceDisconnectedHint": "Dieser Prompt gehört zu einem Arbeitsbereich, der derzeit getrennt ist.",
+    "notFound": "Dieser Prompt existiert nicht mehr"
   },
   "listen": {
     "title": "Systemaudio",

@@ -56,7 +56,12 @@
                 @update:model-value="updateFavoriteText(favorite.id, $event)"
               />
               <InlineNotice
-                v-if="duplicateIds.has(favorite.id)"
+                v-if="isFavoriteWithoutText(favorite)"
+                kind="info"
+                :message="t('settings.itemWithoutTextHint')"
+              />
+              <InlineNotice
+                v-else-if="duplicateIds.has(favorite.id)"
                 kind="warning"
                 :message="t('toast.favoriteAlreadyExists')"
               />
@@ -85,7 +90,6 @@
           })
         "
         :confirm-text="t('common.delete')"
-        danger
         @confirm="confirmDeleteFavorite"
         @cancel="favoriteToDelete = null"
       />
@@ -94,7 +98,7 @@
 </template>
 
 <script setup lang="ts">
-import { type CSSProperties, computed, nextTick, onUnmounted, ref } from 'vue'
+import { type CSSProperties, computed, nextTick, ref } from 'vue'
 
 import { useI18n } from '../../composables/use-i18n'
 import { useSettingsContext } from '../../composables/use-settings-context'
@@ -104,6 +108,7 @@ import {
   duplicateFavoriteIds,
   favoritePreview,
   isFavoriteEmpty,
+  isFavoriteWithoutText,
   removeFavorite,
   reorderFavorites,
   updateFavorite,
@@ -125,7 +130,7 @@ const { draft: userConfig } = useSettingsContext()
 const listRef = ref<HTMLElement | null>(null)
 
 const favorites = computed<FavoriteConfig[]>(
-  () => userConfig.value.favorites?.items ?? []
+  () => userConfig.value.favorites.items
 )
 const duplicateIds = computed(() => duplicateFavoriteIds(favorites.value))
 
@@ -193,13 +198,7 @@ function confirmDeleteFavorite() {
   }
 }
 
-onUnmounted(() => {
-  const current = favorites.value
-  const kept = current.filter((item) => !isFavoriteEmpty(item))
-  if (kept.length !== current.length) {
-    userConfig.value.favorites = { items: kept }
-  }
-})
+// a favorite left without a name and a text is not saved, see `settings-config.ts`
 </script>
 
 <style scoped>
