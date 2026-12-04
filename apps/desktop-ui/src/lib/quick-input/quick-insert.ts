@@ -7,7 +7,6 @@ import {
   ensureSafeCorrection,
   isUnsafeCorrection,
 } from '../correction/safe-replacement'
-import { CorrectionAbortedError } from './quick-correction'
 import { historyFailureOf } from '../history/history-failure'
 import type { BufferedPendingAction } from '../modals/menu-modal-params'
 
@@ -57,14 +56,16 @@ export interface QuickInsertDependencies {
     sourceText: string
   ) => Promise<boolean | void> | boolean | void
   reportError: (error: unknown) => void
+  /** A failed correction of a submission; `text` is the text as typed */
+  reportCorrectionFailure?: (error: unknown, text: string) => void
   /** Whether the error means the correction was stopped, not that it failed */
   isAborted?: (error: unknown) => boolean
 }
 
 interface QuickInsertRun {
   owner?: number | void
-  /** The history entry of the text before the correction */
-  sourceId?: string | null
+  /** The history entry of the text before the correction, once written */
+  sourceSaved?: Promise<string | null>
 }
 
 /** Owns a submission until insertion starts; abandoned results cannot paste. */
@@ -101,7 +102,7 @@ export function createQuickInsert(deps: QuickInsertDependencies) {
 
   /** Marks the source of `run` as failed, or cancelled when `run` is over */
   const saveFailure = async (run: QuickInsertRun, error?: unknown) => {
-    if (!deps.saveSourceFailure || !run.sourceId) return
+    if (!deps.saveSourceFailure) return
     const isCancelled =
       active !== run || (error !== undefined && !!deps.isAborted?.(error))
     const failure = historyFailureOf(
@@ -111,8 +112,10 @@ export function createQuickInsert(deps: QuickInsertDependencies) {
         : deps.describeError?.(error),
       isCancelled
     )
+    const sourceId = await run.sourceSaved
+    if (!sourceId) return
     try {
-      await deps.saveSourceFailure(run.sourceId, failure)
+      await deps.saveSourceFailure(sourceId, failure)
     } catch (historyError) {
       deps.reportHistoryError?.(historyError)
     }
@@ -128,22 +131,22 @@ export function createQuickInsert(deps: QuickInsertDependencies) {
   }
 
   /**
-   * The correction of `text`; the typed text reaches the history first, so a
-   * failed request or a closed window does not lose it
+   * The correction of `text`. The typed text goes to the history beside the
+   * request, so a failed request or a closed window does not lose it, and a
+   * slow write does not hold the correction up
    */
   const correctWithHistory = async (
     run: QuickInsertRun,
     text: string,
     customCorrect?: (text: string) => Promise<string>
-  ): Promise<{ result: string; sourceId: string | null }> => {
-    const sourceId = await saveSource(text)
-    run.sourceId = sourceId
-    if (active !== run) throw new CorrectionAbortedError()
-    const result = customCorrect
-      ? await customCorrect(text)
-      : await deps.correct(text)
-    return { result, sourceId }
+  ): Promise<string> => {
+    run.sourceSaved = saveSource(text)
+    return customCorrect ? await customCorrect(text) : await deps.correct(text)
   }
+
+  /** Records `result` as the correction of the source of `run` */
+  const recordResult = async (run: QuickInsertRun, result: string) =>
+    saveSourceResult((await run.sourceSaved) ?? null, result)
 
   const start = async (
     text: string,
@@ -153,12 +156,9 @@ export function createQuickInsert(deps: QuickInsertDependencies) {
     const run: QuickInsertRun = {}
     active = run
     run.owner = deps.setPending(cancel)
+    let recorded: Promise<void> | undefined
     try {
-      const { result, sourceId } = await correctWithHistory(
-        run,
-        text,
-        customCorrect
-      )
+      const result = await correctWithHistory(run, text, customCorrect)
       if (active !== run) {
         await saveFailure(run)
         return
@@ -170,8 +170,8 @@ export function createQuickInsert(deps: QuickInsertDependencies) {
         ensureSafeCorrection(text, replacement)
       } catch (error) {
         if (!isUnsafeCorrection(error) || !deps.openStep) throw error
-        await saveSourceResult(sourceId, replacement)
-        if (active === run && deps.isPending?.(run.owner) !== false) {
+        recorded = recordResult(run, replacement)
+        if (deps.isPending?.(run.owner) !== false) {
           active = null
           deps.clearPending(run.owner)
           deps.reportError(error)
@@ -183,26 +183,30 @@ export function createQuickInsert(deps: QuickInsertDependencies) {
         }
         return
       }
-      await saveSourceResult(sourceId, replacement)
-      if (active !== run || deps.isPending?.(run.owner) === false) {
-        return
-      }
+      // the history write does not hold up the insertion
+      recorded = recordResult(run, replacement)
+      if (deps.isPending?.(run.owner) === false) return
       try {
         await deps.insert(replacement)
       } catch (error) {
         if (active === run && !deps.isAborted?.(error)) deps.reportError(error)
         return
       }
-      // recorded once it left the app; the write does not hold up the insertion
-      void saveOutput(replacement)
+      // recorded once it left the app, after the result it comes from
+      void recorded.then(() => saveOutput(replacement))
     } catch (error) {
-      if (active === run && !deps.isAborted?.(error)) deps.reportError(error)
+      if (active === run && !deps.isAborted?.(error)) {
+        if (deps.reportCorrectionFailure)
+          deps.reportCorrectionFailure(error, text)
+        else deps.reportError(error)
+      }
       await saveFailure(run, error)
     } finally {
       if (active === run) {
         active = null
         deps.clearPending(run.owner)
       }
+      await recorded
     }
   }
 
@@ -221,12 +225,9 @@ export function createQuickInsert(deps: QuickInsertDependencies) {
     run.owner = deps.setPending(cancel, { allowBufferedIntent: true })
     let step: QuickInsertStepParams
     let succeeded = false
+    let recorded: Promise<void> | undefined
     try {
-      const { result, sourceId } = await correctWithHistory(
-        run,
-        text,
-        customCorrect
-      )
+      const result = await correctWithHistory(run, text, customCorrect)
       if (active !== run) {
         await saveFailure(run)
         return
@@ -234,11 +235,7 @@ export function createQuickInsert(deps: QuickInsertDependencies) {
       if (!result.trim()) throw new Error('Correction returned empty text')
       // the step may end without an output: an unchanged text is a
       // correction too, not a failed one
-      await saveSourceResult(sourceId, result)
-      if (active !== run) {
-        await saveFailure(run)
-        return
-      }
+      recorded = recordResult(run, result)
       succeeded = true
       step = {
         text: result,
@@ -263,8 +260,11 @@ export function createQuickInsert(deps: QuickInsertDependencies) {
       } catch (error) {
         deps.reportError(error)
         deps.openStep?.(step)
+        await recorded
         return
       }
+      // recorded before the action can make an output of it
+      await recorded
       if (typeof buffered === 'object' && buffered !== null) {
         if (showResult) deps.openStep?.(step)
         await deps.executeBufferedIntent(buffered, step.text, text)
@@ -278,6 +278,7 @@ export function createQuickInsert(deps: QuickInsertDependencies) {
       if (handled !== false) return
     }
     if (showResult) deps.openStep?.(step)
+    await recorded
   }
 
   const insertDirect = async (text: string): Promise<void> => {

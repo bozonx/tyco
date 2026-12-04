@@ -12,7 +12,10 @@ use super::{
 use crate::errors::AppError;
 
 /// A run the webview never finished, e.g. because it was reloaded, must not
-/// turn every later hotkey press into a cancellation.
+/// turn every later hotkey press into a cancellation. Kept above the longest
+/// correction the webview waits for (`CORRECTION_TIMEOUT_MAX_MS` in
+/// `apps/desktop-ui/src/lib/correction/correction-timeout.ts`), so a second
+/// press still cancels a run that waits for the model.
 pub(super) const ABANDONED_RUN_AGE: Duration = Duration::from_secs(180);
 
 /// The run a trigger found, see `SelectionRunCoordinator::take_active_at`.

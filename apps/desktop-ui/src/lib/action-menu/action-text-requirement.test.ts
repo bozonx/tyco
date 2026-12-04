@@ -59,7 +59,7 @@ describe('action-text-requirement', () => {
     })
 
     it('validates correction minLength', () => {
-      const tooShort = validateActionText('correction', 'short')
+      const tooShort = validateActionText('correction', 'ab')
       expect(tooShort.valid).toBe(false)
       expect(tooShort.reason).toBe('tooShort')
       expect(tooShort.toastKey).toBe('toast.textTooShortForCorrection')

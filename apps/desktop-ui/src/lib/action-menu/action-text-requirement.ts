@@ -1,5 +1,7 @@
 import { APP_CONFIG } from '@tyco/shared'
 
+import { isLongEnoughForCorrection } from '../correction/correction-length'
+
 /**
  * Matches characters from Han (Chinese), Hiragana, Katakana, and Hangul
  * (Korean) scripts.
@@ -67,7 +69,7 @@ export function validateActionText(
   if (actionId === 'correction' || actionId === 'directCorrection') {
     const minLength =
       options?.minCorrectionLength ?? APP_CONFIG.minCorrectionLength
-    if (trimmed.length < minLength) {
+    if (!isLongEnoughForCorrection(trimmed, minLength)) {
       return {
         valid: false,
         reason: 'tooShort',

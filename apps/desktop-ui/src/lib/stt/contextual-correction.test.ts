@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createContextualCorrectionModel } from './contextual-correction'
+import {
+  createContextualCorrectionModel,
+  isMinimalEdit,
+} from './contextual-correction'
 
 const response = (old: string, next: string) => ({
   edits: [{ old, new: next, reason: 'Sound-alike recognition error' }],
@@ -209,5 +212,29 @@ describe('contextual correction', () => {
     expect(await model.finish('Call Jon tomorrow. Meet Mari later.')).toBe(
       'Call John tomorrow. Meet Mary later.'
     )
+  })
+})
+
+describe('isMinimalEdit', () => {
+  const context = 'We met at the office on Monday and talked for an hour. '
+
+  it('accepts a sound-alike fix inside a long context', () => {
+    expect(isMinimalEdit(`${context}Their plan`, `${context}There plan`)).toBe(
+      true
+    )
+  })
+
+  it('rejects a rewrite that a long context would dilute', () => {
+    expect(
+      isMinimalEdit(
+        `${context}${context}we should go`,
+        `${context}${context}let us leave now`
+      )
+    ).toBe(false)
+  })
+
+  it('rejects a changed span too long to check', () => {
+    const long = 'a'.repeat(300)
+    expect(isMinimalEdit(long, `${long}b`.replace('a', 'c'))).toBe(false)
   })
 })

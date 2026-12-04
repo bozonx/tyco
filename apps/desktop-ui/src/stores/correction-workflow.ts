@@ -10,6 +10,8 @@ import {
   CorrectionAbortedError,
   isCorrectionAborted,
 } from '../lib/quick-input/quick-correction'
+import { isUnsafeCorrection } from '../lib/correction/safe-replacement'
+import { useDesktopStore } from './desktop'
 import {
   createQuickInsert,
   type QuickInsertDependencies,
@@ -25,6 +27,17 @@ export const useCorrectionWorkflowStore = defineStore(
   'correctionWorkflow',
   () => {
     const { toastKey, toastText } = useToastStore()
+    const desktopStore = useDesktopStore()
+    /** A correction to review is not a failure: it is there to look at */
+    const reportError = (error: unknown) =>
+      toastText(
+        describeError(error, translate),
+        isUnsafeCorrection(error) ? 'warn' : 'error'
+      )
+    /** The text of the quick input, not a text that only looks the same */
+    const isQuickInputText = (text: string) =>
+      desktopStore.desktopState.mode === 'quickInput' &&
+      text === quickInput.value
     const menuModalsStore = useMenuModalsStore()
     const historyStore = useHistoryStore()
     const quickInput = useQuickInputStore()
@@ -64,7 +77,7 @@ export const useCorrectionWorkflowStore = defineStore(
         try {
           // the text of the quick input ends its record as the source: a
           // separate source would take the record's entry from under it
-          return text === quickInput.value
+          return isQuickInputText(text)
             ? await quickInput.saveSource(text, 'correction')
             : await historyStore.saveSource(text, 'correction')
         } catch {
@@ -87,13 +100,12 @@ export const useCorrectionWorkflowStore = defineStore(
         }
       },
       describeError: (error) => describeError(error, translate),
-      reportError: (error) => {
-        toastText(describeError(error, translate), 'error')
-      },
+      reportError,
       isAborted: isCorrectionAborted,
     })
 
-    const createInsertCorrector = () => {
+    /** `isLive`: the quick input, whose submission ends its live correction */
+    const createInsertCorrector = (isLive: boolean) => {
       let controller: AbortController | null = null
       return {
         correct: (text: string) => {
@@ -105,7 +117,7 @@ export const useCorrectionWorkflowStore = defineStore(
         },
         cancelCorrection: () => {
           controller?.abort()
-          corrector.cancelLive()
+          if (isLive) corrector.cancelLive()
         },
       }
     }
@@ -141,17 +153,26 @@ export const useCorrectionWorkflowStore = defineStore(
         owner !== undefined && menuModalsStore.isPendingModal(owner),
       consumeBufferedIntent: menuModalsStore.consumeBufferedIntent,
       executeBufferedIntent: runBufferedIntent,
-      reportError: (error: unknown) =>
-        toastText(describeError(error, translate), 'error'),
+      reportError,
       isAborted: isCorrectionAborted,
     }
     const quickInsert = createQuickInsert({
       ...quickInsertDependencies,
-      ...createInsertCorrector(),
+      ...createInsertCorrector(true),
+      // offline the typed text can still go out as it is
+      reportCorrectionFailure: (error, text) =>
+        toastText(describeError(error, translate), 'error', {
+          action: {
+            label: translate('write.insertOriginal'),
+            run: () => {
+              if (isQuickInputText(text)) void quickInsert.insertDirect(text)
+            },
+          },
+        }),
     })
     const directCorrection = createQuickInsert({
       ...quickInsertDependencies,
-      ...createInsertCorrector(),
+      ...createInsertCorrector(false),
       saveSource: (text) => historyStore.saveSource(text, 'correction'),
       saveOutput: (text) => historyStore.saveOutput(text),
     })

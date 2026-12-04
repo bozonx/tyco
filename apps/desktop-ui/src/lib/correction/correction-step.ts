@@ -105,12 +105,13 @@ export function createCorrectionStep(deps: CorrectionStepDependencies) {
     })
     controllers.set(controller, owner)
 
-    const sourceId = deps.saveSource ? await deps.saveSource(text) : null
-    if (controller.signal.aborted || deps.isPending?.(owner) === false) {
-      deps.clearPending(owner)
-      await deps.saveSourceFailure?.(sourceId, { kind: 'cancelled' })
-      return
-    }
+    // the history write runs beside the request: a slow one holds up neither
+    // the model nor the result
+    const sourceSaved = deps.saveSource
+      ? deps.saveSource(text).catch(() => null)
+      : Promise.resolve(null)
+    const saveFailure = async (failure: EditorHistoryFailure) =>
+      deps.saveSourceFailure?.(await sourceSaved, failure)
 
     let result: string
     try {
@@ -121,30 +122,30 @@ export function createCorrectionStep(deps: CorrectionStepDependencies) {
       deps.clearPending(owner)
       const isCancelled =
         controller.signal.aborted || Boolean(deps.isAborted?.(error))
-      await deps.saveSourceFailure?.(
-        sourceId,
+      if (!isCancelled) deps.reportError(error)
+      await saveFailure(
         historyFailureOf(
           error,
           isCancelled ? undefined : deps.describeError?.(error),
           isCancelled
         )
       )
-      if (isCancelled) return
-      deps.reportError(error)
       return
     }
     if (controller.signal.aborted) {
       deps.clearPending(owner)
-      await deps.saveSourceFailure?.(sourceId, { kind: 'cancelled' })
+      await saveFailure({ kind: 'cancelled' })
       return
     }
-    if (deps.saveSourceResult) {
-      await deps.saveSourceResult(sourceId, result)
-    } else {
-      await deps.saveResult?.(text, result)
-    }
-    const showResult =
-      !controller.signal.aborted && (deps.isPending?.(owner) ?? true)
+    // recorded before a buffered action can make an output of it
+    const recorded = (async () => {
+      if (deps.saveSourceResult) {
+        await deps.saveSourceResult(await sourceSaved, result)
+      } else {
+        await deps.saveResult?.(text, result)
+      }
+    })()
+    const showResult = deps.isPending?.(owner) ?? true
     const buffered = showResult
       ? (deps.consumeBufferedIntent?.() ?? null)
       : null
@@ -155,13 +156,16 @@ export function createCorrectionStep(deps: CorrectionStepDependencies) {
       } catch (error) {
         deps.reportError(error)
         deps.openStep({ ...base, ...resultParams(text, result) })
+        await recorded
         return
       }
       if (typeof buffered === 'object' && buffered !== null) {
         deps.openStep({ ...base, ...resultParams(text, result) })
+        await recorded
         await deps.executeBufferedIntent(buffered, result, text, extra)
         return
       }
+      await recorded
       const handled = await deps.executeBufferedIntent(
         buffered,
         result,
@@ -171,6 +175,7 @@ export function createCorrectionStep(deps: CorrectionStepDependencies) {
       if (handled !== false) return
     }
     if (showResult) deps.openStep({ ...base, ...resultParams(text, result) })
+    await recorded
   }
 
   const start = async (text: string, extra: CorrectionStepExtra = {}) => {

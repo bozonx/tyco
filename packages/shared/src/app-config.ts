@@ -56,7 +56,8 @@ Help the user draft, transform or understand text. When they ask for text to ins
 `
 
 export const APP_CONFIG = {
-  minCorrectionLength: 10,
+  /** A single short word still gets corrected: teh → the */
+  minCorrectionLength: 3,
   minTransformationLength: 2,
   minStylingLength: 2,
   /** Shorter non-CJK texts are not worth a translation request */

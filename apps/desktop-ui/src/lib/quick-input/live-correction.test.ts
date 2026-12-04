@@ -26,6 +26,7 @@ interface TestSetupOptions {
   boundaryCooldownMs?: number
   typingTimeoutMs?: number
   minLength?: number
+  requestTimeoutPerCharMs?: number
 }
 
 function setup(options: TestSetupOptions = {}) {
@@ -56,6 +57,7 @@ function setup(options: TestSetupOptions = {}) {
     minLength: options.minLength ?? DEFAULT_MIN_LIVE_LENGTH,
     requestTimeoutMs,
     finalRequestTimeoutMs,
+    requestTimeoutPerCharMs: options.requestTimeoutPerCharMs ?? 0,
   }
 
   const model = createLiveCorrection(deps)
@@ -474,6 +476,56 @@ describe('createLiveCorrection', () => {
       'Fixed: Retry me'
     )
     expect(model.status.value).toBe('ready')
+  })
+
+  it('gives a longer text a longer preview timeout', () => {
+    const { deps, model, fireTimer, advanceTime } = setup({
+      requestTimeoutPerCharMs: 10,
+    })
+    deps.correct.mockImplementationOnce(() => new Promise<string>(() => {}))
+    const text = 'x'.repeat(1000)
+    model.handleInput(text)
+    advanceTime(DEFAULT_LIVE_DEBOUNCE_MS)
+    fireTimer()
+    const delays = deps.setTimer.mock.calls.map(([, delay]) => delay)
+    expect(delays).toContain(DEFAULT_LIVE_REQUEST_TIMEOUT_MS + 10_000)
+  })
+
+  it.each(['Done…\n', 'Line\n', '終わり。'])(
+    'corrects at once at the end of a sentence or line: %j',
+    (text) => {
+      const { deps, model, advanceTime } = setup()
+      advanceTime(DEFAULT_BOUNDARY_COOLDOWN_MS)
+      model.handleInput(text)
+      expect(deps.correct).toHaveBeenCalledWith(text, expect.any(AbortSignal))
+    }
+  )
+
+  it('keeps a final correction across a settings change without caching it', async () => {
+    const { deps, model } = setup()
+    let resolve!: (value: string) => void
+    deps.correct.mockImplementationOnce(
+      () => new Promise<string>((res) => (resolve = res))
+    )
+    const final = model.getFinalCorrection('Final text')
+    model.invalidate()
+    const signal = deps.correct.mock.calls[0]![1] as AbortSignal
+    expect(signal.aborted).toBe(false)
+    resolve('Old rules')
+    await expect(final).resolves.toBe('Old rules')
+    expect(model.getCachedCorrection('Final text')).toBeUndefined()
+  })
+
+  it('aborts a preview on a settings change', () => {
+    const { deps, model, fireTimer, advanceTime } = setup()
+    deps.correct.mockImplementationOnce(() => new Promise<string>(() => {}))
+    model.handleInput('Preview text')
+    advanceTime(DEFAULT_LIVE_DEBOUNCE_MS)
+    fireTimer()
+    model.invalidate()
+    const signal = deps.correct.mock.calls[0]![1] as AbortSignal
+    expect(signal.aborted).toBe(true)
+    expect(model.status.value).toBe('idle')
   })
 
   it('cancels and resets on dispose', () => {

@@ -1,5 +1,6 @@
 import type { CoreOperationId, LlmTask } from '@tyco/shared'
 
+import { isCorrectionAborted } from '../quick-input/quick-correction'
 import { LlmError } from '../llm/llm-client'
 import { getLanguageLabelKey } from '../locale/language'
 import {
@@ -114,7 +115,9 @@ function transformTool(
           return { ok: false, messageKey: 'selection.emptyResult' }
         return meta ? { ok: true, content, meta } : { ok: true, content }
       } catch (error) {
-        if (call.signal.aborted) return { ok: false, cancelled: true }
+        // a corrector that was shut down stops its requests as well
+        if (call.signal.aborted || isCorrectionAborted(error))
+          return { ok: false, cancelled: true }
         return {
           ok: false,
           message: deps.describeError(error),

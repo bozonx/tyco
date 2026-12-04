@@ -1,4 +1,9 @@
-import type { AppConfig, UserConfig, ChatMessage } from '@tyco/shared'
+import {
+  keepSurroundingWhitespace,
+  type AppConfig,
+  type UserConfig,
+  type ChatMessage,
+} from '@tyco/shared'
 import { ZodError } from 'zod'
 import { LlmInstructionKind } from '../../types'
 import {
@@ -159,9 +164,11 @@ export function createLlmActions(deps: LlmActionsDependencies) {
       instructions: deps.getAppConfig().aiInstructions[kind],
       rules,
     })
+    // a correction keeps the whitespace around the text: models drop a
+    // leading indent or a trailing line break, which would read as an edit
     const cleaned =
-      kind === LlmInstructionKind.CORRECTION && result
-        ? cleanLlmOutput(result, text)
+      kind === LlmInstructionKind.CORRECTION && result.trim()
+        ? keepSurroundingWhitespace(text, cleanLlmOutput(result, text))
         : result
     if (
       kind === LlmInstructionKind.CORRECTION &&

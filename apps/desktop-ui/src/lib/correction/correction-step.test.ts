@@ -82,21 +82,46 @@ describe('createCorrectionStep', () => {
     expect(deps.saveResult).toHaveBeenCalledWith('helo', 'hello')
   })
 
-  it('does not reopen an old correction or execute its action after saving to history', async () => {
-    const history = deferred<void>()
-    const saveResult = vi.fn(() => history.promise)
+  it('shows the result without waiting for the history', async () => {
+    const source = deferred<string | null>()
+    const saveSourceResult = vi.fn().mockResolvedValue(undefined)
+    const { menu, request, deps, step } = setup({
+      saveSource: () => source.promise,
+      saveSourceResult,
+    })
+    const done = step.start('helo')
+    // the request starts before the source is in the history
+    expect(deps.correct).toHaveBeenCalledOnce()
+    request.resolve('hello')
+    await vi.waitFor(() =>
+      expect(menu.currentModalParams.value).toMatchObject({ text: 'hello' })
+    )
+    source.resolve('source-id')
+    await done
+    expect(saveSourceResult).toHaveBeenCalledWith('source-id', 'hello')
+  })
+
+  it('records the result before a buffered action runs on it', async () => {
+    const source = deferred<string | null>()
     const executeBufferedIntent = vi.fn()
-    const { menu, request, step } = setup({ saveResult, executeBufferedIntent })
+    const { menu, request, step } = setup({
+      saveSource: () => source.promise,
+      saveSourceResult: vi.fn().mockResolvedValue(undefined),
+      executeBufferedIntent,
+    })
     const done = step.start('helo')
     menu.setBufferedIntent('copy')
     request.resolve('hello')
-    await vi.waitFor(() => expect(saveResult).toHaveBeenCalledOnce())
-    menu.startScenario(MenuModals.INSERT, { text: 'New scenario' })
-    history.resolve()
-    await done
-    expect(menu.currentModalParams.value).toEqual({ text: 'New scenario' })
-    expect(menu.menuBreadcrumbs.value).toHaveLength(1)
+    await new Promise((resolve) => setTimeout(resolve))
     expect(executeBufferedIntent).not.toHaveBeenCalled()
+    source.resolve('source-id')
+    await done
+    expect(executeBufferedIntent).toHaveBeenCalledWith(
+      'copy',
+      'hello',
+      'helo',
+      {}
+    )
   })
 
   it('opens a correction made in advance without waiting', async () => {

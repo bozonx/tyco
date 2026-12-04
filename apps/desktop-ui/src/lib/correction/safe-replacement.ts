@@ -18,29 +18,48 @@ const lineShape = (text: string) =>
 const words = (text: string) =>
   text.match(/[\p{L}\p{M}\p{N}]+(?:[’'][\p{L}\p{M}\p{N}]+)*/gu) ?? []
 
-function isSmallSpellingEdit(source: string, result: string): boolean {
-  const before = source.normalize('NFC').toLowerCase()
-  const after = result.normalize('NFC').toLowerCase()
-  if (before === after) return true
-  // Short words and contractions can change meaning with a single letter.
-  if (
-    Math.min(before.length, after.length) < 4 ||
-    Math.abs(before.length - after.length) > 1 ||
-    /['’\p{N}]/u.test(before + after)
-  )
-    return false
+const APOSTROPHES = /['’]/gu
+
+/** Case, Unicode form and the optional Russian ё do not make a word different */
+const foldWord = (word: string) =>
+  word.normalize('NFC').toLowerCase().replace(/ё/gu, 'е')
+
+/** One letter added, removed or replaced, or two adjacent letters swapped */
+function isSingleEdit(before: string, after: string): boolean {
   let index = 0
   while (before[index] === after[index]) index++
   const rest = before.slice(index)
   const replacement = after.slice(index)
   if (rest.length < replacement.length) return rest === replacement.slice(1)
   if (rest.length > replacement.length) return rest.slice(1) === replacement
-  return (
-    rest.slice(1) === replacement.slice(1) ||
-    (rest[0] === replacement[1] &&
-      rest[1] === replacement[0] &&
-      rest.slice(2) === replacement.slice(2))
-  )
+  return rest.slice(1) === replacement.slice(1) || isSwap(rest, replacement)
+}
+
+const isSwap = (rest: string, replacement: string) =>
+  rest.length >= 2 &&
+  rest[0] === replacement[1] &&
+  rest[1] === replacement[0] &&
+  rest.slice(2) === replacement.slice(2)
+
+function isSmallSpellingEdit(source: string, result: string): boolean {
+  const before = foldWord(source)
+  const after = foldWord(result)
+  if (before === after) return true
+  // a missing or extra apostrophe: dont → don't, its → it's
+  if (before.replace(APOSTROPHES, '') === after.replace(APOSTROPHES, ''))
+    return true
+  // other edits of contractions and numbers can change the meaning
+  if (/['’\p{N}]/u.test(before + after)) return false
+  const length = Math.min(before.length, after.length)
+  if (length < 3 || Math.abs(before.length - after.length) > 1) return false
+  if (before.length !== after.length)
+    return length >= 4 && isSingleEdit(before, after)
+  let index = 0
+  while (before[index] === after[index]) index++
+  // in a short word one other letter makes another word (not → now); a swap
+  // of two letters is a typo (teh → the)
+  if (length < 4) return isSwap(before.slice(index), after.slice(index))
+  return isSingleEdit(before, after)
 }
 
 function hasSmallEditsPerLine(source: string, result: string): boolean {

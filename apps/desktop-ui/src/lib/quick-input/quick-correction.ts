@@ -25,6 +25,8 @@ interface CorrectionRun {
   controller: AbortController
   promise: Promise<string>
   callerCount: number
+  /** Left by `invalidate` to the callers waiting for it */
+  isOrphan?: boolean
 }
 
 /** Shares requests for the same text while giving each caller its own lifetime. */
@@ -37,12 +39,14 @@ export function createQuickCorrection(deps: QuickCorrectionDependencies) {
   let speculativeText: string | null = null
   let cachedCorrection: { text: string; result: string } | null = null
   let isDisposed = false
+  // settings changes; a result of a run under older settings is not cached
+  let generation = 0
 
   const getCachedCorrection = (text: string): string | undefined =>
     cachedCorrection?.text === text ? cachedCorrection.result : undefined
 
   const abort = (text: string, run: CorrectionRun) => {
-    runs.delete(text)
+    if (runs.get(text) === run) runs.delete(text)
     run.controller.abort()
   }
 
@@ -51,6 +55,7 @@ export function createQuickCorrection(deps: QuickCorrectionDependencies) {
     if (existing) return existing
 
     const controller = new AbortController()
+    const runGeneration = generation
     const finish = () => {
       if (runs.get(text) === run) {
         runs.delete(text)
@@ -71,7 +76,7 @@ export function createQuickCorrection(deps: QuickCorrectionDependencies) {
       promise: response
         .then((result) => {
           if (controller.signal.aborted) throw new CorrectionAbortedError()
-          cachedCorrection = { text, result }
+          if (runGeneration === generation) cachedCorrection = { text, result }
           return result
         })
         .finally(finish),
@@ -110,8 +115,7 @@ export function createQuickCorrection(deps: QuickCorrectionDependencies) {
       run.callerCount--
       if (
         !run.callerCount &&
-        speculativeText !== text &&
-        runs.get(text) === run
+        (run.isOrphan || (speculativeText !== text && runs.get(text) === run))
       )
         abort(text, run)
     }
@@ -144,15 +148,27 @@ export function createQuickCorrection(deps: QuickCorrectionDependencies) {
     }, precorrectionDelayMs)
   }
 
+  /**
+   * Forgets what was corrected under the old settings. A run somebody waits for
+   * goes on to answer them, but nobody else joins or reuses it
+   */
   const invalidate = () => {
     cancelPrecorrection()
-    for (const [text, run] of runs) abort(text, run)
+    generation++
+    for (const [text, run] of runs) {
+      if (run.callerCount) {
+        run.isOrphan = true
+        runs.delete(text)
+      } else abort(text, run)
+    }
     cachedCorrection = null
   }
 
   const dispose = () => {
     isDisposed = true
-    invalidate()
+    cancelPrecorrection()
+    for (const [text, run] of runs) abort(text, run)
+    cachedCorrection = null
   }
 
   return {

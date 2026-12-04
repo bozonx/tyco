@@ -79,6 +79,15 @@ describe('CorrectionView', () => {
     wrapper.unmount()
   })
 
+  it('explains a selection too short to correct without a request', async () => {
+    await loadSelection('a')
+    const wrapper = mountView()
+    await flushPromises()
+    expect(wrapper.text()).toContain('toast.textTooShortForCorrection')
+    expect(mocks.correct).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
   it('does not let cancellation from an old correction hide a new activation', async () => {
     const wrapper = mountView()
     await flushPromises()

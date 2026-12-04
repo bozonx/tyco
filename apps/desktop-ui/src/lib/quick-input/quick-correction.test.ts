@@ -83,7 +83,7 @@ describe('createQuickCorrection', () => {
     const { model, calls } = setup()
 
     const pending = model.correct('text')
-    model.invalidate()
+    model.dispose()
     calls[0].result.resolve('partial')
 
     await expect(pending).rejects.toSatisfy(isCorrectionAborted)
@@ -200,7 +200,7 @@ describe('correction caller cancellation', () => {
 })
 
 describe('correction cache invalidation', () => {
-  it('drops cached results and aborts an in-flight request', async () => {
+  it('drops cached results and keeps a request somebody waits for', async () => {
     const { model, calls, correct } = setup()
     const first = model.correct('text')
     calls[0].result.resolve('old rules')
@@ -210,15 +210,34 @@ describe('correction cache invalidation', () => {
     model.invalidate()
     expect(model.getCachedCorrection('text')).toBeUndefined()
     const pending = model.correct('text')
-    const rejected = expect(pending).rejects.toThrow('Correction aborted')
     model.invalidate()
-    expect(calls[1].signal.aborted).toBe(true)
-    calls[1].result.resolve('late result')
-    await rejected
-    expect(model.getCachedCorrection('text')).toBeUndefined()
+    expect(calls[1].signal.aborted).toBe(false)
+    // a caller after the change does not join the run under the old settings
     const fresh = model.correct('text')
+    expect(correct).toHaveBeenCalledTimes(3)
+    calls[1].result.resolve('late result')
+    expect(await pending).toBe('late result')
+    expect(model.getCachedCorrection('text')).toBeUndefined()
     calls[2].result.resolve('new rules')
     expect(await fresh).toBe('new rules')
-    expect(correct).toHaveBeenCalledTimes(3)
+    expect(model.getCachedCorrection('text')).toBe('new rules')
+  })
+
+  it('aborts a request left by invalidate once its caller leaves', async () => {
+    const { model, calls } = setup()
+    const controller = new AbortController()
+    const pending = model.correct('text', controller.signal)
+    model.invalidate()
+    controller.abort()
+    await expect(pending).rejects.toSatisfy(isCorrectionAborted)
+    expect(calls[0].signal.aborted).toBe(true)
+  })
+
+  it('aborts a speculative request without callers', () => {
+    const { model, calls, fireTimer } = setup()
+    model.schedulePrecorrection('text')
+    fireTimer()
+    model.invalidate()
+    expect(calls[0].signal.aborted).toBe(true)
   })
 })

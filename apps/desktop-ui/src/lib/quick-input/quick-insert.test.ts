@@ -55,17 +55,19 @@ describe('quick correction and insertion', () => {
     expect(deps.reportError).not.toHaveBeenCalled()
   })
 
-  it('does not send a cancelled submission after saving its source', async () => {
+  it('does not send a submission cancelled during its source write', async () => {
     const { deps } = setup()
     const history = deferred<string>()
     const saveSource = vi.fn(() => history.promise)
     const saveSourceFailure = vi.fn()
     const model = createQuickInsert({ ...deps, saveSource, saveSourceFailure })
     const pending = model.start('Original')
+    // the request does not wait for the history
+    expect(deps.correct).toHaveBeenCalledOnce()
     model.cancel()
     history.resolve('source-id')
     await pending
-    expect(deps.correct).not.toHaveBeenCalled()
+    expect(deps.cancelCorrection).toHaveBeenCalledOnce()
     expect(deps.insert).not.toHaveBeenCalled()
     expect(saveSourceFailure).toHaveBeenCalledWith('source-id', {
       kind: 'cancelled',
@@ -102,6 +104,25 @@ describe('quick correction and insertion', () => {
     deps.correct.mockResolvedValue('Visit https://example.org.')
     await model.start('  Visit https://example.org\n')
     expect(deps.insert).toHaveBeenCalledWith('  Visit https://example.org.\n')
+  })
+
+  it('inserts without waiting for the source write', async () => {
+    const { deps } = setup()
+    const history = deferred<string | null>()
+    const saveSourceResult = vi.fn(async () => {})
+    const model = createQuickInsert({
+      ...deps,
+      saveSource: () => history.promise,
+      saveSourceResult,
+    })
+    const pending = model.start('Original')
+    await vi.waitFor(() =>
+      expect(deps.insert).toHaveBeenCalledWith('Original.')
+    )
+    expect(saveSourceResult).not.toHaveBeenCalled()
+    history.resolve('source-id')
+    await pending
+    expect(saveSourceResult).toHaveBeenCalledWith('source-id', 'Original.')
   })
 
   it('inserts without waiting for the history write', async () => {

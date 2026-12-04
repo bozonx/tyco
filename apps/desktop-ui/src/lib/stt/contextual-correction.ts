@@ -31,9 +31,13 @@ export interface ContextualCorrectionDependencies {
   timeoutMs?: number
 }
 
-/** Conservative initial guard; tune against human-verified recordings. */
-function isMinimalEdit(old: string, next: string): boolean {
-  if (old.length > 2000 || next.length > 2000) return false
+const WORD_CHAR = /[\p{L}\p{M}\p{N}]/u
+/** Longer changed words are a rewrite, and their distance costs too much */
+const MAX_CHANGED_SPAN_CHARS = 200
+/** The share of the changed words an edit may rewrite */
+const MAX_CHANGED_SHARE = 0.5
+
+function editDistance(old: string, next: string): number {
   // Levenshtein distance counts insertions and deletions as well as substitutions.
   let row = Array.from({ length: next.length + 1 }, (_, i) => i)
   for (let i = 0; i < old.length; i++) {
@@ -49,7 +53,39 @@ function isMinimalEdit(old: string, next: string): boolean {
     }
     row = nextRow
   }
-  return row[next.length] / Math.max(old.length, next.length) <= 0.35
+  return row[next.length]
+}
+
+/**
+ * Whether `next` changes only a small part of the words it touches in `old`.
+ * The unchanged context around them does not count, so a long context cannot
+ * dilute a rewrite. Conservative initial guard; tune against human-verified
+ * recordings.
+ */
+export function isMinimalEdit(old: string, next: string): boolean {
+  let start = 0
+  while (start < old.length && old[start] === next[start]) start++
+  let end = 0
+  while (
+    end < old.length - start &&
+    end < next.length - start &&
+    old[old.length - 1 - end] === next[next.length - 1 - end]
+  )
+    end++
+  // the whole words the change falls in
+  while (start > 0 && WORD_CHAR.test(old[start - 1]!)) start--
+  while (end > 0 && WORD_CHAR.test(old[old.length - end]!)) end--
+  const before = old.slice(start, old.length - end)
+  const after = next.slice(start, next.length - end)
+  if (
+    before.length > MAX_CHANGED_SPAN_CHARS ||
+    after.length > MAX_CHANGED_SPAN_CHARS
+  )
+    return false
+  const length = Math.max(before.length, after.length)
+  return (
+    length === 0 || editDistance(before, after) / length <= MAX_CHANGED_SHARE
+  )
 }
 
 /** Whether newly added text warrants a contextual correction pass. */

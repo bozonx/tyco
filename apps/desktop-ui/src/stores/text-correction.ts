@@ -8,6 +8,19 @@ import {
   createQuickCorrection,
 } from '../lib/quick-input/quick-correction'
 import { createLiveCorrection } from '../lib/quick-input/live-correction'
+import { withCorrectionTimeout } from '../lib/correction/correction-timeout'
+import type { LlmConfig } from '@tyco/shared'
+
+/** The part of the LLM settings a correction depends on */
+const correctionSettingsKey = (llm: LlmConfig | undefined) =>
+  JSON.stringify([
+    llm?.providers,
+    llm?.models,
+    llm?.modelMode,
+    llm?.commonModelId,
+    llm?.customTaskModels,
+    llm?.tasks.correction,
+  ])
 
 /**
  * The one corrector of the window, under the `core.correct` tool and the
@@ -19,8 +32,9 @@ export const useTextCorrectionStore = defineStore('textCorrection', () => {
 
   const corrector = createQuickCorrection({
     // errors are shown by whoever needed the result
-    correct: (text, signal) =>
-      correctText(text, { signal, notifyError: false }),
+    correct: withCorrectionTimeout((text, signal) =>
+      correctText(text, { signal, notifyError: false })
+    ),
   })
 
   const liveCorrector = createLiveCorrection({
@@ -44,8 +58,9 @@ export const useTextCorrectionStore = defineStore('textCorrection', () => {
 
   const desktop = useDesktopStore()
   watch(
-    // the models, the connection and the correction rule all live here
-    () => JSON.stringify(desktop.userConfig.llm),
+    // the models, the connection and the correction rule; not the models
+    // picked for the chat or the quick request
+    () => correctionSettingsKey(desktop.userConfig.llm),
     () => {
       corrector.invalidate()
       liveCorrector.invalidate()
@@ -66,6 +81,7 @@ export const useTextCorrectionStore = defineStore('textCorrection', () => {
     getCachedLiveCorrection: liveCorrector.getCachedCorrection,
     liveStatus: liveCorrector.status,
     liveCorrectedText: liveCorrector.correctedText,
+    liveResolvedText: liveCorrector.resolvedText,
     handleLiveInput: liveCorrector.handleInput,
     getFinalCorrection: liveCorrector.getFinalCorrection,
     cancelLive: liveCorrector.cancel,

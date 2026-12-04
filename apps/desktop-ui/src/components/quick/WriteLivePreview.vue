@@ -3,7 +3,11 @@
     class="write-live-preview"
     :class="[
       `status-${status}`,
-      { 'is-clickable': canAccept, 'is-changed': isChanged },
+      {
+        'is-clickable': canAccept,
+        'is-changed': isChanged,
+        'is-stale': isStale,
+      },
     ]"
     role="status"
     aria-live="polite"
@@ -58,19 +62,31 @@
         @click.stop="handleClick"
       >
         {{ t('write.clickToApply') }}
+        <kbd class="write-live-key">Tab</kbd>
       </button>
-      <span v-else-if="text && !isChanged" class="write-live-status text-muted">
+      <span
+        v-else-if="text && !isChanged && !isStale"
+        class="write-live-status text-muted"
+      >
         {{ t('write.alreadyCorrected') }}
       </span>
     </div>
 
     <div v-if="text || status !== 'error'" class="write-live-body">
       <!-- a failed request leaves the earlier correction, now outdated -->
+      <!-- an earlier correction, outdated by typing or a failed request -->
       <span
-        v-if="text"
-        class="write-live-text"
-        :class="{ 'is-stale': status === 'error' }"
+        v-if="text && (isStale || status === 'error')"
+        class="write-live-text is-stale"
         >{{ text }}</span
+      >
+      <span v-else-if="text" class="write-live-text"
+        ><span
+          v-for="(part, index) in shownParts"
+          :key="index"
+          :class="{ 'write-live-added': part.added }"
+          >{{ part.value }}</span
+        ></span
       >
       <span v-else class="write-live-placeholder">
         {{ t('write.liveCorrecting') }}
@@ -83,6 +99,7 @@
 import { computed } from 'vue'
 
 import { useI18n } from '../../composables/use-i18n'
+import { computeWordDiff } from '../../lib/diff/diff-model'
 import type { LiveCorrectionStatus } from '../../lib/quick-input/live-correction'
 import AppIcon from '../common/AppIcon.vue'
 
@@ -90,6 +107,8 @@ const props = defineProps<{
   status: LiveCorrectionStatus
   text: string
   originalText: string
+  /** `text` is the correction of an earlier text than `originalText` */
+  isStale?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -103,9 +122,22 @@ const isChanged = computed(() => {
   return props.text !== props.originalText
 })
 
-const canAccept = computed(() => {
-  return props.status === 'ready' && Boolean(props.text) && isChanged.value
-})
+const canAccept = computed(
+  () =>
+    props.status === 'ready' &&
+    !props.isStale &&
+    Boolean(props.text) &&
+    isChanged.value
+)
+
+/** The corrected text with what the correction added marked */
+const shownParts = computed(() =>
+  computeWordDiff(props.originalText, props.text).filter(
+    (part) => !part.removed
+  )
+)
+
+defineExpose({ canAccept })
 
 function handleClick() {
   if (canAccept.value) {
@@ -195,6 +227,21 @@ function handleClick() {
 
 .write-live-text.is-stale {
   color: var(--app-text-muted);
+}
+
+.write-live-added {
+  border-radius: var(--radius-sm);
+  background-color: var(--app-diff-added-bg);
+  color: var(--app-diff-added-fg);
+}
+
+.write-live-key {
+  margin-inline-start: var(--space-2xs);
+  padding: 0 0.25rem;
+  border: 1px solid var(--app-border);
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: var(--text-micro);
 }
 
 .write-live-placeholder {

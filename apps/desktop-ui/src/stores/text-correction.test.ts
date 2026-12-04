@@ -52,6 +52,19 @@ describe('corrector configuration ownership', () => {
   )
 })
 
+describe('corrector settings outside correction', () => {
+  it('keeps a correction when the model of the quick request changes', async () => {
+    const store = useTextCorrectionStore()
+    const signal = new AbortController().signal
+    await store.correct('Sample', signal)
+    const { llm } = desktop.backend.userConfig
+    desktop.setUserConfig({
+      llm: { ...llm, quickRequestModelId: 'another-model' },
+    })
+    expect(store.getCachedCorrection('Sample')).toBe('First result')
+  })
+})
+
 describe('corrector disposal', () => {
   it('drops the completed cache and refuses requests after disposal', async () => {
     const store = useTextCorrectionStore()

@@ -13,6 +13,7 @@ import {
   type UserConfig,
   parseSelectionAction,
 } from '@tyco/shared'
+import { isLongEnoughForCorrection } from '../correction/correction-length'
 import { ensureSafeCorrection } from '../correction/safe-replacement'
 import { historyFailureOf } from '../history/history-failure'
 
@@ -132,6 +133,11 @@ export function createSelectionReplace(deps: SelectionReplaceDependencies) {
       await finishQuietly(event.runId)
       return
     }
+    if (!isLongEnoughForCorrection(event.text)) {
+      await finishQuietly(event.runId)
+      notice(deps.t('toast.textTooShortForCorrection'))
+      return
+    }
 
     active?.controller.abort()
     const controller = new AbortController()
@@ -145,19 +151,17 @@ export function createSelectionReplace(deps: SelectionReplaceDependencies) {
       delayMs: PENDING_OVERLAY_DELAY_MS,
     })
 
-    const sourceId = deps.saveSource
-      ? await deps.saveSource(action, event.text)
-      : null
-    if (!isCurrent()) {
-      await deps.saveSourceFailure?.(sourceId, { kind: 'cancelled' })
-      if (!disposed) await finishQuietly(event.runId)
-      return
-    }
+    // the history write runs beside the request: a slow one does not hold
+    // up the correction
+    const sourceSaved = deps.saveSource
+      ? deps.saveSource(action, event.text).catch(() => null)
+      : Promise.resolve(null)
 
     let result: string
     try {
       result = await deps.run(action, event.text, controller.signal)
     } catch (error) {
+      const sourceId = await sourceSaved
       // the backend has given back what a cancelled or replaced run held; a
       // finish of it is told apart as stale
       if (!isCurrent()) {
@@ -179,6 +183,7 @@ export function createSelectionReplace(deps: SelectionReplaceDependencies) {
       fail(action, message)
       return
     }
+    const sourceId = await sourceSaved
     // a request layer may resolve with a partial text on abort
     if (!isCurrent()) {
       await deps.saveSourceFailure?.(sourceId, { kind: 'cancelled' })
@@ -208,11 +213,15 @@ export function createSelectionReplace(deps: SelectionReplaceDependencies) {
     const replacement = keepSurroundingWhitespace(event.text, result)
     try {
       ensureSafeCorrection(event.text, replacement)
-    } catch (error) {
+    } catch {
       await finishQuietly(event.runId)
       // The quick window stays hidden. History keeps the diff available.
       await deps.saveSourceResult?.(sourceId, replacement)
-      if (!active) fail(action, deps.describeError(error))
+      if (active || disposed) return
+      // not a failure: the correction is there, only not pasted unseen
+      const message = deps.t('selection.reviewInHistory')
+      notice(message, NOTICE_HIDE_MS)
+      deps.notify(deps.t('selection.review.correction'), message)
       return
     }
     await deps.saveSourceResult?.(sourceId, replacement)

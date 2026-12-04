@@ -145,7 +145,44 @@ describe('createSelectionReplace', () => {
       'source-id',
       'Delete the backup.'
     )
-    expect(deps.notify).toHaveBeenCalledOnce()
+    expect(deps.notify).toHaveBeenCalledExactlyOnceWith(
+      'selection.review.correction',
+      'selection.reviewInHistory'
+    )
+    // not a failure: the bubble is a notice
+    expect(deps.showOverlay).toHaveBeenLastCalledWith(
+      expect.objectContaining({ kind: 'info' })
+    )
+  })
+
+  it('corrects a single misspelled short word in place', async () => {
+    const { request, deps, model } = setup()
+    const done = model.handleRun(event({ text: 'teh' }))
+    request.resolve('the')
+    await done
+    expect(deps.finish).toHaveBeenCalledExactlyOnceWith(1, 'the')
+  })
+
+  it('leaves a text too short to correct without a request', async () => {
+    const { deps, model } = setup()
+    await model.handleRun(event({ text: ' a ' }))
+    expect(deps.run).not.toHaveBeenCalled()
+    expect(deps.finish).toHaveBeenCalledExactlyOnceWith(1, null)
+    expect(deps.showOverlay).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        kind: 'info',
+        text: 'toast.textTooShortForCorrection',
+      })
+    )
+  })
+
+  it('starts the request without waiting for the history', async () => {
+    const source = deferred<string>()
+    const { deps, model } = setup({ saveSource: () => source.promise })
+    void model.handleRun(event())
+    await Promise.resolve()
+    expect(deps.run).toHaveBeenCalledOnce()
+    source.resolve('source-id')
   })
 
   it('takes Windows line breaks for unchanged text', async () => {

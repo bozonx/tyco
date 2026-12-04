@@ -20,12 +20,12 @@ import ActionOverlayLayout from '../components/overlay/ActionOverlayLayout.vue'
 import { useDismissibleLayer } from '../composables/use-dismissible-layer'
 import { useI18n } from '../composables/use-i18n'
 import useToast from '../composables/use-toast'
+import { isLongEnoughForCorrection } from '../lib/correction/correction-length'
 import { createCorrectionMode } from '../lib/correction/correction-mode'
 import { useActionMenuStore } from '../stores/action-menu'
 import { useDesktopStore } from '../stores/desktop'
 import { useNavPanelStore } from '../stores/nav-panel'
 import { useWindowStore } from '../stores/window'
-import { APP_CONFIG } from '@tyco/shared'
 
 const actionMenuStore = useActionMenuStore()
 const windowStore = useWindowStore()
@@ -44,11 +44,10 @@ const isCurrent = () =>
 const emptyMessage = computed(() => {
   const text = desktopStore.desktopState.selectedText
   if (!text?.trim()) return t('toast.textNotSelected')
-  const minLength = APP_CONFIG.minCorrectionLength
   return t(
-    text.trim().length < minLength
-      ? 'toast.textTooShortForCorrection'
-      : 'write.correctionFailed'
+    isLongEnoughForCorrection(text)
+      ? 'write.correctionFailed'
+      : 'toast.textTooShortForCorrection'
   )
 })
 
@@ -61,9 +60,15 @@ function handleCancel() {
 }
 
 const correctionMode = createCorrectionMode({
-  // the selection was taken to be corrected and put back: nothing else to do
-  startCorrection: (text) =>
-    actionMenuStore.correct(text, { insertOnly: true, onCancel: handleCancel }),
+  // the selection was taken to be corrected and put back: nothing else to do;
+  // a text too short is told by the view alone, not by a toast as well
+  startCorrection: async (text) => {
+    if (!isLongEnoughForCorrection(text)) return
+    await actionMenuStore.correct(text, {
+      insertOnly: true,
+      onCancel: handleCancel,
+    })
+  },
   setPending: (pending) => {
     isStarting.value = pending
   },

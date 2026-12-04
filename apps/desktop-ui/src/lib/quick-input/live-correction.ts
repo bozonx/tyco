@@ -1,5 +1,7 @@
 import { ref } from 'vue'
+import { APP_CONFIG } from '@tyco/shared'
 
+import { isLongEnoughForCorrection } from '../correction/correction-length'
 import { LlmError } from '../llm/llm-client'
 import { CorrectionAbortedError } from './quick-correction'
 import {
@@ -10,11 +12,18 @@ import {
 export const DEFAULT_LIVE_DEBOUNCE_MS = 900
 export const DEFAULT_BOUNDARY_COOLDOWN_MS = 2000
 export const DEFAULT_TYPING_TIMEOUT_MS = 3500
-export const DEFAULT_MIN_LIVE_LENGTH = 4
+export const DEFAULT_MIN_LIVE_LENGTH = APP_CONFIG.minCorrectionLength
 /** A speculative request that hangs must not block live correction for long */
 export const DEFAULT_LIVE_REQUEST_TIMEOUT_MS = 15_000
 /** The final correction the user waits for may take longer than a preview */
 export const DEFAULT_FINAL_REQUEST_TIMEOUT_MS = 60_000
+/**
+ * A longer text takes the model longer to write back: without this a long text
+ * on a slow model would time out on every preview
+ */
+export const DEFAULT_REQUEST_TIMEOUT_PER_CHAR_MS = 10
+/** Ends a sentence or a line: the moment a preview is worth the request */
+const BOUNDARY_PATTERN = /(?:[.!?…]\s+|\n|[。！？])$/u
 
 export type LiveCorrectionStatus = 'idle' | 'loading' | 'ready' | 'error'
 
@@ -35,6 +44,7 @@ export interface LiveCorrectionDependencies extends TimerDependencies {
   minLength?: number
   requestTimeoutMs?: number
   finalRequestTimeoutMs?: number
+  requestTimeoutPerCharMs?: number
   now?: () => number
 }
 
@@ -43,6 +53,10 @@ interface ActiveRun {
   controller: AbortController
   promise: Promise<string>
   extendDeadline: () => void
+  /** Somebody waits for it: a settings change does not abort it */
+  isFinal: boolean
+  /** Started under settings changed since: its result is not kept */
+  isOutdated?: boolean
 }
 
 /**
@@ -71,15 +85,25 @@ export function createLiveCorrection(deps: LiveCorrectionDependencies) {
     deps.requestTimeoutMs ?? DEFAULT_LIVE_REQUEST_TIMEOUT_MS
   const finalRequestTimeoutMs =
     deps.finalRequestTimeoutMs ?? DEFAULT_FINAL_REQUEST_TIMEOUT_MS
+  const timeoutPerCharMs =
+    deps.requestTimeoutPerCharMs ?? DEFAULT_REQUEST_TIMEOUT_PER_CHAR_MS
+  const previewTimeoutFor = (text: string) =>
+    Math.min(
+      requestTimeoutMs + text.length * timeoutPerCharMs,
+      finalRequestTimeoutMs
+    )
+  const finalTimeoutFor = (text: string) =>
+    finalRequestTimeoutMs + text.length * timeoutPerCharMs
 
   const status = ref<LiveCorrectionStatus>('idle')
   const correctedText = ref<string>('')
+  /** The text `correctedText` is the correction of */
+  const resolvedText = ref<string>('')
   const error = ref<unknown>(null)
 
   let isDisposed = false
   let activeRun: ActiveRun | null = null
   let lastRequestedText = ''
-  let lastResolvedText = ''
   // a failed text is not retried on its own: offline, it would fail forever
   let lastFailedText = ''
   let lastRequestTime = 0
@@ -91,13 +115,13 @@ export function createLiveCorrection(deps: LiveCorrectionDependencies) {
       requestTimer.stop()
       activeRun.controller.abort()
       activeRun = null
-      lastRequestedText = lastResolvedText
+      lastRequestedText = resolvedText.value
     }
   }
 
   const getCachedCorrection = (text: string): string | undefined => {
     if (!correctedText.value) return undefined
-    if (text === lastResolvedText || text === correctedText.value) {
+    if (text === resolvedText.value || text === correctedText.value) {
       return correctedText.value
     }
     return undefined
@@ -105,7 +129,7 @@ export function createLiveCorrection(deps: LiveCorrectionDependencies) {
 
   const canRequest = (text: string) =>
     !activeRun &&
-    text.trim().length >= minLength &&
+    isLongEnoughForCorrection(text, minLength) &&
     getCachedCorrection(text) === undefined &&
     text !== lastRequestedText &&
     text !== lastFailedText
@@ -120,10 +144,8 @@ export function createLiveCorrection(deps: LiveCorrectionDependencies) {
     }, debounceMs)
   }
 
-  const sendRequest = (
-    text: string,
-    timeoutMs: number = requestTimeoutMs
-  ): Promise<string> => {
+  const sendRequest = (text: string, isFinal = false): Promise<string> => {
+    const timeoutMs = isFinal ? finalTimeoutFor(text) : previewTimeoutFor(text)
     if (isDisposed) return Promise.reject(new CorrectionAbortedError())
 
     abortActive()
@@ -156,16 +178,24 @@ export function createLiveCorrection(deps: LiveCorrectionDependencies) {
     const run: ActiveRun = {
       text,
       controller,
-      extendDeadline: () =>
-        requestTimer.start(onTimeout, finalRequestTimeoutMs),
+      isFinal,
+      extendDeadline: () => {
+        run.isFinal = true
+        requestTimer.start(onTimeout, finalTimeoutFor(text))
+      },
       promise: request.then(
         (result) => {
           // a request layer may resolve with a partial or empty text on abort
           if (controller.signal.aborted) throw new CorrectionAbortedError()
-          if (activeRun === run) {
+          if (activeRun === run && run.isOutdated) {
             requestTimer.stop()
             activeRun = null
-            lastResolvedText = text
+            status.value = 'idle'
+            schedulePending()
+          } else if (activeRun === run) {
+            requestTimer.stop()
+            activeRun = null
+            resolvedText.value = text
             lastFailedText = ''
             correctedText.value = result
             status.value = text === latestText ? 'ready' : 'idle'
@@ -179,7 +209,7 @@ export function createLiveCorrection(deps: LiveCorrectionDependencies) {
           if (activeRun === run) {
             requestTimer.stop()
             activeRun = null
-            lastRequestedText = lastResolvedText
+            lastRequestedText = resolvedText.value
             lastFailedText = text
             error.value = err
             status.value = text === latestText ? 'error' : 'idle'
@@ -219,7 +249,7 @@ export function createLiveCorrection(deps: LiveCorrectionDependencies) {
       error.value = null
     }
 
-    if (text.trim().length < minLength) {
+    if (!isLongEnoughForCorrection(text, minLength)) {
       timer.stop()
       return
     }
@@ -235,7 +265,7 @@ export function createLiveCorrection(deps: LiveCorrectionDependencies) {
     }
 
     const timeSinceLastRequest = now() - lastRequestTime
-    const isSentenceBoundary = /[.!?\n]\s+$/.test(text)
+    const isSentenceBoundary = BOUNDARY_PATTERN.test(text)
     const isTimeoutSpace =
       text.endsWith(' ') && now() - typingStartTime >= typingTimeoutMs
 
@@ -268,7 +298,7 @@ export function createLiveCorrection(deps: LiveCorrectionDependencies) {
       return await activeRun.promise
     }
     // the user asked for it: a text that failed before is tried again
-    return await sendRequest(text, finalRequestTimeoutMs)
+    return await sendRequest(text, true)
   }
 
   const cancel = () => {
@@ -283,7 +313,7 @@ export function createLiveCorrection(deps: LiveCorrectionDependencies) {
   const reset = () => {
     cancel()
     lastRequestedText = ''
-    lastResolvedText = ''
+    resolvedText.value = ''
     lastFailedText = ''
     correctedText.value = ''
     error.value = null
@@ -292,8 +322,23 @@ export function createLiveCorrection(deps: LiveCorrectionDependencies) {
     latestText = ''
   }
 
+  /**
+   * Forgets what was corrected under the old settings. A final correction the
+   * user waits for still answers them, but its result is not kept
+   */
   const invalidate = () => {
-    reset()
+    const run = activeRun
+    if (!run?.isFinal) {
+      reset()
+      return
+    }
+    timer.stop()
+    run.isOutdated = true
+    lastRequestedText = ''
+    resolvedText.value = ''
+    lastFailedText = ''
+    correctedText.value = ''
+    error.value = null
   }
 
   const dispose = () => {
@@ -304,6 +349,7 @@ export function createLiveCorrection(deps: LiveCorrectionDependencies) {
   return {
     status,
     correctedText,
+    resolvedText,
     error,
     getCachedCorrection,
     handleInput,

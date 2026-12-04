@@ -380,11 +380,25 @@ result; its status is shown in a toast rather than the result header. Empty
 correction responses are failures and must not replace the source text.
 
 Quick input offers an explicit Insert original text action after a failed
-live correction. The primary correction action can still retry the model.
+correction: in the live preview, and as the action of the failure toast when
+the text is corrected on submit. The primary correction action can still retry
+the model. The live preview marks what the correction added; Tab takes it, as
+a click does. A preview of an earlier text stays dimmed while the user types
+on, instead of disappearing.
 Automatic correction insertion accepts small spelling and punctuation edits
-that preserve the line structure and protected tokens. More extensive results
-open the quick input diff for review. When the selection hotkey runs with the
-window hidden, the result stays with its source in history for review.
+that preserve the line structure and protected tokens
+(`lib/correction/safe-replacement.ts`). More extensive results open the quick
+input diff for review, with a warning toast rather than an error. When the
+selection hotkey runs with the window hidden, the result stays with its source
+in history for review, and an info bubble and a notification say so.
+
+Every correction (the action menu, quick input, live correction, the selection
+hotkey) uses one minimum length, `isLongEnoughForCorrection`; a shorter quick
+input text is inserted as typed. A correction is bounded by
+`correctionTimeoutFor`, which stays below the age at which the backend drops an
+unfinished selection run. Writing the source to the history runs beside the
+request and never delays the result. A change of the LLM settings drops cached
+corrections, but a correction the user waits for still finishes.
 
 ## Overlay navigation
 

@@ -37,6 +37,8 @@ const mocks = vi.hoisted(() => ({
   textCorrection: {
     liveStatus: 'idle' as string,
     liveCorrectedText: '',
+    liveResolvedText: '',
+    getCachedLiveCorrection: vi.fn(),
     handleLiveInput: vi.fn(),
     getFinalCorrection: vi.fn(),
     resetLive: vi.fn(),
@@ -122,6 +124,9 @@ beforeEach(async () => {
   mocks.writer.value = 'Original text'
   mocks.modals.pendingModal = null
   mocks.modals.hasOpenModal = false
+  mocks.textCorrection.liveStatus = 'idle'
+  mocks.textCorrection.liveCorrectedText = ''
+  mocks.textCorrection.liveResolvedText = ''
   wrapper = mount(WriteView, { global: { plugins: [desktop.pinia] } })
   vi.clearAllMocks()
 })
@@ -270,5 +275,29 @@ describe('quick input screen', () => {
 
     press('Enter')
     expect(mocks.correction.insertDirect).toHaveBeenCalledWith('Original text')
+  })
+
+  it('inserts a text too short to correct as typed', async () => {
+    const writer = reactive(mocks.writer)
+    writer.value = 'ok'
+    await nextTick()
+    press('Enter')
+    expect(mocks.correction.insertDirect).toHaveBeenCalledWith('ok')
+    expect(mocks.correction.insert).not.toHaveBeenCalled()
+  })
+
+  it('takes the live correction on Tab', async () => {
+    setQuickWindow({ correctionMode: 'live' })
+    const writer = reactive(mocks.writer)
+    writer.value = 'Live inpt'
+    const textCorrection = reactive(mocks.textCorrection)
+    textCorrection.liveStatus = 'ready'
+    textCorrection.liveResolvedText = 'Live inpt'
+    textCorrection.liveCorrectedText = 'Live input'
+    mocks.textCorrection.getCachedLiveCorrection.mockReturnValue('Live input')
+    await nextTick()
+    await nextTick()
+    press('Tab', { key: 'Tab' })
+    expect(mocks.writer.setValue).toHaveBeenCalledWith('Live input')
   })
 })

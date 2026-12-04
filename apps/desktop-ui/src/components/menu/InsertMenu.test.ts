@@ -359,7 +359,7 @@ describe('InsertMenu correction step', () => {
         },
       ],
     })
-    // 1-char text: too short for correction (needs 10), transformation (needs 2), styling (needs 2), translation (needs 2)
+    // 1-char text: too short for correction (needs 3), transformation (needs 2), styling (needs 2), translation (needs 2)
     const wrapperShort = mountMenu({ text: 'x' })
     const listShort = wrapperShort.findComponent(ShortcutList)
     const keysShort = listShort.props('leftLetterKeys') as {

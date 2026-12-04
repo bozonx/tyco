@@ -27,6 +27,14 @@ describe('cleanLlmOutput', () => {
     expect(cleanLlmOutput('Result: done', 'Result: dnoe')).toBe('Result: done')
   })
 
+  it('keeps a leading word that is not on a line of its own', () => {
+    expect(cleanLlmOutput('Result: done', 'reslt done')).toBe('Result: done')
+    expect(cleanLlmOutput('Перевод: готов', 'Первод: готов')).toBe(
+      'Перевод: готов'
+    )
+    expect(cleanLlmOutput('Result:\ndone', 'dnoe')).toBe('done')
+  })
+
   it('keeps a lead-in that is the whole output', () => {
     expect(cleanLlmOutput('Translation:', 'Translaton:')).toBe('Translation:')
   })

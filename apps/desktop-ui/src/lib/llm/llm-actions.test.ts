@@ -230,6 +230,12 @@ describe('LLM application actions', () => {
     expect(await f.actions.correctText('Fixd')).toBe('Fixed')
   })
 
+  it('keeps the whitespace around a corrected text', async () => {
+    const f = fixture()
+    f.aiRequest.mockResolvedValue('Fixed text\n')
+    expect(await f.actions.correctText('  Fixd text ')).toBe('  Fixed text ')
+  })
+
   it('rejects a correction whose wrapper contains no text', async () => {
     const f = fixture()
     f.aiRequest.mockResolvedValue('<result> </result>')

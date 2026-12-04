@@ -103,4 +103,36 @@ describe('WriteLivePreview.vue', () => {
     expect(wrapper.find('.write-live-text.is-stale').exists()).toBe(true)
     expect(wrapper.classes()).not.toContain('is-clickable')
   })
+
+  it('marks what the correction added', () => {
+    const wrapper = mount(WriteLivePreview, {
+      props: {
+        status: 'ready',
+        text: 'Hello, world',
+        originalText: 'Helo world',
+      },
+      global: { stubs: { AppIcon: true } },
+    })
+    const added = wrapper
+      .findAll('.write-live-added')
+      .map((part) => part.text())
+    expect(added).toEqual(['Hello,'])
+    expect(wrapper.find('.write-live-text').text()).toBe('Hello, world')
+  })
+
+  it('shows an outdated correction dimmed and does not take it', async () => {
+    const wrapper = mount(WriteLivePreview, {
+      props: {
+        status: 'idle',
+        text: 'Hello, world',
+        originalText: 'Helo world and more',
+        isStale: true,
+      },
+      global: { stubs: { AppIcon: true } },
+    })
+    expect(wrapper.find('.write-live-text.is-stale').exists()).toBe(true)
+    expect(wrapper.text()).not.toContain('write.clickToApply')
+    await wrapper.trigger('click')
+    expect(wrapper.emitted('accept')).toBeUndefined()
+  })
 })

@@ -1,13 +1,18 @@
 <template>
   <div ref="containerRef" class="write-mode-container">
+    <!-- an earlier correction stays while the user types on, marked as such -->
     <WriteLivePreview
       v-if="
-        isLiveMode && !isComposing && textCorrectionStore.liveStatus !== 'idle'
+        isLiveMode &&
+        !isComposing &&
+        (textCorrectionStore.liveStatus !== 'idle' ||
+          Boolean(textCorrectionStore.liveCorrectedText))
       "
       ref="livePreviewRef"
       :status="textCorrectionStore.liveStatus"
       :text="textCorrectionStore.liveCorrectedText"
       :original-text="quickInputStore.value"
+      :is-stale="isLivePreviewStale"
       @accept="handleAcceptLiveCorrection"
       @insert-original="insertOriginal"
     />
@@ -67,6 +72,7 @@ import WriteModeInput from '../components/quick/WriteModeInput.vue'
 import { useCloseWindowInterceptor } from '../composables/use-close-window-interceptor'
 import { useDismissibleLayer } from '../composables/use-dismissible-layer'
 import { useI18n } from '../composables/use-i18n'
+import { isLongEnoughForCorrection } from '../lib/correction/correction-length'
 import {
   resolveInputKeyAction,
   resolveSubmitKey,
@@ -138,13 +144,20 @@ function measureInputMaxHeight() {
 
 let layoutObserver: ResizeObserver | undefined
 
-const canCorrect = (text: string) => text.trim().length > 0
+const canCorrect = (text: string) => isLongEnoughForCorrection(text)
 
 function resetNav() {
   navPanelStore.resetNavPanelState({ panelVisible: false })
 }
 
 resetNav()
+
+/** The preview shows the correction of a text the user has typed on from */
+const isLivePreviewStale = computed(
+  () =>
+    quickInputStore.value !== textCorrectionStore.liveResolvedText &&
+    quickInputStore.value !== textCorrectionStore.liveCorrectedText
+)
 
 function handleAcceptLiveCorrection(corrected: string) {
   if (!acceptsInput() || menuModalsStore.pendingModal) return
@@ -277,7 +290,7 @@ function nextFromHint() {
   // the text stays in the input until it leaves the app: a failed or
   // cancelled insertion keeps it, see `useQuickInputStore`
   void quickInputStore.flushHistory().catch(() => {})
-  if (isLiveMode.value) {
+  if (isLiveMode.value && canCorrect(text)) {
     void correctionWorkflowStore.nextLive(text)
     return
   }
@@ -329,6 +342,19 @@ function handleKeyDown(event: KeyboardEvent) {
     else submit()
     return
   }
+  // Tab takes the live correction, as a click on the preview does
+  if (
+    event.key === 'Tab' &&
+    !event.shiftKey &&
+    !event.ctrlKey &&
+    !event.altKey &&
+    !event.metaKey &&
+    livePreviewRef.value?.canAccept
+  ) {
+    event.preventDefault()
+    handleAcceptLiveCorrection(textCorrectionStore.liveCorrectedText)
+    return
+  }
   // the unused Enter variant neither sends nor breaks the line
   if (event.code === 'Enter' && !event.isComposing) event.preventDefault()
 }
@@ -354,7 +380,8 @@ function submit() {
   if (!text.trim()) return
   // the text stays in the input until it leaves the app
   void quickInputStore.flushHistory().catch(() => {})
-  if (isOffMode.value) {
+  // a text too short to correct goes out as typed
+  if (isOffMode.value || !canCorrect(text)) {
     void correctionWorkflowStore.insertDirect(text)
   } else if (isLiveMode.value) {
     void correctionWorkflowStore.insertLive(text)

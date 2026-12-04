@@ -103,6 +103,43 @@ describe('useCorrectionWorkflowStore', () => {
     expect(invocations.call).toHaveBeenCalledWith('core.insert', 'Raw input.')
   })
 
+  it('offers the typed text when the correction of a submission fails', async () => {
+    const invocations = useInvocationsStore()
+    vi.spyOn(invocations, 'call').mockResolvedValue({
+      ok: false,
+      message: 'Offline',
+    })
+
+    const store = useCorrectionWorkflowStore()
+    await store.insert('raw input')
+
+    expect(mocks.toastText).toHaveBeenCalledWith(
+      'Offline',
+      'error',
+      expect.objectContaining({
+        action: expect.objectContaining({ run: expect.any(Function) }),
+      })
+    )
+  })
+
+  it('warns, not fails, when a correction needs a review', async () => {
+    const invocations = useInvocationsStore()
+    vi.spyOn(invocations, 'call').mockResolvedValue({
+      ok: true,
+      content: 'Delete the backup.',
+    })
+    vi.spyOn(useMenuModalsStore(), 'nextModal').mockReturnValue(1)
+
+    const store = useCorrectionWorkflowStore()
+    await store.insert('Do not delete the backup.')
+
+    expect(mocks.toastText).toHaveBeenCalledWith(expect.any(String), 'warn')
+    expect(invocations.call).not.toHaveBeenCalledWith(
+      'core.insert',
+      expect.anything()
+    )
+  })
+
   it('executes insertDirect without calling correction', async () => {
     setActivePinia(createPinia())
     const invocations = useInvocationsStore()
