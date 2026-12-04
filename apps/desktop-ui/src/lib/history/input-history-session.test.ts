@@ -186,27 +186,6 @@ it('returns the submitted source identity when an older input also needs recover
   session.dispose()
 })
 
-it('abandons the current draft without writing it and starts fresh next time', async () => {
-  const { save, session } = setup()
-  session.update('Superseded by AI source')
-  session.abandon()
-  await vi.advanceTimersByTimeAsync(5000)
-  await session.flush()
-  expect(save).not.toHaveBeenCalled()
-
-  session.update('Fresh draft')
-  await session.flush()
-  expect(save).toHaveBeenCalledOnce()
-  expect(save).toHaveBeenCalledWith(
-    expect.objectContaining({
-      id: undefined,
-      text: 'Fresh draft',
-      kind: 'draft',
-    })
-  )
-  session.dispose()
-})
-
 it('clears a stale id when the backend returns null after deletion', async () => {
   const { save, session } = setup()
   save
@@ -247,4 +226,103 @@ it('claims the active draft id so output/source can promote it in place', async 
   await vi.advanceTimersByTimeAsync(5000)
   expect(save).toHaveBeenCalledOnce()
   session.dispose()
+})
+
+it('keeps the latest text when a rewritten draft is cleared char-by-char', async () => {
+  const { save, session } = setup()
+  session.update('A long first version that the user later rewrote')
+  await vi.advanceTimersByTimeAsync(5000)
+  session.update('A')
+  session.update('Short final')
+  session.update('S')
+  session.handleEmpty()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(save).toHaveBeenLastCalledWith(
+    expect.objectContaining({ id: 'input-id', text: 'Short final' })
+  )
+  session.dispose()
+})
+
+it('saves no fragments when the claimed text is deleted char-by-char', async () => {
+  const { save, session } = setup()
+  save.mockResolvedValueOnce('draft-1')
+  session.update('Sent text')
+  await session.flush()
+  const claim = await session.claim()
+  claim.finish(true)
+  session.update('Sent tex')
+  session.update('Sent te')
+  await vi.advanceTimersByTimeAsync(5000)
+  session.handleEmpty()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(save).toHaveBeenCalledOnce()
+
+  session.update('New text')
+  await session.flush()
+  expect(save).toHaveBeenLastCalledWith(
+    expect.objectContaining({ id: undefined, text: 'New text' })
+  )
+  session.dispose()
+})
+
+it('starts from a text put in from outside without saving or rewriting it', async () => {
+  const { save, session } = setup()
+  save.mockResolvedValueOnce('typed-1').mockResolvedValueOnce('edited-1')
+  session.update('Unfinished typed text')
+  session.startFrom('Dictated text')
+  await vi.advanceTimersByTimeAsync(0)
+  expect(save).toHaveBeenCalledOnce()
+  expect(save).toHaveBeenLastCalledWith(
+    expect.objectContaining({ id: undefined, text: 'Unfinished typed text' })
+  )
+
+  session.update('Dictated text')
+  await session.flush()
+  expect(save).toHaveBeenCalledOnce()
+
+  session.update('Dictated text, edited')
+  await session.flush()
+  expect(save).toHaveBeenLastCalledWith(
+    expect.objectContaining({ id: undefined, text: 'Dictated text, edited' })
+  )
+  session.dispose()
+})
+
+it('keeps a dropped input as cancelled, and a text left as it was not at all', async () => {
+  const { save, session } = setup()
+  session.update('Dropped text')
+  session.cancel()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(save).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      text: 'Dropped text',
+      kind: 'draft',
+      failure: { kind: 'cancelled' },
+    })
+  )
+
+  session.startFrom('Put in from outside')
+  session.cancel()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(save).toHaveBeenCalledOnce()
+  session.dispose()
+})
+
+it('reports a run of failed writes once', async () => {
+  const { save, reportError, session } = setup()
+  save.mockRejectedValue(new Error('unavailable'))
+  session.update('Text')
+  session.checkpoint()
+  await vi.advanceTimersByTimeAsync(1000 + 2000 + 4000)
+  expect(save.mock.calls.length).toBeGreaterThan(2)
+  expect(reportError).toHaveBeenCalledOnce()
+
+  save.mockResolvedValue('input-id')
+  await vi.advanceTimersByTimeAsync(8000)
+  save.mockRejectedValue(new Error('unavailable again'))
+  session.update('Text changed')
+  session.checkpoint()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(reportError).toHaveBeenCalledTimes(2)
+  session.stop()
 })

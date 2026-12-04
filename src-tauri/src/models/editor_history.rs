@@ -136,7 +136,8 @@ pub struct EditorHistoryItem {
     /// The `result` of a `Source` entry was inserted into a window or copied.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub is_result_applied: bool,
-    /// Why the AI produced no `result` for a `Source` entry.
+    /// Why the AI produced no `result` for a `Source` entry, or why a
+    /// `Draft` was left unfinished.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub failure: Option<EditorHistoryFailure>,
@@ -164,6 +165,9 @@ pub struct EditorHistoryEntry {
     pub plugin_id: Option<String>,
     #[serde(default)]
     pub chat_id: Option<String>,
+    /// Why the input ended without being used, e.g. the user cancelled it.
+    #[serde(default)]
+    pub failure: Option<EditorHistoryFailure>,
 }
 
 #[cfg(test)]

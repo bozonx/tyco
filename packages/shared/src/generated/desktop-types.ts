@@ -1,6 +1,6 @@
 // Generated from src-tauri by scripts/generate-desktop-commands.mjs.
 // Do not edit: run pnpm generate:desktop.
-// Source hash: bd3f34623121763c9de8315f123da78289286da91671453a24aa1256a4a45cd7
+// Source hash: c2dcf77c9daa7f4b4ffb2d142e99c3f289e45846c5c8178c4e43e00fad3ab569
 import type { PluginManifest } from '@tyco/plugin-sdk'
 import type { ChatMessagePart } from '../desktop/chat'
 import type { UserConfig } from '../user-config'
@@ -766,6 +766,8 @@ export type EditorHistoryEntry = {
   profileId?: string | null
   pluginId?: string | null
   chatId?: string | null
+  /** Why the input ended without being used, e.g. the user cancelled it. */
+  failure?: EditorHistoryFailure | null
 }
 
 /** What went wrong with the AI transformation of a `Source` entry. */
@@ -809,7 +811,10 @@ export type EditorHistoryItem = {
   result?: string
   /** The `result` of a `Source` entry was inserted into a window or copied. */
   isResultApplied?: boolean
-  /** Why the AI produced no `result` for a `Source` entry. */
+  /**
+   * Why the AI produced no `result` for a `Source` entry, or why a `Draft` was
+   * left unfinished.
+   */
   failure?: EditorHistoryFailure
 }
 

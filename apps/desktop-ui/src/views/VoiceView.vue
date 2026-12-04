@@ -130,7 +130,7 @@ async function handleCorrected(
 ) {
   if (intent === 'edit') {
     quickInput.startSession()
-    quickInput.setValue(resultText)
+    quickInput.replaceValue(resultText)
     const transferred = await ipc.callOrNotify('activate_mode', {
       mode: 'quickInput',
       text: resultText,

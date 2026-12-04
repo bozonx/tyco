@@ -20,6 +20,17 @@ describe('getEditorHistoryMeta', () => {
     })
   })
 
+  it('names an unfinished dictation and listening by where they came from', () => {
+    expect(getEditorHistoryMeta({ kind: 'draft', origin: 'voice' })).toEqual({
+      icon: 'mdi:microphone',
+      labelKey: 'commands.badgeVoice',
+    })
+    expect(getEditorHistoryMeta({ kind: 'draft', origin: 'listen' })).toEqual({
+      icon: 'mdi:volume-high',
+      labelKey: 'history.kindListen',
+    })
+  })
+
   it('names the operation that produced a result', () => {
     expect(
       getEditorHistoryMeta({
@@ -142,6 +153,26 @@ describe('getEditorHistoryNote', () => {
     })
     expect(
       getEditorHistoryNote({ kind: 'draft', origin: 'editor' })
+    ).toBeUndefined()
+  })
+
+  it('marks a dropped draft as cancelled and an unfinished command input', () => {
+    expect(
+      getEditorHistoryNote({
+        kind: 'draft',
+        origin: 'quickInput',
+        failure: { kind: 'cancelled' },
+      })
+    ).toEqual({
+      labelKey: 'history.requestCancelled',
+      tone: 'error',
+      icon: 'mdi:cancel',
+    })
+    expect(
+      getEditorHistoryNote({ kind: 'draft', origin: 'commandRun' })?.labelKey
+    ).toBe('history.interrupted')
+    expect(
+      getEditorHistoryNote({ kind: 'source', origin: 'commandRun' })
     ).toBeUndefined()
   })
 

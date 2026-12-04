@@ -473,6 +473,35 @@ fn input_checkpoints_replace_one_record_and_promote_it_without_a_duplicate() {
 }
 
 #[test]
+fn a_cancelled_draft_is_kept_as_cancelled_until_it_is_used() {
+    let mut memory = Vec::new();
+    let mut history = EditorHistorySession {
+        store: EditorHistoryTarget::Memory {
+            memory: &mut memory,
+            journals: None,
+        },
+        policy: memory_only(),
+    };
+    let cancelled = serde_json::from_value(
+        json!({"text": "dropped", "kind": "draft", "failure": {"kind": "cancelled"}}),
+    )
+    .unwrap();
+    let id = save_editor_history_entry(&mut history, cancelled)
+        .unwrap()
+        .unwrap();
+    let items = history.load().unwrap();
+    assert_eq!(
+        items[0].failure.as_ref().map(|failure| failure.kind),
+        Some(crate::models::EditorHistoryFailureKind::Cancelled)
+    );
+    let typed_on =
+        serde_json::from_value(json!({"id": id, "text": "dropped no more", "kind": "draft"}))
+            .unwrap();
+    save_editor_history_entry(&mut history, typed_on).unwrap();
+    assert_eq!(history.load().unwrap()[0].failure, None);
+}
+
+#[test]
 fn checkpoint_updates_do_not_resurrect_deleted_records() {
     let mut memory = Vec::new();
     let mut history = EditorHistorySession {

@@ -440,7 +440,16 @@ fn save_history_entry(
         None => new_history_id(created_at_ms),
     };
     let (result, failure) = match outcome {
-        Ok(result) => (result.map(|result| policy.redact(result)), None),
+        Ok(result) => (
+            result.map(|result| policy.redact(result)),
+            entry.failure.map(|mut failure| {
+                failure.message = failure
+                    .message
+                    .map(|message| policy.redact(truncate_failure_message(message)))
+                    .filter(|message| !message.trim().is_empty());
+                failure
+            }),
+        ),
         Err(mut failure) => {
             failure.message = failure
                 .message

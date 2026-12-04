@@ -28,7 +28,34 @@ describe('quick input recovery', () => {
       text: 'First paragraph. Second paragraph.',
       kind: 'draft',
       origin: 'quickInput',
+      failure: { kind: 'cancelled' },
     })
+  })
+
+  it('keeps an emptied text when a new one is typed', async () => {
+    const input = useQuickInputStore()
+    input.setValue('First message')
+    await vi.advanceTimersByTimeAsync(5000)
+    input.setValue('')
+    input.setValue('Second message')
+    await useHistoryStore().flushInputs()
+    expect(desktop.backend.history.map((item) => item.text)).toEqual([
+      'Second message',
+      'First message',
+    ])
+  })
+
+  it('keeps unfinished text that a text put in from outside replaces', async () => {
+    const input = useQuickInputStore()
+    input.setValue('Unfinished typed text')
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(input.startSession()).toBe(true)
+    input.replaceValue('Dictated text')
+    await useHistoryStore().flushInputs()
+    expect(input.value).toBe('Dictated text')
+    expect(desktop.backend.history.map((item) => item.text)).toEqual([
+      'Unfinished typed text',
+    ])
   })
 
   it('flushes before shutdown and promotes the checkpoint before AI processing', async () => {

@@ -249,7 +249,7 @@ describe('editor history session integration', () => {
       update: vi.fn(),
       checkpoint: vi.fn(),
       end: vi.fn(),
-      abandon: vi.fn(),
+      startFrom: vi.fn(),
     }
     return { history, store: createEditorInputModel(history) }
   }
@@ -261,12 +261,12 @@ describe('editor history session integration', () => {
     expect(history.update).toHaveBeenCalledWith('typed draft')
 
     store.replaceValue('from history')
-    expect(history.end).toHaveBeenCalledOnce()
+    expect(history.startFrom).toHaveBeenLastCalledWith('from history')
     expect(history.update).toHaveBeenCalledTimes(1)
 
     // Loading another entry without editing does not track the previous loaded one
     store.replaceValue('another from history')
-    expect(history.end).toHaveBeenCalledTimes(2)
+    expect(history.startFrom).toHaveBeenCalledTimes(2)
     expect(history.update).toHaveBeenCalledTimes(1)
   })
 
@@ -298,23 +298,5 @@ describe('editor history session integration', () => {
     // Clearing an already empty editor does not seal again
     store.clear()
     expect(history.end).toHaveBeenCalledOnce()
-  })
-
-  it('ends on full-document output and abandons on full-document AI source', () => {
-    const { history, store } = createWithHistory()
-
-    store.setValue('hello world')
-
-    // Partial selection output/source keeps the full-document draft open
-    store.handleOutput('hello')
-    store.handleSource('hello')
-    expect(history.end).not.toHaveBeenCalled()
-    expect(history.abandon).not.toHaveBeenCalled()
-
-    store.handleOutput('  hello world  ')
-    expect(history.end).toHaveBeenCalledOnce()
-
-    store.handleSource('hello world')
-    expect(history.abandon).toHaveBeenCalledOnce()
   })
 })

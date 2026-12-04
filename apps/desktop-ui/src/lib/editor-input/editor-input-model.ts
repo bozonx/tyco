@@ -8,7 +8,8 @@ export interface EditorInputHistorySession {
   update: (text: string) => void
   checkpoint: () => void
   end: () => void
-  abandon: () => void
+  /** Ends the record; the next one starts from the text the input now shows */
+  startFrom: (text: string) => void
   claim?: () => Promise<InputHistoryClaim>
   handleEmpty?: () => void
 }
@@ -99,13 +100,13 @@ export function createEditorInputModel(history?: EditorInputHistorySession) {
   /**
    * Puts a text from elsewhere into the editor instead of the current one.
    * Seals any unsaved edits first; the incoming text is not tracked as a draft
-   * until the user actually edits it.
+   * until the user actually edits it, and deleting it is no new draft.
    */
   const replaceValue = (
     newText: string,
     source: EditSource = 'plain'
   ): void => {
-    if (newText !== value.value) history?.end()
+    if (newText !== value.value) history?.startFrom(newText)
     assignValue(newText, source)
     setSelection('', 0, 0)
   }
@@ -205,16 +206,6 @@ export function createEditorInputModel(history?: EditorInputHistorySession) {
     history?.end()
   }
 
-  /** Called when a text leaves the app (copied or inserted into a window). */
-  const handleOutput = (text: string): void => {
-    if (text.trim() && text.trim() === value.value.trim()) history?.end()
-  }
-
-  /** Called when a text is saved as the source of an AI operation. */
-  const handleSource = (text: string): void => {
-    if (text.trim() && text.trim() === value.value.trim()) history?.abandon()
-  }
-
   /** Claims the active draft id when the full editor text leaves the app. */
   const claimOutput = async (text: string) => {
     if (!text.trim() || text !== value.value) return undefined
@@ -272,8 +263,6 @@ export function createEditorInputModel(history?: EditorInputHistorySession) {
     clear,
     checkpointHistory,
     endHistory,
-    handleOutput,
-    handleSource,
     claimOutput,
     claimSource,
   }

@@ -175,7 +175,7 @@ watch(
       resetNav()
       quickInputStore.startSession()
       if (desktopStore.desktopState.quickInputText !== undefined)
-        quickInputStore.setValue(desktopStore.desktopState.quickInputText)
+        quickInputStore.replaceValue(desktopStore.desktopState.quickInputText)
       quickInputStore.requestFocus()
     }
   },

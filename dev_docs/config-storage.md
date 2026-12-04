@@ -547,6 +547,17 @@ was stopped, a dictation without an AI pass. It takes the place of its
 `draft` under the same id, is no longer rewritten, and an `output` of the same
 text takes its place. Unlike a draft it is not shown as interrupted.
 
+A `draft` outside the editor is shown as interrupted; one the user dropped on
+purpose (Esc in the quick input or the dictation, cancelling a command's
+input) carries the `cancelled` failure instead, and a later checkpoint of the
+same input clears it. A draft is one stretch of input
+(`lib/history/input-history-session.ts`): emptying the input ends it, and
+clearing it char by char keeps the text from before the deletions. A text that
+is kept elsewhere and stays in the input (sent, fed to the AI, or put in from
+outside) is the baseline of the next draft: it is not saved again, edits
+that only delete from it are saved when the input ends rather than on the
+timer, and clearing it saves nothing.
+
 A dialog has its own history (`storage::dialog_history`), independent of editor
 history: one structured JSON file per session in `dialogs/<id>.json` (id format
 `YYYY-MM-DD_HH-MM-SS_<6 hex>`), with a derived index in `index/dialogs-v1.json`

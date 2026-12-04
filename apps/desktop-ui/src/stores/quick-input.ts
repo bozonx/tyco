@@ -17,7 +17,15 @@ export const useQuickInputStore = defineStore('quickInput', () => {
     () => toast.toastKey('history.operationFailed', 'error'),
     'quickInput'
   )
-  watch(model.value, session.update, { flush: 'sync' })
+  watch(
+    model.value,
+    (text, previous) => {
+      if (text.trim()) session.update(text)
+      // emptied: the next text is a new record, not a rewrite of this one
+      else if (previous.trim()) session.handleEmpty()
+    },
+    { flush: 'sync' }
+  )
 
   /** The input is done with: the next text starts a new history record */
   const finish = () => {
@@ -54,12 +62,21 @@ export const useQuickInputStore = defineStore('quickInput', () => {
     saveSource: (text: string, operation: EditorHistoryOperation) =>
       session.complete(text, 'source', operation),
     finish,
+    /**
+     * Puts a text from elsewhere into the input; unfinished text it replaces
+     * stays in the history as it was
+     */
+    replaceValue: (text: string) => {
+      if (text !== model.value.value) session.startFrom(text)
+      model.setValue(text)
+    },
     clear: () => {
       session.end()
       model.clear()
     },
+    /** Esc or closing the window: the text is dropped on purpose */
     discard: () => {
-      session.end()
+      session.cancel()
       model.discard()
     },
   }

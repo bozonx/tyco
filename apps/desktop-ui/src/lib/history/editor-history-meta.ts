@@ -75,7 +75,10 @@ export function getEditorHistoryMeta(
   if (item.kind === 'draft') {
     if (item.origin === 'editor')
       return { icon: 'mdi:pencil-outline', labelKey: 'history.kindEditor' }
-    return item.instruction?.inputKind === 'voice'
+    if (item.origin === 'listen')
+      return { icon: 'mdi:volume-high', labelKey: 'history.kindListen' }
+    // a dictation that did not finish
+    return item.origin === 'voice' || item.instruction?.inputKind === 'voice'
       ? { icon: 'mdi:microphone', labelKey: 'commands.badgeVoice' }
       : { icon: 'mdi:pencil-outline', labelKey: 'history.kindDraft' }
   }
@@ -155,8 +158,9 @@ export function getEditorHistoryNote(
 ): EditorHistoryNote | undefined {
   if (item.kind === 'output') return undefined
 
-  // a failed operation stays marked even when its text was used as it was
-  if (item.kind === 'source' && item.failure) {
+  // a failed operation stays marked even when its text was used as it was;
+  // a draft the user dropped on purpose is cancelled, not interrupted
+  if ((item.kind === 'source' || item.kind === 'draft') && item.failure) {
     return {
       labelKey: FAILURE_LABELS[item.failure.kind],
       tone: 'error',
@@ -168,14 +172,9 @@ export function getEditorHistoryNote(
     }
   }
 
-  if (
-    item.isResultApplied ||
-    item.origin === 'commandRun' ||
-    item.origin === 'externalRun' ||
-    item.origin === 'quietRun'
-  )
-    return undefined
+  if (item.isResultApplied) return undefined
 
+  // the editor keeps its text: an unsent draft there is not cut short
   if (item.kind === 'draft') {
     if (item.origin === 'editor') return undefined
     return {
@@ -184,6 +183,13 @@ export function getEditorHistoryNote(
       icon: 'mdi:alert-circle-outline',
     }
   }
+
+  if (
+    item.origin === 'commandRun' ||
+    item.origin === 'externalRun' ||
+    item.origin === 'quietRun'
+  )
+    return undefined
 
   if (item.kind === 'source') {
     if (!item.result) {

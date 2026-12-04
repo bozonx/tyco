@@ -285,8 +285,13 @@ export function createVoiceRecognition(deps: VoiceRecognitionDependencies) {
     return cancelling
   }
 
-  const cancel = () => {
+  /**
+   * Stops the dictation; `isDropped`: the user dropped it on purpose, and its
+   * text is kept in the history as cancelled rather than interrupted
+   */
+  const cancel = (options?: { isDropped?: boolean }) => {
     restartGeneration += 1
+    if (options?.isDropped) historySession?.cancel()
     return cancelSession(true)
   }
 

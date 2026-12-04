@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
     discard: vi.fn(),
     clear: vi.fn(),
     setValue: vi.fn(),
+    replaceValue: vi.fn(),
   },
   modals: {
     hasOpenModal: false,
@@ -134,7 +135,7 @@ describe('quick input screen', () => {
   it('loads explicit text delivered with a new activation', async () => {
     desktop.setState({ activationId: 2, quickInputText: 'Transferred words' })
     await nextTick()
-    expect(mocks.writer.setValue).toHaveBeenCalledWith('Transferred words')
+    expect(mocks.writer.replaceValue).toHaveBeenCalledWith('Transferred words')
   })
 
   it('corrects and inserts on Enter without opening the next step', () => {

@@ -64,7 +64,7 @@
     :styling-presets="activeStylingPresets"
     :finish="finish"
     :finish-with-style="finishWithStyle"
-    :cancel="cancel"
+    :cancel="dropDictation"
     :reply-to="props.replyTo"
     :reference-text="props.referenceText"
     :can-switch-mode="props.canSwitchMode"
@@ -73,7 +73,7 @@
     :select-microphone="selectMicrophone"
     :has-back="hasBack"
     :on-back="handleBack"
-    :close-all="cancel"
+    :close-all="dropDictation"
     @remove-context="emit('removeContext')"
     @switch-mode="switchToListen"
     @language-change="handleLanguageChange"
@@ -425,6 +425,8 @@ const {
   finishWithStyle,
   startSession,
 } = model
+/** The user cancels the dictation: its text stays in the history as cancelled */
+const dropDictation = () => cancel({ isDropped: true })
 const modeSwitch = useQuickModeSwitch()
 /** Starts system audio with a fresh recording session. */
 async function switchToListen() {
@@ -521,7 +523,7 @@ useDismissibleLayer({
     event.stopImmediatePropagation()
     if (event.shiftKey) {
       microphoneTranscript = ''
-      void cancel()
+      void dropDictation()
       return
     }
     if (hasBack.value) {
@@ -534,7 +536,7 @@ useDismissibleLayer({
       return
     }
     microphoneTranscript = ''
-    void cancel()
+    void dropDictation()
   },
   dismiss: () => {
     microphoneTranscript = ''
@@ -651,7 +653,7 @@ function handleKeyDown(event: KeyboardEvent) {
     event.preventDefault()
     microphoneTranscript = ''
     if (event.shiftKey) {
-      void cancel()
+      void dropDictation()
       return
     }
     if (hasBack.value) {
@@ -659,7 +661,7 @@ function handleKeyDown(event: KeyboardEvent) {
     } else if (startError.value) {
       dismissStartError()
     } else {
-      void cancel()
+      void dropDictation()
     }
     return
   }

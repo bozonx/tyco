@@ -555,6 +555,7 @@ fn command_history_entry(
         profile_id: history.profile_id,
         plugin_id: None,
         chat_id: None,
+        failure: None,
     };
     (entry, history.command_name, result)
 }

@@ -187,7 +187,10 @@ const inputText = ref('')
 const toast = useToastStore()
 const reportHistoryError = () =>
   toast.toastKey('history.operationFailed', 'error')
-const inputHistory = historyStore.createInputSession(reportHistoryError)
+const inputHistory = historyStore.createInputSession(
+  reportHistoryError,
+  'commandRun'
+)
 watch(
   inputText,
   (text) => {
@@ -210,7 +213,7 @@ onBeforeUnmount(() => {
 })
 
 const cancel = () => {
-  if (state.value.phase === 'input') inputHistory.end()
+  if (state.value.phase === 'input') inputHistory.cancel()
   void store.cancel()
 }
 const submit = () => {
