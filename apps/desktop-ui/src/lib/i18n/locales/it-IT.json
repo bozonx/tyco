@@ -428,12 +428,16 @@
     "commandModel": "Modello",
     "defaultModel": "Predefinito per i comandi IA ({model})",
     "modelGone": "{model} (rimosso, si usa il predefinito)",
-    "profileContextNote": "Usa le istruzioni del profilo, la memoria in sola lettura (se attiva) e i file, i progetti e gli strumenti selezionati qui sotto.",
+    "profileContextNote": "Usa le istruzioni del profilo, la sua memoria (sola lettura, se attiva) e i file, i progetti e gli strumenti selezionati sotto. Scegliendo un altro profilo, l’accesso a file e progetti viene reimpostato.",
     "profileFilesAccessInfo": "Accesso alla cartella del profilo durante questo comando. I file eliminati vanno nel cestino di sistema.",
     "profileFilesAccessReadOnly": "Sola lettura",
     "profileProjectsAccessInfo": "Progetti collegati a questo profilo a cui il comando può accedere.",
     "profileProjectsNoneConnected": "Nessun progetto collegato a questo profilo.",
-    "profileProjectAccessWrite": "Lettura e scrittura"
+    "profileProjectAccessWrite": "Lettura e scrittura",
+    "profileMemoryInfo": "La memoria del profilo durante questo comando: sola lettura, oppure disattivata così che il comando non la veda né la trasmetta. Disattivarla accorcia anche il prompt.",
+    "profileMemoryOffInProfile": "Disattivata nel profilo",
+    "aiCopyProfileTools": "Dal profilo",
+    "aiCopyProfileToolsHint": "Aggiungi gli strumenti che il profilo esegue senza chiedere. È una copia una tantum: le modifiche successive al profilo non cambiano il comando. Le richieste HTTP si configurano a parte."
   },
   "common": {
     "add": "Aggiungi",

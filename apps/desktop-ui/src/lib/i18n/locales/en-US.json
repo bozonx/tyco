@@ -428,12 +428,16 @@
     "commandModel": "Model",
     "defaultModel": "Default for AI commands ({model})",
     "modelGone": "{model} (removed, the default is used)",
-    "profileContextNote": "Uses the profile’s instructions, read-only memory (if enabled), and the files, projects and tools selected below.",
+    "profileContextNote": "Uses the profile’s instructions, its memory (read only, if enabled) and the files, projects and tools selected below. Choosing another profile resets the file and project access.",
     "profileFilesAccessInfo": "Access to the profile’s own folder during this command. Deleted files go to the OS trash.",
     "profileFilesAccessReadOnly": "Read only",
     "profileProjectsAccessInfo": "Projects connected to this profile that the command may access.",
     "profileProjectsNoneConnected": "No projects are connected to this profile.",
-    "profileProjectAccessWrite": "Read & write"
+    "profileProjectAccessWrite": "Read & write",
+    "profileMemoryInfo": "The profile’s memory during this command: read only, or off so that the command neither sees nor passes it on. Off also shortens the prompt.",
+    "profileMemoryOffInProfile": "Off in the profile",
+    "aiCopyProfileTools": "From profile",
+    "aiCopyProfileToolsHint": "Add the tools the profile runs without asking. This is a one-time copy: later changes to the profile do not change the command. HTTP requests are set up separately."
   },
   "common": {
     "add": "Add",

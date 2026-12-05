@@ -428,12 +428,16 @@
     "commandModel": "Model",
     "defaultModel": "Zadano za AI naredbe ({model})",
     "modelGone": "{model} (uklonjen, koristi se zadani)",
-    "profileContextNote": "Koristi upute profila, memoriju samo za čitanje (ako je uključena) te datoteke, projekte i alate odabrane u nastavku.",
+    "profileContextNote": "Koristi upute profila, njegovu memoriju (samo za čitanje, ako je uključena) te datoteke, projekte i alate odabrane ispod. Odabirom drugog profila poništava se pristup datotekama i projektima.",
     "profileFilesAccessInfo": "Pristup mapi datoteka profila tijekom ove naredbe. Izbrisane datoteke idu u koš za smeće sustava.",
     "profileFilesAccessReadOnly": "Samo čitanje",
     "profileProjectsAccessInfo": "Projekti povezani s ovim profilom kojima naredba može pristupiti.",
     "profileProjectsNoneConnected": "Nijedan projekt nije povezan s ovim profilom.",
-    "profileProjectAccessWrite": "Čitanje i pisanje"
+    "profileProjectAccessWrite": "Čitanje i pisanje",
+    "profileMemoryInfo": "Memorija profila tijekom ove naredbe: samo za čitanje ili isključena, tako da je naredba ne vidi niti prosljeđuje. Isključivanje također skraćuje prompt.",
+    "profileMemoryOffInProfile": "Isključena u profilu",
+    "aiCopyProfileTools": "Iz profila",
+    "aiCopyProfileToolsHint": "Dodaj alate koje profil pokreće bez pitanja. To je jednokratna kopija: kasnije promjene profila ne mijenjaju naredbu. HTTP zahtjevi postavljaju se zasebno."
   },
   "common": {
     "add": "Dodaj",

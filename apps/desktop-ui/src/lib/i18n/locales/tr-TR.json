@@ -428,12 +428,16 @@
     "commandModel": "Model",
     "defaultModel": "Yapay zekâ komutları için varsayılan ({model})",
     "modelGone": "{model} (kaldırıldı, varsayılan kullanılır)",
-    "profileContextNote": "Profilin yönergelerini, salt okunur belleğini (etkinse) ve aşağıda seçilen dosya, proje ve araçları kullanır.",
+    "profileContextNote": "Profilin talimatlarını, belleğini (etkinse salt okunur) ve aşağıda seçilen dosyaları, projeleri ve araçları kullanır. Başka bir profil seçmek dosya ve proje erişimini sıfırlar.",
     "profileFilesAccessInfo": "Bu komut sırasında profilin kendi klasörüne erişim. Silinen dosyalar sistem çöp kutusuna taşınır.",
     "profileFilesAccessReadOnly": "Salt okunur",
     "profileProjectsAccessInfo": "Bu profile bağlı ve komutun erişebileceği projeler.",
     "profileProjectsNoneConnected": "Bu profile bağlı proje yok.",
-    "profileProjectAccessWrite": "Okuma ve yazma"
+    "profileProjectAccessWrite": "Okuma ve yazma",
+    "profileMemoryInfo": "Bu komut sırasında profilin belleği: salt okunur ya da kapalı; kapalıyken komut onu görmez ve aktaramaz. Kapatmak istemi de kısaltır.",
+    "profileMemoryOffInProfile": "Profilde kapalı",
+    "aiCopyProfileTools": "Profilden",
+    "aiCopyProfileToolsHint": "Profilin sormadan çalıştırdığı araçları ekle. Bu tek seferlik bir kopyadır: profilde sonradan yapılan değişiklikler komutu değiştirmez. HTTP istekleri ayrıca ayarlanır."
   },
   "common": {
     "add": "Ekle",

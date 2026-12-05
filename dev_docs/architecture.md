@@ -157,12 +157,25 @@ openWorldHint: true`, since they send the chat's text to a model of their
 
 **Profile AI commands.** `core.profileTask` uses the shared AI command
 loop with the selected profile’s live instructions (`SOUL.md`), read-only
-memory (when memory is enabled on the profile), and its own independent
-contract for tools, HTTP access/secrets, profile files (`workspace/`) and
-connected projects. The model follows `llm.tasks.aiTask` unless `modelId` is
-set on the command. Memory is capped at read-only, with no automatic
-compaction. Runs have no conversation, use empty attachments and pass no chat
-id.
+memory, and its own independent contract for tools, HTTP access/secrets,
+profile files (`workspace/`) and connected projects. The boundary: the profile
+gives the context (instructions, memory, which folders exist), the command
+gives every permission, so a change of the profile never widens a command.
+The model follows `llm.tasks.aiTask` unless `modelId` is set on the command.
+Memory is capped at read-only, with no automatic compaction, and is off when
+the profile or the command (`memoryMode: 'off'`) turns it off
+(`profileCommandMemoryMode`); off leaves the memory block out of the prompt
+and the memory tools out of the run. `profileFilesAccess` defaults to `read`
+on both sides (`effectiveProfileCommandFilesAccess`,
+`ProfileCommandFilesAccess::default`, checked by
+`defaultProfileFilesAccess` in the shared fixture): a run's input is
+untrusted, and the profile's chats read what it writes. Moving a command to
+another profile in the editor (`withProfileCommandProfile`) drops
+`profileFilesAccess` and `projectPermissions` and keeps the rest. "From
+profile" (`profileAllowedToolsToAdd`) copies the tools the profile runs with
+`allow` into `tools` once, without `http_request`, whose rows and secrets are
+the command's own. Runs have no conversation, use empty attachments and pass
+no chat id.
 
 `toolStateIn` resolves the `profileCommand` scope without inheriting from
 `AiProfile.tools`: a non-file, non-memory tool must be enabled in the global

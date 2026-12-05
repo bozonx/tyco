@@ -428,12 +428,16 @@
     "commandModel": "Modell",
     "defaultModel": "Standard für KI-Befehle ({model})",
     "modelGone": "{model} (entfernt, der Standard wird verwendet)",
-    "profileContextNote": "Verwendet die Anweisungen des Profils, schreibgeschützten Speicher (falls aktiviert) sowie die unten ausgewählten Dateien, Projekte und Werkzeuge.",
+    "profileContextNote": "Verwendet die Anweisungen des Profils, seinen Speicher (schreibgeschützt, falls aktiviert) sowie die unten ausgewählten Dateien, Projekte und Werkzeuge. Bei Wahl eines anderen Profils wird der Datei- und Projektzugriff zurückgesetzt.",
     "profileFilesAccessInfo": "Zugriff auf den eigenen Ordner des Profils während dieses Befehls. Gelöschte Dateien landen im Papierkorb.",
     "profileFilesAccessReadOnly": "Nur Lesen",
     "profileProjectsAccessInfo": "Mit diesem Profil verbundene Projekte, auf die der Befehl zugreifen darf.",
     "profileProjectsNoneConnected": "Mit diesem Profil sind keine Projekte verbunden.",
-    "profileProjectAccessWrite": "Lesen & Schreiben"
+    "profileProjectAccessWrite": "Lesen & Schreiben",
+    "profileMemoryInfo": "Der Speicher des Profils während dieses Befehls: schreibgeschützt oder aus, sodass der Befehl ihn weder sieht noch weitergibt. „Aus“ verkürzt auch den Prompt.",
+    "profileMemoryOffInProfile": "Im Profil aus",
+    "aiCopyProfileTools": "Aus dem Profil",
+    "aiCopyProfileToolsHint": "Die Werkzeuge hinzufügen, die das Profil ohne Nachfrage ausführt. Das ist eine einmalige Kopie: Spätere Änderungen am Profil ändern den Befehl nicht. HTTP-Anfragen werden separat eingerichtet."
   },
   "common": {
     "add": "Hinzufügen",

@@ -161,13 +161,21 @@ export interface AiCommandOperationConfig {
 
 /**
  * Access to the profile's `workspace/` files in a profile command. Defaults to
- * `'readAndCreate'` when unset.
+ * `'read'` when unset: the input of a command is untrusted text, and what it
+ * writes there steers the profile's chats to come.
  */
 export type ProfileCommandFilesAccess =
   'none' | 'read' | 'readAndCreate' | 'write' | 'full'
 
 /** Access to a connected project in a profile command. */
 export type ProfileCommandProjectAccess = 'read' | 'write' | 'full'
+
+/**
+ * Whether a profile command reads the profile's memory. Defaults to
+ * `'read-only'` when unset; a profile with its memory off gives none either
+ * way.
+ */
+export type ProfileCommandMemoryMode = 'read-only' | 'off'
 
 /**
  * A command run with the instructions, read-only memory and explicitly granted
@@ -194,10 +202,12 @@ export interface ProfileCommandOperationConfig {
    */
   http?: HttpCommandSettings
   /**
-   * Access to the profile's `workspace/` files. Defaults to `'readAndCreate'`
-   * when unset.
+   * Access to the profile's `workspace/` files. Defaults to `'read'` when
+   * unset.
    */
   profileFilesAccess?: ProfileCommandFilesAccess
+  /** The profile's memory: read-only by default, or none. */
+  memoryMode?: ProfileCommandMemoryMode
   /**
    * Explicit access to connected projects of the profile, keyed by project id.
    * Empty or omitted gives the command no project access.

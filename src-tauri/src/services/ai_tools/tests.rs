@@ -1888,6 +1888,10 @@ fn profile_command_file_access_matches_the_shared_cases() {
         "../../../../packages/shared/fixtures/profile-command-access.json"
     ))
     .unwrap();
+    assert_eq!(
+        json!(ProfileCommandFilePolicy::from_operation_config(&json!({})).profile_files_access),
+        fixtures["defaultProfileFilesAccess"]
+    );
     let dir = TestDir::new("profile-command-files");
     for entry in fixtures["files"].as_array().unwrap() {
         let project = root("projects/work", &dir, Ask, Ask);

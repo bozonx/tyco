@@ -14,6 +14,7 @@ import type { ChatToolProvider } from '../chat-tools/chat-tool-registry'
 import type { ToolScope } from '../chat-tools/tool-catalog'
 import {
   PROFILE_COMMAND_OPERATION_ID,
+  profileCommandMemoryMode,
   profileCommandOperationConfigOf,
   profileCommandProfileKey,
   profileCommandScope,
@@ -47,10 +48,7 @@ export function createProfileCommandRuntime(
     return {
       scope,
       profile,
-      memoryMode:
-        profile.memoryMode === 'off'
-          ? ('off' as const)
-          : ('read-only' as const),
+      memoryMode: profileCommandMemoryMode(config, profile),
       modelId: deps.modelId(config),
       providers: deps.providers(scope, profile),
     }
@@ -71,9 +69,11 @@ export function createProfileCommandRuntime(
       const loaded = await load(config, commandId)
       if (!loaded) return undefined
       const { scope, profile, modelId, memoryMode, providers } = loaded
+      // the memory block follows the command's choice, not only the profile's
       const instructions = await resolveProfileInstructions(scope.profileId, {
         ...deps,
-        refreshProfile: async () => profile,
+        refreshProfile: async () =>
+          memoryMode === 'off' ? { ...profile, memoryMode: 'off' } : profile,
       })
       return {
         profile: { scope, instructions, memoryMode, modelId },

@@ -6,6 +6,7 @@ import type {
   SensitiveFileAccess,
 } from '@tyco/shared'
 
+import { effectiveProfileCommandFilesAccess } from '../profile-commands/profile-command-config'
 import { PROFILE_FILES_ROOT } from './file-location'
 import { PROJECT_INSTRUCTION_FILES } from './project-instructions'
 
@@ -233,7 +234,9 @@ export function formatFileRoots(
     if (root.path === 'attachments')
       return `- attachments/ — the files the user attached to this conversation, by their names. Read-only, and they go when the chat is deleted; write a copy elsewhere to change or keep one.`
     if (isProfileCommand && root.path === PROFILE_FILES_ROOT) {
-      const level = profileCommandFilesAccess ?? 'readAndCreate'
+      const level = effectiveProfileCommandFilesAccess(
+        profileCommandFilesAccess
+      )
       if (level === 'read')
         return "- workspace/ — the profile's own folder; read-only."
       if (level === 'write')

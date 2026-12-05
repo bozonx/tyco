@@ -428,12 +428,16 @@
     "commandModel": "模型",
     "defaultModel": "AI 指令預設模型（{model}）",
     "modelGone": "{model}（已刪除，將使用預設模型）",
-    "profileContextNote": "使用個人檔案的指令、唯讀記憶（若已啟用），以及下方選擇的檔案、專案和工具。",
+    "profileContextNote": "使用設定檔的指示、其記憶（如已啟用則為唯讀）以及下方選取的檔案、專案和工具。選擇其他設定檔會重設檔案和專案存取權限。",
     "profileFilesAccessInfo": "執行此命令時對個人檔案資料夾的存取權限。刪除的檔案會移至系統資源回收桶。",
     "profileFilesAccessReadOnly": "唯讀",
     "profileProjectsAccessInfo": "已連接至此個人檔案且此命令可存取的專案。",
     "profileProjectsNoneConnected": "此個人檔案尚未連接任何專案。",
-    "profileProjectAccessWrite": "讀寫"
+    "profileProjectAccessWrite": "讀寫",
+    "profileMemoryInfo": "此指令執行期間設定檔的記憶：唯讀，或關閉（指令既看不到也無法傳出）。關閉也會縮短提示詞。",
+    "profileMemoryOffInProfile": "已在設定檔中關閉",
+    "aiCopyProfileTools": "從設定檔",
+    "aiCopyProfileToolsHint": "加入設定檔無需詢問即可執行的工具。這是一次性複製：之後對設定檔的變更不會影響此指令。HTTP 請求需另外設定。"
   },
   "common": {
     "add": "新增",

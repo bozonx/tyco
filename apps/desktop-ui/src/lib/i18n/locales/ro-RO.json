@@ -428,12 +428,16 @@
     "commandModel": "Model",
     "defaultModel": "Implicit pentru comenzile AI ({model})",
     "modelGone": "{model} (eliminat, se folosește cel implicit)",
-    "profileContextNote": "Folosește instrucțiunile profilului, memoria doar pentru citire (dacă este activată) și fișierele, proiectele și instrumentele selectate mai jos.",
+    "profileContextNote": "Folosește instrucțiunile profilului, memoria sa (doar citire, dacă este activată) și fișierele, proiectele și instrumentele selectate mai jos. Alegerea altui profil resetează accesul la fișiere și proiecte.",
     "profileFilesAccessInfo": "Acces la folderul de fișiere al profilului în timpul acestei comenzi. Fișierele șterse ajung în coșul de gunoi al sistemului.",
     "profileFilesAccessReadOnly": "Doar citire",
     "profileProjectsAccessInfo": "Proiectele conectate la acest profil pe care comanda le poate accesa.",
     "profileProjectsNoneConnected": "Nu există proiecte conectate la acest profil.",
-    "profileProjectAccessWrite": "Citire și scriere"
+    "profileProjectAccessWrite": "Citire și scriere",
+    "profileMemoryInfo": "Memoria profilului în timpul acestei comenzi: doar citire sau dezactivată, astfel încât comanda să nu o vadă și să nu o transmită. Dezactivarea scurtează și promptul.",
+    "profileMemoryOffInProfile": "Dezactivată în profil",
+    "aiCopyProfileTools": "Din profil",
+    "aiCopyProfileToolsHint": "Adaugă instrumentele pe care profilul le rulează fără să întrebe. Este o copie unică: modificările ulterioare ale profilului nu schimbă comanda. Cererile HTTP se configurează separat."
   },
   "common": {
     "add": "Adaugă",

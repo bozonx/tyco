@@ -428,12 +428,16 @@
     "commandModel": "Model",
     "defaultModel": "Domyślny dla poleceń AI ({model})",
     "modelGone": "{model} (usunięty, używany jest domyślny)",
-    "profileContextNote": "Używa instrukcji profilu, pamięci tylko do odczytu (jeśli włączona) oraz wybranych poniżej plików, projektów i narzędzi.",
+    "profileContextNote": "Używa instrukcji profilu, jego pamięci (tylko do odczytu, jeśli włączona) oraz plików, projektów i narzędzi wybranych poniżej. Wybór innego profilu resetuje dostęp do plików i projektów.",
     "profileFilesAccessInfo": "Dostęp do folderu plików profilu podczas wykonywania tego polecenia. Usunięte pliki trafiają do kosza systemu.",
     "profileFilesAccessReadOnly": "Tylko odczyt",
     "profileProjectsAccessInfo": "Projekty podłączone do tego profilu, do których polecenie ma dostęp.",
     "profileProjectsNoneConnected": "Do tego profilu nie podłączono żadnych projektów.",
-    "profileProjectAccessWrite": "Odczyt i zapis"
+    "profileProjectAccessWrite": "Odczyt i zapis",
+    "profileMemoryInfo": "Pamięć profilu podczas tego polecenia: tylko do odczytu albo wyłączona, aby polecenie jej nie widziało ani nie przekazywało. Wyłączenie skraca też prompt.",
+    "profileMemoryOffInProfile": "Wyłączona w profilu",
+    "aiCopyProfileTools": "Z profilu",
+    "aiCopyProfileToolsHint": "Dodaj narzędzia, które profil uruchamia bez pytania. To jednorazowa kopia: późniejsze zmiany profilu nie zmieniają polecenia. Żądania HTTP konfiguruje się osobno."
   },
   "common": {
     "add": "Dodaj",

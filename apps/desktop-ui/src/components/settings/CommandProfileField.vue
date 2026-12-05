@@ -16,14 +16,12 @@
 import { computed } from 'vue'
 
 import { useI18n } from '../../composables/use-i18n'
-import {
-  configProfileFields,
-  workspaceOfRef,
-} from '../../lib/ai-profiles/profile-ref'
+import { workspaceOfRef } from '../../lib/ai-profiles/profile-ref'
 import { workspaceLabel } from '../../lib/ai-profiles/workspace-groups'
 import {
   profileCommandOperationConfigOf,
   profileCommandProfileKey,
+  withProfileCommandProfile,
 } from '../../lib/profile-commands/profile-command-config'
 import { useAiProfilesStore } from '../../stores/ai-profiles'
 import FieldRow from '../common/FieldRow.vue'
@@ -62,10 +60,11 @@ const profileOptions = computed(() => [
 ])
 
 function setProfile(value: string | number | undefined) {
-  const { vaultId: _workspace, ...rest } = props.command.operationConfig
-  emit('update-config', {
-    ...rest,
-    ...configProfileFields(typeof value === 'string' ? value : ''),
-  })
+  const next = typeof value === 'string' ? value : ''
+  if (next === profileKey.value) return
+  emit(
+    'update-config',
+    withProfileCommandProfile(props.command.operationConfig, next)
+  )
 }
 </script>

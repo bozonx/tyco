@@ -428,12 +428,16 @@
     "commandModel": "モデル",
     "defaultModel": "AI コマンドの既定 ({model})",
     "modelGone": "{model}（削除済み、既定のモデルを使用）",
-    "profileContextNote": "プロフィールの指示、読み取り専用メモリ（有効な場合）、および以下で選択したファイル・プロジェクト・ツールを使用します。",
+    "profileContextNote": "プロファイルの指示、メモリ（有効な場合は読み取り専用）、および下で選択したファイル・プロジェクト・ツールを使います。別のプロファイルを選ぶと、ファイルとプロジェクトへのアクセスはリセットされます。",
     "profileFilesAccessInfo": "このコマンド実行中のプロフィールフォルダへのアクセス権限。削除されたファイルはゴミ箱に移動されます。",
     "profileFilesAccessReadOnly": "読み取り専用",
     "profileProjectsAccessInfo": "このプロフィールに接続されており、コマンドがアクセスできるプロジェクト。",
     "profileProjectsNoneConnected": "このプロフィールに接続されているプロジェクトはありません。",
-    "profileProjectAccessWrite": "読み取りと書き込み"
+    "profileProjectAccessWrite": "読み取りと書き込み",
+    "profileMemoryInfo": "このコマンド中のプロファイルのメモリ：読み取り専用、またはオフ（コマンドはメモリを見ることも外部に渡すこともできません）。オフにするとプロンプトも短くなります。",
+    "profileMemoryOffInProfile": "プロファイルでオフ",
+    "aiCopyProfileTools": "プロファイルから",
+    "aiCopyProfileToolsHint": "プロファイルが確認なしで実行するツールを追加します。一度だけのコピーで、後からプロファイルを変更してもコマンドは変わりません。HTTPリクエストは別途設定します。"
   },
   "common": {
     "add": "追加",

@@ -180,9 +180,10 @@ address its value may be sent to, and TyCo sends it nowhere else. A call
 outside these settings is refused without connecting.
 
 A **profile AI command** runs a saved prompt with the selected profile’s
-instructions (`SOUL.md`), read-only memory (when enabled on the profile), and
-its own explicit permissions configured in the command editor — independent of
-the profile’s chat settings. Like any AI command, it runs on the AI commands
+instructions (`SOUL.md`), read-only memory (when enabled on the profile and
+the command), and its own explicit permissions configured in the command
+editor — independent of the profile’s chat settings: a later change to the
+profile never widens what the command may do. Like any AI command, it runs on the AI commands
 model of the LLM settings unless you choose another under **Advanced** in the
 command editor; if that model is removed, the default is used again. You can
 create one from the profile’s settings page or the command library. It runs
@@ -190,13 +191,24 @@ from the same places as other commands, including hotkeys, voice and the CLI.
 
 In the command editor you configure:
 
-- **Profile files** (`workspace/`): off, read only, read & create (default),
-  edit, or full access (deletions go to the OS trash).
+- **Profile files** (`workspace/`): off, read only (default), read & create,
+  edit, or full access (deletions go to the OS trash). Read only is the
+  default because the text a command works on can steer the model, and the
+  profile's chats later read what it writes there.
+- **Long-term memory**: read only, or off. Off keeps the memory out of the
+  prompt, so the command can neither see nor pass it on, and makes the prompt
+  shorter. A profile with its memory off gives none either way.
 - **Projects**: explicit per-project access (`read`, `read & write`, or
   `full`) for projects connected to the profile.
 - **Tools** and **HTTP requests**: an explicit whitelist of web, HTTP, system,
   plugin tools or other commands, plus the command's own HTTP network rows and
   origin-bound secret variables (the same model as a regular AI command).
+  **From profile** adds the tools the profile runs without asking, once: it
+  is a copy, not a link. HTTP requests are always set up on the command.
+
+Choosing another profile for a command resets its access to profile files and
+projects, since those were granted for the other profile's folders. The prompt,
+model, tools, HTTP settings and the memory choice stay.
 
 Because a profile AI command sees the profile's memory and the files/projects
 you grant it, anyone allowed to run the command can use those permissions

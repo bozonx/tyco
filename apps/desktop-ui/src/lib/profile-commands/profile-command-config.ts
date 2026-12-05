@@ -1,26 +1,37 @@
 import type {
   AiFileRoot,
+  AiProfile,
   CommandConfig,
   CoreOperationId,
   HttpCommandSettings,
   ProfileCommandFilesAccess,
+  ProfileCommandMemoryMode,
   ProfileCommandOperationConfig,
   ProfileCommandProjectAccess,
+  ProfileToolSettings,
   SensitiveFileAccess,
   ToolCatalogSettings,
   ToolRef,
 } from '@tyco/shared'
 import { isRecord } from '@tyco/shared/value-guards'
 
-import { configProfileKey } from '../ai-profiles/profile-ref'
+import {
+  configProfileFields,
+  configProfileKey,
+} from '../ai-profiles/profile-ref'
 import { toolRefOf } from '../ai-commands/ai-command-config'
 import {
   PROFILE_FILES_ROOT,
   PROJECT_ROOT_PREFIX,
 } from '../chat-tools/file-location'
 import {
+  CORE_SOURCE_IDS,
   canGrantProfileCommandTool,
+  commandToolRef,
+  effectiveToolState,
   isSameToolRef,
+  whitelistHas,
+  type CatalogTool,
   type ToolScope,
 } from '../chat-tools/tool-catalog'
 
@@ -33,10 +44,47 @@ export const PROFILE_COMMAND_FILES_ACCESS_LEVELS: readonly ProfileCommandFilesAc
 export const PROFILE_COMMAND_PROJECT_ACCESS_LEVELS: readonly ProfileCommandProjectAccess[] =
   ['read', 'write', 'full']
 
+export const PROFILE_COMMAND_MEMORY_MODES: readonly ProfileCommandMemoryMode[] =
+  ['read-only', 'off']
+
+/**
+ * The access to `workspace/` of a command that does not set it: read-only,
+ * since a command's input is untrusted text and the profile's chats read what
+ * it writes there. Rust mirrors it (`ProfileCommandFilesAccess::default`).
+ */
 export function effectiveProfileCommandFilesAccess(
-  access: ProfileCommandFilesAccess | undefined
+  access: ProfileCommandFilesAccess | undefined | null
 ): ProfileCommandFilesAccess {
-  return access ?? 'readAndCreate'
+  return access ?? 'read'
+}
+
+/** The memory a run gets: none when the command or its profile turns it off. */
+export function profileCommandMemoryMode(
+  config: Pick<ProfileCommandOperationConfig, 'memoryMode'>,
+  profile: Pick<AiProfile, 'memoryMode'>
+): 'read-only' | 'off' {
+  return config.memoryMode === 'off' || profile.memoryMode === 'off'
+    ? 'off'
+    : 'read-only'
+}
+
+/**
+ * Moves a command to another profile. The file and project access were granted
+ * for the files of the old profile and do not carry over; the prompt, model,
+ * tools, HTTP settings and memory choice belong to the command and stay.
+ */
+export function withProfileCommandProfile(
+  operationConfig: Record<string, unknown>,
+  profileKey: string
+): Record<string, unknown> {
+  const {
+    vaultId: _workspace,
+    profileId: _profile,
+    profileFilesAccess: _files,
+    projectPermissions: _projects,
+    ...rest
+  } = operationConfig
+  return { ...rest, ...configProfileFields(profileKey) }
 }
 
 export function profileCommandOperationConfigOf(
@@ -75,6 +123,13 @@ export function profileCommandOperationConfigOf(
     )
       ? (config.profileFilesAccess as ProfileCommandFilesAccess)
       : undefined
+  const memoryMode =
+    typeof config.memoryMode === 'string' &&
+    (PROFILE_COMMAND_MEMORY_MODES as readonly string[]).includes(
+      config.memoryMode
+    )
+      ? (config.memoryMode as ProfileCommandMemoryMode)
+      : undefined
   let projectPermissions:
     Record<string, ProfileCommandProjectAccess> | undefined
   if (isRecord(config.projectPermissions)) {
@@ -101,6 +156,7 @@ export function profileCommandOperationConfigOf(
     tools,
     ...(http ? { http } : {}),
     ...(profileFilesAccess ? { profileFilesAccess } : {}),
+    ...(memoryMode ? { memoryMode } : {}),
     ...(projectPermissions ? { projectPermissions } : {}),
   }
 }
@@ -181,4 +237,38 @@ export function profileCommandScope(
     profileFilesAccess: config.profileFilesAccess,
     projectPermissions: config.projectPermissions,
   }
+}
+
+/**
+ * The tools of `tools` the profile runs without asking and the command does not
+ * have yet: a one-time copy into the command's own whitelist, so a change of
+ * the profile later never widens the command. `http_request` is left out: its
+ * network rows and secrets are set for the command on their own.
+ */
+export function profileAllowedToolsToAdd(
+  config: Pick<ProfileCommandOperationConfig, 'tools'>,
+  commandId: string,
+  profileTools: ProfileToolSettings | undefined,
+  catalog: ToolCatalogSettings | undefined,
+  tools: readonly CatalogTool[]
+): ToolRef[] {
+  const result: ToolRef[] = []
+  for (const tool of tools) {
+    if (!canGrantProfileCommandTool(tool.source)) continue
+    if (tool.source.kind === 'core' && tool.source.id === CORE_SOURCE_IDS.http)
+      continue
+    if (tool.source.kind === 'commands' && tool.name === commandId) continue
+    if (effectiveToolState(catalog, profileTools, tool) !== 'allow') continue
+    if (whitelistHas(config.tools, tool.source, tool.name)) continue
+    const ref: ToolRef =
+      tool.source.kind === 'commands'
+        ? commandToolRef(tool.name)
+        : {
+            sourceKind: tool.source.kind,
+            sourceId: tool.source.id,
+            toolName: tool.name,
+          }
+    if (!result.some((item) => isSameToolRef(item, ref))) result.push(ref)
+  }
+  return result
 }

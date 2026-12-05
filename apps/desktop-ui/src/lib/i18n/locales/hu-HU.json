@@ -428,12 +428,16 @@
     "commandModel": "Modell",
     "defaultModel": "Alapértelmezett az MI-parancsokhoz ({model})",
     "modelGone": "{model} (eltávolítva, az alapértelmezett lesz használva)",
-    "profileContextNote": "A profil utasításait, csak olvasható memóriáját (ha be van kapcsolva), valamint az alább kiválasztott fájlokat, projekteket és eszközöket használja.",
+    "profileContextNote": "A profil utasításait, memóriáját (csak olvasásra, ha be van kapcsolva), valamint az alább kiválasztott fájlokat, projekteket és eszközöket használja. Másik profil választásakor a fájl- és projekthozzáférés visszaáll.",
     "profileFilesAccessInfo": "Hozzáférés a profil saját mappájához a parancs futtatása közben. A törölt fájlok a rendszer lomtárába kerülnek.",
     "profileFilesAccessReadOnly": "Csak olvasás",
     "profileProjectsAccessInfo": "A profilhoz csatolt projektek, amelyekhez a parancs hozzáférhet.",
     "profileProjectsNoneConnected": "Nincs projekt csatolva ehhez a profilhoz.",
-    "profileProjectAccessWrite": "Olvasás és írás"
+    "profileProjectAccessWrite": "Olvasás és írás",
+    "profileMemoryInfo": "A profil memóriája a parancs alatt: csak olvasható, vagy kikapcsolva, így a parancs nem látja és nem adja tovább. A kikapcsolás a promptot is rövidíti.",
+    "profileMemoryOffInProfile": "A profilban kikapcsolva",
+    "aiCopyProfileTools": "A profilból",
+    "aiCopyProfileToolsHint": "Azoknak az eszközöknek a hozzáadása, amelyeket a profil kérdés nélkül futtat. Ez egyszeri másolat: a profil későbbi módosításai nem változtatják meg a parancsot. A HTTP-kéréseket külön kell beállítani."
   },
   "common": {
     "add": "Hozzáadás",

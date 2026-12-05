@@ -6,7 +6,7 @@ import { createCommand } from '../commands/command-config'
 import type { LlmStreamEvent } from '../llm/llm-client'
 import { createProfileCommandRuntime } from './profile-command-runtime'
 
-const command = {
+const baseCommand = {
   ...createCommand('core.profileTask', 'review'),
   operationConfig: {
     profileId: 'writer',
@@ -17,9 +17,20 @@ const command = {
   },
 }
 
-it.each(['auto', 'off'] as const)(
-  'uses the profile instructions and %s memory with the command model',
-  async (memoryMode) => {
+it.each([
+  { memoryMode: 'auto', commandMemoryMode: undefined, memoryReads: 1 },
+  { memoryMode: 'off', commandMemoryMode: undefined, memoryReads: 0 },
+  { memoryMode: 'auto', commandMemoryMode: 'off', memoryReads: 0 },
+] as const)(
+  'uses the profile instructions with $memoryMode memory ($commandMemoryMode in the command) and the command model',
+  async ({ memoryMode, commandMemoryMode, memoryReads }) => {
+    const command = {
+      ...baseCommand,
+      operationConfig: {
+        ...baseCommand.operationConfig,
+        ...(commandMemoryMode ? { memoryMode: commandMemoryMode } : {}),
+      },
+    }
     const profile: AiProfile = {
       id: 'writer',
       name: 'Writer',
@@ -77,7 +88,7 @@ it.each(['auto', 'off'] as const)(
       content: 'Reviewed',
     })
     expect(loadProfile).toHaveBeenCalledWith('work:writer')
-    expect(readCoreMemory).toHaveBeenCalledTimes(memoryMode === 'auto' ? 1 : 0)
+    expect(readCoreMemory).toHaveBeenCalledTimes(memoryReads)
     const system = expect.stringContaining('Review input and selection')
     expect(stream).toHaveBeenCalledWith(
       'aiTask',

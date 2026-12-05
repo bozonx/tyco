@@ -1,4 +1,5 @@
 {
+  "defaultProfileFilesAccess": "read",
   "web": [
     { "name": "web_search", "expected": false },
     { "name": "web_fetch", "expected": false },

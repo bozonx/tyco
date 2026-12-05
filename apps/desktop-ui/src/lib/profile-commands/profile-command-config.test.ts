@@ -17,17 +17,25 @@ import {
   type HttpAccessKey,
 } from '../chat-tools/http-access'
 import {
+  COMMANDS_SOURCE,
   HTTP_REQUEST_TOOL,
   HTTP_SOURCE,
+  READ_ONLY_TOOL,
+  SYSTEM_SOURCE,
+  WEB_READ_TOOL,
   WEB_SOURCE,
   toolCallContextOf,
   toolStateIn,
   type ToolScope,
 } from '../chat-tools/tool-catalog'
 import {
+  effectiveProfileCommandFilesAccess,
+  profileAllowedToolsToAdd,
   profileCommandFileRoots,
+  profileCommandMemoryMode,
   profileCommandOperationConfigOf,
   profileCommandProfileKey,
+  withProfileCommandProfile,
 } from './profile-command-config'
 
 const scope: Extract<ToolScope, { kind: 'profileCommand' }> = {
@@ -261,4 +269,102 @@ describe('profile command access', () => {
       expect(run).toHaveBeenCalledTimes(entry.expected ? 1 : 0)
     }
   )
+})
+
+describe('profile command settings', () => {
+  it('reads the profile files by default, as Rust does', () => {
+    expect(effectiveProfileCommandFilesAccess(undefined)).toBe(
+      fixture.defaultProfileFilesAccess
+    )
+  })
+
+  it('keeps a valid memory mode and turns memory off with either side', () => {
+    const config = { profileId: 'writer', prompt: '', tools: [] }
+    expect(
+      profileCommandOperationConfigOf({ ...config, memoryMode: 'off' })
+        .memoryMode
+    ).toBe('off')
+    expect(
+      profileCommandOperationConfigOf({ ...config, memoryMode: 'auto' })
+    ).not.toHaveProperty('memoryMode')
+    expect(profileCommandMemoryMode({}, { memoryMode: 'auto' })).toBe(
+      'read-only'
+    )
+    expect(profileCommandMemoryMode({}, { memoryMode: 'off' })).toBe('off')
+    expect(
+      profileCommandMemoryMode({ memoryMode: 'off' }, { memoryMode: 'auto' })
+    ).toBe('off')
+  })
+
+  it('drops file and project access when the profile changes', () => {
+    const tools = [{ sourceKind: 'core', sourceId: 'web' }]
+    const http = { access: { internetHttps: 'allow' } }
+    expect(
+      withProfileCommandProfile(
+        {
+          profileId: 'writer',
+          vaultId: 'work',
+          prompt: 'Review',
+          modelId: 'fast',
+          tools,
+          http,
+          memoryMode: 'off',
+          profileFilesAccess: 'full',
+          projectPermissions: { notes: 'write' },
+        },
+        'editor'
+      )
+    ).toEqual({
+      profileId: 'editor',
+      prompt: 'Review',
+      modelId: 'fast',
+      tools,
+      http,
+      memoryMode: 'off',
+    })
+    expect(
+      withProfileCommandProfile({ profileId: 'writer', prompt: '' }, 'home:a')
+    ).toEqual({ profileId: 'a', vaultId: 'home', prompt: '' })
+  })
+
+  it('copies only the tools the profile runs without asking', () => {
+    const tools = [
+      { source: WEB_SOURCE, name: 'web_search', annotations: WEB_READ_TOOL },
+      { source: WEB_SOURCE, name: 'web_fetch', annotations: WEB_READ_TOOL },
+      {
+        source: SYSTEM_SOURCE,
+        name: 'get_system_info',
+        annotations: READ_ONLY_TOOL,
+      },
+      {
+        source: HTTP_SOURCE,
+        name: 'http_request',
+        annotations: HTTP_REQUEST_TOOL,
+      },
+      { source: COMMANDS_SOURCE, name: 'translate', annotations: {} },
+      { source: COMMANDS_SOURCE, name: 'shout', annotations: {} },
+      { source: COMMANDS_SOURCE, name: 'review', annotations: {} },
+    ]
+    const profileTools = {
+      sources: {},
+      tools: {
+        'core:web:web_fetch': 'ask' as const,
+        'core:http:http_request': 'allow' as const,
+        'commands:commands:translate': 'allow' as const,
+        'commands:commands:review': 'allow' as const,
+      },
+    }
+    expect(
+      profileAllowedToolsToAdd(
+        { tools: [{ sourceKind: 'core', sourceId: 'system' }] },
+        'review',
+        profileTools,
+        undefined,
+        tools
+      )
+    ).toEqual([
+      { sourceKind: 'core', sourceId: 'web', toolName: 'web_search' },
+      { sourceKind: 'commands', sourceId: 'commands', toolName: 'translate' },
+    ])
+  })
 })

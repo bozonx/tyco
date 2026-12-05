@@ -428,12 +428,16 @@
     "commandModel": "Modèle",
     "defaultModel": "Par défaut pour les commandes IA ({model})",
     "modelGone": "{model} (supprimé, le modèle par défaut est utilisé)",
-    "profileContextNote": "Utilise les instructions du profil, sa mémoire en lecture seule (si activée), ainsi que les fichiers, projets et outils sélectionnés ci-dessous.",
+    "profileContextNote": "Utilise les instructions du profil, sa mémoire (en lecture seule, si activée) ainsi que les fichiers, projets et outils sélectionnés ci-dessous. Choisir un autre profil réinitialise l’accès aux fichiers et aux projets.",
     "profileFilesAccessInfo": "Accès au dossier du profil pendant cette commande. Les fichiers supprimés vont dans la corbeille du système.",
     "profileFilesAccessReadOnly": "Lecture seule",
     "profileProjectsAccessInfo": "Projets connectés à ce profil auxquels la commande peut accéder.",
     "profileProjectsNoneConnected": "Aucun projet n’est connecté à ce profil.",
-    "profileProjectAccessWrite": "Lecture et écriture"
+    "profileProjectAccessWrite": "Lecture et écriture",
+    "profileMemoryInfo": "La mémoire du profil pendant cette commande : en lecture seule, ou désactivée pour que la commande ne la voie ni ne la transmette. Désactivée, elle raccourcit aussi le prompt.",
+    "profileMemoryOffInProfile": "Désactivée dans le profil",
+    "aiCopyProfileTools": "Depuis le profil",
+    "aiCopyProfileToolsHint": "Ajouter les outils que le profil exécute sans demander. C’est une copie ponctuelle : les modifications ultérieures du profil ne changent pas la commande. Les requêtes HTTP se configurent à part."
   },
   "common": {
     "add": "Ajouter",

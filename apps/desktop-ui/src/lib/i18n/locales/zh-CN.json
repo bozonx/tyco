@@ -428,12 +428,16 @@
     "commandModel": "模型",
     "defaultModel": "AI 命令默认模型（{model}）",
     "modelGone": "{model}（已删除，将使用默认模型）",
-    "profileContextNote": "使用个人档案的指令、只读记忆（如果已启用），以及下方选择的文件、项目和工具。",
+    "profileContextNote": "使用配置文件的指令、其记忆（如已启用则为只读）以及下方选择的文件、项目和工具。选择其他配置文件会重置文件和项目访问权限。",
     "profileFilesAccessInfo": "执行此命令时对个人档案文件夹的访问权限。删除的文件会移至系统回收站。",
     "profileFilesAccessReadOnly": "只读",
     "profileProjectsAccessInfo": "已连接到此个人档案且该命令可访问的项目。",
     "profileProjectsNoneConnected": "此个人档案未连接任何项目。",
-    "profileProjectAccessWrite": "读写"
+    "profileProjectAccessWrite": "读写",
+    "profileMemoryInfo": "此命令运行期间配置文件的记忆：只读，或关闭（命令既看不到也无法传出）。关闭还会缩短提示词。",
+    "profileMemoryOffInProfile": "已在配置文件中关闭",
+    "aiCopyProfileTools": "从配置文件",
+    "aiCopyProfileToolsHint": "添加配置文件无需询问即可运行的工具。这是一次性复制：之后对配置文件的更改不会影响该命令。HTTP 请求需单独设置。"
   },
   "common": {
     "add": "添加",

@@ -428,12 +428,16 @@
     "commandModel": "모델",
     "defaultModel": "AI 명령 기본값 ({model})",
     "modelGone": "{model} (삭제됨, 기본값 사용)",
-    "profileContextNote": "프로필의 지침, 읽기 전용 메모리(활성화된 경우), 그리고 아래에서 선택한 파일, 프로젝트 및 도구를 사용합니다.",
+    "profileContextNote": "프로필의 지침, 메모리(켜져 있으면 읽기 전용), 아래에서 선택한 파일·프로젝트·도구를 사용합니다. 다른 프로필을 선택하면 파일 및 프로젝트 접근 권한이 초기화됩니다.",
     "profileFilesAccessInfo": "이 명령 실행 중 프로필 폴더에 대한 접근 권한입니다. 삭제된 파일은 시스템 휴지통으로 이동합니다.",
     "profileFilesAccessReadOnly": "읽기 전용",
     "profileProjectsAccessInfo": "이 프로필에 연결되어 있으며 명령이 접근할 수 있는 프로젝트입니다.",
     "profileProjectsNoneConnected": "이 프로필에 연결된 프로젝트가 없습니다.",
-    "profileProjectAccessWrite": "읽기 및 쓰기"
+    "profileProjectAccessWrite": "읽기 및 쓰기",
+    "profileMemoryInfo": "이 명령 실행 중 프로필 메모리: 읽기 전용 또는 끔(명령이 메모리를 보거나 전달할 수 없음). 끄면 프롬프트도 짧아집니다.",
+    "profileMemoryOffInProfile": "프로필에서 꺼짐",
+    "aiCopyProfileTools": "프로필에서 가져오기",
+    "aiCopyProfileToolsHint": "프로필이 묻지 않고 실행하는 도구를 추가합니다. 한 번만 복사하므로 이후 프로필을 바꿔도 명령은 바뀌지 않습니다. HTTP 요청은 따로 설정합니다."
   },
   "common": {
     "add": "추가",

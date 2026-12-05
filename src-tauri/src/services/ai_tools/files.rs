@@ -430,13 +430,15 @@ pub struct AiFileChangePreview {
     pub after: String,
 }
 
-/// Access to the profile's `workspace/` files in a profile command.
+/// Access to the profile's `workspace/` files in a profile command. Read-only
+/// when unset: a command's input is untrusted text, and the profile's chats
+/// read what it writes there.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
 #[serde(rename_all = "camelCase")]
 pub enum ProfileCommandFilesAccess {
     None,
-    Read,
     #[default]
+    Read,
     ReadAndCreate,
     Write,
     Full,

@@ -428,12 +428,16 @@
     "commandModel": "Model",
     "defaultModel": "Výchozí pro AI příkazy ({model})",
     "modelGone": "{model} (odstraněn, použije se výchozí)",
-    "profileContextNote": "Používá instrukce profilu, paměť jen pro čtení (pokud je zapnutá) a soubory, projekty a nástroje vybrané níže.",
+    "profileContextNote": "Používá instrukce profilu, jeho paměť (jen pro čtení, je-li zapnutá) a soubory, projekty a nástroje vybrané níže. Výběr jiného profilu resetuje přístup k souborům a projektům.",
     "profileFilesAccessInfo": "Přístup ke složce souborů profilu během tohoto příkazu. Smazané soubory se přesunou do koše systému.",
     "profileFilesAccessReadOnly": "Jen pro čtení",
     "profileProjectsAccessInfo": "Projekty připojené k tomuto profilu, ke kterým má příkaz přístup.",
     "profileProjectsNoneConnected": "K tomuto profilu nejsou připojeny žádné projekty.",
-    "profileProjectAccessWrite": "Čtení a zápis"
+    "profileProjectAccessWrite": "Čtení a zápis",
+    "profileMemoryInfo": "Paměť profilu během tohoto příkazu: jen pro čtení, nebo vypnutá, aby ji příkaz neviděl ani nepředával dál. Vypnutí také zkracuje prompt.",
+    "profileMemoryOffInProfile": "Vypnutá v profilu",
+    "aiCopyProfileTools": "Z profilu",
+    "aiCopyProfileToolsHint": "Přidat nástroje, které profil spouští bez dotazu. Jde o jednorázovou kopii: pozdější změny profilu příkaz nemění. Požadavky HTTP se nastavují zvlášť."
   },
   "common": {
     "add": "Přidat",

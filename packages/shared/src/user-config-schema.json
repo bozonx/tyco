@@ -1567,6 +1567,7 @@
         "profileFilesAccess": {
           "enum": ["none", "read", "readAndCreate", "write", "full"]
         },
+        "memoryMode": { "enum": ["read-only", "off"] },
         "projectPermissions": {
           "type": "object",
           "properties": {},

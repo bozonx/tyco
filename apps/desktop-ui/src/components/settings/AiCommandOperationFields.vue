@@ -48,6 +48,26 @@
     </FieldRow>
 
     <FieldRow
+      density="compact"
+      :label="t('settings.profileMemoryTitle')"
+      :info="t('commands.profileMemoryInfo')"
+    >
+      <Badge v-if="profile.memoryMode === 'off'" tone="muted">
+        {{ t('commands.profileMemoryOffInProfile') }}
+      </Badge>
+      <FieldSelect
+        v-else
+        size="sm"
+        :aria-label="t('settings.profileMemoryTitle')"
+        :model-value="memoryMode"
+        :options="memoryModeOptions"
+        @update:model-value="
+          updateMemoryMode($event as ProfileCommandMemoryMode)
+        "
+      />
+    </FieldRow>
+
+    <FieldRow
       vertical
       density="compact"
       :label="t('settings.projectsTitle')"
@@ -101,6 +121,17 @@
     :info="t('commands.aiToolsInfo')"
   >
     <template #action>
+      <Button
+        v-if="profileToolsToAdd.length"
+        size="sm"
+        variant="ghost"
+        icon="mdi:content-copy"
+        type="button"
+        :title="t('commands.aiCopyProfileToolsHint')"
+        @click="addProfileTools"
+      >
+        {{ t('commands.aiCopyProfileTools') }}
+      </Button>
       <Button
         size="sm"
         variant="neutral"
@@ -257,6 +288,7 @@ import { commandIcon, commandLabel } from '../../lib/commands/command-runtime'
 import {
   PROFILE_COMMAND_OPERATION_ID,
   effectiveProfileCommandFilesAccess,
+  profileAllowedToolsToAdd,
   profileCommandOperationConfigOf,
   profileCommandProfileKey,
 } from '../../lib/profile-commands/profile-command-config'
@@ -287,6 +319,7 @@ import {
   type HttpCommandSettings,
   type HttpSettings,
   type ProfileCommandFilesAccess,
+  type ProfileCommandMemoryMode,
   type ProfileCommandProjectAccess,
   type ToolRef,
   type UserConfig,
@@ -378,6 +411,18 @@ const projectAccessOptions = computed(() => [
   { id: 'write', name: t('commands.profileProjectAccessWrite') },
   { id: 'full', name: t('settings.profileFilesFull') },
 ])
+
+const memoryMode = computed<ProfileCommandMemoryMode>(
+  () => profileConfig.value?.memoryMode ?? 'read-only'
+)
+const memoryModeOptions = computed(() => [
+  { id: 'read-only', name: t('settings.profileMemoryModeReadOnly') },
+  { id: 'off', name: t('settings.profileMemoryModeOff') },
+])
+
+function updateMemoryMode(value: ProfileCommandMemoryMode) {
+  emit('update', 'memoryMode', value === 'read-only' ? undefined : value)
+}
 
 function updateProfileFilesAccess(value: ProfileCommandFilesAccess) {
   emit('update', 'profileFilesAccess', value)
@@ -566,6 +611,39 @@ const candidateGroups = computed<ToolCandidateGroup[]>(() => {
 const candidates = computed(() =>
   candidateGroups.value.flatMap((group) => group.items)
 )
+
+/** The tools the profile runs without asking that the command lacks */
+const profileToolsToAdd = computed(() => {
+  if (!profileConfig.value || !profile.value) return []
+  const tools: CatalogTool[] = [
+    ...CORE_CATALOG.filter(
+      (entry) => entry.source.id === 'web' || entry.source.id === 'system'
+    ).flatMap((entry) => available(entry.tools)),
+    ...pluginSources.value
+      .filter((entry) =>
+        isSourceAvailable(props.userConfig?.tools, entry.source)
+      )
+      .flatMap((entry) => available(entry.tools)),
+    ...candidates.value
+      .filter((item) => item.ref.sourceKind === 'commands' && item.ref.toolName)
+      .map((item) => ({
+        source: COMMANDS_SOURCE,
+        name: item.ref.toolName!,
+        annotations: {},
+      })),
+  ]
+  return profileAllowedToolsToAdd(
+    profileConfig.value,
+    props.command.id,
+    profile.value.tools,
+    props.userConfig?.tools,
+    tools
+  )
+})
+
+function addProfileTools() {
+  emit('update', 'tools', [...toolRefs.value, ...profileToolsToAdd.value])
+}
 /** The hints of a whole source: the strongest of its tools */
 const sourceAnnotations = (items: readonly ToolCandidate[]) => ({
   readOnlyHint: items.every((item) => item.annotations.readOnlyHint === true),
