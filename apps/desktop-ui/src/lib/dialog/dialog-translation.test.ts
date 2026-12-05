@@ -148,6 +148,7 @@ describe('createDialogTranslationQueue', () => {
         targetLanguage: () => 'ru',
         onUpdate,
         onSkipped,
+        concurrency: 1,
       })
       queue.enqueue(segment('first'))
       queue.enqueue(segment('second'))
@@ -220,6 +221,7 @@ describe('createDialogTranslationQueue', () => {
         text === 'text first' ? first.promise : Promise.resolve(text),
       targetLanguage: () => 'ru',
       onUpdate,
+      concurrency: 1,
     })
     queue.enqueue(segment('first'))
     for (let index = 0; index < 20; index += 1)
@@ -248,6 +250,7 @@ describe('createDialogTranslationQueue', () => {
       targetLanguage: () => 'ru',
       onUpdate: vi.fn(),
       onSkipped,
+      concurrency: 1,
     })
     queue.enqueue(segment('first'))
     for (let index = 0; index < 15; index += 1) {
@@ -407,6 +410,7 @@ describe('createDialogTranslationQueue', () => {
       },
       targetLanguage: () => 'ru-RU',
       onUpdate: () => undefined,
+      concurrency: 1,
     })
     queue.enqueue(segment('old'))
     await Promise.resolve()
@@ -426,5 +430,47 @@ describe('createDialogTranslationQueue', () => {
     await queue.idle()
     expect(calls).toHaveLength(3)
     expect(maxInFlight).toBe(2)
+  })
+  it('translates two segments at once so a slow answer does not hold back the next', async () => {
+    const slow = deferred<string>()
+    const updates: [string, unknown][] = []
+    const queue = createDialogTranslationQueue({
+      getSegments: () => [],
+      translate: ({ text }) =>
+        text === 'text a' ? slow.promise : Promise.resolve(text),
+      targetLanguage: () => 'ru',
+      onUpdate: (id, patch) => updates.push([id, patch]),
+    })
+    queue.enqueue(segment('a'))
+    queue.enqueue(segment('b', 'remote', 1000))
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(updates).toContainEqual([
+      'b',
+      { translationState: 'complete', translation: 'text b' },
+    ])
+    slow.resolve('A')
+    await queue.idle()
+    expect(updates.at(-1)).toEqual([
+      'a',
+      { translationState: 'complete', translation: 'A' },
+    ])
+  })
+
+  it('does not queue a retry of a segment that is already waiting', async () => {
+    const slow = deferred<string>()
+    const translate = vi.fn(() => slow.promise)
+    const queue = createDialogTranslationQueue({
+      getSegments: () => [],
+      translate,
+      targetLanguage: () => 'ru',
+      onUpdate: vi.fn(),
+      concurrency: 1,
+    })
+    const failed = segment('a')
+    queue.retry(failed)
+    queue.retry(failed)
+    slow.resolve('A')
+    await queue.idle()
+    expect(translate).toHaveBeenCalledOnce()
   })
 })

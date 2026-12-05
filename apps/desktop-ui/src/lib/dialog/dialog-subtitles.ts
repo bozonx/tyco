@@ -14,10 +14,11 @@ export const SUBTITLES_MAX_SEGMENTS = 8
 
 export interface DialogSubtitlesInput {
   turns: readonly DialogTurn[]
-  /** The language translated into; empty: no translation */
+  /**
+   * The language translated into; empty: no translation, e.g. without a
+   * translation model
+   */
   translationLanguage: string
-  /** Whether a translation model is configured; defaults to true */
-  hasTranslationModel?: boolean
   /** The translation is shown without the original under it */
   isTranslationOnly: boolean
   isActive: boolean
@@ -73,9 +74,7 @@ function collectSubtitleSegments(
  */
 export function buildSubtitlesView(input: DialogSubtitlesInput): SubtitlesView {
   const segments = collectSubtitleSegments(input.turns)
-  const isTranslationEnabled = Boolean(
-    input.translationLanguage && (input.hasTranslationModel ?? true)
-  )
+  const isTranslationEnabled = Boolean(input.translationLanguage)
 
   let mainText = ''
   let mainLang: string | null = null
@@ -101,26 +100,29 @@ export function buildSubtitlesView(input: DialogSubtitlesInput): SubtitlesView {
         lastSettledIndex >= 0 ? segments.slice(0, lastSettledIndex + 1) : []
       const trailingSegments = segments.slice(lastSettledIndex + 1)
 
-      const hasCompleteTranslation = settledSegments.some(
-        (segment) =>
-          segment.translationState === 'complete' &&
-          Boolean(segment.translation?.trim())
-      )
+      const isTranslated = (segment: DialogSegment) =>
+        segment.translationState === 'complete' &&
+        Boolean(segment.translation?.trim())
+      const translatedSegments = settledSegments.filter(isTranslated)
+      const hasCompleteTranslation = translatedSegments.length > 0
 
-      mainText = hasCompleteTranslation
-        ? joinTexts(
-            settledSegments.map((segment) =>
-              segment.translationState === 'complete'
-                ? (segment.translation ?? '')
-                : segment.text
-            )
-          )
-        : joinTexts(settledSegments.map((segment) => segment.text))
-      mainLang = hasCompleteTranslation ? input.translationLanguage : null
+      // a phrase that was not translated stands in its own words
+      mainText = joinTexts(
+        settledSegments.map((segment) =>
+          isTranslated(segment) ? (segment.translation ?? '') : segment.text
+        )
+      )
+      // the language is told only of a line that is all translation
+      mainLang =
+        hasCompleteTranslation &&
+        translatedSegments.length === settledSegments.length
+          ? input.translationLanguage
+          : null
       pendingText = joinTexts(trailingSegments.map((segment) => segment.text))
+      // the originals of what is translated; the rest is in the line already
       secondaryText =
         hasCompleteTranslation && !input.isTranslationOnly
-          ? joinTexts(settledSegments.map((segment) => segment.text))
+          ? joinTexts(translatedSegments.map((segment) => segment.text))
           : ''
     } else {
       let lastFinalIndex = -1

@@ -21,6 +21,9 @@ export interface TranslationRunOptions {
   sourceLanguage?: string
   targetLanguage: string
   signal?: AbortSignal
+  /** What the caller tells the model about the text, e.g. that it is speech */
+  instructions?: string
+  /** The user's own instructions */
   rules?: string
   dialogContext?: string
   /** The user rules of the review in the `always` quality gate */

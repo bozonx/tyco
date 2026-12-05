@@ -136,7 +136,7 @@ export function resolveTranslationLanguage(
     return base && Object.hasOwn(catalog, base) ? base : undefined
   }
   if (base === 'zh') {
-    const traditional = region === 'TW' || region === 'HK' || region === 'Hant'
+    const traditional = chineseScript(normalized) === 'traditional'
     const chinese =
       provider === 'deepl'
         ? direction === 'source'
@@ -155,6 +155,54 @@ export function resolveTranslationLanguage(
     if (base === 'es' && region && region !== 'ES') return 'es-419'
   }
   return base && Object.hasOwn(catalog, base) ? base : undefined
+}
+
+/** Regions that write Chinese in traditional characters */
+const TRADITIONAL_CHINESE_REGIONS = new Set(['TW', 'HK', 'MO'])
+
+/**
+ * The script a Chinese tag stands for: `zh-Hant`, Taiwan, Hong Kong and Macau
+ * write traditional characters, the rest simplified ones
+ */
+export function chineseScript(tag: string): 'simplified' | 'traditional' {
+  const subtags = normalizeLocale(tag).split('-').slice(1)
+  if (subtags.includes('Hant')) return 'traditional'
+  if (subtags.includes('Hans')) return 'simplified'
+  return subtags.some((subtag) => TRADITIONAL_CHINESE_REGIONS.has(subtag))
+    ? 'traditional'
+    : 'simplified'
+}
+
+/**
+ * Whether a translation from `source` into `target` would give the same
+ * language back: regional variants are one language, while the simplified and
+ * traditional Chinese scripts are two
+ */
+export function isSameTranslationLanguage(
+  source: string | undefined,
+  target: string | undefined
+): boolean {
+  if (!source?.trim() || !target?.trim()) return false
+  if (source.trim().toLowerCase() === 'auto') return false
+  const sourceBase = normalizeLocale(source).split('-')[0]!.toLowerCase()
+  const targetBase = normalizeLocale(target).split('-')[0]!.toLowerCase()
+  if (sourceBase !== targetBase) return false
+  return sourceBase !== 'zh' || chineseScript(source) === chineseScript(target)
+}
+
+/**
+ * Whether `provider` would translate a text into its own language. A language
+ * model can still turn one regional variant into another (en-GB into en-US);
+ * machine translators take one code per language and cannot.
+ */
+export function translatesIntoItself(
+  provider: TranslationProvider,
+  source: string | undefined,
+  target: string
+): boolean {
+  if (!source?.trim() || source.trim().toLowerCase() === 'auto') return false
+  if (provider !== 'llm') return isSameTranslationLanguage(source, target)
+  return normalizeLocale(source) === normalizeLocale(target)
 }
 
 export function translationLanguageOptions(

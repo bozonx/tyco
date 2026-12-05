@@ -1663,7 +1663,8 @@
     "quotaExceeded": "Çeviri kotası aşıldı. Planınızı veya faturalandırma limitlerinizi kontrol edin.",
     "unavailable": "Çeviri hizmeti şu anda kullanılamıyor. Daha sonra tekrar deneyin.",
     "unknown": "Metin çevrilemedi.",
-    "unsupportedLanguage": "Bu dil, seçilen çeviri sağlayıcısı tarafından desteklenmiyor."
+    "unsupportedLanguage": "Bu dil, seçilen çeviri sağlayıcısı tarafından desteklenmiyor.",
+    "invalidOutput": "Çevirmen kullanılamaz bir sonuç döndürdü. Tekrar deneyin."
   },
   "translationProblems": {
     "empty_output": "boş çeviri",
@@ -2015,7 +2016,8 @@
     "copyTurn": "Mesajı kopyala",
     "copyTurnTranslation": "Çeviriyi kopyala",
     "searchInDialog": "Diyalogda ara",
-    "recordingStoppedBySettings": "Kayıt durduruldu: diyalog geçmişi ayarları değişti."
+    "recordingStoppedBySettings": "Kayıt durduruldu: diyalog geçmişi ayarları değişti.",
+    "translationSameLanguage": "Karşı taraf zaten bu dili konuşuyor: hiçbir şey çevrilmez."
   },
   "toolPermissions": {
     "hintReadOnly": "Okuma",

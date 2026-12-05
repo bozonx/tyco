@@ -1663,7 +1663,8 @@
     "quotaExceeded": "Übersetzungskontingent überschritten. Überprüfen Sie Ihr Guthaben.",
     "unavailable": "Der Übersetzungsdienst ist vorübergehend nicht verfügbar. Versuchen Sie es später erneut.",
     "unknown": "Der Text konnte nicht übersetzt werden.",
-    "unsupportedLanguage": "Diese Sprache wird vom ausgewählten Übersetzungsanbieter nicht unterstützt."
+    "unsupportedLanguage": "Diese Sprache wird vom ausgewählten Übersetzungsanbieter nicht unterstützt.",
+    "invalidOutput": "Der Übersetzer hat ein unbrauchbares Ergebnis geliefert. Versuchen Sie es erneut."
   },
   "translationProblems": {
     "empty_output": "leere Übersetzung",
@@ -2019,7 +2020,8 @@
     "copyTurn": "Nachricht kopieren",
     "copyTurnTranslation": "Übersetzung kopieren",
     "searchInDialog": "Im Dialog suchen",
-    "recordingStoppedBySettings": "Die Aufnahme wurde beendet: Die Einstellungen des Dialogverlaufs haben sich geändert."
+    "recordingStoppedBySettings": "Die Aufnahme wurde beendet: Die Einstellungen des Dialogverlaufs haben sich geändert.",
+    "translationSameLanguage": "Die andere Seite spricht bereits diese Sprache: Es wird nichts übersetzt."
   },
   "toolPermissions": {
     "hintReadOnly": "Liest",

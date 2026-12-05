@@ -3,7 +3,10 @@ import { describe, expect, it } from 'vitest'
 import qwen35 from './languages/qwen35.json'
 
 import {
+  chineseScript,
+  isSameTranslationLanguage,
   resolveTranslationLanguage,
+  translatesIntoItself,
   translationLanguageIds,
   translationLanguageLabel,
   translationLanguageOptions,
@@ -78,5 +81,37 @@ describe('translation language catalogs', () => {
     expect(
       options.every(({ name }) => name && !name.startsWith('language.'))
     ).toBe(true)
+  })
+})
+
+describe('same translation language', () => {
+  it('takes regional variants for one language but not the Chinese scripts', () => {
+    expect(isSameTranslationLanguage('en', 'en-US')).toBe(true)
+    expect(isSameTranslationLanguage('pt-BR', 'pt-PT')).toBe(true)
+    expect(isSameTranslationLanguage('en', 'ru')).toBe(false)
+    expect(isSameTranslationLanguage('zh', 'zh-CN')).toBe(true)
+    expect(isSameTranslationLanguage('zh-CN', 'zh-TW')).toBe(false)
+    expect(isSameTranslationLanguage('auto', 'en')).toBe(false)
+    expect(isSameTranslationLanguage(undefined, 'en')).toBe(false)
+  })
+
+  it('lets only a language model turn one regional variant into another', () => {
+    expect(translatesIntoItself('llm', 'en-GB', 'en-US')).toBe(false)
+    expect(translatesIntoItself('llm', 'en-us', 'en-US')).toBe(true)
+    expect(translatesIntoItself('deepl', 'en', 'en-US')).toBe(true)
+    expect(translatesIntoItself('google', 'zh-CN', 'zh-TW')).toBe(false)
+  })
+
+  it('reads Macau, Hong Kong, Taiwan and Hant as traditional Chinese', () => {
+    expect(chineseScript('zh-MO')).toBe('traditional')
+    expect(chineseScript('zh-Hant-CN')).toBe('traditional')
+    expect(chineseScript('zh-Hans-HK')).toBe('simplified')
+    expect(chineseScript('zh-SG')).toBe('simplified')
+    expect(resolveTranslationLanguage('zh-MO', 'deepl', 'target')).toBe(
+      'zh-Hant'
+    )
+    expect(resolveTranslationLanguage('zh-MO', 'google', 'target')).toBe(
+      'zh-TW'
+    )
   })
 })

@@ -3,6 +3,8 @@ import type { DialogSegment, DialogSide } from './dialog-transcript'
 /** How many earlier lines of the dialog the translation sees as context */
 export const DIALOG_TRANSLATION_CONTEXT_SIZE = 6
 const DIALOG_TRANSLATION_MAX_PENDING = 12
+/** How many segments are translated at once */
+export const DIALOG_TRANSLATION_CONCURRENCY = 2
 const DIALOG_TRANSLATION_TIMEOUT_MS = 15_000
 const DIALOG_TRANSLATION_MAX_WAIT_MS = 15_000
 const DIALOG_TRANSLATION_DRAIN_MS = 15_000
@@ -32,6 +34,10 @@ export interface DialogTranslationDependencies {
   onFailure?: (segments: readonly DialogSegment[], error: unknown) => void
   onSkipped?: (segment: DialogSegment) => void
   contextSize?: number
+  /** How many segments are translated at once; 2 by default */
+  concurrency?: number
+  /** How long one translation may take; 15 s by default */
+  timeoutMs?: number
 }
 
 interface PendingSegment {
@@ -68,7 +74,8 @@ function earlierLines(
 
 async function translateWithinDeadline(
   translate: DialogTranslationDependencies['translate'],
-  request: DialogTranslationRequest
+  request: DialogTranslationRequest,
+  timeoutMs: number
 ): Promise<string> {
   request.signal.throwIfAborted()
   // one signal for the caller and the deadline; `AbortSignal.any` is missing
@@ -82,7 +89,7 @@ async function translateWithinDeadline(
       combined.abort(
         new DOMException('Dialog translation timed out', 'TimeoutError')
       ),
-    DIALOG_TRANSLATION_TIMEOUT_MS
+    timeoutMs
   )
   let onAbort!: () => void
   try {
@@ -100,17 +107,24 @@ async function translateWithinDeadline(
 
 /**
  * Each result belongs to one stable speech segment. Turns can split when
- * another recognition channel delivers earlier speech after the request.
+ * another recognition channel delivers earlier speech after the request. Up to
+ * `concurrency` segments are translated at once, so one slow answer does not
+ * hold back the speech after it.
  */
 export function createDialogTranslationQueue(
   deps: DialogTranslationDependencies
 ) {
   const contextSize = deps.contextSize ?? DIALOG_TRANSLATION_CONTEXT_SIZE
+  const concurrency = Math.max(
+    1,
+    Math.floor(deps.concurrency ?? DIALOG_TRANSLATION_CONCURRENCY)
+  )
+  const timeoutMs = deps.timeoutMs ?? DIALOG_TRANSLATION_TIMEOUT_MS
   let pending: PendingSegment[] = []
   let retries: DialogSegment[] = []
-  let active: DialogSegment | undefined
+  let active = new Set<DialogSegment>()
   let controller = new AbortController()
-  let running: Promise<void> | undefined
+  let workers = new Set<Promise<void>>()
   let draining: Promise<void> | undefined
 
   const skip = (segment: DialogSegment) => {
@@ -118,30 +132,42 @@ export function createDialogTranslationQueue(
     deps.onUpdate(segment.id, { translationState: 'interrupted' })
   }
 
-  const run = async (signal: AbortSignal) => {
-    while (!signal.aborted && (pending.length > 0 || retries.length > 0)) {
+  const hasWork = () => pending.length > 0 || retries.length > 0
+
+  /** The next segment to translate; speech that waited too long is skipped */
+  const takeNext = (): DialogSegment | undefined => {
+    for (;;) {
       const live = pending.shift()
-      if (
-        live &&
-        Date.now() - live.queuedAtMs > DIALOG_TRANSLATION_MAX_WAIT_MS
-      ) {
+      if (!live) return retries.shift()
+      if (Date.now() - live.queuedAtMs > DIALOG_TRANSLATION_MAX_WAIT_MS) {
         skip(live.segment)
         continue
       }
-      const segment = live?.segment ?? retries.shift()!
+      return live.segment
+    }
+  }
+
+  const work = async (signal: AbortSignal, own: Set<DialogSegment>) => {
+    while (!signal.aborted) {
+      const segment = takeNext()
+      if (!segment) return
       const targetLanguage = deps.targetLanguage().trim()
       if (!targetLanguage) {
         deps.onUpdate(segment.id, { translationState: 'idle' })
         continue
       }
-      active = segment
+      own.add(segment)
       try {
-        const translation = await translateWithinDeadline(deps.translate, {
-          text: segment.text,
-          targetLanguage,
-          context: earlierLines(deps.getSegments(), segment, contextSize),
-          signal,
-        })
+        const translation = await translateWithinDeadline(
+          deps.translate,
+          {
+            text: segment.text,
+            targetLanguage,
+            context: earlierLines(deps.getSegments(), segment, contextSize),
+            signal,
+          },
+          timeoutMs
+        )
         if (signal.aborted) return
         if (!translation.trim()) throw new Error('Dialog translation is empty')
         deps.onUpdate(segment.id, {
@@ -153,20 +179,21 @@ export function createDialogTranslationQueue(
         deps.onFailure?.([segment], error)
         deps.onUpdate(segment.id, { translationState: 'failed' })
       } finally {
-        if (!signal.aborted) active = undefined
+        own.delete(segment)
       }
     }
   }
 
   const ensureRunning = () => {
-    if (running) return
     const signal = controller.signal
-    const current = run(signal).finally(() => {
-      if (running !== current) return
-      running = undefined
-      if (pending.length > 0 || retries.length > 0) ensureRunning()
-    })
-    running = current
+    const own = workers
+    while (own.size < concurrency && hasWork()) {
+      const worker: Promise<void> = work(signal, active).finally(() => {
+        own.delete(worker)
+        if (!signal.aborted && hasWork()) ensureRunning()
+      })
+      own.add(worker)
+    }
   }
 
   const clear = () => {
@@ -174,23 +201,23 @@ export function createDialogTranslationQueue(
     controller = new AbortController()
     pending = []
     retries = []
-    active = undefined
-    running = undefined
+    active = new Set()
+    workers = new Set()
     draining = undefined
   }
 
   const idle = async (signal = controller.signal) => {
-    while (running && !signal.aborted) await running
+    while (workers.size > 0 && !signal.aborted) await Promise.all([...workers])
   }
+
+  const canTranslate = (segment: DialogSegment) =>
+    segment.side === 'remote' &&
+    segment.isFinal &&
+    Boolean(deps.targetLanguage().trim())
 
   return {
     enqueue(segment: DialogSegment) {
-      if (
-        segment.side !== 'remote' ||
-        !segment.isFinal ||
-        !deps.targetLanguage().trim()
-      )
-        return
+      if (!canTranslate(segment)) return
       deps.onUpdate(segment.id, { translationState: 'pending' })
       pending.push({ segment, queuedAtMs: Date.now() })
       if (pending.length > DIALOG_TRANSLATION_MAX_PENDING)
@@ -198,10 +225,11 @@ export function createDialogTranslationQueue(
       ensureRunning()
     },
     retry(segment: DialogSegment) {
+      if (!canTranslate(segment)) return
       if (
-        segment.side !== 'remote' ||
-        !segment.isFinal ||
-        !deps.targetLanguage().trim()
+        retries.some((item) => item.id === segment.id) ||
+        pending.some((item) => item.segment.id === segment.id) ||
+        [...active].some((item) => item.id === segment.id)
       )
         return
       deps.onUpdate(segment.id, { translationState: 'pending' })
@@ -212,7 +240,7 @@ export function createDialogTranslationQueue(
     idle: () => idle(),
     drain() {
       if (draining) return draining
-      if (!running) return Promise.resolve()
+      if (workers.size === 0) return Promise.resolve()
 
       const signal = controller.signal
       let timer: ReturnType<typeof setTimeout>
@@ -220,7 +248,7 @@ export function createDialogTranslationQueue(
         timer = setTimeout(() => {
           if (!signal.aborted) {
             const unfinished = [
-              ...(active ? [active] : []),
+              ...active,
               ...pending.map(({ segment }) => segment),
               ...retries,
             ]

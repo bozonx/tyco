@@ -1663,7 +1663,8 @@
     "quotaExceeded": "翻訳利用枠の上限に達しました。プランまたは利用限度額を確認してください。",
     "unavailable": "翻訳サービスは現在利用できません。後でもう一度お試しください。",
     "unknown": "テキストを翻訳できませんでした。",
-    "unsupportedLanguage": "この言語は選択された翻訳プロバイダーでサポートされていません。"
+    "unsupportedLanguage": "この言語は選択された翻訳プロバイダーでサポートされていません。",
+    "invalidOutput": "翻訳サービスが使用できない結果を返しました。もう一度お試しください。"
   },
   "translationProblems": {
     "empty_output": "翻訳結果が空です",
@@ -2015,7 +2016,8 @@
     "copyTurn": "メッセージをコピー",
     "copyTurnTranslation": "翻訳をコピー",
     "searchInDialog": "対話内を検索",
-    "recordingStoppedBySettings": "録音を停止しました: ダイアログ履歴の設定が変更されました。"
+    "recordingStoppedBySettings": "録音を停止しました: ダイアログ履歴の設定が変更されました。",
+    "translationSameLanguage": "相手はすでにこの言語で話しています。翻訳は行われません。"
   },
   "toolPermissions": {
     "hintReadOnly": "読み取り",

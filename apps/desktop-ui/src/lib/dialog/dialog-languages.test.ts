@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   dialogLanguageCode,
   dialogLanguageOptions,
+  dialogRemoteLanguage,
   dialogRouteLabel,
 } from './dialog-languages'
 
@@ -73,5 +74,14 @@ describe('dialogRouteLabel', () => {
         isGemini: true,
       })
     ).toBe('AUTO → —')
+  })
+})
+
+describe('dialogRemoteLanguage', () => {
+  it('trusts the language of the other side only for Deepgram', () => {
+    expect(dialogRemoteLanguage('deepgram', 'de')).toBe('de')
+    expect(dialogRemoteLanguage('deepgram', 'auto')).toBeUndefined()
+    expect(dialogRemoteLanguage('deepgram', ' ')).toBeUndefined()
+    expect(dialogRemoteLanguage('geminiLive', 'de')).toBeUndefined()
   })
 })

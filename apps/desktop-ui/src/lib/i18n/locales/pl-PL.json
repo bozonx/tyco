@@ -1663,7 +1663,8 @@
     "quotaExceeded": "Przekroczono limit tłumaczeń. Sprawdź swój plan lub saldo.",
     "unavailable": "Usługa tłumaczenia jest obecnie niedostępna. Spróbuj ponownie później.",
     "unknown": "Nie udało się przetłumaczyć tekstu.",
-    "unsupportedLanguage": "Ten język nie jest obsługiwany przez wybranego dostawcę tłumaczeń."
+    "unsupportedLanguage": "Ten język nie jest obsługiwany przez wybranego dostawcę tłumaczeń.",
+    "invalidOutput": "Tłumacz zwrócił bezużyteczny wynik. Spróbuj ponownie."
   },
   "translationProblems": {
     "empty_output": "puste tłumaczenie",
@@ -2019,7 +2020,8 @@
     "copyTurn": "Kopiuj wiadomość",
     "copyTurnTranslation": "Kopiuj tłumaczenie",
     "searchInDialog": "Szukaj w dialogu",
-    "recordingStoppedBySettings": "Nagranie zatrzymano: zmieniły się ustawienia historii dialogów."
+    "recordingStoppedBySettings": "Nagranie zatrzymano: zmieniły się ustawienia historii dialogów.",
+    "translationSameLanguage": "Rozmówca już mówi w tym języku: nic nie zostanie przetłumaczone."
   },
   "toolPermissions": {
     "hintReadOnly": "Odczyt",

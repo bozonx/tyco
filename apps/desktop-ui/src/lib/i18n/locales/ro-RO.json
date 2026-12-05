@@ -1663,7 +1663,8 @@
     "quotaExceeded": "Cota de traducere a fost depășită. Verificați planul sau limitele.",
     "unavailable": "Serviciul de traducere nu este disponibil în prezent. Încercați din nou mai târziu.",
     "unknown": "Nu s-a putut traduce textul.",
-    "unsupportedLanguage": "Această limbă nu este acceptată de furnizorul de traducere selectat."
+    "unsupportedLanguage": "Această limbă nu este acceptată de furnizorul de traducere selectat.",
+    "invalidOutput": "Traducătorul a returnat un rezultat inutilizabil. Încercați din nou."
   },
   "translationProblems": {
     "empty_output": "traducere goală",
@@ -2019,7 +2020,8 @@
     "copyTurn": "Copiază mesajul",
     "copyTurnTranslation": "Copiază traducerea",
     "searchInDialog": "Căutare în dialog",
-    "recordingStoppedBySettings": "Înregistrarea a fost oprită: setările istoricului dialogurilor s-au schimbat."
+    "recordingStoppedBySettings": "Înregistrarea a fost oprită: setările istoricului dialogurilor s-au schimbat.",
+    "translationSameLanguage": "Interlocutorul vorbește deja această limbă: nu se traduce nimic."
   },
   "toolPermissions": {
     "hintReadOnly": "Citire",

@@ -35,6 +35,9 @@ const OUTPUT_TOKENS_PER_CHUNK_CHARACTER = 1
 const CHUNK_MARGIN_TOKENS = 512
 /** The end of the previous chunk a chunk is sent with, for its context */
 const PRECEDING_CONTEXT_CHARACTERS = 400
+/** Added to a chunk asked again after an answer that was no translation */
+const RETRY_INSTRUCTION =
+  'Your previous answer was rejected: it was empty or changed the protected tokens. Return the full translation and copy every __TYCO_PROTECTED_N__ token exactly once, unchanged.'
 /** A smaller chunk means the instructions leave no room for the text */
 const MIN_LLM_CHUNK_CHARACTERS = 128
 
@@ -63,11 +66,16 @@ async function runLlmChunks<T>(
   const pairs: TranslationPair[] = []
   let detectedProvider = 'llm'
   let detectedModel: string | undefined
-  const send = async (request: LlmChunkRequest): Promise<string> => {
+  const send = async (
+    request: LlmChunkRequest,
+    isRetry = false
+  ): Promise<string> => {
     options.signal?.throwIfAborted()
     const result = await deps.runLlm(
       {
-        system: request.system,
+        system: isRetry
+          ? `${request.system}\n\n${RETRY_INSTRUCTION}`
+          : request.system,
         messages: [{ role: 'user', content: request.user }],
       },
       options.signal,
@@ -79,9 +87,17 @@ async function runLlmChunks<T>(
       }
     )
     options.signal?.throwIfAborted()
-    const cleaned = cleanLlmOutput(result, request.source).trim()
-    ensureTranslationOutput(cleaned, request.source)
-    return request.restore ? request.restore(cleaned) : cleaned
+    try {
+      const cleaned = cleanLlmOutput(result, request.source).trim()
+      ensureTranslationOutput(cleaned, request.source)
+      return request.restore ? request.restore(cleaned) : cleaned
+    } catch (error) {
+      // a model slips now and then: one more answer, before a long text
+      // fails over a token of one chunk
+      if (isRetry || !(error instanceof AiError)) throw error
+      if (error.kind !== 'invalid_output') throw error
+      return send(request, true)
+    }
   }
   for (const [index, chunk] of chunks.entries()) {
     const request = requestOf(chunk, index)
@@ -284,6 +300,7 @@ function translationSystem(
     options.sourceLanguage && options.sourceLanguage !== 'auto'
       ? `Source language: ${translationLanguageLabel(options.sourceLanguage, 'en')} (${options.sourceLanguage}).`
       : '',
+    options.instructions?.trim() ?? '',
     options.rules?.trim() ? `User instructions:\n${options.rules.trim()}` : '',
     renderGlossaryForPrompt(
       glossary,

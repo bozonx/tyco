@@ -6,10 +6,10 @@ import {
 } from '@bozonx/ai-kit/translate'
 import {
   glossaryTranslationFor,
+  type TranslationConfig,
   type TranslationGlossaryEntry,
 } from '@tyco/shared'
 
-import { normalizeLocale } from '../locale/language'
 import {
   repairWithLlm,
   reviewableChunkLimit,
@@ -21,7 +21,10 @@ import {
   SameTranslationLanguageError,
   UnsupportedTranslationLanguageError,
 } from './translation-errors'
-import { resolveTranslationLanguage } from './translation-languages'
+import {
+  resolveTranslationLanguage,
+  translatesIntoItself,
+} from './translation-languages'
 import type {
   TranslationRunOptions,
   TranslationRunResult,
@@ -57,7 +60,11 @@ export function createTranslationClient(deps: TranslationClientDependencies): {
       }
       if (!options.targetLanguage)
         throw new UnsupportedTranslationLanguageError(config.provider)
-      assertDistinctLanguages(options.sourceLanguage, options.targetLanguage)
+      assertDistinctLanguages(
+        config.provider,
+        options.sourceLanguage,
+        options.targetLanguage
+      )
       if (config.provider !== 'llm') {
         const targetLanguage = resolveTranslationLanguage(
           options.targetLanguage,
@@ -74,8 +81,12 @@ export function createTranslationClient(deps: TranslationClientDependencies): {
         if (!targetLanguage || (options.sourceLanguage && !sourceLanguage))
           throw new UnsupportedTranslationLanguageError(config.provider)
         options = { ...options, targetLanguage, sourceLanguage }
+        assertDistinctLanguages(
+          config.provider,
+          options.sourceLanguage,
+          options.targetLanguage
+        )
       }
-      assertDistinctLanguages(options.sourceLanguage, options.targetLanguage)
       const glossary = toKitGlossary(
         config.glossary,
         requestedTarget,
@@ -202,11 +213,12 @@ function toKitGlossary(
   })
 }
 
-function assertDistinctLanguages(source: string | undefined, target: string) {
-  if (
-    source &&
-    normalizeLocale(source.trim()) === normalizeLocale(target.trim())
-  )
+function assertDistinctLanguages(
+  provider: TranslationConfig['provider'],
+  source: string | undefined,
+  target: string
+) {
+  if (translatesIntoItself(provider, source, target))
     throw new SameTranslationLanguageError()
 }
 

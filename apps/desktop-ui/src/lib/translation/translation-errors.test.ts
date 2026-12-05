@@ -93,4 +93,41 @@ describe('translation errors', () => {
       translationErrorKey(new UnsupportedTranslationLanguageError('deepl'))
     ).toBe('translationErrors.unsupportedLanguage')
   })
+  it('takes a Google 403 about a quota or billing for a quota, not a bad key', () => {
+    for (const message of [
+      'Daily Limit Exceeded',
+      'Quota exceeded for quota metric',
+      'This API method requires billing to be enabled',
+    ])
+      expect(
+        translationErrorKey(new AiError('auth', message, { status: 403 }))
+      ).toBe('translationErrors.quotaExceeded')
+    expect(
+      translationErrorKey(
+        new AiError('auth', 'API key not valid', { status: 403 })
+      )
+    ).toBe('translationErrors.auth')
+  })
+
+  it('does not take any mention of a subscription for a quota', () => {
+    expect(
+      translationErrorKey(
+        new AiError('invalid_request', 'Unknown subscription plan field')
+      )
+    ).toBe('translationErrors.invalidRequest')
+  })
+
+  it('names an unusable answer of a machine or a model', () => {
+    expect(
+      translationErrorKey(
+        new AiError(
+          'invalid_output',
+          'Translation changed 1 protected token(s)'
+        )
+      )
+    ).toBe('translationErrors.invalidOutput')
+    expect(
+      translationErrorKey(new LlmError('invalid_output', 'foreign_script'))
+    ).toBe('translationErrors.invalidOutput')
+  })
 })

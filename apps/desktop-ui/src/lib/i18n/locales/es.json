@@ -1663,7 +1663,8 @@
     "quotaExceeded": "Cuota de traducción superada. Comprueba tu plan o saldo.",
     "unavailable": "El servicio de traducción no está disponible actualmente. Inténtalo de nuevo más tarde.",
     "unknown": "No se pudo traducir el texto.",
-    "unsupportedLanguage": "Este idioma no es compatible con el proveedor de traducción seleccionado."
+    "unsupportedLanguage": "Este idioma no es compatible con el proveedor de traducción seleccionado.",
+    "invalidOutput": "El traductor devolvió un resultado inutilizable. Inténtalo de nuevo."
   },
   "translationProblems": {
     "empty_output": "traducción vacía",
@@ -2019,7 +2020,8 @@
     "copyTurn": "Copiar mensaje",
     "copyTurnTranslation": "Copiar traducción",
     "searchInDialog": "Buscar en el diálogo",
-    "recordingStoppedBySettings": "La grabación se detuvo: cambiaron los ajustes del historial de diálogos."
+    "recordingStoppedBySettings": "La grabación se detuvo: cambiaron los ajustes del historial de diálogos.",
+    "translationSameLanguage": "El interlocutor ya habla este idioma: no se traduce nada."
   },
   "toolPermissions": {
     "hintReadOnly": "Lectura",

@@ -1663,7 +1663,8 @@
     "quotaExceeded": "Premašena je kvota prijevoda. Provjerite svoj plan ili limite.",
     "unavailable": "Usluga prevođenja trenutno nije dostupna. Pokušajte ponovno kasnije.",
     "unknown": "Prijevod teksta nije uspio.",
-    "unsupportedLanguage": "Ovaj jezik nije podržan od strane odabranog pružatelja prijevoda."
+    "unsupportedLanguage": "Ovaj jezik nije podržan od strane odabranog pružatelja prijevoda.",
+    "invalidOutput": "Prevoditelj je vratio neupotrebljiv rezultat. Pokušajte ponovno."
   },
   "translationProblems": {
     "empty_output": "prazan prijevod",
@@ -2019,7 +2020,8 @@
     "copyTurn": "Kopiraj poruku",
     "copyTurnTranslation": "Kopiraj prijevod",
     "searchInDialog": "Pretraži u dijalogu",
-    "recordingStoppedBySettings": "Snimanje je zaustavljeno: promijenile su se postavke povijesti dijaloga."
+    "recordingStoppedBySettings": "Snimanje je zaustavljeno: promijenile su se postavke povijesti dijaloga.",
+    "translationSameLanguage": "Sugovornik već govori ovim jezikom: ništa se ne prevodi."
   },
   "toolPermissions": {
     "hintReadOnly": "Čitanje",

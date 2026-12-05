@@ -28,7 +28,6 @@ function input(
   return {
     turns: buildDialogTurns(segments),
     translationLanguage: 'ru-RU',
-    hasTranslationModel: true,
     isTranslationOnly: false,
     isActive: true,
     errorText: '',
@@ -119,8 +118,10 @@ describe('buildSubtitlesView', () => {
       ])
     )
     expect(view.mainText).toBe('Привет my friend как дела')
+    expect(view.mainLang).toBeNull()
     expect(view.pendingText).toBe('')
-    expect(view.secondaryText).toBe('Hello there my friend how are you')
+    // the untranslated phrase is in the line already, not repeated under it
+    expect(view.secondaryText).toBe('Hello there how are you')
   })
 
   it('keeps the previous translation visible across a short pause between turns', () => {
@@ -177,7 +178,7 @@ describe('buildSubtitlesView', () => {
     expect(view.mainText).toContain(`слово-${SUBTITLES_MAX_SEGMENTS + 2}`)
   })
 
-  it('shows the original alone without a translation or translation model', () => {
+  it('shows the original alone without a translation language', () => {
     expect(
       buildSubtitlesView(input([translated], { translationLanguage: '' }))
     ).toMatchObject({
@@ -185,18 +186,24 @@ describe('buildSubtitlesView', () => {
       pendingText: '',
       secondaryText: '',
     })
+  })
 
-    expect(
-      buildSubtitlesView(
-        input([segment({ text: 'Hello there', translationState: 'idle' })], {
-          hasTranslationModel: false,
-        })
-      )
-    ).toMatchObject({
-      mainText: 'Hello there',
-      pendingText: '',
-      secondaryText: '',
-    })
+  it('does not tell the language of a line mixed with an untranslated phrase', () => {
+    const view = buildSubtitlesView(
+      input([
+        translated,
+        segment({
+          id: 'b',
+          startMs: 200,
+          endMs: 300,
+          text: 'Not translated',
+          translationState: 'failed',
+        }),
+      ])
+    )
+    expect(view.mainText).toBe('Привет Not translated')
+    expect(view.mainLang).toBeNull()
+    expect(view.secondaryText).toBe('Hello there')
   })
 
   it('puts interim speech in pendingText when translation is off', () => {

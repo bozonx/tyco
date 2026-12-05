@@ -381,6 +381,7 @@ import type { TranslateMenuParams } from '../../lib/modals/menu-modal-params'
 import { slotList } from '../../lib/shortcut-slots/shortcut-slots'
 import {
   resolveTranslationLanguage,
+  translatesIntoItself,
   translationLanguageIds,
   translationLanguageLabel,
 } from '../../lib/translation/translation-languages'
@@ -491,6 +492,13 @@ const leftLetterKeys = computed<(ActionItem | undefined)[]>(() =>
     lang
       ? {
           name: languageLabel(lang),
+          // a language the provider lacks would only fail once pressed
+          ...(resolveTranslationLanguage(lang, provider.value, 'target')
+            ? {}
+            : {
+                disabled: true,
+                hint: t('translationErrors.unsupportedLanguage'),
+              }),
           action: async () => {
             await translate(lang, pickedSourceLanguage())
           },
@@ -876,7 +884,7 @@ const translate = async (targetLanguageCode: string, source?: string) => {
     return
   }
 
-  if (source === targetLanguageCode) {
+  if (translatesIntoItself(provider.value, source, targetLanguageCode)) {
     toastKey('toast.sameTranslationLanguage', 'warn')
     return
   }

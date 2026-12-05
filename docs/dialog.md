@@ -56,7 +56,9 @@ The languages button in the toolbar shows the route, such as
 **English → Russian**, and opens the language settings:
 
 - **The other side speaks**: needed only with Deepgram, which is told the
-  language; **Auto** lets it detect the language.
+  language; **Auto** lets it detect the language. The translation is told
+  the language too. When it is the language you translate into, the languages
+  button shows a warning and nothing is translated.
 - **Translate into**: without a language only the original is shown.
 - **You speak**: the language your own speech is recognized in; by default
   your primary spoken language from **Settings → Voice**.
@@ -66,8 +68,10 @@ it. **Translation only** inside the languages menu hides the original;
 TyCo remembers the choice. While a phrase is being translated, its original
 words stay dimmed in place of the translation. Your own speech is not translated, but it
 helps to translate what the other side answers to. A phrase that could not be translated keeps its original text and offers
-**Try again** when a translation model is available. If translations fall behind,
-TyCo prioritizes newer speech and marks skipped phrases so you can retry them.
+**Try again** when a translation model is available. TyCo translates two phrases at
+once, so one slow answer does not hold back the next. If translations still
+fall behind, TyCo prioritizes newer speech and marks skipped phrases so you
+can retry them.
 When you switch to another dialog or quit, TyCo gives the current translations
 up to 15 more seconds to finish. Unfinished phrases keep their original text
 and can be retried from the saved transcript. The last words heard before the

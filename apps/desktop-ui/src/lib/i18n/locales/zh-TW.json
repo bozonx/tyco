@@ -1663,7 +1663,8 @@
     "quotaExceeded": "已超出翻譯配額。請檢查您的方案或用量限制。",
     "unavailable": "翻譯服務目前無法使用。請稍後再試。",
     "unknown": "翻譯文字失敗。",
-    "unsupportedLanguage": "所選翻譯提供商不支援此語言。"
+    "unsupportedLanguage": "所選翻譯提供商不支援此語言。",
+    "invalidOutput": "翻譯器傳回了無法使用的結果。請再試一次。"
   },
   "translationProblems": {
     "empty_output": "翻譯結果為空",
@@ -2015,7 +2016,8 @@
     "copyTurn": "複製訊息",
     "copyTurnTranslation": "複製翻譯",
     "searchInDialog": "在對話中搜尋",
-    "recordingStoppedBySettings": "錄音已停止：對話歷史設定已變更。"
+    "recordingStoppedBySettings": "錄音已停止：對話歷史設定已變更。",
+    "translationSameLanguage": "對方已經在說這種語言：不會進行翻譯。"
   },
   "toolPermissions": {
     "hintReadOnly": "讀取",

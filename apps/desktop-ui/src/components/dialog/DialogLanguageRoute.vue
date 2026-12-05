@@ -22,7 +22,7 @@
     >
       <span class="dialog-route-label">{{ routeLabel }}</span>
       <AppIcon
-        v-if="isTranslationWithoutModel"
+        v-if="isTranslationWithoutModel || isTranslationIntoSameLanguage"
         class="dialog-route-warning"
         icon="mdi:alert-circle-outline"
         size="sm"
@@ -73,6 +73,9 @@
             "
           />
         </label>
+        <p v-if="isTranslationIntoSameLanguage" class="dialog-route-hint">
+          {{ t('dialog.translationSameLanguage') }}
+        </p>
         <FieldCheckbox
           :disabled="!routeTargetLanguage"
           :model-value="dialog.config.isTranslationOnly"
@@ -110,13 +113,17 @@ import { useI18n } from '../../composables/use-i18n'
 import { usePopover } from '../../composables/use-popover'
 import {
   dialogLanguageOptions,
+  dialogRemoteLanguage,
   dialogRouteLabel,
 } from '../../lib/dialog/dialog-languages'
 import { COMMON_LANGUAGE_OPTIONS } from '../../lib/locale/language'
 import { normalizeDeepgramLanguage } from '../../lib/stt/deepgram-language'
 import { DICTATION_LANGUAGE_AUTO } from '../../lib/stt/dictation-language'
 import { activeSttModel } from '../../lib/stt/stt-config'
-import { translationLanguageLabel } from '../../lib/translation/translation-languages'
+import {
+  isSameTranslationLanguage,
+  translationLanguageLabel,
+} from '../../lib/translation/translation-languages'
 import { useDesktopStore } from '../../stores/desktop'
 import { useDialogStore } from '../../stores/dialog'
 import AppIcon from '../common/AppIcon.vue'
@@ -157,6 +164,22 @@ const routeTargetLanguage = computed(() =>
   dialog.areLanguagesLocked
     ? dialog.effectiveTranslationLanguage
     : dialog.config.translationTargetLanguage
+)
+/** The language of the other side the route stands for */
+const routeRemoteLanguage = computed(() =>
+  dialog.areLanguagesLocked
+    ? dialog.effectiveRemoteLanguage
+    : dialogRemoteLanguage(
+        desktopStore.userConfig.stt?.provider,
+        dialog.config.remoteLanguage
+      )
+)
+/** Nothing is translated: the other side speaks the translation language */
+const isTranslationIntoSameLanguage = computed(() =>
+  isSameTranslationLanguage(
+    routeRemoteLanguage.value,
+    routeTargetLanguage.value
+  )
 )
 const model = computed(() => dialog.translationModel)
 const isTranslationWithoutModel = computed(
@@ -248,6 +271,12 @@ const routeLabel = computed(() =>
 }
 
 .dialog-route-warning {
+  color: var(--color-warning);
+}
+
+.dialog-route-hint {
+  margin: 0;
+  font-size: var(--text-micro);
   color: var(--color-warning);
 }
 

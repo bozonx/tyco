@@ -5,7 +5,13 @@ import { llmErrorKey } from '../llm/llm-errors'
 
 /** DeepL answers this when the character quota of the plan is used up */
 const QUOTA_EXCEEDED_STATUS = 456
-const QUOTA_PATTERN = /\bquota\b|character limit|subscription/i
+/**
+ * How providers word a used up quota or a plan that does not pay for more:
+ * Google answers 403 with "Daily Limit Exceeded" or "Quota exceeded", or that
+ * the API "requires billing to be enabled"
+ */
+const QUOTA_PATTERN =
+  /\bquota\b|character limit|limit exceeded|resource[_ ]exhausted|\bbilling\b/i
 const UNSUPPORTED_LANGUAGE_PATTERN =
   /(?:unsupported|not supported|does not support).*\blanguage\b|\blanguage\b.*(?:unsupported|not supported)/i
 
@@ -46,22 +52,33 @@ export function translationErrorKey(error: unknown): string {
     return translationErrorKey(error.failure)
   if (error instanceof SameTranslationLanguageError)
     return 'toast.sameTranslationLanguage'
+  // An answer that is no translation, e.g. with its protected parts broken
+  if (
+    (error instanceof LlmError || error instanceof AiError) &&
+    error.kind === 'invalid_output'
+  )
+    return 'translationErrors.invalidOutput'
   // The LLM translator fails like any other LLM task, and says why the same way
   if (error instanceof LlmError) return llmErrorKey(error.kind)
   if (error instanceof UnsupportedTranslationLanguageError)
     return 'translationErrors.unsupportedLanguage'
   if (!(error instanceof AiError)) return 'translationErrors.unknown'
+  // A used up quota comes as 456 (DeepL), 429 or even 403 (Google): told by
+  // its wording before a 403 is taken for a bad key or a 429 for a burst
+  if (
+    (error.kind === 'auth' ||
+      error.kind === 'rate_limit' ||
+      error.kind === 'invalid_request' ||
+      error.kind === 'unknown') &&
+    (error.status === QUOTA_EXCEEDED_STATUS ||
+      QUOTA_PATTERN.test(error.message))
+  )
+    return 'translationErrors.quotaExceeded'
 
   switch (error.kind) {
     case 'auth':
       return 'translationErrors.auth'
     case 'rate_limit':
-      // a quota running out is told apart below; 429 alone is a burst limit
-      if (
-        error.status === QUOTA_EXCEEDED_STATUS ||
-        QUOTA_PATTERN.test(error.message)
-      )
-        return 'translationErrors.quotaExceeded'
       return llmErrorKey(error.kind)
     case 'provider_unavailable':
     case 'stream_interrupted':
@@ -73,11 +90,6 @@ export function translationErrorKey(error: unknown): string {
     default:
       break
   }
-  if (
-    error.status === QUOTA_EXCEEDED_STATUS ||
-    QUOTA_PATTERN.test(error.message)
-  )
-    return 'translationErrors.quotaExceeded'
   if (UNSUPPORTED_LANGUAGE_PATTERN.test(error.message))
     return 'translationErrors.unsupportedLanguage'
   if (error.kind === 'invalid_request')

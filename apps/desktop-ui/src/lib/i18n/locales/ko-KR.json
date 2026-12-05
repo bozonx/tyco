@@ -1663,7 +1663,8 @@
     "quotaExceeded": "번역 할당량이 초과되었습니다. 요금제 또는 결제 한도를 확인하세요.",
     "unavailable": "번역 서비스를 현재 사용할 수 없습니다. 나중에 다시 시도하세요.",
     "unknown": "텍스트를 번역하지 못했습니다.",
-    "unsupportedLanguage": "이 언어는 선택한 번역 제공업체에서 지원하지 않습니다."
+    "unsupportedLanguage": "이 언어는 선택한 번역 제공업체에서 지원하지 않습니다.",
+    "invalidOutput": "번역기가 사용할 수 없는 결과를 반환했습니다. 다시 시도하세요."
   },
   "translationProblems": {
     "empty_output": "빈 번역 결과",
@@ -2019,7 +2020,8 @@
     "copyTurn": "메시지 복사",
     "copyTurnTranslation": "번역 복사",
     "searchInDialog": "대화에서 검색",
-    "recordingStoppedBySettings": "녹음이 중지되었습니다: 대화 기록 설정이 바뀌었습니다."
+    "recordingStoppedBySettings": "녹음이 중지되었습니다: 대화 기록 설정이 바뀌었습니다.",
+    "translationSameLanguage": "상대방이 이미 이 언어로 말하고 있습니다. 번역하지 않습니다."
   },
   "toolPermissions": {
     "hintReadOnly": "읽기",

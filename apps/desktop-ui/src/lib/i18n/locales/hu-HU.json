@@ -1663,7 +1663,8 @@
     "quotaExceeded": "A fordítási keret kimerült. Ellenőrizze előfizetését vagy keretét.",
     "unavailable": "A fordítási szolgáltatás jelenleg nem érhető el. Próbálja újra később.",
     "unknown": "Nem sikerült lefordítani a szöveget.",
-    "unsupportedLanguage": "Ezt a nyelvet a kiválasztott fordítási szolgáltató nem támogatja."
+    "unsupportedLanguage": "Ezt a nyelvet a kiválasztott fordítási szolgáltató nem támogatja.",
+    "invalidOutput": "A fordító használhatatlan eredményt adott vissza. Próbálja újra."
   },
   "translationProblems": {
     "empty_output": "üres fordítás",
@@ -2019,7 +2020,8 @@
     "copyTurn": "Üzenet másolása",
     "copyTurnTranslation": "Fordítás másolása",
     "searchInDialog": "Keresés a párbeszédben",
-    "recordingStoppedBySettings": "A felvétel leállt: megváltoztak a párbeszéd-előzmények beállításai."
+    "recordingStoppedBySettings": "A felvétel leállt: megváltoztak a párbeszéd-előzmények beállításai.",
+    "translationSameLanguage": "A másik fél már ezen a nyelven beszél: nem történik fordítás."
   },
   "toolPermissions": {
     "hintReadOnly": "Olvasás",

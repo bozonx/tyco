@@ -8,6 +8,7 @@ import type { createTranslationClient } from './translation-client'
 export interface TranslateActionOptions {
   signal?: AbortSignal
   onStage?: (stage: 'translating' | 'checking' | 'repairing') => void
+  /** `false`: the caller tells of a failure or a missing text itself */
   notifyError?: boolean
   /** Detected by the translator when omitted */
   sourceLanguage?: string
@@ -27,7 +28,8 @@ export function createTranslationActions(deps: TranslationActionsDependencies) {
     options: TranslateActionOptions = {}
   ) => {
     if (!text?.trim()) {
-      deps.notifyEmptyText()
+      // a caller that reports itself (a tool) says there is no text its way
+      if (options.notifyError !== false) deps.notifyEmptyText()
       return ''
     }
 

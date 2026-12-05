@@ -23,6 +23,7 @@ import {
 } from '../lib/dialog/dialog-session'
 import { planDialogRunStart } from '../lib/dialog/dialog-run-start'
 import { resolveDialogStt, type DialogStt } from '../lib/dialog/dialog-stt'
+import { dialogRemoteLanguage } from '../lib/dialog/dialog-languages'
 import { buildSubtitlesView } from '../lib/dialog/dialog-subtitles'
 import {
   buildDialogFeedItems,
@@ -51,6 +52,7 @@ import { createSttClient } from '../lib/stt/stt-client'
 import { createVoiceCaptureControl } from '../lib/stt/voice-capture'
 import { appNavigation } from '../navigation'
 import { translationErrorKey } from '../lib/translation/translation-errors'
+import { isSameTranslationLanguage } from '../lib/translation/translation-languages'
 import { useChatInputStore } from './chat-input'
 import { useDesktopStore } from './desktop'
 import { useDialogHistoryStore } from './dialog-history'
@@ -74,6 +76,12 @@ const DEFAULT_DIALOG_CONFIG: DialogConfig = {
   selectionUseTranslation: false,
   isHistoryOpen: false,
 }
+
+/**
+ * How long finished translations wait to be saved together, once the dialog
+ * stopped and its translations still come in
+ */
+const TRANSLATION_SAVE_DELAY_MS = 1_000
 
 /** The recording of the running session */
 export interface DialogRecordingState {
@@ -142,6 +150,11 @@ export const useDialogStore = defineStore('dialog', () => {
   const currentDialogSource = ref<DialogSource | null>(null)
   /** Translation language of a loaded dialog (falls back to config when empty) */
   const currentTranslationLanguage = ref<string | null>(null)
+  /**
+   * The language the other side was said to speak when the session started;
+   * none: detected (a dialog from history does not keep it)
+   */
+  const sessionRemoteLanguage = ref<string>()
   /** Recordings of the current dialog that stopped early */
   const incompleteRecordingFiles = ref<string[]>([])
   /** Whether each recording file of the current dialog exists on disk */
@@ -182,6 +195,31 @@ export const useDialogStore = defineStore('dialog', () => {
   const effectiveTranslationLanguage = computed<string>(
     () =>
       currentTranslationLanguage.value ?? config.value.translationTargetLanguage
+  )
+  /** The language the other side speaks, when the user named it */
+  const effectiveRemoteLanguage = computed<string | undefined>(() =>
+    currentTranslationLanguage.value === null
+      ? dialogRemoteLanguage(
+          desktopStore.userConfig?.stt?.provider,
+          config.value.remoteLanguage
+        )
+      : sessionRemoteLanguage.value
+  )
+  /** The other side already speaks the translation language */
+  const isTranslationIntoSameLanguage = computed(() =>
+    isSameTranslationLanguage(
+      effectiveRemoteLanguage.value,
+      effectiveTranslationLanguage.value
+    )
+  )
+  /**
+   * The language the other side is translated into; empty when nothing is:
+   * without a model, or into the language already spoken
+   */
+  const activeTranslationLanguage = computed(() =>
+    translationModel.value && !isTranslationIntoSameLanguage.value
+      ? effectiveTranslationLanguage.value
+      : ''
   )
   const hasContent = computed(
     () => segments.value.length > 0 || sessionBreaks.value.length > 0
@@ -327,8 +365,19 @@ export const useDialogStore = defineStore('dialog', () => {
     task: 'dialogTranslation',
     overrides: { provider: 'llm', qualityGate: 'off' },
   })
+  let translationSaveTimer: ReturnType<typeof setTimeout> | undefined
+  /** Saves the translations that finish after the dialog stopped, together */
+  const scheduleTranslationSave = () => {
+    if (translationSaveTimer) return
+    translationSaveTimer = setTimeout(() => {
+      translationSaveTimer = undefined
+      if (!isActive.value && !isFinishingHistory.value)
+        void dialogHistory.checkpoint()
+    }, TRANSLATION_SAVE_DELAY_MS)
+  }
   const translationQueue = createDialogTranslationQueue({
-    targetLanguage: () => effectiveTranslationLanguage.value,
+    // nothing is queued without a model, or into the language already spoken
+    targetLanguage: () => activeTranslationLanguage.value,
     getSegments: () => segments.value,
     translate: async ({ text, targetLanguage, context, signal }) => {
       if (!translationModel.value)
@@ -336,19 +385,16 @@ export const useDialogStore = defineStore('dialog', () => {
           'no_model',
           'No dialog translation model is configured'
         )
-      const userRule =
-        desktopStore.userConfig.llm?.tasks.dialogTranslation?.rule.trim()
-      const rules = [
-        'The source text is what the other side of a live call said, recognized from speech.',
-        'The dialog_context block contains earlier lines for context only. Translate only source_text.',
-        userRule,
-      ]
-        .filter(Boolean)
-        .join('\n')
+      const sourceLanguage = effectiveRemoteLanguage.value
       const result = await translationClient.translate(text, {
         targetLanguage,
+        ...(sourceLanguage ? { sourceLanguage } : {}),
         signal,
-        rules,
+        instructions: [
+          'The source text is what the other side of a live call said, recognized from speech.',
+          'The dialog_context block contains earlier lines for context only. Translate only source_text.',
+        ].join('\n'),
+        rules: desktopStore.userConfig.llm?.tasks.dialogTranslation?.rule,
         dialogContext: context
           .map(
             (line) =>
@@ -381,7 +427,7 @@ export const useDialogStore = defineStore('dialog', () => {
           patch.translationState === 'failed' ||
           patch.translationState === 'interrupted')
       ) {
-        void dialogHistory.checkpoint()
+        scheduleTranslationSave()
       }
     },
     onSkipped: ({ id }) => {
@@ -830,6 +876,10 @@ export const useDialogStore = defineStore('dialog', () => {
           resetLocalState()
         }
         currentTranslationLanguage.value = translationTargetLanguage
+        sessionRemoteLanguage.value = dialogRemoteLanguage(
+          desktopStore.userConfig.stt?.provider,
+          remoteLanguage
+        )
         for (const side of ['me', 'remote'] as const) {
           delete channelStatus[side]
           delete channelTroubleText[side]
@@ -878,6 +928,7 @@ export const useDialogStore = defineStore('dialog', () => {
     currentDialogTitle.value = ''
     currentDialogSource.value = null
     currentTranslationLanguage.value = null
+    sessionRemoteLanguage.value = undefined
     incompleteRecordingFiles.value = []
     recordingExists.value = {}
     errorText.value = ''
@@ -933,6 +984,7 @@ export const useDialogStore = defineStore('dialog', () => {
       currentDialogTitle.value = loaded.title
       currentDialogSource.value = loaded.source
       currentTranslationLanguage.value = loaded.translationTargetLanguage
+      sessionRemoteLanguage.value = undefined
       hasMicrophone.value = loaded.source === 'microphoneAndSystem'
       incompleteRecordingFiles.value = [
         ...(loaded.incompleteRecordingFiles ?? []),
@@ -1298,6 +1350,7 @@ export const useDialogStore = defineStore('dialog', () => {
   let unlistenSubtitlesHidden: (() => void) | undefined
   onScopeDispose(() => {
     isDisposed = true
+    clearTimeout(translationSaveTimer)
     unlistenAudioLevel?.()
     unlistenDialogsChanged?.()
     unlistenStorage?.()
@@ -1321,8 +1374,7 @@ export const useDialogStore = defineStore('dialog', () => {
   const subtitlesView = computed(() =>
     buildSubtitlesView({
       turns: turns.value,
-      translationLanguage: effectiveTranslationLanguage.value,
-      hasTranslationModel: Boolean(translationModel.value),
+      translationLanguage: activeTranslationLanguage.value,
       isTranslationOnly: config.value.isTranslationOnly,
       isActive: isActive.value,
       errorText: errorText.value,
@@ -1439,6 +1491,8 @@ export const useDialogStore = defineStore('dialog', () => {
     currentDialogTitle,
     effectiveSource,
     effectiveTranslationLanguage,
+    effectiveRemoteLanguage,
+    isTranslationIntoSameLanguage,
     incompleteRecordingFiles,
     recordingExists,
     refreshRecordingExists,

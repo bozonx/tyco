@@ -1,4 +1,4 @@
-import { Catalog, createAiKit } from '@bozonx/ai-kit'
+import { AiError, Catalog, createAiKit } from '@bozonx/ai-kit'
 import {
   selectGlossaryForText,
   type GlossaryEntry,
@@ -20,6 +20,11 @@ import {
 } from './translation-pass'
 
 const MT_CHUNK_LIMIT_CHARACTERS = 4_500
+/** A protected token of a chunk, kept whole when the chunk is split */
+const PROTECTED_TOKEN_PATTERN = /(_*__TYCO_PROTECTED_\d+__)/
+/** A piece between protected tokens worth sending: it holds a word */
+const isTranslatablePiece = (piece: string) =>
+  !PROTECTED_TOKEN_PATTERN.test(piece) && /[\p{L}\p{N}]/u.test(piece)
 /** The machine translation models asked for */
 const DEEPL_MODEL = 'quality_optimized'
 const GOOGLE_TRANSLATE_MODEL = 'nmt'
@@ -31,20 +36,29 @@ export const translationKitSecretId = (kitProvider: string): string =>
     ? TRANSLATION_SECRET_IDS.deepl
     : TRANSLATION_SECRET_IDS.google
 
-export async function translateWithMachine(
+type MachineProvider = 'deepl' | 'google-translate'
+type MachineKit = ReturnType<typeof createAiKit>
+
+/** One kit per client and endpoint, built on the first translation */
+const machineKits = new WeakMap<
+  TranslationClientDependencies,
+  Map<string, MachineKit>
+>()
+
+function machineKit(
   deps: TranslationClientDependencies,
-  config: TranslationConfig,
-  text: string,
-  options: TranslationRunOptions,
-  glossary: GlossaryEntry[],
-  reviewChunkLimit?: number
-): Promise<FirstPass> {
-  const provider = config.provider === 'deepl' ? 'deepl' : 'google-translate'
-  const model = provider === 'deepl' ? DEEPL_MODEL : GOOGLE_TRANSLATE_MODEL
-  const baseUrl =
-    provider === 'deepl' && config.providers.deepl.endpoint === 'free'
-      ? DEEPL_FREE_ENDPOINT
-      : undefined
+  provider: MachineProvider,
+  model: string,
+  baseUrl: string | undefined
+): MachineKit {
+  let kits = machineKits.get(deps)
+  if (!kits) {
+    kits = new Map()
+    machineKits.set(deps, kits)
+  }
+  const key = `${provider} ${baseUrl ?? ''}`
+  const cached = kits.get(key)
+  if (cached) return cached
   const catalog = Catalog.fromObject({
     requirePricing: false,
     models: [
@@ -69,6 +83,26 @@ export async function translateWithMachine(
       'google-translate': createGoogleTranslationProvider,
     },
   })
+  kits.set(key, kit)
+  return kit
+}
+
+export async function translateWithMachine(
+  deps: TranslationClientDependencies,
+  config: TranslationConfig,
+  text: string,
+  options: TranslationRunOptions,
+  glossary: GlossaryEntry[],
+  reviewChunkLimit?: number
+): Promise<FirstPass> {
+  const provider: MachineProvider =
+    config.provider === 'deepl' ? 'deepl' : 'google-translate'
+  const model = provider === 'deepl' ? DEEPL_MODEL : GOOGLE_TRANSLATE_MODEL
+  const baseUrl =
+    provider === 'deepl' && config.providers.deepl.endpoint === 'free'
+      ? DEEPL_FREE_ENDPOINT
+      : undefined
+  const kit = machineKit(deps, provider, model, baseUrl)
   const applicableGlossary = selectGlossaryForText(glossary, text)
   const keptTerms = applicableGlossary
     .filter((entry) => entry.doNotTranslate)
@@ -83,13 +117,13 @@ export async function translateWithMachine(
   )
   const pairs: TranslationPair[] = []
   let detectedSourceLanguage: string | undefined
-  let resultProvider = provider
+  let resultProvider: string = provider
   let resultModel = model
 
-  const translateChunk = async (chunkTextToSend: string) =>
+  const translateChunk = async (texts: string[]) =>
     kit.translate({
       policy: { taskClass: 'machineTranslate' },
-      texts: [chunkTextToSend],
+      texts,
       targetLanguage: normalizeLanguage(options.targetLanguage),
       ...(options.sourceLanguage && options.sourceLanguage !== 'auto'
         ? { sourceLanguage: normalizeLanguage(options.sourceLanguage) }
@@ -106,17 +140,40 @@ export async function translateWithMachine(
       pairs.push({ source: chunk.source, translated: chunk.source })
       continue
     }
-    const result = await translateChunk(chunk.text)
+    const result = await translateChunk([chunk.text])
     options.signal?.throwIfAborted()
     detectedSourceLanguage ??= result.detectedSourceLanguage
     resultProvider = result.provider
     resultModel = result.model
+    let translated: string
+    try {
+      translated = chunk.restore(result.translations[0] ?? '')
+    } catch (error) {
+      if (!(error instanceof AiError) || error.kind !== 'invalid_output')
+        throw error
+      // the service mangled a protected token: the pieces between the tokens
+      // go one by one, and the tokens never leave
+      const pieces = chunk.text.split(PROTECTED_TOKEN_PATTERN)
+      const sent = pieces.filter(isTranslatablePiece)
+      const answer = sent.length ? await translateChunk(sent) : undefined
+      options.signal?.throwIfAborted()
+      let next = 0
+      translated = chunk.restore(
+        pieces
+          .map((piece) =>
+            isTranslatablePiece(piece)
+              ? restoreChunkWhitespace(
+                  piece,
+                  answer?.translations[next++] ?? piece
+                )
+              : piece
+          )
+          .join('')
+      )
+    }
     pairs.push({
       source: chunk.source,
-      translated: restoreChunkWhitespace(
-        chunk.source,
-        chunk.restore(result.translations[0] ?? '')
-      ),
+      translated: restoreChunkWhitespace(chunk.source, translated),
     })
   }
 

@@ -35,6 +35,20 @@ export function dialogLanguageOptions(options: {
 }
 
 /**
+ * The language the other side was said to speak; none when it is detected. Only
+ * Deepgram is asked for it, so another provider's dialog does not trust a
+ * choice made for Deepgram.
+ */
+export function dialogRemoteLanguage(
+  sttProvider: string | undefined,
+  remoteLanguage: string | undefined
+): string | undefined {
+  const language = remoteLanguage?.trim()
+  if (sttProvider !== 'deepgram' || !language) return undefined
+  return language.toLowerCase() === 'auto' ? undefined : language
+}
+
+/**
  * Formats a language tag into a compact language code (e.g. 'ru-RU' -> 'RU',
  * 'en-US' -> 'EN', 'zh-CN' -> 'ZH-CN', 'auto' -> 'AUTO', empty -> '—').
  */

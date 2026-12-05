@@ -1663,7 +1663,8 @@
     "quotaExceeded": "Překročen limit překladů. Zkontrolujte svůj tarif nebo kredit.",
     "unavailable": "Překladatelská služba je v současné době nedostupná. Zkuste to znovu později.",
     "unknown": "Text se nepodařilo přeložit.",
-    "unsupportedLanguage": "Tento jazyk není vybraným poskytovatelem překladu podporován."
+    "unsupportedLanguage": "Tento jazyk není vybraným poskytovatelem překladu podporován.",
+    "invalidOutput": "Překladač vrátil nepoužitelný výsledek. Zkuste to znovu."
   },
   "translationProblems": {
     "empty_output": "prázdný překlad",
@@ -2019,7 +2020,8 @@
     "copyTurn": "Kopírovat zprávu",
     "copyTurnTranslation": "Kopírovat překlad",
     "searchInDialog": "Hledat v dialogu",
-    "recordingStoppedBySettings": "Nahrávání bylo zastaveno: změnilo se nastavení historie dialogů."
+    "recordingStoppedBySettings": "Nahrávání bylo zastaveno: změnilo se nastavení historie dialogů.",
+    "translationSameLanguage": "Druhá strana už mluví tímto jazykem: nic se nepřekládá."
   },
   "toolPermissions": {
     "hintReadOnly": "Čtení",

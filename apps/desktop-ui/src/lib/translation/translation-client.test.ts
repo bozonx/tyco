@@ -273,14 +273,30 @@ describe('LLM translation of protected text', () => {
     expect(result.text).toBe('Смотри https://example.com/a')
   })
 
-  it('rejects corrupted protection without resending the plain chunk', async () => {
+  it('asks once more after corrupted protection, never with the plain chunk', async () => {
     const runLlm = vi.fn().mockResolvedValue('Смотри ссылку')
     await expect(
       setup(runLlm).translate('See https://example.com/a', {
         targetLanguage: 'ru',
       })
     ).rejects.toThrow('protected token')
-    expect(runLlm).toHaveBeenCalledOnce()
+    expect(runLlm).toHaveBeenCalledTimes(2)
+    for (const [prompt] of runLlm.mock.calls) {
+      const user = prompt.messages[0]?.content as string
+      expect(user).toContain('__TYCO_PROTECTED_0__')
+      expect(user).not.toContain('example.com')
+    }
+  })
+
+  it('keeps the second answer when the first one broke a protected token', async () => {
+    const runLlm = vi
+      .fn()
+      .mockResolvedValueOnce('Смотри ссылку')
+      .mockResolvedValueOnce('Смотри __TYCO_PROTECTED_0__')
+    const result = await setup(runLlm).translate('See https://example.com/a', {
+      targetLanguage: 'ru',
+    })
+    expect(result.text).toBe('Смотри https://example.com/a')
   })
 
   it('gives a later chunk the end of the previous one for context', async () => {
@@ -326,9 +342,9 @@ it('sends a machine translator plain text, not HTML', async () => {
   expect(result.text).toBe('One\nTwo & three')
 })
 
-it('rejects corrupted protection without resending to the machine translator', async () => {
+it('sends a machine translator the pieces between protected tokens after it broke one', async () => {
   const send = vi.fn(
-    async () =>
+    async (_url: URL | RequestInfo, _init?: RequestInit) =>
       new Response(
         JSON.stringify({
           data: { translations: [{ translatedText: 'Corrupted completely' }] },
@@ -341,10 +357,16 @@ it('rejects corrupted protection without resending to the machine translator', a
     transport: { fetch: send, openSocket: vi.fn() },
     runLlm: vi.fn(),
   })
-  await expect(
-    client.translate('Hello https://example.com', { targetLanguage: 'ru' })
-  ).rejects.toThrow('protected token')
-  expect(send).toHaveBeenCalledOnce()
+  const result = await client.translate('Hello https://example.com', {
+    targetLanguage: 'ru',
+  })
+  expect(result.text).toBe('Corrupted completely https://example.com')
+  expect(send).toHaveBeenCalledTimes(2)
+  const bodies = send.mock.calls.map(
+    ([, init]) => JSON.parse(String(init?.body)) as { q: string[] }
+  )
+  expect(bodies[1]?.q).toEqual(['Hello '])
+  expect(JSON.stringify(bodies)).not.toContain('example.com')
 })
 
 it('keeps the first translation when the review removes a URL', async () => {
