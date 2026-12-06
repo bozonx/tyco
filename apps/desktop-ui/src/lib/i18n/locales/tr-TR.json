@@ -101,6 +101,8 @@
     "loadingImage": "Görsel yükleniyor…",
     "markdownCopied": "Markdown kopyalandı",
     "newProjectChat": "Projede yeni sohbet",
+    "openProjectChats": "Proje sohbetlerini aç",
+    "clearProjectFilter": "Proje filtresini temizle",
     "projectUnavailable": "{name} (proje kullanılamıyor)",
     "newChat": "Yeni sohbet",
     "noModels": "Kullanılabilir model yok",

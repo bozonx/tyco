@@ -101,6 +101,8 @@
     "loadingImage": "Chargement de l’image…",
     "markdownCopied": "Markdown copié",
     "newProjectChat": "Nouvelle discussion dans le projet",
+    "openProjectChats": "Ouvrir les discussions du projet",
+    "clearProjectFilter": "Effacer le filtre de projet",
     "projectUnavailable": "{name} (projet indisponible)",
     "newChat": "Nouveau chat",
     "noModels": "Aucun modèle disponible",

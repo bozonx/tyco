@@ -101,6 +101,8 @@
     "loadingImage": "Kép betöltése…",
     "markdownCopied": "Markdown kimásolva",
     "newProjectChat": "Új csevegés a projektben",
+    "openProjectChats": "Projekt csevegéseinek megnyitása",
+    "clearProjectFilter": "Projektszűrő törlése",
     "projectUnavailable": "{name} (a projekt nem érhető el)",
     "newChat": "Új csevegés",
     "noModels": "Nincs elérhető modell",

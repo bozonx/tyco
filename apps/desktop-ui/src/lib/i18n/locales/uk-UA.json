@@ -101,6 +101,8 @@
     "loadingImage": "Завантаження зображення…",
     "markdownCopied": "Markdown скопійовано",
     "newProjectChat": "Новий чат у проєкті",
+    "openProjectChats": "Відкрити чати проєкту",
+    "clearProjectFilter": "Скинути фільтр за проєктом",
     "projectUnavailable": "{name} (проєкт недоступний)",
     "newChat": "Новий чат",
     "noModels": "Немає доступної моделі",

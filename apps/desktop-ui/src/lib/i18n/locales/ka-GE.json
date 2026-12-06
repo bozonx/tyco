@@ -101,6 +101,8 @@
     "loadingImage": "სურათი იტვირთება…",
     "markdownCopied": "Markdown დაკოპირდა",
     "newProjectChat": "ახალი ჩატი პროექტში",
+    "openProjectChats": "პროექტის ჩატების გახსნა",
+    "clearProjectFilter": "პროექტის ფილტრის გასუფთავება",
     "projectUnavailable": "{name} (პროექტი მიუწვდომელია)",
     "newChat": "ახალი ჩატი",
     "noModels": "ხელმისაწვდომი მოდელი არ არის",

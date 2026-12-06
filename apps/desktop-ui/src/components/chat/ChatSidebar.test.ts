@@ -55,7 +55,7 @@ vi.mock('../../composables/use-i18n', () => ({
 }))
 
 vi.mock('../../composables/use-toast', () => ({
-  default: () => ({ toastKey: vi.fn() }),
+  default: () => ({ toastKey: vi.fn(), toastError: vi.fn() }),
 }))
 
 vi.mock('../../composables/use-chat-scope', () => ({
@@ -485,7 +485,7 @@ describe('ChatSidebar.vue', () => {
 
   it('opens profile files folder and filters chats by project from the project menu', async () => {
     const openWorkspaceDir = vi.fn()
-    desktop.backend.handle('open_ai_workspace_dir', (args) => {
+    desktop.backend.handle('open_ai_workspace_location', (args) => {
       openWorkspaceDir(args)
     })
     desktop.backend.handle('list_ai_projects', () => [
@@ -518,11 +518,7 @@ describe('ChatSidebar.vue', () => {
         lastMessageAt: Date.now() - 1000,
         projectId: 'docs',
       },
-      {
-        id: 'c3',
-        title: 'General chat',
-        lastMessageAt: Date.now() - 2000,
-      }
+      { id: 'c3', title: 'General chat', lastMessageAt: Date.now() - 2000 }
     )
     const profile = {
       id: 'space:writer',
@@ -553,23 +549,24 @@ describe('ChatSidebar.vue', () => {
       .get('.profile-files-row button[aria-label="settings.openProfileFolder"]')
       .trigger('click')
     await flushPromises()
-    expect(openWorkspaceDir).toHaveBeenCalledWith({ profileId: 'space:writer' })
+    expect(openWorkspaceDir).toHaveBeenCalledWith({
+      profileId: 'space:writer',
+      workspaceId: undefined,
+    })
 
-    const projectMenus = wrapper
+    const notesRow = wrapper
       .getComponent({ name: 'ChatProfileProjects' })
-      .findAllComponents({ name: 'DropdownMenu' })
-    const notesMenuItems = projectMenus[0].props('items') as Array<{
-      label: string
-      action: () => void
-    }>
+      .findAll('.profile-projects-list li')
+      .find((row) => row.text().includes('Notes'))!
+    const notesMenuItems = notesRow
+      .getComponent({ name: 'DropdownMenu' })
+      .props('items') as Array<{ label: string; action: () => void }>
     expect(notesMenuItems.map((item) => item.label)).toEqual([
       'chat.openProjectChats',
       'nav.settings',
     ])
 
-    notesMenuItems
-      .find((item) => item.label === 'nav.settings')!
-      .action()
+    notesMenuItems.find((item) => item.label === 'nav.settings')!.action()
     expect(goToConfig).toHaveBeenCalledWith('ai-project:space:notes')
 
     notesMenuItems

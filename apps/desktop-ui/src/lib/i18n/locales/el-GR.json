@@ -101,6 +101,8 @@
     "loadingImage": "Φόρτωση εικόνας…",
     "markdownCopied": "Το Markdown αντιγράφηκε",
     "newProjectChat": "Νέα συνομιλία στο έργο",
+    "openProjectChats": "Άνοιγμα συνομιλιών έργου",
+    "clearProjectFilter": "Εκκαθάριση φίλτρου έργου",
     "projectUnavailable": "{name} (το έργο δεν είναι διαθέσιμο)",
     "newChat": "Νέα συνομιλία",
     "noModels": "Δεν υπάρχει διαθέσιμο μοντέλο",

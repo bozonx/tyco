@@ -101,6 +101,8 @@
     "loadingImage": "Načítání obrázku…",
     "markdownCopied": "Markdown zkopírován",
     "newProjectChat": "Nový chat v projektu",
+    "openProjectChats": "Otevřít chaty projektu",
+    "clearProjectFilter": "Zrušit filtr projektu",
     "projectUnavailable": "{name} (projekt není dostupný)",
     "newChat": "Nový chat",
     "noModels": "Žádný model není k dispozici",

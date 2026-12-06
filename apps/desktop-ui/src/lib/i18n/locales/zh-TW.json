@@ -101,6 +101,8 @@
     "loadingImage": "正在載入圖片…",
     "markdownCopied": "已複製 Markdown",
     "newProjectChat": "在專案中開啟新聊天",
+    "openProjectChats": "開啟專案對話",
+    "clearProjectFilter": "清除專案篩選",
     "projectUnavailable": "{name}（專案無法使用）",
     "newChat": "新對話",
     "noModels": "沒有可用的模型",

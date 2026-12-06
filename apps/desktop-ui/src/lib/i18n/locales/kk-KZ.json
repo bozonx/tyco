@@ -101,6 +101,8 @@
     "loadingImage": "Сурет жүктелуде…",
     "markdownCopied": "Markdown көшірілді",
     "newProjectChat": "Жобадағы жаңа чат",
+    "openProjectChats": "Жоба чаттарын ашу",
+    "clearProjectFilter": "Жоба сүзгісін тазалау",
     "projectUnavailable": "{name} (жоба қолжетімсіз)",
     "newChat": "Жаңа чат",
     "noModels": "Қолжетімді модель жоқ",

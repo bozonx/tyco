@@ -101,6 +101,8 @@
     "loadingImage": "Se încarcă imaginea…",
     "markdownCopied": "Markdown copiat",
     "newProjectChat": "Chat nou în proiect",
+    "openProjectChats": "Deschide chaturile proiectului",
+    "clearProjectFilter": "Șterge filtrul de proiect",
     "projectUnavailable": "{name} (proiect indisponibil)",
     "newChat": "Chat nou",
     "noModels": "Niciun model disponibil",

@@ -101,6 +101,8 @@
     "loadingImage": "이미지 불러오는 중…",
     "markdownCopied": "Markdown이 복사되었습니다",
     "newProjectChat": "프로젝트에서 새 채팅",
+    "openProjectChats": "프로젝트 채팅 열기",
+    "clearProjectFilter": "프로젝트 필터 지우기",
     "projectUnavailable": "{name}(프로젝트 사용 불가)",
     "newChat": "새 채팅",
     "noModels": "사용 가능한 모델 없음",

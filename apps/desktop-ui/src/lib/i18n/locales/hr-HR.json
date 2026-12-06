@@ -101,6 +101,8 @@
     "loadingImage": "Učitavanje slike…",
     "markdownCopied": "Markdown je kopiran",
     "newProjectChat": "Novi razgovor u projektu",
+    "openProjectChats": "Otvori razgovore projekta",
+    "clearProjectFilter": "Ukloni filtar projekta",
     "projectUnavailable": "{name} (projekt nije dostupan)",
     "newChat": "Novi chat",
     "noModels": "Nema dostupnog modela",

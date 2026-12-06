@@ -101,6 +101,8 @@
     "loadingImage": "画像を読み込み中…",
     "markdownCopied": "Markdownをコピーしました",
     "newProjectChat": "プロジェクトで新しいチャット",
+    "openProjectChats": "プロジェクトのチャットを開く",
+    "clearProjectFilter": "プロジェクトフィルターを解除",
     "projectUnavailable": "{name}（プロジェクトは利用できません）",
     "newChat": "新規チャット",
     "noModels": "利用可能なモデルがありません",

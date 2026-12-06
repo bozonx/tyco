@@ -101,6 +101,8 @@
     "loadingImage": "正在加载图像…",
     "markdownCopied": "Markdown 已复制",
     "newProjectChat": "在项目中开启新聊天",
+    "openProjectChats": "打开项目对话",
+    "clearProjectFilter": "清除项目筛选",
     "projectUnavailable": "{name}（项目不可用）",
     "newChat": "新建对话",
     "noModels": "没有可用模型",
