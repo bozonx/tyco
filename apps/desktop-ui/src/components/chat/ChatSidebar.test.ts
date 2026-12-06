@@ -482,6 +482,117 @@ describe('ChatSidebar.vue', () => {
     expect(mocks.deleteChat).toHaveBeenCalledWith('empty-chat')
     wrapper.unmount()
   })
+
+  it('opens profile files folder and filters chats by project from the project menu', async () => {
+    const openWorkspaceDir = vi.fn()
+    desktop.backend.handle('open_ai_workspace_dir', (args) => {
+      openWorkspaceDir(args)
+    })
+    desktop.backend.handle('list_ai_projects', () => [
+      {
+        id: 'space:notes',
+        name: 'Notes',
+        isExternal: false,
+        createdAt: 1,
+        updatedAt: 1,
+      },
+      {
+        id: 'space:docs',
+        name: 'Docs',
+        isExternal: false,
+        createdAt: 1,
+        updatedAt: 1,
+      },
+    ])
+    await useAiProfilesStore().loadAll()
+    mocks.chatHistory.push(
+      {
+        id: 'c1',
+        title: 'Notes chat',
+        lastMessageAt: Date.now(),
+        projectId: 'notes',
+      },
+      {
+        id: 'c2',
+        title: 'Docs chat',
+        lastMessageAt: Date.now() - 1000,
+        projectId: 'docs',
+      },
+      {
+        id: 'c3',
+        title: 'General chat',
+        lastMessageAt: Date.now() - 2000,
+      }
+    )
+    const profile = {
+      id: 'space:writer',
+      name: 'Writer',
+      memoryMode: 'auto' as const,
+      projectPermissions: {
+        'space:notes': {
+          read: 'allow' as const,
+          write: 'deny' as const,
+          delete: 'deny' as const,
+        },
+        'space:docs': {
+          read: 'allow' as const,
+          write: 'deny' as const,
+          delete: 'deny' as const,
+        },
+      },
+      createdAt: 1,
+      updatedAt: 1,
+    }
+    const wrapper = mount(ChatSidebar, {
+      props: { profile },
+      global: { plugins: [desktop.pinia] },
+    })
+
+    await wrapper.get('input[value="projects"]').setValue(true)
+    await wrapper
+      .get('.profile-files-row button[aria-label="settings.openProfileFolder"]')
+      .trigger('click')
+    await flushPromises()
+    expect(openWorkspaceDir).toHaveBeenCalledWith({ profileId: 'space:writer' })
+
+    const projectMenus = wrapper
+      .getComponent({ name: 'ChatProfileProjects' })
+      .findAllComponents({ name: 'DropdownMenu' })
+    const notesMenuItems = projectMenus[0].props('items') as Array<{
+      label: string
+      action: () => void
+    }>
+    expect(notesMenuItems.map((item) => item.label)).toEqual([
+      'chat.openProjectChats',
+      'nav.settings',
+    ])
+
+    notesMenuItems
+      .find((item) => item.label === 'nav.settings')!
+      .action()
+    expect(goToConfig).toHaveBeenCalledWith('ai-project:space:notes')
+
+    notesMenuItems
+      .find((item) => item.label === 'chat.openProjectChats')!
+      .action()
+    await flushPromises()
+
+    expect(wrapper.find('.regular-chats-scroll').exists()).toBe(true)
+    expect(wrapper.get('.sidebar-project-filter-name').text()).toBe('Notes')
+    expect(wrapper.findAll('.chat-list-item').map((el) => el.text())).toEqual([
+      'Notes chatNotes',
+    ])
+
+    await wrapper
+      .get(
+        '.sidebar-project-filter button[aria-label="chat.clearProjectFilter"]'
+      )
+      .trigger('click')
+    expect(wrapper.find('.sidebar-project-filter').exists()).toBe(false)
+    expect(wrapper.findAll('.chat-list-item')).toHaveLength(3)
+
+    wrapper.unmount()
+  })
 })
 
 it('refreshes message search when chat history changes without changing the query', async () => {

@@ -5,6 +5,7 @@ import shlex
 import subprocess
 import time
 
+from tray import tyco_tray_menu
 from vmlib import StepFailed, wait_for
 
 
@@ -63,23 +64,7 @@ def run_lifecycle_checks(
             wallet.assert_available(get_driver(), secret_id, secret_value)
         )
         report["lifecycleSecretChecks"] += 1
-        items = json.loads(
-            guest(
-                "env-run busctl --user --json=short get-property org.kde.StatusNotifierWatcher /StatusNotifierWatcher org.kde.StatusNotifierWatcher RegisteredStatusNotifierItems"
-            )
-        )["data"]
-        trays = [
-            item
-            for item in items
-            if item.endswith(
-                "/org/ayatana/NotificationItem/tray_icon_tray_app_main_tray"
-            )
-        ]
-        require(len(trays) == 1, "Recovered desktop lost the tray or duplicated it")
-        service, path = trays[0].split("/", 1)
-        guest(
-            f"env-run busctl --user get-property {service} /{path} org.kde.StatusNotifierItem Menu"
-        )
+        tyco_tray_menu(vm, guest)
         history = get_driver().invoke("get_editor_history")
         require(
             any(

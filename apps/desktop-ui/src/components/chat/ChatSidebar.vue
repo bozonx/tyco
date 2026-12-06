@@ -51,6 +51,7 @@
       :is-generating="chatStore.isGenerating"
       :project-id="chatStore.currentChatParams.projectId"
       @start-project-chat="startProjectChat"
+      @open-project-chats="openProjectChats"
     />
     <ChatProfileMemory
       v-else-if="profile && activeSection === 'memory'"
@@ -87,11 +88,29 @@
         @keydown.esc="closeSearch"
       />
 
+      <div v-if="projectFilterId" class="sidebar-project-filter">
+        <AppIcon icon="mdi:folder-outline" size="sm" class="shrink-0" />
+        <span class="sidebar-project-filter-name truncate">
+          {{ projectLabel(projectFilterId) }}
+        </span>
+        <IconButton
+          size="xs"
+          variant="ghost"
+          icon="mdi:close"
+          :label="t('chat.clearProjectFilter')"
+          @click="clearProjectFilter"
+        />
+      </div>
+
       <div class="chat-list-scroll regular-chats-scroll">
         <StateMessage
           v-if="regularGroups.length === 0"
           class="chat-list-empty"
-          :message="query ? t('history.nothingFound') : t('history.empty')"
+          :message="
+            query || projectFilterId
+              ? t('history.nothingFound')
+              : t('history.empty')
+          "
         />
         <section
           v-for="group in regularGroups"
@@ -300,7 +319,11 @@ import { useCopyValue } from '../../composables/use-copy-value'
 import { useI18n } from '../../composables/use-i18n'
 import { useNow } from '../../composables/use-now'
 import useToast from '../../composables/use-toast'
-import { joinRef, workspaceOfRef } from '../../lib/ai-profiles/profile-ref'
+import {
+  joinRef,
+  splitRef,
+  workspaceOfRef,
+} from '../../lib/ai-profiles/profile-ref'
 import { effectiveProjectPermission } from '../../lib/ai-profiles/project-access'
 import { formatChatToMarkdown } from '../../lib/chat/chat-export'
 import {
@@ -370,6 +393,23 @@ function openProfileSettings() {
 const isSearchOpen = ref(false)
 const searchInputRef = ref<{ focus(): void } | null>(null)
 const query = ref('')
+const projectFilterId = ref<string | null>(null)
+
+watch(
+  () => props.profile?.id,
+  () => {
+    projectFilterId.value = null
+  }
+)
+
+function openProjectChats(projectRef: string) {
+  projectFilterId.value = splitRef(projectRef).id
+  if (props.profile) activeSection.value = 'chats'
+}
+
+function clearProjectFilter() {
+  projectFilterId.value = null
+}
 
 async function toggleSearch() {
   const wasOnOtherSection =
@@ -450,14 +490,24 @@ const quickRequests = computed(() =>
 
 const regularGroups = computed(() =>
   groupChatHistory(
-    filterChatHistory(regularChats.value, query.value, matchedIds.value),
+    filterChatHistory(
+      regularChats.value,
+      query.value,
+      matchedIds.value,
+      projectFilterId.value
+    ),
     now.value
   )
 )
 
 const quickRequestGroups = computed(() =>
   groupChatHistory(
-    filterChatHistory(quickRequests.value, query.value, matchedIds.value),
+    filterChatHistory(
+      quickRequests.value,
+      query.value,
+      matchedIds.value,
+      projectFilterId.value
+    ),
     now.value
   )
 )
@@ -550,12 +600,19 @@ async function copyChatMarkdown(id: string) {
 }
 
 async function startChat() {
+  projectFilterId.value = null
   if (props.profile) activeSection.value = 'chats'
   await chatStore.startNewChat()
   emit('navigate')
 }
 
 async function startProjectChat(projectId: string) {
+  if (
+    projectFilterId.value &&
+    projectFilterId.value !== splitRef(projectId).id
+  ) {
+    projectFilterId.value = null
+  }
   await chatStore.startProjectChat(projectId)
   activeSection.value = 'chats'
   emit('navigate')
@@ -664,6 +721,24 @@ onUnmounted(() => {
 }
 .sidebar-notice {
   margin-bottom: var(--space-sm);
+}
+.sidebar-project-filter {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-xs) var(--space-xs) var(--space-sm);
+  border: 1px solid var(--app-border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--app-surface-sunken);
+  color: var(--app-text-muted);
+  font-size: var(--text-caption);
+  min-width: 0;
+}
+.sidebar-project-filter-name {
+  flex: 1;
+  min-width: 0;
+  color: var(--color-base-content);
+  font-weight: 500;
 }
 .chat-list-scroll {
   flex: 1;

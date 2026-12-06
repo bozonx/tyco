@@ -6,12 +6,12 @@ import json
 from pathlib import Path
 import subprocess
 
-from vmlib import ROOT, sha256
+from vmlib import ROOT, desktop_smoke_image, sha256
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--image", default="tyco-desktop-smoke:1.64.0-1.98.1")
+    parser.add_argument("--image", default=desktop_smoke_image())
     parser.add_argument("--output", type=Path, default=ROOT / "dev_files/vm/tools")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)

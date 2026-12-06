@@ -10,12 +10,16 @@ export type ChatHistoryGroup = 'today' | 'yesterday' | 'previousWeek' | 'older'
 export function filterChatHistory(
   items: ChatSummary[],
   query: string,
-  matchedIds?: ReadonlySet<string> | null
+  matchedIds?: ReadonlySet<string> | null,
+  projectId?: string | null
 ) {
+  const byProject = projectId
+    ? items.filter((item) => item.projectId === projectId)
+    : items
   // the same case folding as the search in storage
   const normalized = query.trim().toLowerCase()
-  if (!normalized) return items
-  return items.filter(
+  if (!normalized) return byProject
+  return byProject.filter(
     (item) =>
       matchedIds?.has(item.id) || item.title.toLowerCase().includes(normalized)
   )

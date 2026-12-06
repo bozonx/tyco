@@ -25,6 +25,8 @@ def run_command_grant_checks(*, vm, driver, guest, check, selected, args):
             "operationId": "script",
             "operationConfig": {"command": "printf '%s' {{TEXT}}"},
             "isLlmArgumentParsingEnabled": False,
+            "isLlmPreTransformEnabled": False,
+            "llmPreTransformPrompt": "",
             "outputAction": "none",
             "isOutputLogged": False,
             "isAvailableExternally": False,

@@ -6,6 +6,7 @@ import shlex
 import struct
 import time
 
+from tray import tyco_tray_menu
 from vmlib import ROOT, StepFailed, sha256, wait_for
 
 
@@ -126,29 +127,7 @@ def run_package_checks(*, vm, args, guest, record, report, setup_observer):
         return info
 
     def stop():
-        items = json.loads(
-            guest(
-                "env-run busctl --user --json=short get-property org.kde.StatusNotifierWatcher /StatusNotifierWatcher org.kde.StatusNotifierWatcher RegisteredStatusNotifierItems"
-            )
-        )["data"]
-        item = next(
-            (
-                item
-                for item in items
-                if item.endswith(
-                    "/org/ayatana/NotificationItem/tray_icon_tray_app_main_tray"
-                )
-            ),
-            None,
-        )
-        if item is None:
-            raise StepFailed("Production application has no native tray item")
-        service, path = item.split("/", 1)
-        menu = json.loads(
-            guest(
-                f"env-run busctl --user --json=short get-property {service} /{path} org.kde.StatusNotifierItem Menu"
-            )
-        )["data"]
+        service, menu = tyco_tray_menu(vm, guest)
         layout = json.loads(
             guest(
                 f"env-run busctl --user --json=short call -- {service} {menu} com.canonical.dbusmenu GetLayout iias 0 -1 0"
@@ -254,6 +233,7 @@ def run_package_checks(*, vm, args, guest, record, report, setup_observer):
             raise StepFailed(
                 "Production artifact version does not match the current project version"
             )
+        tyco_tray_menu(vm, guest)
         vm.qmp.screenshot(vm.run_dir / "production-installed.png")
         vm.ssh(
             "for pid in $(pgrep -x tyco); do cat /proc/$pid/maps; done > tyco-vm/production-app-maps.txt"

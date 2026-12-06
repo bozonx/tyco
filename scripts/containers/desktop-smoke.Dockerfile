@@ -1,6 +1,6 @@
 # The Linux job `desktop-smoke` of .github/workflows/ci.yml as an image, for
 # `pnpm test:desktop:container`. Keep the packages and versions in step with
-# that job.
+# that job. The VM AppImage build also uses this image and needs patchelf.
 ARG PLAYWRIGHT_VERSION
 FROM mcr.microsoft.com/playwright:v${PLAYWRIGHT_VERSION}-noble
 
@@ -9,7 +9,7 @@ RUN apt-get update \
   && apt-get install -y --no-install-recommends \
     libwebkit2gtk-4.1-dev build-essential cmake curl wget file libxdo-dev libssl-dev \
     libayatana-appindicator3-dev librsvg2-dev libgtk-layer-shell-dev libasound2-dev libpipewire-0.3-dev libclang-dev \
-    webkit2gtk-driver xvfb openbox dbus-x11 xdotool xclip python3-gi gir1.2-gtk-3.0 \
+    webkit2gtk-driver xvfb openbox dbus-x11 xdotool xclip python3-gi gir1.2-gtk-3.0 patchelf \
   && rm -rf /var/lib/apt/lists/*
 
 ENV RUSTUP_HOME=/usr/local/rustup \

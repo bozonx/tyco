@@ -6,20 +6,13 @@ import hashlib
 import json
 import os
 import subprocess
-import tomllib
 
-from vmlib import ROOT, run, sha256
+from vmlib import ROOT, desktop_smoke_image, run, sha256
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    playwright = json.loads((ROOT / "apps/desktop-ui/package.json").read_text())[
-        "devDependencies"
-    ]["@playwright/test"]
-    rust = tomllib.loads((ROOT / "rust-toolchain.toml").read_text())["toolchain"][
-        "channel"
-    ]
-    parser.add_argument("--image", default=f"tyco-desktop-smoke:{playwright}-{rust}")
+    parser.add_argument("--image", default=desktop_smoke_image())
     parser.add_argument(
         "--release",
         action="store_true",
@@ -32,7 +25,7 @@ def main():
     )
     args = parser.parse_args()
     profile = "release" if args.release else "debug"
-    home = ROOT / "dev_files/vm/build-home"
+    home = (ROOT / "dev_files/vm/build-home").resolve()
     home.mkdir(parents=True, exist_ok=True)
     target = ROOT / "src-tauri/target/container"
     script = " && ".join(
@@ -74,6 +67,8 @@ def main():
             "CARGO_BUILD_JOBS=2",
             "--volume",
             f"{ROOT}:{ROOT}",
+            "--volume",
+            f"{home}:{home}",
             "--workdir",
             str(ROOT),
             args.image,

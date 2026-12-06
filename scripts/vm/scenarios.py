@@ -96,27 +96,30 @@ def run_scenarios(
             + json.dumps(identifier)
             + "); if (target) workspace.activeWindow = target;"
         )
-        path = vm.run_dir / "focus-receiver.js"
+        name = "tyco-vm-focus-" + uuid.uuid4().hex
+        path = vm.run_dir / f"{name}.js"
         path.write_text(source)
-        vm.copy_to(path, "tyco-vm/focus-receiver.js")
-        guest(
-            "env-run busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting unloadScript s tyco-vm-focus-receiver"
-        )
+        vm.copy_to(path, f"tyco-vm/{path.name}")
         loaded = guest(
-            f"env-run busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting loadScript ss {prefix}/focus-receiver.js tyco-vm-focus-receiver"
+            f"env-run busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting loadScript ss {prefix}/{path.name} {name}"
         )
         script_id = int(loaded.split()[-1])
-        guest(
-            f"env-run busctl --user call org.kde.KWin /Scripting/Script{script_id} org.kde.kwin.Script run"
-        )
-        wait_for(
-            f"independent native {backend} receiver focus",
-            lambda: (
-                read_receiver(backend).get("focused")
-                and json.loads(vm.ssh("cat tyco-vm/windows.json"))["activeWindowId"]
-                == identifier
-            ),
-        )
+        try:
+            guest(
+                f"env-run busctl --user call org.kde.KWin /Scripting/Script{script_id} org.kde.kwin.Script run"
+            )
+            wait_for(
+                f"independent native {backend} receiver focus",
+                lambda: (
+                    read_receiver(backend).get("focused")
+                    and json.loads(vm.ssh("cat tyco-vm/windows.json"))["activeWindowId"]
+                    == identifier
+                ),
+            )
+        finally:
+            guest(
+                f"env-run busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting unloadScript s {name}"
+            )
 
     def respond_portal(allow=True):
         nodes = json.loads(guest("env-run python3 tyco-vm/native-ui.py"))
@@ -286,6 +289,23 @@ def run_scenarios(
             hotkey_count() == count_before + 1,
             "Hotkey must cause exactly one activation",
         )
+        wait_for(
+            "Quick textarea ready for native keyboard input",
+            lambda: driver.execute(
+                "return document.activeElement === document.querySelector('textarea')"
+            ),
+            timeout=15,
+        )
+        expected_input = driver.execute(
+            "const input = document.querySelector('textarea'); return input.value.slice(0, input.selectionStart) + 'q' + input.value.slice(input.selectionEnd);"
+        )
+        vm.qmp.tap("q")
+        wait_for(
+            "physical key reached the Quick textarea",
+            lambda: driver.execute("return document.querySelector('textarea').value")
+            == expected_input,
+            timeout=5,
+        )
         # WebKitWebDriver key simulation drops non-BMP code points. Set the
         # UI fixture through the native textarea setter, then observe the
         # actual DOM value before exercising Tyco's insertion action.
@@ -298,15 +318,22 @@ def run_scenarios(
             points == [ord(character) for character in text],
             "WebDriver fixture lost Unicode code points",
         )
-        driver.text("textarea", "\ue004")
+        vm.qmp.tap("shift", "spc")
+        target_name = state["activation"].get("windowAppName")
+        insert_title = (
+            f"Insert into {target_name}" if target_name else "Insert into window"
+        )
         wait_for(
-            "insert action",
+            f"enabled action {insert_title!r}",
             lambda: driver.execute(
-                "return [...document.querySelectorAll('button')].some(b => b.textContent.includes('Insert into window'))"
+                "return [...document.querySelectorAll('button')].some(button => button.title === arguments[0] && !button.disabled)",
+                [insert_title],
             ),
+            timeout=15,
         )
         driver.execute(
-            "[...document.querySelectorAll('button')].find(b => b.textContent.includes('Insert into window')).click()"
+            "[...document.querySelectorAll('button')].find(button => button.title === arguments[0] && !button.disabled).click()",
+            [insert_title],
         )
         return count_before
 
@@ -341,12 +368,23 @@ def run_scenarios(
                 hotkey_count() == before + 1, "Duplicate activation after insertion"
             )
         vm.qmp.screenshot(vm.run_dir / f"receiver-{backend}.png")
-        return f"{args.cycles} physical hotkey/insert/focus cycles; ASCII, Cyrillic, ZWJ, multiline and long text; no stuck modifiers"
+        return (
+            f"{args.cycles} physical hotkey/insert/focus cycles; "
+            f"{min(args.cycles, len(CORPUS))} distinct text fixtures delivered exactly; "
+            "no stuck modifiers"
+        )
 
     def external_permissions():
         require(args.ctl is not None, "--ctl is required for external-control checks")
+        cli_version = vm.ssh(f"{prefix}/tyco-ctl --version").strip()
+        api_version = int(cli_version.rsplit("(API ", 1)[1].removesuffix(")"))
         result = json.loads(guest(f"env-run {prefix}/tyco-ctl status"))
-        require(result["apiVersion"] == 2, f"Unexpected CLI status: {result}")
+        require(
+            result.get("running") is True
+            and result.get("apiVersion") == api_version
+            and result.get("externalAccess", {}).get("selection") is False,
+            f"Unexpected status for {cli_version}: {result}",
+        )
         command = f"{prefix}/tyco-ctl open editor --selection --json"
         # Run through env-run and retain the actual CLI exit code and error.
         result = vm.ssh(
@@ -366,6 +404,17 @@ def run_scenarios(
                 "return document.querySelector('.cm-content')?.textContent.includes('vm-dbus-fixture')"
             ),
         )
+
+        def main_focused():
+            observed = json.loads(vm.ssh("cat tyco-vm/windows.json"))
+            return any(
+                window["id"] == observed["activeWindowId"]
+                and window["resourceClass"] == "tyco"
+                and window["normalWindow"]
+                for window in observed["windows"]
+            )
+
+        wait_for("native editor focused after D-Bus open", main_focused, timeout=15)
         return "CLI and session D-Bus reachable; selection denied without grant"
 
     def selected(identifier):
@@ -429,7 +478,8 @@ def run_scenarios(
         activation = driver.invoke("get_desktop_state")["activation"]
         require(
             activation["windowId"] == expected_target,
-            "Quick activation retained a stale or different native target",
+            f"Quick captured target {activation['windowId']!r}; "
+            f"KWin reported focused receiver {expected_target!r} before the hotkey",
         )
 
         def ready_for_physical_input():
@@ -466,7 +516,9 @@ def run_scenarios(
             lambda config: config["externalAccess"].update(canAccessSelection=True)
         )
         source = "prefix SOURCE suffix"
-        try:
+
+        def select_fragment():
+            focus_receiver("wayland")
             receiver_command(
                 "wayland",
                 "reset",
@@ -475,7 +527,14 @@ def run_scenarios(
                 selectStart=7,
                 selectEnd=13,
             )
-            focus_receiver("wayland")
+            wait_for(
+                "foreign GTK buffer contains the selected fragment",
+                lambda: read_receiver("wayland").get("selectedText") == "SOURCE",
+                timeout=5,
+            )
+
+        try:
+            select_fragment()
             guest(f"env-run {prefix}/tyco-ctl open selection-actions --selection")
             driver.window("quick", exclude=(main_handle,))
             activation = driver.invoke("get_desktop_state")["activation"]
@@ -488,15 +547,7 @@ def run_scenarios(
                 {"activationId": activation["activationId"], "text": "REPLACED"},
             )
             expect_received("wayland", "prefix REPLACED suffix")
-            receiver_command(
-                "wayland",
-                "reset",
-                text=source,
-                select=True,
-                selectStart=7,
-                selectEnd=13,
-            )
-            focus_receiver("wayland")
+            select_fragment()
             guest(f"env-run {prefix}/tyco-ctl open selection-actions --selection")
             driver.window("quick", exclude=(main_handle,))
             require(
@@ -547,8 +598,8 @@ def run_scenarios(
             )
 
         try:
-            receiver_command("wayland", "reset", text=source, select=True)
             focus_receiver("wayland")
+            receiver_command("wayland", "reset", text=source, select=True)
             denied()
             update_config(
                 lambda config: config["externalAccess"].update(canAccessSelection=True)
@@ -726,6 +777,40 @@ def run_scenarios(
         require(samples >= 3, "Insufficient clipboard ownership observations")
         return f"New clipboard ownership survived delayed restoration ({samples} independent reads)"
 
+    def clipboard_history():
+        def history():
+            result = guest(
+                "env-run busctl --user --json=short call "
+                "org.kde.klipper /klipper org.kde.klipper.klipper getClipboardHistoryMenu"
+            )
+            return json.loads(result)["data"][0]
+
+        ensure_receiver("wayland")
+        receiver_command("wayland", "reset")
+        token = uuid.uuid4().hex
+        user_copy = f"VM normal copy {token}"
+        temporary = f"VM temporary paste {token}"
+        clipboard_set("text/plain", user_copy.encode())
+        wait_for("ordinary copy visible in Klipper", lambda: user_copy in history())
+
+        identifier = activate_quick("wayland")
+        driver.invoke(
+            "paste_into_target_and_hide",
+            {"activationId": identifier, "text": temporary},
+        )
+        expect_received("wayland", temporary)
+        wait_for(
+            "original clipboard restored",
+            lambda: clipboard_read("text/plain") == user_copy.encode(),
+        )
+        later_copy = f"VM later copy {token}"
+        clipboard_set("text/plain", later_copy.encode())
+        wait_for("next ordinary copy visible in Klipper", lambda: later_copy in history())
+        entries = history()
+        require(user_copy in entries, "Original ordinary copy disappeared from Klipper")
+        require(temporary not in entries, "Klipper retained Tyco's temporary paste text")
+        return "Klipper retained ordinary copies around a successful paste and omitted the temporary text"
+
     def missing_daemon():
         ensure_receiver("wayland")
         receiver_command("wayland", "reset")
@@ -821,6 +906,7 @@ def run_scenarios(
         receiver_command("wayland", "reset")
         identifier = activate_quick("wayland")
         binary = "/usr/bin/ydotool"
+        text = "Native RemoteDesktop fallback fixture"
         guest(f"env-run sudo mv {binary} {binary}.tyco-vm-disabled")
         try:
             result = portal_invoke(
@@ -830,13 +916,25 @@ def run_scenarios(
                 "paste_into_target_and_hide",
                 {
                     "activationId": identifier,
-                    "text": "Native RemoteDesktop fallback fixture",
+                    "text": text,
                 },
                 approve=True,
                 require_dialog=True,
             )
-            require(result["ok"], f"Approved native input portal failed: {result}")
-            expect_received("wayland", "Native RemoteDesktop fallback fixture")
+            require(
+                not result["ok"]
+                and result["error"].get("code") == "pasteClipboardFallback",
+                f"Granting keyboard control must end the original paste: {result}",
+            )
+            require(
+                read_receiver("wayland")["text"] == "",
+                "Paste reached the recipient during the permission dialog",
+            )
+            identifier = activate_quick("wayland")
+            driver.invoke(
+                "paste_into_target_and_hide", {"activationId": identifier, "text": text}
+            )
+            expect_received("wayland", text)
             driver.window("main", ".cm-editor")
             status = driver.invoke("get_text_insertion_status")
             report["remoteDesktopFallbackStatus"] = status
@@ -846,7 +944,7 @@ def run_scenarios(
             )
         finally:
             guest(f"env-run sudo mv {binary}.tyco-vm-disabled {binary}")
-        return "Actual ydotool executable absent; native Remote Control permission approved; portal sent exact text to the independently observed target and restored focus"
+        return "With ydotool absent, native consent ended the first paste; a new activation delivered exact text through the approved portal"
 
     def same_title_focus_race():
         for backend in ("wayland", "x11"):
@@ -1127,22 +1225,36 @@ def run_scenarios(
             and window["title"]
         }
 
+    selection_source = "recieve the mesage"
+    selection_result = "receive the message"
+    selection_prefix = "keep "
+    selection_suffix = " tail"
+
+    def reset_correction_selection(backend):
+        focus_receiver(backend)
+        receiver_command(
+            backend,
+            "reset",
+            text=selection_prefix + selection_source + selection_suffix,
+            select=True,
+            selectStart=len(selection_prefix),
+            selectEnd=len(selection_prefix + selection_source),
+        )
+
     def inline_correction(backend, trigger):
         """Hotkey/CLI correction: no Tyco window, result in the foreign one."""
         ensure_receiver(backend)
         original = update_config(
             lambda config: config["externalAccess"].update(canAccessSelection=True)
         )
-        source = "keep Ths is wrng tail"
-        llm_stub("This is wrong")
+        source = selection_prefix + selection_source + selection_suffix
+        expected = selection_prefix + selection_result + selection_suffix
+        llm_stub(selection_result)
         clipboard_fixture = b"User clipboard before correction"
         try:
             # Selected only once focused, as a user does: GTK drops a selection
             # made in an unfocused Wayland window when it loses PRIMARY.
-            focus_receiver(backend)
-            receiver_command(
-                backend, "reset", text=source, select=True, selectStart=5, selectEnd=16
-            )
+            reset_correction_selection(backend)
             clipboard_set("text/plain", clipboard_fixture)
             target = active_window_id()
             # The WebDriver session keeps main open; only a new window counts.
@@ -1159,7 +1271,7 @@ def run_scenarios(
                     active_window_id() == target,
                     "Inline correction moved the focus away from the foreign window",
                 )
-                if observed.get("text") == "keep This is wrong tail":
+                if observed.get("text") == expected:
                     break
                 require(
                     observed.get("text") == source,
@@ -1175,10 +1287,10 @@ def run_scenarios(
                 len(requests) == 1, f"Expected one model request, got {len(requests)}"
             )
             require(
-                "Ths is wrng" in json.dumps(requests[0]["body"], ensure_ascii=False),
+                selection_source in json.dumps(requests[0]["body"], ensure_ascii=False),
                 "The model did not receive the captured selection",
             )
-            expect_received(backend, "keep This is wrong tail")
+            expect_received(backend, expected)
             wait_for(
                 "user clipboard restored after correction",
                 lambda: clipboard_read("text/plain") == clipboard_fixture,
@@ -1200,12 +1312,9 @@ def run_scenarios(
 
     def inline_correction_cancel():
         ensure_receiver("wayland")
-        source = "keep Ths is wrng tail"
-        llm_stub("Must never be inserted", delay=6)
-        focus_receiver("wayland")
-        receiver_command(
-            "wayland", "reset", text=source, select=True, selectStart=5, selectEnd=16
-        )
+        source = selection_prefix + selection_source + selection_suffix
+        llm_stub(selection_result, delay=6)
+        reset_correction_selection("wayland")
         clipboard_fixture = b"Clipboard kept on cancel"
         clipboard_set("text/plain", clipboard_fixture)
         correction_hotkey()
@@ -1255,6 +1364,7 @@ def run_scenarios(
             ("VM-13.selection-grant-revoke", selection_permissions),
             ("VM-07.formats-primary", clipboard_formats),
             ("VM-07.concurrent-owner", clipboard_new_owner),
+            ("VM-24.klipper", clipboard_history),
             ("VM-09.daemon-recovery", missing_daemon),
             ("VM-09.socket-permission", lambda: input_dependency_fault("socket")),
             ("VM-09.clipboard-tool", lambda: input_dependency_fault("clipboard")),
@@ -1396,5 +1506,14 @@ def run_scenarios(
             recover=recover,
             activate_quick=activate_quick,
         )
+        if selected("VM-21.screenshot-to-chat"):
+            from screenshot import screenshot_to_chat
+
+            check(
+                "VM-21.screenshot-to-chat",
+                lambda: screenshot_to_chat(
+                    vm, driver, guest, report, main_handle, activate_quick("wayland")
+                ),
+            )
     if not args.only or selected("VM-01.persistence"):
         check("VM-01.persistence", persistence)

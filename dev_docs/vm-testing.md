@@ -56,23 +56,23 @@ VM нужны для того, чего нет в контейнерах: сис
 
 ## Стенды
 
-| Профиль            | Сессия                 | Порт | Состояние                     |
-| ------------------ | ---------------------- | ---- | ----------------------------- |
-| `fedora44-kde`     | Fedora 44 KDE, Wayland | 2253 | native, package (AppImage)    |
-| `ubuntu2604-gnome` | Ubuntu 26.04 GNOME     | 2254 | native; package не реализован |
-| Windows 11         | —                      | —    | не реализован                 |
-| Debian 13 KDE      | —                      | —    | не реализован (база LHC есть) |
-| Debian 13 Xfce/X11 | —                      | —    | не реализован (базы нет)      |
-| Kubuntu 26.04 KDE  | —                      | —    | не реализован (база LHC есть) |
+| Профиль            | Сессия                 | Порт | Состояние                         |
+| ------------------ | ---------------------- | ---- | --------------------------------- |
+| `fedora44-kde`     | Fedora 44 KDE, Wayland | 2253 | native, package (AppImage)        |
+| `ubuntu2604-gnome` | Ubuntu 26.04 GNOME     | 2254 | native; package не реализован     |
+| Windows 11         | —                      | —    | не реализован                     |
+| Debian 13 KDE      | —                      | —    | не реализован (база tecloid есть) |
+| Debian 13 Xfce/X11 | —                      | —    | не реализован (базы нет)          |
+| Kubuntu 26.04 KDE  | —                      | —    | не реализован                     |
 
 Профили — `scripts/vm/profiles/*.json`. Все стенды x86_64. macOS и ARM64 не
 проверяются; Windows 10 в VM не подтверждена.
 
 ### Базовые образы
 
-Используются базы Left Hand Control в `/mnt/disk2/vm/` (`lhc-fedora-kde`,
-`lhc-ubuntu2604-gnome`, `lhc-debian13-kde`, `lhc-kubuntu2604`,
-`left-hand-control-windows`). Правила:
+Fedora использует `/mnt/disk2/vm/lhc-fedora-kde/base.qcow2`, Ubuntu — копию
+базы `lhc-ubuntu2604-gnome`. Кандидаты для новых стендов перечислены в
+[плане VM-тестирования](plans/plan-vm-testing.md). Правила:
 
 - база LHC только для чтения, её `vm.json` не меняется, активные overlay и
   cache-диски LHC не подключаются;
@@ -99,6 +99,10 @@ pnpm test:vm:unit                          # тесты самого runner
 
 Для GNOME всегда передавать `--profile scripts/vm/profiles/ubuntu2604-gnome.json
 --vm dev_files/vm/ubuntu2604-gnome-v2`; по умолчанию используется Fedora.
+Актуальный подготовленный диск Fedora на этом хосте используется с
+`--vm dev_files/vm/fedora44-kde-current`. Если runner отклонил подготовленный
+диск после изменения `guest.py`, создайте новый через `--suite prepare --vm`
+в отдельном каталоге и передавайте тот же `--vm` при запусках.
 `--artifact` принимает AppImage или embedded-бинарник
 (`build-appimage.py --no-bundle`; использует WebKitGTK гостя). Release-пакет:
 `build-appimage.py --release` и `--suite package`.
@@ -106,7 +110,7 @@ pnpm test:vm:unit                          # тесты самого runner
 | Набор / флаг        | Что делает                                                     |
 | ------------------- | -------------------------------------------------------------- |
 | `--suite smoke`     | запуск и основной путь ввода, 3 цикла вставки                  |
-| `--suite native`    | все применимые VM-01–17, 5 циклов                              |
+| `--suite native`    | все реализованные сценарии для стенда, 5 циклов                |
 | `--stress`          | то же, минимум 20 циклов hotkey/focus                          |
 | `--only ID,...`     | адресная диагностика; не приёмка платформы                     |
 | `--suite package`   | установка/запуск offline/переустановка/удаление release-пакета |
@@ -127,7 +131,8 @@ pnpm test:vm:unit                          # тесты самого runner
 - Настоящая сессия: без Xvfb, без `dbus-run-session`, с реальными композитором и
   порталами. Программный рендеринг WebKit/Qt на виртуальной VGA явно записывается.
 - Хоткеи нажимаются через QMP (вызов CLI не проверяет регистрацию); нажатия
-  подтверждаются в ядре гостя. Диалоги порталов отвечаются через QMP.
+  подтверждаются в ядре гостя. Нативные диалоги управляются через QMP или
+  через видимый элемент реального диалога в AT-SPI.
 - Тестовый config: английский интерфейс, Ctrl+Alt+I, Ctrl+Enter, история включена.
 - Автоматических повторов действий нет, таймауты — это FAIL.
 
@@ -153,6 +158,8 @@ pnpm test:vm:unit                          # тесты самого runner
 | VM-16 | Lock/unlock (PAM), logout/login, reboot, suspend/resume                         |
 | VM-17 | Windows: UIPI, elevated окно, отказ foreground activation (стенда нет)          |
 | VM-18 | Пакет: установка, переустановка, обновление, удаление, offline                  |
+| VM-21 | KDE: разрешение Screenshot, выбор области и вложение в чат на одном выходе      |
+| VM-24 | KDE: обычные копии в истории Klipper и временный текст только у получателя      |
 
 Получатели: KDE — Kate, Konsole, GTK-окна Wayland/XWayland, Firefox; GNOME —
 GTK-получатели, GNOME Terminal, отдельный WebKitGTK-браузер. Что именно
@@ -201,4 +208,5 @@ VM не подтверждает физические GPU, микрофон/Blue
 Исторические отчёты не переписываются. Секреты и пользовательские документы в
 артефакты не попадают.
 
-Последняя сводка: [2026-10-26 native follow-up](testing-results/2026-10-26-native-acceptance-followup.md).
+Отчёты: [Fedora 44 KDE, 2026-12-05](testing-results/2026-12-05-fedora44-kde.md),
+[Fedora и Ubuntu, 2026-10-26](testing-results/2026-10-26-native-acceptance-followup.md).

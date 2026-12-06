@@ -17,9 +17,17 @@ import subprocess
 import sys
 import tempfile
 import time
+import tomllib
 import uuid
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def desktop_smoke_image():
+    dependencies = json.loads((ROOT / "apps/desktop-ui/package.json").read_text())
+    playwright = dependencies["devDependencies"]["@playwright/test"]
+    toolchain = tomllib.loads((ROOT / "rust-toolchain.toml").read_text())
+    return f"tyco-desktop-smoke:{playwright}-{toolchain['toolchain']['channel']}"
 
 
 class StepFailed(RuntimeError):

@@ -92,11 +92,13 @@ def poll():
             Gtk.main_quit()
         (root / f"receiver-{backend}.ack").write_text(data["id"])
     start, end = buffer.get_bounds()
+    selected = buffer.get_selection_bounds()
     data = {
         "pid": os.getpid(),
         "backend": backend,
         "title": window.get_title(),
         "text": buffer.get_text(start, end, True),
+        "selectedText": buffer.get_text(*selected, True) if selected else None,
         "focused": bool(window.is_active() and view.has_focus()),
         "changeCount": changes,
         "keys": keys[-200:],

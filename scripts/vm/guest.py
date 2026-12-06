@@ -71,7 +71,14 @@ def prepare():
                 command(["gnome-extensions", "disable", extension])
     else:
         result = command(["sudo", "dnf", "install", "-y", *packages], timeout=1200)
+        # Fedora can install a newer Kate against the base image's older KConfig.
+        # Scope the update to the incompatible dependency, keeping Plasma in place.
+        kconfig = command(["sudo", "dnf", "upgrade", "-y", "kf6-kconfig"], timeout=600)
+        result.stdout += kconfig.stdout
+        result.stderr += kconfig.stderr
     (WORK / "packages-install.log").write_text(result.stdout + result.stderr)
+    if "KDE" in os.environ["XDG_CURRENT_DESKTOP"]:
+        command(["env", "QT_QPA_PLATFORM=offscreen", "kate", "--version"])
     # The daemon alone owns uinput; Tyco receives just its private socket.
     command(["sudo", "modprobe", "uinput"])
     unit = "\n".join([

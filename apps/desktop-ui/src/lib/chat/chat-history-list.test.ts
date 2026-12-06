@@ -27,6 +27,20 @@ describe('chat-history-list', () => {
     expect(filterChatHistory(items, '')).toEqual(items)
   })
 
+  it('filters by project id alone and together with a search query', () => {
+    const items = [
+      { ...item('1', '2026-09-21', 'Release notes'), projectId: 'notes' },
+      { ...item('2', '2026-09-21', 'Release draft'), projectId: 'docs' },
+      item('3', '2026-09-21', 'General chat'),
+    ]
+    expect(filterChatHistory(items, '', null, 'notes')).toEqual([items[0]])
+    expect(filterChatHistory(items, 'release', null, 'docs')).toEqual([
+      items[1],
+    ])
+    expect(filterChatHistory(items, 'general', null, 'notes')).toEqual([])
+    expect(filterChatHistory(items, '', null, null)).toEqual(items)
+  })
+
   it('groups by calendar day', () => {
     const now = new Date(2026, 8, 21, 1, 0).getTime()
     const groups = groupChatHistory(

@@ -19,7 +19,42 @@ from webdriver import WebDriver
 from media import capture_client_indexes
 from monitors import output_settings_match
 from accessibility import application_nodes
+from tray import tyco_tray_menu
 from wallet import WalletFixture
+
+
+class TrayTests(unittest.TestCase):
+    def test_finds_the_tray_by_owner_with_both_object_paths(self):
+        vm = Mock()
+        vm.ssh.return_value = "42\n"
+        for path in (
+            "/StatusNotifierItem",
+            "/org/ayatana/NotificationItem/tray_icon_tray_app_main_tray",
+        ):
+            with self.subTest(path=path):
+                guest = Mock(
+                    side_effect=[
+                        json.dumps({"data": [":1.5/StatusNotifierItem", ":1.6" + path]}),
+                        json.dumps({"data": [99]}),
+                        json.dumps({"data": [42]}),
+                        json.dumps({"data": "/MenuBar"}),
+                    ]
+                )
+                self.assertEqual(tyco_tray_menu(vm, guest), (":1.6", "/MenuBar"))
+                self.assertIn(f":1.6 {path}", guest.call_args.args[0])
+
+    def test_rejects_duplicate_items_owned_by_tyco(self):
+        vm = Mock()
+        vm.ssh.return_value = "42\n"
+        guest = Mock(
+            side_effect=[
+                json.dumps({"data": [":1.5/StatusNotifierItem", ":1.6/StatusNotifierItem"]}),
+                json.dumps({"data": [42]}),
+                json.dumps({"data": [42]}),
+            ]
+        )
+        with self.assertRaisesRegex(StepFailed, "duplicate native tray items"):
+            tyco_tray_menu(vm, guest)
 
 
 class GnomeSetupTests(unittest.TestCase):

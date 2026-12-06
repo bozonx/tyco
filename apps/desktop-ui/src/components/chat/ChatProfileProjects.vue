@@ -1,5 +1,15 @@
 <template>
   <section class="profile-projects" :aria-label="t('settings.projectsTitle')">
+    <div class="profile-projects-row profile-files-row">
+      <strong>{{ t('settings.profileFilesTitle') }}</strong>
+      <IconButton
+        size="xs"
+        variant="ghost"
+        icon="mdi:folder-open-outline"
+        :label="t('settings.openProfileFolder')"
+        @click="openProfileFolder"
+      />
+    </div>
     <div class="profile-projects-row">
       <strong>{{ t('settings.projectsTitle') }}</strong>
       <Button
@@ -42,12 +52,14 @@
           :label="t('settings.projectFolderOpen')"
           @click="openFolder(project.id)"
         />
-        <IconButton
+        <DropdownMenu
           size="xs"
-          variant="ghost"
-          icon="mdi:cog-outline"
-          :label="t('nav.settings')"
-          @click="openSettings(projectTab(project.id))"
+          square
+          hide-chevron
+          icon="mdi:dots-horizontal"
+          :title="t('common.more')"
+          align="right"
+          :items="getProjectMenuItems(project.id)"
         />
       </li>
     </ul>
@@ -71,6 +83,7 @@ import { appNavigation } from '../../navigation'
 import { useAiProfilesStore } from '../../stores/ai-profiles'
 import { useMenuModalsStore } from '../../stores/menu-modals'
 import Button from '../common/Button.vue'
+import DropdownMenu, { type DropdownMenuItem } from '../common/DropdownMenu.vue'
 import IconButton from '../common/IconButton.vue'
 import SettingsCreateProjectModal from '../settings/SettingsCreateProjectModal.vue'
 import type { AiProfile } from '@tyco/shared'
@@ -80,7 +93,10 @@ const props = defineProps<{
   isGenerating?: boolean
   projectId?: string
 }>()
-const emit = defineEmits<{ 'start-project-chat': [id: string] }>()
+const emit = defineEmits<{
+  'start-project-chat': [id: string]
+  'open-project-chats': [id: string]
+}>()
 
 const { t } = useI18n()
 const { toastError } = useToast()
@@ -128,6 +144,29 @@ function openSettings(tab: string) {
   void appNavigation.goToConfig(tab)
 }
 
+function getProjectMenuItems(projectId: string): DropdownMenuItem[] {
+  return [
+    {
+      label: t('chat.openProjectChats'),
+      icon: 'mdi:message-text-outline',
+      action: () => emit('open-project-chats', projectId),
+    },
+    {
+      label: t('nav.settings'),
+      icon: 'mdi:cog-outline',
+      action: () => openSettings(projectTab(projectId)),
+    },
+  ]
+}
+
+async function openProfileFolder() {
+  try {
+    await aiProfilesStore.openWorkspaceDir(props.profile.id)
+  } catch (error) {
+    toastError(error)
+  }
+}
+
 async function openFolder(projectId: string) {
   try {
     await aiProfilesStore.openProjectFolder(projectId)
@@ -148,6 +187,11 @@ async function openFolder(projectId: string) {
   overflow: auto;
   overscroll-behavior: contain;
   overflow-wrap: anywhere;
+}
+
+.profile-files-row {
+  padding-bottom: var(--space-sm);
+  border-bottom: 1px solid var(--app-border-subtle);
 }
 
 .profile-projects-row {

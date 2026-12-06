@@ -7,6 +7,7 @@ import re
 from pathlib import PurePosixPath
 import shlex
 
+from tray import tyco_tray_menu
 from vmlib import ROOT, StepFailed, wait_for
 
 
@@ -550,32 +551,7 @@ def run_desktop_checks(
             vm.ssh("pgrep -xc tyco").strip() == "1",
             "Closing main unexpectedly exited Tyco",
         )
-        entries = json.loads(
-            guest(
-                "env-run busctl --user --json=short get-property org.kde.StatusNotifierWatcher /StatusNotifierWatcher org.kde.StatusNotifierWatcher RegisteredStatusNotifierItems"
-            )
-        )["data"]
-        item = next(
-            (
-                item
-                for item in entries
-                if item.endswith(
-                    "/org/ayatana/NotificationItem/tray_icon_tray_app_main_tray"
-                )
-            ),
-            None,
-        )
-        require(
-            item is not None,
-            "Tyco is not registered with the native StatusNotifierWatcher",
-        )
-        service, path = item.split("/", 1)
-        path = "/" + path
-        menu = json.loads(
-            guest(
-                f"env-run busctl --user --json=short get-property {service} {path} org.kde.StatusNotifierItem Menu"
-            )
-        )["data"]
+        service, menu = tyco_tray_menu(vm, guest)
         layout = json.loads(
             guest(
                 f"env-run busctl --user --json=short call -- {service} {menu} com.canonical.dbusmenu GetLayout iias 0 -1 0"

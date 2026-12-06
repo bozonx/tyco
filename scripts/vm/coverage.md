@@ -2,7 +2,8 @@
 
 This table describes implemented assertions, not an automatic PASS for a whole
 platform. Actual executions, binary identities and remaining limits belong to the
-[latest follow-up report](../../dev_docs/testing-results/2026-10-26-native-acceptance-followup.md).
+[Fedora report](../../dev_docs/testing-results/2026-12-05-fedora44-kde.md) and the
+[October follow-up](../../dev_docs/testing-results/2026-10-26-native-acceptance-followup.md).
 Historical reports remain unchanged after fixes or new runs.
 
 Fedora uses a read-only LHC base, an immutable Tyco prepared overlay and disposable
@@ -31,6 +32,8 @@ is blocked. Software rendering and loaded WebKitGTK libraries are recorded.
 | VM-15              | Real PipeWire/CPAL nonzero PCM, stop/release, missing server/recovery and device removal                              | Same capture/device boundary with the real GNOME session audio server                                                                                           |
 | VM-16              | Three-cycle native PAM lock, logout/login, reboot and observed i440fx S3                                              | Three-cycle native PAM lock, GDM logout/login, reboot and observed i440fx S3; exact existing secret bytes and physical hotkey recovery                          |
 | VM-18              | Separate release AppImage installation/offline launch/reinstall/restart/removal; real upgrade needs an older artifact | Production package acceptance is a separate scope; no package PASS from an embedded debug executable                                                            |
+| VM-21              | Native screenshot permission, full-output preview, QMP crop and decoded chat attachment on one output                 | Planned                                                                                                                                                         |
+| VM-24              | Klipper retains normal copies and omits a temporary clipboard value that actually reached the recipient               | Planned                                                                                                                                                         |
 
 The receiver imports no Tyco code. Assertions use foreign process text, raw TTY
 bytes, browser loopback observations, native accessibility, session/boot IDs,
