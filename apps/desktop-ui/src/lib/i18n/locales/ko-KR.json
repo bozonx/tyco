@@ -1301,7 +1301,6 @@
     "saveUseTheirs": "이 설정에는 다른 창의 변경 사항 사용",
     "searchFavoritesPlaceholder": "즐겨찾기 검색...",
     "secretStorageUnavailable": "시스템 키체인을 사용할 수 없거나 잠겨 있어 API 키를 저장하거나 읽을 수 없습니다. GNOME Keyring, KWallet 또는 KeePassXC를 설치하거나 잠금을 해제하세요.",
-    "sectionAccessibility": "접근성",
     "sectionAppearance": "모양",
     "sectionMainWindow": "기본 창",
     "startPage": "열 페이지",

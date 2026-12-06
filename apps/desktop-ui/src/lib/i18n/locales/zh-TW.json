@@ -1301,7 +1301,6 @@
     "saveUseTheirs": "這些設定採用另一個視窗中的變更",
     "searchFavoritesPlaceholder": "搜尋我的最愛…",
     "secretStorageUnavailable": "系統金鑰圈無法使用或已鎖定，因此無法儲存或讀取 API 金鑰。請安裝或解鎖 GNOME Keyring、KWallet 或 KeePassXC。",
-    "sectionAccessibility": "無障礙輔助",
     "sectionAppearance": "外觀",
     "sectionMainWindow": "主視窗",
     "startPage": "開啟時顯示",

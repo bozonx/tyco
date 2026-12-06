@@ -1301,7 +1301,6 @@
     "saveUseTheirs": "Tomar los cambios de la otra ventana para estos ajustes",
     "searchFavoritesPlaceholder": "Buscar favoritos...",
     "secretStorageUnavailable": "El llavero del sistema no está disponible o está bloqueado, así que las claves de API no se pueden guardar ni leer. Instala o desbloquea GNOME Keyring, KWallet o KeePassXC.",
-    "sectionAccessibility": "Accesibilidad",
     "sectionAppearance": "Apariencia",
     "sectionMainWindow": "Ventana principal",
     "startPage": "Abrir en",

@@ -1301,7 +1301,6 @@
     "saveUseTheirs": "Bu ayarlar için diğer penceredeki değişiklikleri al",
     "searchFavoritesPlaceholder": "Favorileri ara…",
     "secretStorageUnavailable": "Sistem anahtar zinciri kullanılamıyor veya kilitli, bu yüzden API anahtarları kaydedilemiyor ve okunamıyor. GNOME Keyring, KWallet veya KeePassXC'yi kurun ya da kilidini açın.",
-    "sectionAccessibility": "Erişilebilirlik",
     "sectionAppearance": "Görünüm",
     "sectionMainWindow": "Ana pencere",
     "startPage": "Açılış sayfası",

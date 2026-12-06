@@ -8,6 +8,35 @@
           :options="themeOptions"
         />
       </FieldRow>
+      <FieldRow
+        :label="t('settings.contrast')"
+        :hint="isEInkTheme ? t('settings.forcedByEInk') : undefined"
+      >
+        <FieldSelect
+          :model-value="appearance.contrast"
+          :disabled="isEInkTheme"
+          :options="contrastOptions"
+          @update:model-value="updateContrast"
+        />
+      </FieldRow>
+      <FieldRow
+        :label="t('settings.motion')"
+        :hint="isEInkTheme ? t('settings.forcedByEInk') : undefined"
+      >
+        <FieldSelect
+          :model-value="appearance.motion"
+          :disabled="isEInkTheme"
+          :options="motionOptions"
+          @update:model-value="updateMotion"
+        />
+      </FieldRow>
+      <FieldRow :label="t('settings.uiScale')" device-scoped>
+        <FieldSelect
+          :model-value="appearance.uiScalePercent"
+          :options="uiScaleOptions"
+          @update:model-value="updateUiScale"
+        />
+      </FieldRow>
       <FieldRow :label="t('settings.appLanguage')">
         <FieldSelect
           class="w-full"
@@ -110,13 +139,23 @@ import StorageLocations from './StorageLocations.vue'
 import TextInsertionStatus from './TextInsertionStatus.vue'
 import UserDataFolder from './UserDataFolder.vue'
 import {
+  type ContrastMode,
   DEFAULT_EXTERNAL_ACCESS,
+  type MotionMode,
   type PasteShortcut,
   type ThemeMode,
+  UI_SCALE_PRESETS,
+  type UserConfig,
+  isUiScale,
 } from '@tyco/shared'
 
 const { t } = useI18n()
 const { draft: userConfig } = useSettingsContext()
+const appearance = computed(() => userConfig.value.appearance)
+const setAppearance = (patch: Partial<UserConfig['appearance']>) => {
+  userConfig.value.appearance = { ...appearance.value, ...patch }
+}
+const isEInkTheme = computed(() => appearance.value.theme === 'eInk')
 const canAccessSelection = computed({
   get: () =>
     userConfig.value.externalAccess?.canAccessSelection ??
@@ -136,6 +175,25 @@ const themeOptions = computed<{ id: ThemeMode; name: string; icon: string }[]>(
     { id: 'dark', name: t('theme.dark'), icon: 'mdi:weather-night' },
     { id: 'eInk', name: t('theme.eInk'), icon: 'mdi:book-open-page-variant' },
   ]
+)
+
+const contrastOptions = computed<{ id: ContrastMode; name: string }[]>(() => [
+  { id: 'auto', name: t('settings.contrastAuto') },
+  { id: 'normal', name: t('settings.contrastNormal') },
+  { id: 'more', name: t('settings.contrastMore') },
+])
+
+const motionOptions = computed<{ id: MotionMode; name: string }[]>(() => [
+  { id: 'auto', name: t('settings.motionAuto') },
+  { id: 'normal', name: t('settings.motionNormal') },
+  { id: 'reduce', name: t('settings.motionReduce') },
+])
+
+/** The presets, and a scale set outside of them */
+const uiScaleOptions = computed(() =>
+  [...new Set<number>([...UI_SCALE_PRESETS, appearance.value.uiScalePercent])]
+    .sort((a, b) => a - b)
+    .map((scale) => ({ id: scale, name: `${scale}%` }))
 )
 
 const pasteShortcutOptions = computed<{ id: PasteShortcut; name: string }[]>(
@@ -182,6 +240,23 @@ function updateStartPage(value: string | number | undefined) {
 
 function updateAppLanguage(value: string | number | undefined) {
   if (typeof value === 'string') userConfig.value.language.ui = value
+}
+
+function updateContrast(value: string | number | undefined) {
+  if (value === 'auto' || value === 'normal' || value === 'more')
+    setAppearance({ contrast: value })
+}
+
+function updateMotion(value: string | number | undefined) {
+  if (value === 'auto' || value === 'normal' || value === 'reduce')
+    setAppearance({ motion: value })
+}
+
+function updateUiScale(value: string | number | undefined) {
+  const scale = Number(value)
+  if (isUiScale(scale)) {
+    setAppearance({ uiScalePercent: scale })
+  }
 }
 </script>
 

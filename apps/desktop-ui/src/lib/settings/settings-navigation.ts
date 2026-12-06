@@ -119,11 +119,6 @@ export const SETTINGS_NAVIGATION_GROUPS = [
         icon: 'mdi:pencil-outline',
       },
       { id: 'history', labelKey: 'settings.historyTab', icon: 'mdi:history' },
-      {
-        id: 'accessibility',
-        labelKey: 'settings.sectionAccessibility',
-        icon: 'mdi:human',
-      },
     ],
   },
   {
@@ -400,7 +395,7 @@ export function settingsTabTitle(
 
 /** The settings tab that edits a section of the config, by its key */
 const CONFIG_SECTION_TABS: Record<string, SettingsSectionId> = {
-  appearance: 'accessibility',
+  appearance: 'general',
   language: 'general',
   windowInsertion: 'general',
   mainWindow: 'general',
@@ -430,7 +425,6 @@ const CONFIG_SECTION_TABS: Record<string, SettingsSectionId> = {
 
 /** Fields of a section edited on another tab than the rest of it */
 const CONFIG_FIELD_TABS: Record<string, SettingsSectionId> = {
-  'appearance.theme': 'general',
   'translation.targetLanguages': 'languages',
   'editor.history': 'history',
   'chat.history': 'history',

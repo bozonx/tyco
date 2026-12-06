@@ -1301,7 +1301,6 @@
     "saveUseTheirs": "Przyjmij zmiany z innego okna dla tych ustawień",
     "searchFavoritesPlaceholder": "Wyszukaj ulubione…",
     "secretStorageUnavailable": "Systemowy pęk kluczy jest niedostępny lub zablokowany, więc klucze API nie mogą być ani zapisane, ani odczytane. Zainstaluj lub odblokuj GNOME Keyring, KWallet lub KeePassXC.",
-    "sectionAccessibility": "Ułatwienia dostępu",
     "sectionAppearance": "Wygląd",
     "sectionMainWindow": "Okno główne",
     "startPage": "Otwieraj na",

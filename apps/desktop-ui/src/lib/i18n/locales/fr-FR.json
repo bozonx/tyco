@@ -1301,7 +1301,6 @@
     "saveUseTheirs": "Reprendre les modifications de l'autre fenêtre pour ces paramètres",
     "searchFavoritesPlaceholder": "Rechercher des favoris…",
     "secretStorageUnavailable": "Le trousseau du système est indisponible ou verrouillé : les clés d’API ne peuvent être ni enregistrées ni lues. Installez ou déverrouillez GNOME Keyring, KWallet ou KeePassXC.",
-    "sectionAccessibility": "Accessibilité",
     "sectionAppearance": "Apparence",
     "sectionMainWindow": "Fenêtre principale",
     "startPage": "Ouvrir sur",

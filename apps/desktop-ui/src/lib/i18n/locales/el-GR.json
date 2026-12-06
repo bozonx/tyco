@@ -1301,7 +1301,6 @@
     "saveUseTheirs": "Λήψη των αλλαγών του άλλου παραθύρου για αυτές τις ρυθμίσεις",
     "searchFavoritesPlaceholder": "Αναζήτηση αγαπημένων…",
     "secretStorageUnavailable": "Η κλειδοθήκη του συστήματος δεν είναι διαθέσιμη ή είναι κλειδωμένη, οπότε τα κλειδιά API δεν μπορούν ούτε να αποθηκευτούν ούτε να διαβαστούν. Εγκαταστήστε ή ξεκλειδώστε το GNOME Keyring, το KWallet ή το KeePassXC.",
-    "sectionAccessibility": "Προσβασιμότητα",
     "sectionAppearance": "Εμφάνιση",
     "sectionMainWindow": "Κύριο παράθυρο",
     "startPage": "Άνοιγμα σε",

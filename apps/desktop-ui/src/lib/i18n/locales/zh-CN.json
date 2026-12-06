@@ -1301,7 +1301,6 @@
     "saveUseTheirs": "这些设置采用另一个窗口中的更改",
     "searchFavoritesPlaceholder": "搜索收藏夹…",
     "secretStorageUnavailable": "系统钥匙串不可用或已锁定，因此无法保存或读取 API 密钥。请安装或解锁 GNOME Keyring、KWallet 或 KeePassXC。",
-    "sectionAccessibility": "辅助功能",
     "sectionAppearance": "外观",
     "sectionMainWindow": "主窗口",
     "startPage": "打开时显示",

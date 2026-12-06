@@ -318,7 +318,7 @@ describe('Settings.vue', () => {
         'correction',
       ],
       ['commands', 'variables', 'tools'],
-      ['general', 'global-actions', 'editor', 'history', 'accessibility'],
+      ['general', 'global-actions', 'editor', 'history'],
       ['plugins', 'plugin:PluginA', 'plugin:PluginB'],
     ])
   })
@@ -426,7 +426,7 @@ describe('Settings.vue', () => {
     expect(hotkeysTab.text()).toBe('settings.hotkeysTab')
   })
 
-  it('renders contrast and motion as FieldSelect controls in accessibility tab', async () => {
+  it('renders contrast and motion as FieldSelect controls in general tab', async () => {
     const wrapper = mount(Settings, {
       global: {
         stubs: {
@@ -450,8 +450,8 @@ describe('Settings.vue', () => {
       },
     })
 
-    // Switch to accessibility tab
-    await selectTab(wrapper, 'settings.sectionAccessibility')
+    // Switch to general tab
+    await selectTab(wrapper, 'settings.generalTab')
 
     const contrastRow = wrapper.find('[data-label="settings.contrast"]')
     const motionRow = wrapper.find('[data-label="settings.motion"]')

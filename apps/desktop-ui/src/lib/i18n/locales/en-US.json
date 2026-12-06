@@ -1301,7 +1301,6 @@
     "saveUseTheirs": "Take the other window's changes for these settings",
     "searchFavoritesPlaceholder": "Search favorites…",
     "secretStorageUnavailable": "The system keychain is unavailable or locked, so API keys can be neither saved nor read. Install or unlock GNOME Keyring, KWallet or KeePassXC.",
-    "sectionAccessibility": "Accessibility",
     "sectionAppearance": "Appearance",
     "sectionMainWindow": "Main window",
     "startPage": "Open on",

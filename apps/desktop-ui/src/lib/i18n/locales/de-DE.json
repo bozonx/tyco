@@ -1301,7 +1301,6 @@
     "saveUseTheirs": "Änderungen aus dem anderen Fenster für diese Einstellungen übernehmen",
     "searchFavoritesPlaceholder": "Favoriten suchen…",
     "secretStorageUnavailable": "Der Schlüsselbund des Systems ist nicht verfügbar oder gesperrt, daher können API-Schlüssel weder gespeichert noch gelesen werden. Installieren oder entsperren Sie GNOME Keyring, KWallet oder KeePassXC.",
-    "sectionAccessibility": "Barrierefreiheit",
     "sectionAppearance": "Darstellung",
     "sectionMainWindow": "Hauptfenster",
     "startPage": "Öffnen mit",

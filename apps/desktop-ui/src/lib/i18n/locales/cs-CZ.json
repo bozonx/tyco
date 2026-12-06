@@ -1301,7 +1301,6 @@
     "saveUseTheirs": "Převzít změny z jiného okna pro tato nastavení",
     "searchFavoritesPlaceholder": "Hledat v oblíbených...",
     "secretStorageUnavailable": "Systémová klíčenka je nedostupná nebo zamčená, takže klíče API nelze uložit ani přečíst. Nainstalujte nebo odemkněte GNOME Keyring, KWallet nebo KeePassXC.",
-    "sectionAccessibility": "Přístupnost",
     "sectionAppearance": "Vzhled",
     "sectionMainWindow": "Hlavní okno",
     "startPage": "Otevírat",

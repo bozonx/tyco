@@ -22,7 +22,7 @@ const DEVICE_FIELD_NOTES: Record<
   // where the subtitles strip was last; no setting of its own
   'dialog.compactGeometry': null,
   'appearance.uiScalePercent': [
-    'SettingsAccessibilityTab.vue',
+    'SettingsGeneralTab.vue',
     `:label="t('settings.uiScale')" device-scoped`,
   ],
   hotkeys: ['SettingsGlobalActionsTab.vue', 'hotkeysDeviceScopedHint'],

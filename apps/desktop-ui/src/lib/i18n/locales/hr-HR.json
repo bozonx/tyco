@@ -1301,7 +1301,6 @@
     "saveUseTheirs": "Preuzmi promjene iz drugog prozora za ove postavke",
     "searchFavoritesPlaceholder": "Pretraži favorite…",
     "secretStorageUnavailable": "Privjesak ključeva sustava nije dostupan ili je zaključan, pa se API ključevi ne mogu ni spremiti ni pročitati. Instalirajte ili otključajte GNOME Keyring, KWallet ili KeePassXC.",
-    "sectionAccessibility": "Pristupačnost",
     "sectionAppearance": "Izgled",
     "sectionMainWindow": "Glavni prozor",
     "startPage": "Otvarati na",

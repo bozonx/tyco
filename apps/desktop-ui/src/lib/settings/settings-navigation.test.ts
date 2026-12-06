@@ -114,10 +114,7 @@ describe('settings navigation', () => {
         ],
       ],
       ['settings.automationCategory', ['commands', 'variables', 'tools']],
-      [
-        'nav.settings',
-        ['general', 'global-actions', 'editor', 'history', 'accessibility'],
-      ],
+      ['nav.settings', ['general', 'global-actions', 'editor', 'history']],
       ['settings.pluginsTab', ['plugins', 'plugin:case']],
     ])
     const [allPlugins, plugin] = groups.at(-1)!.items
@@ -247,7 +244,6 @@ describe('settings titles of config paths', () => {
     ).toEqual([
       't:settings.llmTab',
       't:settings.generalTab',
-      't:settings.sectionAccessibility',
       't:settings.languagesTab',
       'future',
     ])

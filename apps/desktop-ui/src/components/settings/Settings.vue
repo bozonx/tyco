@@ -134,7 +134,6 @@ import { useSecretsStore } from '../../stores/secrets'
 import { useSettingsSessionStore } from '../../stores/settings-session'
 import Badge from '../common/Badge.vue'
 import NavigationList from '../common/NavigationList.vue'
-import SettingsAccessibilityTab from './SettingsAccessibilityTab.vue'
 import SettingsAiProfilesTab from './SettingsAiProfilesTab.vue'
 import SettingsChatPromptsTab from './SettingsChatPromptsTab.vue'
 import SettingsChatTab from './SettingsChatTab.vue'
@@ -175,7 +174,6 @@ const SECTION_TABS: Record<
   correction: SettingsCorrectionTab,
   llm: SettingsLlmTab,
   translations: SettingsTranslationsTab,
-  accessibility: SettingsAccessibilityTab,
   dialog: SettingsDialogTab,
   variables: SettingsVariablesTab,
   tools: SettingsToolsTab,

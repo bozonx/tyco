@@ -49,9 +49,9 @@ describe('SettingsGeneralTab.vue', () => {
               '<section class="section-stub" :data-title="title"><slot /></section>',
           },
           FieldRow: {
-            props: ['label', 'info'],
+            props: ['label', 'info', 'hint'],
             template:
-              '<div class="field-row-stub" :data-label="label"><slot /></div>',
+              '<div class="field-row-stub" :data-label="label" :data-hint="hint"><slot /></div>',
           },
           SegmentedControl: {
             props: ['modelValue', 'options'],
@@ -127,6 +127,67 @@ describe('SettingsGeneralTab.vue', () => {
     await darkBtn.trigger('click')
 
     expect(config.appearance.theme).toBe('dark')
+  })
+
+  it('updates contrast, motion, and UI scale in the appearance section', async () => {
+    const config = createConfig({
+      appearance: {
+        theme: 'light',
+        contrast: 'normal',
+        motion: 'auto',
+        uiScalePercent: 100,
+      },
+    })
+    const wrapper = mountTab(config)
+
+    const contrastRow = wrapper.get('[data-label="settings.contrast"]')
+    expect(contrastRow.attributes('data-hint')).toBeUndefined()
+    await contrastRow.get('[role="combobox"]').trigger('click')
+    await contrastRow.findAll('[role="option"]').at(-1)!.trigger('click')
+    expect(config.appearance.contrast).toBe('more')
+
+    const motionRow = wrapper.get('[data-label="settings.motion"]')
+    expect(motionRow.attributes('data-hint')).toBeUndefined()
+    await motionRow.get('[role="combobox"]').trigger('click')
+    await motionRow.findAll('[role="option"]').at(-1)!.trigger('click')
+    expect(config.appearance.motion).toBe('reduce')
+
+    const uiScaleRow = wrapper.get('[data-label="settings.uiScale"]')
+    await uiScaleRow.get('[role="combobox"]').trigger('click')
+    const scale115 = uiScaleRow
+      .findAll('[role="option"]')
+      .find((option) => option.text() === '115%')
+    expect(scale115).toBeDefined()
+    await scale115!.trigger('click')
+    expect(config.appearance.uiScalePercent).toBe(115)
+  })
+
+  it('disables contrast and motion with a hint when e-ink theme is selected', () => {
+    const config = createConfig({
+      appearance: {
+        theme: 'eInk',
+        contrast: 'more',
+        motion: 'reduce',
+        uiScalePercent: 130,
+      },
+    })
+    const wrapper = mountTab(config)
+
+    const contrastRow = wrapper.get('[data-label="settings.contrast"]')
+    const motionRow = wrapper.get('[data-label="settings.motion"]')
+    const uiScaleRow = wrapper.get('[data-label="settings.uiScale"]')
+
+    expect(contrastRow.attributes('data-hint')).toBe('settings.forcedByEInk')
+    expect(motionRow.attributes('data-hint')).toBe('settings.forcedByEInk')
+    expect(
+      contrastRow.get('[role="combobox"]').attributes('disabled')
+    ).toBeDefined()
+    expect(
+      motionRow.get('[role="combobox"]').attributes('disabled')
+    ).toBeDefined()
+    expect(
+      uiScaleRow.get('[role="combobox"]').attributes('disabled')
+    ).toBeUndefined()
   })
 
   it('keeps the interface language select visible for automatic and explicit choices', async () => {

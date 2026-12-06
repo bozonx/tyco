@@ -1301,7 +1301,6 @@
     "saveUseTheirs": "Usar as alterações da outra janela para estas configurações",
     "searchFavoritesPlaceholder": "Pesquisar favoritos...",
     "secretStorageUnavailable": "O chaveiro do sistema está indisponível ou bloqueado, então as chaves de API não podem ser salvas nem lidas. Instale ou desbloqueie o GNOME Keyring, o KWallet ou o KeePassXC.",
-    "sectionAccessibility": "Acessibilidade",
     "sectionAppearance": "Aparência",
     "sectionMainWindow": "Janela principal",
     "startPage": "Abrir em",

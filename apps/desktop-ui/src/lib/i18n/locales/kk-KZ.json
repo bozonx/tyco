@@ -1301,7 +1301,6 @@
     "saveUseTheirs": "Осы баптаулар үшін басқа терезедегі өзгерістерді алу",
     "searchFavoritesPlaceholder": "Сүйіктілерді іздеу…",
     "secretStorageUnavailable": "Жүйелік кілттер қоймасы қолжетімсіз немесе құлыпталған, сондықтан API кілттерін сақтау да, оқу да мүмкін емес. GNOME Keyring, KWallet немесе KeePassXC орнатыңыз не құлпын ашыңыз.",
-    "sectionAccessibility": "Арнайы мүмкіндіктер",
     "sectionAppearance": "Сыртқы түрі",
     "sectionMainWindow": "Негізгі терезе",
     "startPage": "Ашылатын бет",

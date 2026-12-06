@@ -1301,7 +1301,6 @@
     "saveUseTheirs": "Узяти зміни з іншого вікна для цих налаштувань",
     "searchFavoritesPlaceholder": "Шукати вподобання…",
     "secretStorageUnavailable": "Системна в’язка ключів недоступна або заблокована, тому API-ключі не можна ні зберегти, ні прочитати. Установіть або розблокуйте GNOME Keyring, KWallet чи KeePassXC.",
-    "sectionAccessibility": "Доступність",
     "sectionAppearance": "Вигляд",
     "sectionMainWindow": "Головне вікно",
     "startPage": "Відкривати",

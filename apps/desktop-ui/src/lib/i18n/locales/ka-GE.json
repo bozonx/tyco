@@ -1301,7 +1301,6 @@
     "saveUseTheirs": "ამ პარამეტრებისთვის სხვა ფანჯრის ცვლილებების აღება",
     "searchFavoritesPlaceholder": "Მოიძიეთ რჩეულები…",
     "secretStorageUnavailable": "სისტემის გასაღებების საცავი მიუწვდომელია ან დაბლოკილია, ამიტომ API გასაღებების ვერც შენახვა და ვერც წაკითხვა ხერხდება. დააყენეთ ან განბლოკეთ GNOME Keyring, KWallet ან KeePassXC.",
-    "sectionAccessibility": "მისაწვდომობა",
     "sectionAppearance": "იერსახე",
     "sectionMainWindow": "მთავარი ფანჯარა",
     "startPage": "გახსნა",

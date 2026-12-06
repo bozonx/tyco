@@ -1301,7 +1301,6 @@
     "saveUseTheirs": "Взять изменения из другого окна для этих настроек",
     "searchFavoritesPlaceholder": "Поиск в избранном…",
     "secretStorageUnavailable": "Системное хранилище паролей недоступно или заблокировано, поэтому API-ключи нельзя ни сохранить, ни прочитать. Установите или разблокируйте GNOME Keyring, KWallet или KeePassXC.",
-    "sectionAccessibility": "Доступность",
     "sectionAppearance": "Внешний вид",
     "sectionMainWindow": "Главное окно",
     "startPage": "Открывать",

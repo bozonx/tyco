@@ -1301,7 +1301,6 @@
     "saveUseTheirs": "A másik ablak módosításainak átvétele ezekhez a beállításokhoz",
     "searchFavoritesPlaceholder": "Kedvencek keresése…",
     "secretStorageUnavailable": "A rendszer kulcstartója nem érhető el vagy zárolva van, ezért az API-kulcsok sem nem menthetők, sem nem olvashatók. Telepítse vagy oldja fel a GNOME Keyringet, a KWalletet vagy a KeePassXC-t.",
-    "sectionAccessibility": "Akadálymentesség",
     "sectionAppearance": "Megjelenés",
     "sectionMainWindow": "Főablak",
     "startPage": "Megnyitás itt",
