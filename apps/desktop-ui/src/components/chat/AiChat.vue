@@ -8,6 +8,17 @@
             : t('chat.projectUnavailable', { name: project.name })
         }}
       </Badge>
+      <Button
+        v-if="project.isAvailable && project.isFolderUnavailable"
+        class="h-auto min-h-(--control-size-xs) max-w-full py-1 text-left"
+        size="xs"
+        variant="ghost"
+        icon="mdi:alert-outline"
+        :title="t('chat.openProject')"
+        @click="openProjectSettings(project.ref)"
+      >
+        {{ t('chat.projectFolderUnavailable') }}
+      </Button>
     </div>
     <ContentSearchBar
       v-if="contentSearch.isOpen.value"
@@ -166,8 +177,12 @@ import { useI18n } from '../../composables/use-i18n'
 import { useInlineVoiceStep } from '../../composables/use-inline-voice-step'
 import useToast from '../../composables/use-toast'
 import { joinRef, workspaceOfRef } from '../../lib/ai-profiles/profile-ref'
-import { effectiveProjectPermission } from '../../lib/ai-profiles/project-access'
+import {
+  effectiveProjectPermission,
+  isProjectFolderUnavailable,
+} from '../../lib/ai-profiles/project-access'
 import { formatChatToMarkdown } from '../../lib/chat/chat-export'
+import { projectTab } from '../../lib/settings/settings-navigation'
 import { appNavigation } from '../../navigation'
 import { useAiProfilesStore } from '../../stores/ai-profiles'
 import { useInvocationsStore } from '../../stores/invocations'
@@ -195,12 +210,18 @@ const project = computed(() => {
   const project = aiProfilesStore.getProject(ref)
   const profile = aiProfilesStore.getProfile(chatStore.profileId)
   return {
+    ref,
     name: project?.name ?? projectId,
+    isFolderUnavailable: project && isProjectFolderUnavailable(project),
     isAvailable: Boolean(
       project && effectiveProjectPermission(profile?.projectPermissions, ref)
     ),
   }
 })
+function openProjectSettings(ref: string) {
+  menuModalsStore.closeAll()
+  void appNavigation.goToConfig(projectTab(ref))
+}
 const secretsStore = useSecretsStore()
 const menuModalsStore = useMenuModalsStore()
 const { toastKey } = useToast()
@@ -351,6 +372,10 @@ onMounted(() => {
   min-height: 0;
 }
 .chat-project {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
   width: min(100%, 52rem);
   margin: 0 auto;
   padding: var(--space-xs) var(--space-lg);

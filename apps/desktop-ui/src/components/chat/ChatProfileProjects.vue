@@ -32,7 +32,22 @@
         :class="{ 'is-current-project': project.id === currentProjectRef }"
         :aria-current="project.id === currentProjectRef ? 'true' : undefined"
       >
-        <span class="profile-projects-name">{{ project.name }}</span>
+        <div class="profile-projects-name">
+          {{ project.name }}
+          <Button
+            v-if="isProjectFolderUnavailable(project)"
+            class="h-auto min-h-(--control-size-xs) max-w-full py-1"
+            size="xs"
+            variant="ghost"
+            icon="mdi:alert-outline"
+            :title="t('chat.openProject')"
+            @click="openSettings(projectTab(project.id))"
+          >
+            <span class="text-left">{{
+              t('chat.projectFolderUnavailable')
+            }}</span>
+          </Button>
+        </div>
         <IconButton
           size="xs"
           variant="ghost"
@@ -45,10 +60,7 @@
           size="xs"
           variant="ghost"
           icon="mdi:folder-open-outline"
-          :disabled="
-            project.isExternal &&
-            (project.isFolderUnavailable || !project.targetPath?.trim())
-          "
+          :disabled="isProjectFolderUnavailable(project)"
           :label="t('settings.projectFolderOpen')"
           @click="openFolder(project.id)"
         />
@@ -77,7 +89,10 @@ import { useI18n } from '../../composables/use-i18n'
 import useToast from '../../composables/use-toast'
 import type { ProjectForm } from '../../lib/ai-profiles/ai-projects-model'
 import { joinRef, workspaceOfRef } from '../../lib/ai-profiles/profile-ref'
-import { effectiveProjectAccessLevel } from '../../lib/ai-profiles/project-access'
+import {
+  effectiveProjectAccessLevel,
+  isProjectFolderUnavailable,
+} from '../../lib/ai-profiles/project-access'
 import { projectTab } from '../../lib/settings/settings-navigation'
 import { appNavigation } from '../../navigation'
 import { useAiProfilesStore } from '../../stores/ai-profiles'
@@ -219,6 +234,9 @@ async function openFolder(projectId: string) {
 }
 
 .profile-projects-name {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   font-size: var(--text-caption);
 }
 </style>

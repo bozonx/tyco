@@ -1,6 +1,19 @@
-import type { ProjectAccessMode, ProjectPermission } from '@tyco/shared'
+import type {
+  AiProject,
+  ProjectAccessMode,
+  ProjectPermission,
+} from '@tyco/shared'
 
 import { stricterAccess } from '../chat-tools/chat-tool-policy'
+
+export function isProjectFolderUnavailable(
+  project: Pick<AiProject, 'isExternal' | 'isFolderUnavailable' | 'targetPath'>
+): boolean {
+  return Boolean(
+    project.isExternal &&
+    (project.isFolderUnavailable || !project.targetPath?.trim())
+  )
+}
 
 /** A level the settings offer for a project a profile is connected to */
 export type SelectableProjectAccessLevel =

@@ -6,10 +6,12 @@
         class="flex-1"
         size="sm"
         icon="mdi:plus"
-        :disabled="chatStore.isGenerating"
+        :disabled="
+          chatStore.isGenerating || (!!projectFilterId && !canStartFilteredChat)
+        "
         @click="startChat"
       >
-        {{ t('chat.newChat') }}
+        {{ t(projectFilterId ? 'chat.newProjectChat' : 'chat.newChat') }}
       </Button>
       <IconButton
         size="sm"
@@ -332,7 +334,7 @@ import {
 } from '../../lib/chat/chat-history-list'
 import { isChatHistoryOnDisk } from '../../lib/chat/chat-history-settings'
 import { clientLogger } from '../../lib/logger'
-import { profileTab } from '../../lib/settings/settings-navigation'
+import { profileTab, projectTab } from '../../lib/settings/settings-navigation'
 import { preventMouseFocus } from '../../lib/ui/focus'
 import { appNavigation } from '../../navigation'
 import { useAiProfilesStore } from '../../stores/ai-profiles'
@@ -394,6 +396,19 @@ const isSearchOpen = ref(false)
 const searchInputRef = ref<{ focus(): void } | null>(null)
 const query = ref('')
 const projectFilterId = ref<string | null>(null)
+const filteredProjectRef = computed(() =>
+  props.profile && projectFilterId.value
+    ? joinRef(workspaceOfRef(props.profile.id), projectFilterId.value)
+    : undefined
+)
+const canStartFilteredChat = computed(() => {
+  const ref = filteredProjectRef.value
+  return Boolean(
+    ref &&
+    aiProfilesStore.getProject(ref) &&
+    effectiveProjectPermission(props.profile?.projectPermissions, ref)
+  )
+})
 
 watch(
   () => props.profile?.id,
@@ -549,7 +564,23 @@ function chatRowTitle(item: ChatSummary) {
 }
 
 function getRowMenuItems(item: ChatSummary): DropdownMenuItem[] {
+  const projectRef =
+    props.profile && item.projectId
+      ? joinRef(workspaceOfRef(props.profile.id), item.projectId)
+      : undefined
   return [
+    ...(projectRef && aiProfilesStore.getProject(projectRef)
+      ? [
+          {
+            label: t('chat.openProject'),
+            icon: 'mdi:folder-outline',
+            action: () => {
+              menuModalsStore.closeAll()
+              void appNavigation.goToConfig(projectTab(projectRef))
+            },
+          },
+        ]
+      : []),
     {
       label: t('chat.renameChat'),
       icon: 'mdi:pencil-outline',
@@ -600,7 +631,11 @@ async function copyChatMarkdown(id: string) {
 }
 
 async function startChat() {
-  projectFilterId.value = null
+  if (filteredProjectRef.value) {
+    if (canStartFilteredChat.value)
+      await startProjectChat(filteredProjectRef.value)
+    return
+  }
   if (props.profile) activeSection.value = 'chats'
   await chatStore.startNewChat()
   emit('navigate')

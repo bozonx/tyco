@@ -25,6 +25,7 @@ const mocks = vi.hoisted(() => ({
   isGenerating: false,
   messages: [] as any[],
   startNewChat: vi.fn(),
+  startProjectChat: vi.fn(),
   openChat: vi.fn(),
   searchChats: vi.fn().mockResolvedValue([]),
   clearChats: vi.fn(),
@@ -91,6 +92,7 @@ function createChatMock() {
     currentChatParams: mocks.currentChatParams,
     messages: mocks.messages,
     startNewChat: mocks.startNewChat,
+    startProjectChat: mocks.startProjectChat,
     openChat: mocks.openChat,
     history: mocks.history,
     removedChat: removal.removed,
@@ -483,7 +485,7 @@ describe('ChatSidebar.vue', () => {
     wrapper.unmount()
   })
 
-  it('opens profile files folder and filters chats by project from the project menu', async () => {
+  it('opens project settings and starts a project chat from filtered history', async () => {
     const openWorkspaceDir = vi.fn()
     desktop.backend.handle('open_ai_workspace_location', (args) => {
       openWorkspaceDir(args)
@@ -492,7 +494,9 @@ describe('ChatSidebar.vue', () => {
       {
         id: 'space:notes',
         name: 'Notes',
-        isExternal: false,
+        isExternal: true,
+        isFolderUnavailable: true,
+        targetPath: '/missing/notes',
         createdAt: 1,
         updatedAt: 1,
       },
@@ -558,6 +562,13 @@ describe('ChatSidebar.vue', () => {
       .getComponent({ name: 'ChatProfileProjects' })
       .findAll('.profile-projects-list li')
       .find((row) => row.text().includes('Notes'))!
+    expect(
+      notesRow
+        .get('button[aria-label="settings.projectFolderOpen"]')
+        .attributes()
+    ).toHaveProperty('disabled')
+    await notesRow.get('button[title="chat.openProject"]').trigger('click')
+    expect(goToConfig).toHaveBeenLastCalledWith('ai-project:space:notes')
     const notesMenuItems = notesRow
       .getComponent({ name: 'DropdownMenu' })
       .props('items') as Array<{ label: string; action: () => void }>
@@ -579,6 +590,19 @@ describe('ChatSidebar.vue', () => {
     expect(wrapper.findAll('.chat-list-item').map((el) => el.text())).toEqual([
       'Notes chatNotes',
     ])
+    goToConfig.mockClear()
+    const chatMenuItems = wrapper
+      .getComponent({ name: 'DropdownMenu' })
+      .props('items') as Array<{ label: string; action: () => void }>
+    chatMenuItems.find((item) => item.label === 'chat.openProject')!.action()
+    expect(goToConfig).toHaveBeenCalledWith('ai-project:space:notes')
+
+    const newChat = wrapper.get('.sidebar-header button')
+    expect(newChat.text()).toBe('chat.newProjectChat')
+    await newChat.trigger('click')
+    expect(mocks.startProjectChat).toHaveBeenCalledWith('space:notes')
+    expect(mocks.startNewChat).not.toHaveBeenCalled()
+    expect(wrapper.get('.sidebar-project-filter-name').text()).toBe('Notes')
 
     await wrapper
       .get(
@@ -587,6 +611,9 @@ describe('ChatSidebar.vue', () => {
       .trigger('click')
     expect(wrapper.find('.sidebar-project-filter').exists()).toBe(false)
     expect(wrapper.findAll('.chat-list-item')).toHaveLength(3)
+    expect(newChat.text()).toBe('chat.newChat')
+    await newChat.trigger('click')
+    expect(mocks.startNewChat).toHaveBeenCalledOnce()
 
     wrapper.unmount()
   })

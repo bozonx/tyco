@@ -3,19 +3,26 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
 
 import AiChat from './AiChat.vue'
+import { useAiProfilesStore } from '../../stores/ai-profiles'
 import {
   loadFakeDesktop,
   type TestDesktop,
 } from '../../test/install-fake-desktop'
 
 const mocks = vi.hoisted(() => ({
+  goToConfig: vi.fn(),
+  closeAll: vi.fn(),
   input: { value: 'Next question', clear: vi.fn() },
   retryLastTurn: vi.fn(async () => 'Retried answer'),
   regenerateMessage: vi.fn(async () => 'New answer'),
   sendInput: vi.fn(async () => true),
   stopGeneration: vi.fn(),
   chatState: {
-    currentChatParams: { id: 'chat' },
+    profileId: undefined as string | undefined,
+    currentChatParams: {
+      id: 'chat',
+      projectId: undefined as string | undefined,
+    },
     messages: [
       { role: 'user', content: 'Question' },
       { role: 'assistant', content: 'Answer' },
@@ -50,7 +57,11 @@ vi.mock('../../stores/secrets', () => ({
 
 vi.mock('../../stores/menu-modals', () => ({
   MenuModals: { VOICE_RECOGNITION: 'voice' },
-  useMenuModalsStore: () => ({ currentStep: null }),
+  useMenuModalsStore: () => ({ currentStep: null, closeAll: mocks.closeAll }),
+}))
+
+vi.mock('../../navigation', () => ({
+  appNavigation: { goToConfig: mocks.goToConfig },
 }))
 
 vi.mock('../../composables/use-chat-voice-input', () => ({
@@ -84,6 +95,8 @@ describe('AiChat.vue', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.chatState.profileId = undefined
+    mocks.chatState.currentChatParams.projectId = undefined
     mocks.input.value = 'Next question'
     mocks.chatState.pendingImages = []
     mocks.chatState.attachedContext = []
@@ -99,6 +112,7 @@ describe('AiChat.vue', () => {
   function mountChat() {
     return shallowMount(AiChat, {
       global: {
+        plugins: [desktop.pinia],
         stubs: {
           InlineNotice: false,
           StateMessage: {
@@ -120,6 +134,40 @@ describe('AiChat.vue', () => {
       },
     })
   }
+
+  it('shows the unavailable project folder and opens its settings', async () => {
+    desktop.backend.handle('list_ai_profiles', () => [
+      {
+        id: 'space:writer',
+        name: 'Writer',
+        memoryMode: 'auto',
+        createdAt: 1,
+        updatedAt: 1,
+        projectPermissions: {
+          'space:notes': { read: 'allow', write: 'deny', delete: 'deny' },
+        },
+      },
+    ])
+    desktop.backend.handle('list_ai_projects', () => [
+      {
+        id: 'space:notes',
+        name: 'Notes',
+        isExternal: true,
+        isFolderUnavailable: true,
+        targetPath: '/missing/notes',
+        createdAt: 1,
+        updatedAt: 1,
+      },
+    ])
+    await useAiProfilesStore().loadAll()
+    mocks.chatState.profileId = 'space:writer'
+    mocks.chatState.currentChatParams.projectId = 'notes'
+    const wrapper = mountChat()
+    const warning = wrapper.get('.chat-project button')
+    expect(warning.text()).toBe('chat.projectFolderUnavailable')
+    await warning.trigger('click')
+    expect(mocks.goToConfig).toHaveBeenCalledWith('ai-project:space:notes')
+  })
 
   it('preserves an unrelated draft after retrying the failed turn', async () => {
     const wrapper = mountChat()
