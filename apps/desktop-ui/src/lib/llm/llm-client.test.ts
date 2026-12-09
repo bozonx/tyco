@@ -794,6 +794,24 @@ describe('llm-client stream', () => {
     ).rejects.toMatchObject({ kind: 'step_limit' })
   })
 
+  it('stops AI commands with tools before contacting a text-only model', async () => {
+    const fetch = vi.fn<FetchFunction>(async () =>
+      streamResponse(sse(['Just text']))
+    )
+    const { client } = setup(fetch)
+
+    await expect(
+      collect(client.stream('aiTask', prompt, { tools: clock() }))
+    ).rejects.toMatchObject({ kind: 'tools_unsupported' })
+    expect(fetch).not.toHaveBeenCalled()
+
+    await expect(
+      collect(client.stream('aiTask', prompt))
+    ).resolves.toContainEqual(
+      expect.objectContaining({ type: 'text', text: 'Just text' })
+    )
+  })
+
   it('reports a model that refuses tools', async () => {
     const fetch = vi.fn<FetchFunction>(async () =>
       jsonResponse(400, {

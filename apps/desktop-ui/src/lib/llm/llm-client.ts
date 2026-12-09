@@ -267,6 +267,12 @@ export function createLlmClient(deps: LlmClientDependencies): LlmClient {
     if (options.signal?.aborted) return
     const { config, model, deadline, signal } = startCall(task, options)
     const hasTools = Boolean(options.tools && Object.keys(options.tools).length)
+    if (task === 'aiTask' && hasTools && !model.canUseTools) {
+      throw new LlmError(
+        'tools_unsupported',
+        'The selected model does not support tool calling'
+      )
+    }
     let hasEmitted = false
     let text = ''
     let pendingApprovalCount = 0

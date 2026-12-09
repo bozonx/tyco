@@ -182,14 +182,18 @@ could otherwise send what it reads anywhere it is allowed to. A secret variable 
 address its value may be sent to, and TyCo sends it nowhere else. A call
 outside these settings is refused without connecting.
 
+Ordinary and profile AI commands use the default model under **Settings → LLM**
+unless you choose a different one under **Advanced** in the command editor.
+A command with tools needs a model that supports calling them. If the selected
+model becomes unavailable, choose another model or explicitly switch back to
+the default in the command editor.
+
 A **profile AI command** runs a saved prompt with the selected profile’s
 instructions (`SOUL.md`), read-only memory (when enabled on the profile and
 the command), and its own explicit permissions configured in the command
 editor — independent of the profile’s chat settings: a later change to the
-profile never widens what the command may do. Like any AI command, it runs on the AI commands
-model of the LLM settings unless you choose another under **Advanced** in the
-command editor; if that model is removed, the default is used again. You can
-create one from the profile’s settings page or the command library. It runs
+profile never widens what the command may do. You can create one from the
+profile’s settings page or the command library. It runs
 from the same places as other commands, including hotkeys, voice and the CLI.
 
 In the command editor you configure:

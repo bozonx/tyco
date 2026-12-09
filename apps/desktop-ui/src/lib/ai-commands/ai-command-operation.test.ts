@@ -158,9 +158,9 @@ function setup(
         }
       )
     },
-    getUnavailableReasonKey: () => undefined,
-    // a model the settings do not have gives way to the default
-    commandModelId: (modelId) => (modelId === 'fast' ? 'fast' : 'default'),
+    getUnavailableReasonKey: (modelId) =>
+      modelId === 'removed' ? 'commands.modelUnavailable' : undefined,
+    commandModelId: (modelId) => modelId ?? 'default',
     describeError: (error) => (error as Error).message,
   })
   const run = (
@@ -202,14 +202,19 @@ describe('createAiCommandOperation', () => {
   it('runs on the model of the command, or the default one', async () => {
     const own = aiCommand('a')
     own.operationConfig.modelId = 'fast'
-    const gone = aiCommand('b')
+    const inherited = aiCommand('b')
+    const gone = aiCommand('c')
     gone.operationConfig.modelId = 'removed'
-    const { run, calls } = setup([own, gone], {
+    const { run, calls } = setup([own, inherited, gone], {
       'Prompt of a': ['A'],
       'Prompt of b': ['B'],
     })
     await run(own)
-    await run(gone)
+    await run(inherited)
+    expect(await run(gone)).toMatchObject({
+      ok: false,
+      messageKey: 'commands.modelUnavailable',
+    })
     expect(calls.map((call) => call.modelId)).toEqual(['fast', 'default'])
   })
 

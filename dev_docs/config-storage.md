@@ -154,8 +154,8 @@ model of live correction, correction from the action menu and speech
 correction), `voiceCorrection` (`rule` only; runs on the `correction` model,
 on when `stt.correctionMode !== 'off'`), `translation` (`modelId`, `rule`, `qualityGateRule` for the review
 pass), `dialogTranslation` (`modelId`, `rule`; the dialog always translates
-with this model, without the review pass and with the translation glossary), `aiTask` (`modelId`; the model of every AI command, each of which
-has its own prompt), `rewrite` (`modelId`; shared by transformations and styling presets,
+with this model, without the review pass and with the translation glossary), `aiTask` (`modelId`; the default for ordinary and profile AI commands),
+`rewrite` (`modelId`; shared by transformations and styling presets,
 each with its own prompt). `modelId` is
 the one model that answers the task, empty when none is picked; a call that
 fails is not retried on another model.
@@ -200,7 +200,10 @@ menu to pick from; one transformation, style or language is an item of the
 An AI command is a command of the `core.aiTask` operation. Its `operationConfig` holds
 `prompt`, `tools` (the whitelist of its agent: `{ sourceKind, sourceId,
 toolName? }` references to commands, the web, plugin and MCP tools; the command
-itself never runs). The step limit of AI commands is configured globally via
+itself never runs), and an optional `modelId`. Both `core.aiTask` and
+`core.profileTask` inherit `llm.tasks.aiTask.modelId` when the command has no
+`modelId`. An unavailable explicit model blocks the run. The step limit of AI
+commands is configured globally via
 `commandAiMaxSteps` (1–50; `llm.maxToolSteps` when absent). The top-level
 `tools.sources` switches plugin and MCP tool sources off everywhere, by
 `<kind>:<id>`; `tools.sensitiveFiles` (`access`, `patterns`, both optional with

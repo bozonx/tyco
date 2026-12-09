@@ -16,11 +16,14 @@
 import { computed } from 'vue'
 
 import { useI18n } from '../../composables/use-i18n'
+import { useSettingsVariables } from '../../composables/use-settings-variables'
+import { usableModels } from '../../lib/llm/llm-catalog'
 import {
   modelLabel,
   normalizeLlmConfig,
   taskModel,
 } from '../../lib/llm/llm-config'
+import { withProviderVariables } from '../../lib/variables/command-variables'
 import FieldRow from '../common/FieldRow.vue'
 import FieldSelect from '../common/FieldSelect.vue'
 import type { UserConfig } from '@tyco/shared'
@@ -30,23 +33,43 @@ const props = defineProps<{ modelId?: string; userConfig?: UserConfig }>()
 const emit = defineEmits<{ update: [modelId: string | undefined] }>()
 const { t } = useI18n()
 
+const settingsVariables = useSettingsVariables()
+
 const modelOptions = computed(() => {
   const llm = normalizeLlmConfig(props.userConfig?.llm)
+  const usable = usableModels(withProviderVariables(llm, settingsVariables()))
+  const unavailable = t('commands.modelUnavailable')
+  const options = usable.map(({ model, provider }) => ({
+    id: model.id,
+    name: [
+      modelLabel(model),
+      provider.name?.trim() || provider.id,
+      ...(model.canUseTools ? [] : [t('chat.noToolCalling')]),
+    ].join(' · '),
+  }))
   const defaultModel = taskModel(llm, 'aiTask')
+  const defaultOption = options.find(({ id }) => id === defaultModel?.id)
   const selected = props.modelId
+  const savedModel = llm.models.find(({ id }) => id === selected)
   return [
     {
       id: '',
       name: t('commands.defaultModel', {
-        model: defaultModel
-          ? modelLabel(defaultModel)
-          : t('settings.taskModelNone'),
+        model:
+          defaultOption?.name ??
+          (defaultModel
+            ? `${modelLabel(defaultModel)} · ${unavailable}`
+            : t('settings.taskModelNone')),
       }),
     },
-    ...llm.models.map((model) => ({ id: model.id, name: modelLabel(model) })),
-    // a model gone from the settings: the command runs on the default
-    ...(selected && !llm.models.some((model) => model.id === selected)
-      ? [{ id: selected, name: t('commands.modelGone', { model: selected }) }]
+    ...options,
+    ...(selected && !options.some(({ id }) => id === selected)
+      ? [
+          {
+            id: selected,
+            name: `${savedModel ? modelLabel(savedModel) : selected} · ${unavailable}`,
+          },
+        ]
       : []),
   ]
 })

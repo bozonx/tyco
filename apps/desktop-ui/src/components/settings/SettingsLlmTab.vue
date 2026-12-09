@@ -136,13 +136,13 @@ import { useSettingsContext } from '../../composables/use-settings-context'
 import { useSettingsVariables } from '../../composables/use-settings-variables'
 import useToast from '../../composables/use-toast'
 import { describeError } from '../../lib/errors/describe-error'
+import { usableModels } from '../../lib/llm/llm-catalog'
 import { modelLabel } from '../../lib/llm/llm-config'
 import { createLlmConnectionChecker } from '../../lib/llm/llm-connection'
 import { createLlmSettingsModel } from '../../lib/llm/llm-settings-model'
-import { httpOrigin } from '../../lib/net/secrets'
 import { createTauriTransport, tauriNetIpc } from '../../lib/net/tauri-net'
 import { createSecretKeyEditor } from '../../lib/settings/secret-key-editor'
-import { providerBaseUrl } from '../../lib/variables/command-variables'
+import { withProviderVariables } from '../../lib/variables/command-variables'
 import { useSecretsStore } from '../../stores/secrets'
 import Button from '../common/Button.vue'
 import ConfirmModal from '../common/ConfirmModal.vue'
@@ -170,7 +170,7 @@ const TASK_LABEL_KEYS = {
   dialogTranslation: 'settings.dialogTranslationTask',
   correction: 'settings.textCorrection',
   rewrite: 'settings.textRewrite',
-  aiTask: 'settings.aiCommands',
+  aiTask: 'commands.aiTaskModel',
 } as const
 
 /** Where each model is used and what to pick for it */
@@ -187,11 +187,6 @@ const { draft: userConfig, operations } = useSettingsContext()
 const llm = computed(() => userConfig.value.llm)
 const { toastKey, toastError, toastText } = useToast()
 const settingsVariables = useSettingsVariables()
-/** The origin of a custom provider as it is on this device */
-const originHere = (provider: LlmProvider) => {
-  const url = providerBaseUrl(provider, settingsVariables())
-  return url.ok ? httpOrigin(url.value) : null
-}
 const secretsStore = useSecretsStore()
 const checkLlmConnection = createLlmConnectionChecker({
   fetch: createTauriTransport(tauriNetIpc).fetch,
@@ -321,23 +316,16 @@ function confirmProviderRemoval() {
 }
 
 const modelOptions = computed(() =>
-  llm.value.models
-    .filter((model) => {
-      const provider = llm.value.providers.find(
-        (item) => item.id === model.providerId
-      )
-      return (
-        Boolean(model.providerModelId.trim()) &&
-        Boolean(
-          provider &&
-          (provider.type !== 'openaiCompatible' || originHere(provider))
-        )
-      )
-    })
-    .map((model) => ({
+  usableModels(withProviderVariables(llm.value, settingsVariables())).map(
+    ({ model, provider }) => ({
       id: model.id,
-      name: `${modelLabel(model)} · ${providerName(model.providerId)}`,
-    }))
+      name: [
+        modelLabel(model),
+        providerName(provider.id),
+        ...(model.canUseTools ? [] : [t('chat.noToolCalling')]),
+      ].join(' · '),
+    })
+  )
 )
 
 const taskModelOptions = computed(() => [

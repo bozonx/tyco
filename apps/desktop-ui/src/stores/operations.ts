@@ -12,6 +12,7 @@ import { executeWebhook } from '../lib/custom-actions/webhook-executor'
 import { translate } from '../lib/i18n'
 import { createDesktopInsertion } from '../lib/ipc/desktop-insertion'
 import { resultOrThrow } from '../lib/ipc/ipc-model'
+import { usableModels } from '../lib/llm/llm-catalog'
 import { normalizeLlmConfig } from '../lib/llm/llm-config'
 import { describeError } from '../lib/errors/describe-error'
 import { isSecretUsable } from '../lib/net/secrets'
@@ -54,6 +55,7 @@ import { useAiProfilesStore } from './ai-profiles'
 import { useDesktopStore } from './desktop'
 import {
   deviceVariableValues,
+  withProviderVariables,
   type CommandEnvironment,
 } from '../lib/variables/command-variables'
 import { useIpcStore } from './ipc'
@@ -93,13 +95,14 @@ export const useOperationsStore = defineStore('tools', () => {
       ? undefined
       : 'operations.noLlm'
 
-  /** A model of a command gone from the settings falls back to the default */
   const commandModelId = (modelId?: string) => {
-    const llm = normalizeLlmConfig(desktopStore.userConfig?.llm)
-    const has = (id: string | undefined) =>
-      id ? llm.models.some((model) => model.id === id) : false
-    if (has(modelId)) return modelId
-    return has(llm.tasks.aiTask.modelId) ? llm.tasks.aiTask.modelId : undefined
+    const llm = withProviderVariables(
+      normalizeLlmConfig(desktopStore.userConfig?.llm),
+      environment().variables
+    )
+    const selectedId = modelId ?? llm.tasks.aiTask.modelId
+    return usableModels(llm).find(({ model }) => model.id === selectedId)?.model
+      .id
   }
 
   // the chat hands itself in: the registry does not depend on it
@@ -278,7 +281,11 @@ export const useOperationsStore = defineStore('tools', () => {
         : run.value
     },
     getUnavailableReasonKey: (modelId) =>
-      commandModelId(modelId) ? undefined : 'operations.noLlm',
+      commandModelId(modelId)
+        ? undefined
+        : modelId
+          ? 'commands.modelUnavailable'
+          : 'operations.noLlm',
     commandModelId,
     describeError: (error) => describeError(error, translate),
     variables: () => environment().variables,

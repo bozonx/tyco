@@ -44,12 +44,14 @@ export function createProfileCommandRuntime(
     if (!profileId || !commandId) return undefined
     const profile = await deps.loadProfile(profileId).catch(() => undefined)
     if (!profile) return undefined
+    const modelId = deps.modelId(config)
+    if (!modelId) return undefined
     const scope = profileCommandScope(config, commandId, deps.catalog())
     return {
       scope,
       profile,
       memoryMode: profileCommandMemoryMode(config, profile),
-      modelId: deps.modelId(config),
+      modelId,
       providers: deps.providers(scope, profile),
     }
   }
@@ -62,7 +64,8 @@ export function createProfileCommandRuntime(
         return 'desktopErrors.workspaceUnavailable'
       if (deps.isProfileMissing?.(profileCommandProfileKey(config)))
         return 'operations.profileTaskUnavailable'
-      return deps.modelId(config) ? undefined : 'operations.noLlm'
+      if (deps.modelId(config)) return undefined
+      return config.modelId ? 'commands.modelUnavailable' : 'operations.noLlm'
     },
     async prepare(config, call) {
       const commandId = call.command?.id ?? ''

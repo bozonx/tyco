@@ -85,7 +85,7 @@
       <SettingsTaskModel
         task="aiTask"
         :label="t('commands.aiTaskModel')"
-        :info="t('commands.aiDescription')"
+        :info="t('settings.taskInfoAiTask')"
       />
       <FieldRow
         :label="t('commands.runTimeoutLabel')"

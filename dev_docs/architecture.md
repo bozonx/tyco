@@ -166,6 +166,7 @@ profile files (`workspace/`) and connected projects. The boundary: the profile
 gives the context (instructions, memory, which folders exist), the command
 gives every permission, so a change of the profile never widens a command.
 The model follows `llm.tasks.aiTask` unless `modelId` is set on the command.
+An unavailable explicit model blocks the run, just as for `core.aiTask`.
 Memory is capped at read-only, with no automatic compaction, and is off when
 the profile or the command (`memoryMode: 'off'`) turns it off
 (`profileCommandMemoryMode`); off leaves the memory block out of the prompt

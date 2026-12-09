@@ -67,10 +67,7 @@ export interface AiCommandOperationDependencies extends AiCommandRunnerDependenc
   ) => Promise<OperationResult>
   /** Why the agent cannot run on the model of its command, as an i18n key */
   getUnavailableReasonKey: (modelId?: string) => string | undefined
-  /**
-   * The model a command runs on: its own while the settings have it, else the
-   * AI command model
-   */
+  /** Resolves the command model or the default when the command inherits it */
   commandModelId?: (modelId?: string) => string | undefined
   /** A message for a failure of the LLM */
   describeError: (error: unknown) => string
@@ -210,9 +207,6 @@ export function createAiCommandOperation(
       const profileConfig = profileDeps
         ? profileCommandOperationConfigOf(call.config)
         : undefined
-      const reason =
-        profileConfig && profileDeps?.getUnavailableReasonKey(profileConfig)
-      if (reason) return { ok: false, messageKey: reason }
       const saved = profileConfig
         ? {
             prompt: profileConfig.prompt,
@@ -220,6 +214,13 @@ export function createAiCommandOperation(
             modelId: profileConfig.modelId,
           }
         : aiCommandOperationConfigOf(call.config)
+      const reason = profileConfig
+        ? profileDeps?.getUnavailableReasonKey(profileConfig)
+        : deps.getUnavailableReasonKey(saved.modelId)
+      if (reason) return { ok: false, messageKey: reason }
+      const modelId = profileConfig
+        ? undefined
+        : deps.commandModelId?.(saved.modelId)
       if (!saved.prompt.trim())
         return { ok: false, messageKey: 'commands.errorNoPrompt' }
       const prompt = substituteVariables(
@@ -289,9 +290,7 @@ export function createAiCommandOperation(
           call.isQuiet
         )
         const content = await run(config, message, tools, {
-          ...(!profileConfig && deps.commandModelId
-            ? { modelId: deps.commandModelId(saved.modelId) }
-            : {}),
+          modelId,
           signal: call.signal,
           isQuiet: call.isQuiet,
           ...(call.command ? { commandId: call.command.id } : {}),

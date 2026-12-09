@@ -440,7 +440,7 @@ describe('SettingsLlmTab.vue', () => {
       'settings.dialogTranslationTask',
       'settings.textCorrection',
       'settings.textRewrite',
-      'settings.aiCommands',
+      'commands.aiTaskModel',
       'settings.chatImageQuality',
       'settings.maxToolSteps',
       'settings.webJinaApiKey',
