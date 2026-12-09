@@ -91,6 +91,10 @@ import {
   runCommandTest,
 } from '../../lib/commands/command-test-run'
 import { createScriptActionClient } from '../../lib/custom-actions/script-action-client'
+import {
+  PROFILE_COMMAND_OPERATION_ID,
+  profileCommandOperationConfigOf,
+} from '../../lib/profile-commands/profile-command-config'
 import { useDesktopStore } from '../../stores/desktop'
 import { useIpcStore } from '../../stores/ipc'
 import { useOperationsStore } from '../../stores/operations'
@@ -127,9 +131,17 @@ const takesText = computed(
  * runs, a webhook is sent
  */
 const runsOtherCommands = computed(() => {
-  if (props.command.operationId !== AI_COMMAND_OPERATION_ID) return false
-  const config = aiCommandOperationConfigOf(props.command.operationConfig)
-  return config.tools.some((ref) => ref.sourceKind === 'commands')
+  if (props.command.operationId === AI_COMMAND_OPERATION_ID) {
+    const config = aiCommandOperationConfigOf(props.command.operationConfig)
+    return config.tools.some((ref) => ref.sourceKind === 'commands')
+  }
+  if (props.command.operationId === PROFILE_COMMAND_OPERATION_ID) {
+    const config = profileCommandOperationConfigOf(
+      props.command.operationConfig
+    )
+    return config.tools.some((ref) => ref.sourceKind === 'commands')
+  }
+  return false
 })
 /** A name or a warning alone does not keep the command from running */
 const hasIssues = computed(() =>

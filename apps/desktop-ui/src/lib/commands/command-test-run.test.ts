@@ -332,10 +332,11 @@ describe('runCommandTest', () => {
 })
 
 describe('canTestCommand', () => {
-  it('tests scripts, webhooks and AI commands', () => {
+  it('tests scripts, webhooks and AI/profile commands', () => {
     expect(canTestCommand(createCommand('script', 's'))).toBe(true)
     expect(canTestCommand(createCommand('webhook', 'w'))).toBe(true)
     expect(canTestCommand(createCommand('core.aiTask', 'ai'))).toBe(true)
+    expect(canTestCommand(createCommand('core.profileTask', 'p'))).toBe(true)
     expect(canTestCommand(createCommand('core.translate', 't'))).toBe(false)
   })
 })

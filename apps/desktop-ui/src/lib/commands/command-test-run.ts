@@ -61,11 +61,15 @@ export type CommandTestResult =
   | { kind: 'error'; messageKey?: string; message?: string }
   | { kind: 'cancelled' }
 
-/** The commands the editor can test: a script, a webhook or an AI command */
+/**
+ * The commands the editor can test: a script, a webhook or an AI/profile
+ * command
+ */
 export const canTestCommand = (command: CommandConfig): boolean =>
   command.operationId === 'script' ||
   command.operationId === 'webhook' ||
-  command.operationId === 'core.aiTask'
+  command.operationId === 'core.aiTask' ||
+  command.operationId === 'core.profileTask'
 
 /**
  * Runs `command` on `text` as it is configured, but keeps the output: nothing

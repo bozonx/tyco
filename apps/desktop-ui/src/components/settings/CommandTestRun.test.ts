@@ -156,4 +156,18 @@ describe('CommandTestRun.vue', () => {
     expect(wrapper.get('button').attributes('disabled')).toBeDefined()
     expect(wrapper.text()).toContain('commands.testFixIssues')
   })
+
+  it('warns when a profile command can run other commands', () => {
+    const profileCommand: CommandConfig = {
+      ...createCommand('core.profileTask', 'p1'),
+      name: 'Review',
+      operationConfig: {
+        profileId: 'prof1',
+        prompt: 'Check it',
+        tools: [{ sourceKind: 'commands', sourceId: 'commands', name: 'sc1' }],
+      },
+    }
+    const wrapper = mountRun(profileCommand)
+    expect(wrapper.text()).toContain('commands.testRunsAllowedCommands')
+  })
 })
