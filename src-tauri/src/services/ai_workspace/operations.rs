@@ -749,6 +749,56 @@ pub fn create_project_for_profile(
     Ok(revision)
 }
 
+/// Creates an internal project for a profile chat under the workspace lock.
+pub fn create_internal_project_from_chat(
+    root: &Path,
+    paths: &ProjectPaths,
+    config: &serde_json::Value,
+    profile_ref: &str,
+    name: &str,
+) -> Result<AiProject, AppError> {
+    use crate::services::ai_tools::permissions::{
+        is_core_tool_enabled, is_tool_available, CORE_SOURCE_KIND, CREATE_PROJECT_TOOL,
+        PROJECTS_SOURCE_ID,
+    };
+
+    let (workspace_id, profile_id) = super::split_ref(profile_ref);
+    let profile = get_profile(root, profile_id)?;
+    if !is_tool_available(
+        config,
+        CORE_SOURCE_KIND,
+        PROJECTS_SOURCE_ID,
+        CREATE_PROJECT_TOOL,
+    ) || !is_core_tool_enabled(&profile, PROJECTS_SOURCE_ID, CREATE_PROJECT_TOOL)
+    {
+        return Err(AppError::invalid_input(
+            "create_project is not enabled here",
+        ));
+    }
+
+    let now = crate::services::clock::now_ms();
+    let mut project = AiProject {
+        id: super::join_ref(workspace_id, &crate::services::random_id::new_uuid()),
+        name: name.trim().to_owned(),
+        description: None,
+        is_external: false,
+        target_path: None,
+        created_at: now,
+        updated_at: now,
+        revision: None,
+        is_inside_synced_folder: None,
+        is_folder_unavailable: None,
+        last_used_at: None,
+    };
+    project.revision = Some(create_project_for_profile(
+        root,
+        paths,
+        project.clone(),
+        Some(profile_ref),
+    )?);
+    Ok(project)
+}
+
 /// Updates the project. The folder given for an external project becomes
 /// its folder on this device; none given leaves the one it has here. The
 /// description is checked against `expected_revision` as [`save_profile`]

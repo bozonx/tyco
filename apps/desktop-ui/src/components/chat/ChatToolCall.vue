@@ -40,6 +40,15 @@
         </span>
       </template>
     </DisclosureHeader>
+    <Button
+      v-if="createdProject"
+      variant="ghost"
+      size="sm"
+      icon="mdi:folder-outline"
+      @click="openCreatedProject"
+    >
+      {{ createdProject.name }}
+    </Button>
     <div v-if="isExpanded" :id="detailsId" class="tool-call-details selectable">
       <ChatToolChange
         v-if="isAwaitingAnswer && preview?.kind === 'file-change'"
@@ -82,8 +91,12 @@ import type { ChatToolAnswer } from '../../lib/chat-tools/chat-tool-policy'
 import type { ChatToolPreview } from '../../lib/chat-tools/chat-tool-registry'
 import { fileLocationsOfInput } from '../../lib/chat-tools/file-location'
 import { FILE_TOOL_NAMES } from '../../lib/chat-tools/file-tools'
+import { CREATE_PROJECT_TOOL } from '../../lib/chat-tools/project-tools'
+import { projectTab } from '../../lib/settings/settings-navigation'
+import { appNavigation } from '../../navigation'
 import { useAiProfilesStore } from '../../stores/ai-profiles'
 import AppIcon from '../common/AppIcon.vue'
+import Button from '../common/Button.vue'
 import DisclosureHeader from '../common/DisclosureHeader.vue'
 import ChatMemoryChangeCard from './ChatMemoryChangeCard.vue'
 import ChatToolApproval from './ChatToolApproval.vue'
@@ -154,6 +167,33 @@ const LOCATION_KEYS = {
 } as const
 
 const aiProfilesStore = useAiProfilesStore()
+const createdProject = computed(() => {
+  if (
+    props.call.toolName !== CREATE_PROJECT_TOOL.name ||
+    props.call.state !== 'done' ||
+    !props.result ||
+    props.result.isError
+  )
+    return undefined
+  try {
+    const output: unknown = JSON.parse(props.result.output)
+    if (
+      output &&
+      typeof output === 'object' &&
+      'id' in output &&
+      typeof output.id === 'string'
+    )
+      return aiProfilesStore.getProject(output.id)
+  } catch {
+    // The result may have been clipped to the conversation's output budget.
+  }
+  return undefined
+})
+
+function openCreatedProject() {
+  if (createdProject.value)
+    void appNavigation.goToConfig(projectTab(createdProject.value.id))
+}
 
 /**
  * Where a file tool call works: the chat's files, the profile files or a

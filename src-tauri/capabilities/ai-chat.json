@@ -12,6 +12,7 @@
     "allow-save-ai-profile",
     "allow-list-ai-file-roots",
     "allow-run-ai-file-tool",
+    "allow-run-ai-project-create",
     "allow-preview-ai-file-change",
     "allow-read-ai-file-bytes",
     "allow-run-ai-web-tool",

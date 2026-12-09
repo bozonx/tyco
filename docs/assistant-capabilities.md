@@ -45,7 +45,10 @@ something new.
   you can connect or disconnect a project and choose its access level. In a
   project chat, relative file paths start inside that project. If the project
   is removed or disconnected, the chat continues with the profile's usual
-  file access.
+  file access. When you ask in a profile chat, the assistant can create an
+  internal project in the profile's workspace. The profile can immediately
+  read and write its files and asks before deleting files. You connect external
+  folders yourself.
 
   | Level                       | Read | Write | Delete |
   | --------------------------- | ---- | ----- | ------ |
@@ -148,9 +151,9 @@ profile's command to delegate to it).
   clipboard or selection, no control of windows, mouse or keyboard. Data gets
   to the assistant only when you give it: by pasting, attaching, taking a
   screenshot yourself or with a hotkey.
-- No tool changes settings, permissions, the list of tools, profiles, projects
-  or commands. Nothing an assistant reads — a web page, a file, a tool's output
-  — can raise its permissions.
+- Tools cannot change settings, the list of tools, profiles, commands, or
+  permissions for existing projects. Nothing an assistant reads can grant
+  access to existing data.
 - Profile chats follow the profile’s confirmation settings. Both types of AI
   command run without asking.
 

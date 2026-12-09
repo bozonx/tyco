@@ -501,6 +501,10 @@ export interface DesktopCommands {
     }
     result: HttpToolOutput
   }
+  run_ai_project_create: {
+    args: { context: ToolCallContext; name: string }
+    result: AiProject
+  }
   run_ai_web_tool: {
     args: {
       context: ToolCallContext

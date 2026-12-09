@@ -5,6 +5,7 @@ import {
   type AiFileRoot,
   type AiFileToolOutput,
   type AiFileToolRequest,
+  type AiProject,
   type AiWebToolOutput,
   type AiWebToolRequest,
   type CommandConfig,
@@ -54,6 +55,7 @@ import {
   type PluginChatToolsDependencies,
 } from './plugin-chat-tools'
 import type { SystemContext } from '../system-context/system-context'
+import { createProjectToolProvider } from './project-tools'
 import { createSystemToolProvider } from './system-tools'
 import { toolCallContextOf, type ToolScope } from './tool-catalog'
 import { createWebToolProvider } from './web-tools'
@@ -69,6 +71,10 @@ const fileToolArgs = (scope: FileToolScope): FileToolArgs => ({
 })
 
 export interface DesktopChatToolsInvoke {
+  (
+    command: 'run_ai_project_create',
+    args: { context: ToolCallContext; name: string }
+  ): Promise<AiProject>
   (command: 'list_ai_file_roots', args: FileToolArgs): Promise<AiFileRoot[]>
   (
     command: 'run_ai_file_tool',
@@ -162,6 +168,7 @@ export interface DesktopChatToolsInvoke {
 export const CHAT_TOOL_COMMANDS = [
   'list_ai_file_roots',
   'run_ai_file_tool',
+  'run_ai_project_create',
   'preview_ai_file_change',
   'read_ai_file_bytes',
   'run_ai_web_tool',
@@ -461,6 +468,9 @@ export function createDesktopChatToolProviders(
   return () => [
     replyBlocksToolProvider,
     fileToolProvider,
+    createProjectToolProvider((context, name) =>
+      deps.invoke('run_ai_project_create', { context, name })
+    ),
     memoryToolProvider,
     webToolProvider,
     ...(httpToolProvider ? [httpToolProvider] : []),

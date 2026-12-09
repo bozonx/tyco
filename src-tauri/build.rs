@@ -167,6 +167,7 @@ fn main() {
             "restore_previous_plugin_package",
             "rewrite_ai_profile_memory",
             "run_ai_file_tool",
+            "run_ai_project_create",
             "run_ai_web_tool",
             "prepare_ai_http_request",
             "run_ai_http_request",

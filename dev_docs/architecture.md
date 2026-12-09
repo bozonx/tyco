@@ -95,9 +95,13 @@ the projects of its AI workspace; an outside folder is reached only as an
 external project.
 Plugins and commands may reach further, but only because the user installed or
 wrote them. There is no computer use: no screen, clipboard, selection or window
-tools. No tool changes settings, permissions, profiles, projects or commands
-(`TOOL_COMMANDS` in `services/ai_tools/permissions.rs` and
-`CHAT_TOOL_COMMANDS` in `desktop-chat-tools.ts` keep the list).
+tools. The profile chat's `create_project` tool creates a new internal
+project in the profile's workspace and connects it to that profile with read
+and write allowed and delete set to ask. It returns the project reference and
+the file-tool path for work in the same turn. Existing projects, permissions,
+settings and commands are managed through the app UI. (`TOOL_COMMANDS` in
+`services/ai_tools/permissions.rs` and `CHAT_TOOL_COMMANDS` in
+`desktop-chat-tools.ts` keep the IPC list.)
 
 **Sources.** Every `ChatToolDefinition` names its `source` (`core`, `plugin`,
 `mcp`, `commands` + id) and its `annotations`, the MCP tool annotations:

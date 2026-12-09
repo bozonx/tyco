@@ -1,9 +1,9 @@
-use tauri::AppHandle;
-use tauri::Manager;
+use tauri::{AppHandle, Manager, WebviewWindow};
 
 use super::run_blocking;
 use crate::{
     errors::AppError,
+    services::ai_tools::permissions::{self, ToolCallContext},
     services::ai_workspace::{
         self, AiProfile, AiProject, ProfileMemoryChange, ProfileMemoryJournalEntry,
         ProfileMemoryJournalFile, ProfileMemorySearchResult, ProfileMemoryTopic, ProfileSoul,
@@ -253,6 +253,25 @@ pub async fn create_ai_project(
         let workspace_id = ai_workspace::split_ref(&project.id).0.to_owned();
         ai_workspace::with_projects(&app, &workspace_id, |dir, paths| {
             ai_workspace::create_project_for_profile(dir, paths, project, profile_id.as_deref())
+        })
+    })
+    .await?
+}
+
+#[tauri::command]
+pub async fn run_ai_project_create(
+    app: AppHandle,
+    window: WebviewWindow,
+    context: ToolCallContext,
+    name: String,
+) -> Result<AiProject, AppError> {
+    super::ai_web::ensure_run_context(&app, &window, &context)?;
+    run_blocking(move || {
+        let profile_ref = permissions::ensure_project_create_context(&context)?;
+        let (workspace_id, _) = ai_workspace::split_ref(profile_ref);
+        let config = app.state::<crate::state::AppState>().user_config();
+        ai_workspace::with_projects(&app, workspace_id, |dir, paths| {
+            ai_workspace::create_internal_project_from_chat(dir, paths, &config, profile_ref, &name)
         })
     })
     .await?

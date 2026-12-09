@@ -1,10 +1,12 @@
 import type { ToolAnnotations, ToolPolicy } from '@tyco/shared'
 
 import { FILE_TOOL_CATALOG } from './file-tools'
+import { CREATE_PROJECT_TOOL } from './project-tools'
 import { SYSTEM_TOOL_CATALOG } from './system-tools'
 import {
   FILES_SOURCE,
   HTTP_REQUEST_TOOL,
+  PROJECTS_SOURCE,
   HTTP_SOURCE,
   SYSTEM_SOURCE,
   WEB_READ_TOOL,
@@ -49,6 +51,12 @@ export const CORE_CATALOG: readonly CatalogSourceEntry[] = [
     notesKey: 'chatTools.files.groupNotes',
     icon: 'mdi:folder-outline',
     tools: FILE_TOOL_CATALOG.map((tool) => ({ ...tool, source: FILES_SOURCE })),
+  },
+  {
+    source: PROJECTS_SOURCE,
+    labelKey: 'settings.projectsTitle',
+    icon: 'mdi:folder-plus-outline',
+    tools: [CREATE_PROJECT_TOOL],
   },
   {
     source: WEB_SOURCE,

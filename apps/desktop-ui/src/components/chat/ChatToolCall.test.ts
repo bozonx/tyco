@@ -5,6 +5,8 @@ import {
   installFakeDesktop,
   type TestDesktop,
 } from '../../test/install-fake-desktop'
+import { appNavigation } from '../../navigation'
+import { useAiProfilesStore } from '../../stores/ai-profiles'
 import ChatToolCall from './ChatToolCall.vue'
 
 vi.mock('../../composables/use-i18n', () => ({
@@ -30,6 +32,36 @@ describe('ChatToolCall', () => {
   })
 
   afterEach(() => desktop.dispose())
+
+  it('opens a created project from the tool result', async () => {
+    const project = {
+      id: 'shared:notes',
+      name: 'Notes',
+      isExternal: false,
+      createdAt: 1,
+      updatedAt: 1,
+    }
+    desktop.backend.handle('list_ai_projects', () => [project])
+    await useAiProfilesStore().loadAll()
+    const goToConfig = vi.spyOn(appNavigation, 'goToConfig').mockResolvedValue()
+    const wrapper = mount(ChatToolCall, {
+      props: {
+        call: { ...call, toolName: 'create_project', input: { name: 'Notes' } },
+        result: {
+          type: 'tool-result',
+          toolCallId: call.toolCallId,
+          toolName: 'create_project',
+          output: JSON.stringify({ id: project.id, path: 'projects/notes/' }),
+        },
+      },
+    })
+
+    const link = wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'Notes')!
+    await link.trigger('click')
+    expect(goToConfig).toHaveBeenCalledWith('ai-project:shared:notes')
+  })
 
   it('marks a file call with the places of its paths', () => {
     const locations = (input: object, toolName = 'move_path') =>

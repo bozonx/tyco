@@ -42,6 +42,93 @@ describe('desktop-chat-tools', () => {
     })
   })
 
+  it('creates a project from a profile chat and writes to it in the same turn', async () => {
+    const project = { id: 'shared:notes', name: 'Notes' }
+    const root = 'projects/notes'
+    const path = `${root}/plan.md`
+    let isCreated = false
+    const invoke = vi.fn(async (command: string) => {
+      switch (command) {
+        case 'list_ai_file_roots':
+          return isCreated
+            ? [{ path: root, read: 'allow', write: 'allow', delete: 'ask' }]
+            : []
+        case 'run_ai_project_create':
+          isCreated = true
+          return project
+        case 'run_ai_file_tool':
+          return { operation: 'writeFile', path }
+        default:
+          throw new Error(`Unexpected command: ${command}`)
+      }
+    })
+    const context = { kind: 'profile', profileId: 'shared:writer' }
+    const deps = {
+      getMaxStepCount: () => 4,
+      invoke: invoke as unknown as DesktopChatToolsInvoke,
+      canUseTools: () => true,
+      warn: vi.fn(),
+      isDebugEnabled: () => false,
+    }
+    const chat = createDesktopChatTools({
+      ...deps,
+      profileId: context.profileId,
+    })
+    const turn = await chat.turnTools('model', 5000, toolSettings())
+    const { tools, toolApproval } = turn.tools!.tools!
+    const createInput = { name: ' Notes ' }
+    if (typeof toolApproval !== 'function')
+      throw new Error('Expected a tool approval function')
+    expect(
+      toolApproval({
+        toolCall: {
+          toolName: 'create_project',
+          toolCallId: 'create',
+          input: createInput,
+        },
+      } as never)
+    ).toBe('user-approval')
+    const call = (name: string, input: unknown, toolCallId: string) =>
+      tools[name].execute!(input, { toolCallId, messages: [] } as never)
+    const created = await call('create_project', createInput, 'create')
+    expect(JSON.parse(created as string)).toEqual({
+      ...project,
+      path: `${root}/`,
+    })
+    expect(invoke).toHaveBeenCalledWith('run_ai_project_create', {
+      context,
+      name: 'Notes',
+    })
+
+    await call(
+      'write_file',
+      { path, content: '# Plan', createOnly: true },
+      'write'
+    )
+    expect(invoke).toHaveBeenCalledWith('run_ai_file_tool', {
+      context,
+      attachments: [],
+      request: {
+        operation: 'writeFile',
+        path,
+        content: '# Plan',
+        createOnly: true,
+      },
+    })
+
+    const off = await chat.turnTools(
+      'model',
+      5000,
+      toolSettings({ tools: { 'core:projects:create_project': 'off' } })
+    )
+    expect(off.tools?.tools?.tools).not.toHaveProperty('create_project')
+
+    const askAi = createDesktopChatTools({ ...deps, profileId: null })
+    expect(
+      (await askAi.turnTools('model', 5000)).tools?.tools?.tools
+    ).not.toHaveProperty('create_project')
+  })
+
   it('includes debug tools when debug mode is enabled and omits tools when model lacks support', async () => {
     const invoke = vi.fn(async () => []) as unknown as DesktopChatToolsInvoke
     let supported = true
@@ -230,7 +317,9 @@ describe('desktop-chat-tools commands', () => {
     )
     expect(called.length).toBeGreaterThan(0)
     for (const command of called) expect(CHAT_TOOL_COMMANDS).toContain(command)
-    for (const command of CHAT_TOOL_COMMANDS)
+    for (const command of CHAT_TOOL_COMMANDS) {
+      if (command === 'run_ai_project_create') continue
       expect(command).not.toMatch(/config|save_ai_profile|update|project/)
+    }
   })
 })

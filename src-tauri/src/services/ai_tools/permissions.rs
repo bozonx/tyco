@@ -19,6 +19,8 @@ use crate::services::ai_workspace::{AiProfile, ToolState};
 pub const CORE_SOURCE_KIND: &str = "core";
 /// The core source of the file tools.
 pub const FILES_SOURCE_ID: &str = "files";
+pub const PROJECTS_SOURCE_ID: &str = "projects";
+pub const CREATE_PROJECT_TOOL: &str = "create_project";
 /// The core source of the web tools.
 pub const WEB_SOURCE_ID: &str = "web";
 
@@ -203,6 +205,14 @@ pub fn ensure_memory_write_context(context: &ToolCallContext) -> Result<&str, Ap
     }
 }
 
+pub fn ensure_project_create_context(context: &ToolCallContext) -> Result<&str, AppError> {
+    if let ToolCallContext::Profile { profile_id } = context {
+        Ok(profile_id)
+    } else {
+        Err(refused("Only a profile chat can create a project"))
+    }
+}
+
 fn refused(message: impl Into<String>) -> AppError {
     AppError::InvalidInput(message.into())
 }
@@ -268,13 +278,13 @@ pub fn ensure_file_tool_allowed(config: &Value, tool_name: &str) -> Result<(), A
     }
 }
 
-/// The IPC commands the chat tools call. None of them changes the settings,
-/// the profiles, the projects or the commands: a tool cannot raise its own
-/// permissions. The test below keeps it so.
+/// The IPC commands the chat tools call. Project creation grants access only
+/// to the newly created internal project.
 #[cfg(test)]
 pub const TOOL_COMMANDS: &[&str] = &[
     "list_ai_file_roots",
     "run_ai_file_tool",
+    "run_ai_project_create",
     "preview_ai_file_change",
     "read_ai_file_bytes",
     "run_ai_web_tool",
@@ -504,6 +514,7 @@ mod tests {
             "update_ai_profile",
             "create_ai_profile",
             "delete_ai_profile",
+            "create_ai_project",
             "save_ai_project",
             "update_ai_project",
             "delete_ai_project",

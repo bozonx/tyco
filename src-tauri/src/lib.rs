@@ -290,6 +290,7 @@ pub fn run() {
             commands::ai_workspace::save_compacted_ai_profile_memory,
             commands::ai_workspace::create_ai_profile,
             commands::ai_workspace::create_ai_project,
+            commands::ai_workspace::run_ai_project_create,
             commands::ai_workspace::delete_ai_profile,
             commands::ai_workspace::delete_ai_project,
             commands::ai_workspace::get_ai_profile,

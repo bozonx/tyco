@@ -36,6 +36,7 @@ export interface ToolSourceRef {
 /** The built-in sources */
 export const CORE_SOURCE_IDS = {
   files: 'files',
+  projects: 'projects',
   web: 'web',
   http: 'http',
   memory: 'memory',
@@ -49,6 +50,7 @@ export const coreSource = (
   id: (typeof CORE_SOURCE_IDS)[keyof typeof CORE_SOURCE_IDS]
 ): ToolSourceRef => ({ kind: 'core', id })
 
+export const PROJECTS_SOURCE = coreSource(CORE_SOURCE_IDS.projects)
 export const FILES_SOURCE = coreSource(CORE_SOURCE_IDS.files)
 export const WEB_SOURCE = coreSource(CORE_SOURCE_IDS.web)
 export const HTTP_SOURCE = coreSource(CORE_SOURCE_IDS.http)
@@ -523,6 +525,12 @@ export function isQuietTool(source: ToolSourceRef, name?: string): boolean {
  * tool that requests confirmation.
  */
 export function toolStateIn(scope: ToolScope, tool: CatalogTool): ToolState {
+  if (
+    tool.source.kind === 'core' &&
+    tool.source.id === CORE_SOURCE_IDS.projects &&
+    scope.kind !== 'profile'
+  )
+    return 'off'
   switch (scope.kind) {
     case 'askAi':
       if (tool.source.kind !== 'core' || !ASK_AI_CORE_IDS.has(tool.source.id))

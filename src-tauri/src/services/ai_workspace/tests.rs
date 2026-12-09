@@ -90,6 +90,74 @@ fn creating_a_project_from_a_profile_grants_write_and_asks_before_delete() {
 }
 
 #[test]
+fn a_chat_creates_only_an_internal_project_for_its_profile() {
+    use crate::services::ai_tools::files::{AiFileToolRequest, Attachments, ConversationFiles};
+    use serde_json::json;
+
+    let workspace = TestDir::new("project_from_chat");
+    let root = workspace.as_ref();
+    create_profile(root, profile("author", 1), "").unwrap();
+    create_profile(root, profile("other", 1), "").unwrap();
+
+    let disabled =
+        json!({"tools": {"tools": {"core:projects:create_project": {"isEnabled": false}}}});
+    assert!(
+        create_internal_project_from_chat(root, &paths(), &disabled, "v:author", "Notes").is_err()
+    );
+    let mut author = get_profile(root, "author").unwrap();
+    author
+        .tools
+        .get_or_insert_with(Default::default)
+        .tools
+        .insert("core:projects:create_project".into(), ToolState::Off);
+    save_profile(root, author, None).unwrap();
+    assert!(
+        create_internal_project_from_chat(root, &paths(), &json!({}), "v:author", "Notes").is_err()
+    );
+
+    let mut author = get_profile(root, "author").unwrap();
+    author.tools = None;
+    save_profile(root, author, None).unwrap();
+    assert!(
+        create_internal_project_from_chat(root, &paths(), &json!({}), "v:author", " ").is_err()
+    );
+    assert!(list_projects(root, &paths()).unwrap().is_empty());
+
+    let created =
+        create_internal_project_from_chat(root, &paths(), &json!({}), "v:author", " Notes ")
+            .unwrap();
+    let (workspace_id, id) = split_ref(&created.id);
+    assert_eq!(workspace_id, "v");
+    assert_eq!(created.name, "Notes");
+    assert!(!created.is_external);
+    assert!(created.target_path.is_none());
+    let author = get_profile(root, "author").unwrap();
+    let access = &author.project_permissions[id];
+    assert_eq!(access.read, ProjectAccessMode::Allow);
+    assert_eq!(access.write, ProjectAccessMode::Allow);
+    assert_eq!(access.delete, ProjectAccessMode::Ask);
+    assert!(get_profile(root, "other")
+        .unwrap()
+        .project_permissions
+        .is_empty());
+
+    let request = || AiFileToolRequest::WriteFile {
+        path: format!("projects/{id}/plan.md"),
+        content: "# Plan".into(),
+        create_only: true,
+        read_version: None,
+    };
+    let other = ConversationFiles::load(root, &paths(), "other", Attachments::none()).unwrap();
+    assert!(other.run(request()).is_err());
+    let author = ConversationFiles::load(root, &paths(), "author", Attachments::none()).unwrap();
+    author.run(request()).unwrap();
+    assert_eq!(
+        fs::read_to_string(root.join("projects").join(id).join("plan.md")).unwrap(),
+        "# Plan"
+    );
+}
+
+#[test]
 fn legacy_disconnections_are_read_as_absent_but_rejected_in_a_save() {
     let workspace = TestDir::new("legacy_project_disconnection");
     let root = workspace.as_ref();
