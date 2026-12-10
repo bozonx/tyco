@@ -569,18 +569,6 @@ function getRowMenuItems(item: ChatSummary): DropdownMenuItem[] {
       ? joinRef(workspaceOfRef(props.profile.id), item.projectId)
       : undefined
   return [
-    ...(projectRef && aiProfilesStore.getProject(projectRef)
-      ? [
-          {
-            label: t('chat.openProject'),
-            icon: 'mdi:folder-outline',
-            action: () => {
-              menuModalsStore.closeAll()
-              void appNavigation.goToConfig(projectTab(projectRef))
-            },
-          },
-        ]
-      : []),
     {
       label: t('chat.renameChat'),
       icon: 'mdi:pencil-outline',
@@ -598,6 +586,19 @@ function getRowMenuItems(item: ChatSummary): DropdownMenuItem[] {
         void requestDeleteChat(item.id)
       },
     },
+    ...(projectRef && aiProfilesStore.getProject(projectRef)
+      ? [
+          {
+            label: t('chat.projectSettings'),
+            icon: 'mdi:cog-outline',
+            separatorBefore: true,
+            action: () => {
+              menuModalsStore.closeAll()
+              void appNavigation.goToConfig(projectTab(projectRef))
+            },
+          },
+        ]
+      : []),
   ]
 }
 

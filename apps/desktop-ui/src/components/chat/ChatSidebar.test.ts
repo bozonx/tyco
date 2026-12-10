@@ -567,7 +567,7 @@ describe('ChatSidebar.vue', () => {
         .get('button[aria-label="settings.projectFolderOpen"]')
         .attributes()
     ).toHaveProperty('disabled')
-    await notesRow.get('button[title="chat.openProject"]').trigger('click')
+    await notesRow.get('button[title="chat.projectSettings"]').trigger('click')
     expect(goToConfig).toHaveBeenLastCalledWith('ai-project:space:notes')
     const notesMenuItems = notesRow
       .getComponent({ name: 'DropdownMenu' })
@@ -594,7 +594,9 @@ describe('ChatSidebar.vue', () => {
     const chatMenuItems = wrapper
       .getComponent({ name: 'DropdownMenu' })
       .props('items') as Array<{ label: string; action: () => void }>
-    chatMenuItems.find((item) => item.label === 'chat.openProject')!.action()
+    chatMenuItems
+      .find((item) => item.label === 'chat.projectSettings')!
+      .action()
     expect(goToConfig).toHaveBeenCalledWith('ai-project:space:notes')
 
     const newChat = wrapper.get('.sidebar-header button')

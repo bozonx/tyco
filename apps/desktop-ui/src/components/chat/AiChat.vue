@@ -14,7 +14,7 @@
         size="xs"
         variant="ghost"
         icon="mdi:alert-outline"
-        :title="t('chat.openProject')"
+        :title="t('chat.projectSettings')"
         @click="openProjectSettings(project.ref)"
       >
         {{ t('chat.projectFolderUnavailable') }}
