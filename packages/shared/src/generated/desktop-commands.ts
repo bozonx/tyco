@@ -502,7 +502,7 @@ export interface DesktopCommands {
     result: HttpToolOutput
   }
   run_ai_project_create: {
-    args: { context: ToolCallContext; name: string }
+    args: { context: ToolCallContext; name: string; requestId: string }
     result: AiProject
   }
   run_ai_web_tool: {

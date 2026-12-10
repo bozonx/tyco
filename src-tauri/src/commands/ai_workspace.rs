@@ -264,6 +264,7 @@ pub async fn run_ai_project_create(
     window: WebviewWindow,
     context: ToolCallContext,
     name: String,
+    request_id: String,
 ) -> Result<AiProject, AppError> {
     super::ai_web::ensure_run_context(&app, &window, &context)?;
     run_blocking(move || {
@@ -271,7 +272,14 @@ pub async fn run_ai_project_create(
         let (workspace_id, _) = ai_workspace::split_ref(profile_ref);
         let config = app.state::<crate::state::AppState>().user_config();
         ai_workspace::with_projects(&app, workspace_id, |dir, paths| {
-            ai_workspace::create_internal_project_from_chat(dir, paths, &config, profile_ref, &name)
+            ai_workspace::create_internal_project_from_chat(
+                dir,
+                paths,
+                &config,
+                profile_ref,
+                &name,
+                &request_id,
+            )
         })
     })
     .await?

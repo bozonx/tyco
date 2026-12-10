@@ -43,11 +43,11 @@ describe('desktop-chat-tools', () => {
   })
 
   it('creates a project from a profile chat and writes to it in the same turn', async () => {
-    const project = { id: 'shared:notes', name: 'Notes' }
+    const project = { id: 'shared:notes', name: 'Notes'.repeat(5_000) }
     const root = 'projects/notes'
     const path = `${root}/plan.md`
     let isCreated = false
-    const invoke = vi.fn(async (command: string) => {
+    const invoke = vi.fn(async (command: string, _args: unknown) => {
       switch (command) {
         case 'list_ai_file_roots':
           return isCreated
@@ -74,9 +74,9 @@ describe('desktop-chat-tools', () => {
       ...deps,
       profileId: context.profileId,
     })
-    const turn = await chat.turnTools('model', 5000, toolSettings())
-    const { tools, toolApproval } = turn.tools!.tools!
-    const createInput = { name: ' Notes ' }
+    const turn = await chat.turnTools('model', 1, toolSettings())
+    const { tools, toolApproval, approvalInfo } = turn.tools!.tools!
+    const createInput = { name: ` ${project.name} ` }
     if (typeof toolApproval !== 'function')
       throw new Error('Expected a tool approval function')
     expect(
@@ -88,17 +88,28 @@ describe('desktop-chat-tools', () => {
         },
       } as never)
     ).toBe('user-approval')
+    expect(approvalInfo('create_project', createInput)).toMatchObject({
+      canAllowSession: false,
+      canAllowBatch: false,
+    })
     const call = (name: string, input: unknown, toolCallId: string) =>
       tools[name].execute!(input, { toolCallId, messages: [] } as never)
     const created = await call('create_project', createInput, 'create')
     expect(JSON.parse(created as string)).toEqual({
-      ...project,
+      id: project.id,
       path: `${root}/`,
     })
     expect(invoke).toHaveBeenCalledWith('run_ai_project_create', {
       context,
-      name: 'Notes',
+      name: project.name,
+      requestId: expect.stringMatching(/:create$/),
     })
+    await call('create_project', createInput, 'create')
+    const creationRequests = invoke.mock.calls.filter(
+      ([command]) => command === 'run_ai_project_create'
+    )
+    expect(creationRequests).toHaveLength(2)
+    expect(creationRequests[1]).toEqual(creationRequests[0])
 
     await call(
       'write_file',

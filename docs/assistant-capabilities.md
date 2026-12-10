@@ -47,8 +47,9 @@ something new.
   is removed or disconnected, the chat continues with the profile's usual
   file access. When you ask in a profile chat, the assistant can create an
   internal project in the profile's workspace. The profile can immediately
-  read and write its files and asks before deleting files. You connect external
-  folders yourself.
+  read and write its files and asks before deleting files. By default, the
+  chat asks for each creation. This tool is available only in profile chats.
+  You connect external folders yourself.
 
   | Level                       | Read | Write | Delete |
   | --------------------------- | ---- | ----- | ------ |

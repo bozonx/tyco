@@ -101,9 +101,15 @@ fn a_chat_creates_only_an_internal_project_for_its_profile() {
 
     let disabled =
         json!({"tools": {"tools": {"core:projects:create_project": {"isEnabled": false}}}});
-    assert!(
-        create_internal_project_from_chat(root, &paths(), &disabled, "v:author", "Notes").is_err()
-    );
+    assert!(create_internal_project_from_chat(
+        root,
+        &paths(),
+        &disabled,
+        "v:author",
+        "Notes",
+        "call-1"
+    )
+    .is_err());
     let mut author = get_profile(root, "author").unwrap();
     author
         .tools
@@ -111,21 +117,60 @@ fn a_chat_creates_only_an_internal_project_for_its_profile() {
         .tools
         .insert("core:projects:create_project".into(), ToolState::Off);
     save_profile(root, author, None).unwrap();
-    assert!(
-        create_internal_project_from_chat(root, &paths(), &json!({}), "v:author", "Notes").is_err()
-    );
+    assert!(create_internal_project_from_chat(
+        root,
+        &paths(),
+        &json!({}),
+        "v:author",
+        "Notes",
+        "call-1"
+    )
+    .is_err());
 
     let mut author = get_profile(root, "author").unwrap();
     author.tools = None;
     save_profile(root, author, None).unwrap();
-    assert!(
-        create_internal_project_from_chat(root, &paths(), &json!({}), "v:author", " ").is_err()
-    );
+    assert!(create_internal_project_from_chat(
+        root,
+        &paths(),
+        &json!({}),
+        "v:author",
+        " ",
+        "call-1"
+    )
+    .is_err());
     assert!(list_projects(root, &paths()).unwrap().is_empty());
 
-    let created =
-        create_internal_project_from_chat(root, &paths(), &json!({}), "v:author", " Notes ")
-            .unwrap();
+    let created = create_internal_project_from_chat(
+        root,
+        &paths(),
+        &json!({}),
+        "v:author",
+        " Notes ",
+        "call-1",
+    )
+    .unwrap();
+    let repeated = create_internal_project_from_chat(
+        root,
+        &paths(),
+        &json!({}),
+        "v:author",
+        "Notes",
+        "call-1",
+    )
+    .unwrap();
+    assert_eq!(repeated.id, created.id);
+    assert_eq!(repeated.revision, created.revision);
+    assert_eq!(list_projects(root, &paths()).unwrap().len(), 1);
+    assert!(create_internal_project_from_chat(
+        root,
+        &paths(),
+        &json!({}),
+        "v:author",
+        "Other",
+        "call-1"
+    )
+    .is_err());
     let (workspace_id, id) = split_ref(&created.id);
     assert_eq!(workspace_id, "v");
     assert_eq!(created.name, "Notes");

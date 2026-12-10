@@ -12,12 +12,18 @@ export const CREATE_PROJECT_TOOL = {
 }
 
 export function createProjectToolProvider(
-  create: (context: ToolCallContext, name: string) => Promise<AiProject>
+  create: (
+    context: ToolCallContext,
+    name: string,
+    requestId: string
+  ) => Promise<AiProject>
 ): ChatToolProvider {
   return {
     id: 'projects',
     tools({ scope, callContext }) {
       if (scope.kind !== 'profile' || callContext.kind !== 'profile') return []
+      // Model tool call IDs can repeat in different turns.
+      const turnId = crypto.randomUUID()
       return [
         {
           ...CREATE_PROJECT_TOOL,
@@ -30,15 +36,26 @@ export function createProjectToolProvider(
             required: ['name'],
             additionalProperties: false,
           },
-          approvalScope: (input) => projectName(input),
-          async execute(input, { signal }) {
+          approvalChoices: () => ({
+            canAllowSession: false,
+            canAllowBatch: false,
+            canAllowAlways: false,
+          }),
+          isAllowedForSession: () => false,
+          async execute(input, { signal, toolCallId }) {
             signal.throwIfAborted()
             const name = projectName(input)
             if (!name) throw new Error('Project name cannot be empty')
-            const project = await create(callContext, name)
+            const project = await create(
+              callContext,
+              name,
+              `${turnId}:${toolCallId}`
+            )
+            // Both fields use bounded workspace and project IDs. The name
+            // remains in the input and project metadata, so even the minimum
+            // output budget can carry the complete reference.
             return JSON.stringify({
               id: project.id,
-              name: project.name,
               path: `${PROJECT_ROOT_PREFIX}${splitRef(project.id).id}/`,
             })
           },

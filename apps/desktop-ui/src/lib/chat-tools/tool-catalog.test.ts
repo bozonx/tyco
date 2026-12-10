@@ -1,6 +1,7 @@
 import type { ProfileToolSettings } from '@tyco/shared'
 import { describe, expect, it } from 'vitest'
 
+import { CREATE_PROJECT_TOOL } from './project-tools'
 import {
   COMMAND_TOOL,
   COMMANDS_SOURCE,
@@ -56,6 +57,34 @@ const plugin = (
 })
 
 describe('tool catalog', () => {
+  it('keeps project creation off in commands even when whitelisted', () => {
+    const tools = [
+      {
+        sourceKind: 'core' as const,
+        sourceId: 'projects',
+        toolName: 'create_project',
+      },
+    ]
+    expect(
+      toolStateIn(
+        { kind: 'aiCommand', commandId: 'agent', tools, catalog: undefined },
+        CREATE_PROJECT_TOOL
+      )
+    ).toBe('off')
+    expect(
+      toolStateIn(
+        {
+          kind: 'profileCommand',
+          profileId: 'writer',
+          commandId: 'agent',
+          tools,
+          catalog: undefined,
+        },
+        CREATE_PROJECT_TOOL
+      )
+    ).toBe('off')
+  })
+
   it('builds keys that cannot be confused by the separator', () => {
     expect(sourceKey(WEB_SOURCE)).toBe('core:web')
     expect(toolKey(WEB_SOURCE, 'web_fetch')).toBe('core:web:web_fetch')

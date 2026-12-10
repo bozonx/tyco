@@ -73,7 +73,7 @@ const fileToolArgs = (scope: FileToolScope): FileToolArgs => ({
 export interface DesktopChatToolsInvoke {
   (
     command: 'run_ai_project_create',
-    args: { context: ToolCallContext; name: string }
+    args: { context: ToolCallContext; name: string; requestId: string }
   ): Promise<AiProject>
   (command: 'list_ai_file_roots', args: FileToolArgs): Promise<AiFileRoot[]>
   (
@@ -468,8 +468,8 @@ export function createDesktopChatToolProviders(
   return () => [
     replyBlocksToolProvider,
     fileToolProvider,
-    createProjectToolProvider((context, name) =>
-      deps.invoke('run_ai_project_create', { context, name })
+    createProjectToolProvider((context, name, requestId) =>
+      deps.invoke('run_ai_project_create', { context, name, requestId })
     ),
     memoryToolProvider,
     webToolProvider,

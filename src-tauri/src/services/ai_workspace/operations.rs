@@ -685,9 +685,14 @@ pub fn create_project(
             project.id
         )));
     }
-    create_entity_dir(&dir)?;
     let content = project_file_content(&project)?;
-    write_private(&dir.join(PROJECT_FILE), &content)?;
+    create_entity_dir(&dir)?;
+    if let Err(error) = write_private(&dir.join(PROJECT_FILE), &content) {
+        if let Err(cleanup) = fs::remove_dir(&dir) {
+            log::warn!("Could not remove {}: {cleanup}", dir.display());
+        }
+        return Err(error);
+    }
     if project.is_external {
         paths.set(&project.id, target)?;
     }
@@ -756,6 +761,7 @@ pub fn create_internal_project_from_chat(
     config: &serde_json::Value,
     profile_ref: &str,
     name: &str,
+    request_id: &str,
 ) -> Result<AiProject, AppError> {
     use crate::services::ai_tools::permissions::{
         is_core_tool_enabled, is_tool_available, CORE_SOURCE_KIND, CREATE_PROJECT_TOOL,
@@ -776,10 +782,40 @@ pub fn create_internal_project_from_chat(
         ));
     }
 
+    let name = name.trim();
+    if request_id.is_empty() {
+        return Err(AppError::invalid_input(
+            "Project creation request ID cannot be empty",
+        ));
+    }
+    let digest =
+        crate::services::sha256::sha256_hex(format!("{profile_id}:{request_id}").as_bytes());
+    let id = format!("project-{}", &digest[..32]);
+    let dir = project_dir(root, &id)?;
+    if let Ok(metadata) = dir.symlink_metadata() {
+        if !metadata.is_dir() || !profile.project_permissions.contains_key(&id) {
+            return Err(AppError::AlreadyExists(
+                "Project creation request already used".into(),
+            ));
+        }
+        let raw = fs::read_to_string(dir.join(PROJECT_FILE))?;
+        let mut project: AiProject = serde_json::from_str(&raw)?;
+        if project.id != id || project.is_external || project.name != name {
+            return Err(AppError::AlreadyExists(
+                "Project creation request already used".into(),
+            ));
+        }
+        project.id = super::join_ref(workspace_id, &id);
+        project.revision = Some(crate::services::storage::watcher::content_hash(
+            raw.as_bytes(),
+        ));
+        return Ok(project);
+    }
+
     let now = crate::services::clock::now_ms();
     let mut project = AiProject {
-        id: super::join_ref(workspace_id, &crate::services::random_id::new_uuid()),
-        name: name.trim().to_owned(),
+        id: super::join_ref(workspace_id, &id),
+        name: name.to_owned(),
         description: None,
         is_external: false,
         target_path: None,

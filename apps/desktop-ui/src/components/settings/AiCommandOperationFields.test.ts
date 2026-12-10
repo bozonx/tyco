@@ -23,6 +23,27 @@ vi.mock('../../composables/use-plugin-tool-sources', () => ({
 }))
 
 describe('AiCommandOperationFields', () => {
+  it.each(['core.aiTask', 'core.profileTask'])(
+    'omits project creation from the tool picker for %s',
+    (operationId) => {
+      const desktop = installFakeDesktop()
+      const wrapper = mount(AiCommandOperationFields, {
+        props: { command: createCommand(operationId, 'agent'), warnings: [] },
+        global: { plugins: [desktop.pinia], stubs: { ConfirmModal: true } },
+      })
+      const groups = wrapper
+        .getComponent(AiCommandAddToolModal)
+        .props('candidateGroups')
+      expect(
+        groups.flatMap((group) => group.items.map(({ ref }) => ref))
+      ).not.toContainEqual(
+        expect.objectContaining({ sourceKind: 'core', sourceId: 'projects' })
+      )
+      wrapper.unmount()
+      desktop.dispose()
+    }
+  )
+
   it('configures profile files, projects and tools independently for a profile command', async () => {
     const desktop = installFakeDesktop()
     const profile = {

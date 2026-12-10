@@ -308,6 +308,28 @@ mod tests {
     use serde_json::json;
     use std::collections::HashMap;
 
+    #[test]
+    fn project_creation_requires_a_profile_chat() {
+        let profile_id = "work:writer".to_owned();
+        let command_id = "agent".to_owned();
+        let chat = ToolCallContext::Profile {
+            profile_id: profile_id.clone(),
+        };
+        assert_eq!(ensure_project_create_context(&chat).unwrap(), profile_id);
+        for context in [
+            ToolCallContext::AskAi,
+            ToolCallContext::AiCommand {
+                command_id: command_id.clone(),
+            },
+            ToolCallContext::ProfileCommand {
+                profile_id,
+                command_id,
+            },
+        ] {
+            assert!(ensure_project_create_context(&context).is_err());
+        }
+    }
+
     fn profile(tools: Option<ProfileToolSettings>) -> AiProfile {
         AiProfile {
             id: "p1".into(),
