@@ -870,7 +870,6 @@
     "addFavorite": "Favorit hinzufügen",
     "addModel": "Modell hinzufügen",
     "aiCategory": "KI-Funktionen",
-    "aiCommands": "KI-Befehle",
     "aiProfilesHint": "Getrennte Assistenten mit eigener Anweisung, eigenem Modell, eigenen Werkzeugen und Chats. Jedes Profil ist ein Tab in der oberen Leiste.",
     "aiProfilesTab": "KI-Profile",
     "aiWorkspaces": {

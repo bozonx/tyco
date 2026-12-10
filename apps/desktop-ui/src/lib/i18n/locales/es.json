@@ -870,7 +870,6 @@
     "addFavorite": "Añadir favorito",
     "addModel": "Agregar modelo",
     "aiCategory": "Funciones de IA",
-    "aiCommands": "Comandos de IA",
     "aiProfilesHint": "Asistentes separados con su propia instrucción, modelo, herramientas y chats. Cada perfil es una pestaña en la barra superior.",
     "aiProfilesTab": "Perfiles de IA",
     "aiWorkspaces": {

@@ -67,6 +67,7 @@ const modelOptions = computed(() => {
       ? [
           {
             id: selected,
+            disabled: true,
             name: `${savedModel ? modelLabel(savedModel) : selected} · ${unavailable}`,
           },
         ]

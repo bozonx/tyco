@@ -870,7 +870,6 @@
     "addFavorite": "添加收藏夹",
     "addModel": "添加模型",
     "aiCategory": "AI 功能",
-    "aiCommands": "AI 命令",
     "aiProfilesHint": "独立的助手，拥有各自的指令、模型、工具和对话。每个配置文件是顶部栏中的一个选项卡。",
     "aiProfilesTab": "AI 配置文件",
     "aiWorkspaces": {

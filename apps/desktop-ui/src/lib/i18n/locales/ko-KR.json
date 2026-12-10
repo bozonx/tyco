@@ -870,7 +870,6 @@
     "addFavorite": "즐겨찾기 추가",
     "addModel": "모델 추가",
     "aiCategory": "AI 기능",
-    "aiCommands": "AI 명령",
     "aiProfilesHint": "자체 지시 사항, 모델, 도구 및 채팅을 갖춘 개별 어시스턴트입니다. 각 프로필은 상단 표시줄의 탭입니다.",
     "aiProfilesTab": "AI 프로필",
     "aiWorkspaces": {

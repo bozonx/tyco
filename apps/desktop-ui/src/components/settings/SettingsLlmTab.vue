@@ -44,13 +44,17 @@
         />
       </div>
 
-      <div v-if="modelMode === 'all'" class="single-model-field">
+      <FieldRow
+        v-if="modelMode === 'all'"
+        :label="t('settings.taskModel')"
+        :info="t('settings.taskInfoAiTask')"
+      >
         <FieldSelect
           :model-value="commonModelId"
           :options="taskModelOptions"
           @update:model-value="setCommonModel(String($event ?? ''))"
         />
-      </div>
+      </FieldRow>
 
       <div v-else class="per-task-fields">
         <FieldRow
@@ -393,9 +397,5 @@ onMounted(() => {
   display: flex;
   padding: var(--space-md) var(--space-lg);
   border-bottom: 1px solid var(--app-border-subtle);
-}
-
-.single-model-field {
-  padding: var(--space-md) var(--space-lg);
 }
 </style>

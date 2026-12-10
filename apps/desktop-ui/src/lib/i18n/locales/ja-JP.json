@@ -870,7 +870,6 @@
     "addFavorite": "お気に入りを追加",
     "addModel": "モデルを追加",
     "aiCategory": "AI機能",
-    "aiCommands": "AI コマンド",
     "aiProfilesHint": "独自の指示、モデル、ツール、ワークスペースを備えた個別のアシスタント。チャットサイドバーのプロファイルセレクターから切り替えます。",
     "aiProfilesTab": "AIプロファイル",
     "aiWorkspaces": {

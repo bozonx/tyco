@@ -11,6 +11,7 @@ import { useChatStore } from './chat'
 import { useSecretsStore } from './secrets'
 import { useOperationsStore } from './operations'
 import { useToastStore } from './toast'
+import { loadFakeDesktop } from '../test/install-fake-desktop'
 
 let pinia: ReturnType<typeof createPinia>
 beforeEach(() => {
@@ -93,5 +94,55 @@ describe('translator availability', () => {
       [TRANSLATION_SECRET_IDS.deepl]: { available: true, origins: [] },
     }
     expect(tool?.getUnavailableReasonKey?.()).toBeUndefined()
+  })
+})
+
+describe('AI command model availability', () => {
+  it('preserves an explicit model choice for both command types', async () => {
+    const desktop = await loadFakeDesktop()
+    try {
+      const llm = structuredClone(DEFAULT_USER_CONFIG.llm)
+      llm.models.push({
+        ...llm.models[0],
+        id: 'unfinished',
+        providerModelId: '',
+      })
+      desktop.setUserConfig({ llm })
+
+      const operations = useOperationsStore()
+      for (const id of ['core.aiTask', 'core.profileTask']) {
+        const operation = operations.get(id)!
+        const config = { profileId: 'writer', prompt: 'Review' }
+        expect(operation.getUnavailableReasonKey?.(config)).toBeUndefined()
+        expect(
+          operation.getUnavailableReasonKey?.({
+            ...config,
+            modelId: 'gemini-flash',
+          })
+        ).toBeUndefined()
+
+        for (const modelId of ['removed', 'unfinished']) {
+          const invocationConfig = { ...config, modelId }
+          expect(operation.getUnavailableReasonKey?.(invocationConfig)).toBe(
+            'commands.modelUnavailable'
+          )
+          await expect(
+            operation.run({
+              input: { text: 'Hello' },
+              config: invocationConfig,
+              source: 'menu',
+              signal: new AbortController().signal,
+              isOutputRequested: true,
+            })
+          ).resolves.toMatchObject({
+            ok: false,
+            messageKey: 'commands.modelUnavailable',
+          })
+        }
+      }
+    } finally {
+      disposePinia(desktop.pinia)
+      desktop.dispose()
+    }
   })
 })

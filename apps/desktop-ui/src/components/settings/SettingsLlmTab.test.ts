@@ -422,10 +422,14 @@ describe('SettingsLlmTab.vue', () => {
         .findAll('.field-row-stub')
         .map((row) => row.attributes('data-label'))
     ).toEqual([
+      'settings.taskModel',
       'settings.chatImageQuality',
       'settings.maxToolSteps',
       'settings.webJinaApiKey',
     ])
+    expect(
+      wrapper.get('[data-label="settings.taskModel"]').attributes('data-info')
+    ).toBe('settings.taskInfoAiTask')
 
     const modeControl = wrapper.findComponent({ name: 'SegmentedControl' })
     modeControl.vm.$emit('update:modelValue', 'perTask')

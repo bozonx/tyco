@@ -870,7 +870,6 @@
     "addFavorite": "Add favorite",
     "addModel": "Add model",
     "aiCategory": "AI capabilities",
-    "aiCommands": "AI commands",
     "aiProfilesHint": "Separate assistants with their own instruction, model, tools and chats. Each profile is a tab in the top bar.",
     "aiProfilesTab": "AI Profiles",
     "aiWorkspaces": {
