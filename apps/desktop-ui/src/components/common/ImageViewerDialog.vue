@@ -10,6 +10,8 @@
     <div
       ref="stageRef"
       class="image-viewer-stage"
+      tabindex="-1"
+      autofocus
       :class="{ 'is-dragging': isDragging }"
       @wheel.prevent="handleWheel"
       @pointerdown="handlePointerDown"
@@ -35,24 +37,21 @@
         <span v-if="copyError" class="image-viewer-copy-error" role="alert">
           {{ copyError }}
         </span>
-        <IconButton
-          size="md"
-          variant="neutral"
-          class="image-viewer-copy"
-          :label="t(isCopied ? 'common.copied' : 'chat.copyImage')"
-          :icon="isCopied ? 'mdi:check' : 'mdi:content-copy'"
-          :disabled="!isImageReady || isCopying"
-          @click="copyImage"
-        />
-        <IconButton
-          autofocus
-          class="image-viewer-close"
-          size="md"
-          variant="neutral"
-          :label="t('chat.closeImage')"
-          icon="mdi:close"
-          @click="emit('close')"
-        />
+        <div class="image-viewer-controls" @pointerdown.stop @dblclick.stop>
+          <IconButton
+            class="image-viewer-copy"
+            :label="t(isCopied ? 'common.copied' : 'chat.copyImage')"
+            :icon="isCopied ? 'mdi:check' : 'mdi:content-copy'"
+            :disabled="!isImageReady || isCopying"
+            @click="copyImage"
+          />
+          <IconButton
+            class="image-viewer-close"
+            :label="t('chat.closeImage')"
+            icon="mdi:close"
+            @click="emit('close')"
+          />
+        </div>
       </div>
     </div>
   </BaseDialog>
@@ -270,6 +269,10 @@ function handleDoubleClick(event: MouseEvent) {
   user-select: none;
 }
 
+.image-viewer-stage:focus {
+  outline: none;
+}
+
 .image-viewer-img {
   display: block;
   max-width: 100%;
@@ -311,11 +314,13 @@ function handleDoubleClick(event: MouseEvent) {
   color: var(--color-error);
 }
 
-.image-viewer-actions :deep(button) {
-  --btn-color: var(--app-surface-raised);
-  border-color: var(--app-border-strong);
-  border-radius: 9999px;
+.image-viewer-controls {
+  display: flex;
+  gap: var(--space-xs);
+  padding: var(--space-xs);
+  border: 1px solid var(--app-border);
+  border-radius: var(--radius-lg);
+  background: var(--app-surface-raised);
   box-shadow: var(--app-shadow-md);
-  color: var(--color-base-content);
 }
 </style>

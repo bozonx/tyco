@@ -208,9 +208,19 @@ test('copies an image from the viewer and sends it with no text', async ({
     )
   }, fixture)
 
-  await page.getByRole('button', { name: 'capture.webp' }).click()
+  const thumbnail = page.getByRole('button', { name: 'capture.webp' })
+  await thumbnail.click()
   const viewer = page.getByRole('dialog', { name: 'capture.webp' })
-  await viewer.getByRole('button', { name: 'Copy image' }).click()
+  await expect(viewer.locator('.image-viewer-stage')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(viewer).not.toBeVisible()
+
+  await thumbnail.click()
+  const copy = viewer.getByRole('button', { name: 'Copy image' })
+  await expect(copy).toBeEnabled()
+  await page.keyboard.press('Tab')
+  await expect(copy).toBeFocused()
+  await copy.press('Enter')
   await expect(viewer.getByRole('button', { name: 'Copied' })).toBeVisible()
   expect(desktop.callsOf('copy_image')).toEqual([
     { meta: { width: 1, height: 1 }, bytes: new Uint8Array([18, 52, 86, 255]) },
