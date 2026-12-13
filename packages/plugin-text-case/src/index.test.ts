@@ -19,14 +19,13 @@ describe('text case plugin', () => {
     ).toBe('Http server error')
   })
 
-  it('keeps identifier styles to the selection and lines apart', async () => {
+  it('allows all case items without a selection and transforms identifiers line by line', async () => {
     const { ctx, mocks } = createPluginTestContext({ config: {} })
     textCase().init(ctx)
     const items = mocks.registerCaseItems.mock.calls[0]![0] as EditItem[]
     const byId = (id: string) => items.find((item) => item.id === id)!
-    expect(byId('case-camelCase').selectionOnly).toBe(true)
+    expect(items.every((item) => item.selectionOnly === undefined)).toBe(true)
     expect(await byId('case-camelCase').action('a b\nc d')).toBe('aB\ncD')
-    expect(byId('case-titleCase').selectionOnly).toBeUndefined()
     expect(await byId('case-invertCase').action('aB')).toBe('Ab')
   })
 })

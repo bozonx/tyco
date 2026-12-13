@@ -67,8 +67,8 @@ nothing is selected:
 
 - UPPERCASE, lowercase, remove Markdown, tidy Markdown;
 - with the TextCase plugin: capital first letter, sentence case, Title Case,
-  inverted case and identifier styles (camelCase, snake_case, kebab-case, …;
-  these work only on a selection, line by line);
+  inverted case and identifier styles (camelCase, snake_case, kebab-case, …),
+  which are applied line by line;
 - with the WebFormatter plugin: formatting of JSON, JavaScript/TypeScript,
   HTML, CSS and XML;
 - with the Diacritics plugin: adding accents to letters and removing them.

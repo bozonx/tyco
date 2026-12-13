@@ -90,8 +90,8 @@ Case and Format menus list core items first, then plugin items:
   (`lib/edit-menu/edit-menu-model.ts`).
 - TextCase plugin: capitalize first letter, sentence case, Title Case, inverted
   case, and identifier styles (camelCase, PascalCase, snake_case,
-  CONSTANT_CASE, kebab-case, identifier to text). Identifier styles work line by
-  line and only on a selection.
+  CONSTANT_CASE, kebab-case, identifier to text). Case items transform the selection or
+  the whole text when there is no selection. Identifier styles work line by line.
 - WebFormatter plugin: Prettier for JSON, JS/TS, HTML, CSS/SCSS/Less and XML;
   the whitespace around a selection is kept.
 - Diacritics plugin: toolbar buttons add a combining mark to the selected
