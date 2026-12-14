@@ -218,8 +218,14 @@ class Qmp:
 
 class Vm:
     def __init__(
-        self, profile, directory=None, prepare=False, resume_prepare=None,
-        *, local_config=LOCAL_CONFIG, inventory=False
+        self,
+        profile,
+        directory=None,
+        prepare=False,
+        resume_prepare=None,
+        *,
+        local_config=LOCAL_CONFIG,
+        inventory=False,
     ):
         self.profile = Path(profile).resolve()
         self.config = json.loads(self.profile.read_text())
@@ -235,10 +241,14 @@ class Vm:
             host = local.get(self.config["name"], {})
             for key in (*HOST_KEYS, "directory"):
                 if not host.get(key) and not (key == "directory" and directory):
-                    raise StepFailed(f"Missing {key} for {self.config['name']} in {local_config}")
+                    raise StepFailed(
+                        f"Missing {key} for {self.config['name']} in {local_config}"
+                    )
             base_root = key_root = local_root
         self.directory = (
-            Path(directory).expanduser() if directory else local_root / Path(host["directory"]).expanduser()
+            Path(directory).expanduser()
+            if directory
+            else local_root / Path(host["directory"]).expanduser()
         ).resolve()
         self.original_base = (base_root / Path(host["base"]).expanduser()).resolve()
         self.prepared = self.directory / "prepared.qcow2"
@@ -326,16 +336,25 @@ class Vm:
         serialized = json.dumps(previous, indent=2) + "\n"
         if hashlib.sha256(serialized.encode()).hexdigest() != manifest["profileSha256"]:
             return False
-        return {key: value for key, value in previous.items() if key not in HOST_KEYS} == self.config
+        guest_settings = {
+            key: value for key, value in previous.items() if key not in HOST_KEYS
+        }
+        return guest_settings == self.config
 
     def check_backing_chain(self):
-        chain = json.loads(run(
-            ["qemu-img", "info", "--backing-chain", "--output=json", str(self.base)],
-            timeout=30,
-        ))
+        chain = json.loads(
+            run(
+                ["qemu-img", "info", "--backing-chain", "--output=json", str(self.base)],
+                timeout=30,
+            )
+        )
         for image in chain:
             path = Path(image["filename"])
-            if image["format"] != "qcow2" or image["format-specific"]["data"].get("corrupt"):
+            if (
+                image["format"] != "qcow2"
+                or image["dirty-flag"]
+                or image["format-specific"]["data"].get("corrupt")
+            ):
                 raise StepFailed(f"Invalid qcow2 image in backing chain: {path}")
             if path.stat().st_mode & 0o222:
                 raise StepFailed(f"The backing chain must be frozen read-only: {path}")

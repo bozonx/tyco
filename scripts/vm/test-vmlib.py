@@ -15,6 +15,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from vmlib import Qmp, ResourceLock, StepFailed, Vm, run_isolated, sha256, wait_for
+from matrix import report_result
 from webdriver import WebDriver
 from media import capture_client_indexes
 from monitors import output_settings_match
@@ -357,6 +358,7 @@ class PreflightTests(unittest.TestCase):
             )
             vm = Vm(profile, root / "tyco")
             vm.prepared.touch()
+            vm.prepared.chmod(0o444)
             (vm.directory / "prepared.json").write_text(
                 json.dumps(
                     {
@@ -368,11 +370,20 @@ class PreflightTests(unittest.TestCase):
                     }
                 )
             )
+            chain = [
+                {
+                    "filename": str(image),
+                    "format": "qcow2",
+                    "format-specific": {"data": {"corrupt": False}},
+                    "dirty-flag": False,
+                }
+                for image in (vm.prepared, historical_path)
+            ]
             with (
                 patch("vmlib.shutil.which", return_value="tool"),
                 patch("vmlib.os.access", return_value=True),
                 patch("vmlib.shutil.disk_usage", return_value=Mock(free=9 * 1024**3)),
-                patch.object(vm, "check_backing_chain"),
+                patch("vmlib.run", return_value=json.dumps(chain)),
             ):
                 try:
                     vm.preflight()
@@ -410,6 +421,24 @@ class PreflightTests(unittest.TestCase):
     def test_timeout_never_turns_a_missing_observation_into_success(self):
         with self.assertRaisesRegex(StepFailed, "Timed out"):
             wait_for("foreign text", lambda: False, timeout=0)
+
+
+class MatrixTests(unittest.TestCase):
+    def test_keeps_failed_scenarios_even_when_a_requested_check_is_blocked(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "report.json"
+            child = subprocess.CompletedProcess(
+                [], 1, stdout=f"Artifacts: {directory}\n"
+            )
+            for checks, expected in (
+                ([{"status": "BLOCKED"}], "BLOCKED"),
+                ([{"status": "BLOCKED"}, {"status": "FAIL"}], "FAIL"),
+            ):
+                path.write_text(json.dumps({"result": "FAIL", "checks": checks}))
+                with self.subTest(expected=expected):
+                    self.assertEqual(
+                        report_result(child), {"report": str(path), "status": expected}
+                    )
 
 
 class WebDriverTests(unittest.TestCase):

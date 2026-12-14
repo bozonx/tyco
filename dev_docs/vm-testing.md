@@ -28,12 +28,17 @@ Desktop smoke проверяет embedded Tauri, CSP, IPC, сохранение 
 | `fedora44-kde`     | Fedora 44 KDE, Wayland      | 2253 | smoke, native, AppImage package, manual |
 | `ubuntu2604-gnome` | Ubuntu 26.04 GNOME, Wayland | 2254 | smoke, native, manual                   |
 
-Профили находятся в `scripts/vm/profiles/`. На текущем хосте Fedora
-использует `dev_files/vm/fedora44-kde-current`, исходный диск доступен
-через `/mnt/disk2/vm/lhc-fedora-kde/base.qcow2`. У GNOME исходник уже
-лежит в `dev_files/vm/ubuntu2604-gnome/source.qcow2`. Удалённая исходная
-VM LHC Ubuntu для запуска Tyco не требуется. Подготовленная 14 декабря
-база GNOME находится в `dev_files/vm/ubuntu2604-gnome-current`.
+Профили находятся в `scripts/vm/profiles/`. Путь к исходному диску,
+SSH-ключу и рабочему каталогу задаёт локальный `dev_files/vm/local.json`.
+На текущем хосте подготовленные базы находятся в `fedora44-kde-current`
+и `ubuntu2604-gnome-current` внутри `dev_files/vm/`. Исходный диск GNOME
+находится в `dev_files/vm/ubuntu2604-gnome/source.qcow2`.
+
+`python3 scripts/vm/matrix.py inventory` проверяет готовность стендов
+к загрузке. `matrix.py run` последовательно запускает выбранный набор на
+обязательных Linux-стендах и сохраняет сводку в `dev_files/vm/matrix/`.
+Mint остаётся в матрице со статусом BLOCKED до появления профиля и runner.
+Windows проверяется по отдельным требованиям плана выпуска.
 
 У обоих режимов один профиль и один read-only `prepared.qcow2`. Каждый
 запуск создаёт отдельный overlay. Ручной режим открывает окно QEMU и

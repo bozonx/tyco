@@ -1,15 +1,32 @@
 # Tyco virtual desktop stands
 
 Run from the Tyco repository root on a Linux KVM host. Python 3.11+, QEMU,
-qemu-img, SSH/SCP and access to `/dev/kvm` are required. Keep the original base
-read-only. The example profile references the existing Fedora 44 KDE base at
-`/mnt/disk2/vm/lhc-fedora-kde/base.qcow2` and its SSH identity; change a **copy**
-of this profile for another machine. The Ubuntu GNOME profile and its capability limits are described below.
+qemu-img, SSH/SCP and access to `/dev/kvm` are required. Copy
+[`local.example.json`](local.example.json) to `dev_files/vm/local.json` and set
+each stand's `base`, `ssh_key` and `directory`. Relative paths in that file
+resolve from its directory. Use `--local-config` to select another file.
+The versioned profiles define the guest settings.
 
 All generated images, binaries, known hosts and detailed results live in the
-ignored `dev_files/vm/` directory. `--vm` selects another Tyco-owned directory.
-Do not point it at the original LHC VM directory. The original image must remain
-available: prepared images are qcow2 overlays referencing it.
+ignored `dev_files/vm/` directory. `--vm` overrides the stand directory for an
+individual run. Use a Tyco-owned directory. The prepared qcow2 references the
+original image, so every file in that chain must remain available and read-only.
+A previously prepared bundled profile can still boot if its original preparation
+report is available and its guest settings and source image identity still match.
+
+```sh
+python3 scripts/vm/matrix.py inventory
+python3 scripts/vm/matrix.py run --suite smoke --artifact /path/to/tyco --ctl /path/to/tyco-ctl
+```
+
+The inventory checks the prepared manifest, qcow2 chain, SSH key and port,
+host tools, KVM and free space without starting QEMU. The Linux matrix runs
+Fedora, Ubuntu GNOME and Mint sequentially and saves a summary and child logs
+under `dev_files/vm/matrix/`. An unavailable required stand, suite or artifact
+is `BLOCKED`. This currently includes the Mint runner and GNOME package acceptance.
+A blocked or failed stand makes the command exit nonzero. Use `--suite native
+--only ID` for a targeted matrix run. A requested scenario without an implemented
+check is blocked. Windows acceptance is tracked in the release plan.
 
 ## Prepare once
 
@@ -47,7 +64,7 @@ A successfully powered-off preparation becomes `prepared.qcow2` (read-only).
 A failed preparation keeps its disk and report. Resume it explicitly:
 
 ```sh
-pnpm test:vm --suite prepare --resume-prepare dev_files/vm/fedora44-kde/runs/FAILED_RUN
+pnpm test:vm --suite prepare --resume-prepare dev_files/vm/fedora44-kde-current/runs/FAILED_RUN
 ```
 
 A new preparation over an existing prepared base is refused. Use a new `--vm`
@@ -195,19 +212,15 @@ are not replayed.
 
 ## Ubuntu GNOME stand
 
-`profiles/ubuntu2604-gnome.json` uses port 2254. On the current host its
-read-only source is already at `dev_files/vm/ubuntu2604-gnome/source.qcow2`.
-On another host, put an independent, frozen Ubuntu GNOME source there or
-point a local profile at the source disk. Check that all backing files are
-available. The old LHC Ubuntu VM directory is no longer required.
+`profiles/ubuntu2604-gnome.json` uses port 2254. Configure its read-only
+source and stand directory in the same local config. The old LHC Ubuntu VM
+directory is no longer required.
 
 ```sh
-pnpm test:vm --profile scripts/vm/profiles/ubuntu2604-gnome.json \
-  --vm dev_files/vm/ubuntu2604-gnome-current --suite prepare
+pnpm test:vm --profile scripts/vm/profiles/ubuntu2604-gnome.json --suite prepare
 ```
 
-Pass the same `--profile` and `--vm` for later runs. Without them the runner
-selects the default Fedora stand.
+Pass the same `--profile` for later runs. Without it the runner selects Fedora.
 Preparation installs Ubuntu packages and disables only LHC Shell extensions in
 the disposable guest; it keeps the real GNOME session and native portals.
 Use a fresh stand directory after changing the preparation recipe.
@@ -240,7 +253,7 @@ python3 scripts/vm/run.py --profile scripts/vm/profiles/ubuntu2604-gnome.json --
 ## Operator sessions
 
 Use `--suite manual` from an interactive terminal on a graphical host. Pass
-the same profile, stand directory and candidate artifact as for automated
+the same profile, local config and candidate artifact as for automated
 testing. The runner opens QEMU, verifies the guest session and artifact
 transfer, then waits for Enter. Open the staged artifact from `~/tyco-vm`
 inside the guest. Report checklist results separately using the

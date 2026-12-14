@@ -18,12 +18,18 @@ RELEASE_STANDS = ("fedora44-kde", "ubuntu2604-gnome", "mint223-cinnamon")
 def report_result(child):
     prefix = "Artifacts: "
     directory = next(
-        (line[len(prefix):] for line in child.stdout.splitlines() if line.startswith(prefix)),
+        (
+            line.removeprefix(prefix)
+            for line in child.stdout.splitlines()
+            if line.startswith(prefix)
+        ),
         None,
     )
     if not directory:
         return {"status": "BLOCKED", "detail": "Runner produced no report"}
     path = Path(directory) / "report.json"
+    if not path.is_file():
+        return {"status": "BLOCKED", "detail": f"Missing runner report: {path}"}
     report = json.loads(path.read_text())
     statuses = {check["status"] for check in report["checks"]}
     if report["result"] == "PASS" and child.returncode == 0:
@@ -57,12 +63,19 @@ def run_stand(name, args, output):
     command = [
         sys.executable,
         str(SCRIPTS / "run.py"),
-        "--profile", str(profile),
-        "--local-config", str(args.local_config.absolute()),
-        "--suite", args.suite,
-        "--artifact", str(args.artifact.resolve()),
-        "--ctl", str(args.ctl.resolve()),
+        "--profile",
+        str(profile),
+        "--local-config",
+        str(args.local_config.absolute()),
+        "--suite",
+        args.suite,
+        "--artifact",
+        str(args.artifact.resolve()),
+        "--ctl",
+        str(args.ctl.resolve()),
     ]
+    if args.only:
+        command.extend(["--only", args.only])
     if args.previous_artifact:
         if not args.previous_artifact.is_file():
             raise StepFailed("Missing previous release artifact (--previous-artifact)")
@@ -76,10 +89,13 @@ def main():
     parser.add_argument("action", choices=("inventory", "run"))
     parser.add_argument("--local-config", type=Path, default=LOCAL_CONFIG)
     parser.add_argument("--suite", choices=("smoke", "native", "package"), default="smoke")
+    parser.add_argument("--only", help="Comma-separated native scenario IDs")
     parser.add_argument("--artifact", type=Path)
     parser.add_argument("--ctl", type=Path)
     parser.add_argument("--previous-artifact", type=Path)
     args = parser.parse_args()
+    if args.only and (args.action != "run" or args.suite != "native"):
+        parser.error("--only requires a native matrix run")
     if args.previous_artifact and args.suite != "package":
         parser.error("--previous-artifact requires --suite package")
     output = None
@@ -93,12 +109,17 @@ def main():
     for name in RELEASE_STANDS:
         try:
             entries[name] = run_stand(name, args, output)
-        except (StepFailed, OSError, KeyError, ValueError, subprocess.TimeoutExpired) as error:
+        except (
+            StepFailed, OSError, KeyError, ValueError, subprocess.TimeoutExpired
+        ) as error:
             entries[name] = {"status": "BLOCKED", "detail": str(error)}
         print(name + ": " + json.dumps(entries[name]), flush=True)
         if output:
             (output / "report.json").write_text(
-                json.dumps({"suite": args.suite, "stands": entries}, indent=2) + "\n"
+                json.dumps(
+                    {"suite": args.suite, "requestedChecks": args.only, "stands": entries},
+                    indent=2,
+                ) + "\n"
             )
     expected = "PASS" if output else "READY"
     return int(any(entry["status"] != expected for entry in entries.values()))

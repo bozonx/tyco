@@ -13,7 +13,16 @@ import sys
 import time
 import traceback
 
-from vmlib import LOCAL_CONFIG, ROOT, StepFailed, Vm, run, run_isolated, sha256, wait_for
+from vmlib import (
+    LOCAL_CONFIG,
+    ROOT,
+    StepFailed,
+    Vm,
+    run,
+    run_isolated,
+    sha256,
+    wait_for,
+)
 from webdriver import WebDriver
 
 SCRIPTS = Path(__file__).resolve().parent
@@ -512,6 +521,11 @@ def main():
 
     try:
         print(f"Artifacts: {vm.run_dir}", flush=True)
+        if vm.config.get("session") != "wayland" or vm.config["desktop"] not in (
+            "GNOME",
+            "KDE",
+        ):
+            raise StepFailed("Only GNOME and KDE Wayland sessions are implemented")
         if args.suite == "native" and not args.isolated_case:
             for identifier in requested_isolated_cases(args.only):
                 command = [
