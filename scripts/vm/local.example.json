@@ -1,0 +1,12 @@
+{
+  "fedora44-kde": {
+    "base": "/path/to/fedora/base.qcow2",
+    "ssh_key": "~/.ssh/tyco-vm",
+    "directory": "fedora44-kde"
+  },
+  "ubuntu2604-gnome": {
+    "base": "ubuntu2604-gnome/source.qcow2",
+    "ssh_key": "~/.ssh/tyco-vm",
+    "directory": "ubuntu2604-gnome-current"
+  }
+}

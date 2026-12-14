@@ -21,6 +21,8 @@ import tomllib
 import uuid
 
 ROOT = Path(__file__).resolve().parents[2]
+LOCAL_CONFIG = ROOT / "dev_files/vm/local.json"
+HOST_KEYS = ("base", "ssh_key")
 
 
 def desktop_smoke_image():
@@ -215,17 +217,33 @@ class Qmp:
 
 
 class Vm:
-    def __init__(self, profile, directory, prepare=False, resume_prepare=None):
+    def __init__(
+        self, profile, directory=None, prepare=False, resume_prepare=None,
+        *, local_config=LOCAL_CONFIG, inventory=False
+    ):
         self.profile = Path(profile).resolve()
         self.config = json.loads(self.profile.read_text())
-        self.directory = Path(directory).resolve()
-        self.directory.mkdir(parents=True, exist_ok=True)
-        self.original_base = (
-            self.profile.parent / Path(self.config["base"]).expanduser()
+        local_root = Path(local_config).absolute().parent
+        if all(key in self.config for key in HOST_KEYS) and directory is not None:
+            host = self.config
+            base_root = self.profile.parent
+            key_root = Path.cwd()
+        else:
+            if not Path(local_config).is_file():
+                raise StepFailed(f"Missing local VM configuration: {local_config}")
+            local = json.loads(Path(local_config).read_text())
+            host = local.get(self.config["name"], {})
+            for key in (*HOST_KEYS, "directory"):
+                if not host.get(key) and not (key == "directory" and directory):
+                    raise StepFailed(f"Missing {key} for {self.config['name']} in {local_config}")
+            base_root = key_root = local_root
+        self.directory = (
+            Path(directory).expanduser() if directory else local_root / Path(host["directory"]).expanduser()
         ).resolve()
+        self.original_base = (base_root / Path(host["base"]).expanduser()).resolve()
         self.prepared = self.directory / "prepared.qcow2"
         self.base = self.original_base if prepare else self.prepared
-        self.key = Path(self.config["ssh_key"]).expanduser().resolve()
+        self.key = (key_root / Path(host["ssh_key"]).expanduser()).resolve()
         self.port = int(self.config["ssh_port"])
         self.user = self.config["user"]
         self.run_dir = (
@@ -233,7 +251,8 @@ class Vm:
             / "runs"
             / (time.strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:6])
         )
-        self.run_dir.mkdir(parents=True)
+        if not inventory:
+            self.run_dir.mkdir(parents=True)
         self.overlay = self.run_dir / "run.qcow2"
         self.process = None
         self.qmp = None
@@ -278,6 +297,7 @@ class Vm:
         with socket.socket() as probe:
             probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             probe.bind(("127.0.0.1", self.port))
+        self.check_backing_chain()
         if not self.prepare:
             manifest = json.loads((self.directory / "prepared.json").read_text())
             stat = self.original_base.stat()
@@ -289,10 +309,40 @@ class Vm:
                 raise StepFailed(
                     "The original base changed since preparation; prepare a new stand"
                 )
-            if manifest["profileSha256"] != sha256(self.profile):
+            if not self.prepared_profile_matches(manifest):
                 raise StepFailed("The VM profile changed since preparation")
             if manifest["guestSha256"] != sha256(Path(__file__).with_name("guest.py")):
                 raise StepFailed("Guest preparation changed; prepare the stand again")
+
+    def prepared_profile_matches(self, manifest):
+        if manifest["profileSha256"] == sha256(self.profile):
+            return True
+        # The original bundled profiles also stored host paths. Authenticate the
+        # saved profile before comparing its portable settings.
+        report_path = Path(manifest["preparedFrom"]) / "report.json"
+        if not report_path.is_file():
+            return False
+        previous = json.loads(report_path.read_text())["profile"]
+        serialized = json.dumps(previous, indent=2) + "\n"
+        if hashlib.sha256(serialized.encode()).hexdigest() != manifest["profileSha256"]:
+            return False
+        return {key: value for key, value in previous.items() if key not in HOST_KEYS} == self.config
+
+    def check_backing_chain(self):
+        chain = json.loads(run(
+            ["qemu-img", "info", "--backing-chain", "--output=json", str(self.base)],
+            timeout=30,
+        ))
+        for image in chain:
+            path = Path(image["filename"])
+            if image["format"] != "qcow2" or image["format-specific"]["data"].get("corrupt"):
+                raise StepFailed(f"Invalid qcow2 image in backing chain: {path}")
+            if path.stat().st_mode & 0o222:
+                raise StepFailed(f"The backing chain must be frozen read-only: {path}")
+        if not self.prepare and (
+            len(chain) < 2 or Path(chain[1]["filename"]).resolve() != self.original_base
+        ):
+            raise StepFailed("Prepared base does not reference the configured original base")
 
     def start(self, show=False):
         self.preflight()

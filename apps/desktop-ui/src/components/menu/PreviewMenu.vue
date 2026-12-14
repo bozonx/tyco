@@ -1,5 +1,9 @@
 <template>
-  <ActionOverlayLayout :title="t('menu.reviewResult')" esc-mode="auto">
+  <ActionOverlayLayout
+    :title="t('menu.reviewResult')"
+    :preview-text="currentText"
+    esc-mode="auto"
+  >
     <template #header-extra>
       <div class="translation-header-tools">
         <IconButton

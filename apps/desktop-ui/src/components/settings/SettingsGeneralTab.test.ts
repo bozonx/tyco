@@ -73,19 +73,25 @@ describe('SettingsGeneralTab.vue', () => {
     })
   }
 
-  it('renders appearance, window insertion, external control, and storage locations', () => {
+  it('renders interface language, appearance, window insertion, external control, and storage locations', () => {
     const config = createConfig()
     const wrapper = mountTab(config)
 
     const sections = wrapper.findAll('.section-stub')
     expect(sections.map((section) => section.attributes('data-title'))).toEqual(
       [
+        undefined,
         'settings.sectionAppearance',
         'settings.sectionMainWindow',
         'settings.sectionWindowInsertion',
         'settings.sectionExternalControl',
       ]
     )
+    expect(
+      sections[0]!
+        .findAll('.field-row-stub')
+        .map((row) => row.attributes('data-label'))
+    ).toEqual(['settings.appLanguage'])
     expect(wrapper.find('.storage-locations-stub').exists()).toBe(true)
   })
 

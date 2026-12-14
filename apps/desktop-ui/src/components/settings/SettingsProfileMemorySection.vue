@@ -4,15 +4,15 @@
     :title="t('settings.profileMemoryTitle')"
     :info="t('settings.profileMemoryHint')"
   >
-    <div class="settings-section-content">
-      <FieldRow :label="t('settings.profileMemoryMode')">
-        <FieldSelect
-          :model-value="profile.memoryMode ?? 'auto'"
-          :options="modeOptions"
-          @update:model-value="handleModeChange"
-        />
-      </FieldRow>
+    <FieldRow :label="t('settings.profileMemoryMode')" flow>
+      <FieldSelect
+        :model-value="profile.memoryMode ?? 'auto'"
+        :options="modeOptions"
+        @update:model-value="handleModeChange"
+      />
+    </FieldRow>
 
+    <div class="settings-section-content memory-content">
       <InlineNotice
         v-if="profile.memoryMode === 'off'"
         density="compact"
@@ -633,11 +633,14 @@ async function handleDeleteFile() {
 </script>
 
 <style scoped>
+.memory-content {
+  padding-top: 0;
+}
+
 .memory-topics-stack {
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);
-  margin-top: var(--space-sm);
 }
 
 .memory-topics-header {

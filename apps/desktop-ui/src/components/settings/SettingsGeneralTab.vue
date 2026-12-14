@@ -1,5 +1,16 @@
 <template>
   <div class="settings-stack">
+    <SettingsSection>
+      <FieldRow :label="t('settings.appLanguage')">
+        <FieldSelect
+          class="w-full"
+          :model-value="userConfig.language.ui"
+          :options="appLanguageOptions"
+          @update:model-value="updateAppLanguage"
+        />
+      </FieldRow>
+    </SettingsSection>
+
     <SettingsSection :title="t('settings.sectionAppearance')">
       <FieldRow group :label="t('settings.theme')">
         <SegmentedControl
@@ -35,14 +46,6 @@
           :model-value="appearance.uiScalePercent"
           :options="uiScaleOptions"
           @update:model-value="updateUiScale"
-        />
-      </FieldRow>
-      <FieldRow :label="t('settings.appLanguage')">
-        <FieldSelect
-          class="w-full"
-          :model-value="userConfig.language.ui"
-          :options="appLanguageOptions"
-          @update:model-value="updateAppLanguage"
         />
       </FieldRow>
     </SettingsSection>

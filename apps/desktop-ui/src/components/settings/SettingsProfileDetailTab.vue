@@ -90,10 +90,7 @@
         @remove-approval="removeHttpApproval"
       />
 
-      <SettingsSection
-        :title="t('commands.profileCommands')"
-        :bare="profileCommands.length === 0"
-      >
+      <SettingsSection :title="t('commands.profileCommands')" bare>
         <template #actions>
           <Button
             size="sm"
@@ -104,17 +101,15 @@
             {{ t('commands.create') }}
           </Button>
         </template>
-        <div v-if="profileCommands.length" class="settings-section-content">
-          <Button
+        <div v-if="profileCommands.length" class="settings-entity-list">
+          <SettingsEntityItem
             v-for="command in profileCommands"
             :key="command.id"
-            size="sm"
-            variant="ghost"
+            :title="commandLabel(command)"
             icon="mdi:robot-outline"
-            @click="editCommand(command.id)"
-          >
-            {{ commandLabel(command) }}
-          </Button>
+            openable
+            @open="editCommand(command.id)"
+          />
         </div>
       </SettingsSection>
 
@@ -282,6 +277,7 @@ import PathDisplay from '../common/PathDisplay.vue'
 import SegmentedControl from '../common/SegmentedControl.vue'
 import StateMessage from '../common/StateMessage.vue'
 import SettingsDetailHeader from './SettingsDetailHeader.vue'
+import SettingsEntityItem from './SettingsEntityItem.vue'
 import SettingsProfileCommandTools from './SettingsProfileCommandTools.vue'
 import SettingsProfileHttpSection from './SettingsProfileHttpSection.vue'
 import SettingsProfileMemorySection from './SettingsProfileMemorySection.vue'

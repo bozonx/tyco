@@ -5,7 +5,10 @@ import { installFakeDesktop } from '../../test/install-fake-desktop'
 import ContextPreview from './ContextPreview.vue'
 
 vi.mock('../../composables/use-i18n', () => ({
-  useI18n: () => ({ t: (key: string) => key }),
+  useI18n: () => ({
+    t: (key: string, params?: { count: number }) =>
+      params ? `${key}:${params.count}` : key,
+  }),
 }))
 
 describe('ContextPreview', () => {
@@ -70,6 +73,22 @@ describe('ContextPreview', () => {
     const editor = wrapper.findComponent({ name: 'ResultTextEditor' })
     expect(editor.exists()).toBe(true)
     expect(editor.props('placeholder')).toBe('menu.typeText')
+  })
+
+  it('updates the total without a selection and hides it for removed context', async () => {
+    const wrapper = mount(ContextPreview, {
+      props: { text: 'Some text', editable: true },
+    })
+
+    expect(wrapper.get('.preview-character-count').text()).toBe(
+      'common.charsCount:9'
+    )
+    await wrapper.setProps({ text: '' })
+    expect(wrapper.get('.preview-character-count').text()).toBe(
+      'common.charsCount:0'
+    )
+    await wrapper.setProps({ disabled: true })
+    expect(wrapper.find('.preview-character-count').exists()).toBe(false)
   })
 
   it('handles diff mode when oldText is provided', () => {

@@ -3,6 +3,7 @@
     :title="
       t(props.replaceEditor ? 'editor.conflict.title' : 'menu.compareResult')
     "
+    :preview-text="draftText"
     esc-mode="auto"
   >
     <template #header-extra>

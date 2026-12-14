@@ -75,6 +75,7 @@
         @click="handleRemove"
       />
     </div>
+    <PreviewCharacterCount :text="activeText" />
   </div>
 </template>
 
@@ -95,6 +96,7 @@ import Diff from '../common/Diff.vue'
 import IconButton from '../common/IconButton.vue'
 import ResultTextEditor from '../common/ResultTextEditor.vue'
 import TextPreview from '../common/TextPreview.vue'
+import PreviewCharacterCount from './PreviewCharacterCount.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -157,6 +159,7 @@ function handleRestore() {
   width: 100%;
   height: 100%;
   display: flex;
+  flex-direction: column;
   flex: 1 1 0%;
   min-height: 0;
 }

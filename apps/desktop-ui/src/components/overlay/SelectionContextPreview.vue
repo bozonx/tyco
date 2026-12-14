@@ -15,6 +15,7 @@
       />
     </div>
     <TextPreview :text="text" />
+    <PreviewCharacterCount :text="text" />
   </div>
 </template>
 
@@ -22,6 +23,7 @@
 import AppIcon from '../common/AppIcon.vue'
 import IconButton from '../common/IconButton.vue'
 import TextPreview from '../common/TextPreview.vue'
+import PreviewCharacterCount from './PreviewCharacterCount.vue'
 
 withDefaults(
   defineProps<{

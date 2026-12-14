@@ -51,6 +51,10 @@
         <slot name="preview">
           <slot />
         </slot>
+        <PreviewCharacterCount
+          v-if="props.previewText !== undefined"
+          :text="props.previewText"
+        />
       </div>
     </div>
 
@@ -73,6 +77,7 @@ import { MenuModals, useMenuModalsStore } from '../../stores/menu-modals'
 import Button from '../common/Button.vue'
 import OverlayCloseButton from './OverlayCloseButton.vue'
 import OverlayEscButton from './OverlayEscButton.vue'
+import PreviewCharacterCount from './PreviewCharacterCount.vue'
 
 provide(previewAppearanceKey, 'plain')
 
@@ -82,6 +87,7 @@ const inQuickWindow = isQuickWindow()
 const props = withDefaults(
   defineProps<{
     otherActionsText?: string
+    previewText?: string
     title?: string
     escVisible?: boolean
     escMode?: 'close' | 'back' | 'auto'
@@ -90,6 +96,7 @@ const props = withDefaults(
   }>(),
   {
     otherActionsText: undefined,
+    previewText: undefined,
     title: undefined,
     escVisible: true,
     escMode: 'auto',

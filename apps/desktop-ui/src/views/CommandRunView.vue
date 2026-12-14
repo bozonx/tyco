@@ -2,6 +2,9 @@
   <ContentPadding>
     <ActionOverlayLayout
       :title="title"
+      :preview-text="
+        state.phase === 'result' && state.output ? state.output : undefined
+      "
       :esc-label="isActive ? t('common.cancel') : t('common.close')"
       :on-esc="cancel"
     >

@@ -13,7 +13,7 @@ import sys
 import time
 import traceback
 
-from vmlib import ROOT, StepFailed, Vm, run, run_isolated, sha256, wait_for
+from vmlib import LOCAL_CONFIG, ROOT, StepFailed, Vm, run, run_isolated, sha256, wait_for
 from webdriver import WebDriver
 
 SCRIPTS = Path(__file__).resolve().parent
@@ -83,7 +83,8 @@ def main():
     parser.add_argument(
         "--profile", type=Path, default=SCRIPTS / "profiles/fedora44-kde.json"
     )
-    parser.add_argument("--vm", type=Path, default=ROOT / "dev_files/vm/fedora44-kde")
+    parser.add_argument("--vm", type=Path)
+    parser.add_argument("--local-config", type=Path, default=LOCAL_CONFIG)
     parser.add_argument(
         "--suite",
         choices=("prepare", "smoke", "native", "package", "manual"),
@@ -165,12 +166,16 @@ def main():
         )
     if args.suite == "package" and args.artifact.suffix != ".AppImage":
         parser.error("Fedora package acceptance requires an AppImage")
-    vm = Vm(
-        args.profile,
-        args.vm,
-        prepare=args.suite == "prepare",
-        resume_prepare=args.resume_prepare,
-    )
+    try:
+        vm = Vm(
+            args.profile,
+            args.vm,
+            prepare=args.suite == "prepare",
+            resume_prepare=args.resume_prepare,
+            local_config=args.local_config,
+        )
+    except (StepFailed, OSError, ValueError, KeyError) as error:
+        parser.error(str(error))
     # QEMU 11.1.1/Q35 repeats S3 entry/exit without exposing a second actual
     # suspended state, including without Tyco. Use the working i440fx fixture.
     if args.isolated_case == "VM-16.suspend-resume":
@@ -522,6 +527,8 @@ def main():
                     str(args.profile.resolve()),
                     "--vm",
                     str(vm.directory),
+                    "--local-config",
+                    str(args.local_config.absolute()),
                     "--artifact",
                     str(args.artifact.resolve()),
                     "--driver",

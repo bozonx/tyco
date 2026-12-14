@@ -372,6 +372,7 @@ class PreflightTests(unittest.TestCase):
                 patch("vmlib.shutil.which", return_value="tool"),
                 patch("vmlib.os.access", return_value=True),
                 patch("vmlib.shutil.disk_usage", return_value=Mock(free=9 * 1024**3)),
+                patch.object(vm, "check_backing_chain"),
             ):
                 try:
                     vm.preflight()
