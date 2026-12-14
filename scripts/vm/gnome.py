@@ -479,7 +479,7 @@ def run_scenarios(vm, driver, args, guest, record, report, **_controls):
                         points == [ord(character) for character in text],
                         "UI fixture lost Unicode code points",
                     )
-                    driver.text("textarea", "\ue004")
+                    vm.qmp.tap("shift", "spc")
                     wait_for(
                         "insert button",
                         lambda: driver.execute(

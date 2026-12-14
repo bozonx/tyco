@@ -14,7 +14,7 @@ from importlib import import_module
 import unittest
 from unittest.mock import Mock, patch
 
-from vmlib import Qmp, ResourceLock, StepFailed, Vm, run_isolated, wait_for
+from vmlib import Qmp, ResourceLock, StepFailed, Vm, run_isolated, sha256, wait_for
 from webdriver import WebDriver
 from media import capture_client_indexes
 from monitors import output_settings_match
@@ -334,6 +334,50 @@ class QmpTests(unittest.TestCase):
 
 
 class PreflightTests(unittest.TestCase):
+    def test_prepared_base_can_be_reached_through_its_historical_path(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            base = root / "base.qcow2"
+            base.touch()
+            base.chmod(0o444)
+            historical_path = root / "old.qcow2"
+            historical_path.symlink_to(base)
+            key = root / "key"
+            key.touch()
+            profile = root / "vm.json"
+            profile.write_text(
+                json.dumps(
+                    {
+                        "base": str(historical_path),
+                        "ssh_key": str(key),
+                        "ssh_port": 0,
+                        "user": "tester",
+                    }
+                )
+            )
+            vm = Vm(profile, root / "tyco")
+            vm.prepared.touch()
+            (vm.directory / "prepared.json").write_text(
+                json.dumps(
+                    {
+                        "base": str(historical_path),
+                        "baseSize": base.stat().st_size,
+                        "baseMtimeNs": base.stat().st_mtime_ns,
+                        "profileSha256": sha256(profile),
+                        "guestSha256": sha256(Path(__file__).with_name("guest.py")),
+                    }
+                )
+            )
+            with (
+                patch("vmlib.shutil.which", return_value="tool"),
+                patch("vmlib.os.access", return_value=True),
+                patch("vmlib.shutil.disk_usage", return_value=Mock(free=9 * 1024**3)),
+            ):
+                try:
+                    vm.preflight()
+                finally:
+                    vm.stop()
+
     def test_shared_base_writable_is_rejected_before_launch(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

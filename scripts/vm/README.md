@@ -1,4 +1,4 @@
-# Automated native Fedora KDE stand
+# Tyco virtual desktop stands
 
 Run from the Tyco repository root on a Linux KVM host. Python 3.11+, QEMU,
 qemu-img, SSH/SCP and access to `/dev/kvm` are required. Keep the original base
@@ -18,7 +18,11 @@ and its private ICU libraries. If missing, build the image directly using the
 versions pinned by the current repository:
 
 ```sh
-docker build --file scripts/containers/desktop-smoke.Dockerfile --build-arg PLAYWRIGHT_VERSION=1.64.0 --build-arg RUST_TOOLCHAIN=1.98.1 --tag tyco-desktop-smoke:1.64.0-1.98.1 scripts/containers
+playwright_version=$(node -p "require('./apps/desktop-ui/package.json').devDependencies['@playwright/test']")
+rust_version=$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)
+docker build --file scripts/containers/desktop-smoke.Dockerfile \
+  --build-arg PLAYWRIGHT_VERSION="$playwright_version" --build-arg RUST_TOOLCHAIN="$rust_version" \
+  --tag "tyco-desktop-smoke:$playwright_version-$rust_version" scripts/containers
 ```
 
 The image build and guest preparation need network access; later test runs do
@@ -191,17 +195,19 @@ are not replayed.
 
 ## Ubuntu GNOME stand
 
-`profiles/ubuntu2604-gnome.json` uses port 2254 and a separate read-only Tyco
-copy of the local Ubuntu source. Create it once, without changing the LHC disk:
+`profiles/ubuntu2604-gnome.json` uses port 2254. On the current host its
+read-only source is already at `dev_files/vm/ubuntu2604-gnome/source.qcow2`.
+On another host, put an independent, frozen Ubuntu GNOME source there or
+point a local profile at the source disk. Check that all backing files are
+available. The old LHC Ubuntu VM directory is no longer required.
 
 ```sh
-mkdir -p dev_files/vm/ubuntu2604-gnome
-cp --reflink=auto /mnt/disk2/vm/lhc-ubuntu2604-gnome/base.qcow2 dev_files/vm/ubuntu2604-gnome/source.qcow2
-chmod 444 dev_files/vm/ubuntu2604-gnome/source.qcow2
-python3 scripts/vm/run.py --profile scripts/vm/profiles/ubuntu2604-gnome.json --vm dev_files/vm/ubuntu2604-gnome-v2 --suite prepare
+pnpm test:vm --profile scripts/vm/profiles/ubuntu2604-gnome.json \
+  --vm dev_files/vm/ubuntu2604-gnome-current --suite prepare
 ```
 
-Always pass both `--profile` and `--vm`: the default stand remains Fedora.
+Pass the same `--profile` and `--vm` for later runs. Without them the runner
+selects the default Fedora stand.
 Preparation installs Ubuntu packages and disables only LHC Shell extensions in
 the disposable guest; it keeps the real GNOME session and native portals.
 Use a fresh stand directory after changing the preparation recipe.
@@ -228,8 +234,17 @@ unlock is never a successful test. GNOME package acceptance remains a separate,
 unimplemented suite.
 
 ```sh
-python3 scripts/vm/run.py --profile scripts/vm/profiles/ubuntu2604-gnome.json --vm dev_files/vm/ubuntu2604-gnome-v2 --suite native --only VM-02.register,VM-12,VM-13,VM-15 --artifact /path/to/tyco --ctl /path/to/tyco-ctl
+python3 scripts/vm/run.py --profile scripts/vm/profiles/ubuntu2604-gnome.json --vm dev_files/vm/ubuntu2604-gnome-current --suite native --only VM-02.register,VM-12,VM-13,VM-15 --artifact /path/to/tyco --ctl /path/to/tyco-ctl
 ```
+
+## Operator sessions
+
+Use `--suite manual` from an interactive terminal on a graphical host. Pass
+the same profile, stand directory and candidate artifact as for automated
+testing. The runner opens QEMU, verifies the guest session and artifact
+transfer, then waits for Enter. Open the staged artifact from `~/tyco-vm`
+inside the guest. Report checklist results separately using the
+[manual acceptance guide](../../docs/manual-acceptance.md).
 
 ## Run levels and acceptance policy
 

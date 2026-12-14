@@ -58,6 +58,9 @@ Release signing and notarization still require platform credentials.
 
 ## Verification
 
+See [testing](docs/testing.md) for automated checks and
+[manual acceptance](docs/manual-acceptance.md) for the operator checklist.
+
 | Command             | What it covers                                   |
 | ------------------- | ------------------------------------------------ |
 | `pnpm check`        | version sync, i18n, lint, type-check, formatting |

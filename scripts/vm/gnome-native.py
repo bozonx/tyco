@@ -78,7 +78,7 @@ def run_checks(*, vm, driver, args, guest, check, selected, report):
         )
 
     def insert():
-        driver.text("textarea", "\ue004")
+        vm.qmp.tap("shift", "spc")
         wait_for(
             "enabled UI insertion",
             lambda: driver.execute(

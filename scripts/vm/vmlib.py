@@ -258,6 +258,8 @@ class Vm:
             )
         if not self.base.is_file():
             raise StepFailed(f"Missing {self.base}; first run --suite prepare")
+        if not self.original_base.is_file():
+            raise StepFailed(f"Missing original base: {self.original_base}")
         if not self.key.is_file():
             raise StepFailed(f"Missing SSH key: {self.key}")
         if self.original_base.stat().st_mode & 0o222:
@@ -280,7 +282,7 @@ class Vm:
             manifest = json.loads((self.directory / "prepared.json").read_text())
             stat = self.original_base.stat()
             if (
-                manifest["base"] != str(self.original_base)
+                Path(manifest["base"]).resolve() != self.original_base
                 or manifest["baseSize"] != stat.st_size
                 or manifest["baseMtimeNs"] != stat.st_mtime_ns
             ):

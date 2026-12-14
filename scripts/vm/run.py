@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare or run independent, disposable Tyco Fedora KDE VM tests."""
+"""Prepare and run disposable Tyco desktop test sessions."""
 
 import argparse
 import hashlib
@@ -85,7 +85,9 @@ def main():
     )
     parser.add_argument("--vm", type=Path, default=ROOT / "dev_files/vm/fedora44-kde")
     parser.add_argument(
-        "--suite", choices=("prepare", "smoke", "native", "package"), default="smoke"
+        "--suite",
+        choices=("prepare", "smoke", "native", "package", "manual"),
+        default="smoke",
     )
     parser.add_argument("--artifact", type=Path)
     parser.add_argument("--ctl", type=Path)
@@ -126,6 +128,8 @@ def main():
     parser.add_argument("--show", action="store_true")
     parser.add_argument("--keep", action="store_true")
     args = parser.parse_args()
+    if args.suite == "manual" and not sys.stdin.isatty():
+        parser.error("Manual acceptance requires an interactive terminal")
     if args.stress and args.suite == "smoke":
         args.suite = "native"
     if args.cycles is None:
@@ -192,6 +196,8 @@ def main():
         "startedAt": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
         "checks": [],
     }
+    if args.suite == "manual":
+        report["scope"] = "operator-session"
     if args.artifact:
         report["artifact"] = {
             "path": str(args.artifact.resolve()),
@@ -592,10 +598,8 @@ def main():
                     else 1
                 )
         if is_gnome and args.suite == "package":
-            raise StepFailed(
-                "GNOME package and isolated lifecycle suites are not implemented"
-            )
-        vm.start(show=args.show)
+            raise StepFailed("GNOME package acceptance is not implemented")
+        vm.start(show=args.show or args.suite == "manual")
         vm.wait_ssh()
         vm.ssh("mkdir -p tyco-vm")
         vm.ssh(
@@ -737,7 +741,20 @@ def main():
                     != report["previousArtifact"]["sha256"]
                 ):
                     raise StepFailed("Previous artifact changed during guest transfer")
-            if args.suite == "package":
+            if args.suite == "manual":
+                print(
+                    f"Open ~/tyco-vm/{application} in the guest desktop.\n"
+                    f"Record operator verdicts separately from {vm.run_dir / 'report.json'}.\n"
+                    "Press Enter here when finished to shut down the guest.",
+                    flush=True,
+                )
+                input()
+                record(
+                    "MANUAL.SESSION",
+                    "PASS",
+                    "Operator session completed; checklist not evaluated",
+                )
+            elif args.suite == "package":
                 from package import run_package_checks
 
                 run_package_checks(

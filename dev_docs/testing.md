@@ -371,11 +371,12 @@ behavior and hardware/GPU compatibility remain outside the deterministic smoke.
 ## Native desktop sessions and virtual machines
 
 Use [vm-testing.md](vm-testing.md) for the Windows/Linux OS matrix, reuse of
-local base images and acceptance criteria (Fedora KDE automation and initial
-Ubuntu GNOME checks are implemented in `scripts/vm/`), [the runner README](../scripts/vm/README.md) for commands, and
+local base images and acceptance criteria, [the runner README](../scripts/vm/README.md) for commands, and
 [coverage.md](../scripts/vm/coverage.md) for implemented assertions. Dated reports
 record executions of specific binaries; an implemented case is not automatically
-a passed case, and a targeted run does not certify the full platform.
+a passed case, and a targeted run does not certify the full platform. See
+[testing](../docs/testing.md) and [manual acceptance](../docs/manual-acceptance.md)
+for the operator-facing guides.
 
 Keep deterministic state, configuration/history CRUD, command authorization,
 quoting, plugin sandbox and text-transformation combinations in unit, browser,
