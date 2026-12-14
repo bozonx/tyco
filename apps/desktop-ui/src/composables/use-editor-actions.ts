@@ -1,4 +1,5 @@
 import { createEditorActions } from '../lib/editor/editor-actions'
+import type { EditItem } from '../lib/edit-menu/edit-menu-model'
 import { useEditorInputStore } from '../stores/editor-input'
 import { MenuModals, useMenuModalsStore } from '../stores/menu-modals'
 import { useI18n } from './use-i18n'
@@ -10,7 +11,7 @@ export const useEditorActions = () => {
   const { toastKey } = useToast()
   const { t } = useI18n()
 
-  return createEditorActions({
+  const actions = createEditorActions({
     editor,
     t,
     toastKey,
@@ -18,4 +19,13 @@ export const useEditorActions = () => {
       modals.nextModal(MenuModals.VOICE_RECOGNITION, params),
     closeVoice: modals.closeAll,
   })
+
+  return {
+    ...actions,
+    doEdit: (item: EditItem) => {
+      const pending = actions.doEdit(item)
+      editor.requestFocus()
+      return pending
+    },
+  }
 }
