@@ -1,9 +1,5 @@
 <template>
-  <Badge
-    v-for="badge in badges"
-    :key="badge.labelKey"
-    :tone="badge.isWarning ? 'warning' : 'muted'"
-  >
+  <Badge v-for="badge in badges" :key="badge.labelKey" tone="warning">
     {{ t(badge.labelKey) }}
   </Badge>
 </template>
@@ -17,17 +13,11 @@ import Badge from './Badge.vue'
 import type { ToolAnnotations } from '@tyco/shared'
 
 /** What a tool may do, by its MCP annotations, as badges */
-const props = defineProps<{
-  annotations: ToolAnnotations
-  /** Only the badges that warn */
-  warningsOnly?: boolean
-}>()
+const props = defineProps<{ annotations: ToolAnnotations }>()
 
 const { t } = useI18n()
 
 const badges = computed(() =>
-  toolHintBadges(props.annotations).filter(
-    (badge) => !props.warningsOnly || badge.isWarning
-  )
+  toolHintBadges(props.annotations).filter((badge) => badge.isWarning)
 )
 </script>

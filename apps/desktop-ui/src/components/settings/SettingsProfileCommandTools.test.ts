@@ -65,7 +65,7 @@ const lastUpdate = (wrapper: ReturnType<typeof mountTools>) =>
 describe('SettingsProfileCommandTools', () => {
   it('renders empty state when no commands configured', () => {
     const wrapper = mountTools(undefined, [])
-    expect(wrapper.text()).toContain('chatTools.commands.noCommands')
+    expect(wrapper.text()).toContain('chatTools.commands.noCommandsHint')
   })
 
   it('offers every command by default, without checkboxes', () => {
@@ -113,7 +113,7 @@ describe('SettingsProfileCommandTools', () => {
     expect('pickedCommandIds' in lastUpdate(picking)!).toBe(false)
   })
 
-  it('picks commands one by one and hides unsupported ones behind a toggle', async () => {
+  it('picks commands one by one and only shows commands available in chat', async () => {
     const wrapper = mountTools(['cmd-1'], [commandWithDesc, commandWithoutDesc])
     const checkboxes = wrapper.findAll('input[type="checkbox"]')
     expect(checkboxes).toHaveLength(1)
@@ -121,10 +121,7 @@ describe('SettingsProfileCommandTools', () => {
     await checkboxes[0]!.setValue(false)
     expect(lastUpdate(wrapper)?.pickedCommandIds).toEqual([])
 
-    expect(wrapper.text()).not.toContain('chatTools.commands.needsDescription')
-    await wrapper.find('.profile-command-unsupported-btn').trigger('click')
-    expect(wrapper.text()).toContain('No Description')
-    expect(wrapper.text()).toContain('chatTools.commands.needsDescription')
+    expect(wrapper.text()).not.toContain('No Description')
   })
 
   it('selects and deselects all, dropping removed commands', async () => {

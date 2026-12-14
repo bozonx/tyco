@@ -229,12 +229,10 @@
     "commands": {
       "group": "Polecenia",
       "groupHint": "Model może uruchamiać Twoje polecenia jako narzędzia. Widzi nazwę polecenia i jego opis dla AI, a wybiera polecenie, gdy pasuje do zadania. Polecenia bez takiego opisu lub dla innego systemu nie są oferowane. Polecenia i ich opisy dodasz w Ustawienia → Polecenia. „Wszystkie polecenia” obejmują też dodane później, „Wybrane” — tylko zaznaczone. „Pytaj” sprawia, że każde uruchomienie czeka na Twoje potwierdzenie.",
-      "needsDescription": "Wymaga opisu dla AI w ustawieniach polecenia",
-      "noCommands": "Nie skonfigurowano jeszcze poleceń użytkownika.",
-      "noCommandsHint": "Najpierw utwórz polecenia w Ustawienia → Polecenia.",
+      "profileGroup": "Uruchamianie poleceń w czacie",
+      "noCommandsHint": "Dostępne są polecenia z opisem dla AI, które obsługują bieżący system operacyjny.",
       "selectAll": "Zaznacz wszystko",
       "deselectAll": "Odznacz wszystko",
-      "unsupportedCommands": "Nieobsługiwane polecenia",
       "pickMode": "Które polecenia",
       "pickAll": "Wszystkie polecenia",
       "pickSome": "Wybrane",
@@ -311,7 +309,6 @@
     "unavailable": "Polecenia nie można już uruchomić: zostało zmienione, usunięte lub nie jest dozwolone"
   },
   "commands": {
-    "profileCommands": "Polecenia AI profilu",
     "profileCommandsUnavailable": "Liczba poleceń profilu, które staną się niedostępne: {count}. Pozostaną w bibliotece poleceń.",
     "advanced": "Zaawansowane",
     "afterRunCopy": "Do schowka",
@@ -434,7 +431,7 @@
     "profileContextNote": "Używa instrukcji profilu, jego pamięci (tylko do odczytu, jeśli włączona) oraz plików, projektów i narzędzi wybranych poniżej. Wybór innego profilu resetuje dostęp do plików i projektów.",
     "profileFilesAccessInfo": "Dostęp do folderu plików profilu podczas wykonywania tego polecenia. Usunięte pliki trafiają do kosza systemu.",
     "profileFilesAccessReadOnly": "Tylko odczyt",
-    "profileProjectsAccessInfo": "Projekty podłączone do tego profilu, do których polecenie ma dostęp.",
+    "profileProjectsAccessInfo": "Dostęp do projektów jest domyślnie wyłączony. Uprawnienia profilu ograniczają dostęp polecenia.",
     "profileProjectsNoneConnected": "Do tego profilu nie podłączono żadnych projektów.",
     "profileProjectAccessWrite": "Odczyt i zapis",
     "profileMemoryInfo": "Pamięć profilu podczas tego polecenia: tylko do odczytu albo wyłączona, aby polecenie jej nie widziało ani nie przekazywało. Wyłączenie skraca też prompt.",

@@ -229,12 +229,10 @@
     "commands": {
       "group": "Příkazy",
       "groupHint": "Model může spouštět vaše příkazy jako nástroje. Vidí název příkazu a jeho popis pro AI a vybere příkaz, když se k úloze hodí. Příkazy bez takového popisu nebo pro jiný systém se nenabízejí. Příkazy a jejich popisy přidáte v Nastavení → Příkazy. „Všechny příkazy“ zahrnují i později přidané, „Vybrané“ jen zaškrtnuté. „Ptát se“ nechá každé spuštění čekat na vaše potvrzení.",
-      "needsDescription": "Vyžaduje popis pro AI v nastavení příkazu",
-      "noCommands": "Zatím nejsou nakonfigurovány žádné uživatelské příkazy.",
-      "noCommandsHint": "Nejprve vytvořte příkazy v Nastavení → Příkazy.",
+      "profileGroup": "Spouštění příkazů v chatu",
+      "noCommandsHint": "Dostupné jsou příkazy s popisem pro AI a podporou aktuálního systému.",
       "selectAll": "Vybrat vše",
       "deselectAll": "Zrušit výběr",
-      "unsupportedCommands": "Nepodporované příkazy",
       "pickMode": "Které příkazy",
       "pickAll": "Všechny příkazy",
       "pickSome": "Vybrané",
@@ -311,7 +309,6 @@
     "unavailable": "Příkaz již nelze spustit: byl změněn, odstraněn nebo není povolen"
   },
   "commands": {
-    "profileCommands": "Příkazy AI profilu",
     "profileCommandsUnavailable": "Příkazy profilu, které přestanou být dostupné: {count}. Zůstanou v knihovně příkazů.",
     "advanced": "Pokročilé",
     "afterRunCopy": "Do schránky",
@@ -434,7 +431,7 @@
     "profileContextNote": "Používá instrukce profilu, jeho paměť (jen pro čtení, je-li zapnutá) a soubory, projekty a nástroje vybrané níže. Výběr jiného profilu resetuje přístup k souborům a projektům.",
     "profileFilesAccessInfo": "Přístup ke složce souborů profilu během tohoto příkazu. Smazané soubory se přesunou do koše systému.",
     "profileFilesAccessReadOnly": "Jen pro čtení",
-    "profileProjectsAccessInfo": "Projekty připojené k tomuto profilu, ke kterým má příkaz přístup.",
+    "profileProjectsAccessInfo": "Přístup k projektům je ve výchozím nastavení vypnutý. Příkaz může získat nejvýše oprávnění profilu.",
     "profileProjectsNoneConnected": "K tomuto profilu nejsou připojeny žádné projekty.",
     "profileProjectAccessWrite": "Čtení a zápis",
     "profileMemoryInfo": "Paměť profilu během tohoto příkazu: jen pro čtení, nebo vypnutá, aby ji příkaz neviděl ani nepředával dál. Vypnutí také zkracuje prompt.",

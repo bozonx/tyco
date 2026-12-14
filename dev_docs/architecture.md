@@ -165,8 +165,11 @@ openWorldHint: true`, since they send the chat's text to a model of their
 loop with the selected profile’s live instructions (`SOUL.md`), read-only
 memory, and its own independent contract for tools, HTTP access/secrets,
 profile files (`workspace/`) and connected projects. The boundary: the profile
-gives the context (instructions, memory, which folders exist), the command
-gives every permission, so a change of the profile never widens a command.
+gives the context (instructions, memory, which folders exist), and the
+command explicitly grants each capability. Projects default to off. At run
+time the profile caps the command's saved project grant: a command can use
+an operation without asking when the profile allows it or would ask for it.
+Project levels require read access, and delete also requires write access.
 The model follows `llm.tasks.aiTask` unless `modelId` is set on the command.
 An unavailable explicit model blocks the run, just as for `core.aiTask`.
 Memory is capped at read-only, with no automatic compaction, and is off when

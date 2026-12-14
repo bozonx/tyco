@@ -157,6 +157,8 @@ describe('profile command access', () => {
         read: 'ask',
         write: 'ask',
         delete: 'ask',
+        ...(entry.profile as
+          Pick<AiFileRoot, 'read' | 'write' | 'delete'> | undefined),
       }
       const projectPermissions = entry.access
         ? { work: entry.access as ProfileCommandProjectAccess }

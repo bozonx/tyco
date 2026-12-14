@@ -229,12 +229,10 @@
     "commands": {
       "group": "Comandos",
       "groupHint": "El modelo puede ejecutar tus comandos como herramientas. Ve el nombre de un comando y su descripción para la IA, y elige el comando cuando encaja con la tarea. Los comandos sin esa descripción o para otro sistema no se ofrecen. Añade comandos y sus descripciones en Ajustes → Comandos. «Todos los comandos» incluye los añadidos después; «Seleccionados», solo los marcados. «Preguntar» hace que cada ejecución espere tu confirmación.",
-      "needsDescription": "Requiere una descripción para la IA en la configuración del comando",
-      "noCommands": "Aún no se han configurado comandos personalizados.",
-      "noCommandsHint": "Cree comandos primero en Configuración → Comandos.",
+      "profileGroup": "Ejecutar comandos en el chat",
+      "noCommandsHint": "Se ofrecen los comandos con una descripción para la IA que admiten el sistema operativo actual.",
       "selectAll": "Seleccionar todo",
       "deselectAll": "Deseleccionar todo",
-      "unsupportedCommands": "Comandos no compatibles",
       "pickMode": "Qué comandos",
       "pickAll": "Todos los comandos",
       "pickSome": "Seleccionados",
@@ -311,7 +309,6 @@
     "unavailable": "El comando ya no puede ejecutarse: se ha cambiado, eliminado o no está permitido"
   },
   "commands": {
-    "profileCommands": "Comandos de IA del perfil",
     "profileCommandsUnavailable": "Comandos del perfil que dejarán de estar disponibles: {count}. Seguirán en la biblioteca de comandos.",
     "advanced": "Avanzado",
     "afterRunCopy": "Al portapapeles",
@@ -434,7 +431,7 @@
     "profileContextNote": "Usa las instrucciones del perfil, su memoria (solo lectura, si está activada) y los archivos, proyectos y herramientas seleccionados abajo. Al elegir otro perfil se restablece el acceso a archivos y proyectos.",
     "profileFilesAccessInfo": "Acceso a la carpeta del perfil durante este comando. Los archivos eliminados van a la papelera del sistema.",
     "profileFilesAccessReadOnly": "Solo lectura",
-    "profileProjectsAccessInfo": "Proyectos conectados a este perfil a los que el comando puede acceder.",
+    "profileProjectsAccessInfo": "El acceso a los proyectos está desactivado de forma predeterminada. Los permisos del perfil limitan lo que puede hacer el comando.",
     "profileProjectsNoneConnected": "No hay proyectos conectados a este perfil.",
     "profileProjectAccessWrite": "Lectura y escritura",
     "profileMemoryInfo": "La memoria del perfil durante este comando: solo lectura, o desactivada para que el comando no la vea ni la transmita. Desactivarla también acorta el prompt.",

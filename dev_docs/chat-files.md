@@ -118,13 +118,15 @@ The file tools get their roots from the conversation, resolved in Rust
 - profile AI command (`profileCommand`): empty attachments and no chat id.
   File access is configured explicitly on the command rather than inherited
   from the profile's chat permissions: `profileFilesAccess` (`none`, `read`,
-  `readAndCreate` by default, `write`, `full`) controls `workspace/` (`none`
-  omits the root; `readAndCreate` allows reading and `createOnly` writes;
-  `write` allows reading, creating, overwriting and editing without moving or
-  deleting; `full` allows moving and deleting to the OS trash), and
+  `write`, `full`) controls `workspace/`. The default is `read`. The legacy
+  `readAndCreate` setting still allows reading and `createOnly` writes for
+  existing commands. `write` allows reading, creating, overwriting and
+  editing. `full` also allows moving and deleting to the OS trash.
+  The command's
   `projectPermissions` (`Record<projectId, 'read' | 'write' | 'full'>`)
   explicitly grants access to projects that are still connected to the
-  profile. The Rust boundary (`ConversationFiles::for_profile_command`)
+  profile. The grant is capped by the profile's current project permissions.
+  The Rust boundary (`ConversationFiles::for_profile_command`)
   enforces these rules and turns sensitive-file `ask` into `deny`. Command
   `tools` never change file permissions;
 - memory stays a separate capability of a profile.

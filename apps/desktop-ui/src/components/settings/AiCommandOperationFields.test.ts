@@ -5,6 +5,7 @@ import { useAiProfilesStore } from '../../stores/ai-profiles'
 import { createCommand } from '../../lib/commands/command-config'
 import { installFakeDesktop } from '../../test/install-fake-desktop'
 import ConfirmModal from '../common/ConfirmModal.vue'
+import FieldSelect from '../common/FieldSelect.vue'
 import AiCommandAddToolModal from './AiCommandAddToolModal.vue'
 import AiCommandOperationFields from './AiCommandOperationFields.vue'
 import type { ToolRef } from '@tyco/shared'
@@ -61,8 +62,8 @@ describe('AiCommandOperationFields', () => {
         path: 'projects/docs',
         name: 'Docs',
         read: 'allow',
-        write: 'ask',
-        delete: 'ask',
+        write: 'deny',
+        delete: 'deny',
       },
     ])
     const profiles = useAiProfilesStore(desktop.pinia)
@@ -82,7 +83,24 @@ describe('AiCommandOperationFields', () => {
     expect(wrapper.text()).toContain('commands.profileContextNote')
     expect(wrapper.text()).toContain('Docs')
 
+    const [files, project] = wrapper.findAllComponents(FieldSelect)
+    expect(files!.props('modelValue')).toBe('read')
+    expect(files!.props('options').map(({ id }) => id)).toEqual([
+      'none',
+      'read',
+      'write',
+      'full',
+    ])
+    expect(project!.props('modelValue')).toBe('none')
+    expect(project!.props('options').map(({ id }) => id)).toEqual([
+      'none',
+      'read',
+    ])
+
     const modal = wrapper.getComponent(AiCommandAddToolModal)
+    expect(
+      modal.props('candidateGroups').find(({ id }) => id === 'http')?.items
+    ).toMatchObject([{ ref: { toolName: 'http_request' } }])
     const web = modal
       .props('candidateGroups')
       .find((group: { id: string }) => group.id === 'web')!

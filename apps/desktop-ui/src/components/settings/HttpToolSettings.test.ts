@@ -23,15 +23,22 @@ const mountWith = (props: Record<string, unknown>) =>
   })
 
 describe('HttpToolSettings', () => {
-  it('offers asking in a profile only', () => {
-    const optionsOf = (kind: string) =>
-      (
-        mountWith({ kind })
-          .findAllComponents({ name: 'SegmentedControl' })[0]
-          .props() as { options: { id: string }[] }
-      ).options.map((item) => item.id)
-    expect(optionsOf('profile')).toEqual(['off', 'ask', 'allow'])
-    expect(optionsOf('aiCommand')).toEqual(['off', 'allow'])
+  it('offers asking in a profile and switches HTTP access in a command', async () => {
+    const profile = mountWith({ kind: 'profile' })
+    const options = profile
+      .getComponent({ name: 'SegmentedControl' })
+      .props('options') as { id: string }[]
+    expect(options.map((item) => item.id)).toEqual(['off', 'ask', 'allow'])
+
+    const command = mountWith({})
+    const switches = command.findAll('input[role="switch"]')
+    expect(switches).toHaveLength(4)
+    expect((switches[0]!.element as HTMLInputElement).checked).toBe(false)
+    await switches[0]!.setValue(true)
+    expect(command.emitted('update')?.[0]).toEqual([
+      { access: { internetHttps: 'allow' }, secretVariables: [] },
+      undefined,
+    ])
   })
 
   it('keeps the local access on the device', async () => {
@@ -76,7 +83,9 @@ describe('HttpToolSettings', () => {
 
   it('gives a secret variable out in a command once its origin is valid', async () => {
     const wrapper = mountWith({ secretVariables: [{ id: 'v', name: 'KEY' }] })
-    await wrapper.find('input[type="checkbox"]').setValue(true)
+    await wrapper
+      .find('input[type="checkbox"]:not([role="switch"])')
+      .setValue(true)
     // checked without an origin: nothing is saved yet, the field asks for one
     expect(wrapper.emitted('update')).toBeUndefined()
     expect(wrapper.find('[role="alert"]').text()).toContain(

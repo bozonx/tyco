@@ -229,12 +229,10 @@
     "commands": {
       "group": "Befehle",
       "groupHint": "Das Modell kann Ihre Befehle als Werkzeuge ausführen. Es sieht den Namen eines Befehls und seine Beschreibung für die KI und wählt den Befehl, wenn er zur Aufgabe passt. Befehle ohne solche Beschreibung oder für ein anderes System werden nicht angeboten. Befehle und ihre Beschreibungen fügen Sie unter Einstellungen → Befehle hinzu. „Alle Befehle“ umfasst auch später hinzugefügte, „Ausgewählte“ nur die markierten. „Fragen“ lässt jede Ausführung auf Ihre Bestätigung warten.",
-      "needsDescription": "Erfordert eine Beschreibung für KI in den Befehlseinstellungen",
-      "noCommands": "Noch keine benutzerdefinierten Befehle konfiguriert.",
-      "noCommandsHint": "Erstellen Sie zuerst Befehle unter Einstellungen → Befehle.",
+      "profileGroup": "Befehle im Chat ausführen",
+      "noCommandsHint": "Verfügbar sind Befehle mit einer Beschreibung für die KI, die das aktuelle System unterstützen.",
       "selectAll": "Alle auswählen",
       "deselectAll": "Auswahl aufheben",
-      "unsupportedCommands": "Nicht unterstützte Befehle",
       "pickMode": "Welche Befehle",
       "pickAll": "Alle Befehle",
       "pickSome": "Ausgewählte",
@@ -311,7 +309,6 @@
     "unavailable": "Der Befehl kann nicht mehr ausgeführt werden: Er wurde geändert, entfernt oder nicht erlaubt"
   },
   "commands": {
-    "profileCommands": "KI-Befehle des Profils",
     "profileCommandsUnavailable": "Anzahl der Profilbefehle, die nicht mehr verfügbar sein werden: {count}. Sie bleiben in der Befehlsbibliothek.",
     "advanced": "Erweitert",
     "afterRunCopy": "In die Zwischenablage",
@@ -434,7 +431,7 @@
     "profileContextNote": "Verwendet die Anweisungen des Profils, seinen Speicher (schreibgeschützt, falls aktiviert) sowie die unten ausgewählten Dateien, Projekte und Werkzeuge. Bei Wahl eines anderen Profils wird der Datei- und Projektzugriff zurückgesetzt.",
     "profileFilesAccessInfo": "Zugriff auf den eigenen Ordner des Profils während dieses Befehls. Gelöschte Dateien landen im Papierkorb.",
     "profileFilesAccessReadOnly": "Nur Lesen",
-    "profileProjectsAccessInfo": "Mit diesem Profil verbundene Projekte, auf die der Befehl zugreifen darf.",
+    "profileProjectsAccessInfo": "Der Projektzugriff ist standardmäßig deaktiviert. Die Berechtigungen des Profils begrenzen den Zugriff des Befehls.",
     "profileProjectsNoneConnected": "Mit diesem Profil sind keine Projekte verbunden.",
     "profileProjectAccessWrite": "Lesen & Schreiben",
     "profileMemoryInfo": "Der Speicher des Profils während dieses Befehls: schreibgeschützt oder aus, sodass der Befehl ihn weder sieht noch weitergibt. „Aus“ verkürzt auch den Prompt.",

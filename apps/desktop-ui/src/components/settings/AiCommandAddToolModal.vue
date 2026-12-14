@@ -241,7 +241,7 @@ function close() {
 
 <style scoped>
 .add-tool-dialog {
-  width: min(100% - 2 * var(--space-lg), 36rem);
+  width: min(100% - 2 * var(--space-lg), 42rem);
   overflow: hidden;
 }
 

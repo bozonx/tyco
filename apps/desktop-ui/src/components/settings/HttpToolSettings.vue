@@ -14,7 +14,13 @@
           : undefined
       "
     >
+      <FieldSwitch
+        v-if="kind === 'aiCommand'"
+        :model-value="httpAccessSetting(kind, access, key) === 'allow'"
+        @update:model-value="setAccess(key, $event ? 'allow' : 'off')"
+      />
       <SegmentedControl
+        v-else
         size="sm"
         :label="t(ACCESS_LABEL_KEYS[key])"
         :model-value="httpAccessSetting(kind, access, key)"
@@ -160,6 +166,7 @@ import Button from '../common/Button.vue'
 import FieldCheckbox from '../common/FieldCheckbox.vue'
 import FieldInput from '../common/FieldInput.vue'
 import FieldRow from '../common/FieldRow.vue'
+import FieldSwitch from '../common/FieldSwitch.vue'
 import IconButton from '../common/IconButton.vue'
 import SegmentedControl from '../common/SegmentedControl.vue'
 import { variablePlaceholder } from '@tyco/shared'
@@ -245,9 +252,7 @@ const saveShared = (shared: HttpSettings | HttpCommandSettings) =>
 
 const accessOptions = computed(() => [
   { id: 'off', name: t('settings.accessOff') },
-  ...(props.kind === 'profile'
-    ? [{ id: 'ask', name: t('settings.accessAsk') }]
-    : []),
+  { id: 'ask', name: t('settings.accessAsk') },
   { id: 'allow', name: t('settings.accessAllow') },
 ])
 

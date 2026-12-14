@@ -229,12 +229,10 @@
     "commands": {
       "group": "명령어",
       "groupHint": "모델은 내 명령을 도구로 실행할 수 있습니다. 명령 이름과 AI용 설명을 보고 작업에 맞을 때 명령을 선택합니다. 그런 설명이 없거나 다른 시스템용인 명령은 제공되지 않습니다. 명령과 설명은 설정 → 명령에서 추가하세요. ‘모든 명령’에는 나중에 추가한 명령도 포함되고, ‘선택한 명령’은 체크한 것만 포함됩니다. ‘묻기’를 선택하면 실행할 때마다 확인을 기다립니다.",
-      "needsDescription": "명령어 설정에 AI용 설명이 필요합니다",
-      "noCommands": "아직 구성된 사용자 지정 명령어가 없습니다.",
-      "noCommandsHint": "먼저 설정 → 명령어에서 명령어를 생성하세요.",
+      "profileGroup": "채팅에서 명령 실행",
+      "noCommandsHint": "AI용 설명이 있고 현재 운영 체제를 지원하는 명령을 사용할 수 있습니다.",
       "selectAll": "모두 선택",
       "deselectAll": "모두 선택 해제",
-      "unsupportedCommands": "지원되지 않는 명령어",
       "pickMode": "사용할 명령",
       "pickAll": "모든 명령",
       "pickSome": "선택한 명령",
@@ -311,7 +309,6 @@
     "unavailable": "명령을 더 이상 실행할 수 없습니다: 변경 또는 삭제되었거나 허용되지 않았습니다"
   },
   "commands": {
-    "profileCommands": "프로필 AI 명령",
     "profileCommandsUnavailable": "사용할 수 없게 될 프로필 명령 수: {count}개. 명령 라이브러리에는 남습니다.",
     "advanced": "고급",
     "afterRunCopy": "클립보드로 복사",
@@ -434,7 +431,7 @@
     "profileContextNote": "프로필의 지침, 메모리(켜져 있으면 읽기 전용), 아래에서 선택한 파일·프로젝트·도구를 사용합니다. 다른 프로필을 선택하면 파일 및 프로젝트 접근 권한이 초기화됩니다.",
     "profileFilesAccessInfo": "이 명령 실행 중 프로필 폴더에 대한 접근 권한입니다. 삭제된 파일은 시스템 휴지통으로 이동합니다.",
     "profileFilesAccessReadOnly": "읽기 전용",
-    "profileProjectsAccessInfo": "이 프로필에 연결되어 있으며 명령이 접근할 수 있는 프로젝트입니다.",
+    "profileProjectsAccessInfo": "프로젝트 접근은 기본적으로 꺼져 있습니다. 명령은 프로필에 부여된 프로젝트 권한 범위에서만 동작합니다.",
     "profileProjectsNoneConnected": "이 프로필에 연결된 프로젝트가 없습니다.",
     "profileProjectAccessWrite": "읽기 및 쓰기",
     "profileMemoryInfo": "이 명령 실행 중 프로필 메모리: 읽기 전용 또는 끔(명령이 메모리를 보거나 전달할 수 없음). 끄면 프롬프트도 짧아집니다.",

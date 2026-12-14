@@ -9,6 +9,7 @@ import type {
   ProfileCommandOperationConfig,
   ProfileCommandProjectAccess,
   ProfileToolSettings,
+  ProjectPermission,
   SensitiveFileAccess,
   ToolCatalogSettings,
   ToolRef,
@@ -165,6 +166,28 @@ export const profileCommandProfileKey = (
   config: ProfileCommandOperationConfig
 ): string => (config.profileId ? configProfileKey(config) : '')
 
+/** The project levels a command can use, ordered from least to most access. */
+export function profileCommandProjectAccessLevels(
+  permission: ProjectPermission
+): readonly ProfileCommandProjectAccess[] {
+  if (permission.read === 'deny') return []
+  if (permission.write === 'deny') return ['read']
+  if (permission.delete === 'deny') return ['read', 'write']
+  return PROFILE_COMMAND_PROJECT_ACCESS_LEVELS
+}
+
+export function effectiveProfileCommandProjectAccess(
+  permission: ProjectPermission,
+  requested: ProfileCommandProjectAccess | undefined
+): ProfileCommandProjectAccess | undefined {
+  const requestedIndex = requested
+    ? PROFILE_COMMAND_PROJECT_ACCESS_LEVELS.indexOf(requested)
+    : -1
+  if (requestedIndex < 0) return undefined
+  const levels = profileCommandProjectAccessLevels(permission)
+  return levels[Math.min(requestedIndex, levels.length - 1)]
+}
+
 export interface ProfileCommandFileAccessPolicy {
   profileFilesAccess?: ProfileCommandFilesAccess
   projectPermissions?: Readonly<Record<string, ProfileCommandProjectAccess>>
@@ -193,7 +216,10 @@ export function profileCommandFileRoots(
     }
     if (!root.path.startsWith(PROJECT_ROOT_PREFIX)) continue
     const projectId = root.path.slice(PROJECT_ROOT_PREFIX.length)
-    const access = policy.projectPermissions?.[projectId]
+    const access = effectiveProfileCommandProjectAccess(
+      root,
+      policy.projectPermissions?.[projectId]
+    )
     if (!access) continue
     result.push({
       ...root,

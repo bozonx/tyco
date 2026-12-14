@@ -122,19 +122,13 @@ describe('SettingsProfileDetailTab.vue', () => {
     )
   })
 
-  it('creates a command in the library with the attached profile already selected', async () => {
-    store.profiles[0]!.id = 'workspace:writer'
-    const wrapper = mountTab('workspace:writer')
+  it('links to the command library from the chat commands section', async () => {
+    const wrapper = mountTab()
 
-    await button(wrapper, 'commands.create').trigger('click')
-
-    const command = context.draft.value.commands?.[0]
-    expect(command).toMatchObject({
-      operationId: 'core.profileTask',
-      outputAction: 'insertIntoWindow',
-      operationConfig: { profileId: 'writer', vaultId: 'workspace', tools: [] },
-    })
-    expect(context.editCommand).toHaveBeenCalledWith(command?.id)
+    expect(wrapper.text()).toContain('chatTools.commands.profileGroup')
+    expect(wrapper.text()).not.toContain('commands.create')
+    await button(wrapper, 'chatTools.commands.openSettings').trigger('click')
+    expect(context.navigate).toHaveBeenCalledWith('commands')
   })
 
   it('creates a profile and opens it', async () => {

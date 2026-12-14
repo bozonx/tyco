@@ -229,12 +229,10 @@
     "commands": {
       "group": "Comenzi",
       "groupHint": "Modelul poate rula comenzile tale ca instrumente. Vede numele unei comenzi și descrierea ei pentru IA și alege comanda când se potrivește sarcinii. Comenzile fără o astfel de descriere sau pentru alt sistem nu sunt oferite. Adaugă comenzi și descrieri în Setări → Comenzi. „Toate comenzile” le include și pe cele adăugate ulterior; „Selectate” doar pe cele bifate. „Întreabă” face ca fiecare rulare să aștepte confirmarea ta.",
-      "needsDescription": "Necesită o descriere pentru AI în setările comenzii",
-      "noCommands": "Nu există încă comenzi personalizate configurate.",
-      "noCommandsHint": "Creați mai întâi comenzi în Setări → Comenzi.",
+      "profileGroup": "Rularea comenzilor în chat",
+      "noCommandsHint": "Sunt disponibile comenzile cu descriere pentru IA, compatibile cu sistemul de operare curent.",
       "selectAll": "Selectează tot",
       "deselectAll": "Deselectează tot",
-      "unsupportedCommands": "Comenzi neacceptate",
       "pickMode": "Ce comenzi",
       "pickAll": "Toate comenzile",
       "pickSome": "Selectate",
@@ -311,7 +309,6 @@
     "unavailable": "Comanda nu mai poate rula: a fost modificată, eliminată sau nu este permisă"
   },
   "commands": {
-    "profileCommands": "Comenzi AI ale profilului",
     "profileCommandsUnavailable": "Comenzi ale profilului care vor deveni indisponibile: {count}. Vor rămâne în biblioteca de comenzi.",
     "advanced": "Avansat",
     "afterRunCopy": "În clipboard",
@@ -434,7 +431,7 @@
     "profileContextNote": "Folosește instrucțiunile profilului, memoria sa (doar citire, dacă este activată) și fișierele, proiectele și instrumentele selectate mai jos. Alegerea altui profil resetează accesul la fișiere și proiecte.",
     "profileFilesAccessInfo": "Acces la folderul de fișiere al profilului în timpul acestei comenzi. Fișierele șterse ajung în coșul de gunoi al sistemului.",
     "profileFilesAccessReadOnly": "Doar citire",
-    "profileProjectsAccessInfo": "Proiectele conectate la acest profil pe care comanda le poate accesa.",
+    "profileProjectsAccessInfo": "Accesul la proiecte este dezactivat implicit. Permisiunile profilului limitează ce poate face comanda.",
     "profileProjectsNoneConnected": "Nu există proiecte conectate la acest profil.",
     "profileProjectAccessWrite": "Citire și scriere",
     "profileMemoryInfo": "Memoria profilului în timpul acestei comenzi: doar citire sau dezactivată, astfel încât comanda să nu o vadă și să nu o transmită. Dezactivarea scurtează și promptul.",

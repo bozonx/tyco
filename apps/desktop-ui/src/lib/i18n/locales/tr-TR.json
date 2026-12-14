@@ -229,12 +229,10 @@
     "commands": {
       "group": "Komutlar",
       "groupHint": "Model, komutlarınızı araç olarak çalıştırabilir. Komutun adını ve yapay zekâ için açıklamasını görür, göreve uyduğunda komutu seçer. Böyle bir açıklaması olmayan veya başka bir sistem için olan komutlar sunulmaz. Komutları ve açıklamalarını Ayarlar → Komutlar bölümünden ekleyin. “Tüm komutlar” sonradan eklenenleri de kapsar; “Seçilenler” yalnızca işaretlileri. “Sor” seçeneğinde her çalıştırma onayınızı bekler.",
-      "needsDescription": "Komut ayarlarında yapay zeka için bir açıklama gereklidir",
-      "noCommands": "Henüz özel komut yapılandırılmadı.",
-      "noCommandsHint": "Önce Ayarlar → Komutlar bölümünde komut oluşturun.",
+      "profileGroup": "Sohbette komut çalıştırma",
+      "noCommandsHint": "Yapay zekâ için açıklaması olan ve mevcut işletim sistemini destekleyen komutlar kullanılabilir.",
       "selectAll": "Tümünü seç",
       "deselectAll": "Tüm seçimi kaldır",
-      "unsupportedCommands": "Desteklenmeyen komutlar",
       "pickMode": "Hangi komutlar",
       "pickAll": "Tüm komutlar",
       "pickSome": "Seçilenler",
@@ -311,7 +309,6 @@
     "unavailable": "Komut artık çalıştırılamaz: değiştirildi, kaldırıldı veya izin verilmiyor"
   },
   "commands": {
-    "profileCommands": "Profilin yapay zekâ komutları",
     "profileCommandsUnavailable": "Kullanılamaz hâle gelecek profil komutu sayısı: {count}. Bu komutlar kitaplıkta kalır.",
     "advanced": "Gelişmiş",
     "afterRunCopy": "Panoya",
@@ -434,7 +431,7 @@
     "profileContextNote": "Profilin talimatlarını, belleğini (etkinse salt okunur) ve aşağıda seçilen dosyaları, projeleri ve araçları kullanır. Başka bir profil seçmek dosya ve proje erişimini sıfırlar.",
     "profileFilesAccessInfo": "Bu komut sırasında profilin kendi klasörüne erişim. Silinen dosyalar sistem çöp kutusuna taşınır.",
     "profileFilesAccessReadOnly": "Salt okunur",
-    "profileProjectsAccessInfo": "Bu profile bağlı ve komutun erişebileceği projeler.",
+    "profileProjectsAccessInfo": "Projelere erişim varsayılan olarak kapalıdır. Profilin izinleri, komutun projelerde yapabileceklerini sınırlar.",
     "profileProjectsNoneConnected": "Bu profile bağlı proje yok.",
     "profileProjectAccessWrite": "Okuma ve yazma",
     "profileMemoryInfo": "Bu komut sırasında profilin belleği: salt okunur ya da kapalı; kapalıyken komut onu görmez ve aktaramaz. Kapatmak istemi de kısaltır.",

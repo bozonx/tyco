@@ -229,12 +229,10 @@
     "commands": {
       "group": "Naredbe",
       "groupHint": "Model može pokretati vaše naredbe kao alate. Vidi naziv naredbe i njezin opis za AI te odabire naredbu kad odgovara zadatku. Naredbe bez takvog opisa ili za drugi sustav ne nude se. Naredbe i njihove opise dodajte u Postavke → Naredbe. „Sve naredbe” uključuju i kasnije dodane, „Odabrane” samo označene. „Pitaj” znači da svako pokretanje čeka vašu potvrdu.",
-      "needsDescription": "Potreban je opis za AI u postavkama naredbe",
-      "noCommands": "Još nema konfiguriranih prilagođenih naredbi.",
-      "noCommandsHint": "Prvo stvorite naredbe u Postavke → Naredbe.",
+      "profileGroup": "Pokretanje naredbi u razgovoru",
+      "noCommandsHint": "Dostupne su naredbe s opisom za AI koje podržavaju trenutačni operacijski sustav.",
       "selectAll": "Odaberi sve",
       "deselectAll": "Poništi odabir",
-      "unsupportedCommands": "Nepodržane naredbe",
       "pickMode": "Koje naredbe",
       "pickAll": "Sve naredbe",
       "pickSome": "Odabrane",
@@ -311,7 +309,6 @@
     "unavailable": "Naredba se više ne može pokrenuti: promijenjena je, uklonjena ili nije dopuštena"
   },
   "commands": {
-    "profileCommands": "AI naredbe profila",
     "profileCommandsUnavailable": "Broj naredbi profila koje više neće biti dostupne: {count}. Ostat će u zbirci naredbi.",
     "advanced": "Napredno",
     "afterRunCopy": "U međuspremnik",
@@ -434,7 +431,7 @@
     "profileContextNote": "Koristi upute profila, njegovu memoriju (samo za čitanje, ako je uključena) te datoteke, projekte i alate odabrane ispod. Odabirom drugog profila poništava se pristup datotekama i projektima.",
     "profileFilesAccessInfo": "Pristup mapi datoteka profila tijekom ove naredbe. Izbrisane datoteke idu u koš za smeće sustava.",
     "profileFilesAccessReadOnly": "Samo čitanje",
-    "profileProjectsAccessInfo": "Projekti povezani s ovim profilom kojima naredba može pristupiti.",
+    "profileProjectsAccessInfo": "Pristup projektima prema zadanim je postavkama isključen. Dozvole profila ograničavaju pristup naredbe.",
     "profileProjectsNoneConnected": "Nijedan projekt nije povezan s ovim profilom.",
     "profileProjectAccessWrite": "Čitanje i pisanje",
     "profileMemoryInfo": "Memorija profila tijekom ove naredbe: samo za čitanje ili isključena, tako da je naredba ne vidi niti prosljeđuje. Isključivanje također skraćuje prompt.",

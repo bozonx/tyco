@@ -100,8 +100,8 @@
           <FieldSelect
             size="sm"
             :aria-label="project.name"
-            :model-value="projectAccessOf(project.id)"
-            :options="projectAccessOptions"
+            :model-value="project.access"
+            :options="project.options"
             @update:model-value="
               updateProjectAccess(
                 project.id,
@@ -161,7 +161,7 @@
               aria-hidden="true"
             />
             <span class="ai-tool-row-label">{{ item.label }}</span>
-            <ToolHintBadges :annotations="item.annotations" warnings-only />
+            <ToolHintBadges :annotations="item.annotations" />
             <Badge
               v-if="hasNoDescription(item.ref)"
               tone="warning"
@@ -269,11 +269,14 @@ import {
 import { PROJECT_ROOT_PREFIX } from '../../lib/chat-tools/file-location'
 import {
   COMMANDS_SOURCE,
+  COMMAND_TOOL,
   type CatalogTool,
   FILES_SOURCE,
   HTTP_SOURCE,
   READ_ONLY_TOOL,
   commandToolRef,
+  isDestructiveTool,
+  isOpenWorldTool,
   isSameToolRef,
   isSourceAvailable,
   isToolAvailable,
@@ -288,9 +291,11 @@ import { commandIcon, commandLabel } from '../../lib/commands/command-runtime'
 import {
   PROFILE_COMMAND_OPERATION_ID,
   effectiveProfileCommandFilesAccess,
+  effectiveProfileCommandProjectAccess,
   profileAllowedToolsToAdd,
   profileCommandOperationConfigOf,
   profileCommandProfileKey,
+  profileCommandProjectAccessLevels,
 } from '../../lib/profile-commands/profile-command-config'
 import { SETTINGS_CONTEXT_KEY } from '../../lib/settings/settings-context'
 import { useAiProfilesStore } from '../../stores/ai-profiles'
@@ -387,10 +392,23 @@ const connectedProjects = computed(() =>
     .filter(
       (root) => root.path.startsWith(PROJECT_ROOT_PREFIX) && !root.unavailable
     )
-    .map((root) => ({
-      id: root.path.slice(PROJECT_ROOT_PREFIX.length),
-      name: root.name ?? root.path.slice(PROJECT_ROOT_PREFIX.length),
-    }))
+    .map((root) => {
+      const id = root.path.slice(PROJECT_ROOT_PREFIX.length)
+      const levels = profileCommandProjectAccessLevels(root)
+      return {
+        id,
+        name: root.name ?? id,
+        access:
+          effectiveProfileCommandProjectAccess(
+            root,
+            profileConfig.value?.projectPermissions?.[id]
+          ) ?? 'none',
+        options: projectAccessOptions.value.filter(
+          (option) =>
+            option.id === 'none' || levels.some((level) => level === option.id)
+        ),
+      }
+    })
 )
 
 const profileFilesAccess = computed<ProfileCommandFilesAccess>(() =>
@@ -400,7 +418,15 @@ const profileFilesAccess = computed<ProfileCommandFilesAccess>(() =>
 const profileFilesAccessOptions = computed(() => [
   { id: 'none', name: t('settings.accessOff') },
   { id: 'read', name: t('commands.profileFilesAccessReadOnly') },
-  { id: 'readAndCreate', name: t('settings.profileFilesReadAndCreate') },
+  ...(profileFilesAccess.value === 'readAndCreate'
+    ? [
+        {
+          id: 'readAndCreate',
+          name: t('settings.profileFilesReadAndCreate'),
+          disabled: true,
+        },
+      ]
+    : []),
   { id: 'write', name: t('settings.profileFilesWrite') },
   { id: 'full', name: t('settings.profileFilesFull') },
 ])
@@ -425,19 +451,17 @@ function updateMemoryMode(value: ProfileCommandMemoryMode) {
 }
 
 function updateProfileFilesAccess(value: ProfileCommandFilesAccess) {
-  emit('update', 'profileFilesAccess', value)
-}
-
-function projectAccessOf(
-  projectId: string
-): ProfileCommandProjectAccess | 'none' {
-  return profileConfig.value?.projectPermissions?.[projectId] ?? 'none'
+  if (value !== 'readAndCreate') emit('update', 'profileFilesAccess', value)
 }
 
 function updateProjectAccess(
   projectId: string,
   value: ProfileCommandProjectAccess | 'none'
 ) {
+  const project = connectedProjects.value.find(
+    (entry) => entry.id === projectId
+  )
+  if (!project?.options.some((option) => option.id === value)) return
   const next = { ...profileConfig.value?.projectPermissions }
   if (value === 'none') delete next[projectId]
   else next[projectId] = value
@@ -560,8 +584,7 @@ const candidateGroups = computed<ToolCandidateGroup[]>(() => {
         .map((command): ToolCandidate => ({
           ref: commandToolRef(command.id),
           label: commandLabel(command),
-          // what a command does is not known: it shows no hints
-          annotations: {},
+          annotations: COMMAND_TOOL,
         })),
     },
     ...(isDebugChatToolsEnabled()
@@ -647,22 +670,25 @@ function addProfileTools() {
 /** The hints of a whole source: the strongest of its tools */
 const sourceAnnotations = (items: readonly ToolCandidate[]) => ({
   readOnlyHint: items.every((item) => item.annotations.readOnlyHint === true),
-  destructiveHint: items.some(
-    (item) => item.annotations.destructiveHint === true
-  ),
-  openWorldHint: items.some((item) => item.annotations.openWorldHint === true),
+  destructiveHint: items.some((item) => isDestructiveTool(item.annotations)),
+  openWorldHint: items.some((item) => isOpenWorldTool(item.annotations)),
 })
+function sourceCandidate(group: ToolCandidateGroup): ToolCandidate | undefined {
+  const first = group.items[0]
+  if (!first) return undefined
+  const { sourceKind, sourceId } = first.ref
+  return {
+    ref: { sourceKind, sourceId },
+    label: `${group.label} · ${t('history.filterAll')}`,
+    annotations: sourceAnnotations(group.items),
+  }
+}
+
 const pickerGroups = computed(() =>
   candidateGroups.value.map((group) => {
-    const first = group.items[0]
-    if (!profileConfig.value || !first) return group
-    const { sourceKind, sourceId } = first.ref
-    const source: ToolCandidate = {
-      ref: { sourceKind, sourceId },
-      label: `${group.label} · ${t('history.filterAll')}`,
-      annotations: sourceAnnotations(group.items),
-    }
-    return { ...group, items: [source, ...group.items] }
+    if (!profileConfig.value || group.items.length < 2) return group
+    const source = sourceCandidate(group)
+    return source ? { ...group, items: [source, ...group.items] } : group
   })
 )
 
@@ -679,8 +705,12 @@ const isSelected = (ref: ToolRef) =>
 const selectedCandidates = computed(() => {
   if (!profileConfig.value)
     return candidates.value.filter((item) => isSelected(item.ref))
-  return pickerGroups.value
-    .flatMap((group) => group.items)
+  // Existing whole-source grants stay visible even for single-tool groups.
+  return candidateGroups.value
+    .flatMap((group) => {
+      const source = sourceCandidate(group)
+      return source ? [source, ...group.items] : group.items
+    })
     .filter((item) =>
       toolRefs.value.some((ref) => isSameToolRef(ref, item.ref))
     )

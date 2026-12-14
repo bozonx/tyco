@@ -229,12 +229,10 @@
     "commands": {
       "group": "Commandes",
       "groupHint": "Le modèle peut exécuter vos commandes comme outils. Il voit le nom d’une commande et sa description pour l’IA, et choisit la commande quand elle convient à la tâche. Les commandes sans cette description ou destinées à un autre système ne sont pas proposées. Ajoutez des commandes et leurs descriptions dans Paramètres → Commandes. « Toutes les commandes » inclut celles ajoutées plus tard ; « Sélectionnées » seulement celles cochées. « Demander » fait attendre chaque exécution votre confirmation.",
-      "needsDescription": "Nécessite une description pour l’IA dans les paramètres de la commande",
-      "noCommands": "Aucune commande personnalisée configurée pour le moment.",
-      "noCommandsHint": "Créez d'abord des commandes dans Paramètres → Commandes.",
+      "profileGroup": "Exécuter des commandes dans le chat",
+      "noCommandsHint": "Les commandes doivent avoir une description pour l’IA et être compatibles avec le système actuel.",
       "selectAll": "Tout sélectionner",
       "deselectAll": "Tout désélectionner",
-      "unsupportedCommands": "Commandes non prises en charge",
       "pickMode": "Quelles commandes",
       "pickAll": "Toutes les commandes",
       "pickSome": "Sélectionnées",
@@ -311,7 +309,6 @@
     "unavailable": "La commande ne peut plus s’exécuter : elle a été modifiée, supprimée ou n’est pas autorisée"
   },
   "commands": {
-    "profileCommands": "Commandes IA du profil",
     "profileCommandsUnavailable": "Nombre de commandes du profil qui deviendront indisponibles : {count}. Elles resteront dans la bibliothèque de commandes.",
     "advanced": "Avancé",
     "afterRunCopy": "Dans le presse-papiers",
@@ -434,7 +431,7 @@
     "profileContextNote": "Utilise les instructions du profil, sa mémoire (en lecture seule, si activée) ainsi que les fichiers, projets et outils sélectionnés ci-dessous. Choisir un autre profil réinitialise l’accès aux fichiers et aux projets.",
     "profileFilesAccessInfo": "Accès au dossier du profil pendant cette commande. Les fichiers supprimés vont dans la corbeille du système.",
     "profileFilesAccessReadOnly": "Lecture seule",
-    "profileProjectsAccessInfo": "Projets connectés à ce profil auxquels la commande peut accéder.",
+    "profileProjectsAccessInfo": "L’accès aux projets est désactivé par défaut. Les autorisations du profil limitent les actions de la commande.",
     "profileProjectsNoneConnected": "Aucun projet n’est connecté à ce profil.",
     "profileProjectAccessWrite": "Lecture et écriture",
     "profileMemoryInfo": "La mémoire du profil pendant cette commande : en lecture seule, ou désactivée pour que la commande ne la voie ni ne la transmette. Désactivée, elle raccourcit aussi le prompt.",

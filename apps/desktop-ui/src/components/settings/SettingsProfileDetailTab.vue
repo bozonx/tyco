@@ -90,29 +90,6 @@
         @remove-approval="removeHttpApproval"
       />
 
-      <SettingsSection :title="t('commands.profileCommands')" bare>
-        <template #actions>
-          <Button
-            size="sm"
-            variant="neutral"
-            icon="mdi:plus"
-            @click="createProfileCommand"
-          >
-            {{ t('commands.create') }}
-          </Button>
-        </template>
-        <div v-if="profileCommands.length" class="settings-entity-list">
-          <SettingsEntityItem
-            v-for="command in profileCommands"
-            :key="command.id"
-            :title="commandLabel(command)"
-            icon="mdi:robot-outline"
-            openable
-            @open="editCommand(command.id)"
-          />
-        </div>
-      </SettingsSection>
-
       <SettingsProfileCommandTools
         :commands="commands"
         :profile-id="profile.id"
@@ -236,11 +213,7 @@ import {
   withRemovedProfileLeakTarget,
 } from '../../lib/ai-profiles/profile-chat-approvals'
 import { createProfileEditor } from '../../lib/ai-profiles/profile-editor'
-import {
-  configProfileFields,
-  splitRef,
-  workspaceOfRef,
-} from '../../lib/ai-profiles/profile-ref'
+import { splitRef, workspaceOfRef } from '../../lib/ai-profiles/profile-ref'
 import {
   type ProjectAccessLevel,
   withProjectAccess,
@@ -251,13 +224,7 @@ import {
   isSourceAvailable,
 } from '../../lib/chat-tools/tool-catalog'
 import { CORE_CATALOG } from '../../lib/chat-tools/tool-catalog-entries'
-import { createCommand } from '../../lib/commands/command-config'
-import { commandLabel } from '../../lib/commands/command-runtime'
 import type { ConfigFocus } from '../../lib/navigation/navigation'
-import {
-  PROFILE_COMMAND_OPERATION_ID,
-  commandsForProfile,
-} from '../../lib/profile-commands/profile-command-config'
 import {
   AI_OVERVIEW_TAB,
   NEW_ENTITY_ID,
@@ -265,7 +232,6 @@ import {
 } from '../../lib/settings/settings-navigation'
 import { useAiProfilesStore } from '../../stores/ai-profiles'
 import { useDesktopStore } from '../../stores/desktop'
-import { useOperationsStore } from '../../stores/operations'
 import { useSecretsStore } from '../../stores/secrets'
 import Badge from '../common/Badge.vue'
 import Button from '../common/Button.vue'
@@ -277,7 +243,6 @@ import PathDisplay from '../common/PathDisplay.vue'
 import SegmentedControl from '../common/SegmentedControl.vue'
 import StateMessage from '../common/StateMessage.vue'
 import SettingsDetailHeader from './SettingsDetailHeader.vue'
-import SettingsEntityItem from './SettingsEntityItem.vue'
 import SettingsProfileCommandTools from './SettingsProfileCommandTools.vue'
 import SettingsProfileHttpSection from './SettingsProfileHttpSection.vue'
 import SettingsProfileMemorySection from './SettingsProfileMemorySection.vue'
@@ -296,7 +261,7 @@ const props = defineProps<{
   /** Opens the memory section, a file of it too, when given */
   memoryFocus?: ConfigFocus
 }>()
-const { navigate, draft, editCommand } = useSettingsContext()
+const { navigate, draft } = useSettingsContext()
 const secretsStore = useSecretsStore()
 const deviceHttp = computed(
   () => draft.value.tools?.httpLocal?.profiles?.[props.profileId]
@@ -398,25 +363,6 @@ const areFilesAvailable = computed(() =>
 
 const isNew = computed(() => props.profileId === NEW_ENTITY_ID)
 const profile = computed(() => aiProfilesStore.getProfile(props.profileId))
-const profileCommands = computed(() =>
-  commandsForProfile(draft.value.commands ?? [], props.profileId)
-)
-const operationsStore = useOperationsStore()
-
-function createProfileCommand() {
-  const operation = operationsStore.get(PROFILE_COMMAND_OPERATION_ID)
-  const command = createCommand(
-    PROFILE_COMMAND_OPERATION_ID,
-    undefined,
-    operation
-  )
-  command.operationConfig = {
-    ...command.operationConfig,
-    ...configProfileFields(props.profileId),
-  }
-  draft.value.commands = [command, ...(draft.value.commands ?? [])]
-  editCommand(command.id)
-}
 // a profile reaches only the projects of its own workspace
 const projects = computed(() =>
   aiProfilesStore.projects.filter(

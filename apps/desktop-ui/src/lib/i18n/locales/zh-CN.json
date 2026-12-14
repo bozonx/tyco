@@ -229,12 +229,10 @@
     "commands": {
       "group": "命令",
       "groupHint": "模型可以把你的命令当作工具运行。它会看到命令名称及其面向 AI 的说明，并在命令适合任务时选用。没有该说明或适用于其他系统的命令不会提供。可在“设置 → 命令”中添加命令及其说明。“全部命令”包括之后新增的命令；“已选命令”只包括勾选的命令。“询问”表示每次运行都等待你确认。",
-      "needsDescription": "需要在命令设置中填写 AI 说明",
-      "noCommands": "尚未配置自定义命令。",
-      "noCommandsHint": "请先在设置 → 命令中创建命令。",
+      "profileGroup": "在聊天中运行命令",
+      "noCommandsHint": "可用命令须包含供 AI 参考的说明，并支持当前操作系统。",
       "selectAll": "全选",
       "deselectAll": "取消全选",
-      "unsupportedCommands": "不支持的命令",
       "pickMode": "哪些命令",
       "pickAll": "所有命令",
       "pickSome": "已选命令",
@@ -311,7 +309,6 @@
     "unavailable": "命令已无法运行：它已被更改、删除或不被允许"
   },
   "commands": {
-    "profileCommands": "个人档案 AI 命令",
     "profileCommandsUnavailable": "将变为不可用的个人档案命令数：{count}。这些命令仍会保留在命令库中。",
     "advanced": "高级",
     "afterRunCopy": "复制到剪贴板",
@@ -434,7 +431,7 @@
     "profileContextNote": "使用配置文件的指令、其记忆（如已启用则为只读）以及下方选择的文件、项目和工具。选择其他配置文件会重置文件和项目访问权限。",
     "profileFilesAccessInfo": "执行此命令时对个人档案文件夹的访问权限。删除的文件会移至系统回收站。",
     "profileFilesAccessReadOnly": "只读",
-    "profileProjectsAccessInfo": "已连接到此个人档案且该命令可访问的项目。",
+    "profileProjectsAccessInfo": "项目访问默认关闭。命令可执行的操作受配置文件的项目权限限制。",
     "profileProjectsNoneConnected": "此个人档案未连接任何项目。",
     "profileProjectAccessWrite": "读写",
     "profileMemoryInfo": "此命令运行期间配置文件的记忆：只读，或关闭（命令既看不到也无法传出）。关闭还会缩短提示词。",

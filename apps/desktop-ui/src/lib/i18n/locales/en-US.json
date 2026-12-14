@@ -229,12 +229,10 @@
     "commands": {
       "group": "Commands",
       "groupHint": "The model can run your commands as tools. It sees a command's name and its description for the AI, and picks the command when the task fits. A command without such a description, or made for another system, is not offered. Add commands and their descriptions in Settings → Commands. “All commands” includes ones added later; “Selected” offers only those you check. “Ask” makes each run wait for your confirmation.",
-      "needsDescription": "Requires a description for AI in command settings",
-      "noCommands": "No custom commands configured yet.",
-      "noCommandsHint": "Create commands in Settings → Commands first.",
+      "profileGroup": "Run commands in chat",
+      "noCommandsHint": "Commands need a description for the AI and must support the current operating system.",
       "selectAll": "Select all",
       "deselectAll": "Deselect all",
-      "unsupportedCommands": "Unsupported commands",
       "pickMode": "Which commands",
       "pickAll": "All commands",
       "pickSome": "Selected",
@@ -311,7 +309,6 @@
     "unavailable": "The command can no longer run: it was changed, removed or not allowed"
   },
   "commands": {
-    "profileCommands": "Profile AI commands",
     "profileCommandsUnavailable": "Profile commands that will become unavailable: {count}. They will stay in the command library.",
     "advanced": "Advanced",
     "afterRunCopy": "To clipboard",
@@ -434,7 +431,7 @@
     "profileContextNote": "Uses the profile’s instructions, its memory (read only, if enabled) and the files, projects and tools selected below. Choosing another profile resets the file and project access.",
     "profileFilesAccessInfo": "Access to the profile’s own folder during this command. Deleted files go to the OS trash.",
     "profileFilesAccessReadOnly": "Read only",
-    "profileProjectsAccessInfo": "Projects connected to this profile that the command may access.",
+    "profileProjectsAccessInfo": "Project access is off by default. The profile’s project permissions limit what the command can do.",
     "profileProjectsNoneConnected": "No projects are connected to this profile.",
     "profileProjectAccessWrite": "Read & write",
     "profileMemoryInfo": "The profile’s memory during this command: read only, or off so that the command neither sees nor passes it on. Off also shortens the prompt.",

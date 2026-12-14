@@ -1,6 +1,6 @@
 <template>
   <SettingsSection
-    :title="t('chatTools.commands.group')"
+    :title="t('chatTools.commands.profileGroup')"
     :info="t('chatTools.commands.groupHint')"
   >
     <template v-if="settings" #description>
@@ -15,7 +15,7 @@
       <SegmentedControl
         v-else-if="supportedCommands.length"
         size="sm"
-        :label="t('chatTools.commands.group')"
+        :label="t('chatTools.commands.profileGroup')"
         :model-value="groupState"
         :options="stateOptions"
         @update:model-value="setGroupState($event as ToolState)"
@@ -26,17 +26,8 @@
       :class="{ 'opacity-60': isOff }"
       :inert="isOff"
     >
-      <!-- Empty state if no commands at all -->
-      <div
-        v-if="!supportedCommands.length && !unsupportedCommands.length"
-        class="profile-command-empty"
-      >
-        <p class="profile-command-empty-title">
-          {{ t('chatTools.commands.noCommands') }}
-        </p>
-        <p class="profile-command-empty-hint">
-          {{ t('chatTools.commands.noCommandsHint') }}
-        </p>
+      <div v-if="!supportedCommands.length" class="profile-command-empty">
+        {{ t('chatTools.commands.noCommandsHint') }}
       </div>
 
       <template v-if="supportedCommands.length">
@@ -86,74 +77,12 @@
           </li>
         </ul>
       </template>
-
-      <!-- Unsupported commands section -->
-      <div
-        v-if="unsupportedCommands.length"
-        class="profile-command-unsupported-section"
-      >
-        <Button
-          size="xs"
-          variant="ghost"
-          :icon="isUnsupportedOpen ? 'mdi:chevron-down' : 'mdi:chevron-right'"
-          class="profile-command-unsupported-btn"
-          @click="isUnsupportedOpen = !isUnsupportedOpen"
-        >
-          {{ t('chatTools.commands.unsupportedCommands') }} ({{
-            unsupportedCommands.length
-          }})
-        </Button>
-
-        <div v-if="isUnsupportedOpen" class="profile-command-unsupported-list">
-          <div
-            v-for="command in unsupportedCommands"
-            :key="command.id"
-            class="profile-command-unsupported-item"
-          >
-            <div class="profile-command-item-header">
-              <span class="profile-command-unsupported-title">
-                {{ commandLabel(command) }}
-              </span>
-              <Badge
-                v-if="command.platforms?.length"
-                :tone="isCurrentPlatform(command) ? 'muted' : 'warning'"
-              >
-                {{ formatPlatforms(command) }}
-              </Badge>
-            </div>
-
-            <div class="profile-command-reasons">
-              <p
-                v-if="!hasDescription(command)"
-                class="profile-command-warning"
-              >
-                <AppIcon
-                  icon="mdi:alert-circle-outline"
-                  size="xs"
-                  aria-hidden="true"
-                />
-                {{ t('chatTools.commands.needsDescription') }}
-              </p>
-              <p
-                v-if="currentPlatform && !isCurrentPlatform(command)"
-                class="profile-command-platform-notice"
-              >
-                <AppIcon icon="mdi:laptop-off" size="xs" aria-hidden="true" />
-                {{ t('commands.otherPlatform') }}
-              </p>
-              <p v-if="command.description" class="profile-command-description">
-                {{ command.description }}
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
     </div>
   </SettingsSection>
 </template>
 
 <script setup lang="ts">
-import { computed, inject, ref } from 'vue'
+import { computed, inject } from 'vue'
 
 import { useI18n } from '../../composables/use-i18n'
 import { isCommandOfferedByDefaultForProfile } from '../../lib/chat-tools/command-tools'
@@ -170,7 +99,6 @@ import {
 import { commandLabel } from '../../lib/commands/command-runtime'
 import { SETTINGS_CONTEXT_KEY } from '../../lib/settings/settings-context'
 import { isOnPlatform } from '../../lib/variables/command-variables'
-import AppIcon from '../common/AppIcon.vue'
 import Badge from '../common/Badge.vue'
 import Button from '../common/Button.vue'
 import FieldCheckbox from '../common/FieldCheckbox.vue'
@@ -202,8 +130,6 @@ const { t } = useI18n()
 
 /** Absent outside the settings window, e.g. in isolated tests */
 const settings = inject(SETTINGS_CONTEXT_KEY, null)
-
-const isUnsupportedOpen = ref(false)
 
 const stateOptions = computed(() => [
   {
@@ -240,13 +166,6 @@ function isSupported(command: CommandConfig): boolean {
   return hasDescription(command) && isCurrentPlatform(command)
 }
 
-function formatPlatforms(command: CommandConfig): string {
-  if (!command.platforms?.length) return ''
-  return command.platforms
-    .map((p) => (p === 'linux' ? 'Linux' : p === 'windows' ? 'Windows' : p))
-    .join(', ')
-}
-
 const supportedCommands = computed(() => props.commands.filter(isSupported))
 const defaultSupportedCommands = computed(() =>
   props.profileId
@@ -258,10 +177,6 @@ const defaultSupportedCommands = computed(() =>
 const visibleCommands = computed(() =>
   isPicking.value ? supportedCommands.value : defaultSupportedCommands.value
 )
-const unsupportedCommands = computed(() =>
-  props.commands.filter((cmd) => !isSupported(cmd))
-)
-
 const isAvailable = computed(() =>
   isSourceAvailable(props.catalog, COMMANDS_SOURCE)
 )
@@ -392,114 +307,9 @@ function deselectAll() {
   white-space: nowrap;
 }
 
-.profile-command-unsupported-list {
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--app-border-subtle);
-  border-radius: var(--radius-md);
-  background-color: var(--app-surface-raised);
-  overflow: hidden;
-}
-
-.profile-command-unsupported-list {
-  background-color: var(--app-surface-default);
-  opacity: 0.9;
-}
-
-.profile-command-item,
-.profile-command-unsupported-item {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2xs);
-  padding: var(--space-sm) var(--space-md);
-  border-bottom: 1px solid var(--app-border-subtle);
-  transition: background-color var(--transition-fast);
-}
-
-.profile-command-item:last-child,
-.profile-command-unsupported-item:last-child {
-  border-bottom: none;
-}
-
-.profile-command-item:hover {
-  background-color: var(--app-hover);
-}
-
-.profile-command-item-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-sm);
-}
-
-.profile-command-title {
-  font-size: var(--text-body);
-}
-
-.profile-command-unsupported-title {
-  font-size: var(--text-body);
-  font-weight: 500;
-  color: var(--app-text-muted);
-}
-
-.profile-command-description {
-  font-size: var(--text-caption);
-  color: var(--app-text-muted);
-  margin: 0;
-  margin-inline-start: var(--space-lg);
-}
-
-.profile-command-unsupported-section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xs);
-}
-
-.profile-command-unsupported-btn {
-  align-self: flex-start;
-  color: var(--app-text-muted);
-}
-
-.profile-command-unsupported-btn:hover {
-  color: var(--app-text);
-}
-
-.profile-command-reasons {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin-inline-start: var(--space-xs);
-}
-
-.profile-command-warning {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2xs);
-  font-size: var(--text-caption);
-  color: var(--color-warning);
-  margin: 0;
-}
-
-.profile-command-platform-notice {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2xs);
-  font-size: var(--text-caption);
-  color: var(--app-text-subtle);
-  margin: 0;
-}
-
 .profile-command-empty {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2xs);
   padding: var(--space-sm);
   color: var(--app-text-muted);
-  font-size: var(--text-sm);
-}
-
-.profile-command-empty-hint {
   font-size: var(--text-caption);
-  color: var(--app-text-subtle);
 }
 </style>

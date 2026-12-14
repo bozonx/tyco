@@ -229,12 +229,10 @@
     "commands": {
       "group": "Parancsok",
       "groupHint": "A modell eszközként futtathatja a parancsaidat. Látja a parancs nevét és az MI-nek szóló leírását, és akkor választja, ha illik a feladathoz. A leírás nélküli vagy más rendszerre készült parancsokat nem kínálja fel. Parancsokat és leírásokat a Beállítások → Parancsok helyen adhatsz hozzá. Az „Összes parancs” a később hozzáadottakat is tartalmazza, a „Kiválasztottak” csak a bejelölteket. A „Kérdezés” mellett minden futtatás a megerősítésedre vár.",
-      "needsDescription": "Leírás szükséges az AI számára a parancs beállításaiban",
-      "noCommands": "Még nincsenek egyéni parancsok konfigurálva.",
-      "noCommandsHint": "Először hozzon létre parancsokat a Beállítások → Parancsok menüben.",
+      "profileGroup": "Parancsok futtatása a csevegésben",
+      "noCommandsHint": "Az AI számára leírással rendelkező, az aktuális operációs rendszert támogató parancsok érhetők el.",
       "selectAll": "Mindet kijelöli",
       "deselectAll": "Kijelölés törlése",
-      "unsupportedCommands": "Nem támogatott parancsok",
       "pickMode": "Mely parancsok",
       "pickAll": "Minden parancs",
       "pickSome": "Kiválasztottak",
@@ -311,7 +309,6 @@
     "unavailable": "A parancs már nem futtatható: módosították, eltávolították vagy nem engedélyezett"
   },
   "commands": {
-    "profileCommands": "A profil MI-parancsai",
     "profileCommandsUnavailable": "Ennyi profilparancs válik elérhetetlenné: {count}. A parancskönyvtárban megmaradnak.",
     "advanced": "Speciális",
     "afterRunCopy": "A vágólapra",
@@ -434,7 +431,7 @@
     "profileContextNote": "A profil utasításait, memóriáját (csak olvasásra, ha be van kapcsolva), valamint az alább kiválasztott fájlokat, projekteket és eszközöket használja. Másik profil választásakor a fájl- és projekthozzáférés visszaáll.",
     "profileFilesAccessInfo": "Hozzáférés a profil saját mappájához a parancs futtatása közben. A törölt fájlok a rendszer lomtárába kerülnek.",
     "profileFilesAccessReadOnly": "Csak olvasás",
-    "profileProjectsAccessInfo": "A profilhoz csatolt projektek, amelyekhez a parancs hozzáférhet.",
+    "profileProjectsAccessInfo": "A projekthozzáférés alapértelmezés szerint ki van kapcsolva. A parancs hozzáférését a profil jogosultságai korlátozzák.",
     "profileProjectsNoneConnected": "Nincs projekt csatolva ehhez a profilhoz.",
     "profileProjectAccessWrite": "Olvasás és írás",
     "profileMemoryInfo": "A profil memóriája a parancs alatt: csak olvasható, vagy kikapcsolva, így a parancs nem látja és nem adja tovább. A kikapcsolás a promptot is rövidíti.",

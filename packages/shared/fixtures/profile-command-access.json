@@ -17,7 +17,22 @@
     { "access": null, "expected": [] },
     { "access": "read", "expected": ["allow", "deny", "deny"] },
     { "access": "write", "expected": ["allow", "allow", "deny"] },
-    { "access": "full", "expected": ["allow", "allow", "allow"] }
+    { "access": "full", "expected": ["allow", "allow", "allow"] },
+    {
+      "access": "full",
+      "profile": { "read": "allow", "write": "deny", "delete": "deny" },
+      "expected": ["allow", "deny", "deny"]
+    },
+    {
+      "access": "full",
+      "profile": { "read": "allow", "write": "ask", "delete": "deny" },
+      "expected": ["allow", "allow", "deny"]
+    },
+    {
+      "access": "full",
+      "profile": { "read": "deny", "write": "allow", "delete": "allow" },
+      "expected": []
+    }
   ],
   "profileFiles": [
     { "access": "none", "operation": "readFile", "expected": false },

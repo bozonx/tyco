@@ -1894,7 +1894,13 @@ fn profile_command_file_access_matches_the_shared_cases() {
     );
     let dir = TestDir::new("profile-command-files");
     for entry in fixtures["files"].as_array().unwrap() {
-        let project = root("projects/work", &dir, Ask, Ask);
+        let mut project = root("projects/work", &dir, Ask, Ask);
+        if let Some(permission) = entry.get("profile") {
+            let permission: ProjectPermission = serde_json::from_value(permission.clone()).unwrap();
+            project.read = permission.read;
+            project.write = permission.write;
+            project.delete = permission.delete;
+        }
         let mut project_permissions = HashMap::new();
         if let Some(access) = entry["access"].as_str() {
             let parsed: ProfileCommandProjectAccess =
