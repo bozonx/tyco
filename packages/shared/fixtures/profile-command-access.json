@@ -25,8 +25,18 @@
     },
     {
       "access": "full",
-      "profile": { "read": "allow", "write": "ask", "delete": "deny" },
+      "profile": { "read": "allow", "write": "ask", "delete": "ask" },
+      "expected": ["allow", "deny", "deny"]
+    },
+    {
+      "access": "full",
+      "profile": { "read": "allow", "write": "allow", "delete": "ask" },
       "expected": ["allow", "allow", "deny"]
+    },
+    {
+      "access": "full",
+      "profile": { "read": "ask", "write": "allow", "delete": "allow" },
+      "expected": []
     },
     {
       "access": "full",

@@ -154,9 +154,9 @@ describe('profile command access', () => {
     (entry) => {
       const root: AiFileRoot = {
         path: 'projects/work',
-        read: 'ask',
-        write: 'ask',
-        delete: 'ask',
+        read: 'allow',
+        write: 'allow',
+        delete: 'allow',
         ...(entry.profile as
           Pick<AiFileRoot, 'read' | 'write' | 'delete'> | undefined),
       }

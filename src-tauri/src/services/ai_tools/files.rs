@@ -572,16 +572,16 @@ impl<'a> ConversationFiles<'a> {
             let Some(access) = policy.project_permissions.get(project_id) else {
                 return false;
             };
-            if root.read == ProjectAccessMode::Deny {
+            if root.read != ProjectAccessMode::Allow {
                 return false;
             }
             // The command's explicit grant can run without asking, up to the
-            // operations the profile permits for this project.
+            // operations the profile already allows without asking.
             let can_write = *access != ProfileCommandProjectAccess::Read
-                && root.write != ProjectAccessMode::Deny;
+                && root.write == ProjectAccessMode::Allow;
             let can_delete = can_write
                 && *access == ProfileCommandProjectAccess::Full
-                && root.delete != ProjectAccessMode::Deny;
+                && root.delete == ProjectAccessMode::Allow;
             root.read = ProjectAccessMode::Allow;
             root.write = if can_write {
                 ProjectAccessMode::Allow

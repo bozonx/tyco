@@ -67,7 +67,9 @@
                 @keydown="handleToolKeydown($event)"
                 @click="handleAdd(item)"
               >
-                <span class="add-tool-row-label">{{ item.label }}</span>
+                <span class="add-tool-row-label" :title="item.label">{{
+                  item.label
+                }}</span>
                 <div class="add-tool-row-meta">
                   <Badge v-if="item.note" tone="muted">{{ item.note }}</Badge>
                   <ToolHintBadges :annotations="item.annotations" />
@@ -240,8 +242,8 @@ function close() {
 </script>
 
 <style scoped>
-.add-tool-dialog {
-  width: min(100% - 2 * var(--space-lg), 42rem);
+:global(dialog.app-dialog.add-tool-dialog) {
+  width: min(100% - 2 * var(--space-lg), 40rem);
   overflow: hidden;
 }
 
@@ -277,7 +279,7 @@ function close() {
   display: flex;
   flex-direction: column;
   gap: var(--space-md);
-  max-height: min(18rem, calc(100dvh - 14rem));
+  max-height: min(26rem, calc(100dvh - 14rem));
   overflow-y: auto;
   overscroll-behavior: contain;
   padding-right: var(--space-2xs);
@@ -320,11 +322,14 @@ function close() {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-sm);
+  width: 100%;
   min-height: 2.25rem;
   padding: var(--space-xs) var(--space-sm);
   border-radius: var(--radius-md);
   border: 1px solid var(--app-border-subtle);
   background-color: var(--app-surface-raised);
+  text-align: start;
+  color: inherit;
   transition:
     background-color var(--transition-fast),
     border-color var(--transition-fast);
@@ -352,6 +357,7 @@ function close() {
 .add-tool-row-label {
   flex: 1 1 auto;
   min-width: 0;
+  text-align: start;
   font-size: var(--text-body);
   color: var(--color-base-content);
   overflow: hidden;

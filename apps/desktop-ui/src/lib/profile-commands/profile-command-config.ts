@@ -170,9 +170,9 @@ export const profileCommandProfileKey = (
 export function profileCommandProjectAccessLevels(
   permission: ProjectPermission
 ): readonly ProfileCommandProjectAccess[] {
-  if (permission.read === 'deny') return []
-  if (permission.write === 'deny') return ['read']
-  if (permission.delete === 'deny') return ['read', 'write']
+  if (permission.read !== 'allow') return []
+  if (permission.write !== 'allow') return ['read']
+  if (permission.delete !== 'allow') return ['read', 'write']
   return PROFILE_COMMAND_PROJECT_ACCESS_LEVELS
 }
 

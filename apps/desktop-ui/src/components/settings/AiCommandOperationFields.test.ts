@@ -65,6 +65,20 @@ describe('AiCommandOperationFields', () => {
         write: 'deny',
         delete: 'deny',
       },
+      {
+        path: 'projects/ask-write',
+        name: 'AskWrite',
+        read: 'allow',
+        write: 'ask',
+        delete: 'ask',
+      },
+      {
+        path: 'projects/ask-delete',
+        name: 'AskDelete',
+        read: 'allow',
+        write: 'allow',
+        delete: 'ask',
+      },
     ])
     const profiles = useAiProfilesStore(desktop.pinia)
     await profiles.loadAll()
@@ -83,7 +97,8 @@ describe('AiCommandOperationFields', () => {
     expect(wrapper.text()).toContain('commands.profileContextNote')
     expect(wrapper.text()).toContain('Docs')
 
-    const [files, project] = wrapper.findAllComponents(FieldSelect)
+    const [files, project, askWriteProject, askDeleteProject] =
+      wrapper.findAllComponents(FieldSelect)
     expect(files!.props('modelValue')).toBe('read')
     expect(files!.props('options').map(({ id }) => id)).toEqual([
       'none',
@@ -95,6 +110,15 @@ describe('AiCommandOperationFields', () => {
     expect(project!.props('options').map(({ id }) => id)).toEqual([
       'none',
       'read',
+    ])
+    expect(askWriteProject!.props('options').map(({ id }) => id)).toEqual([
+      'none',
+      'read',
+    ])
+    expect(askDeleteProject!.props('options').map(({ id }) => id)).toEqual([
+      'none',
+      'read',
+      'write',
     ])
 
     const modal = wrapper.getComponent(AiCommandAddToolModal)
