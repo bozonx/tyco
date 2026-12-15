@@ -135,4 +135,24 @@ describe('AiCommandAddToolModal', () => {
 
     expect(wrapper.emitted('close')).toBeDefined()
   })
+
+  it('shows profile tools button when profileToolsCount is positive and emits add-profile-tools', async () => {
+    const wrapper = mount(AiCommandAddToolModal, {
+      props: {
+        open: true,
+        candidateGroups: mockGroups,
+        isSelected: () => false,
+        profileToolsCount: 3,
+      },
+      global: { stubs: { BaseDialog: { template: '<div><slot /></div>' } } },
+    })
+
+    const profileBtn = wrapper.find('.add-tool-profile-btn')
+    expect(profileBtn.exists()).toBe(true)
+    expect(profileBtn.text()).toContain('commands.aiCopyProfileTools')
+    expect(profileBtn.text()).toContain('(3)')
+
+    await profileBtn.trigger('click')
+    expect(wrapper.emitted('add-profile-tools')).toHaveLength(1)
+  })
 })

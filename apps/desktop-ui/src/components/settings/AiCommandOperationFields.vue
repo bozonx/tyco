@@ -122,17 +122,6 @@
   >
     <template #action>
       <Button
-        v-if="profileToolsToAdd.length"
-        size="sm"
-        variant="ghost"
-        icon="mdi:content-copy"
-        type="button"
-        :title="t('commands.aiCopyProfileToolsHint')"
-        @click="addProfileTools"
-      >
-        {{ t('commands.aiCopyProfileTools') }}
-      </Button>
-      <Button
         size="sm"
         variant="neutral"
         icon="mdi:plus"
@@ -218,8 +207,10 @@
       :open="isAddModalOpen"
       :candidate-groups="pickerGroups"
       :is-selected="isSelected"
+      :profile-tools-count="profileToolsToAdd.length"
       @close="isAddModalOpen = false"
       @add="handleAddTool"
+      @add-profile-tools="handleAddProfileTools"
     />
 
     <ConfirmModal
@@ -664,8 +655,9 @@ const profileToolsToAdd = computed(() => {
   )
 })
 
-function addProfileTools() {
+function handleAddProfileTools() {
   emit('update', 'tools', [...toolRefs.value, ...profileToolsToAdd.value])
+  isAddModalOpen.value = false
 }
 /** The hints of a whole source: the strongest of its tools */
 const sourceAnnotations = (items: readonly ToolCandidate[]) => ({

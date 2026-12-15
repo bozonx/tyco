@@ -22,6 +22,7 @@
       <div class="add-tool-search">
         <FieldInput
           ref="searchInputRef"
+          class="add-tool-search-input"
           :model-value="searchQuery"
           :placeholder="t('commands.aiAddToolSearchPlaceholder')"
           :aria-label="t('commands.aiAddToolSearchPlaceholder')"
@@ -29,6 +30,18 @@
           @update:model-value="searchQuery = $event"
           @keydown.down.prevent="focusFirstTool"
         />
+        <Button
+          v-if="profileToolsCount && profileToolsCount > 0"
+          size="sm"
+          variant="neutral"
+          icon="mdi:content-copy"
+          type="button"
+          class="add-tool-profile-btn"
+          :title="t('commands.aiCopyProfileToolsHint')"
+          @click="emit('add-profile-tools')"
+        >
+          {{ t('commands.aiCopyProfileTools') }} ({{ profileToolsCount }})
+        </Button>
       </div>
 
       <div class="add-tool-content">
@@ -116,6 +129,7 @@ import { preventMouseFocus } from '../../lib/ui/focus'
 import AppIcon from '../common/AppIcon.vue'
 import Badge from '../common/Badge.vue'
 import BaseDialog from '../common/BaseDialog.vue'
+import Button from '../common/Button.vue'
 import FieldInput from '../common/FieldInput.vue'
 import IconButton from '../common/IconButton.vue'
 import InfoTooltip from '../common/InfoTooltip.vue'
@@ -145,9 +159,14 @@ const props = defineProps<{
   open: boolean
   candidateGroups: ToolCandidateGroup[]
   isSelected: (ref: ToolRef) => boolean
+  profileToolsCount?: number
 }>()
 
-const emit = defineEmits<{ close: []; add: [ref: ToolRef] }>()
+const emit = defineEmits<{
+  close: []
+  add: [ref: ToolRef]
+  'add-profile-tools': []
+}>()
 
 const { t } = useI18n()
 const titleId = useId()
@@ -271,7 +290,17 @@ function close() {
 
 .add-tool-search {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  gap: var(--space-sm);
+  flex-shrink: 0;
+}
+
+.add-tool-search-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.add-tool-profile-btn {
   flex-shrink: 0;
 }
 
