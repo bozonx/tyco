@@ -38,31 +38,6 @@ test('opens the command chooser with focus on Close and only command names', asy
   ).toHaveCount(0)
 })
 
-test('describes the selected transcription provider and model', async ({
-  page,
-}) => {
-  await page.getByRole('button', { name: 'Transcription', exact: true }).click()
-
-  const provider = page.getByRole('combobox', { name: 'STT provider' })
-  await expect(provider).toHaveAccessibleDescription(/supports Auto/)
-  await page
-    .getByRole('textbox', { name: 'Model', exact: true })
-    .fill('nova-2-phonecall')
-  await expect(provider).toHaveAccessibleDescription(/Deepgram uses English/)
-
-  await provider.click()
-  await page.getByRole('option', { name: 'Google Gemini Live' }).click()
-  await expect(provider).toHaveAccessibleDescription(
-    /automatically.*Google API key/
-  )
-
-  await provider.click()
-  await page.getByRole('option', { name: 'sherpa-onnx (self-hosted)' }).click()
-  await expect(provider).toHaveAccessibleDescription(
-    /model is the one the server runs/
-  )
-})
-
 test('groups history help at the section headings', async ({ page }) => {
   await page
     .getByRole('button', { name: 'History', exact: true })

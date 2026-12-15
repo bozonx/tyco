@@ -1380,11 +1380,14 @@ impl SessionMeter {
 }
 
 /// The applications of the active sessions, by the root of their tree.
-fn playing_apps(sessions: &[ActiveSession], processes: &[ProcessEntry]) -> Vec<AudioApp> {
-    let own = std::process::id();
+fn playing_apps(
+    sessions: &[ActiveSession],
+    processes: &[ProcessEntry],
+    own_pid: u32,
+) -> Vec<AudioApp> {
     let mut apps: Vec<AudioApp> = Vec::new();
     for session in sessions {
-        if is_in_tree(processes, session.pid, own) {
+        if is_in_tree(processes, session.pid, own_pid) {
             continue;
         }
         let Some(root) = app_root(processes, session.pid) else {
@@ -1437,7 +1440,7 @@ pub(super) fn watch_apps(
                         Vec::new()
                     }
                 };
-                let apps = playing_apps(&sessions, &images.snapshot());
+                let apps = playing_apps(&sessions, &images.snapshot(), std::process::id());
                 if last.as_ref() != Some(&apps) {
                     if !on_change(apps.clone()) {
                         break;
@@ -1466,4 +1469,57 @@ pub(super) fn watch_apps(
 /// Watches the applications; dropping it stops watching.
 pub(super) struct AppsWatch {
     _thread: CaptureThread,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn groups_render_sessions_by_application_and_excludes_tyco() {
+        let process = |pid, parent_pid, path: &str| ProcessEntry {
+            pid,
+            parent_pid,
+            exe_name: path.into(),
+        };
+        let processes = [
+            process(1, 0, r"C:\Player\player.exe"),
+            process(2, 1, r"C:\Player\helper.exe"),
+            process(3, 0, r"C:\Tyco\tyco.exe"),
+            process(4, 3, r"C:\Other\renderer.exe"),
+        ];
+        let sessions = [
+            ActiveSession { pid: 1, peak: 0.25 },
+            ActiveSession { pid: 2, peak: 1.5 },
+            ActiveSession { pid: 4, peak: 0.75 },
+            ActiveSession {
+                pid: 999,
+                peak: 0.5,
+            },
+        ];
+        let apps = playing_apps(&sessions, &processes, 3);
+        assert_eq!(apps.len(), 1);
+        assert_eq!(apps[0].id, processes[0].exe_name);
+        assert_eq!(apps[0].level, 1.0);
+    }
+
+    #[test]
+    fn decodes_a_fixed_wide_name_through_the_first_nul() {
+        assert_eq!(wide_name(&[0x03a9, 0, 0x0041]), "Ω");
+        assert_eq!(wide_name(&[0xd800]), "�");
+        assert!(wide_name(&[]).is_empty());
+    }
+
+    #[test]
+    fn failed_application_trees_back_off_independently() {
+        let mut retries = HashMap::new();
+        fail_tree(&mut retries, 1);
+        assert_eq!(retries[&1].1, APP_RETRY_DELAY);
+        for _ in 0..32 {
+            fail_tree(&mut retries, 1);
+        }
+        fail_tree(&mut retries, 2);
+        assert_eq!(retries[&1].1, MAX_APP_RETRY_DELAY);
+        assert_eq!(retries[&2].1, APP_RETRY_DELAY);
+    }
 }

@@ -162,24 +162,54 @@ fn copy_to_clipboard_linux(text: &str, retention: Retention) -> Result<(), AppEr
     )))
 }
 
-/// The clipboard tools the session needs and lacks; empty when all are
-/// there.
+/// The clipboard tools the session needs and lacks; empty when all are there.
 #[cfg(target_os = "linux")]
 pub fn missing_clipboard_tools() -> Vec<&'static str> {
     use super::linux::clipboard_restore::Backend;
-    let Some(backend) = Backend::current() else {
-        return Vec::new();
-    };
+
     let path = std::env::var_os("PATH");
+    Backend::current()
+        .map(|backend| missing_tools_on_path(backend, path.as_deref()))
+        .unwrap_or_default()
+}
+
+#[cfg(target_os = "linux")]
+fn missing_tools_on_path(
+    backend: super::linux::clipboard_restore::Backend,
+    path: Option<&std::ffi::OsStr>,
+) -> Vec<&'static str> {
     backend
         .tools()
         .iter()
         .copied()
         .filter(|tool| {
-            path.as_deref()
-                .is_none_or(|path| !std::env::split_paths(path).any(|dir| dir.join(tool).is_file()))
+            path.is_none_or(|path| !std::env::split_paths(path).any(|dir| dir.join(tool).is_file()))
         })
         .collect()
+}
+
+#[cfg(all(test, target_os = "linux"))]
+#[test]
+fn reports_only_the_missing_tools_for_the_active_clipboard_backend() {
+    use super::linux::clipboard_restore::Backend;
+
+    let directory = crate::services::test_support::TestDir::new("clipboard-path");
+    let path = std::env::join_paths([&*directory]).unwrap();
+    assert_eq!(
+        missing_tools_on_path(Backend::Xclip, Some(&path)),
+        ["xclip"]
+    );
+    assert_eq!(
+        missing_tools_on_path(Backend::WlClipboard, Some(&path)),
+        ["wl-copy", "wl-paste"]
+    );
+    std::fs::write(directory.join("xclip"), "").unwrap();
+    std::fs::write(directory.join("wl-copy"), "").unwrap();
+    assert!(missing_tools_on_path(Backend::Xclip, Some(&path)).is_empty());
+    assert_eq!(
+        missing_tools_on_path(Backend::WlClipboard, Some(&path)),
+        ["wl-paste"]
+    );
 }
 
 /// How long a clipboard tool may take to take the text.

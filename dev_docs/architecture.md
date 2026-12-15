@@ -826,7 +826,7 @@ validated in TypeScript and checked against Rust serialization.
 `pnpm validate:all` checks source quality, unit tests, frontend build and Rust.
 CI additionally runs:
 
-- `pnpm test:plugin-runtime` in Chromium for isolated worker behavior.
+- `plugin-runtime.spec.ts` in Chromium and WebKit for isolated worker behavior.
 - Actual Linux AppImage/deb packaging and artifact upload.
 - Required compilation and unit tests on Windows, and on macOS only to keep
   its unsupported backend compiling.

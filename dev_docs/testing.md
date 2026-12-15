@@ -16,6 +16,8 @@ pinned in `rust-toolchain.toml`.
 | `pnpm test:rust`             | All Rust test targets and doc tests                                         |
 | `pnpm test:cov`              | Frontend and plugin coverage with package coverage floors                   |
 | `pnpm test:cov:rust`         | Rust unit coverage in `coverage/rust/lcov.info`                             |
+| `pnpm test:vm:unit`          | Python VM runner unit tests, also run in frontend CI                        |
+| `pnpm test:platform:linux`   | X11, KWin, Sway or PipeWire in an isolated Linux container                  |
 | `pnpm test:browser`          | Chromium and WebKit browser integration tests and Chromium visual baselines |
 | `pnpm validate:all`          | Frontend checks, tests/build, Rust formatting, Clippy, and tests            |
 
@@ -151,8 +153,9 @@ CI runs frontend tests with V8 coverage and uploads HTML, LCOV, and JSON summari
 for the desktop UI and every tested plugin package. Plugin package floors are
 80% lines/statements/functions and 75% branches, below their measured starting
 coverage. Desktop history, LLM, and command models require 85% lines/statements, 90%
-functions, and 80% branches; the entire UI is
-reported without a blanket 100% requirement. Raise floors intentionally as useful
+functions, and 80% branches. Dialog, Listen, voice, voice commands, editor,
+network and quick window models have floors based on their measured coverage.
+Raise floors intentionally as useful
 behavioral tests are added, rather than excluding uncovered production code.
 
 Rust coverage uses `cargo-llvm-cov` 0.9.1 and the pinned Rust toolchain's LLVM tools.
@@ -226,12 +229,22 @@ failure. For a stability check, use `--repeat-each=3`.
   controls and navigation/menu screenshots in three themes at two widths. Other
   section and full-page screenshots are diagnostic artifacts, not assertions.
 - `app-shell.spec.ts`, `editor-history.spec.ts`, and `locales.spec.ts` cover startup,
-  navigation, clipboard/history, undo, desktop events and the supported locales.
+  navigation, clipboard/history, undo, desktop events and representative locales.
+  The Node i18n tests exercise every registered locale.
 - `settings.spec.ts` covers autosave, failed saves, explicit retry and reload, and creating a connection/model through the UI before sending a chat request.
 - `chat.spec.ts` covers partial streaming, completion, cancellation, retry after
   a provider error restoration of a saved chat, pasted text attachments, and allow/deny approval of a profile file tool followed by the next model response.
 - `editor-actions.spec.ts` covers correction review/application and enabling,
   executing and disabling a built-in plugin action, and selecting a translation language and applying the translated result.
+- `plugin-runtime.spec.ts` loads bundled packages into isolated workers and
+  verifies network and eval restrictions and recovery after a hung worker.
+- `dialog.spec.ts` exercises two live speech channels, translation and reopening
+  the saved transcript. `listen.spec.ts` checks system audio transcription and
+  capture release.
+- `ai-profile-memory.spec.ts` switches workspaces and edits and reopens a
+  profile's memory file. `text-libraries.spec.ts` saves prompt and rule presets,
+  including their shortcut assignment, and reloads the application.
+- `plugin-settings.spec.ts` edits a bundled plugin's setting through the UI.
 - `voice.spec.ts` covers live and final transcription, cancellation and a broken
   speech connection, including microphone cleanup.
 - `quick-window.spec.ts` uses the quick window identity and activation mode to
@@ -258,20 +271,13 @@ Keep this suite small. Its scenarios cover:
 1. Native startup and the main CodeMirror editor.
 2. Embedded asset origin (reject a development server).
 3. Main-window IPC permissions.
-4. Saving settings and merging stale snapshots.
-5. Saving editor history and updating its result.
-6. Removing editor history.
-7. Production CSP blocking direct HTTP without reaching the fixture server.
-8. Rust HTTP proxy reaching that same offline fixture.
-9. CLI status against the running application.
-10. CLI activation delivering text to the editor.
-11. D-Bus activation delivering text to the editor (Linux only).
-12. Loading a preinstalled plugin package, activation and worker sandbox restrictions (the native installation dialog is not automated).
-13. Lazy settings navigation and plugin removal.
-14. Changing the theme through the UI, restarting the native application with the same isolated home, and restoring the theme and editor history.
-15. Executing a quiet command through its dedicated webview and checking the result.
-16. On Linux/X11, preserving a separate GTK editor’s focus and surviving a quick webview reload during a quiet run.
-17. On Linux/X11, activating quick input over a separate GTK editor and inserting text through the real UI into that editor.
+4. Production CSP blocking direct HTTP and the Rust proxy reaching the same fixture.
+5. CLI status and CLI/D-Bus activation delivering text to the editor.
+6. Loading a preinstalled plugin through the native protocol under its CSP.
+7. Changing the theme through the UI and restoring it and one history entry after restart.
+8. On Linux/X11 and Windows, preserving an independent editor's focus during
+   a quiet run and delivering Quick Input text to the same editor. Linux also
+   reloads the quick webview while a quiet job is running.
 
 Linux needs `tauri-driver`, `WebKitWebDriver`, Xvfb, Openbox, xdotool, xclip, Python with PyGObject/GTK 3 and a session D-Bus:
 
@@ -336,7 +342,7 @@ also fail; register intentional failures with `expectDesktopError(pattern, count
 
 The default config save handler supports single-writer saves only and rejects a
 stale `baseConfig`. It does not implement Rust normalization, validation, secret
-protection or concurrent merges. Test those in Rust and the native desktop smoke;
+protection or concurrent merges. Test those in Rust;
 use an explicit handler when a UI scenario needs a particular backend response.
 Unfinished quick input stays in the input across activations. Input recovery
 checkpoints use the configured editor history storage; disk history survives
@@ -358,7 +364,10 @@ full component attribute matrix.
 
 Use native smoke for the embedded origin, production CSP, actual IPC authority,
 storage across process restart and Linux/X11 insertion into a foreign process.
-Use `pnpm test:platform:linux` for the separate X11/KWin/Sway adapter matrix.
+Use `pnpm test:platform:linux <x11|kwin|sway|pipewire>` for the Linux adapter
+checks run in CI. The PipeWire leg starts a private server and WirePlumber with
+a virtual output and exercises both system and per-application capture, including
+source loss. The Sway leg requires `/dev/uinput`.
 Those headless compositors are not virtual machines. The KWin and Sway adapter
 runs do not establish full-application Wayland insertion.
 

@@ -220,3 +220,26 @@ fn read_portal_image(path: &std::path::Path) -> Result<Pixels, AppError> {
         height,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn decodes_portal_grayscale_with_alpha() {
+        let directory = crate::services::test_support::TestDir::new("portal-image");
+        let path = directory.join("portal.png");
+        {
+            let mut encoder = png::Encoder::new(std::fs::File::create(&path).unwrap(), 2, 1);
+            encoder.set_color(png::ColorType::GrayscaleAlpha);
+            encoder
+                .write_header()
+                .unwrap()
+                .write_image_data(&[20, 80, 90, 140])
+                .unwrap();
+        }
+        let image = read_portal_image(&path).unwrap();
+        assert_eq!((image.width, image.height), (2, 1));
+        assert_eq!(image.bytes, [20, 20, 20, 80, 90, 90, 90, 140]);
+    }
+}

@@ -53,7 +53,7 @@ export function installFakeDesktop(
   options: FakeDesktopOptions = {},
   windowLabel = 'main'
 ) {
-  const backend = new FakeDesktopBackend(options)
+  const backend = new FakeDesktopBackend({ ...options, onEvent: emit })
   const pinia: Pinia = createPinia()
   setActivePinia(pinia)
   mockWindows(windowLabel)

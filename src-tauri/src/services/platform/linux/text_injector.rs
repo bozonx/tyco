@@ -383,19 +383,23 @@ fn ydotool_socket_paths() -> Vec<PathBuf> {
 /// would then see the keys: only one of this user or of root, the owner of
 /// a system daemon, is taken.
 fn ydotool_socket() -> Result<PathBuf, AppError> {
-    // SAFETY: getuid has no preconditions and cannot fail.
-    let uid = unsafe { libc::getuid() };
-    if let Some(path) = ydotool_socket_paths().into_iter().find(|path| {
-        is_trusted_owner(path, uid)
-            && std::os::unix::net::UnixDatagram::unbound()
-                .and_then(|socket| socket.connect(path))
-                .is_ok()
-    }) {
+    if let Some(path) = usable_ydotool_socket(ydotool_socket_paths()) {
         return Ok(path);
     }
     Err(AppError::ServiceUnavailable(String::from(
         "ydotoold is not running. Start it, for example with `systemctl --user enable --now ydotool`, and make sure it can access /dev/uinput",
     )))
+}
+
+fn usable_ydotool_socket(paths: impl IntoIterator<Item = PathBuf>) -> Option<PathBuf> {
+    // SAFETY: getuid has no preconditions and cannot fail.
+    let uid = unsafe { libc::getuid() };
+    paths.into_iter().find(|path| {
+        is_trusted_owner(path, uid)
+            && std::os::unix::net::UnixDatagram::unbound()
+                .and_then(|socket| socket.connect(path))
+                .is_ok()
+    })
 }
 
 fn is_trusted_owner(path: &std::path::Path, uid: u32) -> bool {
@@ -511,19 +515,39 @@ mod tests {
     }
 
     #[test]
-    fn an_unset_path_finds_the_tool_on_path() {
-        let directory = std::env::temp_dir().join(format!("tyco-path-{}", std::process::id()));
-        std::fs::create_dir_all(&directory).unwrap();
-        std::fs::write(directory.join("ydotool"), "").unwrap();
-        let path =
-            std::env::join_paths([std::path::Path::new("/nonexistent"), &directory]).unwrap();
-        assert_eq!(
-            find_on_path("ydotool", Some(&path)),
-            Some(directory.join("ydotool").to_string_lossy().into_owned())
-        );
-        assert_eq!(find_on_path("xclip", Some(&path)), None);
+    fn finds_only_installed_tools_in_the_supplied_path() {
+        let directory = crate::services::test_support::TestDir::new("input-path");
+        let path = std::env::join_paths([&*directory]).unwrap();
+        for name in ["ydotool", "wl-copy", "xclip"] {
+            assert_eq!(find_on_path(name, Some(&path)), None);
+            let tool = directory.join(name);
+            std::fs::write(&tool, "").unwrap();
+            assert_eq!(find_on_path(name, Some(&path)).as_deref(), tool.to_str());
+        }
         assert_eq!(find_on_path("ydotool", None), None);
-        std::fs::remove_dir_all(&directory).unwrap();
+    }
+
+    #[test]
+    fn integration_ydotool_socket_skips_missing_and_inaccessible_paths() {
+        use std::os::unix::{fs::PermissionsExt, net::UnixDatagram};
+
+        let directory = crate::services::test_support::TestDir::new("input-socket");
+        let available = directory.join("available");
+        let blocked = directory.join("blocked");
+        let _available = UnixDatagram::bind(&available).unwrap();
+        let _blocked = UnixDatagram::bind(&blocked).unwrap();
+        std::fs::set_permissions(&blocked, std::fs::Permissions::from_mode(0o000)).unwrap();
+        // Root can connect regardless of mode, so the fixture uses a bad
+        // socket pathname for the first candidate under root.
+        let first = if unsafe { libc::geteuid() } == 0 {
+            blocked.join("child")
+        } else {
+            blocked
+        };
+        assert_eq!(
+            usable_ydotool_socket([first, directory.join("missing"), available.clone()]),
+            Some(available)
+        );
     }
 
     #[test]

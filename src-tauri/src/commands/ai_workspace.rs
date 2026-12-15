@@ -16,7 +16,7 @@ use crate::{
 // part is empty for the main workspace, see `ai_workspace::split_ref`.
 
 /// Shows a workspace, or one profile folder in it, in the file manager. The path
-/// is built here: the webview never names a folder to open.
+/// is resolved from the workspace or profile reference.
 #[tauri::command]
 pub async fn open_ai_workspace_location(
     app: AppHandle,
@@ -24,14 +24,9 @@ pub async fn open_ai_workspace_location(
     profile_id: Option<String>,
 ) -> Result<(), AppError> {
     run_blocking(move || {
-        let (workspace_id, profile_id) = match profile_id.as_deref().map(ai_workspace::split_ref) {
-            Some((workspace_id, id)) => (workspace_id.to_owned(), Some(id.to_owned())),
-            None => (workspace_id.unwrap_or_default(), None),
-        };
-        ai_workspace::with_workspace(&app, &workspace_id, |dir| {
-            let target = ai_workspace::workspace_dir_to_open(dir, profile_id.as_deref())?;
-            crate::services::platform::open_dir(&target)
-        })
+        let target =
+            ai_workspace::workspace_location(&app, workspace_id.as_deref(), profile_id.as_deref())?;
+        crate::services::platform::open_dir(&target)
     })
     .await?
 }

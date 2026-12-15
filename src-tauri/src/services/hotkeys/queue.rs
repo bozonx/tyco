@@ -26,6 +26,18 @@ struct QueueState {
     sender: Option<Sender<HotkeyEvent>>,
 }
 
+impl QueueState {
+    fn send_or_return(&self, event: HotkeyEvent) -> Option<HotkeyEvent> {
+        if self.is_stopping {
+            return None;
+        }
+        match &self.sender {
+            Some(sender) => sender.send(event).err().map(|error| error.0),
+            None => Some(event),
+        }
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct HotkeyQueue(Mutex<QueueState>);
 
@@ -71,19 +83,12 @@ pub(crate) fn dispatch(app: &AppHandle, event: HotkeyEvent) {
     }
     let event = {
         let queue = app.state::<HotkeyQueue>();
-        let state = queue.0.locked();
-        if state.is_stopping {
-            return;
-        }
-        match state.sender.as_ref() {
-            Some(sender) => match sender.send(event) {
-                Ok(()) => return,
-                Err(error) => error.0,
-            },
-            None => event,
-        }
+        let event = queue.0.locked().send_or_return(event);
+        event
     };
-    handle_event(app, event);
+    if let Some(event) = event {
+        handle_event(app, event);
+    }
 }
 
 fn handle_event(app: &AppHandle, event: HotkeyEvent) {
@@ -94,5 +99,54 @@ fn handle_event(app: &AppHandle, event: HotkeyEvent) {
             }
         }
         HotkeyEvent::Released(id) => voice_gesture::released(app, &id),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn delivers_events_in_order_and_disconnects_on_shutdown() {
+        let (sender, receiver) = channel();
+        let queue = HotkeyQueue(Mutex::new(QueueState {
+            sender: Some(sender),
+            ..QueueState::default()
+        }));
+        for id in ["first", "second"] {
+            assert!(queue
+                .0
+                .locked()
+                .send_or_return(HotkeyEvent::Released(id.into()))
+                .is_none());
+        }
+        queue.stop();
+        assert!(queue
+            .0
+            .locked()
+            .send_or_return(HotkeyEvent::Released("late".into()))
+            .is_none());
+        let received: Vec<_> = receiver
+            .into_iter()
+            .map(|event| match event {
+                HotkeyEvent::Released(id) => id,
+                HotkeyEvent::Pressed(_) => panic!("Unexpected press"),
+            })
+            .collect();
+        assert_eq!(received, ["first", "second"]);
+    }
+
+    #[test]
+    fn hands_the_event_back_when_the_worker_is_gone() {
+        let (sender, receiver) = channel();
+        drop(receiver);
+        let state = QueueState {
+            sender: Some(sender),
+            ..QueueState::default()
+        };
+        assert!(matches!(
+            state.send_or_return(HotkeyEvent::Released("voice".into())),
+            Some(HotkeyEvent::Released(id)) if id == "voice"
+        ));
     }
 }

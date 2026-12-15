@@ -582,6 +582,13 @@ mod tests {
     use super::*;
 
     #[test]
+    fn refuses_invalid_native_window_identifiers() {
+        assert!(parse_window("").is_none());
+        assert!(parse_window("not-a-window").is_none());
+        assert!(parse_window("999999999999999999999999").is_none());
+    }
+
+    #[test]
     fn releases_only_the_modifiers_still_held() {
         let releases = held_modifier_releases(|key| key == VK_LMENU || key == VK_RSHIFT);
         let keys = releases

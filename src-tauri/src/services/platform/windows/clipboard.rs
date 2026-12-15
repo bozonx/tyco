@@ -286,9 +286,18 @@ pub fn write_text(text: &str, transient: bool) -> Result<(), AppError> {
 pub(in crate::services::platform) fn write_image(
     width: u32,
     height: u32,
-    mut pixels: Vec<u8>,
+    pixels: Vec<u8>,
 ) -> Result<(), AppError> {
     const CF_DIBV5: u32 = 17;
+    let dib = encode_dibv5(width, height, pixels);
+    let _clipboard = WindowsClipboardLock::open()?;
+    if unsafe { EmptyClipboard() } == 0 {
+        return Err(std::io::Error::last_os_error().into());
+    }
+    set_bytes(CF_DIBV5, &dib)
+}
+
+fn encode_dibv5(width: u32, height: u32, mut pixels: Vec<u8>) -> Vec<u8> {
     const HEADER_BYTES: usize = 124;
     const BI_BITFIELDS: u32 = 3;
     const LCS_SRGB: u32 = 0x7352_4742;
@@ -319,11 +328,7 @@ pub(in crate::services::platform) fn write_image(
     dib.extend_from_slice(&header);
     dib.append(&mut pixels);
 
-    let _clipboard = WindowsClipboardLock::open()?;
-    if unsafe { EmptyClipboard() } == 0 {
-        return Err(std::io::Error::last_os_error().into());
-    }
-    set_bytes(CF_DIBV5, &dib)
+    dib
 }
 
 /// Whether the clipboard offers the registered format `name`; needs no lock.
@@ -405,6 +410,16 @@ pub fn read_text() -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn publishes_top_down_bgra_and_preserves_alpha() {
+        let dib = encode_dibv5(1, 2, vec![10, 20, 30, 40, 50, 60, 70, 80]);
+        assert_eq!(dib.len(), 124 + 8);
+        assert_eq!(&dib[0..4], &124_u32.to_le_bytes());
+        assert_eq!(&dib[4..8], &1_u32.to_le_bytes());
+        assert_eq!(&dib[8..12], &(-2_i32).to_le_bytes());
+        assert_eq!(&dib[124..], &[30, 20, 10, 40, 70, 60, 50, 80]);
+    }
 
     #[test]
     fn leaves_out_the_ole_object_formats_only() {

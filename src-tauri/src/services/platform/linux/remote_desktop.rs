@@ -444,17 +444,20 @@ mod tests {
 
     #[test]
     fn the_restore_token_round_trips_through_its_file() {
-        let directory =
-            std::env::temp_dir().join(format!("tyco-portal-token-{}", std::process::id()));
+        use std::os::unix::fs::PermissionsExt;
+        let directory = crate::services::test_support::TestDir::new("portal-token");
         let path = directory.join(TOKEN_FILE);
         assert_eq!(read_token_from(&path), None);
         write_token_to(&path, "token-1").unwrap();
         assert_eq!(read_token_from(&path).as_deref(), Some("token-1"));
+        assert_eq!(
+            std::fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
         write_token_to(&path, "t2").unwrap();
         assert_eq!(read_token_from(&path).as_deref(), Some("t2"));
         std::fs::write(&path, " \n").unwrap();
         assert_eq!(read_token_from(&path), None);
-        std::fs::remove_dir_all(&directory).unwrap();
     }
 
     #[test]

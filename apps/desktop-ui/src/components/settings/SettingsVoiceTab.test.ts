@@ -75,7 +75,7 @@ describe('SettingsVoiceTab.vue', () => {
           FieldRow: {
             props: ['label', 'hint', 'info'],
             template:
-              '<div class="field-row-stub" :data-label="label"><slot /></div>',
+              '<div class="field-row-stub" :data-label="label" :data-hint="hint"><slot /></div>',
           },
           FieldSelect: {
             props: ['modelValue', 'options'],
@@ -183,6 +183,25 @@ describe('SettingsVoiceTab.vue', () => {
     expect(labels).toContain('settings.model')
     expect(labels).not.toContain('settings.sttLanguage')
     expect(labels).not.toContain('settings.sttServerUrl')
+  })
+
+  it('shows the hint for the selected provider and model', async () => {
+    const config = createConfig()
+    config.stt.provider = 'deepgram'
+    const wrapper = mountTab(config)
+    const provider = wrapper.get('[data-label="settings.sttProvider"]')
+    expect(provider.attributes('data-hint')).toBe('settings.sttLanguageHint')
+
+    config.stt.providers.deepgram.modelId = 'nova-2-phonecall'
+    await wrapper.vm.$nextTick()
+    expect(provider.attributes('data-hint')).toBe(
+      'settings.sttLanguageExplicitHint'
+    )
+
+    await provider.get('select').setValue('geminiLive')
+    expect(provider.attributes('data-hint')).toBe('settings.sttGeminiLiveHint')
+    await provider.get('select').setValue('sherpaOnnx')
+    expect(provider.attributes('data-hint')).toBe('settings.sttServerUrlHint')
   })
 
   it('switches voice correction mode to reveal the model and rules fields for any provider', async () => {

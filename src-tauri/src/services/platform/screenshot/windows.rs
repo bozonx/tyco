@@ -85,10 +85,7 @@ pub(super) fn capture(screen: Screen) -> Result<Pixels, AppError> {
             {
                 return Err(failed());
             }
-            for pixel in bytes.chunks_exact_mut(4) {
-                pixel.swap(0, 2);
-                pixel[3] = 255;
-            }
+            convert_bgrx_to_rgba(&mut bytes);
             Ok(Pixels {
                 bytes,
                 width: screen.width,
@@ -103,5 +100,24 @@ pub(super) fn capture(screen: Screen) -> Result<Pixels, AppError> {
         }
         ReleaseDC(std::ptr::null_mut(), desktop);
         result
+    }
+}
+
+fn convert_bgrx_to_rgba(bytes: &mut [u8]) {
+    for pixel in bytes.chunks_exact_mut(4) {
+        pixel.swap(0, 2);
+        pixel[3] = 255;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn converts_gdi_channels_and_ignores_the_unused_alpha_byte() {
+        let mut pixels = [10, 20, 30, 0, 40, 50, 60, 127];
+        convert_bgrx_to_rgba(&mut pixels);
+        assert_eq!(pixels, [30, 20, 10, 255, 60, 50, 40, 255]);
     }
 }

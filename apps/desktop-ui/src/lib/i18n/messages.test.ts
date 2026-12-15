@@ -341,7 +341,23 @@ describe('i18n messages', () => {
     ).toEqual([])
   })
 
-  it('translates keys across all supported locales without fallback', () => {
+  it('renders startup and navigation labels in every registered locale', () => {
+    try {
+      for (const [locale, dictionary] of Object.entries(messages)) {
+        setI18nLocale(locale as UiLocale)
+        expect(translate('editor.inputLabel')).toBe(
+          dictionary.editor.inputLabel
+        )
+        expect(translate('nav.history')).toBe(dictionary.nav.history)
+        expect(translate('nav.settings')).toBe(dictionary.nav.settings)
+        expect(translate('settings.theme')).toBe(dictionary.settings.theme)
+      }
+    } finally {
+      setI18nLocale(DEFAULT_UI_LOCALE)
+    }
+  })
+
+  it('translates representative keys without fallback', () => {
     const testCases: { locale: UiLocale; key: string; expected: string }[] = [
       { locale: 'en-US', key: 'common.confirm', expected: 'Confirm' },
       { locale: 'ru-RU', key: 'common.confirm', expected: 'Подтвердить' },

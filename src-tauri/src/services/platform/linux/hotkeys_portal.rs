@@ -359,5 +359,10 @@ mod tests {
         assert_eq!(to_portal_trigger("Super+Shift+Comma"), "LOGO+SHIFT+comma");
         assert_eq!(to_portal_trigger("Ctrl+Alt+F5"), "CTRL+ALT+F5");
         assert_eq!(to_portal_trigger("Ctrl+ArrowUp"), "CTRL+Up");
+        assert_eq!(
+            to_portal_trigger("Control+Command+Space"),
+            "CTRL+LOGO+space"
+        );
+        assert_eq!(to_portal_trigger("F12"), "F12");
     }
 }

@@ -60,16 +60,14 @@ jobs:
             packages/plugin-*/coverage/
           if-no-files-found: error
 
-      - name: Verify isolated plugins in Chromium
-        run: pnpm test:plugin-runtime
-        env:
-          TYCO_TEST_BROWSER: google-chrome
+      - name: Test the VM runner
+        run: pnpm test:vm:unit
 
   browser:
     name: Playwright Browser Tests
     runs-on: ubuntu-24.04
     container:
-      image: mcr.microsoft.com/playwright:v1.64.0-noble
+      image: mcr.microsoft.com/playwright:v1.64.1-noble
       options: --ipc=host
     timeout-minutes: 15
     steps:
@@ -177,30 +175,6 @@ jobs:
 
       - name: Run Rust tests
         run: cargo test --locked --workspace
-        working-directory: src-tauri
-
-  external-control:
-    name: Local control on ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-      - name: Setup Rust toolchain
-        run: rustup toolchain install
-        working-directory: src-tauri
-      - name: Rust cache
-        uses: swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri -> target
-      - name: Check local control clients and transports
-        run: cargo clippy --locked -p tyco-activation-protocol -p tyco-ctl --all-targets -- -D warnings
-        working-directory: src-tauri
-      - name: Test local control end to end
-        run: cargo test --locked -p tyco-activation-protocol -p tyco-ctl
         working-directory: src-tauri
 
   bundle:

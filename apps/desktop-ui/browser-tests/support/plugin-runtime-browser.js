@@ -2,13 +2,10 @@ const assert = (condition, message) => {
   if (!condition) throw new Error(message)
 }
 const verified = []
-async function session(id = 'RuntimeProbe') {
+async function session(runtimeOrigin) {
   const iframe = document.createElement('iframe')
   iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin')
-  const key = Array.from(new TextEncoder().encode(id), (byte) =>
-    byte.toString(16).padStart(2, '0')
-  ).join('')
-  iframe.src = `http://${key}.localhost:${location.port}/runtime/index.html`
+  iframe.src = runtimeOrigin + '/runtime/index.html'
   const channel = new MessageChannel()
   const tasks = new Map()
   const registrations = {}
@@ -54,7 +51,7 @@ async function session(id = 'RuntimeProbe') {
     }
   }
   iframe.onload = () =>
-    iframe.contentWindow.postMessage('tyco-plugin-connect', '*', [
+    iframe.contentWindow.postMessage('tyco-plugin-connect', runtimeOrigin, [
       channel.port2,
     ])
   document.body.append(iframe)
@@ -83,18 +80,14 @@ async function session(id = 'RuntimeProbe') {
   }
 }
 async function main() {
-  const packages = await (await fetch('/packages.json')).json()
+  const { packages, runtimeOrigin } = await (
+    await fetch('/packages.json')
+  ).json()
   for (const item of packages) {
-    const runtime = await session(item.manifest.id)
+    const runtime = await session(runtimeOrigin)
     try {
       const { manifest } = item
-      const key = Array.from(new TextEncoder().encode(manifest.id), (byte) =>
-        byte.toString(16).padStart(2, '0')
-      ).join('')
-      await runtime.request('load', {
-        manifest,
-        url: `http://${key}.localhost:${location.port}${item.url}`,
-      })
+      await runtime.request('load', { manifest, url: runtimeOrigin + item.url })
       const config = Object.fromEntries(
         (manifest.defaultConfig?.fields ?? []).map((field) => [
           field.name,
@@ -127,8 +120,8 @@ async function main() {
         let timedOut = false
         try {
           await runtime.request('invoke', { callback, args: [], messages }, 150)
-        } catch {
-          timedOut = true
+        } catch (error) {
+          timedOut = error.message === 'Request timed out'
         }
         assert(timedOut, 'Infinite plugin blocked the host')
       } else {
@@ -151,19 +144,11 @@ async function main() {
     }
   }
   // A fresh runtime still starts after an infinite loop was terminated.
-  const fresh = await session()
+  const fresh = await session(runtimeOrigin)
   fresh.close()
   verified.push('termination and restart')
 }
-void main().then(
-  () =>
-    fetch('/result', {
-      method: 'POST',
-      body: JSON.stringify({ ok: true, verified }),
-    }),
-  (error) =>
-    fetch('/result', {
-      method: 'POST',
-      body: JSON.stringify({ ok: false, error: String(error), verified }),
-    })
+globalThis.runtimeReport = main().then(
+  () => ({ ok: true, verified }),
+  (error) => ({ ok: false, error: String(error), verified })
 )

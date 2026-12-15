@@ -2,6 +2,7 @@ FROM rust:1-trixie
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev \
     librsvg2-dev libgtk-layer-shell-dev libasound2-dev libpipewire-0.3-dev libclang-dev \
+    pipewire pipewire-bin wireplumber \
     xvfb openbox xdotool xclip x11-utils dbus-x11 \
     kwin-wayland xwayland sway seatd udev wl-clipboard cmake scdoc \
     python3-gi gir1.2-gtk-3.0 libgl1-mesa-dri libegl-mesa0 \
@@ -18,7 +19,11 @@ RUN git clone --depth 1 --branch v1.0.4 https://github.com/ReimuNotMoe/ydotool.g
 RUN setcap -r /usr/bin/kwin_wayland \
     && mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix
 WORKDIR /workspace
-COPY . .
+COPY rust-toolchain.toml ./
+COPY src-tauri ./src-tauri
+COPY packages/shared ./packages/shared
+COPY packages/plugin-sdk ./packages/plugin-sdk
+COPY scripts/linux-platform ./scripts/linux-platform
 ENV CARGO_PROFILE_TEST_DEBUG=0 CARGO_BUILD_JOBS=2 LANG=C.UTF-8
 RUN --mount=type=cache,target=/workspace/src-tauri/target \
     --mount=type=cache,target=/usr/local/cargo/registry \

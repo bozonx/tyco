@@ -486,21 +486,27 @@ describe('voice routes of a command parameter', () => {
     })
   })
 
-  it('never takes a regional language for another one', () => {
-    const routes = compileVoiceRoutes([translate], tools)
-    // `es` is preferred over its regions, see `preferBaseLanguage`
-    const regional = ['pt-BR', 'pt-PT', 'en-US', 'en-GB', 'zh-CN', 'zh-TW']
-    for (const item of routes) {
-      const [parameter] = item.parameters
-      if (!parameter || !regional.includes(parameter.value)) continue
-      for (const variant of parameter.variants) {
-        const spoken = [item.phrase, variant, item.suffix ?? '', 'Hi']
-        const result = resolveVoice(routes, spoken.join(' '))
-        expect(result.kind, spoken.join(' ')).toBe('match')
-        expect(result.candidates[0]!.parameters.language).toBe(parameter.value)
+  // `es` is preferred over its regions, see `preferBaseLanguage`.
+  it.each(['pt-BR', 'pt-PT', 'en-US', 'en-GB', 'zh-CN', 'zh-TW'])(
+    'resolves every spoken variant of %s to that region',
+    (locale) => {
+      const routes = compileVoiceRoutes([translate], tools)
+      const regionalRoutes = routes.filter(
+        ({ parameters }) => parameters[0]?.value === locale
+      )
+      expect(regionalRoutes.length).toBeGreaterThan(0)
+      for (const item of regionalRoutes) {
+        for (const variant of item.parameters[0]!.variants) {
+          const spoken = [item.phrase, variant, item.suffix ?? '', 'Hi'].join(
+            ' '
+          )
+          const result = resolveVoice(routes, spoken)
+          expect(result.kind, spoken).toBe('match')
+          expect(result.candidates[0]!.parameters.language).toBe(locale)
+        }
       }
     }
-  })
+  )
 })
 
 describe('generic voice parameters', () => {

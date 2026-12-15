@@ -37,6 +37,37 @@ describe('HistoryView.vue', () => {
 
   afterEach(() => desktop.dispose())
 
+  it('restores the removed entry when the user presses Undo', async () => {
+    const item = {
+      id: 'draft',
+      text: 'Draft text',
+      kind: 'draft' as const,
+      createdAt: 1,
+    }
+    desktop.backend.history = [item]
+    const wrapper = mount(HistoryView, {
+      global: {
+        plugins: [desktop.pinia],
+        stubs: {
+          HistoryList: {
+            props: ['items'],
+            emits: ['action'],
+            template: `<div><button v-for="item in items" :key="item.id"
+              @click="$emit('action', 'remove', item)">{{ item.value }}</button>
+              <slot name="notice" /></div>`,
+          },
+        },
+      },
+    })
+    await flushPromises()
+    await wrapper.get('button').trigger('click')
+    await flushPromises()
+    expect(desktop.backend.history).toEqual([])
+    await wrapper.get('.history-notice button').trigger('click')
+    await flushPromises()
+    expect(desktop.backend.history).toEqual([item])
+  })
+
   it('keeps history accessible when development mode is disabled', () => {
     desktop.setUserConfig({ isInDevelopment: undefined })
     vi.spyOn(useHistoryStore(), 'loadEditorHistory').mockResolvedValue()

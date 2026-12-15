@@ -46,6 +46,11 @@ def run_lifecycle_checks(
         "Native collection lock/unlock before transitions; checks existing durable credentials, not immediate-write durability"
     )
 
+    history_id = get_driver().invoke(
+        "add_editor_history_item",
+        {"entry": {"text": "Session transition fixture", "kind": "source", "operation": "aiTask"}},
+    )
+
     def boot_id():
         return vm.ssh("cat /proc/sys/kernel/random/boot_id", timeout=10).strip()
 
@@ -68,8 +73,7 @@ def run_lifecycle_checks(
         history = get_driver().invoke("get_editor_history")
         require(
             any(
-                item["id"] == report["historyId"]
-                and item["result"] == "VM result fixture"
+                item["id"] == history_id and item["text"] == "Session transition fixture"
                 for item in history
             ),
             "Desktop recovery lost native history",

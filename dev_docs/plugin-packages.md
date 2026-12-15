@@ -117,7 +117,7 @@ dependencies automatically.
 
 `pnpm check:plugins` imports every packaged artifact from a fresh temporary
 directory without `node_modules`; it also executes the XML formatter. The
-Chromium integration check `pnpm test:plugin-runtime` runs all packaged plugins
+Playwright check `plugin-runtime.spec.ts` runs all packaged plugins
 in their isolated workers and checks network/eval blocking and worker termination.
 
 ## Settings and lifetime

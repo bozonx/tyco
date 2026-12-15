@@ -48,7 +48,7 @@ export class FakeDesktop extends FakeDesktopBackend {
     await this.emitEvent(event, payload)
   }
 
-  private async emitEvent(event: string, payload: unknown) {
+  protected override async emitEvent(event: string, payload: unknown) {
     if (!this.page) throw new Error('FakeDesktop is not attached to a page')
     await this.page.evaluate(
       ([name, eventName, eventPayload]) => {

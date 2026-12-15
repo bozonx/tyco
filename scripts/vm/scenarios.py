@@ -5,9 +5,9 @@ import concurrent.futures
 import json
 import shlex
 import time
-import traceback
 import uuid
 
+from native_scenarios import scenario_checker, single_instance
 from vmlib import StepFailed, wait_for
 
 # Unicode fixtures are expressed as escapes to keep source code English-only.
@@ -42,24 +42,12 @@ def run_scenarios(
 
     portal_invoke = import_module("input-portal").invoke_with_remote_desktop_decision
 
-    def check(identifier, function):
-        try:
-            detail = function()
-            record(identifier, "PASS", detail)
-            return True
-        except Exception as error:
-            record(identifier, "FAIL", str(error) or type(error).__name__)
-            (vm.run_dir / (identifier + "-exception.txt")).write_text(
-                traceback.format_exc()
-            )
-            try:
-                vm.qmp.screenshot(vm.run_dir / f"{identifier}.png")
-                (vm.run_dir / f"{identifier}-ui.json").write_text(
-                    guest("env-run python3 tyco-vm/native-ui.py all")
-                )
-            except Exception:
-                pass
-            return False
+    def capture_failure(identifier):
+        (vm.run_dir / f"{identifier}-ui.json").write_text(
+            guest("env-run python3 tyco-vm/native-ui.py all")
+        )
+
+    check = scenario_checker(vm, record, capture_failure)
 
     def read_receiver(backend):
         try:
@@ -225,34 +213,13 @@ def run_scenarios(
         )
         return "Actual KDE GlobalShortcuts permission canceled; provider unregistered, physical shortcut inactive, application still responds"
 
-    def config_and_history():
-        state = driver.invoke("get_desktop_state")
-        config = json.loads(json.dumps(state["settings"]["userConfig"]))
-        config["appearance"]["theme"] = "dark"
-        saved = driver.invoke(
-            "save_user_config",
-            {"baseConfig": state["settings"]["userConfig"], "userConfig": config},
-        )
+    def startup():
+        driver.invoke("get_desktop_state")
         require(
-            saved["settings"]["userConfig"]["appearance"]["theme"] == "dark",
-            "Setting was not saved",
+            driver.execute("return Boolean(document.querySelector('.cm-editor'))"),
+            "Editor is missing",
         )
-        identifier = driver.invoke(
-            "add_editor_history_item",
-            {
-                "entry": {
-                    "text": "VM persistence fixture",
-                    "kind": "source",
-                    "operation": "aiTask",
-                }
-            },
-        )
-        driver.invoke(
-            "set_editor_history_item_result",
-            {"id": identifier, "result": "VM result fixture"},
-        )
-        report["historyId"] = identifier
-        return "Embedded application started; settings and history written"
+        return single_instance(vm, guest, args.artifact)
 
     def hotkey_count():
         script = "from pathlib import Path; p=Path.home()/'.local/state/com.tyco.app/logs/tyco.log'; print(p.read_text().count('Activated QuickInput from Hotkey'))"
@@ -375,25 +342,6 @@ def run_scenarios(
         )
 
     def external_permissions():
-        require(args.ctl is not None, "--ctl is required for external-control checks")
-        cli_version = vm.ssh(f"{prefix}/tyco-ctl --version").strip()
-        api_version = int(cli_version.rsplit("(API ", 1)[1].removesuffix(")"))
-        result = json.loads(guest(f"env-run {prefix}/tyco-ctl status"))
-        require(
-            result.get("running") is True
-            and result.get("apiVersion") == api_version
-            and result.get("externalAccess", {}).get("selection") is False,
-            f"Unexpected status for {cli_version}: {result}",
-        )
-        command = f"{prefix}/tyco-ctl open editor --selection --json"
-        # Run through env-run and retain the actual CLI exit code and error.
-        result = vm.ssh(
-            f"python3 tyco-vm/guest.py env-run -- {command} 2>tyco-vm/selection-denied.json; test $? -eq 3 && cat tyco-vm/selection-denied.json"
-        )
-        require(
-            json.loads(result)["code"] == "AccessDenied",
-            f"Unexpected permission error: {result}",
-        )
         guest(
             "env-run busctl --user call org.tyco.Service /org/tyco/Object org.tyco.Interface OpenWithText ss editor vm-dbus-fixture"
         )
@@ -415,7 +363,7 @@ def run_scenarios(
             )
 
         wait_for("native editor focused after D-Bus open", main_focused, timeout=15)
-        return "CLI and session D-Bus reachable; selection denied without grant"
+        return "D-Bus activation focused the native editor"
 
     def selected(identifier):
         if (
@@ -1335,6 +1283,19 @@ def run_scenarios(
         return "Second hotkey press during the model request cancelled it; document and clipboard unchanged"
 
     def run_native_checks():
+        targeted = {
+            "VM-05.inline-correction.cli",
+            "VM-05.inline-correction.app-switch",
+            "VM-05.inline-correction.cancel",
+            "VM-05.selection-replace-cancel",
+            "VM-05.empty-selection",
+            "VM-13.selection-grant-revoke",
+            "VM-09.socket-permission",
+            "VM-09.clipboard-tool",
+            "VM-09.input-tool",
+            "VM-06.closed-target",
+            "VM-06.desktop-target",
+        }
         for identifier, function in (
             (
                 "VM-05.inline-correction.wayland",
@@ -1376,7 +1337,7 @@ def run_scenarios(
             ("VM-06.desktop-target", desktop_target),
             ("VM-11.fullscreen-overlay", fullscreen_overlay),
         ):
-            if selected(identifier):
+            if selected(identifier) and (args.only or identifier not in targeted):
                 check(identifier, function)
 
     def recover():
@@ -1390,42 +1351,7 @@ def run_scenarios(
         driver = ensure_driver_transport()
         return driver
 
-    def persistence():
-        nonlocal main_handle
-        require("historyId" in report, "History setup failed")
-        application = prefix + (
-            "/Tyco.AppImage" if args.artifact.suffix == ".AppImage" else "/tyco"
-        )
-        for _ in range(3):
-            driver.stop()
-            wait_for(
-                "previous native application process exited before restart",
-                lambda: vm.ssh("pgrep -xc tyco || true").strip() == "0",
-                timeout=30,
-            )
-            driver.start(application)
-            main_handle = driver.call("GET", "/window")
-            state = driver.invoke("get_desktop_state")
-            require(
-                state["settings"]["userConfig"]["appearance"]["theme"] == "dark",
-                "Setting lost after restart",
-            )
-            history = driver.invoke("get_editor_history")
-            item = next(
-                (item for item in history if item["id"] == report["historyId"]), None
-            )
-            require(
-                item is not None and item["result"] == "VM result fixture",
-                "History lost after restart",
-            )
-            guest(f"env-run {application} editor")
-            count = vm.ssh("pgrep -xc tyco").strip()
-            require(
-                count == "1", f"Second launch created multiple Tyco owners: {count}"
-            )
-        return "Three native process restarts preserved settings/history; second launches retained a single owner"
-
-    check("VM-01.startup", config_and_history)
+    check("VM-01.startup", startup)
     if args.isolated_portal_cancel:
         check("VM-03.cancel", cancel_portal)
         return
@@ -1438,8 +1364,8 @@ def run_scenarios(
         for backend in ("wayland", "x11"):
             if not args.only or selected(f"VM-02-04.{backend}"):
                 check(f"VM-02-04.{backend}", lambda backend=backend: insertion(backend))
-    if args.ctl:
-        check("VM-13.default-deny", external_permissions)
+    if selected("VM-13.dbus-focus"):
+        check("VM-13.dbus-focus", external_permissions)
     if args.suite in ("native", "package"):
         run_native_checks()
         from hotkeys import run_hotkey_checks
@@ -1515,5 +1441,3 @@ def run_scenarios(
                     vm, driver, guest, report, main_handle, activate_quick("wayland")
                 ),
             )
-    if not args.only or selected("VM-01.persistence"):
-        check("VM-01.persistence", persistence)

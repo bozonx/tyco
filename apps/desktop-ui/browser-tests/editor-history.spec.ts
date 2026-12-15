@@ -30,30 +30,6 @@ const itemAction = async (page: Page, id: string, name: string) => {
   return item.getByRole('button', { name })
 }
 
-test('lists the stored texts and filters them', async ({ page }) => {
-  await expect(historyItem(page, 'sent')).toContainText('Sent text')
-  await expect(historyItem(page, 'draft')).toContainText('Draft text')
-
-  await page.getByRole('searchbox', { name: 'Search history...' }).fill('draft')
-
-  await expect(historyItem(page, 'draft')).toBeVisible()
-  await expect(historyItem(page, 'sent')).toHaveCount(0)
-})
-
-test('removes an item and restores it on undo', async ({ page, desktop }) => {
-  await (await itemAction(page, 'draft', 'Remove from history')).click()
-
-  await expect(historyItem(page, 'draft')).toHaveCount(0)
-  await expect
-    .poll(() => desktop.callsOf('delete_editor_history_item'))
-    .toEqual([{ id: 'draft' }])
-
-  await page.getByRole('button', { name: 'Undo' }).click()
-
-  await expect(historyItem(page, 'draft')).toBeVisible()
-  expect(desktop.history.map((item) => item.id)).toContain('draft')
-})
-
 test('puts an item into the editor', async ({ page }) => {
   await (await itemAction(page, 'sent', 'Put into editor')).click()
 

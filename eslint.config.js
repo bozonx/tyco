@@ -89,7 +89,7 @@ export default defineConfig(
     files: ['**/*.js', '**/*.mjs', '**/*.cjs'],
     ignores: [
       'src-tauri/plugin-runtime/*.js',
-      'scripts/plugin-runtime-browser.js',
+      'apps/desktop-ui/browser-tests/support/plugin-runtime-browser.js',
     ],
     languageOptions: {
       ecmaVersion: 'latest',
@@ -102,7 +102,7 @@ export default defineConfig(
   {
     files: [
       'src-tauri/plugin-runtime/*.js',
-      'scripts/plugin-runtime-browser.js',
+      'apps/desktop-ui/browser-tests/support/plugin-runtime-browser.js',
     ],
     languageOptions: { globals: globals.browser },
   },

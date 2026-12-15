@@ -1,4 +1,3 @@
-import { emit } from '@tauri-apps/api/event'
 import {
   DESKTOP_EVENTS,
   DEFAULT_SESSION_STATE,
@@ -7,6 +6,7 @@ import {
   ActivationMode,
   type Chat,
   type DesktopActivationState,
+  type DesktopEventPayloads,
   type DesktopCommandArgs,
   type DesktopCommandName,
   type DesktopCommandResult,
@@ -44,6 +44,10 @@ export interface FakeDesktopOptions {
   history?: EditorHistoryItem[]
   chats?: Chat[]
   dialogs?: Dialog[]
+  onEvent?: <K extends keyof DesktopEventPayloads>(
+    event: K,
+    payload: DesktopEventPayloads[K]
+  ) => void | Promise<void>
 }
 
 /** A native command failure as the Rust side serializes it. */
@@ -62,6 +66,13 @@ export class FakeDesktopError extends Error {
  * reach it.
  */
 export class FakeDesktopBackend {
+  protected emitEvent<K extends keyof DesktopEventPayloads>(
+    event: K,
+    payload: DesktopEventPayloads[K]
+  ) {
+    return this.options.onEvent?.(event, payload)
+  }
+
   readonly calls: DesktopCall[] = []
   /** Commands without an explicit handler; always fail fixture teardown. */
   readonly unhandledCommands = new Set<string>()
@@ -80,7 +91,7 @@ export class FakeDesktopBackend {
   private nextId = 1
   private readonly handlers: HandlerMap = {}
 
-  constructor(options: FakeDesktopOptions = {}) {
+  constructor(private readonly options: FakeDesktopOptions = {}) {
     this.userConfig = structuredClone(
       options.userConfig ?? { ...DEFAULT_USER_CONFIG, isInDevelopment: true }
     )
@@ -350,21 +361,21 @@ export class FakeDesktopBackend {
     )
     // like the desktop, every change is announced on `DIALOGS_CHANGED`
     const announceDialogs = () =>
-      void emit(DESKTOP_EVENTS.DIALOGS_CHANGED, {
+      this.emitEvent(DESKTOP_EVENTS.DIALOGS_CHANGED, {
         removedDialogIds: [],
         isCleared: false,
       })
-    this.handle('save_dialog', ({ dialog }) => {
+    this.handle('save_dialog', async ({ dialog }) => {
       this.dialogs = [
         structuredClone(dialog),
         ...this.dialogs.filter((item) => item.id !== dialog.id),
       ]
-      announceDialogs()
+      await announceDialogs()
     })
-    this.handle('rename_dialog', ({ id, title }) => {
+    this.handle('rename_dialog', async ({ id, title }) => {
       const dialog = this.dialogs.find((item) => item.id === id)
       if (dialog) dialog.title = title.trim()
-      announceDialogs()
+      await announceDialogs()
     })
     this.handle('delete_dialog', ({ id }) => {
       const removed = this.dialogs.find((dialog) => dialog.id === id) ?? null

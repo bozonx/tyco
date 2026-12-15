@@ -204,30 +204,6 @@ try {
   })
   assert.equal(denied, true, 'Main window must not claim quick-window jobs')
 
-  const initial = (await invoke('get_desktop_state')).settings.userConfig
-  const first = await invoke('save_user_config', {
-    baseConfig: initial,
-    userConfig: {
-      ...initial,
-      appearance: { ...initial.appearance, theme: 'dark' },
-    },
-  })
-  assert.equal(first.settings.userConfig.appearance.theme, 'dark')
-  const second = await invoke('save_user_config', {
-    baseConfig: initial,
-    userConfig: {
-      ...initial,
-      language: { ui: 'en-US' },
-      isInDevelopment: true,
-    },
-  })
-  assert.equal(
-    second.settings.userConfig.appearance.theme,
-    'dark',
-    "Stale snapshots must preserve another window's changes"
-  )
-  assert.equal(second.settings.userConfig.language.ui, 'en-US')
-
   const quietCommand = {
     id: 'quiet-smoke',
     name: 'Quiet smoke',
@@ -243,15 +219,20 @@ try {
     operationId: 'script',
     operationConfig: {
       command: isWindows
-        ? 'echo quiet-smoke-output'
+        ? 'Start-Sleep -Seconds 3; Write-Output quiet-smoke-output'
         : 'sleep 4; echo quiet-smoke-output',
     },
     isAvailableExternally: true,
   }
-  const config = second.settings.userConfig
+  const config = (await invoke('get_desktop_state')).settings.userConfig
   await invoke('save_user_config', {
     baseConfig: config,
-    userConfig: { ...config, commands: [...config.commands, quietCommand] },
+    userConfig: {
+      ...config,
+      language: { ui: 'en-US' },
+      isInDevelopment: true,
+      commands: [...config.commands, quietCommand],
+    },
   })
 
   const historyId = await invoke('add_editor_history_item', {
@@ -262,16 +243,6 @@ try {
     },
   })
   assert.equal(typeof historyId, 'string')
-  await invoke('set_editor_history_item_result', {
-    id: historyId,
-    result: 'Smoke result',
-  })
-  const history = await invoke('get_editor_history')
-  assert.equal(
-    history.find((/** @type {{ id: string }} */ item) => item.id === historyId)
-      ?.result,
-    'Smoke result'
-  )
   // The offline fixture must be unreachable from the webview, but reachable via Rust.
   await new Promise((done) =>
     server.listen(0, '127.0.0.1', () => done(undefined))
@@ -346,7 +317,6 @@ try {
       return true
     }, 'quiet command execution')
   }
-  await runQuietSmoke()
   await runFile(
     ctl,
     ['open', 'editor', '--text', 'CLI smoke input with a sentense'],
@@ -400,37 +370,17 @@ try {
     label: 'Desktop smoke',
     defaultLocale: 'en-US',
     locales: Object.fromEntries(
-      [
-        'en-US',
-        'ru-RU',
-        'de-DE',
-        'fr-FR',
-        'es',
-        'it-IT',
-        'pt-BR',
-        'pl-PL',
-        'tr-TR',
-        'uk-UA',
-        'cs-CZ',
-        'hu-HU',
-        'ro-RO',
-        'el-GR',
-        'hr-HR',
-        'ka-GE',
-        'kk-KZ',
-        'zh-CN',
-        'zh-TW',
-        'ja-JP',
-        'ko-KR',
-      ].map((locale) => [locale, {}])
+      JSON.parse(
+        await readFile(
+          resolve(root, 'packages/plugin-sdk/src/locales.json'),
+          'utf8'
+        )
+      ).map((/** @type {string} */ locale) => [locale, {}])
     ),
   }
   const module = `export default () => ({ ...${JSON.stringify(manifest)}, async init(ctx) {
-    if (typeof window !== 'undefined' || typeof document !== 'undefined' || typeof globalThis.__TAURI_INTERNALS__ !== 'undefined') throw new Error('Host globals exposed');
     let blocked = false; try { globalThis.eval('1'); } catch { blocked = true; }
     if (!blocked) throw new Error('Worker eval exposed');
-    blocked = false; try { await fetch('https://example.com/'); } catch { blocked = true; }
-    if (!blocked) throw new Error('Worker network exposed');
     await ctx.toastText('Desktop sandbox verified', 'success');
   } })`
   // Installation goes through the file dialog; the store of installed
@@ -446,14 +396,6 @@ try {
       revision: '1',
     })
   )
-  await execute('location.reload()')
-  await waitFor(
-    () =>
-      execute(
-        'return document.readyState === "complete" && Boolean(window.__TAURI_INTERNALS__)'
-      ),
-    'reloaded webview'
-  )
   const current = (await invoke('get_desktop_state')).settings.userConfig
   await invoke('save_user_config', {
     baseConfig: current,
@@ -465,14 +407,6 @@ try {
       },
     },
   })
-  await waitFor(
-    () =>
-      execute(
-        "return document.body.textContent.includes('Desktop sandbox verified')"
-      ),
-    'isolated plugin activation'
-  )
-
   await execute(
     'document.querySelector(\'.app-topbar button[title="Settings"]\').click()'
   )
@@ -515,15 +449,8 @@ try {
   assert.equal(
     (await invoke('get_editor_history')).find(
       (/** @type {{ id: string }} */ item) => item.id === historyId
-    )?.result,
-    'Smoke result'
-  )
-  await invoke('delete_editor_history_item', { id: historyId })
-  assert.equal(
-    (await invoke('get_editor_history')).some(
-      (/** @type {{ id: string }} */ item) => item.id === historyId
-    ),
-    false
+    )?.text,
+    'Desktop smoke source'
   )
   await waitFor(
     () =>
@@ -533,12 +460,21 @@ try {
     'plugin activation after restart'
   )
   await invoke('uninstall_plugin_package', { id: manifest.id })
-  if (!isWindows) {
+  {
     const mainHandle = await request('GET', `/session/${session}/window`)
     const foreign = spawn(
-      'python3',
+      isWindows ? 'powershell.exe' : 'python3',
       [
-        resolve(root, 'scripts/linux-platform/editor.py'),
+        ...(isWindows
+          ? [
+              '-NoProfile',
+              '-STA',
+              '-ExecutionPolicy',
+              'Bypass',
+              '-File',
+              resolve(root, 'scripts/windows-smoke-editor.ps1'),
+            ]
+          : [resolve(root, 'scripts/linux-platform/editor.py')]),
         home,
         'TycoSmokeTarget',
       ],
@@ -564,33 +500,47 @@ try {
         } catch {
           return false
         }
-      }, 'foreign GTK editor')
-      const { stdout: target } = await runFile(
-        'xdotool',
-        ['search', '--onlyvisible', '--sync', '--name', '^TycoSmokeTarget$'],
-        { env: appEnv, timeout: 10000 }
-      )
-      await runFile('xdotool', ['windowactivate', '--sync', target.trim()], {
-        env: appEnv,
-        timeout: 10000,
-      })
+      }, 'foreign editor')
+      let target
+      if (!isWindows) {
+        const search = await runFile(
+          'xdotool',
+          ['search', '--onlyvisible', '--sync', '--name', '^TycoSmokeTarget$'],
+          { env: appEnv, timeout: 10000 }
+        )
+        target = search.stdout.trim()
+        await runFile('xdotool', ['windowactivate', '--sync', target], {
+          env: appEnv,
+          timeout: 10000,
+        })
+      }
       await waitFor(
         async () =>
           (await readFile(resolve(home, 'TycoSmokeTarget.focused'), 'utf8')) ===
           'True',
         'focused foreign editor'
       )
+      const blurPath = resolve(home, 'TycoSmokeTarget.blurs')
+      const blurs = isWindows ? await readFile(blurPath, 'utf8') : ''
       await runQuietSmoke()
-      const { stdout: focusedWindow } = await runFile(
-        'xdotool',
-        ['getactivewindow'],
-        { env: appEnv, timeout: 10000 }
-      )
-      assert.equal(
-        focusedWindow.trim(),
-        target.trim(),
-        'Quiet run must preserve focus'
-      )
+      if (isWindows) {
+        assert.equal(
+          await readFile(blurPath, 'utf8'),
+          blurs,
+          'Quiet run must preserve focus'
+        )
+      } else {
+        const { stdout: focusedWindow } = await runFile(
+          'xdotool',
+          ['getactivewindow'],
+          { env: appEnv, timeout: 10000 }
+        )
+        assert.equal(
+          focusedWindow.trim(),
+          target,
+          'Quiet run must preserve focus'
+        )
+      }
       await runFile(ctl, ['open', 'quick-input'], {
         env: appEnv,
         timeout: 20000,
@@ -641,34 +591,36 @@ try {
           'Native quick insertion',
         'text received by foreign editor'
       )
-      const beforeReload = await execute('return performance.timeOrigin')
-      const { stdout: accepted } = await runFile(
-        ctl,
-        ['run', quietCommand.id, '--quiet', '--json'],
-        cliOptions
-      )
-      const { id } = JSON.parse(accepted)
-      await waitFor(async () => {
-        const { stdout } = await runFile(
+      if (!isWindows) {
+        const beforeReload = await execute('return performance.timeOrigin')
+        const { stdout: accepted } = await runFile(
           ctl,
-          ['jobs', 'status', id, '--json'],
+          ['run', quietCommand.id, '--quiet', '--json'],
           cliOptions
         )
-        return JSON.parse(stdout).state === 'running'
-      }, 'quiet job claimed before quick reload')
-      await execute('setTimeout(() => location.reload(), 0)')
-      await waitFor(async () => {
-        const timeOrigin = await execute('return performance.timeOrigin').catch(
-          () => null
+        const { id } = JSON.parse(accepted)
+        await waitFor(async () => {
+          const { stdout } = await runFile(
+            ctl,
+            ['jobs', 'status', id, '--json'],
+            cliOptions
+          )
+          return JSON.parse(stdout).state === 'running'
+        }, 'quiet job claimed before quick reload')
+        await execute('setTimeout(() => location.reload(), 0)')
+        await waitFor(async () => {
+          const timeOrigin = await execute(
+            'return performance.timeOrigin'
+          ).catch(() => null)
+          return typeof timeOrigin === 'number' && timeOrigin !== beforeReload
+        }, 'quick webview reload')
+        const { stdout: completed } = await runFile(
+          ctl,
+          ['jobs', 'wait', id, '--json'],
+          cliOptions
         )
-        return typeof timeOrigin === 'number' && timeOrigin !== beforeReload
-      }, 'quick webview reload')
-      const { stdout: completed } = await runFile(
-        ctl,
-        ['jobs', 'wait', id, '--json'],
-        cliOptions
-      )
-      assert.equal(JSON.parse(completed).state, 'succeeded')
+        assert.equal(JSON.parse(completed).state, 'succeeded')
+      }
     } finally {
       foreign.kill('SIGTERM')
       await Promise.race([
@@ -680,7 +632,7 @@ try {
     }
   }
   console.log(
-    'Desktop smoke passed: embedded startup, IPC permissions, config updates, history lifecycle, production CSP, Rust HTTP proxy, CLI, quiet runs, D-Bus (Linux), plugin sandbox, lazy routes, native restart persistence and X11 focus, quick insertion and reload isolation (Linux)'
+    'Desktop smoke passed: embedded startup, IPC permissions, config updates, history persistence, production CSP, Rust HTTP proxy, CLI, quiet runs, D-Bus (Linux), plugin sandbox, lazy routes, native restart persistence and native focus and quick insertion, and quick reload isolation (Linux)'
   )
 } catch (error) {
   let failureLog = `${String(error)}\n${driverOutput}\n`

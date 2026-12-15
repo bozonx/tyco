@@ -294,7 +294,7 @@ describe('ListenView', () => {
   })
 
   it('returns to action menu on auto-stop silence timeout when origin is set', async () => {
-    vi.useFakeTimers()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const activateMode = vi.fn()
     desktop.backend.handle('activate_mode', activateMode)
     const voiceRef = useVoiceReferenceStore()
@@ -317,7 +317,7 @@ describe('ListenView', () => {
   }, 20000)
 
   it('closes window on auto-stop silence timeout when origin is not set', async () => {
-    vi.useFakeTimers()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     desktop.backend.handle('hide_window', () => undefined)
     const wrapper = mountView()
     await flushPromises()

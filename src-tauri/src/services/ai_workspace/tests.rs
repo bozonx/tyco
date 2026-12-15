@@ -2286,3 +2286,17 @@ fn a_compaction_keeps_the_undo_of_a_chat() {
         original
     );
 }
+
+#[test]
+fn a_profile_reference_chooses_the_workspace_even_when_a_workspace_was_given() {
+    assert_eq!(
+        location_reference(Some("other"), Some("archive:assistant")),
+        ("archive", Some("assistant"))
+    );
+    assert_eq!(
+        location_reference(Some("other"), Some("assistant")),
+        ("", Some("assistant"))
+    );
+    assert_eq!(location_reference(Some("other"), None), ("other", None));
+    assert_eq!(location_reference(None, None), ("", None));
+}

@@ -16,12 +16,34 @@ from unittest.mock import Mock, patch
 
 from vmlib import Qmp, ResourceLock, StepFailed, Vm, run_isolated, sha256, wait_for
 from matrix import report_result
+from native_scenarios import scenario_checker, single_instance
 from webdriver import WebDriver
 from media import capture_client_indexes
 from monitors import output_settings_match
 from accessibility import application_nodes
 from tray import tyco_tray_menu
 from wallet import WalletFixture
+
+
+class NativeScenarioTests(unittest.TestCase):
+    def test_records_failure_even_when_screenshot_is_unavailable(self):
+        with tempfile.TemporaryDirectory() as directory:
+            vm = Mock(run_dir=Path(directory))
+            vm.qmp.screenshot.side_effect = OSError("No display")
+            record, capture = Mock(), Mock()
+            check = scenario_checker(vm, record, capture)
+
+            self.assertFalse(check("VM-01", Mock(side_effect=StepFailed("Launch failed"))))
+            record.assert_called_once_with("VM-01", "FAIL", "Launch failed")
+            capture.assert_called_once_with("VM-01")
+            self.assertIn("Launch failed", (vm.run_dir / "VM-01-exception.txt").read_text())
+
+    def test_verifies_the_second_launch_keeps_the_original_owner(self):
+        vm = Mock(user="tester")
+        vm.ssh.side_effect = ["45\n", "45\n"]
+        guest = Mock()
+        single_instance(vm, guest, Path("Tyco.AppImage"))
+        guest.assert_called_once_with("env-run /home/tester/tyco-vm/Tyco.AppImage editor")
 
 
 class TrayTests(unittest.TestCase):

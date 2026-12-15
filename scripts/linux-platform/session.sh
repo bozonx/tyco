@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-session=${1:?Expected x11, kwin, or sway}
-case "$session" in x11|kwin|sway) ;; *) echo "Unknown session: $session" >&2; exit 2 ;; esac
+session=${1:?Expected x11, kwin, sway, or pipewire}
+case "$session" in x11|kwin|sway|pipewire) ;; *) echo "Unknown session: $session" >&2; exit 2 ;; esac
 export TYCO_PLATFORM_SESSION="$session"
 export XDG_RUNTIME_DIR
 XDG_RUNTIME_DIR=$(mktemp -d)
@@ -33,6 +33,32 @@ wait_for() {
   exit 1
 }
 case "$session" in
+  pipewire)
+    mkdir -p "$XDG_CONFIG_HOME/wireplumber/wireplumber.conf.d"
+    cat >"$XDG_CONFIG_HOME/wireplumber/wireplumber.conf.d/90-tyco-headless.conf" <<'EOF'
+wireplumber.profiles = {
+  main = {
+    monitor.alsa = disabled
+    monitor.bluez = disabled
+    monitor.libcamera = disabled
+    monitor.v4l2 = disabled
+  }
+}
+EOF
+    pipewire >"$log_dir/pipewire.log" 2>&1 &
+    pids+=("$!")
+    wait_for pw-cli info 0
+    wireplumber >"$log_dir/wireplumber.log" 2>&1 &
+    pids+=("$!")
+    pw-cli create-node adapter '{ factory.name=support.null-audio-sink node.name=tyco-test-sink node.description=tyco-test-sink media.class=Audio/Sink object.linger=true audio.position=[ FL FR ] }'
+    wait_for bash -c 'wpctl status | grep -q tyco-test-sink'
+    export TYCO_TEST_PIPEWIRE=1 TYCO_TEST_PLAYBACK_TARGET=tyco-test-sink
+    binary=${TYCO_PLATFORM_TEST_BINARY:-/usr/local/bin/tyco-platform-tests}
+    test_name=services::platform::audio::pipewire::live_tests::integration_records_the_system_sound_and_one_application
+    "$binary" --list | grep -Fx "$test_name: test" >/dev/null
+    timeout 120 "$binary" --exact "$test_name" --nocapture
+    exit
+    ;;
   x11)
     export XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=Openbox GDK_BACKEND=x11 DISPLAY=:99
     # Direct XSendEvent in the test fixture requires GTK core events.
@@ -88,3 +114,9 @@ cd "$repo_root/src-tauri"
 binary=${TYCO_PLATFORM_TEST_BINARY:-/usr/local/bin/tyco-platform-tests}
 "$binary" --list --ignored | grep '^services::platform::linux::headless_tests::integration_headless_platform: test$' >/dev/null
 timeout 120 "$binary" --ignored --exact services::platform::linux::headless_tests::integration_headless_platform --nocapture --test-threads=1
+
+if [[ "$session" == x11 ]]; then
+  test_name=services::platform::linux::text_injector::tests::integration_ydotool_socket_skips_missing_and_inaccessible_paths
+  "$binary" --list | grep -Fx "$test_name: test" >/dev/null
+  timeout 15 "$binary" --exact "$test_name"
+fi

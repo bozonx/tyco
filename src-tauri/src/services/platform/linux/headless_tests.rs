@@ -255,7 +255,7 @@ fn integration_headless_platform() {
     if session == "sway" {
         // the foreign toplevel protocol tells the window and activates it
         assert_eq!(super::capture_foreground_target(), target);
-        assert!(clipboard_restore::snapshot().is_none());
+        let snapshot = clipboard_restore::snapshot().expect("Sway data-control clipboard snapshot");
         assert_eq!(
             text_injector::status().target,
             crate::services::platform::text_injector::TargetTracking::Tracked
@@ -273,6 +273,12 @@ fn integration_headless_platform() {
             foreign.text().as_deref() == Some("Tracked ydotool paste")
         });
         assert_eq!(own.text().as_deref(), Some(""));
+        crate::services::platform::clipboard::session()
+            .begin()
+            .restore_later(snapshot, "Tracked ydotool paste");
+        eventually("Wayland clipboard restored", || {
+            clipboard_restore::read_text().as_deref() == Some("Clipboard sentinel")
+        });
         drop(foreign);
         eventually("closed target forgotten", || tracker().target().is_none());
         assert!(wlr_toplevel::activate_window(target.as_deref().unwrap()).is_err());

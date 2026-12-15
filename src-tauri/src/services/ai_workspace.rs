@@ -40,6 +40,27 @@ pub fn split_ref(key: &str) -> (&str, &str) {
     key.split_once(REF_SEPARATOR).unwrap_or(("", key))
 }
 
+pub fn workspace_location(
+    app: &tauri::AppHandle,
+    workspace_id: Option<&str>,
+    profile_ref: Option<&str>,
+) -> Result<std::path::PathBuf, AppError> {
+    let (workspace_id, profile_id) = location_reference(workspace_id, profile_ref);
+    with_workspace(app, workspace_id, |root| {
+        workspace_dir_to_open(root, profile_id)
+    })
+}
+
+fn location_reference<'a>(
+    workspace_id: Option<&'a str>,
+    profile_ref: Option<&'a str>,
+) -> (&'a str, Option<&'a str>) {
+    match profile_ref.map(split_ref) {
+        Some((workspace_id, profile_id)) => (workspace_id, Some(profile_id)),
+        None => (workspace_id.unwrap_or_default(), None),
+    }
+}
+
 /// The reference of `id` in the workspace `workspace_id`, empty for the main one.
 pub fn join_ref(workspace_id: &str, id: &str) -> String {
     if workspace_id.is_empty() {

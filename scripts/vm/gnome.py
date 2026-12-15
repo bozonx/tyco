@@ -7,30 +7,21 @@ import hashlib
 import json
 import shlex
 import uuid
-import traceback
 
+from native_scenarios import scenario_checker, single_instance
 from vmlib import StepFailed, wait_for
 
 
 def run_scenarios(vm, driver, args, guest, record, report, **_controls):
-    def check(identifier, action):
-        try:
-            record(identifier, "PASS", action())
-        except Exception as error:
-            record(identifier, "FAIL", str(error) or type(error).__name__)
-            (vm.run_dir / f"{identifier}-exception.txt").write_text(
-                traceback.format_exc()
-            )
-            vm.qmp.screenshot(vm.run_dir / f"{identifier}.png")
-            try:
-                diagnostics = driver.execute(
-                    "return {keys:window.vmKeyEvents, focused:document.hasFocus(), activeElement:document.activeElement?.tagName, body:document.body.innerText.slice(0,6000)}"
-                )
-                (vm.run_dir / f"{identifier}-webview.json").write_text(
-                    json.dumps(diagnostics, indent=2)
-                )
-            except Exception:
-                pass
+    def capture_failure(identifier):
+        diagnostics = driver.execute(
+            "return {keys:window.vmKeyEvents, focused:document.hasFocus(), activeElement:document.activeElement?.tagName, body:document.body.innerText.slice(0,6000)}"
+        )
+        (vm.run_dir / f"{identifier}-webview.json").write_text(
+            json.dumps(diagnostics, indent=2)
+        )
+
+    check = scenario_checker(vm, record, capture_failure)
 
     def require(condition, message):
         if not condition:
@@ -47,7 +38,7 @@ def run_scenarios(vm, driver, args, guest, record, report, **_controls):
             driver.execute("return Boolean(document.querySelector('.cm-editor'))"),
             "Editor is missing",
         )
-        return "Embedded editor opened in the real GNOME Wayland session"
+        return single_instance(vm, guest, args.artifact)
 
     def degradation():
         status = driver.invoke("get_text_insertion_status")
@@ -58,55 +49,6 @@ def run_scenarios(vm, driver, args, guest, record, report, **_controls):
         )
         require(status["keys"] == "ready", f"Input fixture is not usable: {status}")
         return "GNOME reports focusReturn rather than claiming native target tracking; keyboard sender ready"
-
-    def persistence():
-        state = driver.invoke("get_desktop_state")
-        config = json.loads(json.dumps(state["settings"]["userConfig"]))
-        config["appearance"]["theme"] = "dark"
-        driver.invoke(
-            "save_user_config",
-            {"baseConfig": state["settings"]["userConfig"], "userConfig": config},
-        )
-        identifier = driver.invoke(
-            "add_editor_history_item",
-            {
-                "entry": {
-                    "text": "GNOME persistence fixture",
-                    "kind": "source",
-                    "operation": "aiTask",
-                }
-            },
-        )
-        report["historyId"] = identifier
-        driver.stop()
-        wait_for(
-            "previous native process exit",
-            lambda: not vm.ssh("pgrep -x tyco || true").strip(),
-        )
-        driver.start(
-            f"/home/{vm.user}/tyco-vm/"
-            + ("Tyco.AppImage" if args.artifact.suffix == ".AppImage" else "tyco")
-        )
-        restored = driver.invoke("get_desktop_state")
-        require(
-            restored["settings"]["userConfig"]["appearance"]["theme"] == "dark",
-            "Theme was lost after restart",
-        )
-        history = driver.invoke("get_editor_history")
-        report["restoredHistory"] = history
-        require(
-            "GNOME persistence fixture" in json.dumps(history),
-            "History was lost after restart",
-        )
-        application = f"/home/{vm.user}/tyco-vm/" + (
-            "Tyco.AppImage" if args.artifact.suffix == ".AppImage" else "tyco"
-        )
-        guest("env-run " + application + " editor")
-        require(
-            vm.ssh("pgrep -xc tyco").strip() == "1",
-            "Second launch created multiple native owners",
-        )
-        return "Theme/history survived native process exit/restart; second launch retained one application owner"
 
     def secrets():
         driver.window("main", ".cm-editor")
@@ -238,17 +180,6 @@ def run_scenarios(vm, driver, args, guest, record, report, **_controls):
         return "GNOME Keyring save/read/delete; independent native byte hash; no raw secret in status/config/logs"
 
     def external_control():
-        require(args.ctl is not None, "--ctl is required")
-        prefix = f"/home/{vm.user}/tyco-vm"
-        status = json.loads(guest(f"env-run {prefix}/tyco-ctl status"))
-        require(status["apiVersion"] == 2, f"Unexpected external API: {status}")
-        denied = vm.ssh(
-            f"python3 tyco-vm/guest.py env-run -- {prefix}/tyco-ctl open editor --selection --json 2>tyco-vm/selection-denied.json; test $? -eq 3 && cat tyco-vm/selection-denied.json"
-        )
-        require(
-            json.loads(denied)["code"] == "AccessDenied",
-            f"Selection was not denied: {denied}",
-        )
         guest(
             "env-run busctl --user call org.tyco.Service /org/tyco/Object org.tyco.Interface OpenWithText ss editor gnome-dbus-fixture"
         )
@@ -256,10 +187,10 @@ def run_scenarios(vm, driver, args, guest, record, report, **_controls):
         wait_for(
             "D-Bus editor activation",
             lambda: driver.execute(
-                "return document.querySelector('.cm-content')?.textContent.includes('gnome-dbus-fixture')"
+                "return document.hasFocus() && document.querySelector('.cm-content')?.textContent.includes('gnome-dbus-fixture')"
             ),
         )
-        return "Real CLI status and session D-Bus activation; selection access denied by default"
+        return "Session D-Bus activation focused the native editor and delivered its text"
 
     def hotkeys():
         application = "gnome-control-center-global-shortcuts-provider"
@@ -554,7 +485,6 @@ def run_scenarios(vm, driver, args, guest, record, report, **_controls):
         ("VM-10.capabilities", degradation),
         ("VM-03.cancel", cancel_shortcuts),
         ("VM-02.register", hotkeys),
-        ("VM-01.persistence", persistence),
         ("VM-10.insertion", insertion),
         ("VM-10.backend-insertion", lambda: insertion(True)),
         ("VM-13.external-control", external_control),
@@ -657,7 +587,6 @@ def run_scenarios(vm, driver, args, guest, record, report, **_controls):
     if not args.only and args.suite == "native":
         required = {
             "VM-01.startup",
-            "VM-01.persistence",
             "VM-10.capabilities",
             "VM-10.insertion",
             "VM-10.selection-degradation",

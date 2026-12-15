@@ -1517,14 +1517,14 @@ mod tests {
     }
 }
 
-/// Needs a PipeWire server and `pw-play`; run with `--ignored`.
+/// Uses the virtual sink from `pnpm test:platform:linux pipewire`.
 #[cfg(test)]
 mod live_tests {
     use super::*;
 
     fn tone_wav(path: &std::path::Path) {
         let rate: u32 = 48_000;
-        let samples: Vec<u8> = (0..rate * 4)
+        let samples: Vec<u8> = (0..rate * 12)
             .flat_map(|i| {
                 let phase = f64::from(i) * 440.0 * std::f64::consts::TAU / f64::from(rate);
                 ((phase.sin() * 8_000.0) as i16).to_le_bytes()
@@ -1548,22 +1548,18 @@ mod live_tests {
     }
 
     #[test]
-    #[ignore = "needs a PipeWire server and pw-play"]
     fn integration_records_the_system_sound_and_one_application() {
-        let dir = std::env::temp_dir().join(format!("tyco-pw-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let wav = dir.join("tone.wav");
-        tone_wav(&wav);
-        let mut player = std::process::Command::new("pw-play");
-        if let Some(target) = std::env::var_os("TYCO_TEST_PLAYBACK_TARGET") {
-            player.arg("--target").arg(target);
+        if std::env::var_os("TYCO_TEST_PIPEWIRE").is_none() {
+            eprintln!("PipeWire fixture unavailable. Run pnpm test:platform:linux pipewire.");
+            return;
         }
-        let mut play = player.arg(&wav).spawn().unwrap();
-        std::thread::sleep(Duration::from_millis(500));
+        let directory = crate::services::test_support::TestDir::new("pipewire-playback");
+        let wav = directory.join("tone.wav");
+        tone_wav(&wav);
         let stop = Arc::new(AtomicBool::new(false));
         let listed = Arc::new(Mutex::new(Vec::new()));
         let seen = Arc::clone(&listed);
-        let watch = watch_apps(Box::new(move |apps| {
+        let _watch = watch_apps(Box::new(move |apps| {
             *seen.locked() = apps;
             true
         }))
@@ -1577,27 +1573,48 @@ mod live_tests {
             &stop,
         )
         .unwrap();
-        std::thread::sleep(Duration::from_millis(1_000));
-        let mix_samples = mix
-            .context
-            .pending_samples
-            .locked()
-            .iter()
-            .filter(|sample| sample.abs() >= 0.01)
-            .count();
-        let app_samples = app.context.pending_samples.locked().len();
-        let app_level = listed
-            .locked()
-            .iter()
-            .find(|entry| entry.id == "pw-cat")
-            .map(|entry| entry.level);
+        let mut player = std::process::Command::new("pw-play");
+        if let Some(target) = std::env::var_os("TYCO_TEST_PLAYBACK_TARGET") {
+            player.arg("--target").arg(target);
+        }
+        let mut play = player.arg(&wav).spawn().unwrap();
+        let captured = |capture: &OpenedCapture<LoopThread>| {
+            capture
+                .context
+                .pending_samples
+                .locked()
+                .iter()
+                .filter(|sample| sample.abs() >= 0.01)
+                .count()
+        };
+        let deadline = std::time::Instant::now() + Duration::from_secs(8);
+        let (mix_samples, app_samples, app_level) = loop {
+            let mix_samples = captured(&mix);
+            let app_samples = captured(&app);
+            let app_level = listed
+                .locked()
+                .iter()
+                .find(|entry| entry.id == "pw-cat")
+                .map(|entry| entry.level);
+            if (mix_samples > 8_000
+                && app_samples > 8_000
+                && app_level.is_some_and(|level| level > 0.0))
+                || std::time::Instant::now() >= deadline
+            {
+                break (mix_samples, app_samples, app_level);
+            }
+            std::thread::sleep(Duration::from_millis(25));
+        };
         let _ = play.kill();
         let _ = play.wait();
-        std::thread::sleep(Duration::from_millis(500));
-        let status = *app.context.status.locked();
-        drop((mix, app, watch));
-        let _ = std::fs::remove_dir_all(&dir);
-
+        let deadline = std::time::Instant::now() + Duration::from_secs(4);
+        let status = loop {
+            let status = *app.context.status.locked();
+            if (status.is_waiting && status.is_lost) || std::time::Instant::now() >= deadline {
+                break status;
+            }
+            std::thread::sleep(Duration::from_millis(25));
+        };
         assert!(mix_samples > 8_000, "{mix_samples}");
         assert!(app_samples > 8_000, "{app_samples}");
         assert!(app_level.is_some_and(|level| level > 0.0), "{app_level:?}");

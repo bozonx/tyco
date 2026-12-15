@@ -1,4 +1,6 @@
 //! Creation and shutdown of application-owned runtime services.
+use std::time::Duration;
+
 use super::tray::setup_tray;
 use super::warmup::spawn_quick_warmup;
 use super::{ActivationCoordinator, RuntimeWindows, MAIN_WINDOW_LABEL};
@@ -114,9 +116,10 @@ fn spawn_listen_probe(app: AppHandle) -> Result<(), AppError> {
         .spawn_thread("listening-capabilities", move |stop| {
             let app = handle;
             while !stop.is_stopped() {
-                let can_listen = crate::services::platform::audio::can_capture_playback();
-                let can_listen_to_apps =
-                    can_listen && crate::services::platform::audio::can_capture_apps();
+                let (can_listen, can_listen_to_apps, poll_interval) = probe_listen_capabilities(
+                    crate::services::platform::audio::can_capture_playback,
+                    crate::services::platform::audio::can_capture_apps,
+                );
                 if stop.is_stopped() {
                     break;
                 }
@@ -131,16 +134,22 @@ fn spawn_listen_probe(app: AppHandle) -> Result<(), AppError> {
                     });
                     super::publish_state(&app, &state);
                 }
-                let poll_interval = if can_listen {
-                    std::time::Duration::from_secs(30)
-                } else {
-                    std::time::Duration::from_secs(5)
-                };
                 if stop.wait(poll_interval) {
                     break;
                 }
             }
         })
+}
+
+fn probe_listen_capabilities(
+    playback: impl FnOnce() -> bool,
+    applications: impl FnOnce() -> bool,
+) -> (bool, bool, Duration) {
+    if playback() {
+        (true, applications(), Duration::from_secs(30))
+    } else {
+        (false, false, Duration::from_secs(5))
+    }
 }
 
 const SHUTDOWN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
@@ -247,4 +256,29 @@ pub fn shutdown(app: &AppHandle) {
     crate::services::storage::clear_session_files(app);
     crate::services::ai_workspace::activity::flush();
     log::info!("Application service shutdown finished");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn retries_an_unavailable_sound_server_without_probing_application_capture() {
+        assert_eq!(
+            probe_listen_capabilities(|| false, || panic!("Audio server is unavailable")),
+            (false, false, Duration::from_secs(5))
+        );
+    }
+
+    #[test]
+    fn reports_both_kinds_of_capture_when_the_sound_server_is_ready() {
+        assert_eq!(
+            probe_listen_capabilities(|| true, || false),
+            (true, false, Duration::from_secs(30))
+        );
+        assert_eq!(
+            probe_listen_capabilities(|| true, || true),
+            (true, true, Duration::from_secs(30))
+        );
+    }
 }
