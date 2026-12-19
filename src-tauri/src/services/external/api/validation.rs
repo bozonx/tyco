@@ -9,7 +9,8 @@ use crate::state::AppState;
 /// Selection capture is opt-in; which commands run from
 /// outside is decided by each command's own grant.
 pub(super) fn is_selection_access_allowed(config: &Value) -> bool {
-    crate::models::user_config::external_access(config).can_access_selection
+    crate::models::user_config::is_in_development(config)
+        && crate::models::user_config::external_access(config).can_access_selection
 }
 
 pub(super) fn ensure_selection_access_allowed(config: &Value) -> ApiResult<()> {
@@ -23,8 +24,20 @@ pub(super) fn ensure_selection_access_allowed(config: &Value) -> ApiResult<()> {
     }
 }
 
+pub(super) fn ensure_commands_available(config: &Value) -> ApiResult<()> {
+    if crate::models::user_config::is_in_development(config) {
+        Ok(())
+    } else {
+        Err(Box::new(Response::coded_error(
+            ErrorCode::Unavailable,
+            "Commands are disabled",
+        )))
+    }
+}
+
 pub(super) fn lookup(app: &AppHandle, target: &str, by_name: bool) -> ApiResult<ExternalCommand> {
     let config = app.state::<AppState>().user_config();
+    ensure_commands_available(&config)?;
     let catalog = app.state::<command_library::OperationCatalogState>().get();
     if by_name {
         command_library::find_by_name(&config, catalog.as_ref(), target)
@@ -54,6 +67,7 @@ pub(super) fn command_name(config: &Value, id: &str) -> String {
 
 pub(super) fn describe(app: &AppHandle, target: &str, by_name: bool) -> ApiResult<Value> {
     let config = app.state::<AppState>().user_config();
+    ensure_commands_available(&config)?;
     let catalog = app.state::<command_library::OperationCatalogState>().get();
     command_library::describe(&config, catalog.as_ref(), target, by_name)
         .map_err(|error| Box::new(lookup_error(error)))
@@ -239,6 +253,10 @@ mod tests {
         .is_err());
         assert!(ensure_selection_access_allowed(
             &json!({"externalAccess":{"canAccessSelection":true}})
+        )
+        .is_err());
+        assert!(ensure_selection_access_allowed(
+            &json!({"isInDevelopment": true, "externalAccess":{"canAccessSelection":true}})
         )
         .is_ok());
     }

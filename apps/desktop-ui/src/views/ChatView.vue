@@ -81,9 +81,11 @@ const profileId = computed(() =>
     : null
 )
 watch(
-  () => !desktopStore.userConfig.isInDevelopment,
+  () =>
+    !desktopStore.userConfig.isInDevelopment &&
+    Boolean(appNavigation.currentProfileId()),
   (isHidden) => {
-    if (isHidden) void appNavigation.goToEditor()
+    if (isHidden) void appNavigation.goToChat()
   },
   { immediate: true }
 )

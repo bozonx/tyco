@@ -2,6 +2,7 @@
   <!-- The profile and the model a quick AI request is asked with, shown under its input -->
   <div class="quick-ai-model-bar">
     <label
+      v-if="desktopStore.userConfig.isInDevelopment"
       class="quick-ai-model-field"
       :class="{ 'is-locked': props.isProfileLocked }"
     >
@@ -49,6 +50,7 @@ import { computed, onMounted } from 'vue'
 import { useI18n } from '../../composables/use-i18n'
 import type { ChatLlmOption } from '../../lib/chat/chat-llm-selection'
 import { useAiProfilesStore } from '../../stores/ai-profiles'
+import { useDesktopStore } from '../../stores/desktop'
 import AppIcon from '../common/AppIcon.vue'
 import FieldSelect from '../common/FieldSelect.vue'
 
@@ -70,6 +72,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const desktopStore = useDesktopStore()
 const aiProfilesStore = useAiProfilesStore()
 
 const profileOptions = computed(() => [
@@ -105,7 +108,7 @@ function onModelSelect(value: string | number | undefined) {
 
 // The quick window may hold a list read before a profile was added elsewhere
 onMounted(() => {
-  void aiProfilesStore.loadAll()
+  if (desktopStore.userConfig.isInDevelopment) void aiProfilesStore.loadAll()
 })
 </script>
 

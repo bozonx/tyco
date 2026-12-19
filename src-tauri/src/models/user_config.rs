@@ -162,6 +162,15 @@ pub struct DialogHistoryConfig {
 }
 
 /// The history of the dialog sessions.
+pub fn is_in_development(config: &Value) -> bool {
+    config.get("isInDevelopment").and_then(Value::as_bool) == Some(true)
+}
+
+pub fn is_dialog_available(config: &Value) -> bool {
+    is_in_development(config)
+        && config.pointer("/dialog/isEnabled").and_then(Value::as_bool) == Some(true)
+}
+
 pub fn dialog_history(config: &Value) -> DialogHistoryConfig {
     section_at(config, "/dialog/history")
 }

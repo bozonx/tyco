@@ -583,6 +583,14 @@ pub fn open_chat(
     let handle = app.clone();
     on_main_thread(app, move |app| {
         ensure_current(app, activation_id)?;
+        let state = app.state::<AppState>();
+        if transfer.profile_id.is_some()
+            && !crate::models::user_config::is_in_development(&state.user_config())
+        {
+            return Err(AppError::ServiceUnavailable(
+                "AI profiles are disabled".into(),
+            ));
+        }
         let snapshot = app.state::<AppState>().snapshot();
         let ids: Vec<String> = transfer
             .chat

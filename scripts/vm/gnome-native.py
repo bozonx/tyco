@@ -113,6 +113,7 @@ def run_checks(*, vm, driver, args, guest, check, selected, report):
         driver.window("main", ".cm-editor")
         before = driver.invoke("get_desktop_state")["settings"]["userConfig"]
         current = json.loads(json.dumps(before))
+        current["isInDevelopment"] = True
         current["externalAccess"]["canAccessSelection"] = True
         driver.invoke("save_user_config", {"baseConfig": before, "userConfig": current})
         try:

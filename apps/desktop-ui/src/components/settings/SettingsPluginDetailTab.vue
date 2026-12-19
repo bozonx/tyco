@@ -37,7 +37,10 @@
           :tool="tool"
           :config="settings"
         />
-        <PluginVoiceFields :plugin-id="plugin.pluginId" />
+        <PluginVoiceFields
+          v-if="userConfig.isInDevelopment"
+          :plugin-id="plugin.pluginId"
+        />
       </div>
       <p v-else class="plugin-card-body plugin-detail-note">
         {{ t('settings.pluginDisabledHint') }}
@@ -63,7 +66,7 @@ import SettingsDetailHeader from './SettingsDetailHeader.vue'
 const props = defineProps<{ plugin: InstalledPluginItem }>()
 
 const { t } = useI18n()
-const { operations, navigate } = useSettingsContext()
+const { draft: userConfig, operations, navigate } = useSettingsContext()
 const operationsStore = useOperationsStore()
 /** The settings being edited, as the plugin tools get them */
 const settings = computed(() =>

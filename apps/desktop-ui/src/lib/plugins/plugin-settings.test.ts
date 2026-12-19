@@ -53,7 +53,7 @@ describe('plugin-settings', () => {
     }))
     expect(
       resolveInstalledPlugins(factories).map((item) => item.pluginId)
-    ).toEqual(['FastNote', 'SearchInInternet'])
+    ).toEqual(['TextCase'])
     expect(
       resolveInstalledPlugins(factories, { isInDevelopment: true }).map(
         (item) => item.pluginId

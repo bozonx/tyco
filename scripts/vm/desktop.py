@@ -194,6 +194,7 @@ def run_desktop_checks(
         vm.qmp.tap("ctrl", "a")
         before = driver.invoke("get_desktop_state")["settings"]["userConfig"]
         after = json.loads(json.dumps(before))
+        after["isInDevelopment"] = True
         after["externalAccess"]["canAccessSelection"] = True
         driver.invoke("save_user_config", {"baseConfig": before, "userConfig": after})
         try:
@@ -221,6 +222,10 @@ def run_desktop_checks(
         finally:
             current = driver.invoke("get_desktop_state")["settings"]["userConfig"]
             restored = json.loads(json.dumps(current))
+            if "isInDevelopment" in before:
+                restored["isInDevelopment"] = before["isInDevelopment"]
+            else:
+                restored.pop("isInDevelopment", None)
             restored["externalAccess"] = before["externalAccess"]
             driver.invoke(
                 "save_user_config", {"baseConfig": current, "userConfig": restored}

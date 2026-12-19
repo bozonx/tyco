@@ -106,114 +106,124 @@ export function useMainActionChoices(
     group.kind !== 'plugin' ||
     isPluginVisible(group.plugin, userConfig.value.isInDevelopment)
 
-  const availableActions = computed((): MainActionChoice[] => [
-    ...aiProfilesStore.profiles.flatMap((entry) => {
-      // the workspace is named when another profile has the same name
-      const profile = {
-        ...entry,
-        name: entityLabel(
-          entry,
-          aiProfilesStore.profiles,
-          aiProfilesStore.workspaces,
-          t('settings.aiWorkspaces.main')
-        ),
-      }
-      return PROFILE_ACTION_KINDS.map((action) => ({
-        config: {
-          type: 'profile' as const,
-          ...configProfileFields(profile.id),
-          action,
-        },
-        name:
-          action === 'chat'
-            ? `${t('action.askInCurrentChat')}: ${profile.name}`
-            : `${t(`action.${action}`)}: ${profile.name}${action === 'askInNewChat' ? '' : '…'}`,
-        group: { kind: 'profile' as const, profileId: profile.id },
-      }))
-    }),
-    ...prompts.value.map((view) => ({
-      config: { type: 'chatPrompt' as const, promptId: view.prompt.id },
-      name: t('chatPrompts.actionName', { prompt: view.label }),
-      group: view.runProfileId
-        ? { kind: 'profile' as const, profileId: view.runProfileId }
-        : { kind: 'chatPrompts' as const },
-    })),
-    ...STANDARD_ACTION_IDS.filter(
-      (id) => id !== 'openDialog' || userConfig.value.dialog.isEnabled
-    ).map((actionId) => ({
-      config: { type: 'standard' as const, actionId },
-      name:
-        actionId === 'directCorrection'
-          ? t('settings.hotkeyActions.selectionCorrection')
-          : actionId === 'openEditor'
-            ? t('nav.editor')
-            : actionId === 'openHistory'
-              ? t('nav.history')
-              : actionId === 'openSettings'
-                ? t('nav.settings')
-                : actionId === 'openDialog'
-                  ? t('nav.dialog')
-                  : actionId === 'quickInput'
-                    ? t('settings.hotkeyActions.quickInput')
-                    : actionId === 'voiceInput'
-                      ? t('menu.voiceInput')
-                      : actionId === 'listen'
-                        ? t('listen.title')
-                        : OPENS_DIALOG.has(actionId)
-                          ? `${t(`action.${actionId}`)}…`
-                          : t(`action.${actionId}`),
-      group: standardActionGroup(actionId),
-    })),
-    ...actionPages.value.map((_, index) => ({
-      config: { type: 'actionPage' as const, pageIndex: index },
-      name: t('settings.actionPage', { page: index + 1 }),
-      group: { kind: 'actionPages' as const },
-    })),
-    ...languages.value.map((language) => ({
-      config: { type: 'translation' as const, language },
-      name: translationLanguageLabel(language, locale?.value ?? 'en-US'),
-      group: { kind: 'translation' as const },
-    })),
-    ...transformations.value.map((item) => ({
-      config: { type: 'transformation' as const, transformationId: item.id },
-      name: slotItemLabel(item),
-      group: { kind: 'transformation' as const },
-    })),
-    ...styling.value.map((item) => ({
-      config: { type: 'styling' as const, stylingId: item.id },
-      name: slotItemLabel(item),
-      group: { kind: 'styling' as const },
-    })),
-    ...actionMenuStore
-      .getRegisteredActions()
-      .filter((action) =>
-        canOfferGroup(pluginActionGroup(action.id ?? '', action.ownerPluginId))
-      )
-      .flatMap((action) =>
-        action.id
-          ? [
-              {
-                config: { type: 'plugin' as const, actionId: action.id },
-                name: action.labelKey
-                  ? t(action.labelKey)
-                  : (action.label ?? action.name ?? action.id),
-                group: pluginActionGroup(action.id, action.ownerPluginId),
-              },
-            ]
-          : []
-      ),
-    ...commands.value
-      .filter(
-        (command) =>
-          canOfferGroup(commandGroup(command, operationsStore)) &&
-          isMenuCommand(command, operationsStore)
-      )
-      .map((command) => ({
-        config: { type: 'command' as const, commandId: command.id },
-        name: commandLabel(command),
-        group: commandGroup(command, operationsStore),
-      })),
-  ])
+  const isVisible = (action: MainActionConfig) =>
+    isMainActionVisible(action, userConfig.value)
+
+  const availableActions = computed((): MainActionChoice[] =>
+    (
+      [
+        ...aiProfilesStore.profiles.flatMap((entry) => {
+          // the workspace is named when another profile has the same name
+          const profile = {
+            ...entry,
+            name: entityLabel(
+              entry,
+              aiProfilesStore.profiles,
+              aiProfilesStore.workspaces,
+              t('settings.aiWorkspaces.main')
+            ),
+          }
+          return PROFILE_ACTION_KINDS.map((action) => ({
+            config: {
+              type: 'profile' as const,
+              ...configProfileFields(profile.id),
+              action,
+            },
+            name:
+              action === 'chat'
+                ? `${t('action.askInCurrentChat')}: ${profile.name}`
+                : `${t(`action.${action}`)}: ${profile.name}${action === 'askInNewChat' ? '' : '…'}`,
+            group: { kind: 'profile' as const, profileId: profile.id },
+          }))
+        }),
+        ...prompts.value.map((view) => ({
+          config: { type: 'chatPrompt' as const, promptId: view.prompt.id },
+          name: t('chatPrompts.actionName', { prompt: view.label }),
+          group: view.runProfileId
+            ? { kind: 'profile' as const, profileId: view.runProfileId }
+            : { kind: 'chatPrompts' as const },
+        })),
+        ...STANDARD_ACTION_IDS.map((actionId) => ({
+          config: { type: 'standard' as const, actionId },
+          name:
+            actionId === 'directCorrection'
+              ? t('settings.hotkeyActions.selectionCorrection')
+              : actionId === 'openEditor'
+                ? t('nav.editor')
+                : actionId === 'openHistory'
+                  ? t('nav.history')
+                  : actionId === 'openSettings'
+                    ? t('nav.settings')
+                    : actionId === 'openDialog'
+                      ? t('nav.dialog')
+                      : actionId === 'quickInput'
+                        ? t('settings.hotkeyActions.quickInput')
+                        : actionId === 'voiceInput'
+                          ? t('menu.voiceInput')
+                          : actionId === 'listen'
+                            ? t('listen.title')
+                            : OPENS_DIALOG.has(actionId)
+                              ? `${t(`action.${actionId}`)}…`
+                              : t(`action.${actionId}`),
+          group: standardActionGroup(actionId),
+        })),
+        ...actionPages.value.map((_, index) => ({
+          config: { type: 'actionPage' as const, pageIndex: index },
+          name: t('settings.actionPage', { page: index + 1 }),
+          group: { kind: 'actionPages' as const },
+        })),
+        ...languages.value.map((language) => ({
+          config: { type: 'translation' as const, language },
+          name: translationLanguageLabel(language, locale?.value ?? 'en-US'),
+          group: { kind: 'translation' as const },
+        })),
+        ...transformations.value.map((item) => ({
+          config: {
+            type: 'transformation' as const,
+            transformationId: item.id,
+          },
+          name: slotItemLabel(item),
+          group: { kind: 'transformation' as const },
+        })),
+        ...styling.value.map((item) => ({
+          config: { type: 'styling' as const, stylingId: item.id },
+          name: slotItemLabel(item),
+          group: { kind: 'styling' as const },
+        })),
+        ...actionMenuStore
+          .getRegisteredActions()
+          .filter((action) =>
+            canOfferGroup(
+              pluginActionGroup(action.id ?? '', action.ownerPluginId)
+            )
+          )
+          .flatMap((action) =>
+            action.id
+              ? [
+                  {
+                    config: { type: 'plugin' as const, actionId: action.id },
+                    name: action.labelKey
+                      ? t(action.labelKey)
+                      : (action.label ?? action.name ?? action.id),
+                    group: pluginActionGroup(action.id, action.ownerPluginId),
+                  },
+                ]
+              : []
+          ),
+        ...commands.value
+          .filter(
+            (command) =>
+              canOfferGroup(commandGroup(command, operationsStore)) &&
+              isMenuCommand(command, operationsStore)
+          )
+          .map((command) => ({
+            config: { type: 'command' as const, commandId: command.id },
+            name: commandLabel(command),
+            group: commandGroup(command, operationsStore),
+          })),
+      ] satisfies MainActionChoice[]
+    ).filter((choice) => isVisible(choice.config))
+  )
 
   const pluginLabels = computed(
     () =>
@@ -318,15 +328,10 @@ export function useMainActionChoices(
     })
   }
 
-  const isVisible = (action: MainActionConfig) =>
-    isMainActionVisible(action, userConfig.value.isInDevelopment)
-
   const actionOptions = computed(() =>
     buildMainActionOptions({
-      choices: availableActions.value.filter((choice) =>
-        isVisible(choice.config)
-      ),
-      slots: slots.value,
+      choices: availableActions.value,
+      slots: slots.value.filter((slot) => slot && isVisible(slot)),
       unavailableName,
       groupLabel,
     })

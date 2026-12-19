@@ -1,10 +1,10 @@
 <template>
   <div class="settings-stack">
     <SettingsEditorHistorySection />
-    <SettingsDialogHistorySection />
+    <SettingsDialogHistorySection v-if="userConfig.isInDevelopment" />
     <SettingsChatHistorySection />
 
-    <SettingsSection bare>
+    <SettingsSection v-if="userConfig.isInDevelopment" bare>
       <template #description>
         {{ t('settings.profileChatHistoryLink') }}
         <InlineAction @click="navigate('ai-profiles')">
@@ -25,5 +25,5 @@ import SettingsEditorHistorySection from './SettingsEditorHistorySection.vue'
 import SettingsSection from './SettingsSection.vue'
 
 const { t } = useI18n()
-const { navigate } = useSettingsContext()
+const { draft: userConfig, navigate } = useSettingsContext()
 </script>

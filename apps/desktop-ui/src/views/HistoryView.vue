@@ -28,7 +28,10 @@
               :options="filterOptions"
             />
             <FieldSelect
-              v-if="profileOptions.length > 2"
+              v-if="
+                desktopStore.userConfig.isInDevelopment &&
+                profileOptions.length > 2
+              "
               v-model="profileFilter"
               size="sm"
               class="history-profile-select"
@@ -252,7 +255,9 @@ const historyItemsById = computed(
 const editorItems = computed<HistoryListItem[]>(() =>
   filterHistoryByProfile(
     filterEditorHistory(historyStore.editorHistory, filter.value),
-    profileFilter.value
+    desktopStore.userConfig.isInDevelopment
+      ? profileFilter.value
+      : ALL_HISTORY_PROFILES
   ).map((item) => {
     const view = getEditorHistoryView(item)
     const source = t(view.labelKey)
@@ -266,9 +271,10 @@ const editorItems = computed<HistoryListItem[]>(() =>
         : rawDetail
     const label = detail ? `${source} · ${detail}` : source
     const note = getEditorHistoryNote(item)
-    const profileName = item.profileId
-      ? profileNames.value.get(item.profileId)
-      : undefined
+    const profileName =
+      desktopStore.userConfig.isInDevelopment && item.profileId
+        ? profileNames.value.get(item.profileId)
+        : undefined
 
     return {
       id: item.id,
@@ -305,7 +311,13 @@ const editorActions = computed<HistoryListAction[]>(() => [
     id: 'openChat',
     icon: 'mdi:chat-outline',
     title: t('history.openInChat'),
-    isVisible: (item) => !!historyItemsById.value.get(item.id)?.chatId,
+    isVisible: (item) => {
+      const entry = historyItemsById.value.get(item.id)
+      return Boolean(
+        entry?.chatId &&
+        (!entry.profileId || desktopStore.userConfig.isInDevelopment)
+      )
+    },
   },
   {
     id: 'toEditor',

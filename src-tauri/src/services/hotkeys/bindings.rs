@@ -164,14 +164,17 @@ pub(crate) const GLOBAL_HOTKEY_MODES: [ActivationMode; 18] = [
 pub(crate) fn bindings_from_config(config: &Value) -> Vec<HotkeyBinding> {
     let configured = config.get(HOTKEYS_CONFIG_KEY).and_then(Value::as_object);
 
-    let modes = GLOBAL_HOTKEY_MODES.into_iter().map(|mode| HotkeyBinding {
-        target: HotkeyTarget::Mode(mode),
-        shortcut: configured_shortcut(
-            configured.and_then(|values| values.get(mode.as_str())),
-            || default_shortcut(mode),
-        ),
-        description: mode_description(mode).to_owned(),
-    });
+    let modes = GLOBAL_HOTKEY_MODES
+        .into_iter()
+        .filter(|mode| crate::services::runtime::is_mode_available(config, *mode))
+        .map(|mode| HotkeyBinding {
+            target: HotkeyTarget::Mode(mode),
+            shortcut: configured_shortcut(
+                configured.and_then(|values| values.get(mode.as_str())),
+                || default_shortcut(mode),
+            ),
+            description: mode_description(mode).to_owned(),
+        });
 
     let action_pages = [
         (
@@ -338,7 +341,10 @@ fn default_correction_shortcut() -> Option<String> {
 }
 
 pub(super) fn default_bindings() -> Vec<HotkeyBinding> {
-    bindings_from_config(&serde_json::json!({}))
+    bindings_from_config(&serde_json::json!({
+        "isInDevelopment": true,
+        "dialog": { "isEnabled": true }
+    }))
 }
 
 /// The `hotkeys` of the default user config on this platform; an unassigned
@@ -505,6 +511,24 @@ mod tests {
     }
 
     #[test]
+    fn development_hotkeys_follow_the_feature_settings() {
+        for (config, has_dialog, has_voice_commands) in [
+            (json!({"dialog": {"isEnabled": true}}), false, false),
+            (json!({"isInDevelopment": true}), false, true),
+            (
+                json!({"isInDevelopment": true, "dialog": {"isEnabled": true}}),
+                true,
+                true,
+            ),
+        ] {
+            let bindings = bindings_from_config(&config);
+            let includes = |id: &str| bindings.iter().any(|binding| binding.target.id() == id);
+            assert_eq!(includes("dialog"), has_dialog);
+            assert_eq!(includes("voiceCommands"), has_voice_commands);
+        }
+    }
+
+    #[test]
     fn reads_overrides_and_unassigns_empty_bindings() {
         let bindings = bindings_from_config(&json!({
             "hotkeys": {
@@ -522,7 +546,10 @@ mod tests {
                 .find(|binding| binding.target.id() == id)
                 .and_then(|binding| binding.shortcut.clone())
         };
-        assert_eq!(bindings.len(), 15);
+        assert_eq!(bindings.len(), 13);
+        assert!(!bindings
+            .iter()
+            .any(|binding| matches!(binding.target.id().as_str(), "dialog" | "voiceCommands")));
         assert_eq!(shortcut("editor").as_deref(), Some("Super+Space"));
         assert_eq!(shortcut("chatPrompts").as_deref(), Some("Ctrl+Alt+P"));
         assert_eq!(shortcut("customAction1").as_deref(), Some("Ctrl+Alt+C"));

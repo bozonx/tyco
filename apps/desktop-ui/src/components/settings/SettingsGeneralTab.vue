@@ -56,7 +56,7 @@
         :info="t('settings.startPageInfo')"
       >
         <FieldSelect
-          :model-value="startPageOptionId(userConfig.mainWindow)"
+          :model-value="selectedStartPage"
           :options="startPageSelectOptions"
           @update:model-value="updateStartPage"
         />
@@ -80,6 +80,7 @@
     </SettingsSection>
 
     <SettingsSection
+      v-if="userConfig.isInDevelopment"
       :title="t('settings.sectionExternalControl')"
       device-scoped
     >
@@ -221,6 +222,15 @@ const appLanguageOptions = computed(() => {
 })
 
 const aiProfilesStore = useAiProfilesStore()
+const selectedStartPage = computed(() => {
+  const selected = startPageOptionId(userConfig.value.mainWindow)
+  return !userConfig.value.isInDevelopment &&
+    selected !== 'last' &&
+    selected !== 'editor' &&
+    selected !== 'chat'
+    ? 'editor'
+    : selected
+})
 const startPageSelectOptions = computed(() =>
   startPageOptions({
     config: userConfig.value.mainWindow,

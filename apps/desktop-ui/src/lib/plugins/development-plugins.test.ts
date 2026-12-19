@@ -3,7 +3,12 @@ import { DEFAULT_USER_CONFIG } from '@tyco/shared'
 
 import { isPluginVisible, runtimePluginConfig } from './development-plugins'
 
-const DEVELOPMENT_PLUGIN_IDS = ['Diacritics', 'TextCase', 'WebFormatter']
+const DEVELOPMENT_PLUGIN_IDS = [
+  'Diacritics',
+  'FastNote',
+  'SearchInInternet',
+  'WebFormatter',
+]
 
 describe('development plugins', () => {
   it.each(DEVELOPMENT_PLUGIN_IDS)(
@@ -16,8 +21,7 @@ describe('development plugins', () => {
   )
 
   it('keeps other plugins visible', () => {
-    expect(isPluginVisible('SearchInInternet')).toBe(true)
-    expect(isPluginVisible('FastNote')).toBe(true)
+    expect(isPluginVisible('TextCase')).toBe(true)
     expect(isPluginVisible('Installed')).toBe(true)
   })
 

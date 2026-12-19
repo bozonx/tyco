@@ -39,9 +39,12 @@ and their adjacent component tests retain PascalCase component names.
 Components are grouped by feature (`chat`, `editor`, `history`, `quick`,
 `settings`); shared presentation primitives live in `components/common`.
 
-Optional modes stay out of the startup path. The dialog (`docs/dialog.md`) is
-one: `dialog.isEnabled` hides its tab and route, and a running dialog stops
-and is saved when it is turned off. `DialogView` is a lazy route that brings
+Optional modes stay out of the startup path. The dialog (`docs/dialog.md`)
+requires both `isInDevelopment` and `dialog.isEnabled` for its tab, route and
+shortcut. Turning either setting off stops and saves a running dialog.
+Development mode also controls the visibility and activation of profiles,
+library and voice commands, automation settings and experimental
+plugins. Disabling development mode preserves saved preferences and history. `DialogView` is a lazy route that brings
 `stores/dialog.ts` and `lib/dialog/*` with it; the nav tab reads only
 `stores/dialog-status.ts`. The `lib/dialog/*` models take capture, STT,
 translation and history injected, and `stores/dialog.ts` is the one place that

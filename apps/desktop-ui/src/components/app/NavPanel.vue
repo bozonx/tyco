@@ -39,7 +39,6 @@
         <span class="main-tab-label">{{ t('nav.dialog') }}</span>
       </button>
       <button
-        v-if="isInDevelopment"
         type="button"
         class="topbar-tab"
         :title="t('nav.aiChat')"
@@ -148,6 +147,7 @@ import { useI18n } from '../../composables/use-i18n'
 import { useProfileSummary } from '../../composables/use-profile-summary'
 import { useSortableList } from '../../composables/use-sortable-list'
 import useToast from '../../composables/use-toast'
+import { isDialogAvailable } from '../../lib/app/development-features'
 import { APP_ROUTES } from '../../lib/navigation/routes'
 import { preventMouseFocus } from '../../lib/ui/focus'
 import { appNavigation } from '../../navigation'
@@ -176,7 +176,7 @@ const desktopStore = useDesktopStore()
 // the status alone: the dialog itself loads with its view
 const dialogStatus = useDialogStatusStore()
 const isDialogEnabled = computed(() =>
-  Boolean(desktopStore.userConfig?.dialog?.isEnabled)
+  isDialogAvailable(desktopStore.userConfig)
 )
 const isDialogActive = computed(() =>
   appNavigation.isCurrent(APP_ROUTES.DIALOG.path)

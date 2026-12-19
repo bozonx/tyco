@@ -90,6 +90,7 @@ busctl --user call org.tyco.Service /org/tyco/Object org.tyco.Interface \
   OpenWithSelection s selection-actions:2
 ```
 
+Selection capture and library commands require **Features in development**.
 Selection capture requires **Allow external programs to read and replace selected text**
 in Settings → General → External control.
 Executing an external library command requires that command's individual

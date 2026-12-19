@@ -12,6 +12,7 @@
         />
       </FieldRow>
       <FieldRow
+        v-if="userConfig.isInDevelopment"
         :label="t('settings.askAiWebSearch')"
         :info="t('settings.askAiWebSearchHint')"
       >

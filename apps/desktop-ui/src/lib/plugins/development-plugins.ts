@@ -2,7 +2,8 @@ import type { UserConfig } from '@tyco/shared'
 
 const DEVELOPMENT_PLUGIN_IDS = new Set([
   'Diacritics',
-  'TextCase',
+  'FastNote',
+  'SearchInInternet',
   'WebFormatter',
 ])
 

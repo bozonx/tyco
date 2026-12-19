@@ -18,7 +18,7 @@ describe('SettingsPluginDetailTab.vue', () => {
   let desktop: TestDesktop
   beforeEach(() => {
     desktop = installFakeDesktop()
-    context = createTestSettingsContext({ plugins: {} })
+    context = createTestSettingsContext({ isInDevelopment: true, plugins: {} })
   })
   afterEach(() => desktop.dispose())
 

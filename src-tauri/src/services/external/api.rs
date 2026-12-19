@@ -41,9 +41,15 @@ fn open(
     if selection {
         ensure_selection_access_allowed(&config)?;
     }
-    visible_work::end(app);
     let mut activation = Activation::from_mode(mode, source)
         .map_err(|error| Response::coded_error(ErrorCode::InvalidInput, error.to_string()))?;
+    if !runtime::is_mode_available(&config, activation.mode) {
+        return Err(Box::new(Response::coded_error(
+            ErrorCode::Unavailable,
+            format!("The mode {} is disabled", activation.mode.as_str()),
+        )));
+    }
+    visible_work::end(app);
     activation.selected_text = if selection {
         Some(selection_replace::read_external(app).map_err(|error| {
             Response::coded_error(ErrorCode::SelectionFailed, error.to_string())
@@ -224,6 +230,9 @@ fn dispatch_inner(app: &AppHandle, request: Request, source: ActivationSource) -
         Request::ListCommands => {
             let config = app.state::<AppState>().user_config();
             let catalog = app.state::<command_library::OperationCatalogState>().get();
+            if validation::ensure_commands_available(&config).is_err() {
+                return Response::json(&json!([]));
+            }
             Response::json(&command_library::list(&config, catalog.as_ref()))
         }
         Request::DescribeCommand { target, by_name } => match describe(app, &target, by_name) {

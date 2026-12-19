@@ -103,7 +103,8 @@ describe('NavPanel.vue', () => {
     mocks.aiProfilesStore.profiles = [{ id: 'writer', name: 'Writer' }]
     const wrapper = shallowMount(NavPanel)
     expect(wrapper.find('.profile-tab').exists()).toBe(false)
-    expect(wrapper.text()).not.toContain('nav.aiChat')
+    expect(wrapper.text()).toContain('nav.aiChat')
+    expect(wrapper.text()).not.toContain('nav.dialog')
     expect(wrapper.find('[label="nav.history"]').exists()).toBe(true)
   })
 

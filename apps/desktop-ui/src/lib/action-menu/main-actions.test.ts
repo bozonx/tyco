@@ -1,4 +1,8 @@
-import { DEFAULT_MAIN_ACTIONS, type MainActionConfig } from '@tyco/shared'
+import {
+  DEFAULT_MAIN_ACTIONS,
+  DEFAULT_USER_CONFIG,
+  type MainActionConfig,
+} from '@tyco/shared'
 import { describe, expect, it } from 'vitest'
 
 import { slotList } from '../shortcut-slots/shortcut-slots'
@@ -61,15 +65,32 @@ describe('normalizeMainActions', () => {
 
 describe('isMainActionVisible', () => {
   it.each<MainActionConfig>([
-    { type: 'command', commandId: 'script' },
     { type: 'standard', actionId: 'askInCurrentChat' },
     { type: 'standard', actionId: 'askInNewChat' },
+    { type: 'standard', actionId: 'quickAiRequest' },
+    { type: 'standard', actionId: 'voiceQuickAiRequest' },
+    { type: 'standard', actionId: 'screenshotQuickAiRequest' },
+    { type: 'standard', actionId: 'screenshotToCurrentChat' },
     { type: 'standard', actionId: 'correction' },
-    { type: 'profileChat', profileId: 'assistant' },
     { type: 'standard', actionId: 'copyToClipboard' },
+    { type: 'plugin', actionId: 'TextCase:case-upper' },
   ])('keeps action %j visible', (action) => {
-    expect(isMainActionVisible(action, undefined)).toBe(true)
-    expect(isMainActionVisible(action, false)).toBe(true)
-    expect(isMainActionVisible(action, true)).toBe(true)
+    expect(isMainActionVisible(action, DEFAULT_USER_CONFIG)).toBe(true)
+  })
+
+  it.each<MainActionConfig>([
+    { type: 'command', commandId: 'script' },
+    { type: 'standard', actionId: 'voiceCommands' },
+    { type: 'profileChat', profileId: 'assistant' },
+    { type: 'plugin', actionId: 'FastNote:fastNote' },
+    { type: 'plugin', actionId: 'SearchInInternet:searchInInternet' },
+  ])('requires development mode for %j', (action) => {
+    expect(isMainActionVisible(action, DEFAULT_USER_CONFIG)).toBe(false)
+    expect(
+      isMainActionVisible(action, {
+        ...DEFAULT_USER_CONFIG,
+        isInDevelopment: true,
+      })
+    ).toBe(true)
   })
 })

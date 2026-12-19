@@ -9,7 +9,7 @@ vi.mock('../../composables/use-i18n', () => ({
 }))
 
 describe('SettingsHistoryTab.vue', () => {
-  it('holds the action history, dialog history, and the chats in every mode', () => {
+  it('shows dialog history and the profile link only in development mode', () => {
     const mountTab = (isInDevelopment: boolean) =>
       mount(SettingsHistoryTab, {
         global: {
@@ -30,7 +30,10 @@ describe('SettingsHistoryTab.vue', () => {
 
     expect(mountTab(true).find('.editor-history-stub').exists()).toBe(true)
     expect(mountTab(false).find('.editor-history-stub').exists()).toBe(true)
-    expect(mountTab(false).find('.dialog-history-stub').exists()).toBe(true)
+    expect(mountTab(true).find('.dialog-history-stub').exists()).toBe(true)
+    expect(mountTab(false).find('.dialog-history-stub').exists()).toBe(false)
+    expect(mountTab(true).text()).toContain('settings.aiProfilesTab')
+    expect(mountTab(false).text()).not.toContain('settings.aiProfilesTab')
     expect(mountTab(false).findAll('.chat-history-stub')).toHaveLength(1)
   })
 })

@@ -26,9 +26,10 @@ vi.mock('../../composables/use-toast', () => ({
   default: () => ({ toastKey: mocks.toastKey, toastText: mocks.toastText }),
 }))
 
-function setup() {
+function setup(isInDevelopment = true) {
   const context = createTestSettingsContext({
     llm: structuredClone(DEFAULT_LLM_CONFIG),
+    isInDevelopment,
   })
   const llm = context.draft.value.llm
   const wrapper = mount(SettingsLlmTab, {
@@ -43,6 +44,12 @@ function setup() {
 
 describe('LLM settings cards', () => {
   beforeEach(() => vi.clearAllMocks())
+
+  it('hides automation controls outside development mode', () => {
+    const { wrapper } = setup(false)
+    expect(wrapper.text()).not.toContain('settings.maxToolSteps')
+    expect(wrapper.text()).not.toContain('settings.sectionWebSearch')
+  })
 
   it('sets the tool step limit of every answer and clears it back to the default', async () => {
     const { llm, wrapper } = setup()

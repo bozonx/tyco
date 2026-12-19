@@ -181,6 +181,9 @@ pub fn start_internal(
     text: Option<String>,
 ) -> Result<Job, AppError> {
     let config = app.state::<AppState>().user_config();
+    if !crate::models::user_config::is_in_development(&config) {
+        return Err(AppError::ServiceUnavailable("Commands are disabled".into()));
+    }
     if crate::models::user_config::command(&config, command_id).is_none() {
         return Err(AppError::NotFound(format!("No such command: {command_id}")));
     }

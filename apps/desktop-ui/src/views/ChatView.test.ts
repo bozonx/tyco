@@ -119,10 +119,11 @@ describe('ChatView.vue', () => {
     mocks.profileId = 'writer'
     const wrapper = mount(ChatView)
     expect(wrapper.find('.profile-header').exists()).toBe(false)
-    expect(mocks.goToEditor).toHaveBeenCalled()
+    expect(mocks.goToChat).toHaveBeenCalled()
   })
 
-  it('shows the sidebar and the chat on mount', async () => {
+  it('shows Ask AI outside development mode', async () => {
+    desktop.setUserConfig({ isInDevelopment: false })
     const wrapper = mount(ChatView)
     await flushPromises()
 

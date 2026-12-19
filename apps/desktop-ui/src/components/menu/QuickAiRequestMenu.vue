@@ -411,7 +411,9 @@ const runtime = createQuickAiRequestRuntime({
     ? { kind: 'screenshot', images: props.screenshots }
     : { kind: 'selection', text: props.text },
   initialInputMode: props.inputMode,
-  initialProfileId: props.profileId,
+  initialProfileId: desktopStore.userConfig.isInDevelopment
+    ? props.profileId
+    : null,
   invoke: invokeDesktop,
   call: ipcStore.call,
   callOrNotify: ipcStore.callOrNotify,

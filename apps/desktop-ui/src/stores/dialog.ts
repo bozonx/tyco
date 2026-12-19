@@ -1,3 +1,4 @@
+import { isDialogAvailable } from '../lib/app/development-features'
 import {
   DESKTOP_EVENTS,
   type Dialog,
@@ -112,7 +113,7 @@ export const useDialogStore = defineStore('dialog', () => {
       ...desktopStore.userConfig?.dialog?.history,
     },
   }))
-  const isEnabled = computed(() => config.value.isEnabled)
+  const isEnabled = computed(() => isDialogAvailable(desktopStore.userConfig))
   /** New dialogs are kept on disk, not only until the app quits */
   const isHistoryOnDisk = computed(() =>
     isDialogHistoryEnabled(desktopStore.userConfig)
@@ -837,6 +838,7 @@ export const useDialogStore = defineStore('dialog', () => {
    */
   async function start(options: { isRecording?: boolean } = {}) {
     if (
+      !isEnabled.value ||
       isActive.value ||
       status.value === 'stopping' ||
       isPreparing.value ||

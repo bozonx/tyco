@@ -26,6 +26,7 @@
           @toggle="toggleProvider(provider.id)"
           :label="providerLabel(provider)"
           :llm="llm"
+          :can-use-variables="Boolean(userConfig.isInDevelopment)"
           :settings="settings"
           :secrets="secretsStore.secrets"
           @remove="requestRemoveProvider($event)"
@@ -47,7 +48,9 @@
       <FieldRow
         v-if="modelMode === 'all'"
         :label="t('settings.taskModel')"
-        :info="t('settings.taskInfoAiTask')"
+        :info="
+          userConfig.isInDevelopment ? t('settings.taskInfoAiTask') : undefined
+        "
       >
         <FieldSelect
           :model-value="commonModelId"
@@ -58,7 +61,7 @@
 
       <div v-else class="per-task-fields">
         <FieldRow
-          v-for="task in LLM_TASKS"
+          v-for="task in visibleTasks"
           :key="task"
           :label="t(TASK_LABEL_KEYS[task])"
           :info="t(TASK_INFO_KEYS[task])"
@@ -84,6 +87,7 @@
         />
       </FieldRow>
       <FieldRow
+        v-if="userConfig.isInDevelopment"
         :label="t('settings.maxToolSteps')"
         :info="t('settings.maxToolStepsHint')"
         :error="
@@ -103,6 +107,7 @@
     </SettingsSection>
 
     <SettingsSection
+      v-if="userConfig.isInDevelopment"
       :title="t('settings.sectionWebSearch')"
       :info="t('settings.webSearchSectionHint')"
     >
@@ -189,6 +194,13 @@ const TASK_INFO_KEYS = {
 const { t } = useI18n()
 const { draft: userConfig, operations } = useSettingsContext()
 const llm = computed(() => userConfig.value.llm)
+const visibleTasks = computed(() =>
+  LLM_TASKS.filter(
+    (task) =>
+      userConfig.value.isInDevelopment ||
+      (task !== 'dialogTranslation' && task !== 'aiTask')
+  )
+)
 const { toastKey, toastError, toastText } = useToast()
 const settingsVariables = useSettingsVariables()
 const secretsStore = useSecretsStore()

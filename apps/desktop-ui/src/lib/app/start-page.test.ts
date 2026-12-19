@@ -117,6 +117,8 @@ describe('start page', () => {
     hidden.configure({ startPage: 'dialog' })
     expect(hidden.startPage.resolve()).toEqual({ path: '/editor' })
     hidden.configure({ startPage: 'chat' })
+    expect(hidden.startPage.resolve()).toEqual({ path: '/chat' })
+    hidden.configure({ startProfileId: 'p1' })
     expect(hidden.startPage.resolve()).toEqual({ path: '/editor' })
 
     const { startPage, configure } = setup()
@@ -157,7 +159,7 @@ describe('start page options', () => {
     ])
   })
 
-  it('keeps the chosen page listed while it is hidden', () => {
+  it('omits development pages even when one is configured', () => {
     const options = startPageOptions({
       config: { startPage: 'dialog', startProfileId: '' },
       labels,
@@ -165,7 +167,11 @@ describe('start page options', () => {
       isInDevelopment: false,
       profiles,
     })
-    expect(options.at(-1)).toEqual({ id: 'dialog', name: 'Dialog' })
+    expect(options.map((option) => option.id)).toEqual([
+      'last',
+      'editor',
+      'chat',
+    ])
   })
 
   it('maps an option to the config and back', () => {

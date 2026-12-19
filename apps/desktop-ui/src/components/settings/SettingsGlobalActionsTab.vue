@@ -128,7 +128,11 @@
           <div class="custom-action-controls">
             <FieldSelect
               class="custom-action-select"
-              :model-value="optionId(slot.action)"
+              :model-value="
+                optionId(
+                  slot.action && isVisible(slot.action) ? slot.action : null
+                )
+              "
               :options="customActionOptions"
               @update:model-value="updateCustomAction(index, $event)"
             />
@@ -378,6 +382,7 @@ const customSlotsConfigs = computed(() =>
 const {
   actionOptions: baseCustomActionOptions,
   availableActions,
+  isVisible,
   optionId,
   commands,
   operationsStore,
@@ -414,7 +419,7 @@ function customActionHotkeyRow(index: number): HotkeyRow {
 function slotBehavior(index: number) {
   const slot = customActionSlots.value[index]
   return resolveActionSelectionBehavior(
-    slot?.action,
+    slot?.action && isVisible(slot.action) ? slot.action : null,
     commands.value,
     operationsStore
   )
@@ -515,6 +520,10 @@ const allRows = computed<HotkeyRow[]>(() => [
 const rows = computed(() =>
   allRows.value.filter(
     (row) =>
+      (row.id !== 'dialog' ||
+        (userConfig.value.isInDevelopment &&
+          userConfig.value.dialog.isEnabled)) &&
+      (row.id !== 'voiceCommands' || userConfig.value.isInDevelopment) &&
       !CUSTOM_ACTION_HOTKEY_IDS.includes(row.id as HotkeyId) &&
       isValidActionPageHotkey(row.id, actionPageCount.value) &&
       (PRIMARY_HOTKEY_IDS.includes(row.id as HotkeyId) ||

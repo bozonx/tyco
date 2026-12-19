@@ -1,13 +1,20 @@
 import { expect, test } from './support/fixtures'
 import { installLlm } from './support/llm'
 
-test('streams an answer, persists it and restores the chat after reload', async ({
+test('streams and restores an Ask AI chat outside development mode', async ({
   page,
   desktop,
 }) => {
+  desktop.userConfig.isInDevelopment = false
+  desktop.userConfig.dialog.isEnabled = true
   const llm = installLlm(desktop)
   desktop.userConfig.llm.models[0]!.canUseTools = true
   await page.goto('/')
+  await expect(
+    page
+      .getByRole('banner')
+      .getByRole('button', { name: 'Dialog', exact: true })
+  ).toHaveCount(0)
   await page
     .getByRole('banner')
     .getByRole('button', { name: 'Ask AI', exact: true })

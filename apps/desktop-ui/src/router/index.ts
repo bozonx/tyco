@@ -1,3 +1,4 @@
+import { isDialogAvailable } from '../lib/app/development-features'
 import { createRouter, createMemoryHistory } from 'vue-router'
 
 import { clientLogger } from '../lib/logger'
@@ -60,7 +61,7 @@ const router = createRouter({
       // an optional mode: its view loads only when opened
       component: () => import('../views/DialogView.vue'),
       beforeEnter: () =>
-        !useDesktopStore().userConfig?.dialog?.isEnabled
+        !isDialogAvailable(useDesktopStore().userConfig)
           ? APP_ROUTES.HOME.path
           : true,
     },
@@ -122,6 +123,17 @@ const router = createRouter({
       component: SelectionView,
     },
   ],
+})
+
+router.beforeEach((to) => {
+  if (
+    to.path === APP_ROUTES.CHAT.path &&
+    to.query.profile &&
+    !useDesktopStore().userConfig.isInDevelopment
+  ) {
+    return APP_ROUTES.CHAT.path
+  }
+  return true
 })
 
 router.onError((error) => {

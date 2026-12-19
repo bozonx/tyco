@@ -128,6 +128,16 @@ impl ActivationHost for RuntimeActivationHost<'_> {
     }
 }
 
+pub(super) fn is_mode_available(config: &serde_json::Value, mode: ActivationMode) -> bool {
+    use crate::models::user_config::{is_dialog_available, is_in_development};
+
+    match mode {
+        ActivationMode::Dialog => is_dialog_available(config),
+        ActivationMode::VoiceCommands | ActivationMode::CommandRun => is_in_development(config),
+        _ => true,
+    }
+}
+
 pub fn activate(app: &AppHandle, activation: Activation) -> Result<(), AppError> {
     if app
         .try_state::<super::storage::user_data::UserData>()
@@ -140,6 +150,12 @@ pub fn activate(app: &AppHandle, activation: Activation) -> Result<(), AppError>
         })
     {
         return show_application(app);
+    }
+    if !is_mode_available(&app.state::<AppState>().user_config(), activation.mode) {
+        return Err(AppError::ServiceUnavailable(format!(
+            "The mode {} is disabled",
+            activation.mode.as_str()
+        )));
     }
     if activation.mode.is_screenshot() {
         let snapshot = app.state::<AppState>().snapshot();

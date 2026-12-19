@@ -68,6 +68,13 @@ pub fn open_main_chat(
     new_chat: Option<bool>,
     activation_id: u64,
 ) -> Result<(), AppError> {
+    if profile_id.is_some()
+        && !crate::models::user_config::is_in_development(&app.state::<AppState>().user_config())
+    {
+        return Err(AppError::ServiceUnavailable(
+            "AI profiles are disabled".into(),
+        ));
+    }
     show_main_with::<events::OpenMainChat>(
         app,
         ActivationMode::Chat,

@@ -106,7 +106,7 @@ describe('SettingsGlobalActionsTab.vue', () => {
     Icon: true,
   }
 
-  it('shows seven primary hotkeys outside development mode', () => {
+  it('hides dialog and voice command hotkeys outside development mode', () => {
     delete context.draft.value.isInDevelopment
     const wrapper = mount(SettingsGlobalActionsTab, {
       global: { provide: context.provide, stubs: globalStubs },
@@ -125,8 +125,6 @@ describe('SettingsGlobalActionsTab.vue', () => {
         'history',
         'selectionActions',
         'selectionCorrection',
-        'voiceCommands',
-        'dialog',
       ]
         .map((id) => `settings.hotkeyActions.${id}`)
         .sort()

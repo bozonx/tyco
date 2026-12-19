@@ -74,7 +74,7 @@ describe('SettingsGeneralTab.vue', () => {
   }
 
   it('renders interface language, appearance, window insertion, external control, and storage locations', () => {
-    const config = createConfig()
+    const config = createConfig({ isInDevelopment: true })
     const wrapper = mountTab(config)
 
     const sections = wrapper.findAll('.section-stub')
@@ -96,7 +96,10 @@ describe('SettingsGeneralTab.vue', () => {
   })
 
   it('grants and revokes external selection access without touching commands', async () => {
-    const config = createConfig({ externalAccess: undefined })
+    const config = createConfig({
+      isInDevelopment: true,
+      externalAccess: undefined,
+    })
     const commands = config.commands
     const wrapper = mountTab(config)
     const selectionSwitch = wrapper.get<HTMLInputElement>(

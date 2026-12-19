@@ -6,6 +6,7 @@ test('keeps the two sides of a dialog and restores the transcript from history',
   page,
   desktop,
 }) => {
+  desktop.userConfig.isInDevelopment = true
   desktop.userConfig.dialog.isEnabled = true
   desktop.userConfig.dialog.source = 'microphoneAndSystem'
   desktop.userConfig.dialog.isHeadphonesNoticeAcknowledged = true

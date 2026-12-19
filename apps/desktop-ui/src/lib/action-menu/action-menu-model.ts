@@ -727,7 +727,7 @@ export function createActionMenuModel(deps: ActionMenuDependencies) {
   const resolveActionItem = (
     item: MainActionConfig | null | undefined
   ): ActionItem | undefined => {
-    if (!item) return undefined
+    if (!item || deps.isMainActionVisible?.(item) === false) return undefined
     const defaults = new Map(
       getDefaultActions().map((action) => [action.id, action])
     )

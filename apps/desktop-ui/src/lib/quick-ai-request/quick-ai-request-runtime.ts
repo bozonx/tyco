@@ -142,7 +142,10 @@ export function createQuickAiRequestRuntime(
         onMemoryChange: memoryCompaction?.noteChange,
         getAttachedFiles: () => model.attachedFiles(),
         isAskAiWebEnabled: () =>
-          deps.getUserConfig()?.llm?.tasks.chat.isWebSearchEnabled,
+          Boolean(
+            deps.getUserConfig().isInDevelopment &&
+            deps.getUserConfig().llm.tasks.chat.isWebSearchEnabled !== false
+          ),
         getProfileTools: () => profileOf(profileId)?.tools,
         getProfileHttp: () => profileOf(profileId)?.http,
         getProfileFilesAccess: () => profileOf(profileId)?.profileFilesAccess,
@@ -161,7 +164,10 @@ export function createQuickAiRequestRuntime(
             .join('\n'),
         getMaxStepCount: () => maxToolStepsOf(deps.getUserConfig()?.llm),
         warn: (message) => deps.warn(message, 'tools'),
-        commands: () => deps.getUserConfig()?.commands ?? [],
+        commands: () =>
+          deps.getUserConfig().isInDevelopment
+            ? (deps.getUserConfig().commands ?? [])
+            : [],
         operations: deps.operations,
         environment: deps.environment,
         commandRunLimitSec: () => deps.getUserConfig()?.commandRunTimeoutSec,

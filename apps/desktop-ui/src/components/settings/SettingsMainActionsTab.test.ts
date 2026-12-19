@@ -145,6 +145,15 @@ describe('SettingsMainActionsTab.vue', () => {
     context.draft.value.dialog.isEnabled = true
     await wrapper.vm.$nextTick()
     expect(optionTexts(wrapper)).not.toContain('Development contribution')
+    expect(optionTexts(wrapper)).not.toContain('nav.dialog')
+    expect(optionTexts(wrapper)).not.toContain('action.voiceCommands…')
+    expect(optionTexts(wrapper)).not.toContain(
+      'action.askInCurrentChat: Assistant'
+    )
+    expect(optionTexts(wrapper)).toContain('action.quickAiRequest…')
+
+    context.draft.value.isInDevelopment = true
+    await wrapper.vm.$nextTick()
     expect(optionTexts(wrapper)).toContain('nav.dialog')
   })
 

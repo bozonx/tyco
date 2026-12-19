@@ -1,3 +1,4 @@
+import { isDialogAvailable } from '../lib/app/development-features'
 import { watch } from 'vue'
 import { defineStore } from 'pinia'
 import { APP_CONFIG } from '@tyco/shared'
@@ -74,7 +75,7 @@ export const useActionMenuStore = defineStore('actionMenu', () => {
         useVoiceReferenceStore().offer(text, nextActivationId)
       }
     },
-    canOpenDialog: () => desktopStore.userConfig.dialog.isEnabled,
+    canOpenDialog: () => isDialogAvailable(desktopStore.userConfig),
     canListen: () => Boolean(desktopStore.desktopState.canListen),
     saveOutput: async (text: string) => {
       await historyStore.saveOutput(text)
@@ -139,7 +140,7 @@ export const useActionMenuStore = defineStore('actionMenu', () => {
       }),
     minCorrectionLength: () => APP_CONFIG.minCorrectionLength,
     isMainActionVisible: (action) =>
-      isMainActionVisible(action, desktopStore.userConfig.isInDevelopment),
+      isMainActionVisible(action, desktopStore.userConfig),
     actionPages: () => desktopStore.userConfig.actionPages,
     commands: () => desktopStore.userConfig.commands,
     transformations: () => desktopStore.userConfig.transformations?.items,

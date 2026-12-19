@@ -151,8 +151,10 @@ export const NEW_ENTITY_ID = 'new'
 /** Sections shown only in development mode */
 const DEVELOPMENT_SECTION_IDS: readonly string[] = [
   'ai-profiles',
-  'chat',
+  'dialog',
   'commands',
+  'variables',
+  'tools',
   'correction',
   'editor',
 ]
@@ -245,7 +247,7 @@ export function buildSettingsNavigation(
   >
 ): SettingsNavigationGroup[] {
   const { translate } = sources
-  return SETTINGS_NAVIGATION_GROUPS.map((group) => {
+  return SETTINGS_NAVIGATION_GROUPS.flatMap((group) => {
     const items: NavigationItem[] = group.sections
       .filter(
         (section) =>
@@ -263,12 +265,15 @@ export function buildSettingsNavigation(
       )
       items.push(...sortedPlugins.map(pluginNavigationItem(translate)))
     }
-    return {
-      id: group.id,
-      label: 'labelKey' in group ? translate(group.labelKey) : undefined,
-      isTitle: 'isTitle' in group && group.isTitle,
-      items,
-    }
+    if (!items.length) return []
+    return [
+      {
+        id: group.id,
+        label: 'labelKey' in group ? translate(group.labelKey) : undefined,
+        isTitle: 'isTitle' in group && group.isTitle,
+        items,
+      },
+    ]
   })
 }
 
@@ -404,7 +409,8 @@ const CONFIG_SECTION_TABS: Record<string, SettingsSectionId> = {
   markdown: 'editor',
   quickWindow: 'correction',
   hotkeys: 'global-actions',
-  externalAccess: 'commands',
+  externalAccess: 'general',
+  variables: 'variables',
   commands: 'commands',
   translation: 'translations',
   actionPages: 'main-actions',

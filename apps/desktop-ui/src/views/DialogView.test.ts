@@ -33,6 +33,7 @@ describe('DialogView.vue', () => {
     desktop = await loadFakeDesktop({
       userConfig: {
         ...DEFAULT_USER_CONFIG,
+        isInDevelopment: true,
         dialog: { ...DEFAULT_USER_CONFIG.dialog, isEnabled: true },
       },
     })
@@ -237,7 +238,7 @@ describe('DialogView.vue', () => {
     wrapper.unmount()
   })
 
-  it('hides a subtitles window whose show command finished after disabling the dialog', async () => {
+  it('hides a subtitles window whose show command finished after disabling development mode', async () => {
     const dialog = useDialogStore()
     dialog.status = 'running'
     const entered = deferred()
@@ -252,7 +253,7 @@ describe('DialogView.vue', () => {
 
     const showing = dialog.showSubtitles()
     await entered.promise
-    desktop.setUserConfig({ dialog: { ...dialog.config, isEnabled: false } })
+    desktop.setUserConfig({ isInDevelopment: false })
     await flushPromises()
     show.resolve()
     await showing

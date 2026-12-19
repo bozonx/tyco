@@ -28,7 +28,10 @@ describe('SettingsChatPromptsTab', () => {
   })
 
   const mountTab = (config: Partial<UserConfig> = {}) => {
-    const context = createTestSettingsContext(config)
+    const context = createTestSettingsContext({
+      isInDevelopment: true,
+      ...config,
+    })
     const wrapper = mount(SettingsChatPromptsTab, {
       global: {
         plugins: [desktop.pinia],

@@ -1,4 +1,4 @@
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 
 import {
   type ChatPromptView,
@@ -12,13 +12,21 @@ export function useChatPrompts() {
   const desktopStore = useDesktopStore()
   const aiProfilesStore = useAiProfilesStore()
 
-  if (
-    desktopStore.userConfig.chatPrompts.items.some((prompt) => prompt.profileId)
+  const prompts = computed(() =>
+    desktopStore.userConfig.chatPrompts.items.filter(
+      (prompt) => desktopStore.userConfig.isInDevelopment || !prompt.profileId
+    )
   )
-    void aiProfilesStore.ensurePromptProfilesLoaded()
+  watch(
+    () => prompts.value.some((prompt) => prompt.profileId),
+    (hasProfilePrompts) => {
+      if (hasProfilePrompts) void aiProfilesStore.ensurePromptProfilesLoaded()
+    },
+    { immediate: true }
+  )
 
   const views = computed<ChatPromptView[]>(() =>
-    describeChatPrompts(desktopStore.userConfig.chatPrompts.items, {
+    describeChatPrompts(prompts.value, {
       profiles: aiProfilesStore.profiles,
       areProfilesLoaded: aiProfilesStore.areProfilesLoaded,
       confirmedMissingProfileIds: aiProfilesStore.confirmedMissingProfileIds,
@@ -28,7 +36,11 @@ export function useChatPrompts() {
 
   return {
     views,
-    profileLoadError: computed(() => aiProfilesStore.profileLoadError),
+    profileLoadError: computed(() =>
+      desktopStore.userConfig.isInDevelopment
+        ? aiProfilesStore.profileLoadError
+        : undefined
+    ),
     retryProfiles: aiProfilesStore.ensurePromptProfilesLoaded,
   }
 }

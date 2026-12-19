@@ -260,7 +260,10 @@ export function createChatStoreRuntime(deps: ChatStoreRuntimeDependencies) {
         model.messages.value.flatMap((message) => message.attachments || [])
       ),
     isAskAiWebEnabled: () =>
-      deps.getUserConfig()?.llm?.tasks.chat.isWebSearchEnabled,
+      Boolean(
+        deps.getUserConfig()?.isInDevelopment &&
+        deps.getUserConfig()?.llm.tasks.chat.isWebSearchEnabled !== false
+      ),
     getProfileTools: () => profile.value?.tools,
     getProfileHttp: () => profile.value?.http,
     getProfileFilesAccess: () => profile.value?.profileFilesAccess,
@@ -316,7 +319,10 @@ export function createChatStoreRuntime(deps: ChatStoreRuntimeDependencies) {
     },
     getMaxStepCount: () => maxToolStepsOf(deps.getUserConfig()?.llm),
     warn,
-    commands: () => deps.getUserConfig()?.commands ?? [],
+    commands: () =>
+      deps.getUserConfig()?.isInDevelopment
+        ? (deps.getUserConfig()?.commands ?? [])
+        : [],
     operations: deps.operations,
     environment: deps.environment,
     commandRunLimitSec: () => deps.getUserConfig()?.commandRunTimeoutSec,

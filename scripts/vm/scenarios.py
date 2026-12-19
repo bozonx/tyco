@@ -393,6 +393,17 @@ def run_scenarios(
         driver.invoke("save_user_config", {"baseConfig": before, "userConfig": after})
         return before
 
+    def set_external_selection(config, enabled):
+        config["isInDevelopment"] = True
+        config["externalAccess"]["canAccessSelection"] = enabled
+
+    def restore_external_selection(config, original):
+        if "isInDevelopment" in original:
+            config["isInDevelopment"] = original["isInDevelopment"]
+        else:
+            config.pop("isInDevelopment", None)
+        config["externalAccess"] = original["externalAccess"]
+
     def activate_quick(backend):
         ensure_receiver(backend)
         focus_receiver(backend)
@@ -461,7 +472,7 @@ def run_scenarios(
     def selection():
         ensure_receiver("wayland")
         original = update_config(
-            lambda config: config["externalAccess"].update(canAccessSelection=True)
+            lambda config: set_external_selection(config, True)
         )
         source = "prefix SOURCE suffix"
 
@@ -517,15 +528,13 @@ def run_scenarios(
             return "Real selection capture; only the middle fragment replaced; Esc leaves original document unchanged"
         finally:
             update_config(
-                lambda config: config["externalAccess"].update(
-                    original["externalAccess"]
-                )
+                lambda config: restore_external_selection(config, original)
             )
 
     def selection_permissions():
         ensure_receiver("wayland")
         original = update_config(
-            lambda config: config["externalAccess"].update(canAccessSelection=False)
+            lambda config: set_external_selection(config, False)
         )
         source = "Selection grant fixture"
         command = f"{prefix}/tyco-ctl open selection-actions --selection --json"
@@ -550,7 +559,7 @@ def run_scenarios(
             receiver_command("wayland", "reset", text=source, select=True)
             denied()
             update_config(
-                lambda config: config["externalAccess"].update(canAccessSelection=True)
+                lambda config: set_external_selection(config, True)
             )
             guest("env-run " + command)
             driver.window("quick", exclude=(main_handle,))
@@ -567,7 +576,7 @@ def run_scenarios(
                 ),
             )
             update_config(
-                lambda config: config["externalAccess"].update(canAccessSelection=False)
+                lambda config: set_external_selection(config, False)
             )
             focus_receiver("wayland")
             denied()
@@ -577,16 +586,14 @@ def run_scenarios(
             )
         finally:
             update_config(
-                lambda config: config["externalAccess"].update(
-                    original["externalAccess"]
-                )
+                lambda config: restore_external_selection(config, original)
             )
         return "CLI denied selection without grant, captured actual foreign selection after grant, and denied without activation after revocation; document unchanged"
 
     def empty_selection():
         ensure_receiver("wayland")
         original = update_config(
-            lambda config: config["externalAccess"].update(canAccessSelection=True)
+            lambda config: set_external_selection(config, True)
         )
         source = "Document without a selection"
         try:
@@ -610,9 +617,7 @@ def run_scenarios(
             )
         finally:
             update_config(
-                lambda config: config["externalAccess"].update(
-                    original["externalAccess"]
-                )
+                lambda config: restore_external_selection(config, original)
             )
         return "Actual unselected GTK document produced SelectionFailed; text and foreground focus preserved"
 
@@ -1193,7 +1198,7 @@ def run_scenarios(
         """Hotkey/CLI correction: no Tyco window, result in the foreign one."""
         ensure_receiver(backend)
         original = update_config(
-            lambda config: config["externalAccess"].update(canAccessSelection=True)
+            lambda config: set_external_selection(config, True)
         )
         source = selection_prefix + selection_source + selection_suffix
         expected = selection_prefix + selection_result + selection_suffix
@@ -1247,9 +1252,7 @@ def run_scenarios(
             return "Captured only the selected fragment, one model request, replaced in place; no Tyco window, focus and user clipboard kept"
         finally:
             update_config(
-                lambda config: config["externalAccess"].update(
-                    original["externalAccess"]
-                )
+                lambda config: restore_external_selection(config, original)
             )
 
     def correction_hotkey():

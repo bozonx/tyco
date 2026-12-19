@@ -7,8 +7,11 @@ import {
   type ProfileActionKind,
   type ShortcutSlots,
   type StandardActionId,
+  type UserConfig,
 } from '@tyco/shared'
 
+import { isDialogAvailable } from '../app/development-features'
+import { isPluginVisible } from '../plugins/development-plugins'
 import { slotList } from '../shortcut-slots/shortcut-slots'
 
 function isValidActionSlot(slot: unknown): slot is MainActionConfig {
@@ -108,10 +111,37 @@ export function normalizeMainActions(
   return slotList(filtered)
 }
 
-/** All configured actions are visible in the settings and action menu. */
 export function isMainActionVisible(
-  _action: MainActionConfig,
-  _isInDevelopment?: boolean | undefined
+  action: MainActionConfig,
+  config: Pick<UserConfig, 'isInDevelopment' | 'dialog' | 'chatPrompts'>
 ): boolean {
-  return true
+  switch (action.type) {
+    case 'plugin':
+      return isPluginVisible(
+        action.actionId.split(':')[0],
+        config.isInDevelopment
+      )
+    case 'standard':
+      switch (action.actionId) {
+        case 'openDialog':
+          return isDialogAvailable(config)
+        case 'voiceCommands':
+          return Boolean(config.isInDevelopment)
+        default:
+          return true
+      }
+    case 'command':
+    case 'profile':
+    case 'profileChat':
+      return Boolean(config.isInDevelopment)
+    case 'chatPrompt':
+      return (
+        Boolean(config.isInDevelopment) ||
+        !config.chatPrompts.items.find(
+          (prompt) => prompt.id === action.promptId
+        )?.profileId
+      )
+    default:
+      return true
+  }
 }

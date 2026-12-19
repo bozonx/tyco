@@ -5,7 +5,7 @@
       :info="t('settings.chatPromptsHint')"
     >
       <InlineNotice
-        v-if="aiProfilesStore.profileLoadError"
+        v-if="userConfig.isInDevelopment && aiProfilesStore.profileLoadError"
         kind="error"
         :message="aiProfilesStore.profileLoadError"
       >
@@ -22,25 +22,25 @@
       </template>
 
       <StateMessage
-        v-if="!prompts.length"
+        v-if="!visiblePrompts.length"
         class="chat-prompts-empty"
         :message="t('chatPrompts.empty')"
       />
 
       <div v-else ref="listRef" class="chat-prompts-list">
         <div
-          v-for="(prompt, index) in prompts"
+          v-for="({ prompt, index }, visibleIndex) in visiblePrompts"
           :key="prompt.id"
           data-sortable-item
           class="chat-prompt-card"
           :class="{
             'is-sorting': isSorting,
-            'is-dragged': draggedIndex === index,
+            'is-dragged': draggedIndex === visibleIndex,
           }"
-          :style="itemStyle(index)"
+          :style="itemStyle(visibleIndex)"
         >
           <div class="chat-prompt-card-drag">
-            <DragHandle @drag="startDrag(index, $event)" />
+            <DragHandle @drag="startDrag(visibleIndex, $event)" />
           </div>
           <div class="chat-prompt-card-content">
             <div class="chat-prompt-card-row">
@@ -52,6 +52,7 @@
                 @update:model-value="updatePrompt(index, { name: $event })"
               />
               <FieldSelect
+                v-if="userConfig.isInDevelopment"
                 class="chat-prompt-card-profile"
                 :model-value="configProfileKey(prompt)"
                 :options="profileOptions(prompt)"
@@ -61,12 +62,14 @@
               />
             </div>
             <InlineNotice
-              v-if="isWorkspaceDisconnected(prompt)"
+              v-if="
+                userConfig.isInDevelopment && isWorkspaceDisconnected(prompt)
+              "
               kind="info"
               :message="t('chatPrompts.workspaceDisconnectedHint')"
             />
             <InlineNotice
-              v-else-if="isProfileMissing(prompt)"
+              v-else-if="userConfig.isInDevelopment && isProfileMissing(prompt)"
               kind="warning"
               :message="t('chatPrompts.profileMissing')"
             />
@@ -149,7 +152,8 @@ const aiProfilesStore = useAiProfilesStore()
 
 /** Loads the profiles the prompts may be given, again after a failure */
 const loadProfiles = () => {
-  void aiProfilesStore.ensurePromptProfilesLoaded()
+  if (userConfig.value.isInDevelopment)
+    void aiProfilesStore.ensurePromptProfilesLoaded()
 }
 loadProfiles()
 
@@ -159,6 +163,13 @@ const chatPrompts = computed<ChatPromptsConfig>(
   () => userConfig.value.chatPrompts
 )
 const prompts = computed(() => chatPrompts.value.items)
+const visiblePrompts = computed(() =>
+  prompts.value.flatMap((prompt, index) =>
+    userConfig.value.isInDevelopment || !prompt.profileId
+      ? [{ prompt, index }]
+      : []
+  )
+)
 
 function setPrompts(items: ChatPromptConfig[]) {
   userConfig.value.chatPrompts = { ...chatPrompts.value, items }
@@ -166,7 +177,18 @@ function setPrompts(items: ChatPromptConfig[]) {
 
 const { draggedIndex, isSorting, startDrag, itemOffset } = useSortableList(
   listRef,
-  (from, to) => setPrompts(moveChatPrompt(prompts.value, from, to))
+  (from, to) => {
+    const reordered = moveChatPrompt(
+      visiblePrompts.value.map(({ prompt }) => prompt),
+      from,
+      to
+    )
+    const items = [...prompts.value]
+    visiblePrompts.value.forEach(({ index }, position) => {
+      items[index] = reordered[position]
+    })
+    setPrompts(items)
+  }
 )
 
 const itemStyle = (index: number): CSSProperties | undefined => {

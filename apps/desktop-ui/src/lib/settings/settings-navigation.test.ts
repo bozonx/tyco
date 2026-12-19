@@ -31,6 +31,9 @@ describe('settings navigation', () => {
         .flatMap((group) => group.items)
         .some((item) => item.id === 'ai-profiles')
     ).toBe(false)
+    expect(
+      buildSettingsNavigation(hiddenSources).map(({ id }) => id)
+    ).not.toContain('automation')
     for (const tab of [
       'ai-profiles',
       'ai-profiles:overview',
@@ -39,7 +42,9 @@ describe('settings navigation', () => {
       'ai-project:new',
       'ai-project:notes',
       'commands',
-      'chat',
+      'variables',
+      'tools',
+      'dialog',
       'correction',
       'editor',
     ]) {
@@ -55,7 +60,7 @@ describe('settings navigation', () => {
       buildSettingsNavigation(hiddenSources)
         .flatMap((group) => group.items)
         .some((item) => item.id === 'chat')
-    ).toBe(false)
+    ).toBe(true)
     expect(
       buildSettingsNavigation(hiddenSources)
         .flatMap((group) => group.items)

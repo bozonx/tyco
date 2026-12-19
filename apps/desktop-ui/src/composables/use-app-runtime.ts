@@ -1,3 +1,4 @@
+import { isDialogAvailable } from '../lib/app/development-features'
 import { nextTick, onMounted, onUnmounted, onScopeDispose, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
@@ -154,7 +155,7 @@ export function useAppRuntime() {
   const startPage = createStartPage({
     storage: browserStorage,
     getConfig: () => desktopStore.savedUserConfig.mainWindow,
-    isDialogEnabled: () => Boolean(desktopStore.userConfig.dialog?.isEnabled),
+    isDialogEnabled: () => isDialogAvailable(desktopStore.userConfig),
     isInDevelopment: () => Boolean(desktopStore.userConfig.isInDevelopment),
     hasProfile: (profileId) =>
       aiProfilesStore.isLoaded

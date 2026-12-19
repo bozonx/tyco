@@ -9,6 +9,28 @@ import { installVoice } from './support/voice'
 
 test.use({ windowLabel: 'quick' })
 
+test.describe('quick AI request outside development mode', () => {
+  test.use({ startMode: ActivationMode.QUICK_AI_REQUEST })
+
+  test('offers the base request and a transition to Ask AI', async ({
+    page,
+    desktop,
+  }) => {
+    desktop.userConfig.isInDevelopment = false
+    installQuickWindow(desktop)
+    installLlm(desktop)
+    desktop.handle('list_recent_quick_request_prompts', () => [])
+    await page.goto('/')
+
+    await expect(page.getByRole('button', { name: 'Go to chat' })).toBeVisible()
+    await expect(
+      page
+        .locator('.quick-ai-model-field')
+        .filter({ has: page.locator('.quick-ai-select') })
+    ).toHaveCount(0)
+  })
+})
+
 test.describe('quick input', () => {
   test.use({ startMode: ActivationMode.QUICK_INPUT })
 

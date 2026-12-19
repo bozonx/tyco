@@ -24,7 +24,7 @@
         <FieldRow :label="t('settings.baseUrl')">
           <ActionTemplateField
             without-text
-            can-use-variables
+            :can-use-variables="canUseVariables"
             :model-value="provider.baseUrl || ''"
             placeholder="http://localhost:11434/v1"
             @update:model-value="emit('update', { baseUrl: $event })"
@@ -159,6 +159,7 @@ const props = defineProps<{
   expanded: boolean
   provider: LlmProvider
   label: string
+  canUseVariables: boolean
   llm: LlmConfig
   settings: ReturnType<typeof createLlmSettingsModel>
   secrets: SecretsStatus

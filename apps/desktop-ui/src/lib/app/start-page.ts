@@ -44,7 +44,7 @@ export interface StartPageDependencies {
   storage: () => Pick<Storage, 'getItem' | 'setItem'> | null | undefined
   getConfig: () => MainWindowConfig
   isDialogEnabled: () => boolean
-  /** Ask AI and the profile chats are shown in development mode only */
+  /** Profile chats and the dialog require development mode. */
   isInDevelopment: () => boolean
   /** Whether a profile exists; `undefined` while the profiles are not read */
   hasProfile: (profileId: string) => boolean | undefined
@@ -75,10 +75,10 @@ export function createStartPage(deps: StartPageDependencies) {
   }
 
   function isAvailable(page: MainPage): boolean {
-    if (page.path === APP_ROUTES.DIALOG.path) return deps.isDialogEnabled()
-    if (page.path !== APP_ROUTES.CHAT.path) return true
-    if (!deps.isInDevelopment()) return false
-    return !page.profileId || deps.hasProfile(page.profileId) !== false
+    if (page.path === APP_ROUTES.DIALOG.path)
+      return deps.isInDevelopment() && deps.isDialogEnabled()
+    if (!page.profileId) return true
+    return deps.isInDevelopment() && deps.hasProfile(page.profileId) !== false
   }
 
   function configuredPage(): MainPage | null {
@@ -165,10 +165,10 @@ export function startPageOptions(sources: {
     { id: 'last', name: labels.last },
     { id: 'editor', name: labels.editor },
   ]
-  if (sources.isDialogEnabled)
+  if (sources.isInDevelopment && sources.isDialogEnabled)
     options.push({ id: 'dialog', name: labels.dialog })
+  options.push({ id: 'chat', name: labels.chat })
   if (sources.isInDevelopment) {
-    options.push({ id: 'chat', name: labels.chat })
     for (const profile of sources.profiles)
       options.push({
         id: `${PROFILE_OPTION_PREFIX}${profile.id}`,
@@ -176,7 +176,10 @@ export function startPageOptions(sources: {
       })
   }
   const selected = startPageOptionId(sources.config)
-  if (!options.some((option) => option.id === selected)) {
+  if (
+    sources.isInDevelopment &&
+    !options.some((option) => option.id === selected)
+  ) {
     const known = selected.startsWith(PROFILE_OPTION_PREFIX)
       ? sources.profiles.find(
           (profile) =>
