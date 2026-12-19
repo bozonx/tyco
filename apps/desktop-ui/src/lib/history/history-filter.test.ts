@@ -3,6 +3,7 @@ import type { EditorHistoryItem } from '@tyco/shared'
 
 import {
   HISTORY_FILTERS,
+  availableHistoryFilters,
   filterEditorHistory,
   filterHistoryByProfile,
   historyFilterOfOrigin,
@@ -54,6 +55,24 @@ describe('history filter', () => {
     item('old'),
   ]
   const ids = (list: EditorHistoryItem[]) => list.map(({ id }) => id)
+
+  it('offers only the categories with matching entries', () => {
+    const answer = item('answer', { kind: 'output', origin: 'quickAiRequest' })
+    expect(availableHistoryFilters([])).toEqual(['all'])
+    expect(availableHistoryFilters([answer])).toEqual(['all'])
+    expect(availableHistoryFilters([items[4], items[6]])).toEqual([
+      'all',
+      'textProcessing',
+      'commands',
+      'problems',
+    ])
+    expect(
+      availableHistoryFilters([
+        items[1],
+        item('plugin', { kind: 'output', origin: 'plugin' }),
+      ])
+    ).toEqual(['all', 'input', 'plugins'])
+  })
 
   it('shows every entry, old ones without an origin too, by default', () => {
     expect(ids(filterEditorHistory(items, 'all'))).toEqual([

@@ -20,18 +20,19 @@
             v-model="searchQuery"
             :placeholder="t('input.historySearchPlaceholder')"
           />
-          <div class="history-filters">
+          <div
+            v-if="filterOptions.length > 1 || canFilterByProfile"
+            class="history-filters"
+          >
             <SegmentedControl
+              v-if="filterOptions.length > 1"
               v-model="filter"
               size="sm"
               :label="t('history.filterLabel')"
               :options="filterOptions"
             />
             <FieldSelect
-              v-if="
-                desktopStore.userConfig.isInDevelopment &&
-                profileOptions.length > 2
-              "
+              v-if="canFilterByProfile"
               v-model="profileFilter"
               size="sm"
               class="history-profile-select"
@@ -117,10 +118,10 @@ import { isEditorHistoryInSession } from '../lib/history/editor-history-storage'
 import {
   ALL_HISTORY_PROFILES,
   DEFAULT_HISTORY_FILTER,
-  HISTORY_FILTERS,
   type HistoryFilter,
   type HistoryProfileFilter,
   NO_HISTORY_PROFILE,
+  availableHistoryFilters,
   filterEditorHistory,
   filterHistoryByProfile,
   historyFilterOfOrigin,
@@ -183,20 +184,36 @@ const FILTER_LABELS: Record<HistoryFilter, string> = {
   plugins: 'history.filterPlugins',
   problems: 'history.filterProblems',
 }
-const hasPluginEntries = computed(() =>
-  historyStore.editorHistory.some((item) => item.origin === 'plugin')
+const availableFilters = computed(() =>
+  availableHistoryFilters(historyStore.editorHistory)
 )
 const filterOptions = computed(() =>
-  HISTORY_FILTERS.filter(
-    (id) => id !== 'plugins' || hasPluginEntries.value || filter.value === id
-  ).map((id) => ({
+  availableFilters.value.map((id) => ({
     id,
     name: t(FILTER_LABELS[id]),
     ...(id === 'problems' && { title: t('history.filterProblemsHint') }),
   }))
 )
 
-const filter = ref<HistoryFilter>(DEFAULT_HISTORY_FILTER)
+const requestedFilter = ref<HistoryFilter>(DEFAULT_HISTORY_FILTER)
+const filter = computed({
+  get: () =>
+    availableFilters.value.includes(requestedFilter.value)
+      ? requestedFilter.value
+      : DEFAULT_HISTORY_FILTER,
+  set: (value: HistoryFilter) => {
+    requestedFilter.value = value
+  },
+})
+// A filter requested by an activation may arrive with the next history load.
+watch(availableFilters, (next, previous) => {
+  if (
+    previous.includes(requestedFilter.value) &&
+    !next.includes(requestedFilter.value)
+  ) {
+    requestedFilter.value = DEFAULT_HISTORY_FILTER
+  }
+})
 const isFiltered = computed(() => filter.value !== DEFAULT_HISTORY_FILTER)
 // an activation may open the history filtered, e.g. from the quick input
 watch(
@@ -226,6 +243,10 @@ const profileOptions = computed(() => [
   { id: NO_HISTORY_PROFILE, name: t('history.noProfile') },
   ...aiProfilesStore.profiles.map(({ id, name }) => ({ id, name })),
 ])
+const canFilterByProfile = computed(
+  () =>
+    desktopStore.userConfig.isInDevelopment && profileOptions.value.length > 2
+)
 // a profile deleted while chosen leaves nothing to show
 watch(profileNames, (names) => {
   if (

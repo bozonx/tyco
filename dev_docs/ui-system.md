@@ -178,9 +178,10 @@ The editor history page filters by purpose, not by stored field
 (`lib/history/history-filter.ts`): Input (quick input, dictation, system
 audio), Text processing (correction, styling, transformation, translation),
 Commands (AI commands, voice commands, command, external and quiet runs),
-Plugins (shown once a plugin added an entry) and Problems. An entry may match
-several; quick request answers appear under All only and link back to their
-chat. A profile select narrows any of them. Search (`history-search.ts`)
+Plugins and Problems. A category appears when at least one retained entry
+matches it, regardless of the development setting or the current search.
+An entry may match several categories. Quick request answers appear under
+All and link back to their chat. A profile select narrows any category. Search (`history-search.ts`)
 matches every word in any order, ignoring case, diacritics and ё, across the
 text, the original, the label, the instruction and the profile name.
 

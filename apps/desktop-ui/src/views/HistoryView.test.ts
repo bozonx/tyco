@@ -302,6 +302,54 @@ describe('HistoryView.vue', () => {
     ])
   })
 
+  it('keeps the commands filter for saved runs after development mode is disabled', async () => {
+    desktop.backend.history = [
+      { id: 'answer', kind: 'output', text: 'Answer', createdAt: 1 },
+      {
+        id: 'run',
+        kind: 'output',
+        origin: 'commandRun',
+        text: 'Command result',
+        createdAt: 2,
+      },
+    ]
+    const wrapper = mount(HistoryView, {
+      global: {
+        stubs: {
+          HistoryList: {
+            props: ['items'],
+            emits: ['action'],
+            template: `<div><slot name="search" />
+              <button v-for="item in items" :key="item.id"
+                @click="$emit('action', 'remove', item)">{{ item.value }}</button>
+              </div>`,
+          },
+        },
+      },
+    })
+    await flushPromises()
+
+    const categories = () =>
+      wrapper
+        .findAll('input[type="radio"]')
+        .map((radio) => radio.attributes('value'))
+    expect(categories()).toEqual(['all', 'commands'])
+    await wrapper.get('input[value="commands"]').setValue(true)
+    expect(wrapper.text()).toContain('Command result')
+    expect(wrapper.text()).not.toContain('Answer')
+
+    desktop.setUserConfig({ isInDevelopment: false })
+    await flushPromises()
+    expect(categories()).toEqual(['all', 'commands'])
+    expect(wrapper.text()).toContain('Command result')
+    expect(wrapper.text()).not.toContain('Answer')
+
+    await wrapper.get('button').trigger('click')
+    await flushPromises()
+    expect(categories()).toEqual([])
+    expect(wrapper.text()).toContain('Answer')
+  })
+
   it('opens filtered by the origin of the activation', async () => {
     const historyStore = useHistoryStore()
     vi.spyOn(historyStore, 'loadEditorHistory').mockImplementation(async () => {

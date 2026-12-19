@@ -116,6 +116,18 @@ const MATCHERS: Record<
   problems: isProblemHistoryItem,
 }
 
+/**
+ * The categories represented in the complete history, before search or
+ * filtering.
+ */
+export function availableHistoryFilters(
+  items: readonly FilteredItem[]
+): HistoryFilter[] {
+  return HISTORY_FILTERS.filter(
+    (filter) => filter === 'all' || items.some(MATCHERS[filter])
+  )
+}
+
 export function filterEditorHistory<T extends FilteredItem>(
   items: readonly T[],
   filter: HistoryFilter
