@@ -4,6 +4,7 @@ import json
 import shlex
 import subprocess
 import time
+from copy import deepcopy
 
 from tray import tyco_tray_menu
 from vmlib import StepFailed, wait_for
@@ -159,7 +160,15 @@ def run_lifecycle_checks(
         return "Three real ScreenSaver lock/PAM unlock cycles; same boot; physical hotkey restored after each"
 
     def reboot():
-        evidence = []
+        driver = get_driver()
+        driver.window("main", ".cm-editor")
+        base = driver.invoke("get_desktop_state")["settings"]["userConfig"]
+        config = deepcopy(base)
+        theme = "light" if base["appearance"]["theme"] == "dark" else "dark"
+        config["appearance"]["theme"] = theme
+        driver.invoke("save_user_config", {"baseConfig": base, "userConfig": config})
+        report["rebootExpectedTheme"] = theme
+        evidence = report.setdefault("reboots", [])
         for _ in range(3):
             before = boot_id()
             get_driver().stop()
@@ -175,16 +184,15 @@ def run_lifecycle_checks(
             driver = recover()
             after = boot_id()
             require(after != before, "Reboot did not change boot ID")
+            actual_theme = driver.invoke("get_desktop_state")["settings"]["userConfig"][
+                "appearance"
+            ]["theme"]
+            evidence.append({"before": before, "after": after, "theme": actual_theme})
             require(
-                driver.invoke("get_desktop_state")["settings"]["userConfig"][
-                    "appearance"
-                ]["theme"]
-                == "dark",
-                "Reboot lost saved configuration",
+                actual_theme == theme,
+                f"Reboot lost saved configuration: expected {theme}, got {actual_theme}",
             )
             verify_hotkey()
-            evidence.append({"before": before, "after": after})
-        report["reboots"] = evidence
         return "Three actual reboots with new boot IDs; desktop, configuration and physical hotkey recovered"
 
     def logout_login():

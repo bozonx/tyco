@@ -357,6 +357,30 @@ class QmpTests(unittest.TestCase):
 
 
 class PreflightTests(unittest.TestCase):
+    def test_local_ssh_port_does_not_change_the_profile(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            profile = root / "vm.json"
+            profile.write_text(
+                json.dumps({"name": "fedora", "ssh_port": 2253, "user": "tester"})
+            )
+            local = root / "local.json"
+            local.write_text(
+                json.dumps(
+                    {
+                        "fedora": {
+                            "base": "base.qcow2",
+                            "ssh_key": "key",
+                            "directory": "manual",
+                            "ssh_port": 2256,
+                        }
+                    }
+                )
+            )
+            vm = Vm(profile, local_config=local, inventory=True)
+            self.assertEqual(vm.port, 2256)
+            self.assertEqual(vm.config["ssh_port"], 2253)
+
     def test_prepared_base_can_be_reached_through_its_historical_path(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -729,6 +753,10 @@ class RequestedScopeTests(unittest.TestCase):
         self.assertEqual(requested_isolated_cases("VM-16.reboot"), ["VM-16.reboot"])
         self.assertEqual(len(requested_isolated_cases("VM-16")), 4)
         self.assertEqual(requested_isolated_cases("VM-16.typo"), [])
+        self.assertEqual(
+            requested_isolated_cases("VM-23"), ["VM-23.plasma-shell-restart"]
+        )
+        self.assertEqual(requested_isolated_cases("VM-23", is_gnome=True), [])
 
     def test_unknown_target_cannot_pass_only_bootstrap_checks(self):
         from run import unmatched_requests

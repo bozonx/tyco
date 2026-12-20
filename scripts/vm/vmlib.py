@@ -254,7 +254,7 @@ class Vm:
         self.prepared = self.directory / "prepared.qcow2"
         self.base = self.original_base if prepare else self.prepared
         self.key = (key_root / Path(host["ssh_key"]).expanduser()).resolve()
-        self.port = int(self.config["ssh_port"])
+        self.port = int(host.get("ssh_port", self.config["ssh_port"]))
         self.user = self.config["user"]
         self.run_dir = (
             self.directory

@@ -12,9 +12,7 @@ stand from the [VM setup instructions](../scripts/vm/README.md). Use the
 same profile and stand directory as in automation.
 
 ```sh
-pnpm test:vm --suite manual \
-  --profile scripts/vm/profiles/fedora44-kde.json \
-  --vm dev_files/vm/fedora44-kde-current \
+pnpm test:vm:manual \
   --artifact /path/to/candidate.AppImage --ctl /path/to/tyco-ctl
 ```
 
@@ -24,6 +22,17 @@ candidate through the desktop as a user would. Follow the release's documented
 installation steps when checking packaging. The runner stages the files and
 opens the guest window. Enter in the **host terminal** shuts the guest down.
 Use `--keep` if the disposable disk is needed for diagnosis.
+
+The Fedora command uses the configured Fedora stand and sets up two virtual
+VGA outputs at 100% and 150%. Adjust them in KDE System Settings under Display &
+Monitor. QEMU exposes each display through its View menu. For a single-output
+run, use `pnpm test:vm --suite manual`. For Ubuntu GNOME, use that command with
+`--profile scripts/vm/profiles/ubuntu2604-gnome.json`.
+
+Edit the generated `manual-acceptance.md` at the host path printed by the
+runner. The guest copy in `~/tyco-vm` is available for reference.
+For upgrade acceptance, pass `--previous-artifact /path/to/older.AppImage`
+to stage the prior release as `~/tyco-vm/Previous.AppImage`.
 
 Use test files and credentials. A new run starts with fresh guest state.
 Keep local screenshots free of secrets. The runner's result describes the VM

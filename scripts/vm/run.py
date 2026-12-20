@@ -33,6 +33,7 @@ ISOLATED_CASES = (
     "VM-16.suspend-resume",
     "VM-16.logout-login",
     "VM-16.reboot",
+    "VM-23.plasma-shell-restart",
 )
 
 
@@ -63,14 +64,17 @@ def snapshot_runner(source, destination):
     return {path.name: sha256(path) for path in sorted(destination.iterdir())}
 
 
-def requested_isolated_cases(requested):
+def requested_isolated_cases(requested, *, is_gnome=False):
     return [
         case
         for case in ISOLATED_CASES
-        if not requested
-        or any(
-            case == request or case.startswith(request + ".")
-            for request in requested.split(",")
+        if (not is_gnome or case != "VM-23.plasma-shell-restart")
+        and (
+            not requested
+            or any(
+                case == request or case.startswith(request + ".")
+                for request in requested.split(",")
+            )
         )
     ]
 
@@ -104,7 +108,7 @@ def main():
     parser.add_argument(
         "--previous-artifact",
         type=Path,
-        help="Actual older release AppImage for package upgrade acceptance",
+        help="Actual older release AppImage for package or manual upgrade acceptance",
     )
     parser.add_argument(
         "--driver", type=Path, default=ROOT / "dev_files/vm/tools/tauri-driver"
@@ -137,9 +141,16 @@ def main():
     parser.add_argument("--isolated-case", help=argparse.SUPPRESS)
     parser.add_argument("--show", action="store_true")
     parser.add_argument("--keep", action="store_true")
+    parser.add_argument(
+        "--manual-two-displays",
+        action="store_true",
+        help="Add a second virtual VGA output for KDE manual acceptance",
+    )
     args = parser.parse_args()
     if args.suite == "manual" and not sys.stdin.isatty():
         parser.error("Manual acceptance requires an interactive terminal")
+    if args.manual_two_displays and args.suite != "manual":
+        parser.error("--manual-two-displays requires --suite manual")
     if args.stress and args.suite == "smoke":
         args.suite = "native"
     if args.cycles is None:
@@ -166,12 +177,13 @@ def main():
     if args.suite != "prepare" and (not args.artifact or not args.artifact.is_file()):
         parser.error("--artifact must name an embedded-assets executable or AppImage")
     if args.previous_artifact and (
-        args.suite != "package"
+        args.suite not in ("package", "manual")
+        or args.artifact.suffix != ".AppImage"
         or not args.previous_artifact.is_file()
         or args.previous_artifact.suffix != ".AppImage"
     ):
         parser.error(
-            "--previous-artifact requires an existing AppImage and --suite package"
+            "--previous-artifact requires two existing AppImages and --suite package or manual"
         )
     if args.suite == "package" and args.artifact.suffix != ".AppImage":
         parser.error("Fedora package acceptance requires an AppImage")
@@ -190,7 +202,11 @@ def main():
     if args.isolated_case == "VM-16.suspend-resume":
         vm.machine = "pc"
     is_gnome = vm.config["desktop"] == "GNOME"
-    vm.extra_display = args.isolated_case == "VM-11.multi-monitor"
+    if args.manual_two_displays and vm.config["desktop"] != "KDE":
+        parser.error("--manual-two-displays requires a KDE profile")
+    vm.extra_display = (
+        args.isolated_case == "VM-11.multi-monitor" or args.manual_two_displays
+    )
     scripts = vm.run_dir / "runner"
     runner_hashes = snapshot_runner(SCRIPTS, scripts)
     # Later imports and guest fixtures use these immutable per-run copies.
@@ -202,6 +218,7 @@ def main():
         "scope": "targeted" if args.only else "suite",
         "requestedChecks": args.only,
         "profile": vm.config,
+        "sshPort": vm.port,
         "machine": vm.machine,
         "extraDisplay": vm.extra_display,
         "source": source_identity(),
@@ -527,7 +544,7 @@ def main():
         ):
             raise StepFailed("Only GNOME and KDE Wayland sessions are implemented")
         if args.suite == "native" and not args.isolated_case:
-            for identifier in requested_isolated_cases(args.only):
+            for identifier in requested_isolated_cases(args.only, is_gnome=is_gnome):
                 command = [
                     sys.executable,
                     str(SCRIPTS / "run.py"),
@@ -601,9 +618,10 @@ def main():
                     + str(child_report_path),
                 )
             if args.only and all(
-                request in ("VM-03.cancel", "VM-11.multi-monitor")
+                request in ISOLATED_CASES
                 or request == "VM-16"
                 or request.startswith("VM-16.")
+                or request == "VM-23"
                 for request in args.only.split(",")
             ):
                 for request in unmatched_requests(args.only, report["checks"]):
@@ -763,9 +781,19 @@ def main():
                 ):
                     raise StepFailed("Previous artifact changed during guest transfer")
             if args.suite == "manual":
+                from manual import configure_displays, write_checklist
+
+                if args.manual_two_displays:
+                    configure_displays(vm.run_dir, guest)
+                    record(
+                        "MANUAL.DISPLAYS", "PASS", "Two active KDE outputs at 100% and 150%"
+                    )
+                checklist = write_checklist(vm.run_dir, report)
+                report["operatorChecklist"] = checklist.name
+                vm.copy_to(checklist, "tyco-vm/")
                 print(
                     f"Open ~/tyco-vm/{application} in the guest desktop.\n"
-                    f"Record operator verdicts separately from {vm.run_dir / 'report.json'}.\n"
+                    f"Record operator verdicts on the host in {checklist}.\n"
                     "Press Enter here when finished to shut down the guest.",
                     flush=True,
                 )

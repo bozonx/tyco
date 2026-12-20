@@ -273,6 +273,11 @@ Wayland — через портал Screenshot без диалога (стары
 - AppImage на Wayland иногда ломается из-за вшитых библиотек (EGL, Mesa).
 - Flatpak: см. «Вставка в другие окна» выше.
 
+На Fedora 44 KDE Wayland embedded-бинарник, собранный на базе Ubuntu 24.04,
+использует системный WebKitGTK гостя. Для выпуска отдельно проверяется
+AppImage с его runtime. Сценарии KWin, порталов, трея и двух экранов используют
+реальную сессию Plasma. [Команды и критерии VM-проверок](vm-testing.md).
+
 ## 4. Windows
 
 - Трекер окон — `windows/foreground_tracker.rs`, см. §2.

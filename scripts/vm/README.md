@@ -5,7 +5,10 @@ qemu-img, SSH/SCP and access to `/dev/kvm` are required. Copy
 [`local.example.json`](local.example.json) to `dev_files/vm/local.json` and set
 each stand's `base`, `ssh_key` and `directory`. Relative paths in that file
 resolve from its directory. Use `--local-config` to select another file.
-The versioned profiles define the guest settings.
+The versioned profiles define the guest settings and the default SSH ports.
+Override `ssh_port` in a separate local config and use a separate stand directory
+to run a manual desktop alongside automation. Both directories may use
+the same read-only prepared disk and its manifest.
 
 All generated images, binaries, known hosts and detailed results live in the
 ignored `dev_files/vm/` directory. `--vm` overrides the stand directory for an
@@ -31,8 +34,9 @@ check is blocked. Windows acceptance is tracked in the release plan.
 ## Prepare once
 
 The local desktop-test Docker image supplies tauri-driver 2.0.5, WebKitWebDriver
-and its private ICU libraries. If missing, build the image directly using the
-versions pinned by the current repository:
+and its private ICU libraries. AppImage bundling also needs `patchelf`. If the
+image is missing or predates the dependency, build it directly using the versions
+pinned by the current repository:
 
 ```sh
 playwright_version=$(node -p "require('./apps/desktop-ui/package.json').devDependencies['@playwright/test']")
@@ -120,10 +124,10 @@ Run the complete Fedora native suite with:
 pnpm test:vm --suite native --artifact "src-tauri/target/container/debug/bundle/appimage/TyCo - typing companion_0.1.0_amd64.AppImage" --ctl src-tauri/target/container/debug/tyco-ctl
 ```
 
-Portal cancellation and each session transition run in separate disposable VMs,
-then the remaining cases run in a fresh VM. Each run freezes its Python/JS runner
-files and records their hashes; later source edits cannot alter that running
-snapshot.
+Portal cancellation, the Plasma shell restart and each session transition run
+in separate disposable VMs, then the remaining cases run in a fresh VM. Each run
+freezes its Python/JS runner files and records their hashes. Later source edits
+cannot alter that running snapshot.
 
 Input dependency tests deny actual KDE Remote Control requests when the
 RemoteDesktop fallback is offered. `VM-09.portal-fallback` separately removes
@@ -255,8 +259,12 @@ python3 scripts/vm/run.py --profile scripts/vm/profiles/ubuntu2604-gnome.json --
 Use `--suite manual` from an interactive terminal on a graphical host. Pass
 the same profile, local config and candidate artifact as for automated
 testing. The runner opens QEMU, verifies the guest session and artifact
-transfer, then waits for Enter. Open the staged artifact from `~/tyco-vm`
-inside the guest. Report checklist results separately using the
+transfer, generates a worksheet in the run directory, then waits for Enter.
+For Fedora, `pnpm test:vm:manual --artifact /path/to/candidate --ctl /path/to/tyco-ctl`
+also configures two virtual displays at 100% and 150% through KScreen. The initial
+output state is saved as `manual-displays.json`. Open the staged artifact from
+`~/tyco-vm` inside the guest. Record operator verdicts in `manual-acceptance.md`
+using the
 [manual acceptance guide](../../docs/manual-acceptance.md).
 
 ## Run levels and acceptance policy

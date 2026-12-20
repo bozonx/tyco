@@ -28,8 +28,13 @@ def main():
     home = (ROOT / "dev_files/vm/build-home").resolve()
     home.mkdir(parents=True, exist_ok=True)
     target = ROOT / "src-tauri/target/container"
+    bundle_preflight = [] if args.no_bundle else [
+        "command -v patchelf > /dev/null || "
+        "{ echo 'Rebuild the desktop-smoke image with patchelf before bundling an AppImage' >&2; exit 1; }"
+    ]
     script = " && ".join(
         [
+            *bundle_preflight,
             'mkdir -p "$HOME/bin"',
             'corepack enable --install-directory "$HOME/bin"',
             'export PATH="$HOME/bin:$PATH"',

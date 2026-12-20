@@ -225,6 +225,42 @@ def run_scenarios(
         script = "from pathlib import Path; p=Path.home()/'.local/state/com.tyco.app/logs/tyco.log'; print(p.read_text().count('Activated QuickInput from Hotkey'))"
         return int(vm.ssh("python3 -c " + shlex.quote(script)).strip())
 
+    def wait_for_quick_focus(activation_id):
+        focus = {}
+
+        def observe():
+            windows = json.loads(vm.ssh("cat tyco-vm/windows.json"))
+            focus["activeWindowId"] = windows["activeWindowId"]
+            focus["activeWindow"] = next(
+                (
+                    window
+                    for window in windows["windows"]
+                    if window["id"] == windows["activeWindowId"]
+                ),
+                None,
+            )
+            focus["webview"] = driver.execute(
+                "return { hasFocus: document.hasFocus(), "
+                "textareaActive: document.activeElement === document.querySelector('textarea') }"
+            )
+            return (
+                focus["activeWindow"]
+                and focus["activeWindow"]["resourceClass"] == "tyco"
+                and focus["webview"]["hasFocus"]
+                and focus["webview"]["textareaActive"]
+            )
+
+        try:
+            wait_for(
+                "native Quick focus and active input before physical keys",
+                observe,
+                timeout=20,
+            )
+        except StepFailed:
+            path = vm.run_dir / f"quick-focus-{activation_id}.json"
+            path.write_text(json.dumps(focus, indent=2) + "\n", encoding="utf-8")
+            raise
+
     def quick(backend, text, hotkey=True):
         focus_receiver(backend)
         windows_before = json.loads(vm.ssh("cat tyco-vm/windows.json"))
@@ -256,13 +292,7 @@ def run_scenarios(
             hotkey_count() == count_before + 1,
             "Hotkey must cause exactly one activation",
         )
-        wait_for(
-            "Quick textarea ready for native keyboard input",
-            lambda: driver.execute(
-                "return document.activeElement === document.querySelector('textarea')"
-            ),
-            timeout=15,
-        )
+        wait_for_quick_focus(state["activation"]["activationId"])
         expected_input = driver.execute(
             "const input = document.querySelector('textarea'); return input.value.slice(0, input.selectionStart) + 'q' + input.value.slice(input.selectionEnd);"
         )
@@ -304,10 +334,12 @@ def run_scenarios(
         )
         return count_before
 
-    def insertion(backend):
+    def insertion(backend, *, cycles=None, screenshot=None):
+        if cycles is None:
+            cycles = args.cycles
         guest(f"receiver {backend}")
         wait_for("foreign receiver", lambda: read_receiver(backend).get("pid"))
-        for cycle in range(args.cycles):
+        for cycle in range(cycles):
             receiver_command(backend, "reset")
             text = CORPUS[cycle % len(CORPUS)]
             before = quick(backend, text)
@@ -334,11 +366,35 @@ def run_scenarios(
             require(
                 hotkey_count() == before + 1, "Duplicate activation after insertion"
             )
-        vm.qmp.screenshot(vm.run_dir / f"receiver-{backend}.png")
+        vm.qmp.screenshot(vm.run_dir / (screenshot or f"receiver-{backend}.png"))
         return (
-            f"{args.cycles} physical hotkey/insert/focus cycles; "
-            f"{min(args.cycles, len(CORPUS))} distinct text fixtures delivered exactly; "
+            f"{cycles} physical hotkey/insert/focus cycles; "
+            f"{min(cycles, len(CORPUS))} distinct text fixtures delivered exactly; "
             "no stuck modifiers"
+        )
+
+    def restart_plasma_shell():
+        from tray import tyco_tray_menu
+
+        unit = "plasma-plasmashell.service"
+
+        def shell_instance():
+            return guest(
+                f"env-run systemctl --user show --property=InvocationID --value {unit}"
+            ).strip()
+
+        tyco_tray_menu(vm, guest)
+        before = shell_instance()
+        require(bool(before), "Plasma shell service has no invocation ID")
+        guest(f"env-run systemctl --user restart {unit}")
+        after = shell_instance()
+        require(bool(after) and before != after, "Plasma shell invocation did not change")
+        guest(f"env-run systemctl --user is-active {unit}")
+        tyco_tray_menu(vm, guest)
+        detail = insertion("wayland", cycles=1, screenshot="plasma-shell-restart.png")
+        return (
+            f"Plasma shell invocation changed from {before} to {after}; "
+            f"tray present; {detail}"
         )
 
     def external_permissions():
@@ -441,22 +497,7 @@ def run_scenarios(
             f"KWin reported focused receiver {expected_target!r} before the hotkey",
         )
 
-        def ready_for_physical_input():
-            observed = json.loads(vm.ssh("cat tyco-vm/windows.json"))
-            owns_focus = any(
-                window["id"] == observed["activeWindowId"]
-                and window["resourceClass"] == "tyco"
-                for window in observed["windows"]
-            )
-            return owns_focus and driver.execute(
-                "return document.activeElement === document.querySelector('textarea')"
-            )
-
-        wait_for(
-            "native Quick focus and active input before physical keys",
-            ready_for_physical_input,
-            timeout=20,
-        )
+        wait_for_quick_focus(activation["activationId"])
         return activation["activationId"]
 
     def expect_received(backend, text):
@@ -1444,3 +1485,5 @@ def run_scenarios(
                     vm, driver, guest, report, main_handle, activate_quick("wayland")
                 ),
             )
+        if args.isolated_case == "VM-23.plasma-shell-restart":
+            check("VM-23.plasma-shell-restart", restart_plasma_shell)
