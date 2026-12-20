@@ -2,6 +2,7 @@
 
 This table describes implemented assertions, not an automatic PASS for a whole
 platform. Actual executions, binary identities and remaining limits belong to the
+[Fedora audit](../../dev_docs/fedora44-kde-audit.md),
 [Fedora report](../../dev_docs/testing-results/2026-12-05-fedora44-kde.md) and the
 [October follow-up](../../dev_docs/testing-results/2026-10-26-native-acceptance-followup.md).
 Historical reports remain unchanged after fixes or new runs.
@@ -32,7 +33,7 @@ is blocked. Software rendering and loaded WebKitGTK libraries are recorded.
 | VM-15              | Real PipeWire/CPAL nonzero PCM, stop/release, missing server/recovery and device removal                              | Same capture/device boundary with the real GNOME session audio server                                                                                           |
 | VM-16              | Three-cycle native PAM lock, logout/login, reboot and observed i440fx S3                                              | Three-cycle native PAM lock, GDM logout/login, reboot and observed i440fx S3; exact existing secret bytes and physical hotkey recovery                          |
 | VM-18              | Separate release AppImage installation/offline launch/reinstall/restart/removal; real upgrade needs an older artifact | Production package acceptance is a separate scope; no package PASS from an embedded debug executable                                                            |
-| VM-21              | Native screenshot permission, full-output preview, QMP crop and decoded chat attachment on one output                 | Planned                                                                                                                                                         |
+| VM-21              | Native screenshot portal, full-output preview, QMP crop and decoded attachment dimensions on one output               | Planned                                                                                                                                                         |
 | VM-23              | Real Plasma shell service restart, Tyco tray registration and exact insertion/focus after a physical shortcut         | Planned                                                                                                                                                         |
 | VM-24              | Klipper retains normal copies and omits a temporary clipboard value that actually reached the recipient               | Planned                                                                                                                                                         |
 
@@ -86,10 +87,11 @@ Q35 repeated S3 are such limits. Existing durable credentials and i440fx S3 rema
 required checks. No forced wallet locking workaround is added to key saving.
 
 A targeted PASS does not certify a whole suite. The GNOME full runner checks its
-required case inventory; missing applicable cases produce BLOCKED. Failed/blocked
+required case inventory; missing applicable cases produce BLOCKED. The equivalent
+Fedora inventory check is tracked in the [VM plan](../../dev_docs/plans/plan-vm-testing.md). Failed/blocked
 checks still cause a nonzero exit. Package upgrade is blocked until a genuinely
-older release exists; reinstall is not upgrade. Package and hardware acceptance
-do not prevent beginning Windows/X11 work with the functional scope documented.
+older release exists; reinstall is not upgrade. The [VM plan](../../dev_docs/plans/plan-vm-testing.md) tracks the Fedora baseline
+and the remaining work before expanding the matrix.
 
 Virtual devices cannot certify physical GPU drivers, microphone/Bluetooth,
 monitor connections or hardware sleep. Other VM profiles remain unimplemented.

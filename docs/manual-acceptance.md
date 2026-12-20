@@ -20,12 +20,16 @@ In the guest, open `tyco-vm/Tyco.AppImage` from your home folder. For an
 embedded executable the file is `tyco-vm/tyco`. Install or launch the
 candidate through the desktop as a user would. Follow the release's documented
 installation steps when checking packaging. The runner stages the files and
-opens the guest window. Enter in the **host terminal** shuts the guest down.
+opens the guest window. Finish the session by pressing Enter in the **host terminal**.
+If you close the QEMU window first, also press Enter in the host terminal
+to release the stand lock.
 Use `--keep` if the disposable disk is needed for diagnosis.
 
 The Fedora command uses the configured Fedora stand and sets up two virtual
 VGA outputs at 100% and 150%. Adjust them in KDE System Settings under Display &
-Monitor. QEMU exposes each display through its View menu. For a single-output
+Monitor. QEMU exposes each display through its View menu. Pass a separate
+`--local-config` with its own stand directory and SSH port to run this
+alongside automation. For a single-output
 run, use `pnpm test:vm --suite manual`. For Ubuntu GNOME, use that command with
 `--profile scripts/vm/profiles/ubuntu2604-gnome.json`.
 
