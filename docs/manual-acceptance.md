@@ -21,8 +21,7 @@ embedded executable the file is `tyco-vm/tyco`. Install or launch the
 candidate through the desktop as a user would. Follow the release's documented
 installation steps when checking packaging. The runner stages the files and
 opens the guest window. Finish the session by pressing Enter in the **host terminal**.
-If you close the QEMU window first, also press Enter in the host terminal
-to release the stand lock.
+Closing the QEMU window also ends the session and releases the stand lock.
 Use `--keep` if the disposable disk is needed for diagnosis.
 
 The Fedora command uses the configured Fedora stand and sets up two virtual
@@ -41,6 +40,37 @@ to stage the prior release as `~/tyco-vm/Previous.AppImage`.
 Use test files and credentials. A new run starts with fresh guest state.
 Keep local screenshots free of secrets. The runner's result describes the VM
 session, and the operator records the checklist verdicts separately.
+
+## Fedora AppImage installation
+
+For a portable launch, open the staged `~/tyco-vm/Tyco.AppImage` in Dolphin.
+The runner makes the staged file executable. To check the installed desktop
+entry and launcher, run the following in the fresh guest:
+
+```sh
+install -Dm755 ~/tyco-vm/Tyco.AppImage ~/.local/lib/tyco/Tyco.AppImage
+mkdir -p ~/.local/bin ~/.local/share/applications
+ln -s ../lib/tyco/Tyco.AppImage ~/.local/bin/tyco
+cat > ~/.local/share/applications/com.tyco.app.desktop <<EOF
+[Desktop Entry]
+Type=Application
+Name=TyCo
+Exec=$HOME/.local/lib/tyco/Tyco.AppImage editor
+Terminal=false
+Categories=Utility;
+EOF
+```
+
+Open TyCo from Plasma's application launcher. On first launch, choose Start fresh
+in the data folder setup and wait for TyCo to restart. If KDE asks for Remote
+Control permission on the first insertion attempt, approve it and try inserting
+again. Quit from the tray before
+removing the installation. Remove the desktop entry, launcher link and
+AppImage, then reopen a fresh installation and verify your data is still present.
+
+```sh
+rm ~/.local/share/applications/com.tyco.app.desktop ~/.local/bin/tyco ~/.local/lib/tyco/Tyco.AppImage
+```
 
 ## Desktop checklist
 
@@ -65,6 +95,28 @@ session, and the operator records the checklist verdicts separately.
       using the actual candidate. Open the app from the documented entry point.
       If there is an older release, install it first in a separate run, create
       sample data and verify it after upgrading. Check documented removal behavior.
+
+## Offline audio fixture
+
+In a prepared Fedora guest, run the local streaming fixture in Konsole:
+
+```sh
+python3 ~/tyco-vm/sherpa-fixture.py ~/tyco-vm/listen-fixture.json
+```
+
+In TyCo's speech recognition settings, select Sherpa ONNX and set its URL to
+`ws://127.0.0.1:16006`. Open Listening. In a second Konsole window, play a
+synthetic tone:
+
+```sh
+python3 ~/tyco-vm/sherpa-fixture.py --tone ~/tyco-vm/listen-tone.wav
+paplay ~/tyco-vm/listen-tone.wav
+```
+
+The fixture returns “Native audio fixture received” after it gets nonzero
+samples. Click Finish and verify the transcript remains visible. Run
+`pactl list short source-outputs` before starting and after finishing to check
+capture release. Use Ctrl+C in the fixture terminal to stop the server.
 
 ## Hardware checks
 

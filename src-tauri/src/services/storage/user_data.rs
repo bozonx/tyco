@@ -19,7 +19,9 @@ use tauri::{AppHandle, Manager};
 
 use crate::errors::AppError;
 use crate::models::{UserDataState, UserDataStatus};
-use crate::services::atomic_file::{create_private_dir, write_private};
+use crate::services::atomic_file::{
+    create_private_dir, create_user_data_dir, write_user_data_marker,
+};
 use crate::services::variables::{Builtins, VariableValues};
 
 pub const USER_MARKER_FILE: &str = "tyco-user.json";
@@ -99,7 +101,6 @@ pub fn has_known_entries(dir: &Path) -> bool {
 }
 
 pub fn init_dir(dir: &Path) -> Result<(), AppError> {
-    create_private_dir(dir)?;
     match read_marker(dir) {
         Marker::Version(version) if version > USER_FORMAT_VERSION => {
             Err(AppError::UnsupportedConfig(format!(
@@ -107,8 +108,9 @@ pub fn init_dir(dir: &Path) -> Result<(), AppError> {
                 dir.display()
             )))
         }
-        Marker::Version(_) => Ok(()),
+        Marker::Version(_) => create_private_dir(dir),
         marker => {
+            create_user_data_dir(dir)?;
             if marker == Marker::Unreadable {
                 if let Err(error) =
                     crate::services::atomic_file::quarantine(&dir.join(USER_MARKER_FILE))
@@ -122,7 +124,7 @@ pub fn init_dir(dir: &Path) -> Result<(), AppError> {
 }
 
 pub fn write_marker(dir: &Path) -> Result<(), AppError> {
-    write_private(
+    write_user_data_marker(
         &dir.join(USER_MARKER_FILE),
         &serde_json::to_string_pretty(&UserMarker {
             format_version: USER_FORMAT_VERSION,
@@ -259,20 +261,38 @@ pub(crate) fn register_write_guard(data: &UserData) {
 }
 
 pub(crate) fn ensure_write_allowed(path: &Path) -> Result<(), AppError> {
-    ensure_access_allowed(path, UserDirAccess::Write)
+    ensure_access_allowed(path, UserDirAccess::Write, false)
+}
+
+/// Explicit first-run initialization may create the default directory and its
+/// marker. Cached stores still need a restart before writing user data.
+pub(crate) fn ensure_initialization_allowed(path: &Path) -> Result<(), AppError> {
+    ensure_access_allowed(path, UserDirAccess::Write, true)
 }
 
 pub(crate) fn ensure_read_allowed(path: &Path) -> Result<(), AppError> {
-    ensure_access_allowed(path, UserDirAccess::Read)
+    ensure_access_allowed(path, UserDirAccess::Read, false)
 }
 
-fn ensure_access_allowed(path: &Path, access: UserDirAccess) -> Result<(), AppError> {
+fn ensure_access_allowed(
+    path: &Path,
+    access: UserDirAccess,
+    initializing: bool,
+) -> Result<(), AppError> {
     let roots = USER_ROOTS.read_locked();
     if let Some(root) = roots
         .iter()
         .filter(|root| path.starts_with(&root.dir))
         .max_by_key(|root| root.dir.components().count())
     {
+        if initializing
+            && root.status == UserDataStatus::NotInitialized
+            && root.is_default()
+            && (path == root.dir || path == root.dir.join(USER_MARKER_FILE))
+            && !matches!(read_marker(&root.dir), Marker::Version(_))
+        {
+            return Ok(());
+        }
         root.dir_for(access)?;
     }
     Ok(())
@@ -431,6 +451,7 @@ pub fn variable_values(app: &AppHandle, config: &serde_json::Value) -> VariableV
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::services::atomic_file::write_private;
     use crate::services::test_support::TestDir;
 
     #[test]
@@ -516,6 +537,23 @@ mod tests {
         assert!(data.dir_for(UserDirAccess::Write).is_err());
         let default = UserData::resolve(&chosen, "");
         assert_eq!(default.status, UserDataStatus::NewerFormat);
+    }
+
+    #[test]
+    fn explicit_first_run_initialization_keeps_cached_writers_blocked_until_restart() {
+        let dir = TestDir::new("user-data-first-run");
+        let root = dir.join("data");
+        let data = UserData::resolve(&root, "");
+        assert_eq!(data.status, UserDataStatus::NotInitialized);
+        register_write_guard(&data);
+        assert!(create_private_dir(&root).is_err());
+        init_dir(&root).unwrap();
+        assert!(has_marker(&root));
+        assert!(write_private(&root.join("config.json"), "{}").is_err());
+        let restarted = UserData::resolve(&root, "");
+        assert_eq!(restarted.status, UserDataStatus::Connected);
+        register_write_guard(&restarted);
+        write_private(&root.join("config.json"), "{}").unwrap();
     }
 
     #[test]

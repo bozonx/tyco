@@ -28,6 +28,11 @@ def main():
     home = (ROOT / "dev_files/vm/build-home").resolve()
     home.mkdir(parents=True, exist_ok=True)
     target = ROOT / "src-tauri/target/container"
+    bundle_dir = target / profile / "bundle/appimage"
+    existing_bundles = {}
+    for path in bundle_dir.glob("*.AppImage"):
+        stat = path.stat()
+        existing_bundles[path] = (stat.st_ino, stat.st_mtime_ns, stat.st_size)
     bundle_preflight = [] if args.no_bundle else [
         "command -v patchelf > /dev/null || "
         "{ echo 'Rebuild the desktop-smoke image with patchelf before bundling an AppImage' >&2; exit 1; }"
@@ -83,15 +88,22 @@ def main():
         ],
         check=True,
     )
-    artifacts = (
-        [target / profile / "tyco"]
-        if args.no_bundle
-        else (target / profile / "bundle/appimage").glob("*.AppImage")
-    )
+    if args.no_bundle:
+        artifacts = [target / profile / "tyco"]
+    else:
+        artifacts = []
+        for artifact in bundle_dir.glob("*.AppImage"):
+            stat = artifact.stat()
+            if existing_bundles.get(artifact) != (stat.st_ino, stat.st_mtime_ns, stat.st_size):
+                artifacts.append(artifact)
+        if len(artifacts) != 1:
+            raise SystemExit(f"Expected one newly built AppImage, got {len(artifacts)}")
+    cli_hash = sha256(target / profile / "tyco-ctl")
     for artifact in artifacts:
         metadata = {
             "profile": profile,
             "artifactSha256": sha256(artifact),
+            "cliSha256": cli_hash,
             "containerImage": args.image,
             "sourceCommit": source_commit,
             "sourceDiffBeforeSha256": source_diff_before,

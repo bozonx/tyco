@@ -17,6 +17,8 @@ const PIPE_CHUNK_BYTES: usize = 8192;
 pub fn command(program: &str, args: &[&str]) -> Command {
     let mut command = Command::new(program);
     command.args(args);
+    #[cfg(target_os = "linux")]
+    super::linux::appimage::configure_host_command(&mut command);
     command
 }
 

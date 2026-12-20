@@ -20,6 +20,7 @@ from vmlib import (
     Vm,
     run,
     run_isolated,
+    scenario_matches,
     sha256,
     wait_for,
 )
@@ -33,8 +34,64 @@ ISOLATED_CASES = (
     "VM-16.suspend-resume",
     "VM-16.logout-login",
     "VM-16.reboot",
+    "VM-20.mixed-subtitles",
+    "VM-21.screenshot-denied",
+    "VM-21.mixed-outputs",
     "VM-23.plasma-shell-restart",
 )
+
+
+FEDORA_NATIVE_CASES = {
+    "VM-01.startup",
+    "VM-02-04.wayland",
+    "VM-02-04.x11",
+    "VM-02.change-disable",
+    "VM-02.conflict",
+    "VM-02.us-ru-layouts",
+    "VM-03.allow",
+    "VM-03.cancel",
+    "VM-03.revoke",
+    "VM-04.browser-selection",
+    "VM-04.kate",
+    "VM-05.inline-correction.wayland",
+    "VM-05.inline-correction.x11",
+    "VM-06.same-title-focus-race",
+    "VM-07.concurrent-owner",
+    "VM-07.formats-primary",
+    "VM-08.konsole",
+    "VM-09.daemon-recovery",
+    "VM-09.portal-fallback",
+    "VM-09.uinput-unavailable",
+    "VM-11.dpi",
+    "VM-11.fullscreen-overlay",
+    "VM-11.multi-monitor",
+    "VM-11.notification",
+    "VM-11.tray-show-quit",
+    "VM-12.locked-wallet",
+    "VM-12.secret-lifecycle",
+    "VM-12.unavailable-wallet",
+    "VM-13.command-grants",
+    "VM-13.dbus-focus",
+    "VM-14.dialog-cancel",
+    "VM-14.directory-select",
+    "VM-14.file-drop",
+    "VM-14.plugin-lifecycle",
+    "VM-15.audio-unavailable",
+    "VM-15.capture-stop",
+    "VM-15.device-removal",
+    "VM-16.lock-unlock",
+    "VM-16.logout-login",
+    "VM-16.reboot",
+    "VM-16.suspend-resume",
+    "VM-19.listen-offline",
+    "VM-20.fullscreen-subtitles",
+    "VM-20.mixed-subtitles",
+    "VM-21.screenshot-to-chat",
+    "VM-21.screenshot-denied",
+    "VM-21.mixed-outputs",
+    "VM-23.plasma-shell-restart",
+    "VM-24.klipper",
+}
 
 
 def source_identity():
@@ -68,7 +125,7 @@ def requested_isolated_cases(requested, *, is_gnome=False):
     return [
         case
         for case in ISOLATED_CASES
-        if (not is_gnome or case != "VM-23.plasma-shell-restart")
+        if (not is_gnome or case not in {"VM-20.mixed-subtitles", "VM-21.screenshot-denied", "VM-21.mixed-outputs", "VM-23.plasma-shell-restart"})
         and (
             not requested
             or any(
@@ -85,7 +142,7 @@ def unmatched_requests(requested, checks):
         request
         for request in requested.split(",")
         if not any(
-            identifier == request or identifier.startswith(request + ".")
+            scenario_matches(identifier, request)
             for identifier in observed
         )
     ]
@@ -104,6 +161,11 @@ def main():
         default="smoke",
     )
     parser.add_argument("--artifact", type=Path)
+    parser.add_argument(
+        "--clean-package",
+        action="store_true",
+        help="Run Fedora package acceptance offline from the original read-only image",
+    )
     parser.add_argument("--ctl", type=Path)
     parser.add_argument(
         "--previous-artifact",
@@ -147,6 +209,8 @@ def main():
         help="Add a second virtual VGA output for KDE manual acceptance",
     )
     args = parser.parse_args()
+    if args.clean_package and args.suite != "package":
+        parser.error("--clean-package requires --suite package")
     if args.suite == "manual" and not sys.stdin.isatty():
         parser.error("Manual acceptance requires an interactive terminal")
     if args.manual_two_displays and args.suite != "manual":
@@ -194,6 +258,7 @@ def main():
             prepare=args.suite == "prepare",
             resume_prepare=args.resume_prepare,
             local_config=args.local_config,
+            use_original=args.clean_package,
         )
     except (StepFailed, OSError, ValueError, KeyError) as error:
         parser.error(str(error))
@@ -205,7 +270,8 @@ def main():
     if args.manual_two_displays and vm.config["desktop"] != "KDE":
         parser.error("--manual-two-displays requires a KDE profile")
     vm.extra_display = (
-        args.isolated_case == "VM-11.multi-monitor" or args.manual_two_displays
+        args.isolated_case in {"VM-11.multi-monitor", "VM-20.mixed-subtitles", "VM-21.mixed-outputs"}
+        or args.manual_two_displays
     )
     scripts = vm.run_dir / "runner"
     runner_hashes = snapshot_runner(SCRIPTS, scripts)
@@ -665,6 +731,8 @@ def main():
             "secret-read.py",
             "secret-collection.py",
             "llm-stub.py",
+            "sherpa-fixture.py",
+            "color-output.py",
         ):
             vm.ssh(f"test ! -e tyco-vm/{name} || chmod u+w tyco-vm/{name}")
             vm.copy_to(scripts / name, "tyco-vm/")
@@ -722,7 +790,12 @@ def main():
         report["session"] = wait_for(
             "unlocked desktop Wayland session", session_ready, timeout=120, interval=2
         )
-        if args.suite != "prepare":
+        if args.clean_package:
+            report["packageBase"] = {
+                "path": str(vm.original_base),
+                "sha256": sha256(vm.original_base),
+            }
+        elif args.suite != "prepare":
             report["preparedBase"] = json.loads(
                 (vm.directory / "prepared.json").read_text()
             )
@@ -747,6 +820,17 @@ def main():
         else:
             (vm.run_dir / "offline.txt").write_text(guest("offline"))
             report["environment"] = json.loads(guest("inventory"))
+            if vm.config["name"] == "fedora44-kde":
+                os_release = dict(
+                    line.split("=", 1)
+                    for line in report["environment"]["os"].splitlines()
+                    if line and not line.startswith("#") and "=" in line
+                )
+                identity = tuple(
+                    os_release.get(key, "").strip('"') for key in ("ID", "VERSION_ID")
+                )
+                if identity != ("fedora", "44"):
+                    raise StepFailed("The fedora44-kde profile requires Fedora 44")
             record(
                 "ENVIRONMENT",
                 "PASS",
@@ -781,7 +865,7 @@ def main():
                 ):
                     raise StepFailed("Previous artifact changed during guest transfer")
             if args.suite == "manual":
-                from manual import configure_displays, write_checklist
+                from manual import configure_displays, wait_for_session_end, write_checklist
 
                 if args.manual_two_displays:
                     configure_displays(vm.run_dir, guest)
@@ -797,11 +881,11 @@ def main():
                     "Press Enter here when finished to shut down the guest.",
                     flush=True,
                 )
-                input()
+                completion = wait_for_session_end(vm.process)
                 record(
                     "MANUAL.SESSION",
                     "PASS",
-                    "Operator session completed; checklist not evaluated",
+                    f"{completion}; checklist not evaluated",
                 )
             elif args.suite == "package":
                 from package import run_package_checks
@@ -866,6 +950,15 @@ def main():
                             "BLOCKED",
                             "Requested subcase has no implemented check or declared acceptance gap",
                         )
+                elif args.suite == "native" and vm.config["name"] == "fedora44-kde":
+                    observed = {case["id"] for case in report["checks"]}
+                    missing = sorted(FEDORA_NATIVE_CASES - observed)
+                    if missing:
+                        record(
+                            "NATIVE.INVENTORY",
+                            "BLOCKED",
+                            "Missing required scenarios: " + ", ".join(missing),
+                        )
     except (Exception, KeyboardInterrupt) as error:
         failed = True
         record(
@@ -875,7 +968,7 @@ def main():
         )
         (vm.run_dir / "exception.txt").write_text(traceback.format_exc())
     finally:
-        if vm.qmp:
+        if vm.qmp and vm.process and vm.process.poll() is None:
             try:
                 vm.qmp.screenshot(vm.run_dir / "final.png")
             except Exception as error:
@@ -903,7 +996,7 @@ def main():
         failed = failed or any(check["status"] != "PASS" for check in report["checks"])
         if failed and args.hold_on_failure and vm.process and vm.process.poll() is None:
             print(
-                f"Failed guest is running on SSH port {vm.port}. Press Enter to shut down.",
+                f"Guest retained on SSH port {vm.port}. Press Enter to shut down.",
                 flush=True,
             )
             try:
@@ -948,12 +1041,11 @@ def main():
                 json.dumps(manifest, indent=2) + "\n"
             )
         report["finishedAt"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
-        report["result"] = (
-            "PASS"
-            if not failed
-            and all(check["status"] == "PASS" for check in report["checks"])
-            else "FAIL"
-        )
+        statuses = {check["status"] for check in report["checks"]}
+        if "BLOCKED" in statuses and "FAIL" not in statuses:
+            report["result"] = "BLOCKED"
+        else:
+            report["result"] = "FAIL" if failed else "PASS"
         (vm.run_dir / "report.json").write_text(
             json.dumps(report, indent=2, ensure_ascii=False) + "\n"
         )

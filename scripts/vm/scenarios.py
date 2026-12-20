@@ -8,7 +8,7 @@ import time
 import uuid
 
 from native_scenarios import scenario_checker, single_instance
-from vmlib import StepFailed, wait_for
+from vmlib import StepFailed, scenario_matches, wait_for
 
 # Unicode fixtures are expressed as escapes to keep source code English-only.
 CORPUS = [
@@ -427,7 +427,7 @@ def run_scenarios(
         ) and not args.isolated_case:
             return False
         return not args.only or any(
-            identifier == requested or identifier.startswith(requested + ".")
+            scenario_matches(identifier, requested)
             for requested in args.only.split(",")
         )
 
@@ -1069,6 +1069,11 @@ def run_scenarios(
             desktop(False)
         return "Actual KWin desktop focused before physical shortcut; no stale target captured; insertion rejected and both foreign documents preserved"
 
+    def set_fullscreen(target, enabled):
+        from kwin import set_window_fullscreen
+
+        set_window_fullscreen(vm, guest, target, enabled)
+
     def fullscreen_overlay():
         ensure_receiver("wayland")
         receiver_command("wayland", "reset")
@@ -1076,33 +1081,8 @@ def run_scenarios(
         observed = json.loads(vm.ssh("cat tyco-vm/windows.json"))
         target = observed["activeWindowId"]
 
-        def fullscreen(enabled):
-            path = vm.run_dir / "fullscreen-fixture.js"
-            path.write_text(
-                f"const target=workspace.windowList().find(w=>w.internalId.toString()==={json.dumps(target)}); if(target) target.fullScreen={str(enabled).lower()};"
-            )
-            vm.copy_to(path, "tyco-vm/fullscreen-fixture.js")
-            guest(
-                "env-run busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting unloadScript s tyco-vm-fullscreen"
-            )
-            loaded = guest(
-                f"env-run busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting loadScript ss {prefix}/fullscreen-fixture.js tyco-vm-fullscreen"
-            )
-            guest(
-                f"env-run busctl --user call org.kde.KWin /Scripting/Script{int(loaded.split()[-1])} org.kde.kwin.Script run"
-            )
-            wait_for(
-                "actual native fullscreen state",
-                lambda: any(
-                    window["id"] == target and window["fullScreen"] == enabled
-                    for window in json.loads(vm.ssh("cat tyco-vm/windows.json"))[
-                        "windows"
-                    ]
-                ),
-            )
-
         try:
-            fullscreen(True)
+            set_fullscreen(target, True)
             identifier = activate_quick("wayland")
             require(
                 driver.invoke("get_desktop_state")["activation"]["windowId"] == target,
@@ -1141,8 +1121,65 @@ def run_scenarios(
                 lambda: read_receiver("wayland").get("focused"),
             )
         finally:
-            fullscreen(False)
+            set_fullscreen(target, False)
         return "Independent KWin fullscreen target; real shortcut opened layer-shell overlay, exact insertion/focus restored; main window opened/hidden and original fullscreen state restored"
+
+    def fullscreen_subtitles():
+        from subtitles import check_subtitle_surface
+
+        ensure_receiver("wayland")
+        receiver_command("wayland", "reset")
+        focus_receiver("wayland")
+        target = active_window_id()
+        try:
+            set_fullscreen(target, True)
+            driver.window("main", ".cm-editor")
+            return check_subtitle_surface(
+                vm, driver, report, lambda: active_window_id() == target,
+                lambda: read_receiver("wayland"),
+            )
+        finally:
+            set_fullscreen(target, False)
+
+    def mixed_subtitles():
+        from kwin import apply_window_action
+        from manual import configure_displays
+        from subtitles import check_subtitle_surface
+
+        configure_displays(vm.run_dir, guest)
+        display_state = json.loads((vm.run_dir / "manual-displays.json").read_text())
+        outputs = [output for output in display_state["outputs"] if output["enabled"] and output["connected"]]
+        ensure_receiver("wayland")
+        focus_receiver("wayland")
+        target = active_window_id()
+        for output in outputs:
+            receiver_command("wayland", "reset")
+            x, y = output["pos"]["x"], output["pos"]["y"]
+            apply_window_action(
+                vm, guest, target,
+                f"workspace.sendClientToScreen(target, workspace.screenAt({{x:{x + 32},y:{y + 32}}}));"
+                "workspace.activeWindow = target;",
+            )
+            try:
+                set_fullscreen(target, True)
+                wait_for(
+                    "fullscreen receiver on the selected native output",
+                    lambda: any(
+                        window["id"] == target
+                        and (window["geometry"]["x"], window["geometry"]["y"]) == (x, y)
+                        for window in json.loads(vm.ssh("cat tyco-vm/windows.json"))["windows"]
+                    ),
+                )
+                driver.window("main", ".cm-editor")
+                check_subtitle_surface(
+                    vm, driver, report, lambda: active_window_id() == target,
+                    lambda: read_receiver("wayland"),
+                    output=output["name"],
+                    device="tyco-vm-secondary" if output["name"] == "Virtual-2" else None,
+                )
+            finally:
+                set_fullscreen(target, False)
+        return "Subtitles were visible on both mixed-DPI outputs and the fullscreen Wayland receiver kept keyboard focus"
 
     def closed_target():
         ensure_receiver("wayland")
@@ -1380,6 +1417,7 @@ def run_scenarios(
             ("VM-06.same-title-focus-race", same_title_focus_race),
             ("VM-06.desktop-target", desktop_target),
             ("VM-11.fullscreen-overlay", fullscreen_overlay),
+            ("VM-20.fullscreen-subtitles", fullscreen_subtitles),
         ):
             if selected(identifier) and (args.only or identifier not in targeted):
                 check(identifier, function)
@@ -1441,6 +1479,10 @@ def run_scenarios(
             selected=selected,
             report=report,
         )
+        if selected("VM-19.listen-offline"):
+            from listen import listen_offline
+
+            check("VM-19.listen-offline", lambda: listen_offline(vm, driver, guest, report))
         from desktop import run_desktop_checks
 
         main_handle = run_desktop_checks(
@@ -1483,6 +1525,29 @@ def run_scenarios(
                 "VM-21.screenshot-to-chat",
                 lambda: screenshot_to_chat(
                     vm, driver, guest, report, main_handle, activate_quick("wayland")
+                ),
+            )
+        if args.isolated_case == "VM-20.mixed-subtitles":
+            check("VM-20.mixed-subtitles", mixed_subtitles)
+        if args.isolated_case == "VM-21.mixed-outputs":
+            from screenshot import mark_outputs, screenshot_to_chat
+
+            def mixed_screens():
+                colors = mark_outputs(vm, guest)
+                return screenshot_to_chat(
+                    vm, driver, guest, report, main_handle, activate_quick("wayland"),
+                    expected_colors=colors,
+                )
+
+            check("VM-21.mixed-outputs", mixed_screens)
+        if args.isolated_case == "VM-21.screenshot-denied":
+            from screenshot import screenshot_to_chat
+
+            check(
+                "VM-21.screenshot-denied",
+                lambda: screenshot_to_chat(
+                    vm, driver, guest, report, main_handle, activate_quick("wayland"),
+                    allow=False,
                 ),
             )
         if args.isolated_case == "VM-23.plasma-shell-restart":

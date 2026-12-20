@@ -455,8 +455,9 @@ user data folder; its version counts layouts of the folder, apart from
 `configVersion`, and `dataId` is made once with the marker. On first start,
 when no folder is configured and the default folder has no marker and no Tyco
 files yet, the status is `notInitialized` and the main window shows the startup
-choice: connect an existing folder or start fresh in the default folder. An
-existing installation in the default folder gets the marker when it has none,
+choice: connect an existing folder or start fresh in the default folder.
+Start fresh explicitly creates that folder and its marker. Cached paths
+remain guarded until the application restarts. An existing installation in the default folder gets the marker when it has none,
 and what it holds already is used as it is. A chosen folder that is missing,
 empty or has no marker is not connected: nothing is created or written there,
 every write fails with `userDataUnavailable`, and the main window offers to

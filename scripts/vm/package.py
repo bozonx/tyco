@@ -57,6 +57,8 @@ def run_package_checks(*, vm, args, guest, record, report, setup_observer):
         raise StepFailed("Release build provenance does not match the package")
     if args.ctl is None:
         raise StepFailed("Package acceptance requires --ctl")
+    if metadata.get("cliSha256") != report["cli"]["sha256"]:
+        raise StepFailed("Release build provenance does not match the CLI")
     current_version = json.loads((ROOT / "package.json").read_text())["version"]
     report["productionBuild"] = metadata
     prefix = f"/home/{vm.user}/tyco-vm"
@@ -73,17 +75,27 @@ def run_package_checks(*, vm, args, guest, record, report, setup_observer):
     config["hotkeys"]["launcherPages"] = {}
     fixture = vm.run_dir / "package-config.json"
     fixture.write_text(json.dumps(config))
-    vm.ssh(
-        "mkdir -p .config/com.tyco.app .local/lib/tyco .local/bin .local/share/applications .local/share/com.tyco.app"
-    )
-    vm.ssh(
-        'printf %s \'{"formatVersion":1,"dataId":"00000000-0000-4000-8000-000000000001"}\' > .local/share/com.tyco.app/tyco-user.json'
-    )
-    if not args.previous_artifact:
-        vm.copy_to(fixture, ".local/share/com.tyco.app/config.json")
-    vm.ssh(
-        "printf %s 'VM package user data fixture' > .local/share/com.tyco.app/vm-preserved.txt"
-    )
+    if args.clean_package:
+        vm.ssh(
+            "test ! -e .config/com.tyco.app && test ! -e .local/share/com.tyco.app"
+            " && test ! -e .local/share/applications/com.tyco.app.desktop"
+            " && test ! -e .local/bin/tyco && test ! -e .local/lib/tyco"
+        )
+    vm.ssh("mkdir -p .local/lib/tyco .local/bin .local/share/applications")
+
+    def seed_preserved_data():
+        vm.ssh(
+            "mkdir -p .local/share/com.tyco.app && "
+            "printf %s 'VM package user data fixture' > .local/share/com.tyco.app/vm-preserved.txt"
+        )
+
+    if not args.clean_package:
+        seed_preserved_data()
+        vm.ssh(
+            'printf %s \'{"formatVersion":1,"dataId":"00000000-0000-4000-8000-000000000001"}\' > .local/share/com.tyco.app/tyco-user.json'
+        )
+        if not args.previous_artifact:
+            vm.copy_to(fixture, ".local/share/com.tyco.app/config.json")
     desktop = vm.run_dir / "com.tyco.app.desktop"
     desktop.write_text(
         f"[Desktop Entry]\nType=Application\nName=TyCo\nExec={installed} editor\nTerminal=false\nCategories=Utility;\n"
@@ -171,16 +183,18 @@ def run_package_checks(*, vm, args, guest, record, report, setup_observer):
             " if not process.name.isdigit(): continue\n"
             " try:\n"
             "  image=(process/'exe').stat()\n"
-            "  if (image.st_dev,image.st_ino)==(target.st_dev,target.st_ino): active.append(int(process.name))\n"
+            "  if (image.st_dev,image.st_ino)==(target.st_dev,target.st_ino):\n"
+            "   active.append({'pid':int(process.name),'cmdline':(process/'cmdline').read_text().replace(chr(0),' ').strip(),'wait':(process/'wchan').read_text().strip(),'cwd':str((process/'cwd').readlink())})\n"
             " except (OSError,PermissionError): pass\n"
             "print(json.dumps(active))"
         )
-        observation = {"activeRuntimePids": []}
+        observation = {"activeRuntimePids": [], "processes": []}
         report.setdefault("productionRuntimeExitChecks", []).append(observation)
 
         def runtime_exited():
             active = json.loads(vm.ssh("python3 -c " + shlex.quote(runtime_probe)))
-            observation["activeRuntimePids"] = active
+            observation["activeRuntimePids"] = [item["pid"] for item in active]
+            observation["processes"] = active
             return not active
 
         wait_for(
@@ -192,10 +206,142 @@ def run_package_checks(*, vm, args, guest, record, report, setup_observer):
             "cp tyco-vm/Tyco.AppImage .local/lib/tyco/Tyco.AppImage.next && chmod 755 .local/lib/tyco/Tyco.AppImage.next && mv -f .local/lib/tyco/Tyco.AppImage.next .local/lib/tyco/Tyco.AppImage"
         )
 
+    def complete_onboarding():
+        def start_fresh_button():
+            nodes = json.loads(guest("env-run python3 tyco-vm/native-ui.py all"))
+            return next(
+                (node for node in nodes if node["name"] == "Start fresh"
+                 and node["role"] in {"button", "push button"} and node["showing"]),
+                None,
+            )
+
+        from kwin import focus_window
+
+        wait_for("first-run data folder setup", start_fresh_button, timeout=20)
+        windows = json.loads(vm.ssh("cat tyco-vm/windows.json"))
+        main = next(
+            window for window in windows["windows"]
+            if window["resourceClass"] == "tyco" and window["title"]
+        )
+        def service_owner():
+            reply = guest(
+                "env-run busctl --user --json=short call org.freedesktop.DBus "
+                "/org/freedesktop/DBus org.freedesktop.DBus GetNameOwner s org.tyco.Service "
+                "2>/dev/null || true"
+            )
+            return json.loads(reply)["data"][0] if reply.strip() else None
+
+        previous_owner = service_owner()
+        if not previous_owner:
+            raise StepFailed("Tyco did not own its service before onboarding")
+        focus_window(vm, guest, main["id"])
+        for _ in range(8):
+            button = start_fresh_button()
+            if button and button["focused"]:
+                break
+            vm.qmp.tap("tab")
+        else:
+            raise StepFailed("Start fresh could not be focused with the physical Tab key")
+        vm.qmp.screenshot(vm.run_dir / "production-onboarding.png")
+        vm.qmp.tap("ret")
+        wait_for(
+            "new data folder created by the product",
+            lambda: vm.ssh(
+                "test ! -f .local/share/com.tyco.app/tyco-user.json || echo ready"
+            ).strip() and (owner := service_owner()) and owner != previous_owner,
+        )
+
+    def accept_shortcut_permission():
+        from kwin import focus_window
+
+        def windows():
+            return json.loads(vm.ssh("cat tyco-vm/windows.json"))
+
+        def portal_window():
+            return next(
+                (window for window in windows()["windows"]
+                 if "Global Shortcuts Requested" in window["title"]),
+                None,
+            )
+
+        dialog = wait_for("first-run KDE shortcut permission", portal_window, timeout=20)
+        focus_window(vm, guest, dialog["id"])
+        vm.qmp.tap("ret")
+        wait_for("shortcut permission dialog closed", lambda: portal_window() is None)
+    def physical_insertion():
+        from kwin import focus_window
+
+        def windows():
+            return json.loads(vm.ssh("cat tyco-vm/windows.json"))
+
+        receiver_pid = int(guest("receiver wayland").strip())
+
+        def receiver_state():
+            raw = vm.ssh("cat tyco-vm/receiver-wayland.json 2>/dev/null || true")
+            return json.loads(raw) if raw.strip() else {}
+
+        receiver = wait_for(
+            "independent Wayland receiver window",
+            lambda: next((window for window in windows()["windows"] if window["pid"] == receiver_pid), None),
+        )
+        def focused_quick():
+            observed = windows()
+            return any(
+                window["id"] == observed["activeWindowId"]
+                and window["resourceClass"] == "tyco"
+                and not window["title"]
+                for window in observed["windows"]
+            )
+
+        def type_in_quick():
+            focus_window(vm, guest, receiver["id"])
+            wait_for("receiver focused before shortcut", lambda: receiver_state().get("focused"))
+            vm.qmp.tap("ctrl", "alt", "shift", "w")
+            wait_for("production Quick got native focus", focused_quick)
+            vm.qmp.tap("ctrl", "a")
+            vm.qmp.tap("q")
+            vm.qmp.tap("ret")
+
+        def delivered():
+            state = receiver_state()
+            return state.get("text") == "q" and state.get("focused")
+
+        application = "xdg-desktop-portal-kde"
+
+        def permission_or_delivery():
+            if delivered():
+                return {"delivered": True}
+            nodes = json.loads(guest(f"env-run python3 tyco-vm/native-ui.py --application {application}"))
+            if any(node["showing"] and node["name"] == "Remote Control" for node in nodes):
+                return {"delivered": False, "nodes": nodes}
+            return None
+
+        type_in_quick()
+        outcome = wait_for("physical insertion or native permission", permission_or_delivery)
+        if not outcome["delivered"]:
+            report["productionInsertionConsent"] = outcome["nodes"]
+            if not any(
+                node["showing"] and node["name"] == "TyCo is asking for special privileges:"
+                for node in outcome["nodes"]
+            ):
+                raise StepFailed("Unexpected production RemoteDesktop requester")
+            guest(f"env-run python3 tyco-vm/native-control.py click {application} Approve")
+            wait_for(
+                "production RemoteDesktop dialog closed",
+                lambda: not any(window["title"] == "Remote Control" for window in windows()["windows"]),
+            )
+            if receiver_state().get("text") != "":
+                raise StepFailed("Insertion reached the receiver before the permission request finished")
+            type_in_quick()
+        wait_for("exact physical typing and insertion in the separate process", delivered)
+        report["productionQuickReceiver"] = receiver_state()
+
     upgraded = False
     try:
         if args.previous_artifact:
             previous_status = launch()
+            if args.clean_package:
+                seed_preserved_data()
             report["previousReleaseStatus"] = previous_status
             validate_upgrade_versions(previous_status.get("version"), current_version)
             stop()
@@ -229,6 +375,15 @@ def run_package_checks(*, vm, args, guest, record, report, setup_observer):
             )
             stop()
         report["productionStatus"] = launch()
+        if args.clean_package and not args.previous_artifact:
+            accept_shortcut_permission()
+            complete_onboarding()
+            record(
+                "VM-18.first-run-data",
+                "PASS",
+                "Start fresh created the data marker and restarted the packaged application",
+            )
+            seed_preserved_data()
         if report["productionStatus"].get("version") != current_version:
             raise StepFailed(
                 "Production artifact version does not match the current project version"
@@ -310,14 +465,24 @@ def run_package_checks(*, vm, args, guest, record, report, setup_observer):
             "PASS",
             "Real production editor focused independently; physical Select All/Copy returned exact CLI-delivered text through the native clipboard while external egress was blocked",
         )
+        if args.clean_package and not args.previous_artifact:
+            physical_insertion()
+            record(
+                "VM-18.physical-insertion",
+                "PASS",
+                "Physical global shortcut and typed text reached an independent Wayland receiver",
+            )
         stop()
-        before_reinstall = vm.ssh(
-            "sha256sum .local/share/com.tyco.app/config.json .local/share/com.tyco.app/vm-preserved.txt"
-        )
+        def installed_user_data():
+            return vm.ssh(
+                "cd .local/share/com.tyco.app && "
+                "sha256sum tyco-user.json vm-preserved.txt && "
+                "if test -f config.json; then sha256sum config.json; fi"
+            )
+
+        before_reinstall = installed_user_data()
         replace_installed_image()
-        require_preserved = vm.ssh(
-            "sha256sum .local/share/com.tyco.app/config.json .local/share/com.tyco.app/vm-preserved.txt"
-        )
+        require_preserved = installed_user_data()
         if require_preserved != before_reinstall:
             raise StepFailed(
                 "Same-version reinstall changed configuration or user data"
@@ -343,8 +508,10 @@ def run_package_checks(*, vm, args, guest, record, report, setup_observer):
             "rm .local/share/applications/com.tyco.app.desktop .local/bin/tyco .local/lib/tyco/Tyco.AppImage && rmdir .local/lib/tyco && update-desktop-database .local/share/applications"
         )
         vm.ssh(
-            "test ! -e .local/bin/tyco && test ! -e .local/share/applications/com.tyco.app.desktop && test -f .local/share/com.tyco.app/config.json && test -f .local/share/com.tyco.app/vm-preserved.txt"
+            "test ! -e .local/bin/tyco && test ! -e .local/share/applications/com.tyco.app.desktop"
         )
+        if installed_user_data() != before_reinstall:
+            raise StepFailed("Removal changed configuration or user data")
         record(
             "VM-18.uninstall",
             "PASS",

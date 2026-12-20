@@ -1,6 +1,8 @@
 """Write operator worksheets for disposable desktop sessions."""
 
 import json
+import select
+import sys
 
 from monitors import output_settings_match
 from vmlib import StepFailed, wait_for
@@ -141,3 +143,14 @@ def write_checklist(directory, report):
         lines.extend(("Use the repository guide at `docs/manual-acceptance.md`.", "", "## Results", ""))
     path.write_text("\n".join(lines), encoding="utf-8")
     return path
+
+
+def wait_for_session_end(process):
+    while process.poll() is None:
+        ready, _, _ = select.select([sys.stdin], [], [], 0.5)
+        if ready:
+            sys.stdin.readline()
+            return "Operator ended the session"
+    if process.returncode != 0:
+        raise StepFailed(f"QEMU exited with status {process.returncode}")
+    return "QEMU closed"

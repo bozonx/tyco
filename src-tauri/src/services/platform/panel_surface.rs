@@ -52,16 +52,22 @@ pub enum PanelKeyboardMode {
 impl PanelKeyboardMode {
     pub fn from_env() -> Self {
         let value = std::env::var(PANEL_KEYBOARD_ENV).ok();
-        Self::parse(value.as_deref())
+        let default = if super::session::current().is_kde_wayland() {
+            Self::ExclusiveUntilFocused
+        } else {
+            Self::OnDemand
+        };
+        Self::parse(value.as_deref(), default)
     }
 
-    fn parse(value: Option<&str>) -> Self {
+    fn parse(value: Option<&str>, default: Self) -> Self {
         match value.map(str::trim) {
-            None | Some("") | Some("on-demand") => Self::OnDemand,
+            None | Some("") => default,
+            Some("on-demand") => Self::OnDemand,
             Some("exclusive-until-focused") => Self::ExclusiveUntilFocused,
             Some(other) => {
-                log::warn!("Unknown {PANEL_KEYBOARD_ENV} value `{other}`; using on-demand");
-                Self::OnDemand
+                log::warn!("Unknown {PANEL_KEYBOARD_ENV} value `{other}`; using {default:?}");
+                default
             }
         }
     }
@@ -284,6 +290,20 @@ pub fn is_layer_shell_supported() -> bool {
     {
         false
     }
+}
+
+/// A previously revealed layer surface can stay mapped after its keyboard
+/// focus moved elsewhere. Map it again so KWin applies the keyboard request.
+pub fn remap_unfocused_panel(window: &WebviewWindow) -> Result<(), AppError> {
+    #[cfg(target_os = "linux")]
+    if super::session::current().is_kde_wayland() {
+        let native = window.gtk_window()?;
+        if native.is_visible() && !native.is_active() {
+            native.hide();
+        }
+    }
+    let _ = window;
+    Ok(())
 }
 
 /// Presents on the UI thread without Tao's queued-show/visibility race.
@@ -834,22 +854,34 @@ mod tests {
     }
 
     #[test]
-    fn panel_keyboard_defaults_to_on_demand() {
-        assert_eq!(PanelKeyboardMode::parse(None), PanelKeyboardMode::OnDemand);
+    fn panel_keyboard_uses_the_session_default_unless_overridden() {
+        let exclusive = PanelKeyboardMode::ExclusiveUntilFocused;
+        assert_eq!(PanelKeyboardMode::parse(None, exclusive), exclusive);
         assert_eq!(
-            PanelKeyboardMode::parse(Some("")),
+            PanelKeyboardMode::parse(Some("on-demand"), exclusive),
             PanelKeyboardMode::OnDemand
         );
         assert_eq!(
-            PanelKeyboardMode::parse(Some("on-demand")),
+            PanelKeyboardMode::parse(None, PanelKeyboardMode::OnDemand),
             PanelKeyboardMode::OnDemand
         );
         assert_eq!(
-            PanelKeyboardMode::parse(Some(" exclusive-until-focused ")),
+            PanelKeyboardMode::parse(Some(""), PanelKeyboardMode::OnDemand),
+            PanelKeyboardMode::OnDemand
+        );
+        assert_eq!(
+            PanelKeyboardMode::parse(Some("on-demand"), PanelKeyboardMode::OnDemand),
+            PanelKeyboardMode::OnDemand
+        );
+        assert_eq!(
+            PanelKeyboardMode::parse(
+                Some(" exclusive-until-focused "),
+                PanelKeyboardMode::OnDemand
+            ),
             PanelKeyboardMode::ExclusiveUntilFocused
         );
         assert_eq!(
-            PanelKeyboardMode::parse(Some("grab")),
+            PanelKeyboardMode::parse(Some("grab"), PanelKeyboardMode::OnDemand),
             PanelKeyboardMode::OnDemand
         );
     }

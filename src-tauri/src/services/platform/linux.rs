@@ -5,6 +5,7 @@
 //! all of them, see `text_injector`.
 
 pub mod activation_token;
+pub(crate) mod appimage;
 mod backoff;
 mod binary_paths;
 pub mod clipboard_restore;

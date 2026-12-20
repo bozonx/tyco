@@ -298,6 +298,9 @@ fn activate_on_main_thread(
         // activation, so the compositor does not flash the previous buffer.
         super::platform::defer_quick_reveal(&window)?;
         let layer = panel_layer(app);
+        if layer.is_some() {
+            super::platform::remap_unfocused_panel(&window)?;
+        }
         super::platform::select_panel_monitor(&window, monitor_point, layer)?;
         // a layer surface takes its size from `apply_panel_surface`
         if layer.is_none() {

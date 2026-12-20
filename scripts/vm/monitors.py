@@ -209,7 +209,17 @@ def run_monitor_check(*, vm, driver, guest, report, start, window_for, windows, 
                     {"screen": screen, "quick": quick, "viewport": viewport}
                 )
 
-            insert(target, text, observe_quick=quick_visible)
+            if cycle == 1:
+                from kwin import set_window_fullscreen
+
+                set_window_fullscreen(vm, guest, target["id"], True)
+                try:
+                    insert(target, text, observe_quick=quick_visible)
+                    observations[-1]["windows"][-1]["fullscreenTarget"] = True
+                finally:
+                    set_window_fullscreen(vm, guest, target["id"], False)
+            else:
+                insert(target, text, observe_quick=quick_visible)
             expected += text
             vm.qmp.tap("ctrl", "s")
             wait_for(

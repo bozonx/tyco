@@ -176,6 +176,12 @@ fn end(app: &AppHandle, restarts: bool) {
         .spawn(move || {
             shutdown(&handle);
             if restarts {
+                #[cfg(target_os = "linux")]
+                if let Err(error) =
+                    crate::services::platform::linux::appimage::restart(&handle.env())
+                {
+                    log::warn!("Could not restart inside the mounted AppImage: {error}");
+                }
                 handle.restart();
             }
             handle.exit(0);

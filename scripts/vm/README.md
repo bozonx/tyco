@@ -95,6 +95,13 @@ python3 scripts/vm/build-appimage.py --release
 pnpm test:vm --suite package --artifact "src-tauri/target/container/release/bundle/appimage/TyCo - typing companion_0.1.0_amd64.AppImage" --ctl src-tauri/target/container/release/tyco-ctl
 ```
 
+Use `--clean-package` with `--suite package` to start from the original
+read-only image. The guest remains offline and the runner does not install
+observation dependencies. A clean run requires an image with the native
+desktop, SSH, nftables and the tools used to observe package behavior.
+The runner checks for a fresh Tyco profile and records the original image hash.
+The default package mode uses the prepared VM base.
+
 Production installation, offline launch, native clipboard copy, reinstall,
 restart and removal have passed. Upgrade remains BLOCKED until a previous real
 release is available. Supply it with `--previous-artifact /path/to/older.AppImage`;

@@ -758,6 +758,12 @@ class RequestedScopeTests(unittest.TestCase):
         )
         self.assertEqual(requested_isolated_cases("VM-23", is_gnome=True), [])
 
+    def test_combined_fedora_case_satisfies_either_group(self):
+        from run import unmatched_requests
+
+        checks = [{"id": "VM-02-04.wayland"}]
+        self.assertEqual(unmatched_requests("VM-02,VM-04,VM-04.typo", checks), ["VM-04.typo"])
+
     def test_unknown_target_cannot_pass_only_bootstrap_checks(self):
         from run import unmatched_requests
 

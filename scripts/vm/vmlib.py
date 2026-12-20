@@ -226,6 +226,7 @@ class Vm:
         *,
         local_config=LOCAL_CONFIG,
         inventory=False,
+        use_original=False,
     ):
         self.profile = Path(profile).resolve()
         self.config = json.loads(self.profile.read_text())
@@ -252,7 +253,7 @@ class Vm:
         ).resolve()
         self.original_base = (base_root / Path(host["base"]).expanduser()).resolve()
         self.prepared = self.directory / "prepared.qcow2"
-        self.base = self.original_base if prepare else self.prepared
+        self.base = self.original_base if prepare or use_original else self.prepared
         self.key = (key_root / Path(host["ssh_key"]).expanduser()).resolve()
         self.port = int(host.get("ssh_port", self.config["ssh_port"]))
         self.user = self.config["user"]
@@ -308,7 +309,7 @@ class Vm:
             probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             probe.bind(("127.0.0.1", self.port))
         self.check_backing_chain()
-        if not self.prepare:
+        if self.base == self.prepared:
             manifest = json.loads((self.directory / "prepared.json").read_text())
             stat = self.original_base.stat()
             if (
@@ -358,7 +359,7 @@ class Vm:
                 raise StepFailed(f"Invalid qcow2 image in backing chain: {path}")
             if path.stat().st_mode & 0o222:
                 raise StepFailed(f"The backing chain must be frozen read-only: {path}")
-        if not self.prepare and (
+        if self.base == self.prepared and (
             len(chain) < 2 or Path(chain[1]["filename"]).resolve() != self.original_base
         ):
             raise StepFailed("Prepared base does not reference the configured original base")
@@ -594,3 +595,10 @@ class Vm:
                     lock.close()
                 self.locks.clear()
         return self.process is None or self.process.returncode == 0
+
+
+def scenario_matches(identifier, requested):
+    group, _, _ = identifier.partition(".")
+    if group == "VM-02-04" and requested in ("VM-02", "VM-04"):
+        return True
+    return identifier == requested or identifier.startswith(requested + ".")
