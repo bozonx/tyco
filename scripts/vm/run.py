@@ -4,6 +4,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import shlex
 import shutil
@@ -148,7 +149,38 @@ def unmatched_requests(requested, checks):
     ]
 
 
+def load_dotenv(path):
+    values = {}
+    if not path.is_file():
+        return values
+    for raw_line in path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("export "):
+            line = line[7:].strip()
+        if "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+            value = value[1:-1]
+        values[key] = value
+    return values
+
+
+def env_path(name, dotenv):
+    raw = os.environ.get(name)
+    if raw is None:
+        raw = dotenv.get(name)
+    if raw is None or not raw.strip():
+        return None
+    return Path(raw.strip()).expanduser()
+
+
 def main():
+    dotenv = load_dotenv(ROOT / ".env")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--profile", type=Path, default=SCRIPTS / "profiles/fedora44-kde.json"
@@ -160,17 +192,28 @@ def main():
         choices=("prepare", "smoke", "native", "package", "manual"),
         default="smoke",
     )
-    parser.add_argument("--artifact", type=Path)
+    parser.add_argument(
+        "--artifact",
+        type=Path,
+        default=env_path("TYCO_VM_ARTIFACT", dotenv),
+        help="Path to candidate executable or AppImage (env: TYCO_VM_ARTIFACT)",
+    )
     parser.add_argument(
         "--clean-package",
         action="store_true",
         help="Run Fedora package acceptance offline from the original read-only image",
     )
-    parser.add_argument("--ctl", type=Path)
+    parser.add_argument(
+        "--ctl",
+        type=Path,
+        default=env_path("TYCO_VM_CTL", dotenv),
+        help="Path to tyco-ctl executable (env: TYCO_VM_CTL)",
+    )
     parser.add_argument(
         "--previous-artifact",
         type=Path,
-        help="Actual older release AppImage for package or manual upgrade acceptance",
+        default=env_path("TYCO_VM_PREVIOUS_ARTIFACT", dotenv),
+        help="Actual older release AppImage for package or manual upgrade acceptance (env: TYCO_VM_PREVIOUS_ARTIFACT)",
     )
     parser.add_argument(
         "--driver", type=Path, default=ROOT / "dev_files/vm/tools/tauri-driver"

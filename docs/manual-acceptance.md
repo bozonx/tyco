@@ -16,6 +16,11 @@ pnpm test:vm:manual \
   --artifact /path/to/candidate.AppImage --ctl /path/to/tyco-ctl
 ```
 
+You can also store these paths in environment variables or the repository root
+`.env` file (`TYCO_VM_ARTIFACT`, `TYCO_VM_CTL`, and optionally
+`TYCO_VM_PREVIOUS_ARTIFACT`) and run `pnpm test:vm:manual` without flags. CLI
+flags override environment variables.
+
 In the guest, open `tyco-vm/Tyco.AppImage` from your home folder. For an
 embedded executable the file is `tyco-vm/tyco`. Install or launch the
 candidate through the desktop as a user would. Follow the release's documented

@@ -853,5 +853,53 @@ class LlmStubTests(unittest.TestCase):
         self.assertIn("Ths", requests[0])
 
 
+class RunEnvDefaultsTests(unittest.TestCase):
+    def test_load_dotenv_parses_comments_exports_and_quotes(self):
+        vm_run = import_module("run")
+        with tempfile.TemporaryDirectory() as directory:
+            dotenv_file = Path(directory) / ".env"
+            dotenv_file.write_text(
+                "\n".join(
+                    [
+                        "# comment",
+                        "TYCO_VM_ARTIFACT=\"/path/with spaces/TyCo.AppImage\"",
+                        "export TYCO_VM_CTL='/path/to/tyco-ctl'",
+                        "EMPTY=",
+                        "INVALID_LINE",
+                    ]
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            parsed = vm_run.load_dotenv(dotenv_file)
+            self.assertEqual(
+                parsed,
+                {
+                    "TYCO_VM_ARTIFACT": "/path/with spaces/TyCo.AppImage",
+                    "TYCO_VM_CTL": "/path/to/tyco-ctl",
+                    "EMPTY": "",
+                },
+            )
+
+    def test_env_path_prefers_process_env_over_dotenv(self):
+        vm_run = import_module("run")
+        dotenv = {
+            "TYCO_VM_ARTIFACT": "/from/dotenv.AppImage",
+            "TYCO_VM_CTL": "/from/dotenv/tyco-ctl",
+            "EMPTY": "   ",
+        }
+        with patch.dict("os.environ", {"TYCO_VM_ARTIFACT": "/from/env.AppImage"}, clear=True):
+            self.assertEqual(
+                vm_run.env_path("TYCO_VM_ARTIFACT", dotenv),
+                Path("/from/env.AppImage"),
+            )
+            self.assertEqual(
+                vm_run.env_path("TYCO_VM_CTL", dotenv),
+                Path("/from/dotenv/tyco-ctl"),
+            )
+            self.assertIsNone(vm_run.env_path("EMPTY", dotenv))
+            self.assertIsNone(vm_run.env_path("MISSING", dotenv))
+
+
 if __name__ == "__main__":
     unittest.main()
