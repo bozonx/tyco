@@ -24,13 +24,15 @@ and optionally `TYCO_VM_PREVIOUS_ARTIFACT`) and run
 `pnpm test:vm:manual --profile <name>` without path flags. CLI flags override
 environment variables.
 
-In the guest, open `tyco-vm/Tyco.AppImage` from your home folder. For an
-embedded executable the file is `tyco-vm/tyco`. Install or launch the
-candidate through the desktop as a user would. Follow the release's documented
-installation steps when checking packaging. The runner stages the files and
-opens the guest window. Finish the session by pressing Enter in the **host terminal**.
-Closing the QEMU window also ends the session and releases the stand lock.
-Use `--keep` if the disposable disk is needed for diagnosis.
+For an AppImage artifact, the runner preinstalls it into
+`~/.local/lib/tyco/Tyco.AppImage`, creates `~/.local/bin/tyco`, and adds a
+`TyCo` desktop entry so you can launch it directly from the desktop application
+menu. The staged copy also remains at `~/tyco-vm/Tyco.AppImage` (or
+`~/tyco-vm/tyco` for an embedded executable). Pass `--no-install` to skip
+preinstallation when testing manual installation steps from scratch. The runner
+opens the guest window; finish the session by pressing Enter in the **host
+terminal**. Closing the QEMU window also ends the session and releases the
+stand lock. Use `--keep` if the disposable disk is needed for diagnosis.
 
 For KDE multi-monitor acceptance, add `--manual-two-displays` to configure two
 virtual VGA outputs at 100% and 150%. Adjust them in KDE System Settings under
@@ -80,27 +82,41 @@ rm ~/.local/share/applications/com.tyco.app.desktop ~/.local/bin/tyco ~/.local/l
 
 ## Desktop checklist
 
+### Required operator checks
+
+Focus on visual quality, live typing feel and recovery UX that automated tests
+cannot judge:
+
 - [ ] From a text editor, browser and terminal, trigger Quick, type a natural
       passage with a layout switch, submit and continue typing. Check the visible
       caret, focus, modifier release and that terminal input is never executed
       by paste. Try an Escape cancellation and a closed source window.
-- [ ] Deny a requested desktop permission, then grant it through the normal
-      recovery path. Inspect messages and the controls offered by the desktop.
-      On GNOME, confirm that the UI describes the available insertion and
-      selection capabilities.
+- [ ] Deny a requested desktop permission (RemoteDesktop, GlobalShortcuts,
+      Screenshot or KWallet), then grant it through the normal recovery path.
+      Inspect messages and the controls offered by the desktop. On GNOME,
+      confirm that the UI describes the available insertion and selection
+      capabilities.
 - [ ] At the available scales and on more than one output, inspect Quick and
       subtitles over normal and fullscreen apps. Check keyboard navigation,
       truncation, contrast, focus and recovery after moving between outputs.
+
+### Recommended / diagnostic checks (already covered by automation)
+
+These workflows are verified by the automated `native` and `package` VM suites.
+Run them manually when diagnosing a regression or double-checking a specific
+release change:
+
 - [ ] Use the tray, real file picker and file-manager drag-and-drop. Quit the
       application and open it again through the desktop.
 - [ ] With synthetic audio and a supported local test provider, exercise
       dictation, Dialog and Listening. Switch or close a source and check that
       status and subtitles remain understandable and that Stop releases capture.
       Record provider-dependent cases as blocked if no fixture is available.
-- [ ] Start from a clean guest and follow the install instructions offline
-      using the actual candidate. Open the app from the documented entry point.
-      If there is an older release, install it first in a separate run, create
-      sample data and verify it after upgrading. Check documented removal behavior.
+- [ ] Start from a clean guest with `--no-install` and follow the install
+      instructions offline using the actual candidate. Open the app from the
+      documented entry point. If there is an older release, install it first in
+      a separate run, create sample data and verify it after upgrading. Check
+      documented removal behavior.
 
 ## Offline audio fixture
 

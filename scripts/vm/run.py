@@ -278,6 +278,11 @@ def main():
         action="store_true",
         help="Add a second virtual VGA output for KDE manual acceptance",
     )
+    parser.add_argument(
+        "--no-install",
+        action="store_true",
+        help="Do not preinstall the AppImage in manual acceptance (stage only in ~/tyco-vm)",
+    )
     args = parser.parse_args()
     if not args.profile:
         profiles = ", ".join(available_profiles())
@@ -290,6 +295,8 @@ def main():
         parser.error("Manual acceptance requires an interactive terminal")
     if args.manual_two_displays and args.suite != "manual":
         parser.error("--manual-two-displays requires --suite manual")
+    if args.no_install and args.suite != "manual":
+        parser.error("--no-install requires --suite manual")
     if args.stress and args.suite == "smoke":
         args.suite = "native"
     if args.cycles is None:
@@ -940,18 +947,40 @@ def main():
                 ):
                     raise StepFailed("Previous artifact changed during guest transfer")
             if args.suite == "manual":
-                from manual import configure_displays, wait_for_session_end, write_checklist
+                from manual import (
+                    configure_displays,
+                    install_appimage,
+                    wait_for_session_end,
+                    write_checklist,
+                )
 
                 if args.manual_two_displays:
                     configure_displays(vm.run_dir, guest)
                     record(
                         "MANUAL.DISPLAYS", "PASS", "Two active KDE outputs at 100% and 150%"
                     )
+                should_install = (
+                    args.artifact.suffix == ".AppImage" and not args.no_install
+                )
+                report["manualInstalled"] = should_install
+                if should_install:
+                    install_appimage(vm, vm.run_dir)
+                    record(
+                        "MANUAL.INSTALL",
+                        "PASS",
+                        "AppImage preinstalled in ~/.local/lib/tyco and desktop menu",
+                    )
                 checklist = write_checklist(vm.run_dir, report)
                 report["operatorChecklist"] = checklist.name
                 vm.copy_to(checklist, "tyco-vm/")
+                launch_hint = (
+                    "Launch TyCo from the desktop application menu "
+                    f"(preinstalled from ~/tyco-vm/{application})."
+                    if should_install
+                    else f"Open ~/tyco-vm/{application} in the guest desktop."
+                )
                 print(
-                    f"Open ~/tyco-vm/{application} in the guest desktop.\n"
+                    f"{launch_hint}\n"
                     f"Record operator verdicts on the host in {checklist}.\n"
                     "Press Enter here when finished to shut down the guest.",
                     flush=True,

@@ -909,6 +909,65 @@ class RunEnvDefaultsTests(unittest.TestCase):
         self.assertIn("fedora44-kde", vm_run.available_profiles())
         self.assertIn("ubuntu2604-gnome", vm_run.available_profiles())
 
+    def test_manual_write_checklist_splits_required_and_recommended(self):
+        manual = import_module("manual")
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            report = {
+                "startedAt": "2026-12-21T14:00:00-0300",
+                "extraDisplay": True,
+                "manualInstalled": True,
+                "source": {"commit": "abc1234"},
+                "artifact": {"path": "/tmp/Tyco.AppImage", "sha256": "deadbeef"},
+                "profile": {"name": "fedora44-kde", "desktop": "KDE", "session": "wayland"},
+                "environment": {"os": 'PRETTY_NAME="Fedora Linux 44"\n'},
+            }
+            path = manual.write_checklist(directory, report)
+            text = path.read_text(encoding="utf-8")
+            self.assertIn("- AppImage preinstalled: yes", text)
+            self.assertIn("## Required operator checks", text)
+            self.assertIn("## Recommended / diagnostic checks (covered by automation)", text)
+            self.assertLess(
+                text.index("### VM-02/04/05/06/08"),
+                text.index("## Recommended / diagnostic checks"),
+            )
+            self.assertGreater(
+                text.index("### VM-24"),
+                text.index("## Recommended / diagnostic checks"),
+            )
+
+    def test_manual_install_appimage_stages_desktop_entry(self):
+        manual = import_module("manual")
+        commands = []
+        copies = []
+
+        class FakeVm:
+            user = "tester"
+
+            def ssh(self, cmd):
+                commands.append(cmd)
+                return ""
+
+            def copy_to(self, src, dst):
+                copies.append((Path(src), dst))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            manual.install_appimage(FakeVm(), directory)
+            desktop = directory / "com.tyco.app.desktop"
+            self.assertTrue(desktop.is_file())
+            self.assertIn(
+                "Exec=/home/tester/.local/lib/tyco/Tyco.AppImage editor",
+                desktop.read_text(encoding="utf-8"),
+            )
+            self.assertEqual(
+                copies, [(desktop, ".local/share/applications/com.tyco.app.desktop")]
+            )
+            self.assertTrue(
+                any("install -Dm755 tyco-vm/Tyco.AppImage" in cmd for cmd in commands)
+            )
+            self.assertTrue(any("update-desktop-database" in cmd for cmd in commands))
+
 
 if __name__ == "__main__":
     unittest.main()

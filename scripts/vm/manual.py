@@ -7,7 +7,7 @@ import sys
 from monitors import output_settings_match
 from vmlib import StepFailed, wait_for
 
-KDE_CASES = (
+KDE_REQUIRED_CASES = (
     (
         "VM-02/04/05/06/08",
         "In Kate, Firefox and Konsole, open Quick, switch input layouts and insert exact text. "
@@ -16,48 +16,55 @@ KDE_CASES = (
     ),
     (
         "VM-03/09",
-        "Deny the native permission request and recover through the desktop UI. Check the "
-        "explanation and confirm the shortcut or insertion works after granting permission.",
-    ),
-    (
-        "VM-11/14",
-        "Show and quit from the tray, relaunch from the desktop, use the native file picker "
-        "and drop a file from Dolphin. Check the resulting attachment.",
-    ),
-    (
-        "VM-12/16",
-        "Save a disposable provider credential in KWallet. Lock and unlock the session, "
-        "then check credential availability, the global shortcut and insertion. "
-        "Deny a KWallet unlock request and inspect the recovery controls.",
-    ),
-    (
-        "VM-19",
-        "Exercise dictation, Dialog and Listening with synthetic audio and a local provider. "
-        "Switch or close a source and verify Stop releases capture.",
+        "Deny a native permission request (RemoteDesktop, GlobalShortcuts, Screenshot or KWallet) "
+        "and recover through the desktop UI. Check the explanation and controls, and confirm "
+        "the shortcut or insertion works after granting permission.",
     ),
     (
         "VM-20/22",
-        "Inspect subtitles and Quick above a fullscreen app. Move between outputs at 100% "
-        "and 150%, check keyboard focus and readability, then disable an output while Quick is visible.",
+        "Inspect subtitles and Quick above normal and fullscreen apps. Move between outputs at "
+        "100% and 150%, check readability, contrast, truncation and keyboard navigation, then "
+        "disable an output while Quick is visible.",
+    ),
+)
+
+KDE_RECOMMENDED_CASES = (
+    (
+        "VM-11/14",
+        "Already covered by automation. Optionally verify tray Show/Quit, relaunch from the "
+        "desktop menu, native file picker and file drop from Dolphin.",
+    ),
+    (
+        "VM-12/16",
+        "Already covered by automation. Optionally save a disposable provider credential in "
+        "KWallet, lock/unlock the session and check credential availability and hotkeys.",
+    ),
+    (
+        "VM-19",
+        "Already covered by automation. Optionally exercise dictation, Dialog and Listening "
+        "with the local audio fixture (`~/tyco-vm/sherpa-fixture.py`), switch or close a source "
+        "and verify Stop releases capture.",
     ),
     (
         "VM-21",
-        "Use KDE screenshot permission and crop a region on each mixed-DPI output. "
-        "Verify the chat attachments match the selected regions.",
+        "Already covered by automation. Optionally use KDE screenshot permission and crop a "
+        "region on each mixed-DPI output, checking the resulting chat attachments.",
     ),
     (
         "VM-23",
-        "Run `systemctl --user restart plasma-plasmashell.service` in Konsole. "
-        "Check that the native tray, shortcuts, Quick focus and insertion recover.",
+        "Already covered by automation. Optionally run "
+        "`systemctl --user restart plasma-plasmashell.service` in Konsole and verify tray, "
+        "shortcuts, Quick focus and insertion recover.",
     ),
     (
         "VM-24",
-        "Verify Klipper keeps ordinary copies and omits transient insertion text.",
+        "Already covered by automation. Optionally verify Klipper keeps ordinary copies and "
+        "omits transient insertion text.",
     ),
     (
         "VM-18 installation",
-        "On a clean guest, install and launch the release AppImage offline, then remove it "
-        "following the release instructions.",
+        "Already covered by automated package suite (`package.py`). Optionally run manual mode "
+        "with `--no-install` to test manual AppImage installation and removal.",
     ),
     (
         "VM-18 upgrade",
@@ -65,6 +72,30 @@ KDE_CASES = (
         "candidate and verify the data. Record BLOCKED if no previous release is available.",
     ),
 )
+
+
+def install_appimage(vm, directory):
+    installed = f"/home/{vm.user}/.local/lib/tyco/Tyco.AppImage"
+    desktop = directory / "com.tyco.app.desktop"
+    desktop.write_text(
+        "[Desktop Entry]\n"
+        "Type=Application\n"
+        "Name=TyCo\n"
+        f"Exec={installed} editor\n"
+        "Terminal=false\n"
+        "Categories=Utility;\n",
+        encoding="utf-8",
+    )
+    vm.ssh(
+        "mkdir -p .local/lib/tyco .local/bin .local/share/applications && "
+        "install -Dm755 tyco-vm/Tyco.AppImage .local/lib/tyco/Tyco.AppImage && "
+        "ln -sf ../lib/tyco/Tyco.AppImage .local/bin/tyco"
+    )
+    vm.copy_to(desktop, ".local/share/applications/com.tyco.app.desktop")
+    vm.ssh(
+        "command -v update-desktop-database >/dev/null 2>&1 "
+        "&& update-desktop-database .local/share/applications || true"
+    )
 
 
 def configure_displays(directory, guest):
@@ -118,6 +149,7 @@ def write_checklist(directory, report):
         f"- Started: {report['startedAt']}",
         f"- Platform: {title}, {platform['desktop']} {platform['session']}",
         f"- Second virtual VGA: {'yes' if report['extraDisplay'] else 'no'}",
+        f"- AppImage preinstalled: {'yes' if report.get('manualInstalled') else 'no'}",
         f"- Runner commit: `{report['source']['commit']}`",
         f"- Artifact: `{artifact['path']}`",
         f"- Artifact SHA-256: `{artifact['sha256']}`",
@@ -135,9 +167,22 @@ def write_checklist(directory, report):
         )
     )
     if platform["desktop"] == "KDE":
-        for identifier, steps in KDE_CASES:
+        lines.extend(("## Required operator checks", ""))
+        for identifier, steps in KDE_REQUIRED_CASES:
             lines.extend(
-                (f"## {identifier}", "", steps, "", "- Verdict:", "- Evidence:", "")
+                (f"### {identifier}", "", steps, "", "- Verdict:", "- Evidence:", "")
+            )
+        lines.extend(
+            (
+                "## Recommended / diagnostic checks (covered by automation)",
+                "",
+                "Skip unless diagnosing a regression or verifying a specific workflow manually.",
+                "",
+            )
+        )
+        for identifier, steps in KDE_RECOMMENDED_CASES:
+            lines.extend(
+                (f"### {identifier}", "", steps, "", "- Verdict:", "- Evidence:", "")
             )
     else:
         lines.extend(("Use the repository guide at `docs/manual-acceptance.md`.", "", "## Results", ""))
