@@ -170,20 +170,47 @@ def load_dotenv(path):
     return values
 
 
-def env_path(name, dotenv):
+def env_value(name, dotenv):
     raw = os.environ.get(name)
     if raw is None:
         raw = dotenv.get(name)
     if raw is None or not raw.strip():
         return None
-    return Path(raw.strip()).expanduser()
+    return raw.strip()
+
+
+def env_path(name, dotenv):
+    raw = env_value(name, dotenv)
+    if raw is None:
+        return None
+    return Path(raw).expanduser()
+
+
+def available_profiles():
+    return sorted(path.stem for path in (SCRIPTS / "profiles").glob("*.json"))
+
+
+def resolve_profile(raw):
+    path = Path(raw).expanduser()
+    if path.is_file():
+        return path
+    name = str(raw).strip()
+    if not name.endswith(".json"):
+        name += ".json"
+    candidate = SCRIPTS / "profiles" / name
+    if candidate.is_file():
+        return candidate
+    return path
 
 
 def main():
     dotenv = load_dotenv(ROOT / ".env")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--profile", type=Path, default=SCRIPTS / "profiles/fedora44-kde.json"
+        "--profile",
+        type=resolve_profile,
+        default=env_value("TYCO_VM_PROFILE", dotenv),
+        help="Profile name (e.g. fedora44-kde, ubuntu2604-gnome) or path (env: TYCO_VM_PROFILE)",
     )
     parser.add_argument("--vm", type=Path)
     parser.add_argument("--local-config", type=Path, default=LOCAL_CONFIG)
@@ -252,6 +279,11 @@ def main():
         help="Add a second virtual VGA output for KDE manual acceptance",
     )
     args = parser.parse_args()
+    if not args.profile:
+        profiles = ", ".join(available_profiles())
+        parser.error(
+            f"--profile is required (or set TYCO_VM_PROFILE). Available: {profiles}"
+        )
     if args.clean_package and args.suite != "package":
         parser.error("--clean-package requires --suite package")
     if args.suite == "manual" and not sys.stdin.isatty():

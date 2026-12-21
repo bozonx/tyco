@@ -12,14 +12,17 @@ stand from the [VM setup instructions](../scripts/vm/README.md). Use the
 same profile and stand directory as in automation.
 
 ```sh
-pnpm test:vm:manual \
+pnpm test:vm:manual --profile fedora44-kde \
+  --artifact /path/to/candidate.AppImage --ctl /path/to/tyco-ctl
+pnpm test:vm:manual --profile ubuntu2604-gnome \
   --artifact /path/to/candidate.AppImage --ctl /path/to/tyco-ctl
 ```
 
-You can also store these paths in environment variables or the repository root
-`.env` file (`TYCO_VM_ARTIFACT`, `TYCO_VM_CTL`, and optionally
-`TYCO_VM_PREVIOUS_ARTIFACT`) and run `pnpm test:vm:manual` without flags. CLI
-flags override environment variables.
+You can also store these paths (and optionally `TYCO_VM_PROFILE`) in environment
+variables or the repository root `.env` file (`TYCO_VM_ARTIFACT`, `TYCO_VM_CTL`,
+and optionally `TYCO_VM_PREVIOUS_ARTIFACT`) and run
+`pnpm test:vm:manual --profile <name>` without path flags. CLI flags override
+environment variables.
 
 In the guest, open `tyco-vm/Tyco.AppImage` from your home folder. For an
 embedded executable the file is `tyco-vm/tyco`. Install or launch the
@@ -29,13 +32,11 @@ opens the guest window. Finish the session by pressing Enter in the **host termi
 Closing the QEMU window also ends the session and releases the stand lock.
 Use `--keep` if the disposable disk is needed for diagnosis.
 
-The Fedora command uses the configured Fedora stand and sets up two virtual
-VGA outputs at 100% and 150%. Adjust them in KDE System Settings under Display &
-Monitor. QEMU exposes each display through its View menu. Pass a separate
-`--local-config` with its own stand directory and SSH port to run this
-alongside automation. For a single-output
-run, use `pnpm test:vm --suite manual`. For Ubuntu GNOME, use that command with
-`--profile scripts/vm/profiles/ubuntu2604-gnome.json`.
+For KDE multi-monitor acceptance, add `--manual-two-displays` to configure two
+virtual VGA outputs at 100% and 150%. Adjust them in KDE System Settings under
+Display & Monitor. QEMU exposes each display through its View menu. Pass a
+separate `--local-config` with its own stand directory and SSH port to run this
+alongside automation.
 
 Edit the generated `manual-acceptance.md` at the host path printed by the
 runner. The guest copy in `~/tyco-vm` is available for reference.

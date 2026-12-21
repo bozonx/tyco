@@ -900,6 +900,15 @@ class RunEnvDefaultsTests(unittest.TestCase):
             self.assertIsNone(vm_run.env_path("EMPTY", dotenv))
             self.assertIsNone(vm_run.env_path("MISSING", dotenv))
 
+    def test_resolve_profile_accepts_short_name_and_path(self):
+        vm_run = import_module("run")
+        expected = vm_run.SCRIPTS / "profiles" / "ubuntu2604-gnome.json"
+        self.assertEqual(vm_run.resolve_profile("ubuntu2604-gnome"), expected)
+        self.assertEqual(vm_run.resolve_profile("ubuntu2604-gnome.json"), expected)
+        self.assertEqual(vm_run.resolve_profile(str(expected)), expected)
+        self.assertIn("fedora44-kde", vm_run.available_profiles())
+        self.assertIn("ubuntu2604-gnome", vm_run.available_profiles())
+
 
 if __name__ == "__main__":
     unittest.main()
