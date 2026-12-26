@@ -267,7 +267,9 @@ fn can_take_selection(command: &Value) -> bool {
                 || (!is_get(config)
                     && str_field(config, "payloadTemplate").contains(SELECTION_PLACEHOLDER))
         }
-        "core.profileTask" => str_field(config, "prompt").contains(SELECTION_PLACEHOLDER),
+        "core.aiTask" | "core.profileTask" => {
+            str_field(config, "prompt").contains(SELECTION_PLACEHOLDER)
+        }
         _ => false,
     }
 }
@@ -491,7 +493,7 @@ pub fn quiet_run_error(
         if !is_safe {
             return Some(ErrorCode::QuietRunUnsupported);
         }
-        if operation != "core.aiTask" {
+        if operation != "core.aiTask" && operation != "core.profileTask" {
             continue;
         }
         for tool in command["operationConfig"]["tools"]

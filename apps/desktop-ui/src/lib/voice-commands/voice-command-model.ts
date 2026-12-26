@@ -240,10 +240,13 @@ export function createVoiceCommandModel(deps: VoiceCommandDependencies) {
     if (stage.value === 'review' || stage.value === 'running') {
       return selected.value?.parameters ?? {}
     }
-    return {
-      ...(resolution.value.candidates[0]?.parameters ?? {}),
-      ...pinnedParameters.value,
-    }
+    const candidate = resolution.value.candidates[0]
+    const candidateParams =
+      candidate &&
+      (!pinnedCommandId.value || pinnedCommandId.value === candidate.commandId)
+        ? candidate.parameters
+        : {}
+    return { ...candidateParams, ...pinnedParameters.value }
   })
   const activeOpenParameters = computed(() =>
     activeCommand.value
@@ -454,11 +457,21 @@ export function createVoiceCommandModel(deps: VoiceCommandDependencies) {
     }
   }
 
-  /** The same command with the same parameters */
+  /** The same command with the same parameters (order-independent) */
+  const isSameParameters = (
+    a: Record<string, string>,
+    b: Record<string, string>
+  ) => {
+    const keysA = Object.keys(a)
+    const keysB = Object.keys(b)
+    return (
+      keysA.length === keysB.length && keysA.every((key) => a[key] === b[key])
+    )
+  }
   const isSameCall = (a: VoiceCandidate, b: VoiceCandidate | undefined) =>
     Boolean(b) &&
     a.commandId === b!.commandId &&
-    JSON.stringify(a.parameters) === JSON.stringify(b!.parameters)
+    isSameParameters(a.parameters, b!.parameters)
 
   /**
    * Settles a recording on its text and picks the command it names. A session
@@ -471,7 +484,8 @@ export function createVoiceCommandModel(deps: VoiceCommandDependencies) {
     intent: VoiceCommandFinishIntent,
     brokenBy?: string,
     expected?: VoiceCandidate,
-    savingTranscript?: Promise<unknown>
+    savingTranscript?: Promise<unknown>,
+    sessionGeneration?: number
   ) => {
     transcript.value = text
     liveTranscript.value = { committed: text, draft: '' }
@@ -529,10 +543,13 @@ export function createVoiceCommandModel(deps: VoiceCommandDependencies) {
         canRun.value
       ) {
         await savingTranscript
+        if (
+          disposed ||
+          (sessionGeneration !== undefined && sessionGeneration !== generation)
+        )
+          return
         if (stage.value === 'review' && canRun.value) await run()
       }
-    } else if (result.parameterChoices?.[0]) {
-      choose(result.parameterChoices[0])
     }
     // after `choose`, which clears the error
     if (brokenBy) error.value = brokenBy
@@ -563,6 +580,10 @@ export function createVoiceCommandModel(deps: VoiceCommandDependencies) {
       const finalText = await deps.finishDictation()
       if (current !== generation || disposed) return
       if (!finalText.trim()) {
+        if (pinnedCommandId.value) {
+          await review('', intent, interruption, expected, undefined, current)
+          return
+        }
         error.value = interruption ?? 'voiceCommands.nothingHeard'
         stage.value = 'review'
         return
@@ -570,9 +591,10 @@ export function createVoiceCommandModel(deps: VoiceCommandDependencies) {
       // the only copy of what was said: it cannot be dictated the same way
       // twice, and the review may end without running anything
       const saving = deps.saveTranscript?.(finalText).catch(() => undefined)
-      await review(finalText, intent, interruption, expected, saving)
+      await review(finalText, intent, interruption, expected, saving, current)
     } catch (cause) {
       if (current !== generation || disposed) return
+      errorCause.value = cause
       error.value = errorText(cause, deps.describeError)
       stage.value = 'review'
     }
@@ -621,6 +643,7 @@ export function createVoiceCommandModel(deps: VoiceCommandDependencies) {
           if (current !== generation || disposed) return
           // `finish` still gets what was heard before the failure
           if (stage.value === 'finishing') {
+            errorCause.value = cause
             interruption = errorText(cause, deps.describeError)
             return
           }
@@ -631,6 +654,7 @@ export function createVoiceCommandModel(deps: VoiceCommandDependencies) {
             .catch(() => undefined)
           const heard = liveTranscriptText(liveTranscript.value)
           if (heard.trim()) {
+            errorCause.value = cause
             void deps.saveTranscript?.(heard).catch(() => undefined)
             void review(heard, 'review', errorText(cause, deps.describeError))
             return
@@ -670,9 +694,12 @@ export function createVoiceCommandModel(deps: VoiceCommandDependencies) {
     commandId: string | undefined,
     parameters: Record<string, string>
   ) => {
+    const wasReview = stage.value === 'review'
     const heard = liveTranscriptText(liveTranscript.value)
-    if (heard.trim()) void deps.saveTranscript?.(heard).catch(() => undefined)
+    if (!wasReview && heard.trim())
+      void deps.saveTranscript?.(heard).catch(() => undefined)
     await cancel()
+    if (disposed) return
     // `start` clears the pins before its first await: they are set after it
     const starting = start()
     pinnedCommandId.value = commandId

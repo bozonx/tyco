@@ -1,5 +1,6 @@
 import type { CommandConfig } from '@tyco/shared'
 
+import { commandTakesText } from '../commands/command-runtime'
 import {
   openCommandParameters,
   parameterValues,
@@ -104,13 +105,15 @@ export const voiceCommandPhrases = (
   const placeholder = parameter.placeholderKey
     ? t(parameter.placeholderKey)
     : (parameter.placeholder ?? parameter.name)
-  const text = t('voiceCommands.textPlaceholder')
+  const suffix = commandTakesText(command, operations)
+    ? ` ${t('voiceCommands.textPlaceholder')}`
+    : ''
   return [
     ...new Set(
       templates.map((template) =>
         template.includes(slot)
-          ? `${template.replace(slot, placeholder)} ${text}`
-          : `${template} ${placeholder} ${text}`
+          ? `${template.replace(slot, placeholder)}${suffix}`
+          : `${template} ${placeholder}${suffix}`
       )
     ),
   ]

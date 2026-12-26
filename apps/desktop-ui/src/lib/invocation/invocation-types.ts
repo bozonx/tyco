@@ -44,8 +44,8 @@ export interface InvocationOptions {
   context?: { selectionText: string }
   /** The stages of a long run, see `OperationCall.onProgress` */
   onProgress?: (stage: string) => void
-  /** The AI commands that led to this run, see `HostOperationCall` */
   isQuiet?: boolean
+  /** The AI commands that led to this run, see `HostOperationCall` */
   callerCommandIds?: readonly string[]
   /** Whether to report successful execution to the user (e.g. via toast) */
   notifySuccess?: boolean

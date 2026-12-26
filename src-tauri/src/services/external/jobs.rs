@@ -176,11 +176,17 @@ impl ExternalJobs {
     }
 
     /// Gives the job the selection captured for it, after the slot was taken.
-    pub fn attach_selection(&self, id: &str, selection_run_id: u64, text: String) {
+    /// Returns `false` if the job is already gone or terminal.
+    pub fn attach_selection(&self, id: &str, selection_run_id: u64, text: String) -> bool {
         if let Some(entry) = self.lock_entries().get_mut(id) {
+            if entry.job.state.is_terminal() {
+                return false;
+            }
             entry.selection_run_id = Some(selection_run_id);
             entry.request.text = Some(text);
+            return true;
         }
+        false
     }
 
     /// The job that holds the visible run slot, if any.
@@ -445,6 +451,9 @@ impl ExternalJobs {
                 && entry.pending_completion.is_none()
             {
                 entry.request.text = Some(text);
+                // Reset the run-limit clock once the user submits input so
+                // typing in the overlay does not eat into `commandRunTimeoutSec`.
+                entry.claimed_at = Some(Instant::now());
                 return true;
             }
         }

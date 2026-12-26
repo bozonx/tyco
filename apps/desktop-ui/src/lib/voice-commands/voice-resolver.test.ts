@@ -252,7 +252,7 @@ it('offers explicit parameter recovery without guessing which unknown words to r
     parameterChoices: [
       {
         commandId: 'en',
-        parameters: { language: 'en-US' },
+        parameters: {},
         text: 'Klingon Hello!',
       },
     ],

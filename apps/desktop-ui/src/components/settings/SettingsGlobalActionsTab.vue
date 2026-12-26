@@ -349,6 +349,7 @@ const inlineId = INLINE_CORRECTION_HOTKEY_ID
 const openCommandForMode = (mode: string) => {
   if (mode === 'selectionActions') return 'tyco-ctl open selection-actions'
   if (mode === 'chatPrompts') return 'tyco-ctl open chat-prompts'
+  if (mode === 'voiceCommands') return 'tyco-ctl open voice-commands'
   const page = /^selectionActionsPage(\d)$/.exec(mode)
   if (page) return `tyco-ctl open selection-actions:${page[1]}`
   return `tyco-ctl open ${mode}`

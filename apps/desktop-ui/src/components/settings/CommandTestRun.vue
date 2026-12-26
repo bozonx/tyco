@@ -163,7 +163,7 @@ async function run() {
   isRunning.value = true
   result.value = null
   try {
-    result.value = await runCommandTest(
+    const testResult = await runCommandTest(
       props.command,
       text.value,
       operationsStore,
@@ -180,6 +180,9 @@ async function run() {
       },
       current.signal
     )
+    if (controller === current) {
+      result.value = testResult
+    }
   } finally {
     if (controller === current) {
       controller = null

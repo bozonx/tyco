@@ -214,6 +214,7 @@
             vertical
             density="compact"
             :label="t('commands.llmPreTransformPromptLabel')"
+            :warning="warningsFor('llmPreTransformPrompt')"
           >
             <FieldPromptTextArea
               class="command-llm-pre-transform-prompt"

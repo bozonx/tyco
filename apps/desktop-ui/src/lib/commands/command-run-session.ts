@@ -330,13 +330,19 @@ export function createCommandRunSession(deps: CommandRunSessionDependencies) {
     } catch (error) {
       // the job is left to its timeout, which tells the caller
       reportError(error)
+      if (decision !== 'deny') {
+        end(run, { phase: 'failed', message: errorMessage(error) })
+        return
+      }
     }
     if (decision === 'deny') {
       end(run, { phase: 'cancelled' })
       if (isCurrent(run)) deps.hide()
       return
     }
-    if (!isCurrent(run)) return
+    if (!isCurrent(run) || run.isDismissed || run.controller.signal.aborted) {
+      return
+    }
     update(run, { phase: 'running' })
     await proceed(run)
   }
@@ -357,6 +363,10 @@ export function createCommandRunSession(deps: CommandRunSessionDependencies) {
       if (!run.controller.signal.aborted)
         await deps.supplyInput?.(run.request.jobId, text)
     } catch (error) {
+      if (run.isDismissed || run.controller.signal.aborted) {
+        end(run, { phase: 'cancelled' })
+        return
+      }
       reportError(error)
       await fail(run, errorMessage(error))
       return
@@ -370,8 +380,10 @@ export function createCommandRunSession(deps: CommandRunSessionDependencies) {
     if (!ACTIVE_PHASES.has(phase) || run.isFinishing || run.isDismissed) return
     run.isDismissed = true
     if (phase === 'access') {
-      run.isAccessAnswered = true
-      await deps.answerAccess(run.request.jobId, 'deny').catch(reportError)
+      if (!run.isAccessAnswered) {
+        run.isAccessAnswered = true
+        await deps.answerAccess(run.request.jobId, 'deny').catch(reportError)
+      }
       end(run, { phase: 'cancelled' })
       return
     }

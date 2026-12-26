@@ -271,9 +271,16 @@ fn ensure_success_response(response: Response) -> Result<Response, CliError> {
 }
 
 fn send(request: &Request) -> Result<Response, CliError> {
-    ensure_success_response(
-        transport::send(request).map_err(|error| CliError::new(ErrorCode::Unavailable, error))?,
-    )
+    ensure_success_response(transport::send(request).map_err(|error| {
+        let code = if error.contains("too large") {
+            ErrorCode::InvalidInput
+        } else if error.contains("timed out") || error.contains("TimedOut") {
+            ErrorCode::TimedOut
+        } else {
+            ErrorCode::Unavailable
+        };
+        CliError::new(code, error)
+    })?)
 }
 
 fn decode_job_response(response: Response) -> Result<Job, CliError> {
@@ -374,11 +381,16 @@ fn run() -> Result<(), CliError> {
     }
     let mut command = parse_cli_invocation(&args)
         .map_err(|error| CliError::new(ErrorCode::InvalidInput, error))?;
-    if let Request::Open {
-        activation_token, ..
-    } = &mut command.request
-    {
-        *activation_token = activation_token_from_env();
+    match &mut command.request {
+        Request::Open {
+            activation_token, ..
+        } => {
+            *activation_token = activation_token_from_env();
+        }
+        Request::Run { request } if !request.quiet => {
+            request.activation_token = activation_token_from_env();
+        }
+        _ => {}
     }
     if command.stdin {
         let mut text = String::new();

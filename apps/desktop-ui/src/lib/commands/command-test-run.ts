@@ -95,9 +95,17 @@ export async function runCommandTest(
     return { kind: 'error', messageKey: 'toast.commandDisabled' }
   const unavailable = commandUnavailableReason(command, operations)
   if (unavailable) return { kind: 'error', messageKey: unavailable }
-  // a script is checked and saved before the LLM is asked to prepare its text
-  if (command.operationId === 'script') {
-    if (!scriptOperationConfig(command).command.trim()) {
+  // a script or AI/profile command is saved before running so backend checks
+  // and tool scopes read the current settings
+  if (
+    command.operationId === 'script' ||
+    command.operationId === 'core.aiTask' ||
+    command.operationId === 'core.profileTask'
+  ) {
+    if (
+      command.operationId === 'script' &&
+      !scriptOperationConfig(command).command.trim()
+    ) {
       return { kind: 'error', messageKey: 'commands.errorNoCommand' }
     }
     let saved: CommandConfig | undefined
@@ -112,7 +120,10 @@ export async function runCommandTest(
       }
     }
     if (signal.aborted) return { kind: 'cancelled' }
-    if (!saved || !isSameScript(saved, command)) {
+    if (
+      !saved ||
+      (command.operationId === 'script' && !isSameScript(saved, command))
+    ) {
       return { kind: 'error', messageKey: 'commands.testNeedsSave' }
     }
   }

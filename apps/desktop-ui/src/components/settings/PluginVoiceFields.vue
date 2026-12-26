@@ -64,7 +64,11 @@ import FieldRow from '../common/FieldRow.vue'
 import FieldSwitch from '../common/FieldSwitch.vue'
 import FieldTextArea from '../common/FieldTextArea.vue'
 import InlineNotice from '../common/InlineNotice.vue'
-import { type PluginVoiceConfig, builtinTranslateCommand } from '@tyco/shared'
+import {
+  BUILTIN_TRANSLATE_COMMAND_ID,
+  type PluginVoiceConfig,
+  builtinTranslateCommand,
+} from '@tyco/shared'
 
 const props = defineProps<{ pluginId: string }>()
 
@@ -83,7 +87,8 @@ const defaultPhrases = (tool: RegisteredOperation) =>
     : ''
 
 const catalog = computed(() => [
-  ...(draft.value.translation?.isVoiceCommandEnabled !== false
+  ...(draft.value.translation?.isVoiceCommandEnabled !== false &&
+  !draft.value.commands.some((item) => item.id === BUILTIN_TRANSLATE_COMMAND_ID)
     ? [builtinTranslateCommand()]
     : []),
   ...draft.value.commands,

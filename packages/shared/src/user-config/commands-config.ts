@@ -265,11 +265,17 @@ export const webhookTakesSelection = (
   (config.method !== 'GET' &&
     Boolean(config.payloadTemplate?.includes(ACTION_SELECTION_PLACEHOLDER)))
 
-/** Whether a command uses `{{SELECTION}}` in its script or webhook settings */
+/**
+ * Whether a command uses `{{SELECTION}}` in its prompt, script, or webhook
+ * settings
+ */
 export const commandTakesSelection = (
   command: Pick<CommandConfig, 'operationId' | 'operationConfig'>
 ): boolean => {
-  if (command.operationId === 'core.profileTask') {
+  if (
+    command.operationId === 'core.aiTask' ||
+    command.operationId === 'core.profileTask'
+  ) {
     const prompt = command.operationConfig.prompt
     return (
       typeof prompt === 'string' &&
@@ -303,8 +309,7 @@ export const commandTakesSelection = (
 
 /**
  * A user command of the command library: a tool with its settings, invoked from
- * the action menu, voice, external calls and the chat. See
- * `dev_docs/design-voice-commands.md`
+ * the action menu, voice, external calls and the chat.
  */
 export interface CommandConfig {
   /** Stable */

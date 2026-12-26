@@ -141,7 +141,12 @@ pub(super) fn start(
     if request.selection {
         // taken before the overlay, which moves the focus away from it
         match selection_replace::prepare_external(app) {
-            Ok((run_id, text)) => jobs.attach_selection(&job.id, run_id, text),
+            Ok((run_id, text)) => {
+                if !jobs.attach_selection(&job.id, run_id, text) {
+                    let _ = selection_replace::finish(app, run_id, None);
+                    return Ok(jobs.get(&job.id).unwrap_or(job));
+                }
+            }
             Err(error) => {
                 let message = error.to_string();
                 fail(app, &job.id, message.clone(), ErrorCode::SelectionFailed);
@@ -151,6 +156,12 @@ pub(super) fn start(
                 )));
             }
         }
+    }
+    if jobs
+        .get(&job.id)
+        .is_some_and(|current| current.state.is_terminal())
+    {
+        return Ok(jobs.get(&job.id).unwrap_or(job));
     }
     // without the permission the user is asked in the overlay
     let should_ask_access = request.selection && !is_selection_access_allowed(&config);
@@ -169,6 +180,7 @@ pub(super) fn start(
         },
         source,
         None,
+        request.activation_token,
     )?;
     Ok(job)
 }
@@ -180,7 +192,11 @@ pub fn start_internal(
     command_id: &str,
     text: Option<String>,
 ) -> Result<Job, AppError> {
-    let config = app.state::<AppState>().user_config();
+    let state = app.state::<AppState>();
+    if state.is_quitting() {
+        return Err(AppError::ServiceUnavailable("TyCo is quitting".into()));
+    }
+    let config = state.user_config();
     if !crate::models::user_config::is_in_development(&config) {
         return Err(AppError::ServiceUnavailable("Commands are disabled".into()));
     }
@@ -203,6 +219,7 @@ pub fn start_internal(
         },
     )
     .map_err(|error| AppError::Busy(error.message()))?;
+    visible_work::end(app);
     // the output goes where the menu or the hotkey was opened from
     let target = app
         .state::<AppState>()
@@ -221,6 +238,7 @@ pub fn start_internal(
         },
         ActivationSource::Ui,
         target,
+        None,
     )
     .map_err(|error| AppError::ServiceUnavailable(error.error.unwrap_or_default()))?;
     Ok(job)
@@ -232,8 +250,12 @@ fn show(
     run: CommandRunRequest,
     source: ActivationSource,
     target_window_id: Option<String>,
+    activation_token: Option<String>,
 ) -> ApiResult<()> {
     let job_id = run.job_id.clone();
+    if let Some(token) = activation_token {
+        crate::services::platform::offer_activation_token(token);
+    }
     let mut activation = Activation::new(ActivationMode::CommandRun, source);
     // the selection is taken already; the overlay must not capture another
     activation.selected_text = Some(String::new());
@@ -306,12 +328,14 @@ pub fn abandon_active(app: &AppHandle, quiet: bool) {
 }
 
 pub fn complete(app: &AppHandle, id: &str, mut completion: JobCompletion) {
-    if let (Some(input), Some(output)) = (
-        app.state::<ExternalJobs>().selection_input(id),
-        completion.output.as_mut(),
-    ) {
-        if !output.trim().is_empty() {
-            *output = keep_selection_whitespace(&input, output);
+    if completion.is_success && !completion.is_cancelled {
+        if let (Some(input), Some(output)) = (
+            app.state::<ExternalJobs>().selection_input(id),
+            completion.output.as_mut(),
+        ) {
+            if !output.trim().is_empty() {
+                *output = keep_selection_whitespace(&input, output);
+            }
         }
     }
     let state = if completion.is_cancelled {

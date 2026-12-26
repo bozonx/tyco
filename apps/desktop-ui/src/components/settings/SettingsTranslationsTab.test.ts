@@ -418,7 +418,10 @@ describe('SettingsTranslationsTab.vue', () => {
   })
 
   it('toggles whether voice command is enabled for translation', async () => {
-    const context = createTestSettingsContext(createConfig())
+    const context = createTestSettingsContext({
+      ...createConfig(),
+      isInDevelopment: true,
+    })
     const wrapper = mount(SettingsTranslationsTab, {
       global: {
         provide: context.provide,

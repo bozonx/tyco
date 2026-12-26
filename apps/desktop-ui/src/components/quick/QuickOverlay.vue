@@ -73,7 +73,11 @@
         "
         class="quick-mode-layer"
       >
-        <VoiceCommandsView :key="activationId" />
+        <VoiceCommandsView
+          :key="activationId"
+          :text="desktopStore.desktopState.selectedText || undefined"
+          :selection-activation-id="activationId"
+        />
       </div>
       <div v-show="currentMode === 'correction'" class="quick-mode-layer">
         <CorrectionView

@@ -215,6 +215,7 @@ export const useOperationsStore = defineStore('tools', () => {
   // the agent runs commands through the registry it is a tool of
   const transformCommand = createCommandTransformer({
     operations: { get: (id) => registry.get(id), environment },
+    language: () => desktopStore.userConfig.language.ui,
   })
   // the web of an AI command's whitelist, checked by Rust against it
   const debugTools = isDebugChatToolsEnabled()

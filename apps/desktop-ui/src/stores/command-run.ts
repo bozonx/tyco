@@ -50,6 +50,9 @@ export const useCommandRunStore = defineStore('commandRun', () => {
     run: (command, text, hooks, options) =>
       createCommandRunner({
         ...runnerDeps,
+        // the command run session hides the overlay after finishing the job;
+        // hiding mid-run would trigger `leave()` and cancel the job
+        hideWindow: undefined,
         showToast: (messageKey, type = 'info') =>
           hooks.report(type, translate(messageKey)),
         showText: (message, type = 'info') => hooks.report(type, message),

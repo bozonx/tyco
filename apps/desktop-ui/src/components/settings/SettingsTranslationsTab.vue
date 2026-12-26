@@ -92,6 +92,7 @@
       </FieldRow>
 
       <FieldRow
+        v-if="userConfig.isInDevelopment"
         :label="t('settings.translationVoiceCommand')"
         :info="t('settings.translationVoiceCommandInfo')"
       >

@@ -64,6 +64,7 @@ import FieldSwitch from '../common/FieldSwitch.vue'
 import FieldTextArea from '../common/FieldTextArea.vue'
 import InlineNotice from '../common/InlineNotice.vue'
 import {
+  BUILTIN_TRANSLATE_COMMAND_ID,
   type CommandConfig,
   type UserConfig,
   builtinTranslateCommand,
@@ -78,13 +79,13 @@ const pluginVoiceCommands = usePluginVoiceCommands()
 /** The commands spoken beside this one, the voice calls of plugins included */
 const voiceCatalog = computed(() => {
   const effectiveConfig = props.userConfig ?? desktopStore.userConfig
+  const userCommands = effectiveConfig.commands ?? []
+  const hasBuiltinTranslate =
+    effectiveConfig.translation?.isVoiceCommandEnabled !== false &&
+    !userCommands.some((item) => item.id === BUILTIN_TRANSLATE_COMMAND_ID)
   return [
-    ...(effectiveConfig.translation?.isVoiceCommandEnabled !== false
-      ? [builtinTranslateCommand()]
-      : []),
-    ...(effectiveConfig.commands ?? []).filter(
-      (item) => item.id !== props.command.id
-    ),
+    ...(hasBuiltinTranslate ? [builtinTranslateCommand()] : []),
+    ...userCommands.filter((item) => item.id !== props.command.id),
     ...pluginVoiceCommands(props.userConfig),
     props.command,
   ]

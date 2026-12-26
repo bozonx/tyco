@@ -1,9 +1,11 @@
 <template>
   <ContentPadding>
     <ActionOverlayLayout
-      :other-actions-text="contextText"
+      :other-actions-text="activeContextText || undefined"
       :title="t('voiceCommands.windowTitle')"
-      :esc-mode="voice.canStepBack ? 'back' : 'auto'"
+      :esc-mode="
+        voice.stage === 'recording' && voice.canStepBack ? 'back' : 'auto'
+      "
       :on-esc="goBack"
     >
       <template #header-extra>
@@ -497,7 +499,8 @@ const displayTranscript = computed(() => {
   if (committed.length >= offset) {
     return { committed: committed.slice(offset).trimStart(), draft }
   }
-  const rest = offset - committed.length
+  const separator = committed && draft ? 1 : 0
+  const rest = Math.max(0, offset - committed.length - separator)
   return { committed: '', draft: draft.slice(rest).trimStart() }
 })
 

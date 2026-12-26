@@ -65,12 +65,16 @@ const segmenter =
     ? new Intl.Segmenter(undefined, { granularity: 'word' })
     : undefined
 
-/** Case, the Turkish dotted `İ` and `ё` do not tell words apart */
+/**
+ * Case, the Turkish dotted `İ`, `ё`, and curly apostrophes do not tell words
+ * apart
+ */
 const normalizeWord = (word: string) =>
   word
     .toLowerCase()
     .replace(/\u0307/g, '')
     .replace(/\u0451/g, '\u0435')
+    .replace(/\u2019/g, "'")
 
 /** Comparison never changes the original text or its UTF-16 offsets. */
 function tokenize(text: string): Token[] {
@@ -138,12 +142,15 @@ function argumentOffset(text: string, end: number): number {
     text
       .slice(end)
       .match(
-        /^(?:[,.:;!?…]+(?=\s|$)|[—–-](?=\s|$)|\s+[—–](?=\s|$))?\s*/u
+        /^(?:[,.:;!?…]+(?=\s|$)|[、。，：；！？]+|[—–-](?=\s|$)|\s+[—–](?=\s|$))?\s*/u
       )?.[0] ?? ''
   return end + separator.length
 }
 
-/** Token indices that open a sentence: the first one, then after . ! ? … */
+/**
+ * Token indices that open a sentence: the first one, then after . ! ? … or CJK
+ * 。！？
+ */
 function sentenceStarts(
   transcript: string,
   tokens: readonly Token[]
@@ -151,8 +158,11 @@ function sentenceStarts(
   const starts = [0]
   for (let index = 1; index < tokens.length; index++) {
     const gap = transcript.slice(tokens[index - 1]!.end, tokens[index]!.start)
-    // a sentence ends with its mark and a space: `3.5` or `v1.2` goes on
-    if (/[.!?…]/u.test(gap) && /\s/u.test(gap)) starts.push(index)
+    // a sentence ends with its mark and a space (`3.5` or `v1.2` goes on),
+    // or a full-width CJK sentence mark which takes no trailing space
+    if (/[。！？]/u.test(gap) || (/[.!?…]/u.test(gap) && /\s/u.test(gap))) {
+      starts.push(index)
+    }
   }
   return starts
 }
@@ -278,7 +288,7 @@ function resolveFrom(
           )
           parameterChoices.push({
             commandId: route.commandId,
-            parameters: { ...parameters, [parameter.name]: parameter.value },
+            parameters: { ...parameters },
             consumedWordCount: m.offset,
             textOffset,
             commandOffset,
@@ -331,11 +341,13 @@ function resolveFrom(
       }
       if (!next.length && offsets.length) {
         if (offsets.some((m) => input.length > m.offset)) {
-          parameterError = true
-          parameterErrorDepth = Math.max(
-            parameterErrorDepth,
-            ...offsets.map((m) => m.offset)
-          )
+          if (phrase.length > 0) {
+            parameterError = true
+            parameterErrorDepth = Math.max(
+              parameterErrorDepth,
+              ...offsets.map((m) => m.offset)
+            )
+          }
         } else {
           incomplete = true
           incompleteDepth = Math.max(
@@ -380,7 +392,7 @@ function resolveFrom(
       ...(failedParameter ? { failedParameter } : {}),
     }
   }
-  if (incompleteDepth > longest)
+  if (incompleteDepth > 0 && incompleteDepth >= longest)
     return { kind: 'incomplete', candidates: [], parameterChoices }
   const longestCandidates = candidates.filter(
     (item) => matchedWords(item) === longest

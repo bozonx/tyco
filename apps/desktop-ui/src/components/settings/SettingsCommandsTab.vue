@@ -31,7 +31,6 @@
             t('commands.deleteConfirmMessage', { name: commandToDeleteName })
           "
           :confirm-text="t('common.delete')"
-          danger
           @confirm="confirmDeleteCommand"
           @cancel="commandToDelete = null"
         />

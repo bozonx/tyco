@@ -98,7 +98,8 @@ export function removeCommandFromAiCommands(
   return commands.map((command) => {
     const tools = command.operationConfig.tools
     if (
-      command.operationId !== AI_COMMAND_OPERATION_ID ||
+      (command.operationId !== AI_COMMAND_OPERATION_ID &&
+        command.operationId !== 'core.profileTask') ||
       !Array.isArray(tools) ||
       !tools.some(isRemoved)
     )
