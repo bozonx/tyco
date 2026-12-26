@@ -815,4 +815,41 @@ describe('file-tools', () => {
       expect(output).toBe('Use tabs.\n')
     })
   })
+
+  it('disables batch and always-allow choices for sensitive files while keeping session approval', async () => {
+    const provider = createFileToolProvider({
+      listRoots: async () => [
+        {
+          path: 'workspace',
+          name: 'Files',
+          read: 'allow',
+          write: 'allow',
+          delete: 'allow',
+        },
+      ],
+      run: async () => {
+        throw new Error('unused')
+      },
+      preview: async () => {
+        throw new Error('unused')
+      },
+      readDocumentText: async () => '',
+    })
+    const tools = await toolsOf(provider)
+    const read = tools.get('read_file')!
+    const policy = {} as Parameters<NonNullable<typeof read.approvalChoices>>[1]
+
+    expect(read.approvalChoices?.({ path: 'workspace/.env' }, policy)).toEqual({
+      canAllowSession: true,
+      canAllowBatch: false,
+      canAllowAlways: false,
+    })
+    expect(
+      read.approvalChoices?.({ path: 'workspace/notes.md' }, policy)
+    ).toEqual({
+      canAllowSession: true,
+      canAllowBatch: true,
+      canAllowAlways: true,
+    })
+  })
 })

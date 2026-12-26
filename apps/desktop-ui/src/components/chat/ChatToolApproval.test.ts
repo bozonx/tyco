@@ -100,8 +100,87 @@ describe('ChatToolApproval', () => {
         },
       },
     })
-    expect(withPreview.text()).toContain('chat.toolAllowAlwaysOrigin')
+    expect(withPreview.text()).toContain('chat.toolAllowAlwaysOriginRead')
     expect(withPreview.text()).toContain('https://api.example.com')
+
+    const withWritePreview = mount(ChatToolApproval, {
+      props: {
+        toolLabel: 'HTTP request',
+        request: {
+          approvalId: 'a2w',
+          toolCallId: 'c2w',
+          toolName: 'http_request',
+          approvalKey: 'http_request:https://api.example.com',
+          input: { method: 'POST', url: 'https://api.example.com/v1' },
+          preview: {
+            kind: 'http-request',
+            request: {
+              handle: 'h2',
+              method: 'POST',
+              url: 'https://api.example.com/v1',
+              origin: 'https://api.example.com',
+              addressClass: 'public',
+              isEncrypted: true,
+              headers: [],
+              bodyBytes: 0,
+              secretVariables: [],
+            },
+          },
+          alwaysAllow: [
+            {
+              kind: 'httpOrigin',
+              approval: {
+                origin: 'https://api.example.com',
+                addressClass: 'public',
+                access: 'write',
+              },
+            },
+          ],
+        },
+      },
+    })
+    expect(withWritePreview.text()).toContain('chat.toolAllowAlwaysOriginWrite')
+
+    const withSecretOnlyPreview = mount(ChatToolApproval, {
+      props: {
+        toolLabel: 'HTTP request',
+        request: {
+          approvalId: 'a2s',
+          toolCallId: 'c2s',
+          toolName: 'http_request',
+          approvalKey: 'http_request:https://api.example.com',
+          input: { method: 'GET', url: 'https://api.example.com/v1' },
+          preview: {
+            kind: 'http-request',
+            request: {
+              handle: 'h3',
+              method: 'GET',
+              url: 'https://api.example.com/v1',
+              origin: 'https://api.example.com',
+              addressClass: 'public',
+              isEncrypted: true,
+              headers: [],
+              bodyBytes: 0,
+              secretVariables: ['API_TOKEN'],
+            },
+          },
+          alwaysAllow: [
+            {
+              kind: 'httpOrigin',
+              approval: {
+                origin: 'https://api.example.com',
+                addressClass: 'public',
+                secretVariableIds: ['tok'],
+              },
+            },
+          ],
+        },
+      },
+    })
+    expect(withSecretOnlyPreview.text()).toContain('chat.toolAllowAlwaysOrigin')
+    expect(withSecretOnlyPreview.text()).not.toContain(
+      'chat.toolAllowAlwaysOriginRead'
+    )
 
     const leakHost = mount(ChatToolApproval, {
       props: {
@@ -134,5 +213,47 @@ describe('ChatToolApproval', () => {
       },
     })
     expect(profileFiles.text()).toContain('chat.toolAllowAlwaysProfileFiles')
+  })
+
+  it('shows HTTP-specific untrusted-content hint for http_request and memory hint for memory tools', () => {
+    const httpUntrusted = mount(ChatToolApproval, {
+      props: {
+        toolLabel: 'HTTP request',
+        request: {
+          approvalId: 'u1',
+          toolCallId: 'cu1',
+          toolName: 'http_request',
+          approvalKey: 'http_request:https://api.example.com',
+          input: { method: 'POST', url: 'https://api.example.com/items' },
+          isAfterUntrustedContent: true,
+        },
+      },
+    })
+    expect(httpUntrusted.text()).toContain(
+      'toolPermissions.untrustedQuestionHttp'
+    )
+    expect(httpUntrusted.text()).not.toContain(
+      'toolPermissions.untrustedQuestion '
+    )
+
+    const memoryUntrusted = mount(ChatToolApproval, {
+      props: {
+        toolLabel: 'Add to memory',
+        request: {
+          approvalId: 'u2',
+          toolCallId: 'cu2',
+          toolName: 'memory_add',
+          approvalKey: 'core:memory:write',
+          input: { file: 'core.md', fact: 'Test' },
+          isAfterUntrustedContent: true,
+        },
+      },
+    })
+    expect(memoryUntrusted.text()).toContain(
+      'toolPermissions.untrustedQuestion'
+    )
+    expect(memoryUntrusted.text()).not.toContain(
+      'toolPermissions.untrustedQuestionHttp'
+    )
   })
 })

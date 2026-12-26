@@ -2,10 +2,49 @@ import { ref } from 'vue'
 
 import type { ChatToolApprovalRequest } from './chat-tool-loop'
 import type { ChatToolAnswer, ChatToolDecision } from './chat-tool-policy'
+import {
+  httpApprovalCoversSecrets,
+  httpOriginAccessCovers,
+} from './http-origin-approval'
 
 interface PendingApproval {
   request: ChatToolApprovalRequest
   resolve: (decision: ChatToolDecision) => void
+}
+
+/**
+ * Whether allowing `answered` for the session or profile also covers `other`
+ * waiting in the same turn. Calls that require their own card (`canAllowBatch:
+ * false`) are never auto-approved, and HTTP calls must be covered in origin,
+ * address class, read/write access and secret bindings.
+ */
+function coversWaitingRequest(
+  answered: ChatToolApprovalRequest,
+  other: ChatToolApprovalRequest
+): boolean {
+  if (other.canAllowSession === false || other.canAllowBatch === false)
+    return false
+  if (answered.leakTarget) return other.leakTarget === answered.leakTarget
+  if (other.leakTarget || other.approvalKey !== answered.approvalKey)
+    return false
+  if (answered.httpApproval || other.httpApproval) {
+    const granted = answered.httpApproval
+    const required = other.httpApproval
+    if (!granted || !required) return false
+    if (
+      granted.origin !== required.origin ||
+      granted.addressClass !== required.addressClass
+    )
+      return false
+    if (
+      required.access &&
+      !httpOriginAccessCovers(granted.access, required.access)
+    )
+      return false
+    if (!httpApprovalCoversSecrets(granted, required.secretVariableIds ?? []))
+      return false
+  }
+  return true
 }
 
 /**
@@ -45,10 +84,7 @@ export function createChatToolApprovals() {
     if (!request || decision === 'deny') return
     if (decision === 'allow-once') return
     for (const other of [...waiting.values()].map((entry) => entry.request)) {
-      const isSame = request.leakTarget
-        ? other.leakTarget === request.leakTarget
-        : !other.leakTarget && other.approvalKey === request.approvalKey
-      if (isSame && other.canAllowSession !== false)
+      if (coversWaitingRequest(request, other))
         settleOne(other.approvalId, 'allow-once')
     }
   }

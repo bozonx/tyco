@@ -87,4 +87,73 @@ describe('chat-tool-approvals', () => {
     approvals.answer('a2', 'deny')
     expect(await b).toBe('deny')
   })
+
+  it('does not auto-approve stricter HTTP calls or calls with canAllowBatch: false on the same origin', async () => {
+    const approvals = createChatToolApprovals()
+    const signal = new AbortController().signal
+    const origin = 'https://api.example.com'
+    const key = `http_request:${origin}`
+
+    const getReq = approvals.request(
+      {
+        ...request('get'),
+        toolName: 'http_request',
+        approvalKey: key,
+        batchId: 's1',
+        httpApproval: { origin, addressClass: 'public', access: 'read' },
+      },
+      signal
+    )
+    const otherGet = approvals.request(
+      {
+        ...request('get2'),
+        toolName: 'http_request',
+        approvalKey: key,
+        batchId: 's1',
+        httpApproval: { origin, addressClass: 'public', access: 'read' },
+      },
+      signal
+    )
+    const deleteReq = approvals.request(
+      {
+        ...request('del'),
+        toolName: 'http_request',
+        approvalKey: key,
+        batchId: 's1',
+        httpApproval: { origin, addressClass: 'public', access: 'write' },
+      },
+      signal
+    )
+    const secretReq = approvals.request(
+      {
+        ...request('secret'),
+        toolName: 'http_request',
+        approvalKey: key,
+        batchId: 's1',
+        canAllowBatch: false,
+        httpApproval: {
+          origin,
+          addressClass: 'public',
+          access: 'read',
+          secretVariableIds: ['tok'],
+        },
+      },
+      signal
+    )
+
+    // Allowing GET in this chat covers the sibling GET, but NOT DELETE or the secret call.
+    approvals.answer('get', 'allow-session')
+    expect(await getReq).toBe('allow-session')
+    expect(await otherGet).toBe('allow-once')
+    expect(approvals.isPending('del')).toBe(true)
+    expect(approvals.isPending('secret')).toBe(true)
+
+    // Even allowing DELETE (write) must not auto-approve a secret call marked canAllowBatch: false.
+    approvals.answer('del', 'allow-always')
+    expect(await deleteReq).toBe('allow-always')
+    expect(approvals.isPending('secret')).toBe(true)
+
+    approvals.answer('secret', 'deny')
+    expect(await secretReq).toBe('deny')
+  })
 })

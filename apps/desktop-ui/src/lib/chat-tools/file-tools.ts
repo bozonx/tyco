@@ -778,6 +778,18 @@ export function createFileToolProvider(
       // In a command, the file tool explains refusals in its result.
       ...(scope.context.kind === 'profileCommand' ? {} : { accessFor }),
       ...(source === FILES_SOURCE ? { alwaysAllowTarget } : {}),
+      approvalChoices: (input) =>
+        asksForSensitive(input)
+          ? {
+              canAllowSession: true,
+              canAllowBatch: false,
+              canAllowAlways: false,
+            }
+          : {
+              canAllowSession: true,
+              canAllowBatch: true,
+              canAllowAlways: true,
+            },
       // a file that may hold secrets is allowed in the session by itself
       approvalScope: (input) =>
         spec

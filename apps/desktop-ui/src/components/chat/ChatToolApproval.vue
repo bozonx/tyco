@@ -36,7 +36,7 @@
         v-else-if="request?.isAfterUntrustedContent"
         class="tool-approval-hint"
       >
-        {{ t('toolPermissions.untrustedQuestion') }}
+        {{ untrustedQuestion }}
       </span>
     </div>
     <div class="tool-approval-actions">
@@ -151,6 +151,12 @@ const isWarningNotice = computed(
   () => props.request?.noticeKey === 'chatTools.http.noticePlainHttpSecret'
 )
 
+const untrustedQuestion = computed(() =>
+  props.request?.toolName === HTTP_TOOL_NAME
+    ? t('toolPermissions.untrustedQuestionHttp')
+    : t('toolPermissions.untrustedQuestion')
+)
+
 /**
  * Parsed HTTP call as fallback when `prepare_ai_http_request` produced no
  * preview
@@ -216,6 +222,10 @@ const alwaysText = computed(() => {
   const httpTarget = targets.find((target) => target.kind === 'httpOrigin')
   if (httpTarget?.kind === 'httpOrigin') {
     const origin = httpPreview.value?.origin ?? httpTarget.approval.origin
+    if (httpTarget.approval.access === 'read')
+      return t('chat.toolAllowAlwaysOriginRead', { origin })
+    if (httpTarget.approval.access === 'write')
+      return t('chat.toolAllowAlwaysOriginWrite', { origin })
     return t('chat.toolAllowAlwaysOrigin', { origin })
   }
   const leakTarget = targets.find((target) => target.kind === 'leakTarget')
