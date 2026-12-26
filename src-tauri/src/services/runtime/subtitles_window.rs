@@ -218,8 +218,7 @@ fn strip_geometry(remembered: Option<WindowGeometry>, monitors: &[MonitorArea]) 
     }
 }
 
-/// Shows the strip and minimizes the main window. Called again while shown,
-/// it only shows the strip again.
+/// Shows the strip and minimizes the main window.
 pub fn show(
     host: &impl SubtitlesHost,
     state: &SubtitlesState,
@@ -284,6 +283,25 @@ pub(crate) fn hide_strip_on_main_thread(app: &AppHandle) {
         events::emit_to::<SubtitlesHidden, _>(app, super::MAIN_WINDOW_LABEL, geometry)
     {
         log::warn!("Could not announce the hidden subtitles: {error}");
+    }
+}
+
+/// Clears shown state and notifies the main window when the subtitles strip
+/// is destroyed externally (e.g., compositor tears down the surface).
+pub(crate) fn on_strip_destroyed(app: &AppHandle) {
+    let Some(state) = app.try_state::<SubtitlesState>() else {
+        return;
+    };
+    let was_shown = state.is_shown();
+    state.mark_hidden();
+    if was_shown {
+        if let Err(error) = events::emit_to::<SubtitlesHidden, _>(
+            app,
+            super::MAIN_WINDOW_LABEL,
+            None::<WindowGeometry>,
+        ) {
+            log::warn!("Could not announce the destroyed subtitles: {error}");
+        }
     }
 }
 

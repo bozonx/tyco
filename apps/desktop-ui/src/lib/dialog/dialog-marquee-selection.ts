@@ -94,7 +94,7 @@ export function computeMarqueeSelection(
     }
   }
 
-  if (allTurnIds && allTurnIds.length > 0) {
+  if (allTurnIds) {
     return allTurnIds.filter((id) => resultSet.has(id))
   }
 

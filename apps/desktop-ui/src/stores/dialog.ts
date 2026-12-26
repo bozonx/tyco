@@ -899,7 +899,11 @@ export const useDialogStore = defineStore('dialog', () => {
           isMicrophoneMuted: !hasMicrophone.value,
         })
       } catch (error) {
-        if (!hasContent.value) currentDialogId.value = null
+        if (!hasContent.value) {
+          currentDialogId.value = null
+          currentTranslationLanguage.value = null
+          sessionRemoteLanguage.value = undefined
+        }
         // the dialog stands on the sound of the computer: its microphone
         // failing alone does not fail the start
         showError(asDictationError('soundStart', error))
@@ -1132,8 +1136,17 @@ export const useDialogStore = defineStore('dialog', () => {
 
   /** Renames a stored dialog; the open one keeps its new title from now on */
   async function renameDialog(id: string, title: string) {
-    if (id === currentDialogId.value) currentDialogTitle.value = title.trim()
-    await dialogHistoryStore.renameDialog(id, title)
+    const isCurrent = id === currentDialogId.value
+    const previousTitle = currentDialogTitle.value
+    if (isCurrent) currentDialogTitle.value = title.trim()
+    try {
+      await dialogHistoryStore.renameDialog(id, title)
+    } catch (error) {
+      if (isCurrent && id === currentDialogId.value) {
+        currentDialogTitle.value = previousTitle
+      }
+      throw error
+    }
   }
 
   function formatSelectedText(): string {
@@ -1258,7 +1271,16 @@ export const useDialogStore = defineStore('dialog', () => {
     ) {
       return
     }
+    const dialogIdBeforeStop = currentDialogId.value
     await stopAndSave()
+    if (
+      isDisposed ||
+      isLifecycleBusy() ||
+      isOpeningDialog.value ||
+      currentDialogId.value !== dialogIdBeforeStop
+    ) {
+      return
+    }
     if (isEnabled.value) await start({ isRecording: false })
     if (!errorText.value)
       showNotice(translate('dialog.recordingStoppedBySettings'), 'warning')
@@ -1269,9 +1291,8 @@ export const useDialogStore = defineStore('dialog', () => {
   void desktopClient
     .listen(DESKTOP_EVENTS.DIALOGS_CHANGED, (event) => {
       if (
-        isActive.value ||
-        status.value === 'stopping' ||
-        isPreparing.value ||
+        isLifecycleBusy() ||
+        isOpeningDialog.value ||
         !currentDialogId.value
       ) {
         return
@@ -1363,6 +1384,9 @@ export const useDialogStore = defineStore('dialog', () => {
     unregisterVisibleWork()
     translationQueue.clear()
     dialogHistory.dispose()
+    if (isActive.value || status.value === 'starting') {
+      void session.stop().catch(() => undefined)
+    }
     if (recording.value) {
       void useIpcStore()
         .call('set_tray_recording', {

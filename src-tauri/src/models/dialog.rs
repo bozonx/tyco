@@ -142,6 +142,7 @@ const PREVIEW_MAX_CHARS: usize = 140;
 
 fn dialog_preview(segments: &[DialogSegment]) -> String {
     let mut out = String::new();
+    let mut char_count = 0usize;
     for segment in segments {
         let piece = segment
             .translation
@@ -153,20 +154,28 @@ fn dialog_preview(segments: &[DialogSegment]) -> String {
             continue;
         }
         if !out.is_empty() {
-            out.push(' ');
-        }
-        for ch in piece.chars() {
-            if ch.is_whitespace() {
-                if !out.ends_with(' ') {
-                    out.push(' ');
-                }
-            } else {
-                out.push(ch);
-            }
-            if out.chars().count() >= PREVIEW_MAX_CHARS {
+            if char_count >= PREVIEW_MAX_CHARS {
                 let trimmed: String = out.chars().take(PREVIEW_MAX_CHARS - 1).collect();
                 return format!("{}…", trimmed.trim_end());
             }
+            out.push(' ');
+            char_count += 1;
+        }
+        for ch in piece.chars() {
+            let next = if ch.is_whitespace() {
+                if out.ends_with(' ') {
+                    continue;
+                }
+                ' '
+            } else {
+                ch
+            };
+            if char_count >= PREVIEW_MAX_CHARS {
+                let trimmed: String = out.chars().take(PREVIEW_MAX_CHARS - 1).collect();
+                return format!("{}…", trimmed.trim_end());
+            }
+            out.push(next);
+            char_count += 1;
         }
     }
     out
@@ -257,5 +266,51 @@ mod tests {
         assert_eq!(summary.segment_count, 2);
         assert_eq!(summary.recording_count, 1);
         assert!(!summary.has_incomplete_recording);
+    }
+
+    #[test]
+    fn dialog_preview_keeps_exact_max_length_and_truncates_longer_text() {
+        let exact = "a".repeat(PREVIEW_MAX_CHARS);
+        let exact_seg = DialogSegment {
+            id: "s1".into(),
+            side: DialogSide::Me,
+            start_ms: 0,
+            end_ms: 100,
+            text: exact.clone(),
+            translation: None,
+            is_incomplete: None,
+            translation_state: DialogTranslationState::Idle,
+        };
+        assert_eq!(dialog_preview(&[exact_seg]), exact);
+
+        let longer = "b".repeat(PREVIEW_MAX_CHARS + 1);
+        let longer_seg = DialogSegment {
+            id: "s2".into(),
+            side: DialogSide::Me,
+            start_ms: 0,
+            end_ms: 100,
+            text: longer,
+            translation: None,
+            is_incomplete: None,
+            translation_state: DialogTranslationState::Idle,
+        };
+        let preview = dialog_preview(&[longer_seg]);
+        assert_eq!(preview.chars().count(), PREVIEW_MAX_CHARS);
+        assert!(preview.ends_with('…'));
+    }
+
+    #[test]
+    fn dialog_preview_falls_back_to_original_when_translation_not_complete() {
+        let seg = DialogSegment {
+            id: "s1".into(),
+            side: DialogSide::Remote,
+            start_ms: 0,
+            end_ms: 100,
+            text: "  Hello \n  world  ".into(),
+            translation: Some("Stale".into()),
+            is_incomplete: None,
+            translation_state: DialogTranslationState::Pending,
+        };
+        assert_eq!(dialog_preview(&[seg]), "Hello world");
     }
 }

@@ -206,6 +206,7 @@ struct LiveMicrophone<M> {
     resampler: Upsampler,
     low_pass: Option<Biquad>,
     last_input: Instant,
+    recoverable_error_since: Option<Instant>,
 }
 
 impl<M> LiveMicrophone<M> {
@@ -228,6 +229,7 @@ impl<M> LiveMicrophone<M> {
                 )
             }),
             last_input: Instant::now(),
+            recoverable_error_since: None,
         })
     }
 
@@ -237,16 +239,24 @@ impl<M> LiveMicrophone<M> {
         }
         let samples = self.context.take_input_samples();
         if samples.is_empty() {
-            if self.last_input.elapsed() >= STREAM_ERROR_GRACE {
-                if let Some(error) = self.context.recoverable_error.locked().take() {
-                    return Err(error);
+            if self.context.recoverable_error.locked().is_some() {
+                let since = *self
+                    .recoverable_error_since
+                    .get_or_insert_with(Instant::now);
+                if since.elapsed() >= STREAM_ERROR_GRACE {
+                    if let Some(error) = self.context.recoverable_error.locked().take() {
+                        return Err(error);
+                    }
                 }
+            } else {
+                self.recoverable_error_since = None;
             }
             if self.last_input.elapsed() >= CALLBACK_TIMEOUT {
                 return Err("The dialog microphone stopped delivering samples".into());
             }
         } else {
             self.last_input = Instant::now();
+            self.recoverable_error_since = None;
             self.context.recoverable_error.locked().take();
             self.resampler.push(&samples, output);
             if let Some(filter) = self.low_pass.as_mut() {

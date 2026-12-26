@@ -41,7 +41,7 @@ export async function resolveDialogStt(
   )
   const rawRemote = deps.getRemoteLanguage?.()?.trim()
   const remoteLanguage =
-    rawRemote && rawRemote !== 'auto'
+    rawRemote && rawRemote.toLowerCase() !== 'auto'
       ? dictationLanguageFor(rawRemote)
       : undefined
   return {

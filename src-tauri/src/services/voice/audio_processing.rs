@@ -227,8 +227,10 @@ impl ChannelDownmix {
         if self.has_previous {
             // where the ramp of the previous block ended
             if self.block_index < self.block_frames {
-                let weights = self.ramped_weights_at(self.block_index);
-                self.previous_weights = weights;
+                let share = self.block_index as f64 / self.block_frames.max(1) as f64;
+                for (previous, &target) in self.previous_weights.iter_mut().zip(&self.weights) {
+                    *previous += (target - *previous) * share;
+                }
             } else {
                 self.previous_weights.clone_from(&self.weights);
             }
@@ -296,8 +298,8 @@ impl ChannelDownmix {
         }
         self.block_index += 1;
         let mixed = if self.has_previous && self.block_index < self.block_frames {
-            let weights = self.ramped_weights_at(self.block_index);
-            Self::mix(frame, &weights)
+            let share = self.block_index as f64 / self.block_frames.max(1) as f64;
+            Self::mix_ramped(frame, &self.previous_weights, &self.weights, share)
         } else {
             Self::mix(frame, &self.weights)
         };
@@ -307,13 +309,19 @@ impl ChannelDownmix {
         mixed
     }
 
-    fn ramped_weights_at(&self, index: usize) -> Vec<f64> {
-        let share = index as f64 / self.block_frames.max(1) as f64;
-        self.previous_weights
+    fn mix_ramped<T>(frame: &[T], previous: &[f64], target: &[f64], share: f64) -> f32
+    where
+        T: Copy,
+        f32: cpal::FromSample<T>,
+    {
+        frame
             .iter()
-            .zip(&self.weights)
-            .map(|(previous, target)| previous + (target - previous) * share)
-            .collect()
+            .zip(previous.iter().zip(target.iter()))
+            .map(|(&sample, (&prev, &curr))| {
+                let weight = prev + (curr - prev) * share;
+                f64::from(sanitize_sample(f32::from_sample(sample))) * weight
+            })
+            .sum::<f64>() as f32
     }
 
     fn mix<T>(frame: &[T], weights: &[f64]) -> f32

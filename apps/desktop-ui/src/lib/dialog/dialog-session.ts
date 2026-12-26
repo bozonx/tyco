@@ -298,6 +298,9 @@ export function createDialogSession(
   let status: DialogSessionStatus = 'idle'
   let controller: AbortController | undefined
   let sleepController: AbortController | undefined
+  let meSleepController: AbortController | undefined
+  let isCaptureStarted = false
+  let isCaptureSuperseded = false
   let isMicrophoneMuted = false
   let hasMicrophoneCapture = false
   let meConnection: AbortController | undefined
@@ -340,6 +343,7 @@ export function createDialogSession(
     if (muted) {
       // End the audio stream gracefully so the provider can flush the final
       // words before closing; force-abort only if it fails to finish in time.
+      meSleepController?.abort()
       meAudioEnd?.abort()
       const conn = meConnection
       if (conn) {
@@ -347,6 +351,7 @@ export function createDialogSession(
       }
       stopIfNoTranscription()
     } else {
+      meSleepController?.abort()
       // If the previous muted connection is still draining, abort it so
       // runChannel immediately opens a fresh connection instead of hanging.
       if (meConnection && meAudioEnd?.signal.aborted) {
@@ -491,10 +496,25 @@ export function createDialogSession(
           { isFatal: false, side, isRetrying: true }
         )
       deps.onChannelStatus(side, 'reconnecting')
-      await sleep(
-        delays[Math.min(failures - 1, delays.length - 1)],
-        sleepController?.signal ?? signal
-      )
+      const baseSignal = sleepController?.signal ?? signal
+      let localSleep: AbortController | undefined
+      if (side === 'me') {
+        localSleep = new AbortController()
+        meSleepController = localSleep
+      }
+      const sleepSignal = localSleep
+        ? AbortSignal.any([baseSignal, localSleep.signal])
+        : baseSignal
+      try {
+        await sleep(
+          delays[Math.min(failures - 1, delays.length - 1)],
+          sleepSignal
+        )
+      } finally {
+        if (localSleep && meSleepController === localSleep) {
+          meSleepController = undefined
+        }
+      }
       if (pipe.isEnded || signal.aborted) return
     }
   }
@@ -506,17 +526,21 @@ export function createDialogSession(
       try {
         setStatus('stopping')
         sleepController?.abort()
+        meSleepController?.abort()
+        meSleepController = undefined
         const wake = meWake
         meWake = undefined
         wake?.()
         if (activeCaptureStart) {
           await activeCaptureStart
         }
-        try {
-          await deps.capture.stop()
-        } catch (stopError) {
-          deps.onCaptureStopFailed?.(stopError)
-          error ??= stopError
+        if (isCaptureStarted && !isCaptureSuperseded) {
+          try {
+            await deps.capture.stop()
+          } catch (stopError) {
+            deps.onCaptureStopFailed?.(stopError)
+            error ??= stopError
+          }
         }
         if (audioDrained && error === undefined) {
           const drainTimeout = new AbortController()
@@ -561,6 +585,11 @@ export function createDialogSession(
         controller = undefined
         sleepController?.abort()
         sleepController = undefined
+        meSleepController?.abort()
+        meSleepController = undefined
+        isCaptureStarted = false
+        isCaptureSuperseded = false
+        transcriptionFinishError = undefined
         clearTimeout(meMuteTimer)
         meMuteTimer = undefined
         hasMicrophoneCapture = false
@@ -600,6 +629,9 @@ export function createDialogSession(
       if (finishPromise) await finishPromise
       if (status === 'starting' || status === 'running') return
       isStopping = false
+      isCaptureStarted = false
+      isCaptureSuperseded = false
+      transcriptionFinishError = undefined
       isMicrophoneMuted = initialMuted
       setStatus('starting')
       const current = new AbortController()
@@ -615,6 +647,8 @@ export function createDialogSession(
         } catch (error) {
           if (!isStopping && controller === current) {
             controller = undefined
+            sleepController?.abort()
+            sleepController = undefined
             setStatus('failed')
           }
           throw error
@@ -633,10 +667,12 @@ export function createDialogSession(
           activeCaptureStart = undefined
         }
       }
+      isCaptureStarted = true
       if (current.signal.aborted) {
         if (!isStopping) {
           await deps.capture.stop().catch(() => undefined)
         }
+        isCaptureStarted = false
         deps.onCaptureAbandoned?.()
         return
       }
@@ -702,8 +738,11 @@ export function createDialogSession(
               ownPipes[index].push(part)
             })
           }
-          if (!isStopping && !capture.isSuperseded())
+          if (capture.isSuperseded()) {
+            isCaptureSuperseded = true
+          } else if (!isStopping) {
             failure = new Error('The sound capture of the dialog ended')
+          }
         } catch (error) {
           failure = error
         }

@@ -61,8 +61,9 @@ export function buildDialogTurns(
   const turns: DialogTurn[] = []
   const open = new Map<DialogSide, DialogTurn>()
   const splitBreaks = breaks
-    .filter((item) => item.action !== 'started')
-    .map((item) => item.timestampMs)
+    .map((item, index) => ({ item, index }))
+    .filter(({ item, index }) => !(index === 0 && item.action === 'started'))
+    .map(({ item }) => item.timestampMs)
     .sort((a, b) => a - b)
   let breakIndex = 0
   const ordered = options.ordered
@@ -127,14 +128,15 @@ export function buildDialogFeedItems(
     return breaks.map((sessionBreak) => ({ type: 'break', sessionBreak }))
   }
 
-  const effectiveBreaks = breaks.map((b, index) => {
-    if (index === 0 && turns.length > 0 && b.timestampMs > turns[0].startMs) {
-      return { ...b, timestampMs: turns[0].startMs }
+  const effectiveBreaks = [...breaks].sort(
+    (a, b) => a.timestampMs - b.timestampMs
+  )
+  if (effectiveBreaks[0] && effectiveBreaks[0].timestampMs > turns[0].startMs) {
+    effectiveBreaks[0] = {
+      ...effectiveBreaks[0],
+      timestampMs: turns[0].startMs,
     }
-    return b
-  })
-
-  effectiveBreaks.sort((a, b) => a.timestampMs - b.timestampMs)
+  }
   const items: DialogFeedItem[] = []
   let breakIndex = 0
   for (const turn of turns) {

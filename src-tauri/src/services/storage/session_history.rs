@@ -145,9 +145,9 @@ impl SessionDialogs {
         self.dialogs.iter().find(|dialog| dialog.id == id)
     }
 
-    /// Stores `dialog`, replacing the one of the same id. A session dialog
-    /// has no recordings: nothing is recorded while the history is not on
-    /// disk.
+    /// Stores `dialog`, replacing the one of the same id. Session recordings
+    /// live in `SessionFiles::recordings()` until the app quits or the user
+    /// switches dialog history back to disk.
     pub fn save(&mut self, mut dialog: Dialog) {
         dialog.title = super::dialog_history::clamp_dialog_title(&dialog.title);
         self.dialogs.retain(|known| known.id != dialog.id);
@@ -189,6 +189,7 @@ pub fn merge_dialog_summaries(
     merged.sort_by(|a, b| {
         b.started_at_ms
             .cmp(&a.started_at_ms)
+            .then_with(|| b.updated_at_ms.cmp(&a.updated_at_ms))
             .then_with(|| a.id.cmp(&b.id))
     });
     merged
@@ -247,5 +248,49 @@ mod tests {
         session.save("askAi", chat("b", 1));
         assert_eq!(session.take("askAi").len(), 1);
         assert!(session.scopes().is_empty());
+    }
+
+    fn dialog(id: &str, started_at_ms: u64, updated_at_ms: u64, title: &str) -> Dialog {
+        Dialog {
+            id: id.into(),
+            title: title.into(),
+            started_at_ms,
+            updated_at_ms,
+            source: crate::models::DialogSource::MicrophoneAndSystem,
+            translation_target_language: "ru".into(),
+            segments: Vec::new(),
+            session_breaks: Vec::new(),
+            recording_files: Vec::new(),
+            incomplete_recording_files: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn session_dialogs_override_stored_and_sort_with_updated_at_tiebreaker() {
+        let mut session = SessionDialogs::default();
+        session.save(dialog("b", 10, 200, "Session B"));
+        session.save(dialog("c", 10, 300, "Session C"));
+        let stored = vec![
+            DialogSummary::from(&dialog("a", 10, 100, "Disk A")),
+            DialogSummary::from(&dialog("b", 10, 50, "Disk B")),
+        ];
+        let merged = merge_dialog_summaries(stored, session.list());
+        let ids: Vec<_> = merged.iter().map(|item| item.id.as_str()).collect();
+        assert_eq!(ids, ["c", "b", "a"]);
+        assert_eq!(merged[1].title, "Session B");
+    }
+
+    #[test]
+    fn session_dialogs_are_saved_renamed_searched_removed_and_taken() {
+        let mut session = SessionDialogs::default();
+        session.save(dialog("d1", 1, 2, "Standup"));
+        assert!(session.rename("d1", "Sprint review".into()));
+        assert!(!session.rename("missing", "Other".into()));
+        assert_eq!(session.get("d1").unwrap().title, "Sprint review");
+        assert!(search_session_dialogs(session.list(), "sprint").contains("d1"));
+        assert!(session.remove("d1").is_some());
+        session.save(dialog("d2", 3, 4, "Call"));
+        assert_eq!(session.take().len(), 1);
+        assert!(session.list().is_empty());
     }
 }

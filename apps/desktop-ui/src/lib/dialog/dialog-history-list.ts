@@ -63,11 +63,14 @@ export function groupDialogHistory(
  * Formats a dialog start timestamp as a clock time without seconds, respecting
  * the system locale and 12/24-hour preference (e.g., `9:03 AM` or `09:03`).
  */
-export function formatDialogStartTime(epochMs: number): string {
+export function formatDialogStartTime(
+  epochMs: number,
+  locale?: string
+): string {
   try {
-    return new Intl.DateTimeFormat(undefined, { timeStyle: 'short' }).format(
-      epochMs
-    )
+    return new Intl.DateTimeFormat(locale || undefined, {
+      timeStyle: 'short',
+    }).format(epochMs)
   } catch {
     const date = new Date(epochMs)
     const pad = (value: number) => String(value).padStart(2, '0')
@@ -141,7 +144,7 @@ export function formatBreakTime(
     (startOfToday - startOfTarget) / (24 * 60 * 60 * 1000)
   )
 
-  const timeStr = formatDialogStartTime(timestampMs)
+  const timeStr = formatDialogStartTime(timestampMs, locale)
 
   if (diffDays === 0) {
     return timeStr

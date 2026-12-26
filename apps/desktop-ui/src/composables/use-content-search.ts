@@ -50,6 +50,7 @@ export function useContentSearch(options: UseContentSearchOptions) {
   })
 
   let observer: MutationObserver | null = null
+  let debounceTimer: ReturnType<typeof setTimeout> | undefined
 
   const startObserver = () => {
     if (typeof MutationObserver === 'undefined') return
@@ -57,7 +58,6 @@ export function useContentSearch(options: UseContentSearchOptions) {
     const container = options.containerRef.value
     if (!container) return
 
-    let debounceTimer: ReturnType<typeof setTimeout> | undefined
     observer = new MutationObserver(() => {
       clearTimeout(debounceTimer)
       debounceTimer = setTimeout(() => {
@@ -75,6 +75,8 @@ export function useContentSearch(options: UseContentSearchOptions) {
   }
 
   const stopObserver = () => {
+    clearTimeout(debounceTimer)
+    debounceTimer = undefined
     observer?.disconnect()
     observer = null
   }
@@ -149,6 +151,7 @@ export function useContentSearch(options: UseContentSearchOptions) {
         next()
       }
     } else if (event.key === 'Escape') {
+      if (event.defaultPrevented) return
       event.preventDefault()
       close()
     }
@@ -156,6 +159,7 @@ export function useContentSearch(options: UseContentSearchOptions) {
 
   const destroy = () => {
     window.removeEventListener('keydown', onWindowKeyDown)
+    isOpen.value = false
     stopObserver()
     session.value?.destroy()
     session.value = null

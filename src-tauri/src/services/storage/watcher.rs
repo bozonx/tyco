@@ -603,6 +603,8 @@ fn announce(
             }
         }
         if workspace_of(workspaces, path).is_none() && path.starts_with(user.dir.join("dialogs")) {
+            let state = app.state::<AppState>();
+            let _guard = state.history.lock_dialog_history();
             if let Ok(dirs) = super::dialog_history::app_dialog_dirs(app) {
                 let _ = std::fs::remove_file(dirs.index);
             }

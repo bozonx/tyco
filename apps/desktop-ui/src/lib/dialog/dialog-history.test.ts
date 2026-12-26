@@ -333,4 +333,56 @@ describe('dialog history', () => {
     await Promise.all([beginning, ending])
     expect(vi.getTimerCount()).toBe(0)
   })
+
+  it('cancels queued writes from a previous session when begin or load runs', async () => {
+    let releaseFirstSave!: () => void
+    let callCount = 0
+    const savedIds: string[] = []
+    const { history, setSegments } = setup({
+      save: async (dialog) => {
+        callCount += 1
+        savedIds.push(dialog.id)
+        if (callCount === 1) {
+          await new Promise<void>((resolve) => {
+            releaseFirstSave = resolve
+          })
+        }
+      },
+    })
+
+    await history.begin({ ...baseInit, id: 'dlg-a' })
+    setSegments([finalSegment('1', 'A1')])
+    const firstWrite = history.checkpoint()
+    setSegments([finalSegment('1', 'A1'), finalSegment('2', 'A2')])
+    const queuedWrite = history.checkpoint()
+
+    // Switch to a new dialog while the queued write is still pending.
+    setSegments([finalSegment('3', 'B1')])
+    const beginB = history.begin({ ...baseInit, id: 'dlg-b' })
+    releaseFirstSave()
+    await Promise.all([firstWrite, queuedWrite, beginB])
+
+    // Only the initial write for dlg-a should have fired, never the stale queued write.
+    expect(savedIds).toEqual(['dlg-a'])
+  })
+
+  it('supports overlapping pauseWrites calls and idempotent resume callbacks', async () => {
+    const { history, saved, setSegments } = setup()
+    await history.begin(baseInit)
+    setSegments([finalSegment('1', 'One')])
+
+    const resume1 = await history.pauseWrites()
+    const resume2 = await history.pauseWrites()
+    await history.checkpoint()
+    expect(saved).toHaveLength(0)
+
+    resume1()
+    resume1() // idempotent: must not decrement count twice
+    await history.checkpoint()
+    expect(saved).toHaveLength(0)
+
+    resume2()
+    await history.checkpoint()
+    expect(saved).toHaveLength(1)
+  })
 })

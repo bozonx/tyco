@@ -267,6 +267,12 @@ function formatPlaybackTime(seconds: number): string {
 
 onBeforeUnmount(() => {
   loadSequence += 1
+  const element = audioElement.value
+  if (element) {
+    element.pause()
+    element.removeAttribute('src')
+    element.load()
+  }
   disposePlayerSource?.()
   disposePlayerSource = undefined
 })

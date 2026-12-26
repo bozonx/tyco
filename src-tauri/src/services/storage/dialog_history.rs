@@ -366,10 +366,15 @@ fn remove_dialog_files(dialogs_dir: &Path, ids: &[String]) -> Result<(), AppErro
     for id in ids {
         remove_file_if_exists(&dialog_path(dialogs_dir, id)?)?;
     }
-    if !ids.is_empty() {
+    if !ids.is_empty() && dialogs_dir.try_exists()? {
         crate::services::atomic_file::sync_parent(&dialogs_dir.join("."))?;
     }
     Ok(())
+}
+
+/// Returns whether the dialog file exists on disk without parsing its JSON.
+pub(super) fn dialog_file_exists(dialogs_dir: &Path, id: &str) -> Result<bool, AppError> {
+    Ok(dialog_path(dialogs_dir, id)?.try_exists()?)
 }
 
 /// Restores the disk snapshot without applying the active session policy.
@@ -380,6 +385,7 @@ pub(super) fn restore_dialog(dirs: &DialogDirs, dialog: &Dialog) -> Result<(), A
             "The dialog already exists on disk".into(),
         ));
     }
+    crate::services::atomic_file::create_private_dir(&dirs.dialogs)?;
     write_json(&path, dialog)?;
     invalidate_index_entry(&dirs.index, &dialog.id);
     Ok(())
@@ -452,8 +458,8 @@ pub fn clear_dialogs(dirs: &DialogDirs) -> Result<(), AppError> {
 /// What the settings say about the dialog history.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DialogHistoryPolicy {
-    /// New dialogs are kept in the memory of the process only and nothing is
-    /// recorded; the stored ones stay on disk as they are.
+    /// New dialogs and their recordings are kept only for this run; previously
+    /// stored dialogs stay on disk as they are.
     pub is_session: bool,
     /// Stored dialogs older than this many days are dropped; 0 keeps them
     /// forever, as does the session mode.
@@ -502,7 +508,7 @@ pub(super) fn store_session_dialog(
     session_recordings: &RecordingDirs,
     policy: DialogHistoryPolicy,
     dialog: &Dialog,
-) -> Result<(), AppError> {
+) -> Result<Vec<String>, AppError> {
     let id = recordings::validate_dialog_id(&dialog.id)?;
     validate_dialog_recordings(dialog)?;
     if recordings::is_dialog_writing(id) {
@@ -517,7 +523,7 @@ pub(super) fn store_session_dialog(
         }
     }
     let _ = std::fs::remove_dir(session_recordings.shared.join(id));
-    save_dialog(dirs, policy, dialog.clone()).map(|_| ())
+    save_dialog(dirs, policy, dialog.clone())
 }
 
 /// Enforces retention and collects orphaned recording folders.
@@ -1020,5 +1026,16 @@ mod tests {
         clear_dialogs(&dirs).unwrap();
         assert!(list_dialogs(&dirs).unwrap().is_empty());
         assert!(!rec_path.exists());
+    }
+
+    #[test]
+    fn delete_and_restore_handle_missing_dialogs_directory() {
+        let root = TestDir::new("dialog-history-missing-dir");
+        let dirs = test_dirs(&root);
+        let id = "2026-11-25_14-03-05_a1b2c3";
+        assert!(!dirs.dialogs.exists());
+        assert_eq!(delete_dialog(&dirs, id).unwrap(), None);
+        restore_dialog(&dirs, &sample_dialog(id, now_ms(), "restored")).unwrap();
+        assert!(open_dialog(&dirs, id).unwrap().is_some());
     }
 }

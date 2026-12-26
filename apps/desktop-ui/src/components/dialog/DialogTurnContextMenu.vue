@@ -145,8 +145,14 @@ watch(
   }
 )
 
+function onViewportChange() {
+  emit('close')
+}
+
 onMounted(async () => {
   window.addEventListener('pointerdown', onOutsidePointerDown, true)
+  window.addEventListener('scroll', onViewportChange, true)
+  window.addEventListener('resize', onViewportChange)
   await nextTick()
   place()
   surface()?.focus()
@@ -154,6 +160,8 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('pointerdown', onOutsidePointerDown, true)
+  window.removeEventListener('scroll', onViewportChange, true)
+  window.removeEventListener('resize', onViewportChange)
 })
 </script>
 

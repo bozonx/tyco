@@ -486,8 +486,10 @@ fn remove_file(dirs: &RecordingDirs, dialog_id: &str, name: &str) -> Result<(), 
         matched
     };
 
-    remove_file_if_present(&shared_path)?;
-    let _ = fs::remove_dir(&shared_dir);
+    if is_regular_dir(&shared_dir) {
+        remove_file_if_present(&shared_path)?;
+        let _ = fs::remove_dir(&shared_dir);
+    }
 
     if !is_writing {
         let active_dir = dirs.active.join(dialog_id);
@@ -523,10 +525,12 @@ pub fn remove_dialog(dirs: &RecordingDirs, dialog_id: &str) -> Result<(), AppErr
         names
     };
 
-    for (_, path) in super::user_files::list_own_files(&shared_dir, is_recording_name)? {
-        remove_file_if_present(&path)?;
+    if is_regular_dir(&shared_dir) {
+        for (_, path) in super::user_files::list_own_files(&shared_dir, is_recording_name)? {
+            remove_file_if_present(&path)?;
+        }
+        let _ = fs::remove_dir(&shared_dir);
     }
-    let _ = fs::remove_dir(&shared_dir);
 
     let active_dir = dirs.active.join(dialog_id);
     for (name, path) in super::user_files::list_own_files(&active_dir, is_recording_name)? {

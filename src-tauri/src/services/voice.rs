@@ -282,6 +282,7 @@ pub async fn start_capture<S: EventSink>(
     is_microphone_muted: Option<bool>,
     sink: S,
 ) -> Result<VoiceCaptureInfo, AppError> {
+    let _operation = state.lock_capture_operation().await;
     let recording = if is_recorded {
         if !capture_source.is_dialog() {
             return Err(AppError::InvalidInput(
@@ -301,7 +302,7 @@ pub async fn start_capture<S: EventSink>(
         .as_ref()
         .and_then(|recording| recording.target.active_path.parent())
         .map(std::path::Path::to_path_buf);
-    let started = start_capture_with(
+    let started = start_capture_unlocked(
         super::platform::audio::SystemAudioSource {
             microphone_id,
             is_microphone_muted: Arc::clone(&is_microphone_muted),
@@ -372,6 +373,7 @@ pub async fn switch_capture_source(
     .map_err(|error| AppError::Failed(format!("source switch task failed: {error}")))?
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 async fn start_capture_with<A, L, S>(
     source: A,
     capture_source: CaptureSource,
@@ -387,6 +389,32 @@ where
     S: EventSink,
 {
     let _operation = state.lock_capture_operation().await;
+    start_capture_unlocked(
+        source,
+        capture_source,
+        levels,
+        state,
+        recording,
+        is_microphone_muted,
+        sink,
+    )
+    .await
+}
+
+async fn start_capture_unlocked<A, L, S>(
+    source: A,
+    capture_source: CaptureSource,
+    levels: L,
+    state: &VoiceSessionState,
+    recording: Option<RecordingRequest>,
+    is_microphone_muted: Arc<AtomicBool>,
+    sink: S,
+) -> Result<VoiceCaptureInfo, AppError>
+where
+    A: AudioSource + Send + Sync + 'static,
+    L: AudioLevelSink + Send + Sync + 'static,
+    S: EventSink,
+{
     if !state.can_start() {
         return Err(AppError::ServiceUnavailable(
             "Voice service is stopping".into(),
@@ -535,6 +563,7 @@ pub async fn set_microphone_muted(
     session_id: Option<u64>,
     is_muted: bool,
 ) -> Result<(), AppError> {
+    let _switch = state.microphone_switch_lock.lock().await;
     let Some(sender) = state.microphone_switch(session_id) else {
         return state.set_microphone_muted(session_id, is_muted);
     };

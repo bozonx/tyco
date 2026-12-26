@@ -45,29 +45,33 @@
       />
     </div>
     <p
-      v-if="showsTranslation && hasTranslation"
+      v-if="showsTranslation && translatedParts.length > 0"
       class="dialog-turn-main"
       :lang="translationLang"
     >
-      <template v-for="part in translatedParts" :key="part.id">
+      <template v-for="(part, index) in translatedParts" :key="part.id">
         <span
           :class="{ 'is-untranslated': part.isOriginal }"
           :lang="part.isOriginal ? undefined : translationLang"
           >{{ part.text }}</span
-        >{{ ' ' }}
+        ><template v-if="index < translatedParts.length - 1">{{
+          ' '
+        }}</template>
       </template>
     </p>
     <p
       v-if="showsOriginal"
       class="dialog-turn-text"
-      :class="{ 'is-secondary': showsTranslation && hasTranslation }"
+      :class="{
+        'is-secondary': showsTranslation && translatedParts.length > 0,
+      }"
     >
-      <template v-for="segment in turn.segments" :key="segment.id">
+      <template v-for="(segment, index) in turn.segments" :key="segment.id">
         <span
           :class="{ 'is-interim': !segment.isFinal }"
           :aria-hidden="segment.isFinal ? undefined : 'true'"
           >{{ segment.text }}</span
-        >{{ ' ' }}
+        ><template v-if="index < turn.segments.length - 1">{{ ' ' }}</template>
       </template>
     </p>
     <p v-if="hasIncompleteSpeech" class="dialog-turn-status">

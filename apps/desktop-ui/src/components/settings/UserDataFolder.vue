@@ -59,7 +59,9 @@ const settingsSession = useSettingsSessionStore()
 const dialogStatus = useDialogStatusStore()
 // a running dialog ends first: its recording joins the folder being moved
 const folder = useUserDataFolder(async () => {
-  if (dialogStatus.isActive) await useDialogStore().stopAndSave()
+  if (dialogStatus.isActive && !(await useDialogStore().stopAndSave())) {
+    return false
+  }
   return settingsSession.flushAll()
 })
 

@@ -22,9 +22,10 @@ export function getTurnContent(
     return (
       turn.segments
         .map((segment) =>
-          segment.translationState === 'complete'
+          (segment.translationState === 'complete'
             ? segment.translation || ''
             : segment.text
+          ).trim()
         )
         .filter(Boolean)
         .join(' ') || turnText(turn)
@@ -46,9 +47,9 @@ export function formatSelectedTurns(
   turns: readonly DialogTurn[],
   options: DialogSelectionExportOptions
 ): string {
-  const filtered = options.includeMe
-    ? turns
-    : turns.filter((turn) => turn.side !== 'me')
+  const filtered = (
+    options.includeMe ? turns : turns.filter((turn) => turn.side !== 'me')
+  ).filter((turn) => Boolean(getTurnContent(turn, options.useTranslation)))
   if (filtered.length === 0) return ''
 
   const formatTime = options.formatTime ?? formatDialogClock

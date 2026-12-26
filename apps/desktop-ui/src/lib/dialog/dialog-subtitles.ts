@@ -74,7 +74,7 @@ function collectSubtitleSegments(
  */
 export function buildSubtitlesView(input: DialogSubtitlesInput): SubtitlesView {
   const segments = collectSubtitleSegments(input.turns)
-  const isTranslationEnabled = Boolean(input.translationLanguage)
+  const isTranslationEnabled = Boolean(input.translationLanguage?.trim())
 
   let mainText = ''
   let mainLang: string | null = null

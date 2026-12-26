@@ -201,7 +201,7 @@ export function createDialogHistory(
   let timer: unknown
   let pending: Promise<boolean> = Promise.resolve(true)
   let generation = 0
-  let areWritesPaused = false
+  let pausedWriteCount = 0
 
   const stopTimer = () => {
     if (timer === undefined) return
@@ -248,7 +248,7 @@ export function createDialogHistory(
     snapshot.segments.some((segment) => segment.text.trim())
 
   const write = (target: Session | undefined): Promise<boolean> => {
-    if (!target || areWritesPaused) return Promise.resolve(true)
+    if (!target || pausedWriteCount > 0) return Promise.resolve(true)
     // one write waits at a time: it takes what is there when it runs, so a
     // title renamed or a turn added meanwhile is not overwritten by an older one
     if (target.queued) return target.queued
@@ -286,6 +286,7 @@ export function createDialogHistory(
 
   return {
     async begin(init) {
+      generation += 1
       stopTimer()
       closed = undefined
       const next: Session = {
@@ -302,6 +303,7 @@ export function createDialogHistory(
       startTimer(next)
     },
     load(dialog) {
+      generation += 1
       stopTimer()
       session = undefined
       const loaded: Session = {
@@ -378,10 +380,13 @@ export function createDialogHistory(
       return write(target)
     },
     async pauseWrites() {
-      areWritesPaused = true
+      pausedWriteCount += 1
       await pending
+      let resumed = false
       return () => {
-        areWritesPaused = false
+        if (resumed) return
+        resumed = true
+        pausedWriteCount = Math.max(0, pausedWriteCount - 1)
       }
     },
     reset() {

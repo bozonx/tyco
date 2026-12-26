@@ -529,16 +529,21 @@ impl RecordingSink {
         };
         while self.owed_samples > 0 {
             let chunk = self.owed_samples.min(SILENCE_CHUNK_SAMPLES);
-            if !self.send(vec![0; chunk]) {
-                self.owe(samples.len());
-                return;
-            }
-            self.owed_samples -= chunk;
-            if self.owed_samples == 0 {
-                log::info!("The call recording caught up with the disk");
+            match self.send(vec![0; chunk]) {
+                SendResult::Sent => {
+                    self.owed_samples -= chunk;
+                    if self.owed_samples == 0 {
+                        log::info!("The call recording caught up with the disk");
+                    }
+                }
+                SendResult::Full => {
+                    self.owe(samples.len());
+                    return;
+                }
+                SendResult::Disconnected => return,
             }
         }
-        if !self.send(samples.to_vec()) {
+        if matches!(self.send(samples.to_vec()), SendResult::Full) {
             if self.owed_samples == 0 {
                 log::warn!("The disk does not keep up with the call recording");
             }
@@ -546,20 +551,21 @@ impl RecordingSink {
         }
     }
 
-    /// Whether the samples were queued; a full queue keeps them owed.
-    fn send(&mut self, samples: Vec<i16>) -> bool {
+    /// Hands samples to the writer channel; a full queue keeps them owed,
+    /// while a disconnected writer fails the recording immediately.
+    fn send(&mut self, samples: Vec<i16>) -> SendResult {
         let Some(sender) = &self.sender else {
-            return true;
+            return SendResult::Disconnected;
         };
         match sender.try_send(samples) {
-            Ok(()) => true,
-            Err(TrySendError::Full(_)) => false,
+            Ok(()) => SendResult::Sent,
+            Err(TrySendError::Full(_)) => SendResult::Full,
             Err(TrySendError::Disconnected(_)) => {
                 self.sender = None;
                 let mut failure = self.failure.locked();
                 failure.get_or_insert_with(|| "The recording writer stopped unexpectedly".into());
                 self.is_failed.store(true, Ordering::SeqCst);
-                true
+                SendResult::Disconnected
             }
         }
     }
@@ -1021,4 +1027,50 @@ mod tests {
         assert_eq!(sink.finish().as_deref(), Some("No space left on device"));
         let _ = std::fs::remove_dir_all(folder);
     }
+
+    #[test]
+    fn disconnected_writer_stops_owed_silence_drain_immediately() {
+        let (sender, receiver) = mpsc::sync_channel(1);
+        drop(receiver);
+        let mut sink = RecordingSink {
+            name: "test.opus".into(),
+            sender: Some(sender),
+            final_audio: Arc::new(Mutex::new(FinalAudio::default())),
+            thread: None,
+            failure: Arc::new(Mutex::new(None)),
+            is_failed: Arc::new(AtomicBool::new(false)),
+            is_failure_reported: false,
+            owed_samples: SILENCE_CHUNK_SAMPLES * 10,
+            max_owed_samples: SILENCE_CHUNK_SAMPLES * 100,
+            mix_down_limiter: None,
+            is_processed: true,
+        };
+        sink.push(&[100; 16]);
+        assert!(sink.is_failed.load(Ordering::SeqCst));
+        assert_eq!(sink.owed_samples, SILENCE_CHUNK_SAMPLES * 10);
+        assert!(sink.take_failure().is_some());
+    }
+
+    #[test]
+    fn mix_down_limited_prevents_hard_clipping_on_loud_stereo_sum() {
+        let mut limiter = PeakLimiter::new(16_000);
+        let loud = vec![28_000_i16, 28_000_i16].repeat(400);
+        let mixed = mix_down_limited(&loud, &mut limiter);
+        assert_eq!(mixed.len(), 400);
+        let tail = &mixed[200..];
+        assert!(tail.iter().all(|&s| s.abs() <= 32_767));
+        assert!(tail.iter().any(|&s| s > 20_000 && s < 32_767));
+    }
+
+    #[test]
+    fn invalid_sample_rates_are_refused() {
+        assert!(OggOpusWriter::new(Cursor::new(Vec::new()), 0, 1).is_err());
+        assert!(OggOpusWriter::new(Cursor::new(Vec::new()), 44_100, 1).is_err());
+    }
+}
+
+enum SendResult {
+    Sent,
+    Full,
+    Disconnected,
 }

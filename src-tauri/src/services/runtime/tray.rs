@@ -140,7 +140,10 @@ pub fn set_tray_recording(
         {
             let mut activity = state.activity.locked();
             activity.is_recording = is_recording;
-            activity.recording_tooltip = tooltip_label.map(str::to_owned);
+            activity.recording_tooltip = is_recording
+                .then_some(tooltip_label)
+                .flatten()
+                .map(str::to_owned);
         }
         state.refresh(app)?;
     }

@@ -342,11 +342,7 @@ pub fn handle_window_event(app: &AppHandle, window_label: &str, event: &WindowEv
             }
             WindowEvent::Destroyed => {
                 if window_label == super::subtitles_window::SUBTITLES_WINDOW_LABEL {
-                    if let Some(subtitles) =
-                        app.try_state::<super::subtitles_window::SubtitlesState>()
-                    {
-                        subtitles.mark_hidden();
-                    }
+                    super::subtitles_window::on_strip_destroyed(app);
                 }
                 app.state::<crate::services::dropped_files::DroppedFiles>()
                     .forget(window_label);

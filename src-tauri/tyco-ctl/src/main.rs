@@ -16,9 +16,9 @@ const USAGE: &str = "Usage: tyco-ctl status
        tyco-ctl replace correction
        tyco-ctl jobs <status|cancel|wait> <job-id> [--json] [--timeout SECONDS]
 
-Modes: editor, quick-input, chat, voice-commands, voice, selection-actions,
-       styling, transformation, chat-prompts, favorites, correction,
-       translation, history, settings.
+Modes: editor, quick-input, chat, dialog, listen, voice-commands, voice,
+       selection-actions, styling, transformation, chat-prompts, favorites,
+       correction, translation, history, settings.
 Pages: selection-actions:N opens action page N; custom-action:N runs custom action slot N.
 Use --stdin to keep text out of process arguments. Editor history can still keep it.
 Run opens the command overlay by default. Use --quiet for the independent background slot.

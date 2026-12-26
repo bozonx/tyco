@@ -67,6 +67,7 @@ pub struct VoiceSessionState {
     session: Mutex<CaptureState>,
     capture_operation_lock: tokio::sync::Mutex<()>,
     pub(crate) source_switch_lock: tokio::sync::Mutex<()>,
+    pub(crate) microphone_switch_lock: tokio::sync::Mutex<()>,
     next_id: AtomicU64,
 }
 impl Default for VoiceSessionState {
@@ -75,6 +76,7 @@ impl Default for VoiceSessionState {
             session: Mutex::new(CaptureState::default()),
             capture_operation_lock: tokio::sync::Mutex::new(()),
             source_switch_lock: tokio::sync::Mutex::new(()),
+            microphone_switch_lock: tokio::sync::Mutex::new(()),
             next_id: AtomicU64::new(1),
         }
     }
@@ -378,12 +380,38 @@ mod tests {
     fn a_running_dialog_is_reported() {
         let state = VoiceSessionState::default();
         assert!(!state.is_dialog_running());
+        let (release, waiting) = mpsc::channel::<()>();
         let mut dialog = session(3);
         dialog.is_dialog = true;
+        dialog.thread = std::thread::spawn(move || {
+            let _ = waiting.recv();
+        });
         assert!(state.install(dialog).is_ok());
         assert!(state.is_dialog_running());
-        state.take(None);
+        release.send(()).unwrap();
+        let taken = state.take(None).unwrap();
+        taken.thread.join().unwrap();
         assert!(!state.is_dialog_running());
+    }
+
+    #[test]
+    fn a_finished_dialog_thread_is_reaped() {
+        let state = VoiceSessionState::default();
+        let (done_tx, done_rx) = mpsc::channel::<()>();
+        let mut dialog = session(4);
+        dialog.is_dialog = true;
+        dialog.thread = std::thread::spawn(move || {
+            let _ = done_tx.send(());
+        });
+        done_rx.recv().unwrap();
+        // Wait briefly for the spawned thread to finish exiting.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(1);
+        while !dialog.thread.is_finished() && std::time::Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        assert!(state.install(dialog).is_ok());
+        assert!(!state.is_dialog_running());
+        assert!(!state.has_session());
     }
 
     #[test]

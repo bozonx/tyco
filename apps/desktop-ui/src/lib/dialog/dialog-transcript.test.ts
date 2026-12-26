@@ -228,4 +228,25 @@ describe('buildDialogFeedItems', () => {
     expect(items[0].type).toBe('break')
     expect(items[1].type).toBe('turn')
   })
+
+  it('splits turns across a mid-dialog started-recording break', () => {
+    const breaks: DialogSessionBreak[] = [
+      { id: 'b1', timestampMs: 1000, isRecording: false, action: 'started' },
+      {
+        id: 'b2',
+        timestampMs: 2200,
+        isRecording: true,
+        recordingFile: 'rec.opus',
+        action: 'started',
+      },
+    ]
+    const turns = buildDialogTurns(
+      [segment('a', 'me', 1000, 2000), segment('b', 'me', 2400, 3000)],
+      1500,
+      breaks
+    )
+    expect(turns).toHaveLength(2)
+    expect(turns[0].id).toBe('a')
+    expect(turns[1].id).toBe('b')
+  })
 })

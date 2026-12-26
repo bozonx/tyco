@@ -274,7 +274,6 @@ onMounted(async () => {
     .listen(DESKTOP_EVENTS.SUBTITLES_CHANGED, (next) => {
       hasReceivedChange = true
       view.value = next
-      void syncLayout()
     })
     .catch(() => undefined)
   if (isDisposed) {

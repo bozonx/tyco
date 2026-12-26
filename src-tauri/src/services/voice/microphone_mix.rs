@@ -232,8 +232,11 @@ impl Upsampler {
 
     pub(super) fn push(&mut self, input: &[f32], output: &mut Vec<f32>) {
         if (self.step - 1.0).abs() < 1e-9 && self.position == 0.0 {
-            output.extend_from_slice(input);
-            if let Some(&last) = input.last() {
+            output.reserve(input.len());
+            for &raw in input {
+                output.push(sanitize_sample(raw));
+            }
+            if let Some(&last) = output.last() {
                 self.previous = last;
                 self.previous_emitted = true;
             }
@@ -1058,5 +1061,17 @@ mod tests {
         normalizer.process(&mut samples);
         assert!(samples.iter().all(|s| s.is_finite()));
         assert!(samples[5] > 0.0);
+    }
+
+    #[test]
+    fn upsampler_fast_path_sanitizes_non_finite_samples() {
+        let mut upsampler = Upsampler::new(RATE, RATE);
+        let mut output = Vec::new();
+        upsampler.push(
+            &[0.25, f32::NAN, f32::INFINITY, f32::NEG_INFINITY],
+            &mut output,
+        );
+        assert_eq!(output, vec![0.25, 0.0, 0.0, 0.0]);
+        assert!(upsampler.previous.is_finite());
     }
 }
