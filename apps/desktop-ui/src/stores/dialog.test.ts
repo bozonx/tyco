@@ -31,10 +31,12 @@ describe('useDialogStore', () => {
     const dialog = useDialogStore()
     dialog.currentDialogId = 'dlg-1'
     dialog.currentDialogTitle = 'Original'
-    desktop.failCommand(
-      'rename_dialog',
-      new FakeDesktopError('IO', 'disk full')
-    )
+    desktop.backend.handle('rename_dialog', () => {
+      throw new FakeDesktopError({
+        code: 'operationFailed',
+        message: 'disk full',
+      })
+    })
 
     await expect(dialog.renameDialog('dlg-1', 'Updated')).rejects.toThrow()
     expect(dialog.currentDialogTitle).toBe('Original')
@@ -42,10 +44,12 @@ describe('useDialogStore', () => {
 
   it('resets pinned language state if initial start fails on an empty dialog', async () => {
     const dialog = useDialogStore()
-    desktop.failCommand(
-      'start_voice_capture',
-      new FakeDesktopError('FAILED', 'no device')
-    )
+    desktop.backend.handle('start_voice_capture', () => {
+      throw new FakeDesktopError({
+        code: 'operationFailed',
+        message: 'no device',
+      })
+    })
 
     await dialog.start()
     expect(dialog.currentDialogId).toBeNull()

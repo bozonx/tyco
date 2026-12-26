@@ -39,13 +39,14 @@ describe('dialog-history-storage', () => {
 
   it('delegates all CRUD operations over the IPC history api', async () => {
     const call = vi.fn().mockImplementation(async (command: string) => {
-      if (command === 'list_dialogs') return { success: true, data: [] }
-      if (command === 'get_dialog') return { success: true, data: sampleDialog }
+      if (command === 'list_dialogs') return { success: true, result: [] }
+      if (command === 'get_dialog')
+        return { success: true, result: sampleDialog }
       if (command === 'delete_dialog')
-        return { success: true, data: sampleDialog }
+        return { success: true, result: sampleDialog }
       if (command === 'search_dialogs')
-        return { success: true, data: [sampleDialog.id] }
-      return { success: true, data: undefined }
+        return { success: true, result: [sampleDialog.id] }
+      return { success: true, result: undefined }
     })
 
     const driver = createIpcDialogStorageDriver({ call })
@@ -72,6 +73,6 @@ describe('dialog-history-storage', () => {
     expect(call).toHaveBeenCalledWith('release_dialog_recordings', {
       id: sampleDialog.id,
     })
-    expect(call).toHaveBeenCalledWith('clear_dialogs', undefined)
+    expect(call).toHaveBeenCalledWith('clear_dialogs')
   })
 })

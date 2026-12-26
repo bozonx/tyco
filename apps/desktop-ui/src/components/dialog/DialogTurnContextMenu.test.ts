@@ -36,14 +36,14 @@ describe('DialogTurnContextMenu.vue', () => {
         hasSelection: false,
         hasTranslation: true,
       },
-      global: { plugins: [i18n] },
+      global: { plugins: [i18n], stubs: { teleport: true } },
       attachTo: document.body,
     })
 
     const items = wrapper.findAll('[role="menuitem"]')
     expect(items.length).toBeGreaterThanOrEqual(3)
     await items[0].trigger('click')
-    expect(wrapper.emitted('toggle-select')).toHaveLength(1)
+    expect(wrapper.emitted('action')).toEqual([['toggle-select']])
     expect(wrapper.emitted('close')).toHaveLength(1)
 
     wrapper.unmount()

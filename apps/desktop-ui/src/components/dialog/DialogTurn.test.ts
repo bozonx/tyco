@@ -54,7 +54,12 @@ describe('DialogTurn.vue', () => {
       ],
     })
     const wrapper = mount(DialogTurn, {
-      props: { turn, isTranslationEnabled: true },
+      props: {
+        turn,
+        isBubble: true,
+        isTranslationOnly: false,
+        translationLang: 'ru',
+      },
       global: { plugins: [i18n] },
     })
 
@@ -78,7 +83,12 @@ describe('DialogTurn.vue', () => {
       ],
     })
     const wrapper = mount(DialogTurn, {
-      props: { turn, isTranslationEnabled: true, isTranslationOnly: false },
+      props: {
+        turn,
+        isBubble: true,
+        isTranslationOnly: false,
+        translationLang: 'ru',
+      },
       global: { plugins: [i18n] },
     })
 
@@ -101,7 +111,13 @@ describe('DialogTurn.vue', () => {
       ],
     })
     const wrapper = mount(DialogTurn, {
-      props: { turn, isTranslationEnabled: true, canRetryTranslation: true },
+      props: {
+        turn,
+        isBubble: true,
+        isTranslationOnly: false,
+        translationLang: 'ru',
+        canRetryTranslation: true,
+      },
       global: { plugins: [i18n] },
     })
 
@@ -113,15 +129,11 @@ describe('DialogTurn.vue', () => {
 
   it('emits select with shift/toggle modifiers on click', async () => {
     const wrapper = mount(DialogTurn, {
-      props: { turn: makeTurn(), isTranslationEnabled: false },
+      props: { turn: makeTurn(), isBubble: true, isTranslationOnly: false },
       global: { plugins: [i18n] },
     })
 
-    await wrapper
-      .find('.dialog-turn-bubble')
-      .trigger('click', { ctrlKey: true })
-    expect(wrapper.emitted('select')).toEqual([
-      [{ id: 'seg-1', shift: false, toggle: true }],
-    ])
+    await wrapper.find('.dialog-turn').trigger('click', { ctrlKey: true })
+    expect(wrapper.emitted('toggle-single')).toHaveLength(1)
   })
 })

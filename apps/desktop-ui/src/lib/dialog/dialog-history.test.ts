@@ -353,6 +353,7 @@ describe('dialog history', () => {
     await history.begin({ ...baseInit, id: 'dlg-a' })
     setSegments([finalSegment('1', 'A1')])
     const firstWrite = history.checkpoint()
+    await Promise.resolve()
     setSegments([finalSegment('1', 'A1'), finalSegment('2', 'A2')])
     const queuedWrite = history.checkpoint()
 

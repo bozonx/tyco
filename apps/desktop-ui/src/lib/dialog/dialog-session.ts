@@ -318,6 +318,11 @@ export function createDialogSession(
   let captureSampleRate = 0
   const failedSides = new Map<DialogSide, unknown>()
 
+  const abortMeSleep = () => {
+    meSleepController?.abort()
+    meSleepController = undefined
+  }
+
   const setStatus = (next: DialogSessionStatus) => {
     if (status === next) return
     status = next
@@ -526,8 +531,7 @@ export function createDialogSession(
       try {
         setStatus('stopping')
         sleepController?.abort()
-        meSleepController?.abort()
-        meSleepController = undefined
+        abortMeSleep()
         const wake = meWake
         meWake = undefined
         wake?.()
@@ -585,8 +589,7 @@ export function createDialogSession(
         controller = undefined
         sleepController?.abort()
         sleepController = undefined
-        meSleepController?.abort()
-        meSleepController = undefined
+        abortMeSleep()
         isCaptureStarted = false
         isCaptureSuperseded = false
         transcriptionFinishError = undefined
