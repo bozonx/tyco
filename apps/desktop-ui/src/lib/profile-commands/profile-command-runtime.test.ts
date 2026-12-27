@@ -63,10 +63,6 @@ it.each([
         instructions: () => 'App instructions',
         defaultMaxSteps: () => 2,
         commands,
-        commandInputSchema: () => undefined,
-        runCommand: async () => {
-          throw new Error('No nested commands expected')
-        },
         getUnavailableReasonKey: () => undefined,
         describeError: String,
       },

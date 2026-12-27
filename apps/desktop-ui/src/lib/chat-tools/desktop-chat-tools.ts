@@ -455,6 +455,7 @@ export function createDesktopChatToolProviders(
           commands: deps.commands,
           operations: deps.operations,
           environment: deps.environment,
+          language: () => deps.getUserConfig?.()?.language.ui,
           warn: deps.warn,
           runLimitSec: deps.commandRunLimitSec,
           isBuiltinPlugin: deps.pluginTools?.isBuiltin,

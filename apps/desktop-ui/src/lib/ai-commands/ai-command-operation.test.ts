@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { CommandConfig } from '@tyco/shared'
 
 import { createCommand } from '../commands/command-config'
-import { createCommandTransformer } from '../commands/command-runner'
+import { createCommandToolProvider } from '../chat-tools/command-tools'
 import type { LlmStreamEvent, LlmStreamOptions } from '../llm/llm-client'
 import type { LlmPrompt } from '../llm/llm-prompt'
 import {
@@ -52,7 +52,7 @@ interface StreamCall {
  */
 function fakeModel(turnsByPrompt: Record<string, Turn[]>) {
   const calls: StreamCall[] = []
-  const commandIdOf = (name: string) => name.replace(/^c\d+_/, '')
+  const commandIdOf = (name: string) => name.replace(/_[0-9a-f]{32}$/, '')
   async function* stream(
     _task: string,
     prompt: LlmPrompt,
@@ -125,39 +125,32 @@ function setup(
       return { ok: true, content: `${call.command?.id} done` }
     },
   }
-  // nested runs go through the real command runner, as in the app
-  const transform = createCommandTransformer({
-    operations: {
-      get: (id) =>
-        id === 'script'
-          ? scriptTool
-          : id === 'core.aiTask'
-            ? { ...tool, owner: { kind: 'core' } }
-            : undefined,
-    },
+  const operations = {
+    get: (id: string) =>
+      id === 'script'
+        ? scriptTool
+        : id === 'core.aiTask'
+          ? {
+              ...tool,
+              owner: { kind: 'core' as const },
+              run: async (call: OperationCall) => {
+                if (call.command)
+                  ran.push({ id: call.command.id, input: call.input })
+                return tool.run(call)
+              },
+            }
+          : undefined,
+  }
+  const commandTools = createCommandToolProvider({
+    commands: () => commands,
+    operations,
   })
   const tool = createAiCommandOperation({
     stream: model.stream,
     instructions: () => 'App instructions',
     defaultMaxSteps: () => 8,
     commands: () => commands,
-    commandInputSchema: (command) =>
-      command.operationId === 'gone' ? undefined : TEXT_INPUT_SCHEMA,
-    runCommand: async (command, input, options) => {
-      if (command.operationId === 'core.aiTask')
-        ran.push({ id: command.id, input })
-      return transform(
-        command,
-        typeof input.text === 'string' ? input.text : '',
-        // a wrapped signal, as a timeout would give: the chain must not ride on it
-        {
-          ...options,
-          signal: AbortSignal.any([options.signal]),
-          input,
-          output: 'return',
-        }
-      )
-    },
+    toolProviders: () => [commandTools],
     getUnavailableReasonKey: (modelId) =>
       modelId === 'removed' ? 'commands.modelUnavailable' : undefined,
     commandModelId: (modelId) => modelId ?? 'default',
@@ -369,8 +362,6 @@ describe('createAiCommandOperation', () => {
       instructions: () => '',
       defaultMaxSteps: () => 8,
       commands: () => [],
-      commandInputSchema: () => undefined,
-      runCommand: async () => ({ ok: true }),
       getUnavailableReasonKey: () => undefined,
       describeError: (error) => (error as Error).message,
     })
@@ -413,8 +404,6 @@ describe('createAiCommandOperation', () => {
         instructions: () => '',
         defaultMaxSteps: () => 8,
         commands: () => [],
-        commandInputSchema: () => undefined,
-        runCommand: async () => ({ ok: true }),
         getUnavailableReasonKey: () => undefined,
         describeError: (error) => (error as Error).message,
         variables: () => variables,

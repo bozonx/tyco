@@ -593,14 +593,14 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
       )
       automaticCalls.delete(toolCall.toolCallId)
       if (decision === 'denied') return decision
-      if (tool.givesUntrustedContent)
-        deps.policy.noteUntrustedContent(tool.untrustedSource?.(input))
       if (decision === 'approved' && leakTargetOf(tool, input))
         return canAskIn(context.scope)
           ? 'user-approval'
           : { type: 'denied', reason: LEAK_DENIED_REASON }
       if (decision === 'approved' && asksForUntrustedContent(tool, input))
         return 'user-approval'
+      if (decision === 'approved' && tool.givesUntrustedContent)
+        deps.policy.noteUntrustedContent(tool.untrustedSource?.(input))
       if (
         decision === 'approved' &&
         asksAfterUntrustedContentOf(tool, input) &&

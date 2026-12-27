@@ -1,4 +1,5 @@
 import type {
+  CommandRunSource,
   HttpOriginApproval,
   ProfileCommandFilesAccess,
   ProfileCommandProjectAccess,
@@ -495,6 +496,8 @@ export type ToolScope =
       kind: 'aiCommand'
       commandId: string
       isQuiet?: boolean
+      callerCommandIds?: readonly string[]
+      runSource?: CommandRunSource
       tools: readonly ToolRef[]
       catalog: ToolCatalogSettings | undefined
     }
@@ -502,6 +505,9 @@ export type ToolScope =
       kind: 'profileCommand'
       profileId: string
       commandId: string
+      isQuiet?: boolean
+      callerCommandIds?: readonly string[]
+      runSource?: CommandRunSource
       tools: readonly ToolRef[]
       catalog: ToolCatalogSettings | undefined
       isAvailable?: boolean
@@ -557,6 +563,7 @@ export function toolStateIn(scope: ToolScope, tool: CatalogTool): ToolState {
           tool.source.id === CORE_SOURCE_IDS.memory)
       )
         return 'allow'
+      if (scope.isQuiet && !isQuietTool(tool.source, tool.name)) return 'off'
       return canGrantProfileCommandTool(tool.source) &&
         whitelistHas(scope.tools, tool.source, tool.name)
         ? 'allow'

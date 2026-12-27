@@ -73,12 +73,6 @@ export function aiCommandOperationConfigOf(
   }
 }
 
-/** The ids of the commands on an AI command's whitelist */
-export const whitelistedCommandIds = (tools: readonly ToolRef[]) =>
-  tools.flatMap((ref) =>
-    ref.sourceKind === 'commands' && ref.toolName ? [ref.toolName] : []
-  )
-
 /** The commands an AI command may let its agent run: any but itself */
 export const callableCommands = (
   command: Pick<CommandConfig, 'id'>,

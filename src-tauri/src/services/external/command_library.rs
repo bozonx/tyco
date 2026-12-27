@@ -505,6 +505,12 @@ pub fn quiet_run_error(
                 Some("commands") => {
                     if let Some(id) = tool["toolName"].as_str() {
                         pending.push(id.to_owned());
+                    } else {
+                        for other in commands_of(config) {
+                            if is_enabled(other) {
+                                pending.push(id_of(other).to_owned());
+                            }
+                        }
                     }
                 }
                 Some("core")

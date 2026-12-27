@@ -1,6 +1,6 @@
-import { isRecord } from '@tyco/shared/value-guards'
 import type {
   AiCommandOperationConfig,
+  CommandRunSource,
   ToolCatalogSettings,
   ProfileMemoryMode,
 } from '@tyco/shared'
@@ -12,16 +12,9 @@ import {
 import { createChatToolPolicy } from '../chat-tools/chat-tool-policy'
 import {
   createChatToolRegistry,
-  type ChatToolDefinition,
   type ChatToolProvider,
 } from '../chat-tools/chat-tool-registry'
-import {
-  COMMAND_TOOL,
-  COMMANDS_SOURCE,
-  toolCallContextOf,
-  type ToolScope,
-} from '../chat-tools/tool-catalog'
-import { toolResultForModel } from '../chat-tools/registered-operation-adapter'
+import { toolCallContextOf, type ToolScope } from '../chat-tools/tool-catalog'
 import type {
   LlmRunName,
   LlmStreamEvent,
@@ -29,21 +22,6 @@ import type {
 } from '../llm/llm-client'
 import { cleanLlmOutput } from '../llm/llm-output'
 import type { LlmPrompt } from '../llm/llm-prompt'
-import type { JsonSchema, OperationResult } from '../operations/operation-types'
-
-/** A command the agent may run, as a tool of the model */
-export interface AiCommandAgentTool {
-  commandId: string
-  /** The name of the command the user knows it by */
-  label: string
-  /** What the model is told about the command */
-  description: string
-  inputSchema: JsonSchema
-  execute: (
-    input: Record<string, unknown>,
-    signal: AbortSignal
-  ) => Promise<OperationResult>
-}
 
 export interface AiCommandRunnerDependencies {
   stream: (
@@ -67,12 +45,14 @@ export interface AiCommandRunOptions {
   /** The model of a command without a profile; the AI command model when unset */
   modelId?: string
   isQuiet?: boolean
+  callerCommandIds?: readonly string[]
+  runSource?: CommandRunSource
   signal: AbortSignal
   /** The AI command that runs, whose whitelist Rust checks its calls by */
   commandId?: string
   /**
-   * The other sources of the whitelist: the web, plugins, MCP servers. Only the
-   * tools on the whitelist are offered
+   * The tool sources available to the run (commands, web, http, system,
+   * plugins, files, memory). Only tools permitted by the scope are offered.
    */
   providers?: readonly ChatToolProvider[]
   /** The sources switched off everywhere */
@@ -82,8 +62,6 @@ export interface AiCommandRunOptions {
   onStep?: (label: string) => void
 }
 
-const TOOL_NAME_LENGTH = 64
-
 /**
  * What a call over the limit gets in place of a result: parallel calls of one
  * step may exceed it, and the model must not take this for the output of the
@@ -91,16 +69,6 @@ const TOOL_NAME_LENGTH = 64
  */
 export const CALL_LIMIT_NOTICE =
   'NOT RUN: the command call limit is reached, so this command did not run and produced no output. Do not call more commands; answer using the results already available.'
-
-/**
- * A name the AI providers accept for the tool of a command: the index keeps
- * apart ids that differ only in characters a name cannot have
- */
-const agentToolName = (index: number, commandId: string): string =>
-  `c${index}_${commandId.replace(/[^a-zA-Z0-9_-]/g, '_')}`.slice(
-    0,
-    TOOL_NAME_LENGTH
-  )
 
 /**
  * The answer of a run: the text written after the last command call. What the
@@ -123,12 +91,16 @@ export class QuietRunToolError extends Error {
   readonly code = 'QuietRunUnsupported'
 }
 
+const isQuietRunUnsupported = (error: unknown): error is Error =>
+  error instanceof Error &&
+  'code' in error &&
+  (error as { code?: unknown }).code === 'QuietRunUnsupported'
+
 /**
  * Runs the agent of an AI command on `text`: the model follows the prompt and
- * may run the given commands as its tools, through the same loop and tool
- * policy as the chat. Resolves with its final answer, the text written after
- * the last command it ran, or the output of that command when the model wrote
- * nothing after it
+ * may run the permitted tools through the same loop and tool policy as the
+ * chat. Resolves with its final answer, the text written after the last command
+ * it ran, or the output of that command when the model wrote nothing after it.
  *
  * @throws LlmError
  */
@@ -136,7 +108,6 @@ export function createAiCommandRunner(deps: AiCommandRunnerDependencies) {
   return async (
     config: AiCommandOperationConfig,
     text: string,
-    tools: readonly AiCommandAgentTool[],
     options: AiCommandRunOptions
   ): Promise<string> => {
     const maxSteps = deps.defaultMaxSteps()
@@ -162,57 +133,37 @@ export function createAiCommandRunner(deps: AiCommandRunnerDependencies) {
       callsUsed += 1
       return true
     }
-    const definitions: ChatToolDefinition[] = tools.map((tool, index) => {
-      const name = agentToolName(index, tool.commandId)
-      labels.set(name, tool.label)
-      return {
-        name,
-        source: COMMANDS_SOURCE,
-        catalogName: tool.commandId,
-        annotations: COMMAND_TOOL,
-        label: tool.label,
-        description: tool.description,
-        inputSchema: tool.inputSchema,
-        execute: async (input, { signal }) => {
-          if (!reserveCall()) return CALL_LIMIT_NOTICE
-          const outcome = await tool.execute(
-            isRecord(input) ? input : {},
-            signal
-          )
-          if (options.isQuiet && outcome.code === 'QuietRunUnsupported')
-            throw failQuietRun(outcome.message ?? 'A tool cannot run quietly')
-          const result = toolResultForModel(outcome)
-          // only a text the command returned may stand for the answer, never
-          // a status such as `Done` or an i18n key
-          if (outcome.content?.trim()) lastResult = outcome.content
-          return result
-        },
-      }
-    })
-    /** The tools of another source, counted against the same limit */
+    /** Every tool source, counted against the same call budget */
     const limited = (provider: ChatToolProvider): ChatToolProvider => ({
       ...provider,
       tools: async (context) =>
-        (await provider.tools(context))
-          .filter(
-            (tool) =>
-              !options.isQuiet ||
-              !options.profile ||
-              !tool.capabilities?.some(
-                (capability) =>
-                  capability === 'editor' || capability === 'browser'
-              )
-          )
-          .map((tool) => {
-            labels.set(tool.name, tool.label ?? tool.name)
-            return {
-              ...tool,
-              execute: (input, executeOptions) =>
-                reserveCall()
-                  ? tool.execute(input, executeOptions)
-                  : Promise.resolve(CALL_LIMIT_NOTICE),
-            }
-          }),
+        (await provider.tools(context)).map((tool) => {
+          labels.set(tool.name, tool.label ?? tool.name)
+          return {
+            ...tool,
+            execute: async (input, executeOptions) => {
+              if (!reserveCall()) return CALL_LIMIT_NOTICE
+              try {
+                const result = await tool.execute(input, executeOptions)
+                if (
+                  tool.source.kind === 'commands' &&
+                  typeof result === 'string' &&
+                  result.trim() &&
+                  result !== 'Done'
+                ) {
+                  lastResult = result
+                }
+                return result
+              } catch (error) {
+                if (options.isQuiet && isQuietRunUnsupported(error))
+                  throw failQuietRun(
+                    error.message || 'A tool cannot run quietly'
+                  )
+                throw error
+              }
+            },
+          }
+        }),
     })
 
     // the whitelist grants every tool on it: an AI command never asks, in a
@@ -226,17 +177,15 @@ export function createAiCommandRunner(deps: AiCommandRunnerDependencies) {
     const scope: ToolScope = options.profile?.scope ?? {
       kind: 'aiCommand',
       isQuiet: options.isQuiet,
+      callerCommandIds: options.callerCommandIds,
+      runSource: options.runSource,
       commandId: options.commandId ?? '',
       tools: config.tools,
       catalog: options.catalog,
     }
-    const providers: ChatToolProvider[] = [
-      { id: 'aiCommand', tools: () => definitions },
-      ...(options.providers ?? []).map(limited),
-    ]
+    const providers: ChatToolProvider[] = (options.providers ?? []).map(limited)
     const toolSet =
-      (options.profile || config.tools.length) &&
-      (definitions.length || options.providers?.length)
+      (options.profile || config.tools.length) && providers.length
         ? await createChatToolRegistry({
             providers: () => providers,
             policy,
@@ -253,7 +202,7 @@ export function createAiCommandRunner(deps: AiCommandRunnerDependencies) {
     const system = [
       (await deps.instructions()).trim(),
       options.profile?.instructions,
-      options.profile && toolSet?.instructions,
+      toolSet?.instructions,
       `Command instructions:\n\n${config.prompt.trim()}`,
     ]
       .filter(Boolean)

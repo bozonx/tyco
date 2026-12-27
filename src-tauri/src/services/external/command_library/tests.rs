@@ -542,4 +542,29 @@ fn quiet_runs_check_reachable_command_whitelists() {
         quiet_run_error(&config, "child", Some(&catalog)),
         Some(ErrorCode::QuietRunUnsupported)
     );
+    // Whole-source commands whitelist checks every enabled command.
+    let whole_source = json!({
+        "commands": [
+            {
+                "id": "parent",
+                "name": "Parent",
+                "isEnabled": true,
+                "operationId": "core.aiTask",
+                "operationConfig": {
+                    "tools": [{ "sourceKind": "commands", "sourceId": "commands" }]
+                }
+            },
+            {
+                "id": "interactive",
+                "name": "Interactive",
+                "isEnabled": true,
+                "operationId": "core.copy",
+                "operationConfig": {}
+            }
+        ]
+    });
+    assert_eq!(
+        quiet_run_error(&whole_source, "parent", Some(&catalog)),
+        Some(ErrorCode::QuietRunUnsupported)
+    );
 }

@@ -31,6 +31,7 @@ import { formatLlmError } from '../llm/llm-errors'
 import type { LlmPrompt } from '../llm/llm-prompt'
 import { isSecretUsable, type SecretsStatus } from '../net/secrets'
 import type { OperationLookup } from '../operations/operation-types'
+import type { SystemContext } from '../system-context/system-context'
 import type { CommandEnvironment } from '../variables/command-variables'
 import {
   createQuickAiRequestModel,
@@ -79,6 +80,8 @@ export interface QuickAiRequestRuntimeDependencies {
   operations?: OperationLookup
   /** The chat tools of the plugins */
   pluginTools?: PluginChatToolsDependencies
+  /** For `get_system_info` in profile quick requests */
+  systemContext?: Pick<SystemContext, 'details'>
   environment?: () => CommandEnvironment
 
   /** Keeps an answer the user took in the editor history */
@@ -136,8 +139,8 @@ export function createQuickAiRequestRuntime(
       createDesktopChatTools({
         profileId,
         invoke: deps.invoke,
-        canUseTools: () => true,
-        getMemoryMode: () => profile?.memoryMode,
+        canUseTools: () => model.selectedModel.value?.canUseTools ?? false,
+        getMemoryMode: () => profileOf(profileId)?.memoryMode,
         getChatId: () => chatId,
         onMemoryChange: memoryCompaction?.noteChange,
         getAttachedFiles: () => model.attachedFiles(),
@@ -153,6 +156,7 @@ export function createQuickAiRequestRuntime(
         getUserConfig: deps.getUserConfig,
         getToolCatalog: () => deps.getUserConfig()?.tools,
         pluginTools: deps.pluginTools,
+        systemContext: deps.systemContext,
         getHasPersonalData: () =>
           Boolean(model.sourceText.value || model.sourceImages.value.length),
         getConversationText: () =>
@@ -268,7 +272,9 @@ export function createQuickAiRequestRuntime(
         .filter(Boolean)
         .join('\n\n'),
     mayOfferTools: (profileId) =>
-      toolsOf(profileId).mayOfferTools({ canUseTools: true }),
+      toolsOf(profileId).mayOfferTools({
+        canUseTools: model.selectedModel.value?.canUseTools ?? false,
+      }),
     sendTurn: async (
       message,
       prevMessages,

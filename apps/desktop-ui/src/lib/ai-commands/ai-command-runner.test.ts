@@ -1,4 +1,9 @@
-import { commandToolRef } from '../chat-tools/tool-catalog'
+import {
+  COMMAND_TOOL,
+  COMMANDS_SOURCE,
+  commandToolRef,
+} from '../chat-tools/tool-catalog'
+import type { ChatToolProvider } from '../chat-tools/chat-tool-registry'
 import type { ToolSet } from '@bozonx/ai-kit'
 import { expect, it, vi } from 'vitest'
 
@@ -6,8 +11,27 @@ import type { LlmStreamEvent, LlmStreamOptions } from '../llm/llm-client'
 import type { LlmPrompt } from '../llm/llm-prompt'
 import { CALL_LIMIT_NOTICE, createAiCommandRunner } from './ai-command-runner'
 
+const commandProvider = (
+  execute: (input: unknown) => Promise<unknown>,
+  commandId = 'one'
+): ChatToolProvider => ({
+  id: 'commands',
+  tools: () => [
+    {
+      name: `cmd_${commandId}`,
+      source: COMMANDS_SOURCE,
+      catalogName: commandId,
+      annotations: COMMAND_TOOL,
+      label: 'One',
+      description: 'Does it',
+      inputSchema: { type: 'object', properties: {} },
+      execute,
+    },
+  ],
+})
+
 it('caps parallel command execution and disables tools for the final answer', async () => {
-  const execute = vi.fn(async () => ({ ok: true, content: 'Done' }))
+  const execute = vi.fn(async () => 'Done')
   async function* stream(
     _task: string,
     _prompt: LlmPrompt,
@@ -45,20 +69,10 @@ it('caps parallel command execution and disables tools for the final answer', as
     defaultMaxSteps: () => 1,
   })
   expect(
-    await run(
-      { prompt: 'Do it', tools: ['one'].map(commandToolRef) },
-      '',
-      [
-        {
-          commandId: 'one',
-          label: 'One',
-          description: 'Does it',
-          inputSchema: { type: 'object', properties: {} },
-          execute,
-        },
-      ],
-      { signal: new AbortController().signal }
-    )
+    await run({ prompt: 'Do it', tools: ['one'].map(commandToolRef) }, '', {
+      signal: new AbortController().signal,
+      providers: [commandProvider(execute)],
+    })
   ).toBe('Finished')
 })
 
@@ -70,7 +84,7 @@ it('answers with the output of the last command when the model says nothing afte
   ): AsyncGenerator<LlmStreamEvent> {
     const tool = Object.values(options.tools as ToolSet)[0]!
     yield { type: 'text', text: 'Running it. ' }
-    yield { type: 'tool-call', toolCallId: '1', toolName: 'c0_one', input: {} }
+    yield { type: 'tool-call', toolCallId: '1', toolName: 'cmd_one', input: {} }
     await tool.execute!(
       {},
       {
@@ -87,20 +101,10 @@ it('answers with the output of the last command when the model says nothing afte
     defaultMaxSteps: () => 1,
   })
   expect(
-    await run(
-      { prompt: 'Do it', tools: ['one'].map(commandToolRef) },
-      '',
-      [
-        {
-          commandId: 'one',
-          label: 'One',
-          description: 'Does it',
-          inputSchema: { type: 'object', properties: {} },
-          execute: async () => ({ ok: true, content: 'Output of one' }),
-        },
-      ],
-      { signal: new AbortController().signal }
-    )
+    await run({ prompt: 'Do it', tools: ['one'].map(commandToolRef) }, '', {
+      signal: new AbortController().signal,
+      providers: [commandProvider(async () => 'Output of one')],
+    })
   ).toBe('Output of one')
 })
 
@@ -111,7 +115,7 @@ it('does not answer with the status of a command that returned no text', async (
     options: LlmStreamOptions = {}
   ): AsyncGenerator<LlmStreamEvent> {
     const tool = Object.values(options.tools as ToolSet)[0]!
-    yield { type: 'tool-call', toolCallId: '1', toolName: 'c0_one', input: {} }
+    yield { type: 'tool-call', toolCallId: '1', toolName: 'cmd_one', input: {} }
     await tool.execute!(
       {},
       {
@@ -128,25 +132,53 @@ it('does not answer with the status of a command that returned no text', async (
     defaultMaxSteps: () => 1,
   })
   expect(
-    await run(
-      { prompt: 'Do it', tools: ['one'].map(commandToolRef) },
-      '',
-      [
-        {
-          commandId: 'one',
-          label: 'One',
-          description: 'Does it',
-          inputSchema: { type: 'object', properties: {} },
-          execute: async () => ({
-            ok: true,
-            messageKey: 'toast.scriptSuccess',
-          }),
-        },
-      ],
-      { signal: new AbortController().signal }
-    )
+    await run({ prompt: 'Do it', tools: ['one'].map(commandToolRef) }, '', {
+      signal: new AbortController().signal,
+      providers: [commandProvider(async () => 'Done')],
+    })
   ).toBe('')
 })
+
+it('includes tool provider instructions in system prompt for regular AI commands', async () => {
+  let system: string | undefined
+  async function* stream(
+    _task: string,
+    prompt: LlmPrompt
+  ): AsyncGenerator<LlmStreamEvent> {
+    system = prompt.system
+    yield { type: 'text', text: 'Answer' }
+  }
+  const run = createAiCommandRunner({
+    stream,
+    instructions: () => 'App instructions',
+    defaultMaxSteps: () => 2,
+  })
+  await run(
+    { prompt: 'Search', tools: [{ sourceKind: 'core', sourceId: 'web' }] },
+    'query',
+    {
+      signal: new AbortController().signal,
+      providers: [
+        {
+          id: 'web',
+          instructions: () => 'Web grounding rules.',
+          tools: () => [
+            {
+              name: 'web_search',
+              source: { kind: 'core', id: 'web' },
+              annotations: { readOnlyHint: true, openWorldHint: true },
+              description: 'Searches web',
+              inputSchema: { type: 'object', properties: {} },
+              execute: async () => 'results',
+            },
+          ],
+        },
+      ],
+    }
+  )
+  expect(system).toContain('Web grounding rules.')
+})
+
 it.each([true, false])(
   'denies a tool approval request without asking (quiet: %s)',
   async (isQuiet) => {
@@ -199,7 +231,7 @@ it.each([true, false])(
       instructions: () => '',
       defaultMaxSteps: () => 2,
     })
-    const result = run({ prompt: 'Look up the time', tools: [] }, '', [], {
+    const result = run({ prompt: 'Look up the time', tools: [] }, '', {
       signal: new AbortController().signal,
       isQuiet,
     })
@@ -221,7 +253,7 @@ it('waits for instructions that are still being put together', async () => {
     instructions: async () => 'Operating system: Linux.',
     defaultMaxSteps: () => 1,
   })
-  await run({ prompt: 'Do it', tools: [] }, '', [], {
+  await run({ prompt: 'Do it', tools: [] }, '', {
     signal: new AbortController().signal,
   })
   expect(system).toMatch(/^Operating system: Linux\.\n\nCommand instructions:/)
@@ -253,7 +285,6 @@ it.each(['read-only', 'off'] as const)(
     await run(
       { prompt: 'Digest', tools: [{ sourceKind: 'core', sourceId: 'web' }] },
       'text',
-      [],
       {
         signal: new AbortController().signal,
         profile: {

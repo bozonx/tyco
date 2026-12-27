@@ -327,6 +327,7 @@ import { MenuModals, useMenuModalsStore } from '../../stores/menu-modals'
 import { useOperationsStore } from '../../stores/operations'
 import { usePluginChatToolsStore } from '../../stores/plugin-chat-tools'
 import { useSecretsStore } from '../../stores/secrets'
+import { useSystemContextStore } from '../../stores/system-context'
 import ChatImageAttachment from '../chat/ChatImageAttachment.vue'
 import AppIcon from '../common/AppIcon.vue'
 import Button from '../common/Button.vue'
@@ -433,6 +434,7 @@ const runtime = createQuickAiRequestRuntime({
   listMemoryTopics: (id) => aiProfilesStore.listMemoryTopics(id),
   operations: operationsStore,
   pluginTools: usePluginChatToolsStore().dependencies,
+  systemContext: useSystemContextStore().context,
   environment: operationsStore.environment,
   saveOutput: (text, chat) =>
     void historyStore.saveOutput(text, 'quickAiRequest', chat),

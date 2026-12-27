@@ -417,6 +417,31 @@ describe('chat-tool-registry', () => {
     expect(decide('unknown', {})).toBe('denied')
   })
 
+  it('does not mark untrusted content before a call that asks is approved', async () => {
+    const policy = createChatToolPolicy({ canAsk: true })
+    const registry = createChatToolRegistry({
+      providers: () => [
+        provider([
+          tool({
+            name: 'fetch_ext',
+            defaultPolicy: 'ask',
+            givesUntrustedContent: true,
+          }),
+        ]),
+      ],
+      policy,
+    })
+    const set = (await registry.resolve(
+      context(settings({ notes: { isEnabled: true, access: 'ask' } }))
+    ))!
+    const decision = (set.toolApproval as (options: unknown) => unknown)({
+      toolCall: { toolCallId: 'c1', toolName: 'fetch_ext', input: {} },
+    })
+
+    expect(decision).toBe('user-approval')
+    expect(policy.hasUntrustedContent()).toBe(false)
+  })
+
   describe('leak protection where nobody can answer', () => {
     const webFetch = tool({
       name: 'web_fetch',

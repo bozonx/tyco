@@ -699,16 +699,30 @@ describe('llm-client stream', () => {
           ],
         },
         '',
-        [
-          {
-            commandId: 'clock',
-            label: 'Clock',
-            description: 'Current time',
-            inputSchema: { type: 'object', properties: {} },
-            execute,
-          },
-        ],
-        { signal: new AbortController().signal }
+        {
+          signal: new AbortController().signal,
+          providers: [
+            {
+              id: 'commands',
+              tools: () => [
+                {
+                  name: 'c0_clock',
+                  source: { kind: 'commands', id: 'commands' },
+                  catalogName: 'clock',
+                  annotations: {
+                    readOnlyHint: false,
+                    destructiveHint: false,
+                    openWorldHint: true,
+                  },
+                  label: 'Clock',
+                  description: 'Current time',
+                  inputSchema: { type: 'object', properties: {} },
+                  execute: async () => (await execute()).content ?? 'Done',
+                },
+              ],
+            },
+          ],
+        }
       )
     ).toBe('It is noon.')
     expect(execute).toHaveBeenCalledOnce()

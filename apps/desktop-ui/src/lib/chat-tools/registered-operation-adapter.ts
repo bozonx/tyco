@@ -156,6 +156,8 @@ export async function adaptCommand(
   tool: RegisteredOperation,
   options: {
     isThirdParty?: boolean
+    capabilities?: readonly string[]
+    description?: string
     run?: (
       input: Record<string, unknown>,
       signal: AbortSignal
@@ -171,30 +173,49 @@ export async function adaptCommand(
     tool.annotations ?? COMMAND_TOOL,
     isThirdParty
   )
+  const description = options.description ?? command.description.trim()
+  const name = await chatToolName(command.id)
+  const metadata = {
+    sourceLabel: label,
+    ...(isThirdParty ? { isThirdParty: true } : {}),
+    ...(options.capabilities?.length
+      ? { capabilities: options.capabilities }
+      : {}),
+  }
+  const run = options.run
+  if (run) {
+    return {
+      name,
+      source: COMMANDS_SOURCE,
+      annotations,
+      catalogName: command.id,
+      ...(tool.labelKey ? { labelKey: tool.labelKey } : {}),
+      label,
+      ...(tool.icon ? { icon: tool.icon } : {}),
+      description,
+      inputSchema,
+      ...metadata,
+      execute: async (input, { signal }) =>
+        toolResultForModel(
+          await run(
+            input && typeof input === 'object' && !Array.isArray(input)
+              ? (input as Record<string, unknown>)
+              : {},
+            signal
+          )
+        ),
+    }
+  }
   const definition = await adaptRegisteredOperation(tool, {
     source: COMMANDS_SOURCE,
     annotations,
     catalogName: command.id,
-    name: await chatToolName(command.id),
+    name,
     label,
-    description: command.description.trim(),
+    description,
     inputSchema,
     config,
     command: operationCallCommand(command.id, label, command.isOutputLogged),
   })
-  const withSource = { ...definition, sourceLabel: label }
-  const run = options.run
-  if (!run) return withSource
-  return {
-    ...withSource,
-    execute: async (input, { signal }) =>
-      toolResultForModel(
-        await run(
-          input && typeof input === 'object' && !Array.isArray(input)
-            ? (input as Record<string, unknown>)
-            : {},
-          signal
-        )
-      ),
-  }
+  return { ...definition, ...metadata }
 }

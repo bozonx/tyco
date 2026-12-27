@@ -20,12 +20,11 @@ import { createTauriFetch } from '../lib/net/tauri-fetch'
 import { tauriNetIpc } from '../lib/net/tauri-net'
 import { createScriptAndWebhookOperations } from '../lib/operations/script-and-webhook-operations'
 import { createProfileCommandRuntime } from '../lib/profile-commands/profile-command-runtime'
-import { canOperationRunQuietly } from '../lib/operations/quiet-operation'
-import { runWithinCommandLimit } from '../lib/commands/command-run-limit'
 import {
   createAiCommandOperation,
   type AiCommandOperationDependencies,
 } from '../lib/ai-commands/ai-command-operation'
+import { createCommandToolProvider } from '../lib/chat-tools/command-tools'
 import {
   createDebugChatToolProvider,
   isDebugChatToolsEnabled,
@@ -41,10 +40,7 @@ import { createSystemToolProvider } from '../lib/chat-tools/system-tools'
 import { useSystemContextStore } from './system-context'
 import { createPluginChatToolProvider } from '../lib/chat-tools/plugin-chat-tools'
 import { usePluginChatToolsStore } from './plugin-chat-tools'
-import { createCommandTransformer } from '../lib/commands/command-runner'
-import { invocationUnavailableReason } from '../lib/invocation/invoke-operation'
 import { createCoreOperations } from '../lib/operations/core-operations'
-import { commandInputSchema } from '../lib/operations/command-parameters'
 import { createOperationRegistry } from '../lib/operations/operation-registry'
 import type { TranslationMeta } from '../lib/translation/translation-meta'
 import { useSecretsStore } from './secrets'
@@ -212,10 +208,14 @@ export const useOperationsStore = defineStore('tools', () => {
     describeError: (error) => describeError(error, translate),
   })
 
-  // the agent runs commands through the registry it is a tool of
-  const transformCommand = createCommandTransformer({
+  const commandTools = createCommandToolProvider({
+    commands: () => desktopStore.userConfig?.commands ?? [],
     operations: { get: (id) => registry.get(id), environment },
+    environment,
     language: () => desktopStore.userConfig.language.ui,
+    warn: (message) => clientLogger.warn(message, 'tools'),
+    runLimitSec: () => desktopStore.userConfig?.commandRunTimeoutSec,
+    isBuiltinPlugin: usePluginChatToolsStore().dependencies.isBuiltin,
   })
   // the web of an AI command's whitelist, checked by Rust against it
   const debugTools = isDebugChatToolsEnabled()
@@ -246,41 +246,6 @@ export const useOperationsStore = defineStore('tools', () => {
     },
     defaultMaxSteps: () => commandAiMaxStepsOf(desktopStore.userConfig),
     commands: () => desktopStore.userConfig?.commands ?? [],
-    commandInputSchema: (command, source, isQuiet) => {
-      const tool = registry.get(command.operationId)
-      if (
-        !tool ||
-        (isQuiet && !canOperationRunQuietly(tool)) ||
-        (source === 'chat' && tool.canRunFromChat === false) ||
-        invocationUnavailableReason(
-          command,
-          { get: registry.get, environment },
-          // the agent gives the input whole, a structured one too
-          { hasExplicitInput: true }
-        )
-      )
-        return undefined
-      return commandInputSchema(tool, command.operationConfig)
-    },
-    runCommand: async (command, input, options) => {
-      const run = await runWithinCommandLimit(
-        desktopStore.userConfig?.commandRunTimeoutSec,
-        options.signal,
-        (signal) =>
-          transformCommand(
-            command,
-            typeof input.text === 'string' ? input.text : '',
-            { ...options, signal, input, output: 'return' }
-          )
-      )
-      return run.isTimedOut
-        ? {
-            ok: false,
-            code: 'TimedOut',
-            message: `The command did not finish within ${run.seconds} s and was stopped`,
-          }
-        : run.value
-    },
     getUnavailableReasonKey: (modelId) =>
       commandModelId(modelId)
         ? undefined
@@ -291,6 +256,7 @@ export const useOperationsStore = defineStore('tools', () => {
     describeError: (error) => describeError(error, translate),
     variables: () => environment().variables,
     toolProviders: () => [
+      commandTools,
       webTools,
       httpTools,
       systemTools,
@@ -334,6 +300,10 @@ export const useOperationsStore = defineStore('tools', () => {
         getChatId: () => null,
         getToolCatalog: () => desktopStore.userConfig?.tools,
         getUserConfig: () => desktopStore.userConfig,
+        commands: aiCommandDeps.commands,
+        operations: { get: (id) => registry.get(id), environment },
+        environment,
+        commandRunLimitSec: () => desktopStore.userConfig?.commandRunTimeoutSec,
         pluginTools: pluginToolDeps,
         systemContext,
         warn: (message) => clientLogger.warn(message, 'tools'),

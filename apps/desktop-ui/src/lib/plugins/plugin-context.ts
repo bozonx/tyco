@@ -278,10 +278,26 @@ export function createPluginContext(
             capabilities: [...lifecycle.capabilities],
             run: async (input, signal) => {
               check()
-              const result: unknown = await item.run(input, { signal })
-              check()
-              validateOperationResult(result)
-              return result
+              const combined = AbortSignal.any([signal, lifecycle.signal])
+              try {
+                const result: unknown = await item.run(input, {
+                  signal: combined,
+                })
+                if (combined.aborted) {
+                  return { ok: false, cancelled: true }
+                }
+                check()
+                validateOperationResult(result)
+                return {
+                  ...result,
+                  messageKey: pluginMessageKey(id, result.messageKey),
+                }
+              } catch (error) {
+                if (combined.aborted) return { ok: false, cancelled: true }
+                if (isPluginError(error))
+                  return { ok: false, messageKey: key(error.messageKey) }
+                throw error
+              }
             },
           })),
         (tools) => deps.registerChatTools?.(tools)
