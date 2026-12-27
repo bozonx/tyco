@@ -1,8 +1,4 @@
-import {
-  BUILTIN_TRANSLATE_COMMAND_ID,
-  builtinTranslateCommand,
-  type CommandConfig,
-} from '@tyco/shared'
+import type { CommandConfig } from '@tyco/shared'
 import { errorMessage } from '@tyco/shared/value-guards'
 import { defineStore } from 'pinia'
 import { onScopeDispose, watch } from 'vue'
@@ -16,6 +12,7 @@ import { describeDictationError } from '../lib/stt/dictation-error'
 import { useDictationActions } from '../composables/use-dictation-actions'
 import { usePluginVoiceCommands } from '../composables/use-plugin-voice-commands'
 import { createVoiceCommandModel } from '../lib/voice-commands/voice-command-model'
+import { effectiveVoiceCommands } from '../lib/voice-commands/effective-voice-commands'
 import { createCommandRunner } from '../lib/commands/command-runner'
 import { commandLabel } from '../lib/commands/command-runtime'
 import {
@@ -49,17 +46,8 @@ export const useVoiceCommandsStore = defineStore('voiceCommands', () => {
   const pluginVoiceCommands = usePluginVoiceCommands()
 
   /** The commands of the user, then the voice calls the app and plugins bring */
-  const effectiveCommands = (): readonly CommandConfig[] => {
-    const userCommands = desktop.userConfig?.commands ?? []
-    const isTranslateAdded =
-      desktop.userConfig?.translation?.isVoiceCommandEnabled !== false &&
-      !userCommands.some((item) => item.id === BUILTIN_TRANSLATE_COMMAND_ID)
-    return [
-      ...userCommands,
-      ...(isTranslateAdded ? [builtinTranslateCommand()] : []),
-      ...pluginVoiceCommands(),
-    ]
-  }
+  const effectiveCommands = (): readonly CommandConfig[] =>
+    effectiveVoiceCommands(desktop.userConfig, pluginVoiceCommands())
 
   const draftSession = history.createInputSession(() => undefined, 'voice', {
     text: '',

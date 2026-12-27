@@ -48,6 +48,7 @@ import { usePluginVoiceCommands } from '../../composables/use-plugin-voice-comma
 import { useSettingsContext } from '../../composables/use-settings-context'
 import { commandLabel } from '../../lib/commands/command-runtime'
 import type { RegisteredOperation } from '../../lib/operations/operation-types'
+import { effectiveVoiceCommands } from '../../lib/voice-commands/effective-voice-commands'
 import {
   hasPluginVoice,
   pluginOperationLocalId,
@@ -64,11 +65,7 @@ import FieldRow from '../common/FieldRow.vue'
 import FieldSwitch from '../common/FieldSwitch.vue'
 import FieldTextArea from '../common/FieldTextArea.vue'
 import InlineNotice from '../common/InlineNotice.vue'
-import {
-  BUILTIN_TRANSLATE_COMMAND_ID,
-  type PluginVoiceConfig,
-  builtinTranslateCommand,
-} from '@tyco/shared'
+import type { PluginVoiceConfig } from '@tyco/shared'
 
 const props = defineProps<{ pluginId: string }>()
 
@@ -86,14 +83,9 @@ const defaultPhrases = (tool: RegisteredOperation) =>
     ? grammarVariants(t(tool.voicePhrasesKey)).join('\n')
     : ''
 
-const catalog = computed(() => [
-  ...(draft.value.translation?.isVoiceCommandEnabled !== false &&
-  !draft.value.commands.some((item) => item.id === BUILTIN_TRANSLATE_COMMAND_ID)
-    ? [builtinTranslateCommand()]
-    : []),
-  ...draft.value.commands,
-  ...pluginVoiceCommands(draft.value),
-])
+const catalog = computed(() =>
+  effectiveVoiceCommands(draft.value, pluginVoiceCommands(draft.value))
+)
 /** Everything spoken by voice with the draft settings */
 const voiceRoutes = computed(() =>
   compileVoiceRoutes(catalog.value, operationsStore, true)

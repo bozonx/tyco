@@ -117,9 +117,9 @@ import {
   type ShortcutSlotKey,
 } from '@tyco/shared'
 
-const COLUMNS = 5
+const DEFAULT_COLUMNS = 5
 const ROWS = 3
-const PAGE = COLUMNS * ROWS
+const PAGE = DEFAULT_COLUMNS * ROWS
 
 const props = defineProps<{
   commands: readonly CommandConfig[]
@@ -142,21 +142,39 @@ const setEntryRef = (index: number, el: unknown) => {
   else delete entryRefs.value[index]
 }
 
-const gridWindow = computed(() => ({
-  columns: COLUMNS,
-  size: PAGE,
-  count: props.commands.length,
-}))
+const columnCount = () => {
+  const grid = catalogRef.value
+  if (!grid || typeof getComputedStyle !== 'function') return DEFAULT_COLUMNS
+  const cols = getComputedStyle(grid)
+    .gridTemplateColumns.trim()
+    .split(/\s+/)
+    .filter(Boolean).length
+  return cols > 0 ? cols : DEFAULT_COLUMNS
+}
+
+watch(
+  () => props.commands.length,
+  (count) => {
+    if (pageStart.value >= count) pageStart.value = 0
+    if (selectedIndex.value >= count)
+      selectedIndex.value = Math.max(0, count - 1)
+  }
+)
 
 function onCatalogScroll() {
   const grid = catalogRef.value
+  const cols = columnCount()
   const first = entryRefs.value[0]
-  const nextRow = entryRefs.value[COLUMNS]
+  const nextRow = entryRefs.value[cols]
   if (!grid || !first) return
   const rowHeight = nextRow
     ? nextRow.offsetTop - first.offsetTop
     : first.offsetHeight
-  const start = windowStartAtScroll(grid.scrollTop, rowHeight, gridWindow.value)
+  const start = windowStartAtScroll(grid.scrollTop, rowHeight, {
+    columns: cols,
+    size: PAGE,
+    count: props.commands.length,
+  })
   if (start !== pageStart.value) {
     pageStart.value = start
   }
@@ -236,29 +254,32 @@ function pickBySlot(event: KeyboardEvent): boolean {
   return true
 }
 
-const onCatalogKeyDown = (event: KeyboardEvent) => {
-  if (event.isComposing) return
+function handleKeyDown(event: KeyboardEvent): boolean {
+  if (event.isComposing) return false
   const count = props.commands.length
-  if (count === 0) return
+  if (count === 0) return false
 
+  const cols = columnCount()
+  const win = { columns: cols, size: PAGE, count }
   const rows = [
     ...(catalogRef.value?.querySelectorAll<HTMLButtonElement>('.voice-entry') ??
       []),
   ]
-  const index = rows.indexOf(document.activeElement as HTMLButtonElement)
+  const focused = rows.indexOf(document.activeElement as HTMLButtonElement)
+  const index = focused >= 0 ? focused : selectedIndex.value
 
   const moves: Record<string, () => number | undefined> = {
     ArrowRight: () => (index + 1 < count ? index + 1 : undefined),
     ArrowLeft: () => (index > 0 ? index - 1 : undefined),
     ArrowDown: () =>
-      index + COLUMNS < count
-        ? index + COLUMNS
+      index + cols < count
+        ? index + cols
         : index < count - 1
           ? count - 1
           : undefined,
-    ArrowUp: () => (index >= COLUMNS ? index - COLUMNS : undefined),
+    ArrowUp: () => (index >= cols ? index - cols : undefined),
     PageDown: () => {
-      const next = shiftWindow(pageStart.value, 1, gridWindow.value)
+      const next = shiftWindow(pageStart.value, 1, win)
       pageStart.value = next
       entryRefs.value[next]?.scrollIntoView({
         block: 'start',
@@ -267,7 +288,7 @@ const onCatalogKeyDown = (event: KeyboardEvent) => {
       return next
     },
     PageUp: () => {
-      const prev = shiftWindow(pageStart.value, -1, gridWindow.value)
+      const prev = shiftWindow(pageStart.value, -1, win)
       pageStart.value = prev
       entryRefs.value[prev]?.scrollIntoView({
         block: 'start',
@@ -288,15 +309,21 @@ const onCatalogKeyDown = (event: KeyboardEvent) => {
       rows[target]?.focus()
       rows[target]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
     }
-    return
+    return true
   }
 
   if (pickBySlot(event)) {
     event.preventDefault()
+    return true
   }
+  return false
 }
 
-defineExpose({ pickBySlot, pageStart })
+const onCatalogKeyDown = (event: KeyboardEvent) => {
+  handleKeyDown(event)
+}
+
+defineExpose({ pickBySlot, handleKeyDown, pageStart })
 </script>
 
 <style scoped>

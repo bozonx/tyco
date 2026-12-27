@@ -31,7 +31,6 @@ const LOCKED_FALSE_STANDARD_ACTIONS = new Set([
   'screenshotToCurrentChat',
   'screenshotQuickAiRequest',
   'voiceScreenshotQuickAiRequest',
-  'voiceCommands',
   'favoritesMenu',
   'openHistory',
   'openSettings',

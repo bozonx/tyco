@@ -1,4 +1,7 @@
-import { commandUnavailableReason } from '../commands/command-runtime'
+import {
+  commandUnavailableReason,
+  commandTakesText,
+} from '../commands/command-runtime'
 import { computed, ref, shallowRef } from 'vue'
 import type { CommandConfig } from '@tyco/shared'
 import type { InvocationOutcome } from '../invocation/invocation-types'
@@ -119,6 +122,8 @@ export function createVoiceCommandModel(deps: VoiceCommandDependencies) {
   const selected = shallowRef<VoiceCandidate>()
   const pinnedCommandId = ref<string | undefined>(undefined)
   const pinnedParameters = ref<Record<string, string>>({})
+  /** Character offset in the live transcript where the current pin began */
+  const pinnedTextOffset = ref(0)
   /** A message key (`voiceCommands.*`, `toast.*`) or a message as it came */
   const error = ref('')
   const errorCause = shallowRef<unknown>(undefined)
@@ -165,9 +170,46 @@ export function createVoiceCommandModel(deps: VoiceCommandDependencies) {
     }
     return transcript.value
   })
-  const resolution = computed(() =>
-    resolveVoice(routes.value, activeTranscriptText.value)
-  )
+  const pinnedCommand = computed(() => findCommand(pinnedCommandId.value))
+  const pinnedNeedsSpokenParameter = computed(() => {
+    if (!pinnedCommand.value) return false
+    const open = openCommandParameters(
+      deps.operations.get(pinnedCommand.value.operationId),
+      pinnedCommand.value.operationConfig
+    )
+    return open.some((param) => !pinnedParameters.value[param.name])
+  })
+  const sliceAfterPin = (fullText: string) => {
+    const raw = fullText.slice(pinnedTextOffset.value)
+    const leading = raw.length - raw.trimStart().length
+    return { text: raw.trimStart(), offset: pinnedTextOffset.value + leading }
+  }
+  const resolution = computed(() => {
+    const text = activeTranscriptText.value
+    if (pinnedCommandId.value) {
+      if (!pinnedNeedsSpokenParameter.value) {
+        return { kind: 'none' as const, candidates: [], parameterChoices: [] }
+      }
+      const { text: sliced, offset } = sliceAfterPin(text)
+      const res = resolveVoice(routes.value, sliced, {
+        pinnedCommandId: pinnedCommandId.value,
+      })
+      if (!offset) return res
+      const shift = (c: VoiceCandidate): VoiceCandidate => ({
+        ...c,
+        textOffset: c.textOffset + offset,
+        commandOffset: c.commandOffset + offset,
+      })
+      return {
+        ...res,
+        candidates: res.candidates.map(shift),
+        ...(res.parameterChoices
+          ? { parameterChoices: res.parameterChoices.map(shift) }
+          : {}),
+      }
+    }
+    return resolveVoice(routes.value, text)
+  })
   /** The parameter whose spoken value is not recognized, for the message */
   const failedParameter = computed(() => {
     const failed = resolution.value.failedParameter
@@ -213,12 +255,13 @@ export function createVoiceCommandModel(deps: VoiceCommandDependencies) {
           parameters: { ...choice.parameters, ...pinnedParameters.value },
         }
       }
+      const { text, offset } = sliceAfterPin(activeTranscriptText.value)
       return {
         commandId: pinnedCommandId.value,
-        text: activeTranscriptText.value,
+        text,
         parameters: { ...pinnedParameters.value },
         consumedWordCount: 0,
-        textOffset: 0,
+        textOffset: offset,
         commandOffset: 0,
       }
     }
@@ -261,7 +304,6 @@ export function createVoiceCommandModel(deps: VoiceCommandDependencies) {
       (param) => !activeParameters.value[param.name]
     )
   )
-  const hasMatchedCommand = computed(() => Boolean(activeCommand.value))
   const recordingPhase = computed<
     'awaiting-command' | 'awaiting-parameter' | 'capturing-args'
   >(() => {
@@ -354,6 +396,16 @@ export function createVoiceCommandModel(deps: VoiceCommandDependencies) {
       commandOffset: 0,
     })
 
+  /**
+   * Clears the chosen command in review so another can be picked from the
+   * catalog
+   */
+  const clearCommand = () => {
+    if (stage.value !== 'review') return
+    selected.value = undefined
+    error.value = ''
+  }
+
   const run = async () => {
     const target = findCommand(selected.value?.commandId)
     const parameters = selected.value?.parameters ?? {}
@@ -421,11 +473,33 @@ export function createVoiceCommandModel(deps: VoiceCommandDependencies) {
     error.value = ''
   }
 
+  /**
+   * Auto-runs a no-text or selection-based command once ready on
+   * committed/pinned input
+   */
+  const maybeAutoRun = (fromPin: boolean) => {
+    if (stage.value !== 'recording') return
+    if (!activeCommand.value || activeParameter.value || !canRunLive.value)
+      return
+    if (
+      commandTakesText(activeCommand.value, deps.operations) &&
+      !activeRunsOnSelection.value
+    )
+      return
+    if (activeCandidate.value?.commandOffset) return
+    if (!fromPin && liveTranscript.value.draft.trim()) return
+    void finish('run')
+  }
+
   /** Pins a command during live recording (or clears it when undefined) */
   const pinCommand = (commandId: string | undefined) => {
     if (stage.value !== 'recording' && stage.value !== 'finishing') return
     pinnedCommandId.value = commandId
     pinnedParameters.value = {}
+    pinnedTextOffset.value = commandId
+      ? liveTranscriptText(liveTranscript.value).length
+      : 0
+    if (commandId) maybeAutoRun(true)
   }
 
   /** Pins a parameter value during live recording */
@@ -439,6 +513,8 @@ export function createVoiceCommandModel(deps: VoiceCommandDependencies) {
       pinnedCommandId.value = activeCommand.value.id
     }
     pinnedParameters.value = { ...pinnedParameters.value, [name]: value }
+    pinnedTextOffset.value = liveTranscriptText(liveTranscript.value).length
+    maybeAutoRun(true)
   }
 
   /** Clears a parameter value so it can be re-selected */
@@ -491,45 +567,62 @@ export function createVoiceCommandModel(deps: VoiceCommandDependencies) {
     liveTranscript.value = { committed: text, draft: '' }
     inputText.value = text
     stage.value = 'review'
-    const result = resolveVoice(routes.value, text)
     let candidate: VoiceCandidate | undefined
-    if (result.kind === 'match') {
-      const match = result.candidates[0]!
-      if (pinnedCommandId.value && pinnedCommandId.value !== match.commandId) {
+    if (pinnedCommandId.value) {
+      const { text: sliced, offset } = sliceAfterPin(text)
+      if (!pinnedNeedsSpokenParameter.value) {
         candidate = {
           commandId: pinnedCommandId.value,
-          text,
-          parameters: { ...pinnedParameters.value },
+          text: sliced,
+          parameters: {
+            ...(expected?.parameters ?? {}),
+            ...pinnedParameters.value,
+          },
           consumedWordCount: 0,
-          textOffset: 0,
+          textOffset: offset,
           commandOffset: 0,
         }
       } else {
-        candidate = {
-          ...match,
-          parameters: { ...match.parameters, ...pinnedParameters.value },
+        const result = resolveVoice(routes.value, sliced, {
+          pinnedCommandId: pinnedCommandId.value,
+        })
+        if (result.kind === 'match') {
+          const match = result.candidates[0]!
+          candidate = {
+            ...match,
+            textOffset: match.textOffset + offset,
+            commandOffset: match.commandOffset + offset,
+            parameters: { ...match.parameters, ...pinnedParameters.value },
+          }
+        } else {
+          const choice = result.parameterChoices?.find(
+            (item) => item.commandId === pinnedCommandId.value
+          )
+          candidate = choice
+            ? {
+                ...choice,
+                textOffset: choice.textOffset + offset,
+                commandOffset: choice.commandOffset + offset,
+                parameters: { ...choice.parameters, ...pinnedParameters.value },
+              }
+            : {
+                commandId: pinnedCommandId.value,
+                text: sliced,
+                parameters: {
+                  ...(expected?.parameters ?? {}),
+                  ...pinnedParameters.value,
+                },
+                consumedWordCount: 0,
+                textOffset: offset,
+                commandOffset: 0,
+              }
         }
       }
-    } else if (pinnedCommandId.value) {
-      const choice = result.parameterChoices?.find(
-        (item) => item.commandId === pinnedCommandId.value
-      )
-      candidate = choice
-        ? {
-            ...choice,
-            parameters: { ...choice.parameters, ...pinnedParameters.value },
-          }
-        : {
-            commandId: pinnedCommandId.value,
-            text,
-            parameters: {
-              ...(expected?.parameters ?? {}),
-              ...pinnedParameters.value,
-            },
-            consumedWordCount: 0,
-            textOffset: 0,
-            commandOffset: 0,
-          }
+    } else {
+      const result = resolveVoice(routes.value, text)
+      if (result.kind === 'match') {
+        candidate = result.candidates[0]!
+      }
     }
 
     if (candidate) {
@@ -600,7 +693,10 @@ export function createVoiceCommandModel(deps: VoiceCommandDependencies) {
     }
   }
 
-  const start = async () => {
+  const start = async (initial?: {
+    commandId?: string
+    parameters?: Record<string, string>
+  }) => {
     if (
       disposed ||
       stage.value === 'recording' ||
@@ -616,8 +712,11 @@ export function createVoiceCommandModel(deps: VoiceCommandDependencies) {
     interruption = undefined
     // Preserve the previous text until new recognition explicitly replaces it.
     selected.value = undefined
-    pinnedCommandId.value = undefined
-    pinnedParameters.value = {}
+    pinnedCommandId.value = initial?.commandId
+    pinnedParameters.value = initial?.parameters
+      ? { ...initial.parameters }
+      : {}
+    pinnedTextOffset.value = 0
     liveTranscript.value = createLiveTranscriptState()
     const pending = (async () => {
       await stopping
@@ -637,6 +736,7 @@ export function createVoiceCommandModel(deps: VoiceCommandDependencies) {
             }
             transcript.value = liveTranscriptText(state)
             deps.onTranscriptChange?.(transcript.value)
+            maybeAutoRun(false)
           }
         },
         onError: (cause) => {
@@ -700,11 +800,7 @@ export function createVoiceCommandModel(deps: VoiceCommandDependencies) {
       void deps.saveTranscript?.(heard).catch(() => undefined)
     await cancel()
     if (disposed) return
-    // `start` clears the pins before its first await: they are set after it
-    const starting = start()
-    pinnedCommandId.value = commandId
-    pinnedParameters.value = parameters
-    await starting
+    await start({ commandId, parameters })
   }
 
   /** There is a step of the command to go back to before leaving the window */
@@ -761,13 +857,16 @@ export function createVoiceCommandModel(deps: VoiceCommandDependencies) {
     selected.value = undefined
     pinnedCommandId.value = undefined
     pinnedParameters.value = {}
+    pinnedTextOffset.value = 0
     liveTranscript.value = createLiveTranscriptState()
     const pending = starting
     stopping = stopping
       .then(async () => {
         await deps.cancelDictation()
-        await pending
-        await deps.cancelDictation()
+        if (pending) {
+          await pending
+          await deps.cancelDictation()
+        }
       })
       .catch(() => undefined)
     return stopping
@@ -776,7 +875,6 @@ export function createVoiceCommandModel(deps: VoiceCommandDependencies) {
     stage,
     autoStopWarning,
     recordingPhase,
-    hasMatchedCommand,
     activeCandidate,
     activeCommand,
     activeParameters,
@@ -807,6 +905,7 @@ export function createVoiceCommandModel(deps: VoiceCommandDependencies) {
     isRunningOnSelection,
     choose,
     chooseCommand,
+    clearCommand,
     setParameter,
     pinCommand,
     pinParameter,

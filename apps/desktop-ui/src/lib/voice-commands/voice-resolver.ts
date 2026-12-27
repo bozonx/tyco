@@ -128,6 +128,38 @@ function routeWords(route: VoiceRoute): RouteWords {
   }
   return cached
 }
+interface RouteIndex {
+  byFirstWord: Map<string, VoiceRoute[]>
+  emptyPhrase: VoiceRoute[]
+  byCommandId: Map<string, VoiceRoute[]>
+}
+
+const routeIndexCache = new WeakMap<readonly VoiceRoute[], RouteIndex>()
+function indexRoutes(routes: readonly VoiceRoute[]): RouteIndex {
+  let cached = routeIndexCache.get(routes)
+  if (!cached) {
+    const byFirstWord = new Map<string, VoiceRoute[]>()
+    const emptyPhrase: VoiceRoute[] = []
+    const byCommandId = new Map<string, VoiceRoute[]>()
+    for (const route of routes) {
+      const first = routeWords(route).phrase[0]
+      if (first) {
+        const list = byFirstWord.get(first)
+        if (list) list.push(route)
+        else byFirstWord.set(first, [route])
+      } else {
+        emptyPhrase.push(route)
+      }
+      const byId = byCommandId.get(route.commandId)
+      if (byId) byId.push(route)
+      else byCommandId.set(route.commandId, [route])
+    }
+    cached = { byFirstWord, emptyPhrase, byCommandId }
+    routeIndexCache.set(routes, cached)
+  }
+  return cached
+}
+
 const startsWith = (input: readonly string[], prefix: readonly string[]) =>
   prefix.every((word, index) => input[index] === word)
 
@@ -167,6 +199,15 @@ function sentenceStarts(
   return starts
 }
 
+export interface ResolveVoiceOptions {
+  /**
+   * When a command is already pinned (e.g. picked manually or after step-back),
+   * its parameters can be spoken directly without repeating the command
+   * phrase.
+   */
+  pinnedCommandId?: string
+}
+
 /**
  * A command is looked for at the start of the transcript first. When it is not
  * there, the user may have spoken over a failed attempt, so every later
@@ -177,16 +218,20 @@ function sentenceStarts(
  */
 export function resolveVoice(
   routes: readonly VoiceRoute[],
-  transcript: string
+  transcript: string,
+  options?: ResolveVoiceOptions
 ): VoiceResolution {
   const tokens = tokenize(transcript)
+  const index = indexRoutes(routes)
   let fallback: VoiceResolution | undefined
   for (const start of sentenceStarts(transcript, tokens)) {
     const result = resolveFrom(
       routes,
+      index,
       transcript,
       tokens.slice(start),
-      start ? tokens[start]!.start : 0
+      start ? tokens[start]!.start : 0,
+      options?.pinnedCommandId
     )
     if (result.kind === 'match' || result.kind === 'ambiguous') return result
     if (result.kind !== 'none') fallback ??= result
@@ -196,9 +241,11 @@ export function resolveVoice(
 
 function resolveFrom(
   routes: readonly VoiceRoute[],
+  index: RouteIndex,
   transcript: string,
   tokens: readonly Token[],
-  commandOffset: number
+  commandOffset: number,
+  pinnedCommandId?: string
 ): VoiceResolution {
   const input = tokens.map((token) => token.word)
   const candidates: VoiceCandidate[] = []
@@ -212,12 +259,25 @@ function resolveFrom(
     string,
     (values: readonly string[]) => string | undefined
   >()
-  for (const route of routes) {
+  const firstWord = input[0]
+  const activeRoutes: readonly VoiceRoute[] = pinnedCommandId
+    ? (index.byCommandId.get(pinnedCommandId) ?? [])
+    : firstWord
+      ? [...(index.byFirstWord.get(firstWord) ?? []), ...index.emptyPhrase]
+      : routes
+  for (const route of activeRoutes) {
     const routeWordList = routeWords(route)
-    const phrase = routeWordList.phrase
+    const rawPhrase = routeWordList.phrase
     const suffixWords = routeWordList.suffix
-    if (!phrase.length && !route.parameters.length) continue
-    if (!phrase.length && !input.length) continue
+    if (!rawPhrase.length && !route.parameters.length) continue
+    if (!rawPhrase.length && !input.length) continue
+    const skipPhrase =
+      Boolean(pinnedCommandId) &&
+      route.commandId === pinnedCommandId &&
+      route.parameters.length > 0 &&
+      rawPhrase.length > 0 &&
+      !startsWith(input, rawPhrase)
+    const phrase = skipPhrase ? [] : rawPhrase
     if (phrase.length) {
       if (
         input.length > 0 &&

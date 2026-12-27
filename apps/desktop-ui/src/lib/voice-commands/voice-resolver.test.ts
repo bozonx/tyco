@@ -250,11 +250,7 @@ it('offers explicit parameter recovery without guessing which unknown words to r
   expect(resolveVoice(routes, 'translate to Klingon Hello!')).toMatchObject({
     kind: 'parameter-error',
     parameterChoices: [
-      {
-        commandId: 'en',
-        parameters: {},
-        text: 'Klingon Hello!',
-      },
+      { commandId: 'en', parameters: {}, text: 'Klingon Hello!' },
     ],
   })
   expect(resolveVoice(routes, 'translate to').parameterChoices?.[0]?.text).toBe(
@@ -596,5 +592,20 @@ describe('voiceEnabledPatch', () => {
     expect(voiceEnabledPatch(translate, true, tools)).toEqual({
       isVoiceEnabled: true,
     })
+  })
+
+  it('matches a parameter directly when pinnedCommandId is given', () => {
+    const translate = {
+      ...createCommand('core.translate', 't'),
+      isVoiceEnabled: true,
+    }
+    const routes = compileVoiceRoutes([translate], tools)
+    const res = resolveVoice(routes, 'German Hello world', {
+      pinnedCommandId: 't',
+    })
+    expect(res.kind).toBe('match')
+    expect(res.candidates[0]?.commandId).toBe('t')
+    expect(res.candidates[0]?.parameters).toEqual({ language: 'de-DE' })
+    expect(res.candidates[0]?.text).toBe('Hello world')
   })
 })

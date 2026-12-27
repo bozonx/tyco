@@ -49,6 +49,7 @@ import { computed } from 'vue'
 import { useI18n } from '../../composables/use-i18n'
 import { usePluginVoiceCommands } from '../../composables/use-plugin-voice-commands'
 import { commandLabel } from '../../lib/commands/command-runtime'
+import { effectiveVoiceCommands } from '../../lib/voice-commands/effective-voice-commands'
 import {
   compileVoiceRoutes,
   findVoiceConflicts,
@@ -63,12 +64,7 @@ import FieldRow from '../common/FieldRow.vue'
 import FieldSwitch from '../common/FieldSwitch.vue'
 import FieldTextArea from '../common/FieldTextArea.vue'
 import InlineNotice from '../common/InlineNotice.vue'
-import {
-  BUILTIN_TRANSLATE_COMMAND_ID,
-  type CommandConfig,
-  type UserConfig,
-  builtinTranslateCommand,
-} from '@tyco/shared'
+import type { CommandConfig, UserConfig } from '@tyco/shared'
 
 const props = defineProps<{ command: CommandConfig; userConfig?: UserConfig }>()
 const emit = defineEmits<{ update: [patch: Partial<CommandConfig>] }>()
@@ -79,14 +75,11 @@ const pluginVoiceCommands = usePluginVoiceCommands()
 /** The commands spoken beside this one, the voice calls of plugins included */
 const voiceCatalog = computed(() => {
   const effectiveConfig = props.userConfig ?? desktopStore.userConfig
-  const userCommands = effectiveConfig.commands ?? []
-  const hasBuiltinTranslate =
-    effectiveConfig.translation?.isVoiceCommandEnabled !== false &&
-    !userCommands.some((item) => item.id === BUILTIN_TRANSLATE_COMMAND_ID)
   return [
-    ...(hasBuiltinTranslate ? [builtinTranslateCommand()] : []),
-    ...userCommands.filter((item) => item.id !== props.command.id),
-    ...pluginVoiceCommands(props.userConfig),
+    ...effectiveVoiceCommands(
+      effectiveConfig,
+      pluginVoiceCommands(props.userConfig)
+    ).filter((item) => item.id !== props.command.id),
     props.command,
   ]
 })

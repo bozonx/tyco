@@ -55,7 +55,6 @@ describe('resolveActionSelectionBehavior', () => {
     for (const actionId of [
       'screenshotQuickAiRequest',
       'voiceScreenshotQuickAiRequest',
-      'voiceCommands',
       'favoritesMenu',
       'openHistory',
       'openEditor',

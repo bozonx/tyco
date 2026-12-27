@@ -3,9 +3,7 @@
     <ActionOverlayLayout
       :other-actions-text="activeContextText || undefined"
       :title="t('voiceCommands.windowTitle')"
-      :esc-mode="
-        voice.stage === 'recording' && voice.canStepBack ? 'back' : 'auto'
-      "
+      :esc-mode="voice.canStepBack ? 'back' : 'auto'"
       :on-esc="goBack"
     >
       <template #header-extra>
@@ -61,7 +59,11 @@
               @click="editText"
               @keydown.enter.prevent="canEditText && editText()"
             >
+              <span v-if="isCapturingTextPhase" class="voice-bar-status">{{
+                currentPlaceholder
+              }}</span>
               <LiveTranscript
+                v-else
                 class="voice-live-compact"
                 :committed="displayTranscript.committed"
                 :draft="displayTranscript.draft"
@@ -83,7 +85,12 @@
           </section>
 
           <div v-if="flowCommand" class="voice-pipeline-bar">
-            <div class="voice-pipeline-chip voice-breadcrumb-cmd">
+            <button
+              type="button"
+              class="voice-pipeline-chip voice-breadcrumb-cmd is-clickable"
+              :title="commandLabel(flowCommand)"
+              @click="isEditing ? voice.clearCommand() : void voice.stepBack()"
+            >
               <AppIcon
                 :icon="commandIcon(flowCommand, tools)"
                 size="sm"
@@ -92,7 +99,14 @@
               <span class="voice-pipeline-label">{{
                 commandLabel(flowCommand)
               }}</span>
-            </div>
+              <AppIcon
+                v-if="isEditing"
+                icon="mdi:close"
+                size="xs"
+                class="voice-pipeline-clear"
+                aria-hidden="true"
+              />
+            </button>
 
             <template v-if="isEditing">
               <template
@@ -103,7 +117,7 @@
                 <button
                   v-if="voice.selected?.parameters[parameter.name]"
                   type="button"
-                  class="voice-pipeline-chip voice-param-chip is-set"
+                  class="voice-pipeline-chip voice-param-chip is-set is-clickable"
                   :title="parameterDisplayLabel(parameter, t)"
                   @click="voice.clearParameter(parameter.name)"
                 >
@@ -114,6 +128,12 @@
                       t
                     )
                   }}</span>
+                  <AppIcon
+                    icon="mdi:close"
+                    size="xs"
+                    class="voice-pipeline-clear"
+                    aria-hidden="true"
+                  />
                 </button>
                 <FieldSelect
                   v-else
@@ -178,6 +198,13 @@
             </Button>
           </InlineNotice>
 
+          <p
+            v-if="voice.stage === 'review' && voice.discardedText"
+            class="voice-discarded-text"
+          >
+            {{ voice.discardedText }}
+          </p>
+
           <section class="voice-body">
             <template v-if="isEditing">
               <p v-if="voice.isRunningOnSelection" class="voice-on-selection">
@@ -198,9 +225,11 @@
             <VoiceParameterPicker
               v-else-if="
                 isListening &&
+                voice.recordingPhase === 'awaiting-parameter' &&
                 voice.activeParameter &&
                 activeParameterOptions.length
               "
+              :key="voice.activeParameter.name"
               ref="paramPickerRef"
               :parameter-label="parameterDisplayLabel(voice.activeParameter, t)"
               :options="activeParameterOptions"
@@ -212,11 +241,13 @@
                   voice.activeParameter &&
                   voice.pinParameter(voice.activeParameter.name, val)
               "
-              @back="void voice.stepBack()"
             />
             <div
               v-else-if="isCapturingTextPhase"
               class="voice-live-text-container"
+              :class="{ 'is-editable': canEditText }"
+              :title="canEditText ? t('voiceCommands.editTextHint') : undefined"
+              @click="editText"
             >
               <LiveTranscript
                 class="voice-live"
@@ -240,6 +271,15 @@
 
       <template #actions>
         <div class="voice-actions">
+          <Button
+            v-if="voice.stage === 'review'"
+            variant="ghost"
+            size="sm"
+            icon="mdi:microphone"
+            @click="void voice.start()"
+          >
+            {{ t('common.retry') }}
+          </Button>
           <ShortcutButton
             v-if="canEditText"
             :keys="['Shift', 'Space']"
@@ -438,20 +478,32 @@ const liveParameterItems = computed(() => {
   })
 })
 
-const activeParameterOptions = computed(() =>
-  voice.activeParameter ? voiceParameterOptions(voice.activeParameter, t) : []
-)
+const activeParameterOptions = computed(() => {
+  if (!voice.activeParameter) return []
+  const options = voiceParameterOptions(voice.activeParameter, t)
+  if (voice.activeParameter.name !== 'language') return options
+  const favorites = Object.values(
+    desktopStore.userConfig?.translation?.targetLanguages ?? {}
+  ).filter((id): id is string => Boolean(id))
+  if (!favorites.length) return options
+  const favSet = new Set(favorites)
+  const prioritized = favorites
+    .map((id) => options.find((opt) => opt.id === id))
+    .filter((opt): opt is { id: string; name: string } => Boolean(opt))
+  return [...prioritized, ...options.filter((opt) => !favSet.has(opt.id))]
+})
 
 const catalogComponentRef = ref<{
   pickBySlot: (e: KeyboardEvent) => boolean
+  handleKeyDown: (e: KeyboardEvent) => boolean
 } | null>(null)
 const paramPickerRef = ref<{
   pickBySlot: (e: KeyboardEvent) => boolean
+  handleKeyDown: (e: KeyboardEvent) => boolean
 } | null>(null)
 
 const isCapturingTextPhase = computed(
-  () =>
-    isListening.value && Boolean(voice.activeCommand) && !voice.activeParameter
+  () => isListening.value && voice.recordingPhase === 'capturing-args'
 )
 
 /** During live speech, submission can finish on speech or on the text entry step */
@@ -474,10 +526,10 @@ function editText() {
 }
 
 const currentPlaceholder = computed(() => {
-  if (!voice.activeCommand) {
+  if (voice.recordingPhase === 'awaiting-command') {
     return t('voiceCommands.phaseAwaitingCommand')
   }
-  if (voice.activeParameter) {
+  if (voice.recordingPhase === 'awaiting-parameter' && voice.activeParameter) {
     return t('voiceCommands.phaseAwaitingParameter', {
       parameter: parameterDisplayLabel(voice.activeParameter, t),
     })
@@ -503,27 +555,6 @@ const displayTranscript = computed(() => {
   const rest = Math.max(0, offset - committed.length - separator)
   return { committed: '', draft: draft.slice(rest).trimStart() }
 })
-
-watch(
-  () =>
-    [
-      voice.stage,
-      voice.activeCommand,
-      voice.activeParameter,
-      voice.canRunLive,
-    ] as const,
-  ([stage, activeCmd, activeParam, canRun]) => {
-    if (
-      stage === 'recording' &&
-      activeCmd &&
-      !activeParam &&
-      canRun &&
-      (!commandTakesText(activeCmd, tools) || voice.activeRunsOnSelection)
-    ) {
-      void voice.finish('run')
-    }
-  }
-)
 
 /** The parameters of the chosen command the user can set by hand */
 const chosenParameters = computed(() =>
@@ -659,7 +690,10 @@ const finishHotkey = useVoiceFinishSignal(
   () => 'voiceCommands',
   () => {
     if (voice.stage === 'recording') void voice.finish('run')
-    else if (voice.stage === 'review') void voice.run()
+    else if (voice.stage === 'review') {
+      if (voice.command) void voice.run()
+      else void voice.start()
+    }
   },
   // Push-to-Talk: letting go stops the recording; it never runs a review
   () => {
@@ -720,20 +754,33 @@ const onKeyDown = (event: KeyboardEvent) => {
     }
 
     if (!event.repeat && isPlainKey(event)) {
-      if (voice.activeParameter && paramPickerRef.value?.pickBySlot(event)) {
-        event.preventDefault()
+      if (voice.activeParameter && paramPickerRef.value?.handleKeyDown(event)) {
         return
       } else if (
         !voice.activeCommand &&
-        catalogComponentRef.value?.pickBySlot(event)
+        catalogComponentRef.value?.handleKeyDown(event)
       ) {
-        event.preventDefault()
         return
       }
     }
     return
   }
   if (voice.stage !== 'review') return
+  if (!isEditing.value) {
+    const target = event.target
+    const isInput =
+      target instanceof Element &&
+      Boolean(
+        target.closest(
+          'input, textarea, [contenteditable="true"], [role="textbox"]'
+        )
+      )
+    if (!isInput && isPlainKey(event)) {
+      if (catalogComponentRef.value?.handleKeyDown(event)) {
+        return
+      }
+    }
+  }
   // a focused row takes Enter itself; Shift+Enter starts a new line
   const isOnRow = (event.target as HTMLElement | null)?.closest?.(
     '.voice-entry'
@@ -807,8 +854,23 @@ onUnmounted(() => {
   padding: var(--space-sm);
 }
 
-.voice-bar-transcript.is-editable {
+.voice-bar-transcript.is-editable,
+.voice-live-text-container.is-editable {
   cursor: text;
+}
+
+.voice-bar-status {
+  font-size: var(--text-caption);
+  color: var(--app-text-muted);
+}
+
+.voice-discarded-text {
+  margin: 0;
+  padding: var(--space-2xs) var(--space-sm);
+  font-size: var(--text-caption);
+  color: var(--app-text-muted);
+  text-decoration: line-through;
+  border-bottom: 1px solid var(--app-border-subtle);
 }
 
 .voice-commands {
@@ -899,6 +961,23 @@ onUnmounted(() => {
   background-color: color-mix(in oklab, var(--color-primary) 12%, transparent);
   border-color: color-mix(in oklab, var(--color-primary) 40%, transparent);
   color: var(--color-primary);
+}
+
+.voice-pipeline-chip.is-clickable {
+  cursor: pointer;
+}
+
+.voice-pipeline-chip.is-clickable:hover {
+  background-color: var(--app-hover);
+}
+
+.voice-pipeline-chip.is-set.is-clickable:hover {
+  background-color: color-mix(in oklab, var(--color-primary) 20%, transparent);
+}
+
+.voice-pipeline-clear {
+  flex-shrink: 0;
+  opacity: 0.7;
 }
 
 .voice-pipeline-chip.is-active-step {

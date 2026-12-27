@@ -153,7 +153,6 @@ impl Activation {
     /// see `actionPages[].inputMode` of the config. The first page always takes text.
     pub fn can_take_selection(&self, user_config: &Value) -> bool {
         if self.mode.is_screenshot()
-            || self.mode == ActivationMode::VoiceCommands
             || self.mode == ActivationMode::Listen
             || self.mode == ActivationMode::Favorites
         {
@@ -263,7 +262,7 @@ mod tests {
     fn an_action_page_set_without_text_takes_no_selection_unless_first_page() {
         let config = json!({ "actionPages": [{"inputMode":"selection"},{"inputMode":"none"},{"inputMode":"selection"}] });
         let page = |mode: &str| Activation::from_mode(mode, ActivationSource::Ui).unwrap();
-        assert!(!page("voiceCommands").can_take_selection(&config));
+        assert!(page("voiceCommands").can_take_selection(&config));
         // First page always takes selection
         assert!(page("selectionActions").can_take_selection(&config));
         assert!(page("selectionActions:1").can_take_selection(&config));

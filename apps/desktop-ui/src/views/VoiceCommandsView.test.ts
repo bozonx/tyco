@@ -27,6 +27,7 @@ const mocks = vi.hoisted(() => ({
   cancelRun: vi.fn(),
   run: vi.fn(),
   chooseCommand: vi.fn(),
+  clearCommand: vi.fn(),
   pinCommand: vi.fn(),
   pinParameter: vi.fn(),
   clearParameter: vi.fn(),
@@ -57,12 +58,21 @@ const voice = reactive({
   error: '',
   resolution: { kind: 'none', candidates: [] } as VoiceResolution,
   failedParameter: undefined as OperationCommandParameter | undefined,
-  hasMatchedCommand: false,
   canRunLive: false,
   activeCommand: undefined as CommandConfig | undefined,
   activeParameter: undefined as OperationCommandParameter | undefined,
   activeParameters: {} as Record<string, string>,
+  get recordingPhase():
+    'awaiting-command' | 'awaiting-parameter' | 'capturing-args' {
+    if (this.stage !== 'recording' && this.stage !== 'finishing') {
+      return 'awaiting-command'
+    }
+    if (!this.activeCommand) return 'awaiting-command'
+    if (this.activeParameter) return 'awaiting-parameter'
+    return 'capturing-args'
+  },
   command: undefined as CommandConfig | undefined,
+  discardedText: '',
   canRun: false,
   canStepBack: false,
   inputIssue: undefined,
@@ -133,11 +143,11 @@ describe('separate voice command overlay', () => {
     voice.error = ''
     voice.inputText = ''
     voice.resolution = { kind: 'none', candidates: [] }
-    voice.hasMatchedCommand = false
     voice.canRunLive = false
     voice.activeCommand = undefined
     voice.activeParameter = undefined
     voice.activeParameters = {}
+    voice.discardedText = ''
     voice.catalog = [translation, ...commands]
   })
   afterEach(() => desktop.dispose())
@@ -187,9 +197,14 @@ describe('separate voice command overlay', () => {
     expect(mocks.finish).toHaveBeenCalledExactlyOnceWith('run')
     expect(mocks.run).not.toHaveBeenCalled()
     voice.stage = 'review'
+    voice.command = translation
     await finish(12)
     expect(mocks.run).toHaveBeenCalledOnce()
     expect(mocks.finish).toHaveBeenCalledOnce()
+    // without a chosen command, repeating the hotkey restarts recording
+    voice.command = undefined
+    await finish(12)
+    expect(mocks.start).toHaveBeenCalledTimes(2)
     desktop.setState({ isWindowShown: false })
     await flushPromises()
     expect(mocks.cancel).toHaveBeenCalled()
@@ -222,7 +237,6 @@ describe('separate voice command overlay', () => {
     expect(mocks.finish).not.toHaveBeenCalled()
 
     voice.activeCommand = translation
-    voice.hasMatchedCommand = true
     voice.canRunLive = false
     await flushPromises()
     // during text capture phase with activeCommand and no activeParameter, canSubmitLive is true

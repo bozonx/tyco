@@ -555,22 +555,18 @@ it('progresses from awaiting-command to capturing-args when command is spoken or
   const { model, partial } = setup()
   await model.start()
   expect(model.recordingPhase.value).toBe('awaiting-command')
-  expect(model.hasMatchedCommand.value).toBe(false)
   expect(model.activeCommand.value).toBeUndefined()
 
   partial('something incomplete')
   expect(model.recordingPhase.value).toBe('awaiting-command')
-  expect(model.hasMatchedCommand.value).toBe(false)
 
   partial('save note')
   expect(model.recordingPhase.value).toBe('capturing-args')
-  expect(model.hasMatchedCommand.value).toBe(true)
   expect(model.activeCommand.value?.id).toBe('note')
   expect(model.canRunLive.value).toBe(false)
 
   partial('save note Buy milk and bread')
   expect(model.recordingPhase.value).toBe('capturing-args')
-  expect(model.hasMatchedCommand.value).toBe(true)
   expect(model.canRunLive.value).toBe(true)
   expect(model.activeCandidate.value?.text).toBe('Buy milk and bread')
 })
@@ -578,13 +574,11 @@ it('progresses from awaiting-command to capturing-args when command is spoken or
 it('considers command recognized during recording even when a parameter has an error', async () => {
   const { model, partial } = setup()
   await model.start()
-  expect(model.hasMatchedCommand.value).toBe(false)
   expect(model.canRunLive.value).toBe(false)
 
   // Spoken phrase matches translate, but language parameter is unrecognized
   partial('translate to Klingon Hello!')
   expect(model.resolution.value.kind).toBe('parameter-error')
-  expect(model.hasMatchedCommand.value).toBe(true)
   expect(model.recordingPhase.value).toBe('awaiting-parameter')
   expect(model.activeCommand.value).toBeDefined()
   expect(model.activeParameter.value?.name).toBe('language')
@@ -595,16 +589,16 @@ it('clears previous session transcript on cancel so reopening starts without act
   const { model, partial } = setup()
   await model.start()
   partial('save note Hello!')
-  expect(model.hasMatchedCommand.value).toBe(true)
+  expect(model.activeCommand.value?.id).toBe('note')
   expect(model.canRunLive.value).toBe(true)
 
   await model.cancel()
   expect(model.transcript.value).toBe('')
-  expect(model.hasMatchedCommand.value).toBe(false)
+  expect(model.activeCommand.value).toBeUndefined()
   expect(model.canRunLive.value).toBe(false)
 
   await model.start()
-  expect(model.hasMatchedCommand.value).toBe(false)
+  expect(model.activeCommand.value).toBeUndefined()
   expect(model.canRunLive.value).toBe(false)
   expect(model.recordingPhase.value).toBe('awaiting-command')
 })
@@ -799,5 +793,36 @@ describe('stepping back', () => {
     expect(await model.stepBack()).toBe(true)
     expect(model.stage.value).toBe('recording')
     expect(model.activeCommand.value?.id).toBe('note')
+  })
+
+  it('recognizes a spoken parameter after pinning a command or stepping back', async () => {
+    const { model, partial } = setup()
+    await model.start()
+    model.pinCommand('translate')
+    expect(model.recordingPhase.value).toBe('awaiting-parameter')
+    partial('German Hello world')
+    expect(model.activeParameters.value).toEqual({ language: 'de-DE' })
+    expect(model.activeCandidate.value?.text).toBe('Hello world')
+    expect(model.recordingPhase.value).toBe('capturing-args')
+  })
+
+  it('does not leak prior misrecognized words or eat language words after pinning a parameter', async () => {
+    const { model, partial } = setup()
+    await model.start()
+    partial('translate to Klingon')
+    model.pinParameter('language', 'fr-FR')
+    partial('translate to Klingon English is great')
+    expect(model.activeParameters.value).toEqual({ language: 'fr-FR' })
+    expect(model.activeCandidate.value?.text).toBe('English is great')
+  })
+
+  it('clears the chosen command in review while keeping input text', async () => {
+    const { model } = setup()
+    await model.start()
+    await model.finish('review')
+    expect(model.command.value?.id).toBe('note')
+    model.clearCommand()
+    expect(model.command.value).toBeUndefined()
+    expect(model.stage.value).toBe('review')
   })
 })
