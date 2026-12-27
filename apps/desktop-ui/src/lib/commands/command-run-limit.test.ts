@@ -71,4 +71,25 @@ describe('runWithinCommandLimit', () => {
     })
     expect(taskSignal?.aborted).toBe(true)
   })
+
+  it('suppresses late rejections after the timeout wins the race', async () => {
+    vi.useFakeTimers()
+    const run = runWithinCommandLimit(
+      2,
+      undefined,
+      (signal) =>
+        new Promise<string>((_, reject) => {
+          signal.addEventListener(
+            'abort',
+            () => {
+              queueMicrotask(() => reject(new Error('Aborted')))
+            },
+            { once: true }
+          )
+        })
+    )
+    await vi.advanceTimersByTimeAsync(2000)
+    await expect(run).resolves.toEqual({ isTimedOut: true, seconds: 2 })
+    await Promise.resolve()
+  })
 })

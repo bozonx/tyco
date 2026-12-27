@@ -162,7 +162,10 @@ pub fn profile_command_config<'a>(
         .map(|command| &command["operationConfig"])
         .filter(|saved| {
             let (workspace, profile) = crate::services::ai_workspace::split_ref(profile_ref);
-            let saved_workspace = saved.get("vaultId").map_or(Some(""), Value::as_str);
+            let saved_workspace = match saved.get("vaultId") {
+                None | Some(Value::Null) => Some(""),
+                Some(value) => value.as_str(),
+            };
             !profile.is_empty()
                 && saved["profileId"].as_str().map(str::trim) == Some(profile)
                 && saved_workspace.map(str::trim) == Some(workspace)

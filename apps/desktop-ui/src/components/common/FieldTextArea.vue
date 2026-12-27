@@ -18,7 +18,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref, useAttrs } from 'vue'
 
 import { useFieldControl } from '../../composables/use-field-control'
 import { useTextControl } from '../../composables/use-text-control'
@@ -71,6 +71,13 @@ const handleSelect = () => {
 
   emit('select', textarea.value.substring(start, end), start, end)
 }
+
+const attrs = useAttrs()
+onMounted(() => {
+  if (attrs.autofocus !== undefined && attrs.autofocus !== false) {
+    textareaRef.value?.focus()
+  }
+})
 
 defineExpose(useTextControl(textareaRef))
 </script>

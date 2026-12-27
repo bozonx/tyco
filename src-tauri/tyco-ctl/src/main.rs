@@ -393,14 +393,16 @@ fn run() -> Result<(), CliError> {
         _ => {}
     }
     if command.stdin {
-        let mut text = String::new();
+        let mut bytes = Vec::new();
         io::stdin()
             .take((MAX_MESSAGE_BYTES + 1) as u64)
-            .read_to_string(&mut text)
+            .read_to_end(&mut bytes)
             .map_err(|error| CliError::new(ErrorCode::InvalidInput, error.to_string()))?;
-        if text.len() > MAX_MESSAGE_BYTES {
+        if bytes.len() > MAX_MESSAGE_BYTES {
             return Err(CliError::new(ErrorCode::InvalidInput, "Input is too large"));
         }
+        let text = String::from_utf8(bytes)
+            .map_err(|error| CliError::new(ErrorCode::InvalidInput, error.to_string()))?;
         if let Request::Run { request } = &mut command.request {
             request.text = Some(text);
         }

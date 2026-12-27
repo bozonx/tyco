@@ -148,11 +148,15 @@ pub struct CommandRunRecord {
 
 /// Appends the run to `actions.log`, so the user can see what ran and why.
 /// The text and the message may hold secrets: they are masked first.
-pub fn log_command_run(log_dir: &Path, record: &CommandRunRecord) -> std::io::Result<()> {
-    append_action_log(log_dir, &format_command_run(record))
+pub fn log_command_run(
+    log_dir: &Path,
+    record: &CommandRunRecord,
+    secret_values: &[String],
+) -> std::io::Result<()> {
+    append_action_log(log_dir, &format_command_run(record, secret_values))
 }
 
-fn format_command_run(record: &CommandRunRecord) -> String {
+fn format_command_run(record: &CommandRunRecord, secret_values: &[String]) -> String {
     let mut entry = format!(
         "[{}] [Command: \"{}\"] Id: {}, Source: {}, Result: {}\n",
         format_timestamp(),
@@ -167,13 +171,12 @@ fn format_command_run(record: &CommandRunRecord) -> String {
     );
     if !record.is_success {
         if let Some(text) = &record.text {
-            entry.push_str(&format!("Text:\n{}\n", or_empty(&redact_secrets(text))));
+            let masked = redact_secrets(&without_values(text, secret_values));
+            entry.push_str(&format!("Text:\n{}\n", or_empty(&masked)));
         }
         if let Some(message) = record.message.as_deref().filter(|m| !m.trim().is_empty()) {
-            entry.push_str(&format!(
-                "Message: {}\n",
-                or_empty(&redact_secrets(message))
-            ));
+            let masked = redact_secrets(&without_values(message, secret_values));
+            entry.push_str(&format!("Message: {}\n", or_empty(&masked)));
         }
     }
     entry.push_str(&"=".repeat(80));
@@ -216,13 +219,18 @@ pub(super) struct LogContext {
 const REDACTED_SECRET: &str = "[secret]";
 
 /// `text` with every one of `values`, e.g. those of secret variables, cut out.
+/// Longest values are replaced first so a shorter secret that is a substring
+/// of a longer one never leaves a partial tail behind.
 fn without_values(text: &str, values: &[String]) -> String {
-    values
+    let mut sorted: Vec<&str> = values
         .iter()
+        .map(String::as_str)
         .filter(|value| !value.is_empty())
-        .fold(text.to_owned(), |text, value| {
-            text.replace(value.as_str(), REDACTED_SECRET)
-        })
+        .collect();
+    sorted.sort_by_key(|value| std::cmp::Reverse(value.len()));
+    sorted.into_iter().fold(text.to_owned(), |text, value| {
+        text.replace(value, REDACTED_SECRET)
+    })
 }
 
 impl LogContext {
@@ -232,7 +240,7 @@ impl LogContext {
 
     pub(super) fn write(&self, result: &ScriptExecutionResult, error: Option<&str>) {
         let duration = self.started.elapsed();
-        let error = error.map(|error| self.without_secret_values(error));
+        let error = error.map(|error| redact_secrets(&self.without_secret_values(error)));
         let error = error.as_deref();
         if let Some(error) = error {
             log::warn!("[Action: \"{}\"] {error}", self.name);
@@ -276,7 +284,9 @@ impl LogContext {
             or_empty(&truncate(&stderr_sanitized, MAX_LOGGED_OUTPUT_BYTES)),
             "=".repeat(80),
         );
-        let _ = append_action_log(dir, &entry);
+        if let Err(error) = append_action_log(dir, &entry) {
+            log::warn!("Could not write action log: {error}");
+        }
     }
 }
 
@@ -294,19 +304,22 @@ mod tests {
             is_success: false,
             message: Some(String::from("exit code 1")),
         };
-        let entry = format_command_run(&record);
+        let entry = format_command_run(&record, &[]);
         assert!(
             entry.contains("[Command: \"Backup\"] Id: backup, Source: launcher, Result: failed")
         );
         assert!(entry.contains("Message: exit code 1"));
         assert!(!entry.contains("sk-proj-"));
 
-        let succeeded = format_command_run(&CommandRunRecord {
-            text: Some(String::from("input text")),
-            message: Some(String::from("Done")),
-            is_success: true,
-            ..record
-        });
+        let succeeded = format_command_run(
+            &CommandRunRecord {
+                text: Some(String::from("input text")),
+                message: Some(String::from("Done")),
+                is_success: true,
+                ..record
+            },
+            &[],
+        );
         assert!(succeeded.contains("Result: success"));
         assert!(!succeeded.contains("Text:"));
         assert!(!succeeded.contains("Message:"));
@@ -375,5 +388,22 @@ mod tests {
         assert!(!contents.contains(secret));
         assert!(contents.contains("[REDACTED"));
         assert!(!contents.contains("plain-looking-value"));
+    }
+
+    #[test]
+    fn command_run_log_strips_secret_variable_values_longest_first() {
+        let record = CommandRunRecord {
+            command_id: String::from("backup"),
+            name: String::from("Backup"),
+            source: CommandRunSource::External,
+            text: Some(String::from("token=abcdef")),
+            is_success: false,
+            message: Some(String::from("rejected abcdef and abc")),
+        };
+        let secrets = vec![String::from("abc"), String::from("abcdef")];
+        let entry = format_command_run(&record, &secrets);
+        assert!(!entry.contains("abcdef"), "{entry}");
+        assert!(!entry.contains("def"), "{entry}");
+        assert!(entry.contains(REDACTED_SECRET), "{entry}");
     }
 }

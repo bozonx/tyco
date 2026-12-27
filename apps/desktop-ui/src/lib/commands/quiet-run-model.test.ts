@@ -52,4 +52,45 @@ describe('quiet command runs', () => {
       output: 'done',
     })
   })
+
+  it('forwards selectionText and finishes cancelled when aborted during claim', async () => {
+    const command = createCommand('webhook', 'backup')
+    let resolveClaim!: (value: {
+      commandId: string
+      userConfig: typeof DEFAULT_USER_CONFIG
+      text: string
+      selectionText: string
+    }) => void
+    const deps = {
+      claim: vi.fn(
+        () =>
+          new Promise<{
+            commandId: string
+            userConfig: typeof DEFAULT_USER_CONFIG
+            text: string
+            selectionText: string
+          }>((resolve) => {
+            resolveClaim = resolve
+          })
+      ),
+      run: vi.fn(async () => ({ success: true, output: 'done' })),
+      finish: vi.fn(async () => undefined),
+      takesText: vi.fn(() => true),
+    }
+    const model = createQuietRunModel(deps)
+    const pending = model.run(event)
+    model.abort('job')
+    resolveClaim({
+      commandId: command.id,
+      userConfig: { ...DEFAULT_USER_CONFIG, commands: [command] },
+      text: 'hello',
+      selectionText: 'sel',
+    })
+    await pending
+    expect(deps.run).not.toHaveBeenCalled()
+    expect(deps.finish).toHaveBeenCalledExactlyOnceWith('job', {
+      success: false,
+      cancelled: true,
+    })
+  })
 })

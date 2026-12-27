@@ -363,9 +363,17 @@ const quietRunIssue = computed(() => {
         !isQuietTool({ kind: ref.sourceKind, id: ref.sourceId }, ref.toolName)
       )
         return 'commands.quietToolUnsupported'
-      if (ref.sourceKind === 'commands' && ref.toolName) {
-        const nested = commands.find(({ id }) => id === ref.toolName)
-        if (nested) pending.push(nested)
+      if (ref.sourceKind === 'commands') {
+        if (ref.toolName) {
+          const nested = commands.find(({ id }) => id === ref.toolName)
+          if (nested) pending.push(nested)
+        } else {
+          for (const nested of commands) {
+            if (nested.id !== command.id && nested.isEnabled !== false) {
+              pending.push(nested)
+            }
+          }
+        }
       }
     }
   }

@@ -1,21 +1,27 @@
-use super::run_blocking;
+use super::{ai_web, run_blocking};
 use crate::{
     errors::AppError,
     models::ScriptActionRequest,
     services::{
+        ai_tools::permissions::ToolCallContext,
         custom_actions::{self, SavedScriptRun, ScriptExecutionResult},
         secrets::SecretStore,
         storage,
     },
     state::AppState,
 };
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Manager, State, WebviewWindow};
 
 #[tauri::command]
 pub async fn execute_script_action(
     app: AppHandle,
+    window: WebviewWindow,
     request: ScriptActionRequest,
 ) -> Result<ScriptExecutionResult, AppError> {
+    let context = ToolCallContext::AiCommand {
+        command_id: request.command_id.clone(),
+    };
+    ai_web::ensure_run_context(&app, &window, &context)?;
     run_blocking(move || {
         let config = app.state::<AppState>().user_config();
         let log_dir = storage::app_log_dir(&app).ok();

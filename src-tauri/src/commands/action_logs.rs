@@ -40,7 +40,8 @@ pub async fn log_webhook_call(
 pub async fn log_command_run(app: AppHandle, record: CommandRunRecord) -> Result<(), AppError> {
     run_blocking(move || {
         if let Ok(log_dir) = storage::app_log_dir(&app) {
-            if let Err(error) = custom_actions::log_command_run(&log_dir, &record) {
+            let secret_values = app.state::<SecretStore>().read_variable_values();
+            if let Err(error) = custom_actions::log_command_run(&log_dir, &record, &secret_values) {
                 log::warn!("Could not log the command run: {error}");
             }
         }

@@ -200,8 +200,40 @@ fn substitute_for(script: &str, placeholders: &[Placeholder], windows: bool) -> 
     // own quoting, inside the context they started in
     let mut levels: Vec<SubstitutionLevel> = Vec::new();
     let mut rest = script;
+    let mut prev_char: Option<char> = None;
 
     while !rest.is_empty() {
+        if context == QuoteContext::Bare {
+            // PowerShell block comments `<# ... #>`
+            if windows && rest.starts_with("<#") {
+                if let Some(end) = rest[2..].find("#>") {
+                    let take = 2 + end + 2;
+                    result.push_str(&rest[..take]);
+                    rest = &rest[take..];
+                    prev_char = Some('>');
+                    continue;
+                }
+                result.push_str(rest);
+                break;
+            }
+            // Line comments `# ...` at token start (start of script, after whitespace or shell separator)
+            let is_comment_start = rest.starts_with('#')
+                && prev_char.is_none_or(|p| {
+                    p.is_whitespace() || matches!(p, ';' | '&' | '|' | '(' | ')' | '\n' | '\r')
+                });
+            if is_comment_start {
+                if let Some(newline) = rest.find('\n') {
+                    let take = newline + 1;
+                    result.push_str(&rest[..take]);
+                    rest = &rest[take..];
+                    prev_char = Some('\n');
+                    continue;
+                }
+                result.push_str(rest);
+                break;
+            }
+        }
+
         if let Some(placeholder) = placeholders.iter().find(|placeholder| {
             !placeholder.token.is_empty() && rest.starts_with(placeholder.token)
         }) {
@@ -211,6 +243,7 @@ fn substitute_for(script: &str, placeholders: &[Placeholder], windows: bool) -> 
                 placeholder.value,
                 windows,
             ));
+            prev_char = placeholder.token.chars().last();
             rest = &rest[placeholder.token.len()..];
             continue;
         }
@@ -218,6 +251,7 @@ fn substitute_for(script: &str, placeholders: &[Placeholder], windows: bool) -> 
         let mut chars = rest.chars();
         let Some(c) = chars.next() else { break };
         result.push(c);
+        prev_char = Some(c);
         rest = chars.as_str();
         let next = rest.chars().next();
 
@@ -507,6 +541,25 @@ mod tests {
         assert_eq!(
             substitute("echo 'a' \"b\"", PLACEHOLDER, "x"),
             "echo 'a' \"b\""
+        );
+    }
+
+    #[test]
+    fn apostrophe_in_comment_does_not_desync_quoting() {
+        let ps = "# don't touch this\nWrite-Output {{TEXT}}";
+        assert_eq!(
+            substitute_text(ps, PLACEHOLDER, "$(calc)", true),
+            "# don't touch this\nWrite-Output ${env:TYCO_TEXT}"
+        );
+        let ps_block = "<# don't #>\nWrite-Output {{TEXT}}";
+        assert_eq!(
+            substitute_text(ps_block, PLACEHOLDER, "$(calc)", true),
+            "<# don't #>\nWrite-Output ${env:TYCO_TEXT}"
+        );
+        let sh = "# don't touch this\necho {{TEXT}}";
+        assert_eq!(
+            substitute_text(sh, PLACEHOLDER, "hi", false),
+            "# don't touch this\necho \"${TYCO_TEXT}\""
         );
     }
 }

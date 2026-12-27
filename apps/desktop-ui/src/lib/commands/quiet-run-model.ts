@@ -3,6 +3,7 @@ import type { CommandConfig, QuietRunEvent, UserConfig } from '@tyco/shared'
 
 import { type CommandRunSessionDependencies } from './command-run-session'
 import { normalizeCommands } from './command-config'
+import { COMMAND_TIMED_OUT_CODE } from './command-run-limit'
 import { commandRunRecord, logCommandRun } from './command-run-record'
 import type {
   InvocationOptions,
@@ -24,21 +25,39 @@ type QuietRunDependencies = Pick<
 export function createQuietRunModel(deps: QuietRunDependencies) {
   let active: { id: string; controller: AbortController } | undefined
 
+  const finishSafe = async (jobId: string, outcome: InvocationOutcome) => {
+    try {
+      return await deps.finish(jobId, outcome)
+    } catch (error) {
+      deps.reportError?.(error)
+      return undefined
+    }
+  }
+
   const run = async ({ jobId }: QuietRunEvent) => {
     if (active?.id === jobId) return
     active?.controller.abort()
     const controller = new AbortController()
     active = { id: jobId, controller }
+    let claimed = false
     try {
       const payload = await deps.claim(jobId)
-      if (!payload || controller.signal.aborted) return
+      if (!payload) return
+      claimed = true
+      if (controller.signal.aborted) {
+        await finishSafe(jobId, { success: false, cancelled: true })
+        return
+      }
       await deps.applyUserConfig?.(payload.userConfig)
-      if (controller.signal.aborted) return
+      if (controller.signal.aborted) {
+        await finishSafe(jobId, { success: false, cancelled: true })
+        return
+      }
       const command = normalizeCommands(payload.userConfig.commands).find(
         (item) => item.id === payload.commandId
       )
       if (!command) {
-        await deps.finish(jobId, {
+        await finishSafe(jobId, {
           success: false,
           message: 'Command is unavailable',
         })
@@ -60,19 +79,36 @@ export function createQuietRunModel(deps: QuietRunDependencies) {
           source: 'external',
           output: 'return',
           input: payload.input,
+          ...(payload.selectionText !== undefined
+            ? { context: { selectionText: payload.selectionText } }
+            : {}),
           signal: controller.signal,
           isQuiet: true,
         })
       }
-      const final = (await deps.finish(jobId, outcome)) ?? outcome
-      if (!final.cancelled || final.code === 'TimedOut')
+      if (controller.signal.aborted && !outcome.cancelled) {
+        outcome = { success: false, cancelled: true }
+      }
+      const final = (await finishSafe(jobId, outcome)) ?? outcome
+      if (!final.cancelled || final.code === COMMAND_TIMED_OUT_CODE)
         logCommandRun(
           deps,
           commandRunRecord(command, 'external', payload.text ?? null, final)
         )
     } catch (error) {
-      deps.reportError?.(error)
-      await deps.finish(jobId, { success: false, message: errorMessage(error) })
+      if (controller.signal.aborted) {
+        if (claimed) {
+          await finishSafe(jobId, { success: false, cancelled: true })
+        }
+      } else {
+        deps.reportError?.(error)
+        if (claimed) {
+          await finishSafe(jobId, {
+            success: false,
+            message: errorMessage(error),
+          })
+        }
+      }
     } finally {
       if (active?.id === jobId) active = undefined
     }

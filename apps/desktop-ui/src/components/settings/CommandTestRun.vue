@@ -200,7 +200,8 @@ function stop() {
 watch(
   () => props.command,
   () => {
-    if (!isRunning.value) result.value = null
+    if (isRunning.value) stop()
+    result.value = null
   },
   { deep: true }
 )

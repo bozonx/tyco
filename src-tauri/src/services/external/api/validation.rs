@@ -119,10 +119,16 @@ pub fn validate_run(command: &ExternalCommand, request: &RunRequest) -> ApiResul
             "This command does not accept input",
         )));
     }
+    if command.can_take_text && !command.has_structured_input && request.input.is_some() {
+        return Err(Box::new(Response::coded_error(
+            ErrorCode::InvalidInput,
+            "This command takes text, not structured input",
+        )));
+    }
     if command.has_structured_input && !command.can_take_text && request.text.is_some() {
         return Err(Box::new(Response::coded_error(
             ErrorCode::InvalidInput,
-            "This command takes structured input, not text: pass --input",
+            "This command takes structured input, not text: pass --input-json",
         )));
     }
     if command.has_structured_input && !command.can_take_text && request.input.is_none() {

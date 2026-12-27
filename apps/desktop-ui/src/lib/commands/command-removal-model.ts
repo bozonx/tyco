@@ -24,6 +24,7 @@ export function createCommandRemovalModel(deps: {
   updateCommands: (commands: CommandConfig[]) => void
   updateActionPages: (pages: ActionPageConfig[]) => void
   updateCustomActionSlots?: (slots: CustomActionSlotConfig[]) => void
+  cleanupCommandTools?: (commandId: string) => void
 }) {
   /**
    * Removes the command and every reference to it in the config: the action
@@ -52,6 +53,7 @@ export function createCommandRemovalModel(deps: {
         removeCommandFromCustomActionSlots(slots, command.id)
       )
     }
+    deps.cleanupCommandTools?.(command.id)
   }
 
   return { removeCommand }

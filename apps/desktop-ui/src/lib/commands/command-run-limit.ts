@@ -40,13 +40,12 @@ export async function runWithinCommandLimit<T>(
     }, seconds * 1000)
   })
   try {
-    return await Promise.race([
-      task(controller.signal).then((value): LimitedRun<T> => ({
-        isTimedOut: false,
-        value,
-      })),
-      timedOut,
-    ])
+    const taskPromise = task(controller.signal).then(
+      (value): LimitedRun<T> => ({ isTimedOut: false, value })
+    )
+    // Suppress unhandled rejection if the aborted task rejects after timedOut wins the race.
+    taskPromise.catch(() => {})
+    return await Promise.race([taskPromise, timedOut])
   } finally {
     if (timer !== undefined) clearTimer(timer)
     signal?.removeEventListener('abort', abort)

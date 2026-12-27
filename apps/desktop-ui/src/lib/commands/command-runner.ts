@@ -54,11 +54,23 @@ function createInputPreparation(deps: CommandTransformDependencies) {
       })
     )
       return { ok: true as const, text, options }
-    const pre = await preTransformCommandText(command, text, deps.operations, {
-      signal: options.signal,
-      source: options.source,
-      transformTextWithLlm: deps.transformTextWithLlm,
-    })
+    const sourceText =
+      !text.trim() &&
+      options.input &&
+      typeof options.input.text === 'string' &&
+      options.input.text.trim()
+        ? options.input.text
+        : text
+    const pre = await preTransformCommandText(
+      command,
+      sourceText,
+      deps.operations,
+      {
+        signal: options.signal,
+        source: options.source,
+        transformTextWithLlm: deps.transformTextWithLlm,
+      }
+    )
     if (pre.cancelled) {
       const outcome: InvocationOutcome = {
         success: false,
@@ -74,6 +86,7 @@ function createInputPreparation(deps: CommandTransformDependencies) {
       const outcome: InvocationOutcome = {
         success: false,
         message: pre.message ?? messageKey,
+        ...(options.notifyFailure === false ? { messageKey } : {}),
       }
       const result: OperationResult = {
         ok: false,
@@ -82,12 +95,16 @@ function createInputPreparation(deps: CommandTransformDependencies) {
       }
       return { ok: false as const, outcome, result }
     }
-    const nextText = pre.text ?? text
+    const nextText = pre.text ?? sourceText
     const nextOptions =
       options.input && typeof options.input.text === 'string'
         ? { ...options, input: { ...options.input, text: nextText } }
         : options
-    return { ok: true as const, text: nextText, options: nextOptions }
+    return {
+      ok: true as const,
+      text: text.trim() ? nextText : text,
+      options: nextOptions,
+    }
   }
 }
 
@@ -150,7 +167,9 @@ export function createCommandRunner(deps: CommandRunnerDependencies) {
     const pre = await preTransform(command, text, options)
     if (!pre.ok) {
       // `transform` leaves it to its caller, which reports it its own way
-      if (!pre.result.cancelled) reportResult(deps, pre.result)
+      if (!pre.result.cancelled && options.notifyFailure !== false) {
+        reportResult(deps, pre.result)
+      }
       return pre.outcome
     }
     return runner.run(commandInvocation(command), pre.text, pre.options)

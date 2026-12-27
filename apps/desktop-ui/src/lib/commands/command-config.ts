@@ -173,17 +173,41 @@ export function createCommand(
   }
 }
 
-/** Whether a command has no name, description, phrases, or pre-transform prompt */
+function hasNonEmptyOperationConfig(
+  operationConfig: Record<string, unknown> | undefined
+): boolean {
+  if (!operationConfig) return false
+  for (const [key, value] of Object.entries(operationConfig)) {
+    if (key === 'method') continue
+    if (typeof value === 'string' && value.trim()) return true
+    if (Array.isArray(value) && value.length > 0) return true
+    if (
+      value &&
+      typeof value === 'object' &&
+      !Array.isArray(value) &&
+      Object.keys(value as Record<string, unknown>).length > 0
+    ) {
+      return true
+    }
+  }
+  return false
+}
+
+/**
+ * Whether a command has no name, description, phrases, pre-transform prompt, or
+ * operation config
+ */
 export function isCommandEmpty(
   command: Pick<
     CommandConfig,
     'name' | 'description' | 'phrases' | 'llmPreTransformPrompt'
-  >
+  > & { operationConfig?: Record<string, unknown> }
 ): boolean {
   return (
     !command.name.trim() &&
     !command.description.trim() &&
     command.phrases.length === 0 &&
-    !command.llmPreTransformPrompt?.trim()
+    !command.llmPreTransformPrompt?.trim() &&
+    !hasNonEmptyOperationConfig(command.operationConfig)
   )
 }

@@ -177,13 +177,20 @@ const { toastKey } = useToast()
 const desktopStore = useDesktopStore()
 const operationsStore = useOperationsStore()
 
-const commandRunTimeoutSec = computed<number>(
-  () => userConfig.value.commandRunTimeoutSec ?? COMMAND_RUN_TIMEOUT_DEFAULT_SEC
+const commandRunTimeoutSec = computed<string>(() =>
+  userConfig.value.commandRunTimeoutSec !== undefined
+    ? String(userConfig.value.commandRunTimeoutSec)
+    : ''
 )
 const setCommandRunTimeoutSec = (value: number | string) => {
-  userConfig.value.commandRunTimeoutSec = runTimeoutOf(
-    typeof value === 'number' ? value : Number(value)
-  )
+  const text = String(value).trim()
+  if (!text) {
+    userConfig.value.commandRunTimeoutSec = COMMAND_RUN_TIMEOUT_DEFAULT_SEC
+    return
+  }
+  const parsed = Number(text)
+  if (!Number.isFinite(parsed)) return
+  userConfig.value.commandRunTimeoutSec = runTimeoutOf(parsed)
 }
 
 const commandAiMaxSteps = computed<string>(() =>
@@ -380,6 +387,17 @@ const { removeCommand } = createCommandRemovalModel({
   getCustomActionSlots: () => userConfig.value.customActionSlots,
   updateCustomActionSlots: (slots) => {
     userConfig.value.customActionSlots = slots
+  },
+  cleanupCommandTools: (commandId) => {
+    const tools = userConfig.value.tools
+    if (!tools) return
+    if (tools.httpLocal?.commands && commandId in tools.httpLocal.commands) {
+      delete tools.httpLocal.commands[commandId]
+    }
+    const toolKey = `commands:commands:${commandId}`
+    if (tools.tools && toolKey in tools.tools) {
+      delete tools.tools[toolKey]
+    }
   },
 })
 

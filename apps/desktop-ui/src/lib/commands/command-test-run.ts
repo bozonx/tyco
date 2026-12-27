@@ -99,6 +99,7 @@ export async function runCommandTest(
   // and tool scopes read the current settings
   if (
     command.operationId === 'script' ||
+    command.operationId === 'webhook' ||
     command.operationId === 'core.aiTask' ||
     command.operationId === 'core.profileTask'
   ) {

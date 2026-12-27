@@ -5,8 +5,8 @@ mod process_runner;
 pub use command_logging::{action_log_path, log_command_run, log_custom_action, CommandRunRecord};
 pub use file_dialogs::{pick_directory, pick_file, pick_script_file};
 pub use process_runner::{
-    execute_script, ScriptExecutionResult, ScriptRequest, ScriptRuns, SELECTION_PLACEHOLDER,
-    TEXT_PLACEHOLDER,
+    execute_script_with_timeout, ScriptExecutionResult, ScriptRequest, ScriptRuns,
+    SELECTION_PLACEHOLDER, TEXT_PLACEHOLDER,
 };
 
 use std::path::Path;
@@ -60,7 +60,7 @@ pub fn execute_saved_script(
     let operation_config = &command.operation_config;
     let mut variables = variables.clone();
     variables.load_secrets(&operation_config.command, secrets);
-    execute_script(
+    execute_script_with_timeout(
         runs,
         &ScriptRequest {
             name: &command.label,
@@ -76,6 +76,7 @@ pub fn execute_saved_script(
             variables: &variables,
         },
         log_dir,
+        user_config::command_run_limit(config),
     )
 }
 

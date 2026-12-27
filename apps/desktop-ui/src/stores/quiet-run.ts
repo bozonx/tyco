@@ -46,6 +46,8 @@ export const useQuietRunStore = defineStore('quietRun', () => {
     const runner = createCommandRunner({
       ...useInvocationRunnerDependencies(),
       showToast: () => {},
+      showText: () => {},
+      showError: () => {},
     })
     const model = createQuietRunModel({
       claim: jobs.claimJob,
@@ -90,8 +92,9 @@ export const useQuietRunStore = defineStore('quietRun', () => {
   const refresh = async () => {
     const previous = status.value
     const result = await ipc.call('get_quiet_run_status')
-    if (result.success && result.result && previous === status.value)
-      update(result.result)
+    if (!result.success || previous !== status.value) return
+    if (result.result) update(result.result)
+    else status.value = undefined
   }
 
   onScopeDispose(() => {

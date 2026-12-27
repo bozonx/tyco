@@ -36,6 +36,7 @@
           <FieldTextArea
             v-model="inputText"
             class="command-run-input-field"
+            :aria-label="t('commandRun.inputPlaceholder')"
             :placeholder="t('commandRun.inputPlaceholder')"
             :rows="8"
             autofocus

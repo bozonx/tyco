@@ -31,6 +31,27 @@ export const useCommandRunStore = defineStore('commandRun', () => {
     clientLogger.error('Command run failed', error, 'command-run')
 
   const jobs = createExternalJobAdapter({ call: ipcStore.call, reportError })
+  let isInsertingOutput = false
+  const operationsForOverlay = {
+    ...runnerDeps.operations,
+    get(id: string) {
+      const op = runnerDeps.operations.get(id)
+      if (!op || id !== 'core.insert') return op
+      return {
+        ...op,
+        async run(
+          ...args: Parameters<typeof op.run>
+        ): ReturnType<typeof op.run> {
+          isInsertingOutput = true
+          try {
+            return await op.run(...args)
+          } finally {
+            isInsertingOutput = false
+          }
+        },
+      }
+    },
+  }
   const session = createCommandRunSession({
     claim: jobs.claimJob,
     answerAccess: async (jobId, decision) => {
@@ -50,6 +71,7 @@ export const useCommandRunStore = defineStore('commandRun', () => {
     run: (command, text, hooks, options) =>
       createCommandRunner({
         ...runnerDeps,
+        operations: operationsForOverlay,
         // the command run session hides the overlay after finishing the job;
         // hiding mid-run would trigger `leave()` and cancel the job
         hideWindow: undefined,
@@ -92,7 +114,7 @@ export const useCommandRunStore = defineStore('commandRun', () => {
     ([, mode, isShown, request]) => {
       if (mode === 'commandRun' && isShown && request) {
         void session.open(request)
-      } else if (session.isActive()) {
+      } else if (session.isActive() && !isInsertingOutput) {
         void session.leave()
       }
     },

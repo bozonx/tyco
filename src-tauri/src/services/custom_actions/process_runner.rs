@@ -148,6 +148,15 @@ impl ScriptRuns {
         }
         false
     }
+
+    /// Cancels every currently running script (e.g. when a command executor
+    /// webview reloads and drops its in-flight run handles).
+    pub fn cancel_all(&self) {
+        let registry = self.shared.registry.locked();
+        for (_, flag) in registry.runs.values() {
+            flag.store(true, Ordering::SeqCst);
+        }
+    }
 }
 
 impl crate::services::background::StoppableService for ScriptRuns {
@@ -270,14 +279,21 @@ impl RunningScript {
         Ok(running)
     }
 
-    /// Waits until the command exits or the run is cancelled.
-    fn wait(&mut self, cancelled: &AtomicBool) -> std::io::Result<ProcessWaitOutcome> {
+    /// Waits until the command exits, the run is cancelled, or `deadline` passes.
+    fn wait(
+        &mut self,
+        cancelled: &AtomicBool,
+        deadline: Option<Instant>,
+    ) -> std::io::Result<ProcessWaitOutcome> {
         loop {
             if let Some(status) = self.child.try_wait()? {
                 return Ok(ProcessWaitOutcome::Exited(status));
             }
             if cancelled.load(Ordering::SeqCst) {
                 return Ok(ProcessWaitOutcome::Cancelled);
+            }
+            if deadline.is_some_and(|limit| Instant::now() >= limit) {
+                return Ok(ProcessWaitOutcome::TimedOut);
             }
             thread::sleep(POLL_INTERVAL);
         }
@@ -314,12 +330,23 @@ impl Drop for RunningScript {
 enum ProcessWaitOutcome {
     Exited(std::process::ExitStatus),
     Cancelled,
+    TimedOut,
 }
 
+#[cfg(test)]
 pub fn execute_script(
     runs: &ScriptRuns,
     request: &ScriptRequest,
     log_dir: Option<&Path>,
+) -> Result<ScriptExecutionResult, AppError> {
+    execute_script_with_timeout(runs, request, log_dir, None)
+}
+
+pub fn execute_script_with_timeout(
+    runs: &ScriptRuns,
+    request: &ScriptRequest,
+    log_dir: Option<&Path>,
+    timeout: Option<Duration>,
 ) -> Result<ScriptExecutionResult, AppError> {
     let mut log = LogContext {
         dir: log_dir.map(Path::to_path_buf),
@@ -346,8 +373,9 @@ pub fn execute_script(
         .map(|dir| variables::substitute(dir, request.variables, variables::Place::Text))
         .transpose()
         .inspect_err(|error| log.write(&empty_result(), Some(&error.to_string())))?;
-    let cwd = resolve_working_dir(working_dir.as_deref())
-        .map_err(|error| fail(&log, error.to_string()))?;
+    let cwd = resolve_working_dir(working_dir.as_deref()).inspect_err(|error| {
+        log.write(&empty_result(), Some(&error.to_string()));
+    })?;
     let mut command = script_command(request);
     if let Some(cwd) = &cwd {
         command.current_dir(cwd);
@@ -379,8 +407,9 @@ pub fn execute_script(
     let mut running = RunningScript::start(child, stdout, stderr)
         .map_err(|error| fail(&log, format!("Failed to read the command output: {error}")))?;
 
+    let deadline = timeout.map(|limit| Instant::now() + limit);
     let status = running
-        .wait(&registration.flag)
+        .wait(&registration.flag, deadline)
         .map_err(|error| fail(&log, format!("Failed to wait for the command: {error}")))?;
 
     match status {
@@ -395,6 +424,7 @@ pub fn execute_script(
             Ok(result)
         }
         ProcessWaitOutcome::Cancelled => Err(fail(&log, String::from(SCRIPT_CANCELLED))),
+        ProcessWaitOutcome::TimedOut => Err(fail(&log, String::from("Command timed out"))),
     }
 }
 
@@ -509,9 +539,21 @@ fn env_size(value: &str) -> usize {
 fn check_env_sizes(request: &ScriptRequest) -> Result<(), String> {
     let text = env_size(passed_text(request));
     let selection = env_size(passed_selection(request));
-    if text.max(selection) > MAX_ENV_VALUE || text + selection > MAX_ENV_VALUE * 2 {
+    let exceeds = if cfg!(target_os = "windows") {
+        // Windows caps the entire environment block at 32,767 UTF-16 code units;
+        // bound text + selection together to leave room for inherited variables.
+        text.saturating_add(selection) > MAX_ENV_VALUE
+    } else {
+        text.max(selection) > MAX_ENV_VALUE
+    };
+    if exceeds {
+        let unit = if cfg!(target_os = "windows") {
+            "characters"
+        } else {
+            "bytes"
+        };
         return Err(format!(
-            "The text is too large to pass to a script (limit {MAX_ENV_VALUE} characters)"
+            "The text is too large to pass to a script (limit {MAX_ENV_VALUE} {unit})"
         ));
     }
     Ok(())

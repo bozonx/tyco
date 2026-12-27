@@ -121,6 +121,9 @@ impl Activation {
             let Ok(page_num) = rest.parse::<usize>() else {
                 return Err(AppError::InvalidInput("Invalid page".into()));
             };
+            if page_num == 0 {
+                return Err(AppError::InvalidInput("Invalid page".into()));
+            }
             let mut activation = Self::new(mode, source);
             let zero_based = page_num.saturating_sub(1);
             if mode == ActivationMode::CustomAction {

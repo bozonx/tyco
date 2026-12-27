@@ -69,7 +69,8 @@ export type CliShell = 'posix' | 'powershell'
 
 /** The value as one word of the shell; plain words stay as they are */
 function shellQuote(value: string, shell: CliShell): string {
-  if (/^[\w:.@-]+$/.test(value)) return value
+  const isPowerShellSplat = shell === 'powershell' && value.startsWith('@')
+  if (/^[\w:.@-]+$/.test(value) && !isPowerShellSplat) return value
   return shell === 'powershell'
     ? `'${value.replace(/['\u2018\u2019\u201a\u201b]/g, '$&$&')}'`
     : `'${value.replaceAll("'", "'\\''")}'`
@@ -89,5 +90,13 @@ export function commandCliCall(
   byName = false,
   shell: CliShell = 'posix'
 ): string {
-  return `tyco-ctl run ${byName ? '--name ' : ''}${shellQuote(target, shell)}`
+  const quoted = shellQuote(target, shell)
+  if (byName) {
+    return target.startsWith('-')
+      ? `tyco-ctl run --name=${quoted}`
+      : `tyco-ctl run --name ${quoted}`
+  }
+  return target.startsWith('-')
+    ? `tyco-ctl run -- ${quoted}`
+    : `tyco-ctl run ${quoted}`
 }

@@ -434,9 +434,11 @@ impl ExternalJobs {
         let (mut job, history) = entry.pending_completion.take()?;
         entry.pending_since = None;
         if let Some(error) = error {
-            job.state = JobState::Failed;
-            job.code = Some(ErrorCode::SelectionFailed.into());
-            job.error = Some(error);
+            if job.state == JobState::Succeeded {
+                job.state = JobState::Failed;
+                job.code = Some(ErrorCode::SelectionFailed.into());
+                job.error = Some(error);
+            }
         }
         entry.job = job.clone();
         Some((job, history))

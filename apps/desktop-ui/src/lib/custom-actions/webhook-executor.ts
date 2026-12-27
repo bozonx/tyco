@@ -330,7 +330,7 @@ export async function executeWebhook(
     !response.ok
   )
   if (!response.ok) {
-    const excerpt = errorBodyExcerpt(responseText)
+    const excerpt = redactUrls(errorBodyExcerpt(responseText))
     throw new Error(
       `HTTP ${response.status}${response.statusText ? ` ${response.statusText}` : ''}${excerpt ? `: ${excerpt}` : ''}`
     )

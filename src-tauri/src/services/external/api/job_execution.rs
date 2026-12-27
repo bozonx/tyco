@@ -200,8 +200,23 @@ pub fn start_internal(
     if !crate::models::user_config::is_in_development(&config) {
         return Err(AppError::ServiceUnavailable("Commands are disabled".into()));
     }
-    if crate::models::user_config::command(&config, command_id).is_none() {
+    let Some(command) = crate::models::user_config::command(&config, command_id) else {
         return Err(AppError::NotFound(format!("No such command: {command_id}")));
+    };
+    if !command.is_enabled {
+        return Err(AppError::InvalidInput(format!(
+            "Command is disabled: {command_id}"
+        )));
+    }
+    if !command.is_on_this_platform() {
+        return Err(AppError::InvalidInput(format!(
+            "Command is unavailable on this platform: {command_id}"
+        )));
+    }
+    if command.operation_id.trim() == "core.translate" {
+        return Err(AppError::InvalidInput(format!(
+            "Command is unavailable: {command_id}"
+        )));
     }
     let name = command_name(&config, command_id);
     let job = reserve(
@@ -316,6 +331,9 @@ pub fn abandon_active(app: &AppHandle, quiet: bool) {
     if let Some(id) = jobs.active_id_for(quiet) {
         let handle = app.clone();
         tauri::async_runtime::spawn_blocking(move || {
+            handle
+                .state::<crate::services::custom_actions::ScriptRuns>()
+                .cancel_all();
             access::withdraw(&handle, &id);
             fail(
                 &handle,

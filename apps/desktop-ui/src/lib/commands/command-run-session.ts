@@ -15,7 +15,7 @@ import type {
   InvocationOptions,
   InvocationOutcome,
 } from '../invocation/invocation-types'
-import { normalizeCommands } from './command-config'
+import { normalizeCommands, runTimeoutOf } from './command-config'
 import { commandLabel } from './command-runtime'
 import { commandRunRecord, logCommandRun } from './command-run-record'
 import { COMMAND_TIMED_OUT_CODE as TIMED_OUT_CODE } from './command-run-limit'
@@ -207,7 +207,7 @@ export function createCommandRunSession(deps: CommandRunSessionDependencies) {
         phase: 'failed',
         message: deps.t('commandRun.timedOut', {
           seconds: String(
-            payload.userConfig.commandRunTimeoutSec ??
+            runTimeoutOf(payload.userConfig.commandRunTimeoutSec) ||
               COMMAND_RUN_TIMEOUT_DEFAULT_SEC
           ),
         }),
@@ -341,6 +341,7 @@ export function createCommandRunSession(deps: CommandRunSessionDependencies) {
       return
     }
     if (!isCurrent(run) || run.isDismissed || run.controller.signal.aborted) {
+      await deps.cancelJob(run.request.jobId).catch(reportError)
       return
     }
     update(run, { phase: 'running' })
@@ -362,6 +363,10 @@ export function createCommandRunSession(deps: CommandRunSessionDependencies) {
       }
       if (!run.controller.signal.aborted)
         await deps.supplyInput?.(run.request.jobId, text)
+      if (!isCurrent(run) || run.isDismissed || run.controller.signal.aborted) {
+        end(run, { phase: 'cancelled' })
+        return
+      }
     } catch (error) {
       if (run.isDismissed || run.controller.signal.aborted) {
         end(run, { phase: 'cancelled' })
@@ -435,6 +440,7 @@ export function createCommandRunSession(deps: CommandRunSessionDependencies) {
     }
     disposed = true
     active = undefined
+    run?.settle()
   }
 
   return {
