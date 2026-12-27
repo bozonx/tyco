@@ -82,6 +82,8 @@ function messageOf(issue: VariableReferenceIssue): string {
   switch (issue.kind) {
     case 'cycle':
       return t('variables.hintCycle', { name: issue.name })
+    case 'nestedSecret':
+      return t('variables.hintNestedSecret', { name: issue.name })
     case 'secretNotAllowed':
       return t('variables.hintSecretNotAllowed', { name: issue.name })
     case 'notSet':

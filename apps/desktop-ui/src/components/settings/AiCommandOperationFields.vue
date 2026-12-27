@@ -6,20 +6,15 @@
     :info="t('commands.aiPromptInfo')"
     :warning="warnings"
   >
-    <div class="flex items-start gap-1">
-      <FieldPromptTextArea
-        class="flex-1"
-        :model-value="config.prompt"
-        :placeholder="t('commands.aiPromptPlaceholder')"
-        :modal-title="t('commands.aiPromptLabel')"
-        auto-resize
-        @update:model-value="emit('update', 'prompt', $event)"
-      />
-      <VariableInsertMenu
-        @insert="emit('update', 'prompt', `${config.prompt}${$event}`)"
-      />
-    </div>
-    <VariableReferenceHints :templates="[config.prompt]" />
+    <ActionTemplateField
+      multiline
+      can-use-variables
+      :model-value="config.prompt"
+      :placeholder="t('commands.aiPromptPlaceholder')"
+      :modal-title="t('commands.aiPromptLabel')"
+      auto-resize
+      @update:model-value="emit('update', 'prompt', $event)"
+    />
   </FieldRow>
 
   <p v-if="profile" class="ai-profile-context-note">
@@ -297,18 +292,16 @@ import AppIcon from '../common/AppIcon.vue'
 import Badge from '../common/Badge.vue'
 import Button from '../common/Button.vue'
 import ConfirmModal from '../common/ConfirmModal.vue'
-import FieldPromptTextArea from '../common/FieldPromptTextArea.vue'
 import FieldRow from '../common/FieldRow.vue'
 import FieldSelect from '../common/FieldSelect.vue'
 import IconButton from '../common/IconButton.vue'
 import ToolHintBadges from '../common/ToolHintBadges.vue'
+import ActionTemplateField from './ActionTemplateField.vue'
 import AiCommandAddToolModal, {
   type ToolCandidate,
   type ToolCandidateGroup,
 } from './AiCommandAddToolModal.vue'
 import HttpToolSettings from './HttpToolSettings.vue'
-import VariableInsertMenu from './VariableInsertMenu.vue'
-import VariableReferenceHints from './VariableReferenceHints.vue'
 import {
   type AiFileRoot,
   type CommandConfig,

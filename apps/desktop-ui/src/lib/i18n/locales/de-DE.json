@@ -1840,7 +1840,9 @@
     "hintSecretNotAllowed": "{name} ist eine geheime Variable und kann hier nicht verwendet werden",
     "createPlain": "Normale Variable",
     "createSecret": "Geheime Variable",
-    "secretWhereAi": "HTTP-Anfragen des Assistenten: im Header und nur an die unten festgelegte Website"
+    "secretWhereAi": "HTTP-Anfragen des Assistenten: im Header und nur an die unten festgelegte Website",
+    "hintNestedSecret": "Auf die geheime Variable {name} kann nicht in einer anderen Variable verwiesen werden",
+    "usersProfiles": "Profile: {names}"
   },
   "favorites": {
     "noMatches": "Keine passenden Favoriten",

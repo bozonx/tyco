@@ -1840,7 +1840,9 @@
     "hintSecretNotAllowed": "{name} je tajna varijabla i ne može se koristiti ovdje",
     "createPlain": "Obična varijabla",
     "createSecret": "Tajna varijabla",
-    "secretWhereAi": "HTTP zahtjevi asistenta: u zaglavlju, samo na web-mjesto postavljeno ispod"
+    "secretWhereAi": "HTTP zahtjevi asistenta: u zaglavlju, samo na web-mjesto postavljeno ispod",
+    "hintNestedSecret": "Tajna varijabla {name} ne može se referencirati unutar druge varijable",
+    "usersProfiles": "Profili: {names}"
   },
   "favorites": {
     "noMatches": "Nema podudarnih favorita",

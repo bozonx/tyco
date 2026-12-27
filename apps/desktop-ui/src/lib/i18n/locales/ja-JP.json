@@ -1836,7 +1836,9 @@
     "hintSecretNotAllowed": "{name} はシークレット変数のため、ここでは使用できません",
     "createPlain": "通常の変数",
     "createSecret": "シークレット変数",
-    "secretWhereAi": "アシスタントの HTTP リクエスト：ヘッダーで、下で設定したサイトにのみ"
+    "secretWhereAi": "アシスタントの HTTP リクエスト：ヘッダーで、下で設定したサイトにのみ",
+    "hintNestedSecret": "シークレット変数 {name} は他の変数内から参照できません",
+    "usersProfiles": "プロフィール: {names}"
   },
   "favorites": {
     "noMatches": "一致するお気に入りがありません",

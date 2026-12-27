@@ -610,9 +610,15 @@ export function normalizeUserConfig(
     }
   }
   config.variables = normalizeVariables(config.variables)
-  const variableIds = new Set(config.variables.map((variable) => variable.id))
+  const plainVariableIds = new Set(
+    config.variables
+      .filter((variable) => !variable.isSecret)
+      .map((variable) => variable.id)
+  )
   config.variableValues = Object.fromEntries(
-    Object.entries(config.variableValues).filter(([id]) => variableIds.has(id))
+    Object.entries(config.variableValues).filter(([id]) =>
+      plainVariableIds.has(id)
+    )
   )
   return config
 }

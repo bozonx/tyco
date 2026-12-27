@@ -3,16 +3,20 @@ import {
   variableNameIssue,
   variableReferences,
   resolveVariables,
-  renameVariableReferences,
   variableSecretRef,
   type CommandConfig,
+  type HttpCommandSettings,
   type LlmProvider,
   type UserConfig,
   type VariableConfig,
   type VariableNameIssue,
 } from '@tyco/shared'
 
-import { renameVariable, variableUsage } from './command-variables'
+import {
+  renameVariable,
+  variableUsage,
+  type VariableUsageProfile,
+} from './command-variables'
 
 type VariablesConfig = Pick<
   UserConfig,
@@ -97,24 +101,40 @@ export function renameVariableIn(
   const issueKey = nameIssueKey(trimmed, config.variables, id)
   if (issueKey) return issueKey
   const renamed = renameVariable(config, id, trimmed)
-  const from = config.variables.find((variable) => variable.id === id)?.name
-  if (from)
-    config.variableValues = Object.fromEntries(
-      Object.entries(config.variableValues).map(([key, value]) => [
-        key,
-        renameVariableReferences(value, from, trimmed),
-      ])
-    )
   config.variables = renamed.variables
+  if (renamed.variableValues) config.variableValues = renamed.variableValues
   config.commands = renamed.commands
   config.llm = renamed.llm
   return undefined
 }
 
-/** Removes the declaration and the value this device has for it */
+/** Removes the declaration, its device value, and HTTP command grants */
 export function removeVariable(config: VariablesConfig, id: string): void {
   config.variables = config.variables.filter((variable) => variable.id !== id)
   setVariableValue(config, id, '')
+  config.commands = config.commands.map((command) => {
+    if (
+      command.operationId !== 'core.aiTask' &&
+      command.operationId !== 'core.profileTask'
+    )
+      return command
+    const http = (command.operationConfig as { http?: HttpCommandSettings })
+      .http
+    if (!http?.secretVariables?.some((grant) => grant.variableId === id))
+      return command
+    return {
+      ...command,
+      operationConfig: {
+        ...command.operationConfig,
+        http: {
+          ...http,
+          secretVariables: http.secretVariables.filter(
+            (grant) => grant.variableId !== id
+          ),
+        },
+      },
+    }
+  })
 }
 
 /** Sets the value on this device; a blank one unsets it */
@@ -140,10 +160,14 @@ export const hasVariableValue = (
     ? hasSecretValue(variable.id)
     : Boolean(config.variableValues[variable.id]?.trim())
 
-/** The names of the commands, providers and variables that refer to `name` */
+/**
+ * The names of the commands, providers, profiles and variables that refer to
+ * `name`
+ */
 export interface VariableUsers {
   commandLabels: string[]
   providerLabels: string[]
+  profileLabels: string[]
   variableNames: string[]
 }
 
@@ -154,9 +178,10 @@ export interface VariableUsers {
 export function variableUsers(
   config: VariablesConfig,
   name: string,
-  commandLabel: (command: CommandConfig) => string
+  commandLabel: (command: CommandConfig) => string,
+  profiles: readonly VariableUsageProfile[] = []
 ): VariableUsers {
-  const usage = variableUsage(config, name)
+  const usage = variableUsage(config, name, profiles)
   const pick = <T extends { id: string }>(
     items: readonly T[],
     ids: readonly string[]
@@ -166,21 +191,29 @@ export function variableUsers(
     providerLabels: pick(config.llm.providers, usage.providerIds).map(
       (provider: LlmProvider) => provider.name?.trim() || provider.type
     ),
+    profileLabels: pick(profiles, usage.profileIds).map(
+      (profile) => profile.name?.trim() || profile.id
+    ),
     variableNames: pick(config.variables, usage.variableIds).map(
       (variable) => variable.name
     ),
   }
 }
 
-/** How many commands, providers and variables refer to the variable `name` */
+/**
+ * How many commands, providers, profiles and variables refer to the variable
+ * `name`
+ */
 export function variableUsageCount(
   config: VariablesConfig,
-  name: string
+  name: string,
+  profiles: readonly VariableUsageProfile[] = []
 ): number {
-  const usage = variableUsage(config, name)
+  const usage = variableUsage(config, name, profiles)
   return (
     usage.commandIds.length +
     usage.providerIds.length +
+    usage.profileIds.length +
     usage.variableIds.length
   )
 }
@@ -192,12 +225,13 @@ export function variableUsageCount(
  */
 export const unsetUsedVariables = (
   config: VariablesConfig,
-  hasSecretValue: (variableId: string) => boolean = () => false
+  hasSecretValue: (variableId: string) => boolean = () => false,
+  profiles: readonly VariableUsageProfile[] = []
 ): VariableConfig[] =>
   config.variables.filter(
     (variable) =>
       !hasVariableValue(variable, config, hasSecretValue) &&
-      variableUsageCount(config, variable.name) > 0
+      variableUsageCount(config, variable.name, profiles) > 0
   )
 
 /**
@@ -207,7 +241,9 @@ export const unsetUsedVariables = (
  */
 export type VariableReferenceIssue =
   | { kind: 'cycle'; name: string }
-  /** A secret variable where it cannot go, or in the value of a variable */
+  /** A secret variable referenced inside another variable's value */
+  | { kind: 'nestedSecret'; name: string }
+  /** A secret variable where it cannot go */
   | { kind: 'secretNotAllowed'; name: string }
   | { kind: 'notSet'; name: string; variableId: string }
   | { kind: 'notDeclared'; name: string }
@@ -244,25 +280,28 @@ export function variableReferenceIssues(
   const resolved = resolveVariables(referenced, values)
   const isSecret = (name: string) =>
     config.variables.some((item) => item.name === name && item.isSecret)
-  const misplaced = new Set([
-    ...resolved.nestedSecrets,
-    ...(options.canUseSecrets ? [] : referenced.filter(isSecret)),
-  ])
+  const nestedSecrets = new Set(resolved.nestedSecrets)
+  const misplaced = new Set(
+    options.canUseSecrets ? [] : referenced.filter(isSecret)
+  )
   const unsetSecrets = config.variables.filter(
     (variable) =>
       variable.isSecret &&
       referenced.includes(variable.name) &&
       !misplaced.has(variable.name) &&
+      !nestedSecrets.has(variable.name) &&
       !hasSecretValue(variable.id)
   )
   const names = new Set([
     ...misplaced,
+    ...nestedSecrets,
     ...resolved.missing,
     ...resolved.cycles,
     ...unsetSecrets.map((variable) => variable.name),
   ])
   return [...names].flatMap((name): VariableReferenceIssue[] => {
     if (misplaced.has(name)) return [{ kind: 'secretNotAllowed', name }]
+    if (nestedSecrets.has(name)) return [{ kind: 'nestedSecret', name }]
     if (resolved.cycles.includes(name)) return [{ kind: 'cycle', name }]
     if (builtinNames.includes(name)) return []
     const variable = config.variables.find((item) => item.name === name)

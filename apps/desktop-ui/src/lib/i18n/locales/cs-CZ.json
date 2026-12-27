@@ -1840,7 +1840,9 @@
     "hintSecretNotAllowed": "{name} je tajná proměnná a zde ji nelze použít",
     "createPlain": "Běžná proměnná",
     "createSecret": "Tajná proměnná",
-    "secretWhereAi": "HTTP požadavky asistenta: v hlavičce, jen na web nastavený níže"
+    "secretWhereAi": "HTTP požadavky asistenta: v hlavičce, jen na web nastavený níže",
+    "hintNestedSecret": "Na tajnou proměnnou {name} nelze odkazovat uvnitř jiné proměnné",
+    "usersProfiles": "Profily: {names}"
   },
   "favorites": {
     "noMatches": "Žádné odpovídající oblíbené",

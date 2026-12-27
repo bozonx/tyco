@@ -376,20 +376,21 @@ pub fn execute_script_with_timeout(
     let cwd = resolve_working_dir(working_dir.as_deref()).inspect_err(|error| {
         log.write(&empty_result(), Some(&error.to_string()));
     })?;
-    let mut command = script_command(request);
+    let env_vars = request.variables.env(request.command);
+    let mut command = script_command(request, &env_vars);
     if let Some(cwd) = &cwd {
         command.current_dir(cwd);
         log.cwd = cwd.to_string_lossy().into_owned();
     }
     if request.is_detached {
-        return start_detached(command, request, &log);
+        return start_detached(command, request, &env_vars, &log);
     }
     command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
 
-    check_env_sizes(request).map_err(|message| {
+    check_env_sizes(request, &env_vars).map_err(|message| {
         log.write(&empty_result(), Some(&message));
         AppError::InvalidInput(message)
     })?;
@@ -433,13 +434,14 @@ pub fn execute_script_with_timeout(
 fn start_detached(
     mut command: std::process::Command,
     request: &ScriptRequest,
+    env_vars: &[(String, String)],
     log: &LogContext,
 ) -> Result<ScriptExecutionResult, AppError> {
     let fail = |message: String| {
         log.write(&empty_result(), Some(&message));
         AppError::Failed(message)
     };
-    check_env_sizes(request).map_err(|message| {
+    check_env_sizes(request, env_vars).map_err(|message| {
         log.write(&empty_result(), Some(&message));
         AppError::InvalidInput(message)
     })?;
@@ -466,7 +468,7 @@ fn start_detached(
 
 /// The shell command of `request`: the text and each variable it refers to
 /// go by the environment, see `shell::substitute_all`.
-fn script_command(request: &ScriptRequest) -> std::process::Command {
+fn script_command(request: &ScriptRequest, env_vars: &[(String, String)]) -> std::process::Command {
     let names = variables::references(request.command);
     let tokens: Vec<(String, String)> = names
         .iter()
@@ -486,9 +488,10 @@ fn script_command(request: &ScriptRequest) -> std::process::Command {
             value: selection,
         },
     ];
+    let resolved_map = request.variables.resolve_all(&names);
     let resolved: Vec<String> = names
         .iter()
-        .map(|name| request.variables.resolve(name).unwrap_or_default())
+        .map(|name| resolved_map.get(*name).cloned().unwrap_or_default())
         .collect();
     for ((token, env), value) in tokens.iter().zip(&resolved) {
         placeholders.push(shell::Placeholder { token, env, value });
@@ -496,7 +499,7 @@ fn script_command(request: &ScriptRequest) -> std::process::Command {
     let mut command = shell::command(&shell::substitute_all(request.command, &placeholders));
     command.env(shell::TEXT_ENV, text);
     command.env(shell::SELECTION_ENV, selection);
-    command.envs(request.variables.env(request.command));
+    command.envs(env_vars.iter().map(|(k, v)| (k.as_str(), v.as_str())));
     command
 }
 
@@ -535,16 +538,21 @@ fn env_size(value: &str) -> usize {
     }
 }
 
-/// Refuses a text the OS would not start the script with, saying why
-fn check_env_sizes(request: &ScriptRequest) -> Result<(), String> {
+/// Refuses a text or variable environment the OS would not start the script with, saying why
+fn check_env_sizes(request: &ScriptRequest, env_vars: &[(String, String)]) -> Result<(), String> {
     let text = env_size(passed_text(request));
     let selection = env_size(passed_selection(request));
+    let vars_total: usize = env_vars
+        .iter()
+        .map(|(k, v)| env_size(k).saturating_add(env_size(v)).saturating_add(2))
+        .fold(0usize, usize::saturating_add);
+    let vars_max: usize = env_vars.iter().map(|(_, v)| env_size(v)).max().unwrap_or(0);
     let exceeds = if cfg!(target_os = "windows") {
         // Windows caps the entire environment block at 32,767 UTF-16 code units;
-        // bound text + selection together to leave room for inherited variables.
-        text.saturating_add(selection) > MAX_ENV_VALUE
+        // bound text + selection + variables together to leave room for inherited variables.
+        text.saturating_add(selection).saturating_add(vars_total) > MAX_ENV_VALUE
     } else {
-        text.max(selection) > MAX_ENV_VALUE
+        text.max(selection).max(vars_max) > MAX_ENV_VALUE
     };
     if exceeds {
         let unit = if cfg!(target_os = "windows") {
@@ -553,7 +561,7 @@ fn check_env_sizes(request: &ScriptRequest) -> Result<(), String> {
             "bytes"
         };
         return Err(format!(
-            "The text is too large to pass to a script (limit {MAX_ENV_VALUE} {unit})"
+            "The text or variables are too large to pass to a script (limit {MAX_ENV_VALUE} {unit})"
         ));
     }
     Ok(())

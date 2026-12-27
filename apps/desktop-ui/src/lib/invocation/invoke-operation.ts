@@ -25,9 +25,10 @@ import {
   operationCallCommand,
 } from '../operations/operation-call'
 import {
-  commandMissingVariables,
+  commandVariableIssues,
   isOnPlatform,
   type CommandEnvironment,
+  type CommandVariableIssues,
 } from '../variables/command-variables'
 
 export interface OperationInvokerDependencies {
@@ -74,7 +75,12 @@ export function invocationUnavailableReason(
     // whose variables this device has no values for, stays but does not run
     if (!isOnPlatform(invocation.platforms, environment.platform))
       return 'commands.otherPlatform'
-    if (invocationMissingVariables(invocation, environment).length)
+    const issues = invocationVariableIssues(invocation, environment)
+    if (
+      issues.missing.length ||
+      issues.cycles.length ||
+      issues.secretNames.length
+    )
       return 'commands.variablesNotSet'
   }
   // a tool that writes notes needs the folder, set on each device in the
@@ -97,11 +103,16 @@ export function invocationUnavailableReason(
   return kind === null ? 'commands.inputUnsupported' : undefined
 }
 
-/** The variables the invocation refers to without a value on this device */
-const invocationMissingVariables = (
+/** Variable issues of `invocation` on this device */
+const invocationVariableIssues = (
   invocation: Pick<Invocation, 'operationId' | 'operationConfig'>,
   environment: CommandEnvironment
-): string[] => commandMissingVariables(invocation, environment.variables)
+): CommandVariableIssues =>
+  commandVariableIssues(
+    invocation,
+    environment.variables,
+    environment.secretIds
+  )
 
 /**
  * Calls the tool of an invocation: checks that it can run, turns the text into
@@ -121,11 +132,31 @@ export function createOperationInvoker(deps: OperationInvokerDependencies) {
       hasExplicitInput: options.input !== undefined,
     })
     if (reason === 'commands.variablesNotSet') {
-      // the user is told which values to set here
-      const names = invocationMissingVariables(
+      const issues = invocationVariableIssues(
         invocation,
         deps.operations.environment!()
       )
+      if (issues.secretNames.length) {
+        const names = issues.secretNames.join(', ')
+        return {
+          ok: false,
+          messageKey: 'toast.secretVariableNotAllowed',
+          message: names,
+          failure: `${reason}: ${names}`,
+          unavailable: reason,
+        }
+      }
+      if (issues.cycles.length && !issues.missing.length) {
+        const message = `Cyclic variable references: ${issues.cycles.join(', ')}`
+        return {
+          ok: false,
+          message,
+          failure: `${reason}: ${message}`,
+          unavailable: reason,
+        }
+      }
+      // the user is told which values to set here
+      const names = issues.missing
       return {
         ok: false,
         messageKey: 'toast.variablesNotSet',

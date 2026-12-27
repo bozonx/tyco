@@ -102,6 +102,13 @@
     "expected": "raw {{var:P}}"
   },
   {
+    "name": "a variable alone is the body as it is",
+    "place": "json",
+    "template": " {{var:BODY}} ",
+    "values": { "BODY": "raw \"text\"" },
+    "expected": "raw \"text\""
+  },
+  {
     "name": "a JSON body with a missing variable",
     "place": "json",
     "template": "{\"p\":\"{{var:P}}\"}",

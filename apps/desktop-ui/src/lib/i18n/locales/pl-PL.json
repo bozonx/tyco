@@ -1840,7 +1840,9 @@
     "hintSecretNotAllowed": "{name} to zmienna tajna i nie można jej tu użyć",
     "createPlain": "Zwykła zmienna",
     "createSecret": "Zmienna tajna",
-    "secretWhereAi": "Żądania HTTP asystenta: w nagłówku, tylko do witryny ustawionej poniżej"
+    "secretWhereAi": "Żądania HTTP asystenta: w nagłówku, tylko do witryny ustawionej poniżej",
+    "hintNestedSecret": "Nie można odwoływać się do zmiennej tajnej {name} wewnątrz innej zmiennej",
+    "usersProfiles": "Profile: {names}"
   },
   "favorites": {
     "noMatches": "Brak pasujących ulubionych",

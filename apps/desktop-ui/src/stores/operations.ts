@@ -84,6 +84,7 @@ export const useOperationsStore = defineStore('tools', () => {
       desktopStore.userConfig,
       desktopStore.userData
     ),
+    secretIds: new Set(Object.keys(secretsStore.secrets)),
   })
 
   const getLlmUnavailableReasonKey = (task: LlmTask) =>

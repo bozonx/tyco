@@ -44,9 +44,10 @@ pub fn secret_id(variable_id: &str) -> String {
 /// What a template is filled for: the escaping of a value depends on it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Place {
-    /// The command of a script: a value as it is; the only place a secret
-    /// variable is filled in here.
+    /// The command of a script: a value as it is; takes secret variables.
     Script,
+    /// The URL of a webhook: a value as it is; takes secret variables.
+    WebhookUrl,
     /// A prompt, a working directory: the value as it is.
     Text,
     /// A URL, e.g. the base URL of a provider: the value as it is, so that
@@ -289,9 +290,10 @@ impl VariableValues {
         }
     }
 
-    /// A nested value, absent when a dependency is missing or cyclic.
-    pub fn resolve(&self, name: &str) -> Option<String> {
-        self.resolve_names(&[name]).values.remove(name)
+    /// Resolves `names` in a single pass; entries with missing or cyclic
+    /// dependencies are omitted.
+    pub fn resolve_all(&self, names: &[&str]) -> BTreeMap<String, String> {
+        self.resolve_names(names).values
     }
 
     /// The environment of a script: every successfully resolved variable,
@@ -304,12 +306,20 @@ impl VariableValues {
                 Some((Self::env_name(name), value.clone()))
             })
             .collect::<Vec<_>>();
+        let non_secret_names: Vec<&str> = self
+            .builtin
+            .keys()
+            .chain(self.user.keys())
+            .map(String::as_str)
+            .collect();
+        let resolved = self.resolve_names(&non_secret_names).values;
         self.builtin
-            .iter()
-            .chain(&self.user)
-            .filter_map(|(name, _)| {
-                self.resolve(name)
-                    .map(|value| (Self::env_name(name), value))
+            .keys()
+            .chain(self.user.keys())
+            .filter_map(|name| {
+                resolved
+                    .get(name)
+                    .map(|value| (Self::env_name(name), value.clone()))
             })
             .chain(secrets)
             .collect()
@@ -369,7 +379,7 @@ pub fn substitute(
     let names = references(template);
     if let Some(name) = names
         .iter()
-        .find(|name| place != Place::Script && values.is_secret(name))
+        .find(|name| !matches!(place, Place::Script | Place::WebhookUrl) && values.is_secret(name))
     {
         return Err(secret_misplaced_error(name));
     }

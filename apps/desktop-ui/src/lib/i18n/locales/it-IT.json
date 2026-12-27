@@ -1840,7 +1840,9 @@
     "hintSecretNotAllowed": "{name} è una variabile segreta e non si può usare qui",
     "createPlain": "Variabile normale",
     "createSecret": "Variabile segreta",
-    "secretWhereAi": "Richieste HTTP dell’assistente: in un’intestazione, solo al sito impostato sotto"
+    "secretWhereAi": "Richieste HTTP dell’assistente: in un’intestazione, solo al sito impostato sotto",
+    "hintNestedSecret": "La variabile segreta {name} non può essere referenziata in un’altra variabile",
+    "usersProfiles": "Profili: {names}"
   },
   "favorites": {
     "noMatches": "Nessun preferito corrispondente",

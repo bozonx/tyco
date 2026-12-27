@@ -276,6 +276,7 @@
                 </div>
                 <template v-if="variable.isSecret">
                   <SecretKeyField
+                    :ref="(el) => setValueRef(variable.id, el)"
                     :model-value="secretDrafts[variable.id] ?? ''"
                     :has-key="hasSecretValue(variable.id)"
                     :save="() => saveSecretValue(variable.id)"
@@ -335,6 +336,7 @@ import {
   variableUsageCount,
   variableUsers,
 } from '../../lib/variables/variables-settings'
+import { useAiProfilesStore } from '../../stores/ai-profiles'
 import { useDesktopStore } from '../../stores/desktop'
 import { useIpcStore } from '../../stores/ipc'
 import { useSecretsStore } from '../../stores/secrets'
@@ -369,6 +371,7 @@ const desktop = useDesktopStore()
 const ipc = useIpcStore()
 
 const secretsStore = useSecretsStore()
+const aiProfilesStore = useAiProfilesStore()
 const { toastError } = useToast()
 
 const variables = computed(() => draft.value.variables)
@@ -378,7 +381,9 @@ const hasSecretValue = (id: string): boolean =>
 const hasValue = (variable: VariableConfig): boolean =>
   hasVariableValue(variable, draft.value, hasSecretValue)
 const unsetCount = computed(
-  () => unsetUsedVariables(draft.value, hasSecretValue).length
+  () =>
+    unsetUsedVariables(draft.value, hasSecretValue, aiProfilesStore.profiles)
+      .length
 )
 
 /** The secret values typed in, not saved yet */
@@ -525,16 +530,22 @@ const pendingRemoval = ref<{
 }>()
 
 const usageCountOf = (name: string): number =>
-  variableUsageCount(draft.value, name)
+  variableUsageCount(draft.value, name, aiProfilesStore.profiles)
 
 /** What refers to the variable `name`, a line per kind */
 function userLinesOf(name: string): string[] {
-  const users = variableUsers(draft.value, name, commandLabel)
+  const users = variableUsers(
+    draft.value,
+    name,
+    commandLabel,
+    aiProfilesStore.profiles
+  )
   const line = (key: string, names: readonly string[]) =>
     names.length ? [t(key, { names: names.join(', ') })] : []
   return [
     ...line('variables.usersCommands', users.commandLabels),
     ...line('variables.usersProviders', users.providerLabels),
+    ...line('variables.usersProfiles', users.profileLabels),
     ...line('variables.usersVariables', users.variableNames),
   ]
 }
@@ -596,7 +607,8 @@ onMounted(async () => {
   if (!props.focusVariableId) return
   await nextTick()
   const field = valueRefs.get(props.focusVariableId)
-  field?.$el?.scrollIntoView?.({ block: 'center' })
+  const item = itemRefs.get(props.focusVariableId)
+  ;(field?.$el ?? item)?.scrollIntoView?.({ block: 'center' })
   field?.focus?.()
 })
 

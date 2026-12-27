@@ -194,14 +194,24 @@ export function buildWebhookRequest(
 
 /**
  * Whether the webhook sends a secret variable over plain HTTP (allowed, but
- * warned about in the editor). A URL that starts with a variable is known on
- * the device only
+ * warned about in the editor). When `variableValues` are given, a URL starting
+ * with an ordinary variable is resolved on this device too
  */
 export function webhookSendsSecretOverHttp(
   config: WebhookOperationConfig,
-  variables: readonly VariableConfig[]
+  variables: readonly VariableConfig[],
+  variableValues?: VariableValues
 ): boolean {
-  if (!/^http:\/\//i.test(config.url.trim())) return false
+  let effectiveUrl = config.url.trim()
+  if (variableValues && !/^https?:\/\//i.test(effectiveUrl)) {
+    const resolved = substituteVariables(
+      effectiveUrl,
+      variableValues,
+      'webhookUrl'
+    )
+    if (resolved.ok) effectiveUrl = resolved.value.trim()
+  }
+  if (!/^http:\/\//i.test(effectiveUrl)) return false
   const templates = [
     config.url,
     ...Object.values(config.headers ?? {}),

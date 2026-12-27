@@ -1,9 +1,15 @@
 import {
+  isVariableSecretRef,
   missingVariables,
   renameVariableReferences,
+  resolveVariables,
+  SECRET_REF_PREFIX,
   substituteVariables,
+  variableReferences,
   variableValuesOf,
+  type AiProfile,
   type CommandConfig,
+  type HttpCommandSettings,
   type LlmConfig,
   type LlmProvider,
   type UserConfig,
@@ -12,6 +18,12 @@ import {
   type VariableValues,
 } from '@tyco/shared'
 
+/** Minimal profile shape for variable usage tracking */
+export type VariableUsageProfile = Pick<
+  AiProfile,
+  'id' | 'name' | 'http' | 'chatApprovals'
+>
+
 /**
  * What decides whether a command runs on this device: the platform, for the
  * `platforms` of a command, and the values of the variables here
@@ -19,6 +31,8 @@ import {
 export interface CommandEnvironment {
   platform: string
   variables: VariableValues
+  /** Secret ids (`var.<id>`, etc.) that have a value on this device, when known */
+  secretIds?: ReadonlySet<string>
 }
 
 /** The fields of a tool's settings that take `{{var:NAME}}` */
@@ -61,15 +75,104 @@ function commandVariableTemplates(
   return texts
 }
 
+/** The fields of a command that accept secret variables directly */
+function commandTemplateEntries(
+  operationId: string,
+  operationConfig: Record<string, unknown>
+): Array<{ template: string; canUseSecrets: boolean }> {
+  const entries: Array<{ template: string; canUseSecrets: boolean }> = []
+  for (const field of variableFieldsOf(operationId)) {
+    if (
+      operationId === 'webhook' &&
+      field === 'payloadTemplate' &&
+      operationConfig.method === 'GET'
+    )
+      continue
+    const value = operationConfig[field]
+    if (typeof value === 'string') {
+      entries.push({
+        template: value,
+        canUseSecrets:
+          operationId === 'webhook' ||
+          (operationId === 'script' && field === 'command'),
+      })
+    }
+  }
+  if (operationId === 'webhook' && operationConfig.headers) {
+    for (const value of Object.values(
+      operationConfig.headers as Record<string, unknown>
+    ))
+      if (typeof value === 'string')
+        entries.push({ template: value, canUseSecrets: true })
+  }
+  return entries
+}
+
+export interface CommandVariableIssues {
+  missing: string[]
+  cycles: string[]
+  secretNames: string[]
+}
+
+/**
+ * Variable issues that prevent `command` from running on this device: missing
+ * values (including unset secrets when `secretIds` is given), cyclic
+ * references, and misplaced or nested secret variables.
+ */
+export function commandVariableIssues(
+  command: Pick<CommandConfig, 'operationId' | 'operationConfig'>,
+  variables: VariableValues,
+  secretIds?: ReadonlySet<string>
+): CommandVariableIssues {
+  const entries = commandTemplateEntries(
+    command.operationId,
+    command.operationConfig
+  )
+  const missing = new Set<string>()
+  const cycles = new Set<string>()
+  const secretNames = new Set<string>()
+  for (const { template, canUseSecrets } of entries) {
+    const names = variableReferences(template)
+    for (const name of names) {
+      const raw = variables[name]
+      if (raw !== undefined && isVariableSecretRef(raw)) {
+        if (!canUseSecrets) {
+          secretNames.add(name)
+        } else if (
+          secretIds &&
+          !secretIds.has(raw.slice(SECRET_REF_PREFIX.length))
+        ) {
+          missing.add(name)
+        }
+      }
+    }
+    const resolved = resolveVariables(names, variables)
+    for (const name of resolved.missing) missing.add(name)
+    for (const name of resolved.cycles) cycles.add(name)
+    for (const name of resolved.nestedSecrets) secretNames.add(name)
+  }
+  return {
+    missing: [...missing],
+    cycles: [...cycles],
+    secretNames: [...secretNames],
+  }
+}
+
 /** The variables the command refers to that have no value on this device */
 export const commandMissingVariables = (
   command: Pick<CommandConfig, 'operationId' | 'operationConfig'>,
-  variables: VariableValues
-): string[] =>
-  missingVariables(
+  variables: VariableValues,
+  secretIds?: ReadonlySet<string>
+): string[] => {
+  if (secretIds) {
+    const issues = commandVariableIssues(command, variables, secretIds)
+    return [...new Set([...issues.missing, ...issues.cycles])]
+  }
+  return missingVariables(
     commandVariableTemplates(command.operationId, command.operationConfig),
     variables
   )
+}
 
 /** Whether the command runs on `platform`: it names none, or that one */
 export const isOnPlatform = (
@@ -111,18 +214,39 @@ function renameInOperationConfig(
  * URLs of the providers, which refer to it by name
  */
 export function renameVariable(
-  config: Pick<UserConfig, 'variables' | 'commands' | 'llm'>,
+  config: Pick<UserConfig, 'variables' | 'commands' | 'llm'> &
+    Partial<Pick<UserConfig, 'variableValues'>>,
   id: string,
   to: string
-): Pick<UserConfig, 'variables' | 'commands'> & { llm: LlmConfig } {
+): Pick<UserConfig, 'variables' | 'commands'> & {
+  llm: LlmConfig
+  variableValues?: Record<string, string>
+} {
   const from = config.variables.find((variable) => variable.id === id)?.name
   const variables = config.variables.map((variable) =>
     variable.id === id ? { ...variable, name: to } : variable
   )
   if (!from || from === to)
-    return { variables, commands: config.commands, llm: config.llm }
+    return {
+      variables,
+      commands: config.commands,
+      llm: config.llm,
+      ...(config.variableValues
+        ? { variableValues: config.variableValues }
+        : {}),
+    }
   return {
     variables,
+    ...(config.variableValues
+      ? {
+          variableValues: Object.fromEntries(
+            Object.entries(config.variableValues).map(([key, value]) => [
+              key,
+              renameVariableReferences(value, from, to),
+            ])
+          ),
+        }
+      : {}),
     commands: config.commands.map((command) => {
       const operationConfig = renameInOperationConfig(
         command.operationId,
@@ -152,13 +276,51 @@ export function renameVariable(
   }
 }
 
-/** The commands and providers that refer to the variable `name` */
+function commandUsesVariableId(
+  command: CommandConfig,
+  variableId: string | undefined
+): boolean {
+  if (!variableId) return false
+  if (
+    command.operationId !== 'core.aiTask' &&
+    command.operationId !== 'core.profileTask'
+  )
+    return false
+  const http = (command.operationConfig as { http?: HttpCommandSettings }).http
+  return Boolean(
+    http?.secretVariables?.some((grant) => grant.variableId === variableId)
+  )
+}
+
+function profileUsesVariableId(
+  profile: VariableUsageProfile,
+  variableId: string | undefined
+): boolean {
+  if (!variableId) return false
+  if (profile.http?.pickedSecretVariableIds?.includes(variableId)) return true
+  return Boolean(
+    profile.chatApprovals?.http?.some((approval) =>
+      approval.secretVariableIds?.includes(variableId)
+    )
+  )
+}
+
+/** The commands, providers, profiles and variables that refer to `name` */
 export function variableUsage(
   config: Pick<UserConfig, 'commands' | 'llm'> &
     Partial<Pick<UserConfig, 'variables' | 'variableValues'>>,
-  name: string
-): { commandIds: string[]; providerIds: string[]; variableIds: string[] } {
+  name: string,
+  profiles: readonly VariableUsageProfile[] = []
+): {
+  commandIds: string[]
+  providerIds: string[]
+  variableIds: string[]
+  profileIds: string[]
+} {
   const refers = (text: string) => text.includes(`{{var:${name}}}`)
+  const variableId = config.variables?.find(
+    (variable) => variable.name === name
+  )?.id
   return {
     variableIds: (config.variables ?? [])
       .filter(
@@ -168,11 +330,12 @@ export function variableUsage(
       )
       .map((variable) => variable.id),
     commandIds: config.commands
-      .filter((command) =>
-        commandVariableTemplates(
-          command.operationId,
-          command.operationConfig
-        ).some(refers)
+      .filter(
+        (command) =>
+          commandVariableTemplates(
+            command.operationId,
+            command.operationConfig
+          ).some(refers) || commandUsesVariableId(command, variableId)
       )
       .map((command) => command.id),
     providerIds: config.llm.providers
@@ -181,6 +344,9 @@ export function variableUsage(
           provider.type === 'openaiCompatible' && refers(provider.baseUrl ?? '')
       )
       .map((provider) => provider.id),
+    profileIds: profiles
+      .filter((profile) => profileUsesVariableId(profile, variableId))
+      .map((profile) => profile.id),
   }
 }
 

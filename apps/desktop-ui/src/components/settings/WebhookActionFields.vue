@@ -113,6 +113,7 @@ import { computed, inject, ref, watch } from 'vue'
 
 import { useCommandValidation } from '../../composables/use-command-validation'
 import { useI18n } from '../../composables/use-i18n'
+import { useSettingsVariables } from '../../composables/use-settings-variables'
 import { webhookOperationConfig } from '../../lib/commands/command-config'
 import {
   type WebhookHeaderRow,
@@ -149,11 +150,13 @@ function update(field: string, value: unknown) {
 
 const webhook = computed(() => webhookOperationConfig(props.command))
 const context = inject(SETTINGS_CONTEXT_KEY, null)
+const settingsVariables = useSettingsVariables()
 const urlWarnings = computed(() => [
   ...warningsOf('url'),
   ...(webhookSendsSecretOverHttp(
     webhook.value,
-    context?.draft.value.variables ?? []
+    context?.draft.value.variables ?? [],
+    settingsVariables()
   )
     ? [t('settings.actionWebhookSecretOverHttp')]
     : []),

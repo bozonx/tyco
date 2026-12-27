@@ -1836,7 +1836,9 @@
     "hintSecretNotAllowed": "{name} 是機密變數，不能在此使用",
     "createPlain": "一般變數",
     "createSecret": "機密變數",
-    "secretWhereAi": "助理的 HTTP 請求：在請求標頭中，只傳往下方設定的網站"
+    "secretWhereAi": "助理的 HTTP 請求：在請求標頭中，只傳往下方設定的網站",
+    "hintNestedSecret": "無法在其他變數中參照機密變數 {name}",
+    "usersProfiles": "設定檔：{names}"
   },
   "favorites": {
     "noMatches": "沒有相符的收藏",

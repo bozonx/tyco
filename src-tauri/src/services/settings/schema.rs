@@ -866,8 +866,12 @@ fn normalize_with_defaults(config: &mut Value, defaults: &Value) -> bool {
 /// Returns whether something was dropped.
 pub fn prune_device_references(config: &mut Value) -> bool {
     let mut is_pruned = false;
-    let variable_ids: HashSet<String> = ids(config, "/variables")
+    let plain_variable_ids: HashSet<String> = config["variables"]
+        .as_array()
         .into_iter()
+        .flatten()
+        .filter(|variable| !crate::services::variables::is_secret(variable))
+        .filter_map(|variable| variable["id"].as_str())
         .map(str::to_owned)
         .collect();
     if let Some(values) = config
@@ -875,7 +879,7 @@ pub fn prune_device_references(config: &mut Value) -> bool {
         .and_then(Value::as_object_mut)
     {
         let before = values.len();
-        values.retain(|id, _| variable_ids.contains(id));
+        values.retain(|id, _| plain_variable_ids.contains(id));
         is_pruned |= values.len() != before;
     }
     is_pruned

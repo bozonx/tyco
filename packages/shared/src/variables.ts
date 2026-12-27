@@ -307,10 +307,13 @@ function fillBody(
   template: string,
   valueOf: (token: string, name: string | undefined, isJson?: boolean) => string
 ): string {
-  if (template.trim() === ACTION_TEXT_PLACEHOLDER)
+  const trimmed = template.trim()
+  if (trimmed === ACTION_TEXT_PLACEHOLDER)
     return valueOf(ACTION_TEXT_PLACEHOLDER, undefined)
-  if (template.trim() === ACTION_SELECTION_PLACEHOLDER)
+  if (trimmed === ACTION_SELECTION_PLACEHOLDER)
     return valueOf(ACTION_SELECTION_PLACEHOLDER, undefined)
+  const singleVar = new RegExp(`^${REFERENCE_SOURCE}$`).exec(trimmed)
+  if (singleVar) return valueOf(trimmed, singleVar[1]!)
   if (isJson(fillJson(template, () => '')))
     return fillJson(template, (token, name) => valueOf(token, name, true))
   return template.replace(

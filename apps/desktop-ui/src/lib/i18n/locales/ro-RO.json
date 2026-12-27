@@ -1840,7 +1840,9 @@
     "hintSecretNotAllowed": "{name} este o variabilă secretă și nu poate fi folosită aici",
     "createPlain": "Variabilă obișnuită",
     "createSecret": "Variabilă secretă",
-    "secretWhereAi": "Cererile HTTP ale asistentului: într-un antet, doar la site-ul setat mai jos"
+    "secretWhereAi": "Cererile HTTP ale asistentului: într-un antet, doar la site-ul setat mai jos",
+    "hintNestedSecret": "Variabila secretă {name} nu poate fi referită în interiorul altei variabile",
+    "usersProfiles": "Profiluri: {names}"
   },
   "favorites": {
     "noMatches": "Nu există favorite care să se potrivească",

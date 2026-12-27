@@ -1840,7 +1840,9 @@
     "hintSecretNotAllowed": "{name} titkos változó, itt nem használható",
     "createPlain": "Szokásos változó",
     "createSecret": "Titkos változó",
-    "secretWhereAi": "Az asszisztens HTTP-kérései: fejlécben, csak a lent megadott webhelyre"
+    "secretWhereAi": "Az asszisztens HTTP-kérései: fejlécben, csak a lent megadott webhelyre",
+    "hintNestedSecret": "A(z) {name} titkos változóra nem lehet másik változón belül hivatkozni",
+    "usersProfiles": "Profilok: {names}"
   },
   "favorites": {
     "noMatches": "Nincsenek egyező kedvencek",

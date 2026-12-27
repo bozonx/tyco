@@ -35,12 +35,12 @@ pub async fn fetch<S: EventSink>(
     let (prepared, client) = if request.purpose == Some(http::FetchPurpose::ChatImage) {
         crate::services::net::image::prepare_image(&request).await?
     } else {
-        let secrets = secret_snapshot.await?;
+        let secrets = policy.bind_provider_secrets(secret_snapshot.await?);
         // the values of secret variables go to the webhooks that use them
         let secrets = if is_webhook {
             policy.bind_variable_secrets(secrets)
         } else {
-            secrets
+            policy.bind_provider_secrets(secrets)
         };
         let prepared = if is_webhook {
             let url = fill_url_secrets(&request.url, &request.url_secrets, &secrets)?;
@@ -110,7 +110,7 @@ pub async fn open_socket<S: EventSink>(
     sink: S,
 ) -> Result<u64, AppError> {
     let (task, registration) = net.register_task(owner)?;
-    let secrets = secret_snapshot.await?;
+    let secrets = policy.bind_provider_secrets(secret_snapshot.await?);
     let prepared = policy.prepare(
         Protocol::WebSocket,
         &request.url,

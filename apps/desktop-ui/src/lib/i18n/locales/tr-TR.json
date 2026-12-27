@@ -1836,7 +1836,9 @@
     "hintSecretNotAllowed": "{name} gizli bir değişkendir ve burada kullanılamaz",
     "createPlain": "Normal değişken",
     "createSecret": "Gizli değişken",
-    "secretWhereAi": "Asistanın HTTP istekleri: başlıkta, yalnızca aşağıda belirlenen siteye"
+    "secretWhereAi": "Asistanın HTTP istekleri: başlıkta, yalnızca aşağıda belirlenen siteye",
+    "hintNestedSecret": "Gizli değişken {name} başka bir değişkenin içinde referans verilemez",
+    "usersProfiles": "Profiller: {names}"
   },
   "favorites": {
     "noMatches": "Eşleşen favori yok",

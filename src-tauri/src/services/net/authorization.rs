@@ -1,6 +1,7 @@
 //! Origin authorization uses a typed policy rather than arbitrary configuration paths.
 use super::request::{prepare, prepare_webhook, request_origin, PreparedRequest, Protocol};
 use crate::errors::AppError;
+use crate::models::user_config;
 use crate::services::secrets::{origin_of, Secrets, VARIABLE_SECRET_PREFIX};
 use crate::services::variables::{self, Place, VariableValues};
 use serde_json::Value;
@@ -15,6 +16,10 @@ pub struct NetworkPolicy {
     /// The webhooks whose URL refers to a secret variable: their origin is
     /// known only with the values of the secrets, see `bind_variable_secrets`.
     secret_url_webhooks: Vec<SecretUrlWebhook>,
+    /// Current origin of each `openaiCompatible` LLM provider on this device,
+    /// by secret id (`llm.<provider id>`): keeps the key bound when a variable
+    /// in `baseUrl` changes.
+    provider_secret_origins: BTreeMap<String, Option<String>>,
     variables: VariableValues,
 }
 
@@ -39,8 +44,13 @@ impl NetworkPolicy {
                 .as_object()
                 .into_iter()
                 .flat_map(|headers| headers.values());
+            let is_get = webhook["method"]
+                .as_str()
+                .is_some_and(|method| method.eq_ignore_ascii_case("GET"));
+            let body_template = (!is_get).then_some(&webhook["payloadTemplate"]);
             let templates = headers
-                .chain([&webhook["url"], &webhook["payloadTemplate"]])
+                .chain(std::iter::once(&webhook["url"]))
+                .chain(body_template)
                 .filter_map(Value::as_str);
             let mut secret_ids: Vec<String> = Vec::new();
             for template in templates {
@@ -66,12 +76,29 @@ impl NetworkPolicy {
                 bind(&mut variable_secret_origins, id, &origin);
             }
         }
+        let provider_secret_origins = openai_compatible_providers(config)
+            .filter_map(|provider| {
+                let id = provider.get("id").and_then(Value::as_str)?;
+                let origin = provider
+                    .get("baseUrl")
+                    .and_then(Value::as_str)
+                    .and_then(|url| origin_here(url, variables, Place::Url));
+                Some((format!("llm.{id}"), origin))
+            })
+            .collect();
+        let allowed_origins = configured_template_base_urls(config)
+            .filter_map(|url| origin_here(url, variables, Place::Url))
+            .chain(
+                stt_base_urls(config)
+                    .filter_map(|url| url::Url::parse(url).ok())
+                    .filter_map(|url| origin_of(&url)),
+            )
+            .collect();
         Self {
-            allowed_origins: configured_base_urls(config)
-                .filter_map(|url| origin_here(url, variables, Place::Url))
-                .collect(),
+            allowed_origins,
             variable_secret_origins,
             secret_url_webhooks,
+            provider_secret_origins,
             variables: variables.clone(),
         }
     }
@@ -84,8 +111,7 @@ impl NetworkPolicy {
         for webhook in &self.secret_url_webhooks {
             let mut values = self.variables.clone();
             values.load_secrets(&webhook.url, || secrets.clone());
-            // a secret goes in as it is, as into the command of a script
-            let Some(origin) = origin_here(&webhook.url, &values, Place::Script) else {
+            let Some(origin) = origin_here(&webhook.url, &values, Place::WebhookUrl) else {
                 continue;
             };
             for id in &webhook.secret_ids {
@@ -95,6 +121,18 @@ impl NetworkPolicy {
         for (id, entry) in secrets.iter_mut() {
             if id.starts_with(VARIABLE_SECRET_PREFIX) {
                 entry.origins = origins.get(id).cloned().unwrap_or_default();
+            }
+        }
+        secrets
+    }
+
+    /// Updates origins of `openaiCompatible` LLM provider keys to match the
+    /// provider's resolved `baseUrl` on this device, so changing a variable in
+    /// `baseUrl` does not break the saved API key.
+    pub fn bind_provider_secrets(&self, mut secrets: Secrets) -> Secrets {
+        for (id, origin) in &self.provider_secret_origins {
+            if let Some(entry) = secrets.get_mut(id) {
+                entry.origins = origin.iter().cloned().collect();
             }
         }
         secrets
@@ -159,42 +197,61 @@ fn bind(origins: &mut BTreeMap<String, Vec<String>>, id: String, origin: &str) {
     }
 }
 
-/// Endpoints the user configured: language model providers and self-hosted
-/// speech servers. Deepgram has none and is reached through the origin its key
-/// is bound to.
-fn configured_base_urls(config: &serde_json::Value) -> impl Iterator<Item = &str> {
+/// Endpoints whose URLs may contain `{{var:NAME}}`: language model providers
+/// and enabled webhooks on this platform.
+fn configured_template_base_urls(config: &serde_json::Value) -> impl Iterator<Item = &str> {
     let llm_providers = config
         .get("llm")
         .and_then(|value| value.get("providers"))
         .and_then(serde_json::Value::as_array)
         .into_iter()
-        .flatten();
-    let stt_providers = config
-        .get("stt")
-        .and_then(|value| value.get("providers"))
-        .and_then(serde_json::Value::as_object)
-        .into_iter()
-        .flat_map(|providers| providers.values());
+        .flatten()
+        .filter_map(|entry| entry.get("baseUrl"))
+        .filter_map(serde_json::Value::as_str);
 
     let webhooks = webhooks(config)
         .filter_map(|config| config.get("url"))
         .filter_map(serde_json::Value::as_str);
 
-    llm_providers
-        .chain(stt_providers)
-        .filter_map(|entry| entry.get("baseUrl"))
-        .filter_map(serde_json::Value::as_str)
-        .chain(webhooks)
+    llm_providers.chain(webhooks)
 }
 
-/// The settings of the webhook commands of `config`.
+/// Self-hosted speech servers (literal URLs, no variable substitution).
+fn stt_base_urls(config: &serde_json::Value) -> impl Iterator<Item = &str> {
+    config
+        .get("stt")
+        .and_then(|value| value.get("providers"))
+        .and_then(serde_json::Value::as_object)
+        .into_iter()
+        .flat_map(|providers| providers.values())
+        .filter_map(|entry| entry.get("baseUrl"))
+        .filter_map(serde_json::Value::as_str)
+}
+
+fn openai_compatible_providers(config: &Value) -> impl Iterator<Item = &Value> {
+    config
+        .get("llm")
+        .and_then(|value| value.get("providers"))
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter(|provider| provider.get("type").and_then(Value::as_str) == Some("openaiCompatible"))
+}
+
+/// The settings of the enabled webhook commands of `config` on this platform.
 fn webhooks(config: &Value) -> impl Iterator<Item = &Value> {
     config
         .get("commands")
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
-        .filter(|command| command.get("operationId").and_then(Value::as_str) == Some("webhook"))
+        .filter(|command| {
+            command.get("operationId").and_then(Value::as_str) == Some("webhook")
+                && command.get("isEnabled").and_then(Value::as_bool) != Some(false)
+                && command.get("platforms").is_none_or(|p| {
+                    user_config::is_on_this_platform(&user_config::platforms_from(p))
+                })
+        })
         .filter_map(|command| command.get("operationConfig"))
 }
 

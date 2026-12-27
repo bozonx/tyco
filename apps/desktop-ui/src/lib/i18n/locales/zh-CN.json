@@ -1836,7 +1836,9 @@
     "hintSecretNotAllowed": "{name} 是机密变量，不能在此使用",
     "createPlain": "普通变量",
     "createSecret": "机密变量",
-    "secretWhereAi": "助手的 HTTP 请求：在请求头中，只发往下方设置的网站"
+    "secretWhereAi": "助手的 HTTP 请求：在请求头中，只发往下方设置的网站",
+    "hintNestedSecret": "不能在其他变量中引用机密变量 {name}",
+    "usersProfiles": "配置文件：{names}"
   },
   "favorites": {
     "noMatches": "没有匹配的收藏夹",

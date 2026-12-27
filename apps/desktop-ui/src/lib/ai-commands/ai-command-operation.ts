@@ -138,7 +138,9 @@ export function createAiCommandOperation(
       const prompt = substituteVariables(
         saved.prompt,
         deps.variables?.() ?? {},
-        'text'
+        'text',
+        text,
+        call.context?.selectionText ?? ''
       )
       if (!prompt.ok && 'cycles' in prompt)
         return {
@@ -159,18 +161,9 @@ export function createAiCommandOperation(
           messageKey: 'toast.variablesNotSet',
           message: prompt.missing.join(', '),
         }
-      const config = {
-        ...saved,
-        prompt: prompt.value.replace(
-          /{{TEXT}}|{{SELECTION}}/g,
-          (placeholder) =>
-            placeholder === ACTION_TEXT_PLACEHOLDER
-              ? text
-              : (call.context?.selectionText ?? '')
-        ),
-      }
+      const config = { ...saved, prompt: prompt.value }
       // a text already in the prompt is not sent once more as the message
-      const message = prompt.value.includes(ACTION_TEXT_PLACEHOLDER) ? '' : text
+      const message = saved.prompt.includes(ACTION_TEXT_PLACEHOLDER) ? '' : text
       const chain = [
         ...(call.callerCommandIds ?? []),
         ...(call.command ? [call.command.id] : []),

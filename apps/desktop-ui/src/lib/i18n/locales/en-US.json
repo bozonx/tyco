@@ -1840,7 +1840,9 @@
     "hintSecretNotAllowed": "{name} is a secret variable and cannot be used here",
     "createPlain": "Ordinary variable",
     "createSecret": "Secret variable",
-    "secretWhereAi": "HTTP requests of the assistant: in a header, only to the site set below"
+    "secretWhereAi": "HTTP requests of the assistant: in a header, only to the site set below",
+    "hintNestedSecret": "Secret variable {name} cannot be referenced inside another variable",
+    "usersProfiles": "Profiles: {names}"
   },
   "favorites": {
     "noMatches": "No matching favorites",

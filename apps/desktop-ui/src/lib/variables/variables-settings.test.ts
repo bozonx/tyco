@@ -194,6 +194,7 @@ describe('variables settings', () => {
     expect(variableUsage(draft, 'NOTES_DIR')).toEqual({
       commandIds: ['save', 'hook', 'ask'],
       providerIds: ['local'],
+      profileIds: [],
       variableIds: [],
     })
     // the body of a GET request is not sent
@@ -222,11 +223,13 @@ describe('variables settings', () => {
     ).toEqual({
       commandLabels: ['SAVE', 'HOOK', 'ASK'],
       providerLabels: ['openaiCompatible'],
+      profileLabels: [],
       variableNames: ['CHILD'],
     })
     expect(variableUsers(draft, 'CHILD', (command) => command.id)).toEqual({
       commandLabels: [],
       providerLabels: [],
+      profileLabels: [],
       variableNames: [],
     })
   })
@@ -283,7 +286,7 @@ describe('variables settings', () => {
       variableReferenceIssues(['{{var:NESTED}}'], draft, {
         canUseSecrets: true,
       })
-    ).toEqual([{ kind: 'secretNotAllowed', name: 'TOKEN' }])
+    ).toEqual([{ kind: 'nestedSecret', name: 'TOKEN' }])
   })
 })
 

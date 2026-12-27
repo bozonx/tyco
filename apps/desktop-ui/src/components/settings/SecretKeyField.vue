@@ -1,6 +1,7 @@
 <template>
   <div class="secret-key-field" @keydown.enter.prevent="saveTyped">
     <FieldInput
+      ref="inputRef"
       class="flex-1"
       type="password"
       :model-value="modelValue"
@@ -46,6 +47,8 @@ const props = defineProps<{
 const emit = defineEmits<{ (e: 'update:modelValue', value: string): void }>()
 const { t } = useI18n()
 const isBusy = ref(false)
+const inputRef = ref<{ focus?: () => void } | null>(null)
+defineExpose({ focus: () => inputRef.value?.focus?.() })
 async function run(action: () => Promise<void>) {
   if (isBusy.value) return
   isBusy.value = true
