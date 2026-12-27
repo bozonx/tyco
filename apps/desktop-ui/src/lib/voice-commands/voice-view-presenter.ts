@@ -5,6 +5,7 @@ import {
   openCommandParameters,
   parameterValues,
 } from '../operations/command-parameters'
+import { operationCallConfig } from '../operations/operation-input'
 import type {
   OperationCommandParameter,
   OperationLookup,
@@ -27,11 +28,13 @@ export interface VoiceNotice {
 export const voiceParameters = (
   command: CommandConfig,
   operations: OperationLookup
-): readonly OperationCommandParameter[] =>
-  openCommandParameters(
-    operations.get(command.operationId),
-    command.operationConfig
-  )
+): readonly OperationCommandParameter[] => {
+  const tool = operations.get(command.operationId)
+  const effectiveConfig = tool
+    ? operationCallConfig(tool, command.operationConfig)
+    : command.operationConfig
+  return openCommandParameters(tool, effectiveConfig)
+}
 
 export const parameterDisplayLabel = (
   parameter: OperationCommandParameter,
@@ -120,7 +123,8 @@ export const voiceCommandPhrases = (
 }
 
 /** Errors the app describes itself come as message keys, see the model */
-const MESSAGE_KEY = /^(?:voiceCommands|toast)\.[\w.]+$/u
+const MESSAGE_KEY =
+  /^(?:voiceCommands|toast|commands|selection|plugin)\.[\w.]+$/u
 
 export function resolveVoiceNotice(
   state: {

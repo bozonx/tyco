@@ -47,6 +47,8 @@ import { useI18n } from '../../composables/use-i18n'
 import { usePluginVoiceCommands } from '../../composables/use-plugin-voice-commands'
 import { useSettingsContext } from '../../composables/use-settings-context'
 import { commandLabel } from '../../lib/commands/command-runtime'
+import { openCommandParameters } from '../../lib/operations/command-parameters'
+import { operationCallConfig } from '../../lib/operations/operation-input'
 import type { RegisteredOperation } from '../../lib/operations/operation-types'
 import { effectiveVoiceCommands } from '../../lib/voice-commands/effective-voice-commands'
 import {
@@ -78,10 +80,14 @@ const toolLabel = (tool: RegisteredOperation) =>
   tool.labelKey ? t(tool.labelKey) : (tool.label ?? tool.id)
 
 /** The phrases of the operation in the UI language, shown while none is set */
-const defaultPhrases = (tool: RegisteredOperation) =>
-  tool.voicePhrasesKey
-    ? grammarVariants(t(tool.voicePhrasesKey)).join('\n')
-    : ''
+const defaultPhrases = (tool: RegisteredOperation) => {
+  if (!tool.voicePhrasesKey) return ''
+  const [param] = openCommandParameters(tool, operationCallConfig(tool, {}))
+  const raw = param
+    ? t(tool.voicePhrasesKey, { [param.name]: `{${param.name}}` })
+    : t(tool.voicePhrasesKey)
+  return grammarVariants(raw).join('\n')
+}
 
 const catalog = computed(() =>
   effectiveVoiceCommands(draft.value, pluginVoiceCommands(draft.value))

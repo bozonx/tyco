@@ -73,10 +73,15 @@ const insertInvocation: Invocation = {
 }
 
 const succeeded: InvocationOutcome = { success: true }
-const failed = (message: string, code?: string): InvocationOutcome => ({
+const failed = (
+  message: string,
+  code?: string,
+  messageKey?: string
+): InvocationOutcome => ({
   success: false,
   message,
   ...(code ? { code } : {}),
+  ...(messageKey ? { messageKey } : {}),
 })
 
 const cancelled: InvocationOutcome = {
@@ -178,10 +183,11 @@ export function createInvocationRunner(deps: InvocationRunnerDependencies) {
     const result = await invoke(invocation, text, options)
     if (result.cancelled) return cancelled
     if (!result.ok) {
-      report(result)
+      if (options.notifyFailure !== false) report(result)
       return failed(
         result.failure ?? result.message ?? result.messageKey ?? 'Failed',
-        result.code
+        result.code,
+        options.notifyFailure === false ? result.messageKey : undefined
       )
     }
     if (result.content !== undefined) {

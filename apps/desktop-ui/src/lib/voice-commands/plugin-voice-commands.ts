@@ -4,6 +4,8 @@ import type {
   PluginVoiceConfig,
 } from '@tyco/shared'
 import type { RegisteredOperation } from '../operations/operation-types'
+import { openCommandParameters } from '../operations/command-parameters'
+import { operationCallConfig } from '../operations/operation-input'
 import { grammarVariants } from './voice-resolver'
 
 /** Plugin voice calls are commands of no library: their ids never collide */
@@ -74,8 +76,16 @@ export function pluginVoiceCommands(
     .flatMap((tool): CommandConfig[] => {
       const config = pluginVoiceConfig(deps.plugins, tool)
       if (!config.isEnabled) return []
-      const phrases = pluginVoicePhrases(tool, config, deps.messagesOf)
-      if (!phrases.length) return []
+      const ownPhrases = config.phrases
+        .map((phrase) => phrase.trim())
+        .filter(Boolean)
+      const hasOpenParams =
+        openCommandParameters(tool, operationCallConfig(tool, {})).length > 0
+      const phrases =
+        !ownPhrases.length && hasOpenParams
+          ? []
+          : pluginVoicePhrases(tool, config, deps.messagesOf)
+      if (!phrases.length && !hasOpenParams) return []
       return [
         {
           id: pluginVoiceCommandId(tool.id),

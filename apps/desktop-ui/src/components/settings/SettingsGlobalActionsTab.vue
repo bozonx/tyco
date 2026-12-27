@@ -616,8 +616,14 @@ function rowError(id: string): string | undefined {
 }
 
 function setShortcut(id: string, shortcut: string) {
-  // every hotkey counts, those of hidden rows too
-  const duplicate = duplicateHotkey(allRows.value, id, shortcut)
+  // Check duplicates across active hotkeys; skip disabled/dev-gated rows
+  const activeRows = allRows.value.filter(
+    (row) =>
+      (row.id !== 'voiceCommands' || userConfig.value.isInDevelopment) &&
+      (row.id !== 'dialog' ||
+        (userConfig.value.isInDevelopment && userConfig.value.dialog.isEnabled))
+  )
+  const duplicate = duplicateHotkey(activeRows, id, shortcut)
   if (duplicate) {
     const action = allRows.value.find((row) => row.id === duplicate)
     rowErrors.value = {

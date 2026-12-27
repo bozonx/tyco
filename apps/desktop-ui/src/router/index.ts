@@ -127,6 +127,12 @@ const router = createRouter({
 
 router.beforeEach((to) => {
   if (
+    to.path === APP_ROUTES.VOICE_COMMANDS.path &&
+    !useDesktopStore().userConfig.isInDevelopment
+  ) {
+    return APP_ROUTES.HOME.path
+  }
+  if (
     to.path === APP_ROUTES.CHAT.path &&
     to.query.profile &&
     !useDesktopStore().userConfig.isInDevelopment

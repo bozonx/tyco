@@ -1,10 +1,11 @@
 import { type CommandConfig, commandTakesSelection } from '@tyco/shared'
-import { i18n } from '../i18n'
+import { i18n, translate } from '../i18n'
 import { messages } from '../i18n/messages'
 import {
   commandTakesText,
   isCommandAvailable,
 } from '../commands/command-runtime'
+import { operationCallConfig } from '../operations/operation-input'
 import type {
   OperationCommandParameter,
   OperationLookup,
@@ -29,6 +30,8 @@ export interface VoiceRoute {
   phrase: string
   suffix?: string
   parameters: readonly VoiceParameter[]
+  /** Only considered when `pinnedCommandId === commandId` (e.g. 2nd+ parameter) */
+  pinnedOnly?: boolean
 }
 
 export interface VoiceCandidate {
@@ -71,6 +74,7 @@ const segmenter =
  */
 const normalizeWord = (word: string) =>
   word
+    .normalize('NFKC')
     .toLowerCase()
     .replace(/\u0307/g, '')
     .replace(/\u0451/g, '\u0435')
@@ -266,6 +270,7 @@ function resolveFrom(
       ? [...(index.byFirstWord.get(firstWord) ?? []), ...index.emptyPhrase]
       : routes
   for (const route of activeRoutes) {
+    if (route.pinnedOnly && route.commandId !== pinnedCommandId) continue
     const routeWordList = routeWords(route)
     const rawPhrase = routeWordList.phrase
     const suffixWords = routeWordList.suffix
@@ -321,7 +326,10 @@ function resolveFrom(
               offset: m.offset + valueWords.length,
               skipped: m.skipped,
             })
-          } else if (phrase.length > 0 && tail.length > valueWords.length) {
+          } else if (
+            (phrase.length > 0 || skipPhrase || route.pinnedOnly) &&
+            tail.length > valueWords.length
+          ) {
             // Skip at most 2 filler/hesitation words before the spoken parameter value
             const maxSkip = Math.min(2, tail.length - valueWords.length)
             for (let skip = 1; skip <= maxSkip; skip++) {
@@ -337,7 +345,7 @@ function resolveFrom(
         }
       }
       if (!next.length) {
-        if (!phrase.length) {
+        if (!phrase.length && !skipPhrase && !route.pinnedOnly) {
           failedToMatchLeadingParameter = true
           break
         }
@@ -608,7 +616,11 @@ function commandRoutes(
 ): VoiceRoute[] {
   const own = command.phrases.filter((phrase) => words(phrase).length)
   const tool = operations.get(command.operationId)
-  const [parameter] = openCommandParameters(tool, command.operationConfig)
+  const effectiveConfig = tool
+    ? operationCallConfig(tool, command.operationConfig)
+    : command.operationConfig
+  const open = openCommandParameters(tool, effectiveConfig)
+  const [parameter, ...restParameters] = open
   if (!parameter)
     return own.map((phrase) => ({
       commandId: command.id,
@@ -649,6 +661,31 @@ function commandRoutes(
               : {}),
           })
         )
+    for (const extraParam of restParameters) {
+      const extraValues = Object.entries(parameterVariants(locale, extraParam))
+      for (const [value, spoken] of extraValues) {
+        routes.push({
+          commandId: command.id,
+          phrase: '',
+          pinnedOnly: true,
+          parameters: [
+            {
+              name: extraParam.name,
+              value,
+              variants: parameterSpokenVariants(
+                localeId,
+                extraParam,
+                value,
+                spoken
+              ),
+              ...(extraParam.preferVoiceValue
+                ? { preferValue: extraParam.preferVoiceValue }
+                : {}),
+            },
+          ],
+        })
+      }
+    }
   }
   return routes
 }
@@ -722,12 +759,14 @@ export function voiceParameterIssue(
   command: CommandConfig,
   operations: OperationLookup
 ): VoiceParameterIssue | undefined {
-  const open = openCommandParameters(
-    operations.get(command.operationId),
-    command.operationConfig
-  )
+  const tool = operations.get(command.operationId)
+  const effectiveConfig = tool
+    ? operationCallConfig(tool, command.operationConfig)
+    : command.operationConfig
+  const open = openCommandParameters(tool, effectiveConfig)
   if (!open.length) return undefined
-  if (!commandRoutes(command, operations).length) return 'unspeakable-parameter'
+  if (!commandRoutes(command, operations).some((route) => !route.pinnedOnly))
+    return 'unspeakable-parameter'
   return open.length > 1 ? 'unspoken-parameters' : undefined
 }
 
@@ -745,11 +784,14 @@ export function voiceInputIssue(
   if (commandTakesSelection(command) && !context?.selectionText?.trim()) {
     return 'missing-selection'
   }
+  const tool = operations.get(command.operationId)
+  const effectiveConfig = tool
+    ? operationCallConfig(tool, command.operationConfig)
+    : command.operationConfig
   if (
-    openCommandParameters(
-      operations.get(command.operationId),
-      command.operationConfig
-    ).some((parameter) => !parameters[parameter.name])
+    openCommandParameters(tool, effectiveConfig).some(
+      (parameter) => parameter.required !== false && !parameters[parameter.name]
+    )
   )
     return 'missing-parameter'
 
@@ -777,15 +819,20 @@ export function voiceEnabledPatch(
 ): Partial<CommandConfig> {
   const hasPhrases = command.phrases.some((phrase) => phrase.trim())
   const name = command.name.trim()
+  const tool = operations.get(command.operationId)
+  const effectiveConfig = tool
+    ? operationCallConfig(tool, command.operationConfig)
+    : command.operationConfig
   if (
     !isEnabled ||
     hasPhrases ||
-    !name ||
-    openCommandParameters(
-      operations.get(command.operationId),
-      command.operationConfig
-    ).length
+    openCommandParameters(tool, effectiveConfig).length
   )
     return { isVoiceEnabled: isEnabled }
+  if (tool?.defaultPhrasesKey) {
+    const suggested = grammarVariants(translate(tool.defaultPhrasesKey))
+    if (suggested.length) return { isVoiceEnabled: true, phrases: suggested }
+  }
+  if (!name) return { isVoiceEnabled: isEnabled }
   return { isVoiceEnabled: true, phrases: [name] }
 }

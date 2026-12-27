@@ -177,7 +177,9 @@ describe('separate voice command overlay', () => {
       await flushPromises()
     }
     await release()
-    expect(mocks.finish).toHaveBeenCalledExactlyOnceWith('run')
+    expect(mocks.finish).toHaveBeenCalledExactlyOnceWith('run', {
+      allowUnrecognized: true,
+    })
     voice.stage = 'review'
     await release()
     expect(mocks.run).not.toHaveBeenCalled()
@@ -535,7 +537,7 @@ describe('separate voice command overlay', () => {
       new KeyboardEvent('keydown', { key: 'q', code: 'KeyQ' })
     )
     await flushPromises()
-    expect(mocks.pinParameter).toHaveBeenCalledWith('language', 'es-AR')
+    expect(mocks.pinParameter).toHaveBeenCalledWith('language', 'en-US')
 
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace' }))
     await flushPromises()

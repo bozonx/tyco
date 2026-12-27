@@ -136,20 +136,19 @@ export const useVoiceCommandsStore = defineStore('voiceCommands', () => {
             .run(current, text, {
               source: 'voice',
               signal: runSignal,
+              notifyFailure: false,
               onOutput: (output) => {
                 producedOutput = output
               },
               ...(context ? { context } : {}),
-              ...(Object.keys(parameters).length
-                ? { input: { text, ...parameters } }
-                : {}),
+              ...(Object.keys(parameters).length ? { parameters } : {}),
             })
             .catch((cause: unknown): InvocationOutcome => ({
               success: false,
               message: errorMessage(cause),
             }))
       )
-      const outcome: InvocationOutcome = limited.isTimedOut
+      const rawOutcome: InvocationOutcome = limited.isTimedOut
         ? {
             success: false,
             code: TIMED_OUT_CODE,
@@ -158,6 +157,17 @@ export const useVoiceCommandsStore = defineStore('voiceCommands', () => {
             }),
           }
         : limited.value
+      const outcome: InvocationOutcome =
+        !rawOutcome.success && !rawOutcome.cancelled && rawOutcome.messageKey
+          ? {
+              ...rawOutcome,
+              message:
+                rawOutcome.message &&
+                rawOutcome.message !== rawOutcome.messageKey
+                  ? `${translate(rawOutcome.messageKey)}: ${rawOutcome.message}`
+                  : translate(rawOutcome.messageKey),
+            }
+          : rawOutcome
       const sink = resolveSink(current, {
         source: 'voice',
         output: tools.get(current.operationId)?.voiceOutputAction,

@@ -153,9 +153,19 @@
             <template v-else>
               <template v-for="item in liveParameterItems" :key="item.name">
                 <span class="voice-pipeline-sep" aria-hidden="true">›</span>
-                <div class="voice-pipeline-chip voice-param-chip is-set">
+                <button
+                  type="button"
+                  class="voice-pipeline-chip voice-param-chip is-set is-clickable"
+                  @click="voice.clearParameter(item.name)"
+                >
                   <span class="voice-pipeline-label">{{ item.label }}</span>
-                </div>
+                  <AppIcon
+                    icon="mdi:close"
+                    size="xs"
+                    class="voice-pipeline-clear"
+                    aria-hidden="true"
+                  />
+                </button>
               </template>
               <template v-if="voice.activeParameter">
                 <span class="voice-pipeline-sep" aria-hidden="true">›</span>
@@ -246,8 +256,11 @@
               v-else-if="isCapturingTextPhase"
               class="voice-live-text-container"
               :class="{ 'is-editable': canEditText }"
+              :role="canEditText ? 'button' : undefined"
+              :tabindex="canEditText ? 0 : undefined"
               :title="canEditText ? t('voiceCommands.editTextHint') : undefined"
               @click="editText"
+              @keydown.enter.prevent="canEditText && editText()"
             >
               <LiveTranscript
                 class="voice-live"
@@ -478,9 +491,38 @@ const liveParameterItems = computed(() => {
   })
 })
 
+const dynamicParameterOptions = ref<{ id: string; name: string }[]>([])
+
+watch(
+  () => [voice.activeCommand?.id, voice.activeParameter?.name] as const,
+  async () => {
+    dynamicParameterOptions.value = []
+    const param = voice.activeParameter
+    const cmd = voice.activeCommand
+    if (!param?.getOptions || !cmd) return
+    try {
+      const opts = await param.getOptions({
+        config: cmd.operationConfig,
+        selectedParameters: voice.activeParameters,
+      })
+      if (voice.activeParameter?.name !== param.name) return
+      dynamicParameterOptions.value = opts.map((opt) => ({
+        id: opt.value,
+        name: opt.labelKey ? t(opt.labelKey) : (opt.label ?? opt.value),
+      }))
+    } catch {
+      dynamicParameterOptions.value = []
+    }
+  },
+  { immediate: true }
+)
+
 const activeParameterOptions = computed(() => {
   if (!voice.activeParameter) return []
-  const options = voiceParameterOptions(voice.activeParameter, t)
+  const staticOptions = voiceParameterOptions(voice.activeParameter, t)
+  const options = staticOptions.length
+    ? staticOptions
+    : dynamicParameterOptions.value
   if (voice.activeParameter.name !== 'language') return options
   const favorites = Object.values(
     desktopStore.userConfig?.translation?.targetLanguages ?? {}
@@ -551,7 +593,8 @@ const displayTranscript = computed(() => {
   if (committed.length >= offset) {
     return { committed: committed.slice(offset).trimStart(), draft }
   }
-  const separator = committed && draft ? 1 : 0
+  const full = liveTranscriptText(voice.liveTranscript)
+  const separator = Math.max(0, full.length - committed.length - draft.length)
   const rest = Math.max(0, offset - committed.length - separator)
   return { committed: '', draft: draft.slice(rest).trimStart() }
 })
@@ -687,7 +730,10 @@ watch(
  * recording and runs a recognized command, or runs the reviewed one.
  */
 const finishHotkey = useVoiceFinishSignal(
-  () => 'voiceCommands',
+  () =>
+    desktopStore.desktopState.mode === 'voiceCommands'
+      ? 'voiceCommands'
+      : undefined,
   () => {
     if (voice.stage === 'recording') void voice.finish('run')
     else if (voice.stage === 'review') {
@@ -697,7 +743,8 @@ const finishHotkey = useVoiceFinishSignal(
   },
   // Push-to-Talk: letting go stops the recording; it never runs a review
   () => {
-    if (voice.stage === 'recording') void voice.finish('run')
+    if (voice.stage === 'recording')
+      void voice.finish('run', { allowUnrecognized: true })
   }
 )
 const finishHotkeyHint = computed(() =>
@@ -728,10 +775,9 @@ const onKeyDown = (event: KeyboardEvent) => {
     const target = event.target
     if (
       target instanceof Element &&
-      (target.closest(
+      target.closest(
         'input, textarea, [contenteditable="true"], [role="textbox"]'
-      ) ||
-        target.closest('button, [role="menu"], [role="menuitem"], a'))
+      )
     ) {
       return
     }
@@ -739,18 +785,26 @@ const onKeyDown = (event: KeyboardEvent) => {
       event.preventDefault()
       editText()
       return
-    } else if (event.code === 'Space' || event.key === 'Enter') {
-      event.preventDefault()
-      if (canSubmitLive.value) {
-        void voice.finish('run')
-      }
-      return
-    } else if (event.key === 'Backspace') {
+    }
+    if (event.key === 'Backspace') {
       if (voice.canStepBack) {
         event.preventDefault()
         void voice.stepBack()
         return
       }
+    }
+    if (
+      target instanceof Element &&
+      target.closest('button, [role="menu"], [role="menuitem"], a')
+    ) {
+      return
+    }
+    if (event.code === 'Space' || event.key === 'Enter') {
+      event.preventDefault()
+      if (canSubmitLive.value) {
+        void voice.finish('run')
+      }
+      return
     }
 
     if (!event.repeat && isPlainKey(event)) {

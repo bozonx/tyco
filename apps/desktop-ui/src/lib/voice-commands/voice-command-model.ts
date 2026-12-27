@@ -15,6 +15,7 @@ import {
 } from '../stt/live-transcript'
 import type { OperationLookup } from '../operations/operation-types'
 import { openCommandParameters } from '../operations/command-parameters'
+import { operationCallConfig } from '../operations/operation-input'
 import type { TimerDependencies } from '../timers/single-timer'
 import {
   AUTO_STOP_WARNING_MS,
@@ -170,14 +171,20 @@ export function createVoiceCommandModel(deps: VoiceCommandDependencies) {
     }
     return transcript.value
   })
+  const openParametersOf = (cmd: CommandConfig | undefined) => {
+    if (!cmd) return []
+    const tool = deps.operations.get(cmd.operationId)
+    const effectiveConfig = tool
+      ? operationCallConfig(tool, cmd.operationConfig)
+      : cmd.operationConfig
+    return openCommandParameters(tool, effectiveConfig)
+  }
   const pinnedCommand = computed(() => findCommand(pinnedCommandId.value))
   const pinnedNeedsSpokenParameter = computed(() => {
     if (!pinnedCommand.value) return false
-    const open = openCommandParameters(
-      deps.operations.get(pinnedCommand.value.operationId),
-      pinnedCommand.value.operationConfig
+    return openParametersOf(pinnedCommand.value).some(
+      (param) => !pinnedParameters.value[param.name]
     )
-    return open.some((param) => !pinnedParameters.value[param.name])
   })
   const sliceAfterPin = (fullText: string) => {
     const raw = fullText.slice(pinnedTextOffset.value)
@@ -215,10 +222,9 @@ export function createVoiceCommandModel(deps: VoiceCommandDependencies) {
     const failed = resolution.value.failedParameter
     const command = failed && findCommand(failed.commandId)
     return command
-      ? openCommandParameters(
-          deps.operations.get(command.operationId),
-          command.operationConfig
-        ).find((parameter) => parameter.name === failed.name)
+      ? openParametersOf(command).find(
+          (parameter) => parameter.name === failed.name
+        )
       : undefined
   })
   const activeCandidate = computed<VoiceCandidate | undefined>(() => {
@@ -292,12 +298,7 @@ export function createVoiceCommandModel(deps: VoiceCommandDependencies) {
     return { ...candidateParams, ...pinnedParameters.value }
   })
   const activeOpenParameters = computed(() =>
-    activeCommand.value
-      ? openCommandParameters(
-          deps.operations.get(activeCommand.value.operationId),
-          activeCommand.value.operationConfig
-        )
-      : []
+    openParametersOf(activeCommand.value)
   )
   const activeParameter = computed(() =>
     activeOpenParameters.value.find(
@@ -561,7 +562,8 @@ export function createVoiceCommandModel(deps: VoiceCommandDependencies) {
     brokenBy?: string,
     expected?: VoiceCandidate,
     savingTranscript?: Promise<unknown>,
-    sessionGeneration?: number
+    sessionGeneration?: number,
+    allowUnrecognized = false
   ) => {
     transcript.value = text
     liveTranscript.value = { committed: text, draft: '' }
@@ -631,7 +633,7 @@ export function createVoiceCommandModel(deps: VoiceCommandDependencies) {
       if (
         !brokenBy &&
         intent === 'run' &&
-        isSameCall(candidate, expected) &&
+        (isSameCall(candidate, expected) || (allowUnrecognized && !expected)) &&
         !candidate.commandOffset &&
         canRun.value
       ) {
@@ -648,7 +650,10 @@ export function createVoiceCommandModel(deps: VoiceCommandDependencies) {
     if (brokenBy) error.value = brokenBy
   }
 
-  const finish = async (intent: VoiceCommandFinishIntent = 'run') => {
+  const finish = async (
+    intent: VoiceCommandFinishIntent = 'run',
+    options?: { allowUnrecognized?: boolean }
+  ) => {
     if (stage.value !== 'recording') return
     // what the user asked to run, as shown when they asked
     const expected =
@@ -674,7 +679,15 @@ export function createVoiceCommandModel(deps: VoiceCommandDependencies) {
       if (current !== generation || disposed) return
       if (!finalText.trim()) {
         if (pinnedCommandId.value) {
-          await review('', intent, interruption, expected, undefined, current)
+          await review(
+            '',
+            intent,
+            interruption,
+            expected,
+            undefined,
+            current,
+            options?.allowUnrecognized
+          )
           return
         }
         error.value = interruption ?? 'voiceCommands.nothingHeard'
@@ -684,7 +697,15 @@ export function createVoiceCommandModel(deps: VoiceCommandDependencies) {
       // the only copy of what was said: it cannot be dictated the same way
       // twice, and the review may end without running anything
       const saving = deps.saveTranscript?.(finalText).catch(() => undefined)
-      await review(finalText, intent, interruption, expected, saving, current)
+      await review(
+        finalText,
+        intent,
+        interruption,
+        expected,
+        saving,
+        current,
+        options?.allowUnrecognized
+      )
     } catch (cause) {
       if (current !== generation || disposed) return
       errorCause.value = cause
@@ -805,24 +826,15 @@ export function createVoiceCommandModel(deps: VoiceCommandDependencies) {
 
   /** There is a step of the command to go back to before leaving the window */
   const canStepBack = computed(
-    () =>
-      (stage.value === 'recording' && Boolean(activeCommand.value)) ||
-      (stage.value === 'review' && Boolean(command.value))
+    () => stage.value === 'recording' && Boolean(activeCommand.value)
   )
 
   /**
-   * Goes one step back: the review of the text returns to speaking it, a spoken
-   * value or the command is dropped and spoken anew. False when there is no
-   * step to go back to
+   * Goes one step back during recording: a spoken value or the command is
+   * dropped and spoken anew. False when there is no step to go back to
    */
   const stepBack = async (): Promise<boolean> => {
     if (!canStepBack.value) return false
-    if (stage.value === 'review') {
-      const reviewed = command.value!
-      const values = { ...(selected.value?.parameters ?? {}) }
-      await recordFrom(reviewed.id, values)
-      return true
-    }
     const heard = activeOpenParameters.value.filter(
       (param) => activeParameters.value[param.name]
     )

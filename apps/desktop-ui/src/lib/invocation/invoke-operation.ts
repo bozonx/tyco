@@ -190,8 +190,28 @@ export function createOperationInvoker(deps: OperationInvokerDependencies) {
           failure: parsed.message ?? parsed.messageKey ?? 'Invalid input',
         }
       }
+      const hasParameters = Boolean(
+        options.parameters && Object.keys(options.parameters).length > 0
+      )
+      const finalInput =
+        options.input === undefined && hasParameters
+          ? { ...parsed.input, ...options.parameters }
+          : parsed.input
+      if (options.input === undefined && hasParameters) {
+        const paramErrors = validateOperationInput(
+          commandInputSchema(tool, invocation.operationConfig),
+          finalInput
+        )
+        if (paramErrors.length)
+          return {
+            ok: false,
+            code: 'InvalidInput',
+            failure: paramErrors.join('; '),
+            message: paramErrors.join('; '),
+          }
+      }
       const result = await tool.run({
-        input: parsed.input,
+        input: finalInput,
         config,
         editorSnapshot: options.editorSnapshot,
         source: options.source ?? 'menu',

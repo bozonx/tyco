@@ -785,14 +785,14 @@ describe('stepping back', () => {
     expect(model.activeParameter.value?.name).toBe('language')
   })
 
-  it('returns from the review of the text to speaking it', async () => {
+  it('does not restart recording on stepBack from review', async () => {
     const { model } = setup()
     await model.start()
     await model.finish('review')
     expect(model.command.value?.id).toBe('note')
-    expect(await model.stepBack()).toBe(true)
-    expect(model.stage.value).toBe('recording')
-    expect(model.activeCommand.value?.id).toBe('note')
+    expect(model.canStepBack.value).toBe(false)
+    expect(await model.stepBack()).toBe(false)
+    expect(model.stage.value).toBe('review')
   })
 
   it('recognizes a spoken parameter after pinning a command or stepping back', async () => {

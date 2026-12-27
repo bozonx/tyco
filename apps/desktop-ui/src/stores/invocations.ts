@@ -11,6 +11,7 @@ import {
 } from '../lib/invocation/invocation-runner'
 import type { InvocationOptions } from '../lib/invocation/invocation-types'
 import { translationMetaOf } from '../lib/translation/translation-meta'
+import { useDesktopStore } from './desktop'
 import { useIpcStore } from './ipc'
 import { MenuModals, useMenuModalsStore } from './menu-modals'
 import { useOperationsStore } from './operations'
@@ -23,6 +24,7 @@ import { useOperationsStore } from './operations'
 export function useInvocationRunnerDependencies(
   options: { isResultFinal?: boolean } = {}
 ): InvocationRunnerDependencies {
+  const desktopStore = useDesktopStore()
   const ipcStore = useIpcStore()
   const menuModalsStore = useMenuModalsStore()
   const operationsStore = useOperationsStore()
@@ -30,6 +32,10 @@ export function useInvocationRunnerDependencies(
 
   return {
     operations: operationsStore,
+    language: () => {
+      const lang = desktopStore.userConfig?.stt?.providers?.deepgram?.language
+      return lang && lang !== 'auto' ? lang : undefined
+    },
     showToast: (message, type) => {
       toastKey(message, type)
     },
