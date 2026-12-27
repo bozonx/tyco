@@ -398,7 +398,13 @@ fn scrub_journal_files(
         if !pick(&name) || !entry.path().is_file() {
             continue;
         }
-        let content = fs::read_to_string(entry.path())?;
+        let content = match fs::read_to_string(entry.path()) {
+            Ok(content) => content,
+            Err(error) => {
+                log::warn!("Skipping unreadable memory journal {name}: {error}");
+                continue;
+            }
+        };
         let scrubbed = erase_lines(&content, |file, at, text| tombstones.erases(file, at, text));
         if scrubbed != content {
             write_private(&entry.path(), &scrubbed)?;
@@ -605,6 +611,9 @@ fn prune_old_journals(dir: &Path, now: DateTime<FixedOffset>) {
             continue;
         }
         let path = entry.path();
+        if crate::services::storage::user_data::ensure_write_allowed(&path).is_err() {
+            continue;
+        }
         match fs::remove_file(&path) {
             Ok(()) => crate::services::storage::watcher::deleted(&path),
             Err(error) => log::warn!("Could not remove the memory journal {name}: {error}"),

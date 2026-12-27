@@ -72,7 +72,9 @@ impl ConversationFiles<'_> {
             ));
         }
         if meta.is_dir() {
-            scoped_io::ensure_no_repository(&source_parent.open_dir(source_name)?, from)?;
+            let dir = source_parent.open_dir(source_name)?;
+            scoped_io::ensure_no_repository(&dir, from)?;
+            scoped_io::ensure_no_sensitive(&dir, self.sensitive(), from)?;
         }
         let (destination_parent, destination_name) = destination.parent(true)?;
         match destination_parent.symlink_metadata(destination_name) {
@@ -120,6 +122,7 @@ impl ConversationFiles<'_> {
                 "A profile command cannot preview a file change",
             ));
         }
+        self.ensure_tool_allowed(&request)?;
         match &request {
             AiFileToolRequest::WriteFile { path, .. }
             | AiFileToolRequest::EditFile { path, .. } => self.ensure_writable(path)?,
@@ -129,13 +132,16 @@ impl ConversationFiles<'_> {
             AiFileToolRequest::WriteFile {
                 path,
                 content,
+                create_only,
                 read_version,
-                ..
             } => {
                 ensure_write_size(content.len())?;
                 let target = self.resolve(&path, Access::Write, true)?;
                 let before = match existing_text_file(&target, &path)? {
                     Some(()) => {
+                        if create_only {
+                            return Err(AppError::invalid_input(format!("{path} already exists")));
+                        }
                         let existing = read_existing_text(&target, &path)?;
                         ensure_read_version(&path, &existing.version, read_version.as_deref())?;
                         Some(existing.text)
@@ -281,7 +287,7 @@ pub(in crate::services::ai_tools) fn apply_edit(
         if !text.contains(old_text) && text.contains("\r\n") && !old_text.contains("\r\n") {
             (
                 old_text.replace('\n', "\r\n"),
-                new_text.replace('\n', "\r\n"),
+                new_text.replace("\r\n", "\n").replace('\n', "\r\n"),
             )
         } else {
             (old_text.to_string(), new_text.to_string())

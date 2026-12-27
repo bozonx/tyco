@@ -24,10 +24,14 @@ function coversWaitingRequest(
 ): boolean {
   if (other.canAllowSession === false || other.canAllowBatch === false)
     return false
-  if (answered.leakTarget) return other.leakTarget === answered.leakTarget
-  if (other.leakTarget || other.approvalKey !== answered.approvalKey)
+  const hasHttpApproval = Boolean(answered.httpApproval || other.httpApproval)
+  if (answered.leakTarget) {
+    if (other.leakTarget !== answered.leakTarget) return false
+    if (!hasHttpApproval) return true
+  } else if (other.leakTarget || other.approvalKey !== answered.approvalKey) {
     return false
-  if (answered.httpApproval || other.httpApproval) {
+  }
+  if (hasHttpApproval) {
     const granted = answered.httpApproval
     const required = other.httpApproval
     if (!granted || !required) return false

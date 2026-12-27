@@ -154,8 +154,19 @@ export function createChatToolsSession(deps: ChatToolsSessionDependencies) {
             resolvedAlwaysAllow = undefined
           }
         }
+        const resolvedHttpApproval =
+          preview?.kind === 'http-request' && rest.httpApproval
+            ? {
+                ...rest.httpApproval,
+                origin: preview.request.origin,
+                addressClass: preview.request.addressClass,
+              }
+            : rest.httpApproval
         const shown = {
           ...rest,
+          ...(resolvedHttpApproval
+            ? { httpApproval: resolvedHttpApproval }
+            : {}),
           ...(resolvedAlwaysAllow ? { alwaysAllow: resolvedAlwaysAllow } : {}),
           ...(preview ? { preview } : {}),
         }

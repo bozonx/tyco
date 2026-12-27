@@ -74,16 +74,17 @@ pub async fn run_ai_web_tool(
     let profile = profile_of_context(&app, &context)?;
     permissions::ensure_web_tool_allowed(&context, request.tool_name(), &config, profile.as_ref())?;
 
-    let secret = with_store(&app, |store: &SecretStore| {
-        store.snapshot().get("web.jina").map(|e| e.value.clone())
+    runs.run(window.label(), run_id.as_deref(), async {
+        let secret = with_store(&app, |store: &SecretStore| {
+            store.snapshot().get("web.jina").map(|e| e.value.clone())
+        })
+        .await?;
+        web::run(secret.as_deref(), request).await
     })
-    .await?;
-
-    runs.run(run_id.as_deref(), web::run(secret.as_deref(), request))
-        .await
+    .await
 }
 
 #[tauri::command]
-pub fn cancel_ai_web_tool(runs: State<'_, WebRuns>, run_id: String) -> bool {
-    runs.cancel(&run_id)
+pub fn cancel_ai_web_tool(window: WebviewWindow, runs: State<'_, WebRuns>, run_id: String) -> bool {
+    runs.cancel(window.label(), &run_id)
 }

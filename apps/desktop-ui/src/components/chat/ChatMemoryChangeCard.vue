@@ -140,9 +140,9 @@ async function handleUndo() {
       toastError(response.error)
       return
     }
-    await chatScope.chat.refreshProfile()
     isUndone.value = true
     toastKey('chatTools.memory.undoSuccess', 'info')
+    await chatScope.chat.refreshProfile().catch(() => {})
   } catch (error) {
     toastError(error)
   } finally {

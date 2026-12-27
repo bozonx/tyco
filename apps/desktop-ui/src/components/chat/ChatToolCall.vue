@@ -86,6 +86,7 @@
 import { computed, ref, useId, watch } from 'vue'
 
 import { useI18n } from '../../composables/use-i18n'
+import { splitRef } from '../../lib/ai-profiles/profile-ref'
 import type { ChatToolApprovalRequest } from '../../lib/chat-tools/chat-tool-loop'
 import type { ChatToolAnswer } from '../../lib/chat-tools/chat-tool-policy'
 import type { ChatToolPreview } from '../../lib/chat-tools/chat-tool-registry'
@@ -212,7 +213,9 @@ const locations = computed(() => {
       }
     const projectName =
       aiProfilesStore.projects.find(
-        (project) => project.id === location.projectId
+        (project) =>
+          project.id === location.projectId ||
+          splitRef(project.id).id === location.projectId
       )?.name ?? location.projectId
     return {
       key: `project:${location.projectId}`,

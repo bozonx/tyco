@@ -136,6 +136,7 @@ export const useAiProfilesStore = defineStore('ai-profiles', () => {
     ])
     if (!isCurrent()) return
 
+    if (profiles.status === 'rejected') profilesModel.profiles.value = []
     if (projects.status === 'rejected') projectsModel.projects.value = []
 
     areWorkspacesLoaded.value = availableWorkspaces.status === 'fulfilled'
@@ -463,15 +464,6 @@ export const useAiProfilesStore = defineStore('ai-profiles', () => {
     )
   }
 
-  const undoMemory = async (
-    profileId: string,
-    file: string,
-    chatId?: string | null
-  ) =>
-    resultOrThrow(
-      await call('undo_ai_profile_memory', { profileId, file, chatId })
-    )
-
   /** Profiles and projects by name everywhere but in the tabs */
   const profiles = computed(() => sortByName(profilesModel.profiles.value))
   const projects = computed(() => sortByName(projectsModel.projects.value))
@@ -603,7 +595,6 @@ export const useAiProfilesStore = defineStore('ai-profiles', () => {
     listMemoryChanges,
     openMemoryJournal,
     deleteMemoryJournal,
-    undoMemory,
     // Projects
     getProject: projectsModel.getProject,
     createProject: projectsModel.createProject,

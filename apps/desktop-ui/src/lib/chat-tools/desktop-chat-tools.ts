@@ -466,12 +466,15 @@ export function createDesktopChatToolProviders(
     ? createPluginChatToolProvider(deps.pluginTools)
     : undefined
 
+  const projectToolProvider = createProjectToolProvider(
+    (context, name, requestId) =>
+      deps.invoke('run_ai_project_create', { context, name, requestId })
+  )
+
   return () => [
     replyBlocksToolProvider,
     fileToolProvider,
-    createProjectToolProvider((context, name, requestId) =>
-      deps.invoke('run_ai_project_create', { context, name, requestId })
-    ),
+    projectToolProvider,
     memoryToolProvider,
     webToolProvider,
     ...(httpToolProvider ? [httpToolProvider] : []),

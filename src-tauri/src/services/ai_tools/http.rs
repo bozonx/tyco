@@ -307,9 +307,6 @@ fn validate(request: &HttpToolRequest) -> Result<ValidatedRequest, AppError> {
         if has_secret_ref(&value) {
             return Err(invalid("Secret references are not allowed in a request"));
         }
-        if has_variable(&name) {
-            return Err(misplaced_variable("header names"));
-        }
         for reference in variables::references(&value) {
             if !secret_variables.iter().any(|known| known == reference) {
                 secret_variables.push(reference.to_string());
@@ -660,6 +657,9 @@ pub async fn resolve(
     policy: &HttpContextPolicy,
 ) -> Result<(Vec<SocketAddr>, AddressClass), AppError> {
     let (addresses, class) = resolve_destination(&call.request).await?;
+    if class == AddressClass::Blocked {
+        policy.ensure_allowed(call.request.is_https, class)?;
+    }
     if class != call.class {
         if policy.can_ask() {
             return Err(class_changed(call.class, class));

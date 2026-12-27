@@ -8,7 +8,7 @@ use crate::errors::AppError;
 
 /// The parts of a path as compared: symlinks resolved, and on Windows without
 /// the `\\?\` prefix and without case.
-fn comparable_parts(path: &Path) -> Vec<String> {
+pub(crate) fn comparable_parts(path: &Path) -> Vec<String> {
     parts_of(&normalized(path).to_string_lossy(), cfg!(windows))
 }
 
@@ -30,7 +30,7 @@ fn parts_of(path: &str, is_windows: bool) -> Vec<String> {
 }
 
 /// Whether one of the folders is the other or inside it.
-fn is_nested_parts(first: &[String], second: &[String]) -> bool {
+pub(crate) fn is_nested_parts(first: &[String], second: &[String]) -> bool {
     first.starts_with(second) || second.starts_with(first)
 }
 

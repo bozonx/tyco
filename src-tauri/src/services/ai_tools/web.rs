@@ -18,6 +18,8 @@ const MAX_LOCATION_LEN: usize = 200;
 const MAX_LANGUAGE_LEN: usize = 16;
 const MAX_LOCALE_LEN: usize = 35;
 const WEB_TIMEOUT: Duration = Duration::from_secs(30);
+const MAX_WEB_RESPONSE_BYTES: usize = 10 * 1024 * 1024;
+const EARLY_CANCEL_TTL: Duration = Duration::from_secs(60);
 const USER_AGENT: &str = concat!("TyCo/", env!("CARGO_PKG_VERSION"));
 
 const MAX_FETCH_CHARS: usize = 50_000;
@@ -412,43 +414,103 @@ fn page_slice(content: &str, offset: usize, limit: usize) -> (String, usize) {
 /// Web tool calls in flight, so that the chat can stop them.
 #[derive(Default)]
 pub struct WebRuns {
-    runs: Mutex<HashMap<String, Arc<Notify>>>,
+    state: Mutex<WebRunsState>,
+}
+
+#[derive(Default)]
+struct WebRunsState {
+    runs: HashMap<(String, String), Arc<Notify>>,
+    early_cancels: HashMap<(String, String), std::time::Instant>,
+}
+
+struct WebRunGuard<'a> {
+    runs: &'a WebRuns,
+    key: (String, String),
+}
+
+impl Drop for WebRunGuard<'_> {
+    fn drop(&mut self) {
+        self.runs.lock().runs.remove(&self.key);
+    }
 }
 
 impl WebRuns {
-    /// Runs `future` until it ends or `cancel(run_id)` is called.
+    /// Runs `future` until it ends or `cancel(owner, run_id)` is called.
     pub async fn run<T>(
         &self,
+        owner: &str,
         run_id: Option<&str>,
         future: impl std::future::Future<Output = Result<T, AppError>>,
     ) -> Result<T, AppError> {
         let Some(run_id) = run_id else {
             return future.await;
         };
+        let key = (owner.to_string(), run_id.to_string());
         let notify = Arc::new(Notify::new());
-        self.lock().insert(run_id.to_string(), notify.clone());
-        let result = tokio::select! {
+        {
+            let mut state = self.lock();
+            state
+                .early_cancels
+                .retain(|_, at| at.elapsed() < EARLY_CANCEL_TTL);
+            if state.early_cancels.remove(&key).is_some() {
+                return Err(AppError::Failed("The tool call was cancelled".into()));
+            }
+            if state.runs.contains_key(&key) {
+                return Err(AppError::invalid_input(format!(
+                    "Web tool run \"{run_id}\" is already in flight"
+                )));
+            }
+            state.runs.insert(key.clone(), notify.clone());
+        }
+        let _guard = WebRunGuard { runs: self, key };
+        tokio::select! {
             result = future => result,
             () = notify.notified() => Err(AppError::Failed("The tool call was cancelled".into())),
-        };
-        self.lock().remove(run_id);
-        result
+        }
     }
 
-    /// Stops a run; false when it is not running.
-    pub fn cancel(&self, run_id: &str) -> bool {
-        match self.lock().remove(run_id) {
+    /// Stops a run; records an early cancel if the run has not registered yet.
+    pub fn cancel(&self, owner: &str, run_id: &str) -> bool {
+        let key = (owner.to_string(), run_id.to_string());
+        let mut state = self.lock();
+        state
+            .early_cancels
+            .retain(|_, at| at.elapsed() < EARLY_CANCEL_TTL);
+        match state.runs.remove(&key) {
             Some(notify) => {
                 notify.notify_one();
                 true
             }
-            None => false,
+            None => {
+                state.early_cancels.insert(key, std::time::Instant::now());
+                false
+            }
         }
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<String, Arc<Notify>>> {
-        self.runs.lock().unwrap_or_else(|e| e.into_inner())
+    fn lock(&self) -> std::sync::MutexGuard<'_, WebRunsState> {
+        self.state.lock().unwrap_or_else(|e| e.into_inner())
     }
+}
+
+async fn read_bounded_text(
+    mut response: reqwest::Response,
+    label: &str,
+) -> Result<String, AppError> {
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response
+        .chunk()
+        .await
+        .map_err(|e| AppError::Failed(format!("Failed to read {label} response: {e}")))?
+    {
+        if bytes.len().saturating_add(chunk.len()) > MAX_WEB_RESPONSE_BYTES {
+            return Err(AppError::ResourceLimit(format!(
+                "{label} response exceeds {MAX_WEB_RESPONSE_BYTES} bytes"
+            )));
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
 pub async fn run(
@@ -481,9 +543,7 @@ pub async fn run(
                 .map_err(|e| AppError::Failed(format!("Jina search request failed: {e}")))?;
 
             let status = response.status();
-            let body_text = response.text().await.map_err(|e| {
-                AppError::Failed(format!("Failed to read Jina search response: {e}"))
-            })?;
+            let body_text = read_bounded_text(response, "Jina search").await?;
 
             if !status.is_success() {
                 return Err(format_jina_http_error(
@@ -543,9 +603,7 @@ pub async fn run(
                 .map_err(|e| AppError::Failed(format!("Jina reader request failed: {e}")))?;
 
             let status = response.status();
-            let body_text = response.text().await.map_err(|e| {
-                AppError::Failed(format!("Failed to read Jina reader response: {e}"))
-            })?;
+            let body_text = read_bounded_text(response, "Jina reader").await?;
 
             if !status.is_success() {
                 return Err(format_jina_http_error(
@@ -746,17 +804,25 @@ mod tests {
         let pending = {
             let runs = runs.clone();
             tokio::spawn(async move {
-                runs.run(Some("r1"), std::future::pending::<Result<(), AppError>>())
-                    .await
+                runs.run(
+                    "main",
+                    Some("r1"),
+                    std::future::pending::<Result<(), AppError>>(),
+                )
+                .await
             })
         };
-        while !runs.lock().contains_key("r1") {
+        while !runs
+            .lock()
+            .runs
+            .contains_key(&("main".to_string(), "r1".to_string()))
+        {
             tokio::task::yield_now().await;
         }
-        assert!(runs.cancel("r1"));
+        assert!(runs.cancel("main", "r1"));
         assert!(pending.await.unwrap().is_err());
-        assert!(!runs.cancel("r1"));
-        assert!(runs.run(Some("r2"), async { Ok(1) }).await.is_ok());
+        assert!(!runs.cancel("main", "r1"));
+        assert!(runs.run("main", Some("r2"), async { Ok(1) }).await.is_ok());
     }
 
     #[test]

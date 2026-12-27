@@ -243,3 +243,39 @@ describe('httpApprovalCoversLeakTarget', () => {
     )
   })
 })
+
+describe('isHttpRequestExplicitlyApproved', () => {
+  it('does not treat a read-only origin approval as covering write even when network row is allow', () => {
+    const approvals: HttpOriginApproval[] = [
+      {
+        origin: 'https://api.example.com',
+        addressClass: 'public',
+        access: 'read',
+      },
+    ]
+    expect(
+      isHttpRequestExplicitlyApproved(
+        approvals,
+        {
+          origin: 'https://api.example.com',
+          addressClass: 'public',
+          access: 'read',
+          secretVariableIds: [],
+        },
+        true
+      )
+    ).toBe(true)
+    expect(
+      isHttpRequestExplicitlyApproved(
+        approvals,
+        {
+          origin: 'https://api.example.com',
+          addressClass: 'public',
+          access: 'write',
+          secretVariableIds: [],
+        },
+        true
+      )
+    ).toBe(false)
+  })
+})

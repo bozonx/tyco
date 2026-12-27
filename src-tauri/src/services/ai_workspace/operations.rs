@@ -183,6 +183,9 @@ fn validate_profile(profile: &AiProfile) -> Result<(), AppError> {
             "Maximum output tokens must be positive".into(),
         ));
     }
+    for project_id in profile.project_permissions.keys() {
+        validate_id(project_id)?;
+    }
     if profile
         .project_permissions
         .values()
@@ -533,11 +536,13 @@ pub fn check_project_folder(
     workspace_root: &Path,
     protected_roots: &[PathBuf],
 ) -> Result<(), AppError> {
-    let target = canonical_or_same(target);
+    let target_parts = crate::services::storage::sync_roots::comparable_parts(target);
     let overlapping = std::iter::once(workspace_root)
         .chain(protected_roots.iter().map(PathBuf::as_path))
-        .map(canonical_or_same)
-        .find(|root| target.starts_with(root) || root.starts_with(&target));
+        .find(|root| {
+            let root_parts = crate::services::storage::sync_roots::comparable_parts(root);
+            crate::services::storage::sync_roots::is_nested_parts(&target_parts, &root_parts)
+        });
     match overlapping {
         Some(root) => Err(AppError::InvalidInput(format!(
             "The folder of an external project cannot be inside {} or hold it: \

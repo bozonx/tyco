@@ -184,6 +184,12 @@ export function createAiCommandOperation(
         const preparedWithCall = prepared
           ? {
               ...prepared,
+              getCurrentScope: () => ({
+                ...prepared.getCurrentScope(),
+                isQuiet: call.isQuiet,
+                callerCommandIds: chain,
+                runSource: call.source,
+              }),
               profile: {
                 ...prepared.profile,
                 scope: {

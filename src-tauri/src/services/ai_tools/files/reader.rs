@@ -67,15 +67,20 @@ impl ConversationFiles<'_> {
         if !is_attachment {
             super::permissions::ensure_file_tool_allowed(&self.config, "read_file")?;
         }
-        if !matches!(file_format(Path::new(path)), FileFormat::Document(_)) {
+        if is_attachment {
+            if !matches!(file_format(Path::new(path)), FileFormat::Document(_)) {
+                return Err(AppError::invalid_input(format!(
+                    "{path} is not a PDF or DOCX: read it with read_file"
+                )));
+            }
+            return self.attachment_bytes(path);
+        }
+        let target = self.resolve(path, Access::Read, true)?;
+        if !matches!(file_format(&target.path), FileFormat::Document(_)) {
             return Err(AppError::invalid_input(format!(
                 "{path} is not a PDF or DOCX: read it with read_file"
             )));
         }
-        if is_attachment {
-            return self.attachment_bytes(path);
-        }
-        let target = self.resolve(path, Access::Read, true)?;
         read_scoped_bytes(&target, path, MAX_READ_BYTES)
     }
 

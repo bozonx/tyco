@@ -62,7 +62,8 @@ fn copy_file_name(name: &str) -> String {
         .collect();
     let cleaned = cleaned.trim().trim_start_matches('.').trim();
     let cleaned: String = cleaned.chars().take(MAX_COPY_FILENAME_LENGTH).collect();
-    if cleaned.is_empty() || cleaned.eq_ignore_ascii_case(".git") {
+    let cleaned = cleaned.trim_end_matches(['.', ' ']).to_string();
+    if cleaned.is_empty() {
         "file".into()
     } else {
         cleaned

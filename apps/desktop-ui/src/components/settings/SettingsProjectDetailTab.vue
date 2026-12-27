@@ -199,18 +199,6 @@
       </fieldset>
     </form>
 
-    <SettingsProjectConvertDialog
-      v-if="project"
-      :open="isConverting"
-      :to-external="!project.isExternal"
-      :has-source-folder="Boolean(project.targetPath)"
-      :is-busy="isConvertBusy"
-      :select-folder="pickFolderSafely"
-      :inspect="inspectTransfer"
-      @confirm="handleConvert"
-      @cancel="isConverting = false"
-    />
-
     <StateMessage
       v-else-if="aiProfilesStore.isLoaded"
       icon="mdi:folder-question-outline"
@@ -222,6 +210,18 @@
       </Button>
     </StateMessage>
     <StateMessage v-else kind="loading" :message="t('common.inProgress')" />
+
+    <SettingsProjectConvertDialog
+      v-if="project"
+      :open="isConverting"
+      :to-external="!project.isExternal"
+      :has-source-folder="Boolean(project.targetPath)"
+      :is-busy="isConvertBusy"
+      :select-folder="pickFolderSafely"
+      :inspect="inspectTransfer"
+      @confirm="handleConvert"
+      @cancel="isConverting = false"
+    />
   </div>
 </template>
 
@@ -435,7 +435,8 @@ const inspectTransfer = (targetPath?: string) =>
 async function handleConvert(options: ConvertProjectOptions) {
   if (isConvertBusy.value) return
   await runConverting(async () => {
-    await editor.flush()
+    const flushed = await editor.flush()
+    if (!flushed) return
     const { project: converted, isSourceLeft } =
       await aiProfilesStore.convertProject(props.projectId, options)
     editor.load(converted)

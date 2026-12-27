@@ -46,11 +46,15 @@ fn read_marker(dir: &Path) -> Result<Option<Marker>, AppError> {
                     dir.display()
                 ))
             })?;
-            if marker.format_version > WORKSPACE_FORMAT_VERSION
-                || marker.workspace_id.trim().is_empty()
-            {
+            if marker.format_version > WORKSPACE_FORMAT_VERSION {
                 return Err(AppError::WorkspaceUnavailable(format!(
-                    "The AI workspace {} was laid out by a newer version of Tyco",
+                    "The AI workspace {} was laid out by a newer version of TyCo",
+                    dir.display()
+                )));
+            }
+            if marker.workspace_id.trim().is_empty() {
+                return Err(AppError::WorkspaceUnavailable(format!(
+                    "The marker of the AI workspace {} has an empty workspace id",
                     dir.display()
                 )));
             }

@@ -20,7 +20,7 @@ pub(in crate::services::ai_tools) struct Resolved<'a> {
     /// Where on disk.
     pub path: PathBuf,
     /// The capability used for I/O after validation; paths cannot escape it.
-    pub(super) directory: Dir,
+    pub(in crate::services::ai_tools) directory: Dir,
 }
 
 impl Resolved<'_> {

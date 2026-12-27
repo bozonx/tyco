@@ -196,6 +196,11 @@ export function createAiProjectsModel(deps: AiProjectsModelDependencies) {
   const deleteProject = async (id: string): Promise<void> => {
     await persistChange(() => deps.deleteProject(id))
     projects.value = projects.value.filter((p) => p.id !== id)
+    if (id in conflicts.value) {
+      const next = { ...conflicts.value }
+      delete next[id]
+      conflicts.value = next
+    }
   }
 
   const pickExternalFolder = (): Promise<string | null> =>

@@ -765,7 +765,6 @@ pub fn add_profile_memory_fact<'a>(
             &existing,
             false,
         )?;
-        save_snapshot_if_needed(&memory_dir, chat_id, &normalized, &target_path)?;
         let next = append_memory_bullet(&existing, &bullet, section);
         (Some(existing), next)
     } else {
@@ -777,7 +776,6 @@ pub fn add_profile_memory_fact<'a>(
                 )));
             }
         }
-        save_snapshot_if_needed(&memory_dir, chat_id, &normalized, &target_path)?;
         let stem = &normalized[..normalized.len() - 3];
         let title = format_stem_to_title(stem);
         let mut header = format!("# {title}\n\n");
@@ -800,6 +798,7 @@ pub fn add_profile_memory_fact<'a>(
     };
 
     ensure_within_limit(&normalized, before.as_deref(), &after)?;
+    save_snapshot_if_needed(&memory_dir, chat_id, &normalized, &target_path)?;
 
     if target_path.parent().is_some_and(|parent| !parent.is_dir()) {
         // a sync may not bring an empty `topics/`
@@ -936,26 +935,24 @@ fn apply_memory_replace(text: &str, old_text: &str, new_text: &str) -> Result<St
             (old_text.to_string(), new_text.to_string())
         };
 
-    // If new_text is empty, we are deleting.
-    if new_text_clean.is_empty() {
-        let with_newline = format!("{old_text_clean}\n");
-        let count_with_nl = text.matches(&with_newline).count();
-        if count_with_nl == 1 {
-            return Ok(text.replacen(&with_newline, "", 1));
-        }
-        let with_crlf = format!("{old_text_clean}\r\n");
-        let count_with_crlf = text.matches(&with_crlf).count();
-        if count_with_crlf == 1 {
-            return Ok(text.replacen(&with_crlf, "", 1));
-        }
-    }
-
     let count = text.matches(&old_text_clean).count();
     match count {
         0 => Err(AppError::InvalidInput(
             "The old text was not found in the file. Read it again and copy the exact text.".into(),
         )),
-        1 => Ok(text.replacen(&old_text_clean, &new_text_clean, 1)),
+        1 => {
+            if new_text_clean.is_empty() {
+                let with_newline = format!("{old_text_clean}\n");
+                if text.matches(&with_newline).count() == 1 {
+                    return Ok(text.replacen(&with_newline, "", 1));
+                }
+                let with_crlf = format!("{old_text_clean}\r\n");
+                if text.matches(&with_crlf).count() == 1 {
+                    return Ok(text.replacen(&with_crlf, "", 1));
+                }
+            }
+            Ok(text.replacen(&old_text_clean, &new_text_clean, 1))
+        }
         _ => Err(AppError::InvalidInput(format!(
             "The old text was found {count} times. Provide unique text to replace."
         ))),
@@ -1199,7 +1196,11 @@ pub fn undo_profile_memory(
     if absent_file.exists() {
         let before = if target_path.exists() {
             let current = fs::read_to_string(&target_path)?;
-            if fs::remove_file(&target_path).is_ok() {
+            if normalized == MEMORY_CORE_FILE {
+                write_private(&target_path, DEFAULT_MEMORY_CORE)?;
+            } else {
+                crate::services::storage::user_data::ensure_write_allowed(&target_path)?;
+                fs::remove_file(&target_path)?;
                 crate::services::storage::watcher::deleted(&target_path);
             }
             Some(current)
@@ -1211,18 +1212,23 @@ pub fn undo_profile_memory(
         }
         forget_last();
         versions.forget(workspace_root, profile_id, &normalized);
+        let after = if normalized == MEMORY_CORE_FILE {
+            DEFAULT_MEMORY_CORE.to_string()
+        } else {
+            String::new()
+        };
         journal_change(
             &memory_dir,
             ProfileMemoryChangeKind::Undo,
             &normalized,
             chat_id,
             before.as_deref(),
-            None,
+            (!after.is_empty()).then_some(after.as_str()),
         );
         return Ok(ProfileMemoryChange {
             file: normalized,
             before,
-            after: String::new(),
+            after,
         });
     }
 
@@ -1233,6 +1239,9 @@ pub fn undo_profile_memory(
             None
         };
         let restored = fs::read_to_string(&snapshot_file)?;
+        if target_path.parent().is_some_and(|parent| !parent.is_dir()) {
+            create_private_dir(&memory_dir.join(MEMORY_TOPICS_DIR))?;
+        }
         write_private(&target_path, &restored)?;
         versions.forget(workspace_root, profile_id, &normalized);
         if fs::remove_file(&snapshot_file).is_ok() {
@@ -1413,6 +1422,7 @@ pub fn delete_profile_memory_file(
         write_private(&path, DEFAULT_MEMORY_CORE)?;
         Some(DEFAULT_MEMORY_CORE)
     } else {
+        crate::services::storage::user_data::ensure_write_allowed(&path)?;
         match fs::remove_file(&path) {
             Ok(()) => crate::services::storage::watcher::deleted(&path),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}

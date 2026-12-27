@@ -395,7 +395,7 @@ pub fn detach_workspace(app: &AppHandle, workspace_id: &str) -> Result<(), AppEr
 /// Renames an attached workspace, on every device that syncs it.
 pub fn rename_workspace(app: &AppHandle, workspace_id: &str, name: &str) -> Result<(), AppError> {
     super::with_workspace_of(app, workspace_id, |workspace| {
-        if workspace_id.is_empty() {
+        if super::canonical_workspace_ref(app, workspace_id, workspace).is_empty() {
             return Err(AppError::InvalidInput(
                 "The main AI workspace has no name of its own".into(),
             ));

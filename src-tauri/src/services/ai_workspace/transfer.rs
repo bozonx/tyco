@@ -183,7 +183,12 @@ pub fn move_project(
     })?;
     if project.is_external {
         if let Some(path) = from_paths.get(id) {
-            to_paths.set(&new_id, Some(&path))?;
+            if let Err(error) = to_paths.set(&new_id, Some(&path)) {
+                let _ = crate::services::storage::watcher::remove_tree(
+                    &to_root.join("projects").join(&new_id),
+                );
+                return Err(error);
+            }
         }
     }
     delete_project(from_root, from_paths, id)?;

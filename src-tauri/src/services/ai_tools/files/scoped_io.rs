@@ -5,6 +5,7 @@ use std::io::{self, Read, Write};
 use cap_std::fs::{Dir, File, OpenOptions};
 
 use crate::errors::AppError;
+use crate::services::ai_tools::sensitive_files::{SensitiveFileAccess, SensitiveFiles};
 
 pub(super) struct TemporaryFile<'a> {
     dir: &'a Dir,
@@ -47,6 +48,44 @@ pub(super) fn ensure_no_repository(dir: &Dir, shown: &str) -> Result<(), AppErro
         )));
     }
     Ok(())
+}
+
+/// Refuses to delete or move a folder that holds a sensitive file or folder
+/// anywhere below it when sensitive file access is `Deny`. Links are not
+/// followed.
+pub(super) fn ensure_no_sensitive(
+    dir: &Dir,
+    sensitive: &SensitiveFiles,
+    shown: &str,
+) -> Result<(), AppError> {
+    if sensitive.access != SensitiveFileAccess::Deny {
+        return Ok(());
+    }
+    if holds_sensitive(dir, sensitive)? {
+        return Err(AppError::PermissionDenied(format!(
+            "{shown} holds a sensitive file, which the file tools are not allowed to delete or move"
+        )));
+    }
+    Ok(())
+}
+
+fn holds_sensitive(dir: &Dir, sensitive: &SensitiveFiles) -> io::Result<bool> {
+    for entry in dir.entries()? {
+        let entry = entry?;
+        let name = entry.file_name();
+        if sensitive.is_sensitive_name(&name.to_string_lossy()) {
+            return Ok(true);
+        }
+        let meta = match dir.symlink_metadata(&name) {
+            Ok(meta) => meta,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
+            Err(error) => return Err(error),
+        };
+        if meta.is_dir() && holds_sensitive(&dir.open_dir(&name)?, sensitive)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 fn holds_repository(dir: &Dir) -> io::Result<bool> {

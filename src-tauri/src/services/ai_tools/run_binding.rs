@@ -42,6 +42,9 @@ impl Reach {
 fn named_commands(refs: &Value) -> Option<Vec<String>> {
     let mut ids = Vec::new();
     for item in refs.as_array().into_iter().flatten() {
+        if item.get("toolName").is_some_and(|v| !v.is_string()) {
+            continue;
+        }
         let Ok(tool) = ToolRef::deserialize(item) else {
             continue;
         };
@@ -66,7 +69,10 @@ pub fn reachable_commands(config: &Value, root: &str) -> Reach {
             .as_array()
             .into_iter()
             .flatten()
-            .find(|command| command["id"].as_str() == Some(id.as_str()))
+            .find(|command| {
+                command["id"].as_str() == Some(id.as_str())
+                    && command["isEnabled"].as_bool() != Some(false)
+            })
         else {
             continue;
         };

@@ -537,10 +537,11 @@ async function askDeleteProfile(profile: { id: string; name: string }) {
   if (count === 0) {
     try {
       const [soul, memory] = await Promise.all([
-        aiProfilesStore.readSoul(profile.id).catch(() => ''),
-        aiProfilesStore.listMemoryTopics(profile.id).catch(() => []),
+        aiProfilesStore.readSoul(profile.id).catch(() => null),
+        aiProfilesStore.listMemoryTopics(profile.id).catch(() => null),
       ])
-      isProfileEmpty = !soul.trim() && memory.length === 0
+      isProfileEmpty =
+        soul !== null && memory !== null && !soul.trim() && memory.length === 0
     } catch {
       isProfileEmpty = false
     }

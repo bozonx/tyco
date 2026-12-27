@@ -733,7 +733,9 @@ impl ConversationFiles<'_> {
                     .map_err(|_| AppError::invalid_input(format!("{path} does not exist")))?;
                 if meta.is_dir() {
                     let (parent, name) = target.parent(false)?;
-                    scoped_io::ensure_no_repository(&parent.open_dir(name)?, &path)?;
+                    let dir = parent.open_dir(name)?;
+                    scoped_io::ensure_no_repository(&dir, &path)?;
+                    scoped_io::ensure_no_sensitive(&dir, self.sensitive(), &path)?;
                 }
                 let path = target.virtual_path();
                 target.ensure_ambient_path()?;

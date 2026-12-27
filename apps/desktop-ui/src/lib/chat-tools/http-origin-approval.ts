@@ -79,7 +79,7 @@ export function isHttpRequestCoveredByApproval(
 export function isHttpRequestExplicitlyApproved(
   approvals: readonly HttpOriginApproval[],
   requirement: HttpApprovalRequirement,
-  isNetworkRowAllowed: boolean
+  _isNetworkRowAllowed: boolean
 ): boolean {
   const rule = findHttpOriginApproval(
     approvals,
@@ -87,11 +87,7 @@ export function isHttpRequestExplicitlyApproved(
     requirement.addressClass
   )
   if (!rule) return false
-  return isHttpRequestCoveredByApproval(
-    [rule],
-    requirement,
-    isNetworkRowAllowed
-  )
+  return isHttpRequestCoveredByApproval([rule], requirement, false)
 }
 
 function normalizeApproval(approval: HttpOriginApproval): HttpOriginApproval {

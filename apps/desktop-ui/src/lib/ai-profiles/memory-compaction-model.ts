@@ -54,19 +54,19 @@ export function createMemoryCompactionModel(
     if (isDisposed || isCompacting.value || isApplying.value) return
     closeDiffModal()
     const request = revision
+    compactingFile.value = file
     isCompacting.value = true
     try {
       const content = editorContent ?? (await deps.read(id, file))
       if (isDisposed || request !== revision) return
       const result = await deps.compact(file, content)
       if (isDisposed || request !== revision) return
-      if (result.trim() === content.trim()) {
+      if (!result.trim() || result.trim() === content.trim()) {
         deps.onUnchanged()
         return
       }
       profileId = id
       expectedContent = editorContent === undefined ? content : undefined
-      compactingFile.value = file
       diffOldText.value = content
       diffNewText.value = result
       isDiffModalOpen.value = true
@@ -74,6 +74,7 @@ export function createMemoryCompactionModel(
       if (!isDisposed && request === revision) deps.reportError(error)
     } finally {
       isCompacting.value = false
+      if (!isDiffModalOpen.value) compactingFile.value = ''
     }
   }
   async function applyCompaction() {

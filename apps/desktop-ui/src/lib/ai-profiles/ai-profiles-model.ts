@@ -256,6 +256,11 @@ export function createAiProfilesModel(deps: AiProfilesModelDependencies) {
     await pendingSaves.get(id)?.catch(() => {})
     await persistChange(() => deps.deleteProfile(id))
     profiles.value = profiles.value.filter((p) => p.id !== id)
+    if (id in conflicts.value) {
+      const next = { ...conflicts.value }
+      delete next[id]
+      conflicts.value = next
+    }
   }
 
   /** Connects the profile to a project at `level`, or disconnects it */

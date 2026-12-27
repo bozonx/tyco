@@ -58,7 +58,7 @@
               <div class="topic-actions">
                 <Badge
                   v-if="topicWarning(topic)"
-                  :kind="topicWarning(topic)!.kind"
+                  :tone="topicWarning(topic)!.kind"
                   size="sm"
                 >
                   {{ topicWarning(topic)!.label }}
@@ -84,7 +84,9 @@
                   icon="mdi:trash-can-outline"
                   :label="deleteLabel(topic.file)"
                   :title="deleteLabel(topic.file)"
-                  :disabled="isSaving || isApplying || isDeleting"
+                  :disabled="
+                    isSaving || isApplying || isDeleting || isCompacting
+                  "
                   @click="fileToDelete = topic.file"
                 />
               </div>

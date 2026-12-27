@@ -530,27 +530,38 @@ pub(super) fn search(
                 continue;
             }
             let mut is_full = false;
-            let result = searcher.search_path(
-                matcher,
-                entry.path(),
-                sinks::Lossy(|line_number, line| {
-                    if matches.len() == MAX_SEARCH_MATCHES {
-                        is_full = true;
-                        return Ok(false);
-                    }
-                    matches.push(SearchMatch {
-                        path: shown.clone(),
-                        line: Some(line_number),
-                        text: Some(
-                            line.trim_end()
-                                .chars()
-                                .take(MAX_MATCH_LINE_CHARACTERS)
-                                .collect(),
-                        ),
-                    });
-                    Ok(true)
-                }),
-            );
+            let result = std::fs::canonicalize(entry.path()).and_then(|canonical| {
+                let relative = canonical
+                    .strip_prefix(&target.root_dir)
+                    .map_err(|_| std::io::Error::other("path outside root"))?;
+                let file =
+                    crate::services::platform::filesystem::open_read(&target.directory, relative)?;
+                if !file.metadata()?.is_file() {
+                    return Ok(());
+                }
+                let reader = std::io::Read::take(file, MAX_SEARCH_FILE_BYTES);
+                searcher.search_reader(
+                    matcher,
+                    reader,
+                    sinks::Lossy(|line_number, line| {
+                        if matches.len() == MAX_SEARCH_MATCHES {
+                            is_full = true;
+                            return Ok(false);
+                        }
+                        matches.push(SearchMatch {
+                            path: shown.clone(),
+                            line: Some(line_number),
+                            text: Some(
+                                line.trim_end()
+                                    .chars()
+                                    .take(MAX_MATCH_LINE_CHARACTERS)
+                                    .collect(),
+                            ),
+                        });
+                        Ok(true)
+                    }),
+                )
+            });
             if let Err(error) = result {
                 log::debug!(
                     "Skipping {} in a file search: {error}",

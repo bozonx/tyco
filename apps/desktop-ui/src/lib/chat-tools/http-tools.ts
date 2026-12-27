@@ -652,11 +652,27 @@ export function createHttpToolProvider(
           },
           isPersonalResult: isPersonalHttpResult,
           outputLimitCharacters: MAX_BODY_CHARACTERS + OUTPUT_FRAME_CHARACTERS,
-          preview: async (input, _signal, toolCallId) => {
+          preview: async (input, signal, toolCallId) => {
+            if (signal.aborted) throw signal.reason
             const call = callOf(input)
             if (!call) return undefined
             try {
-              const info = await prepare(call)
+              const info = await new Promise<
+                Awaited<ReturnType<typeof prepare>>
+              >((resolve, reject) => {
+                const onAbort = () => reject(signal.reason)
+                signal.addEventListener('abort', onAbort, { once: true })
+                prepare(call).then(
+                  (value) => {
+                    signal.removeEventListener('abort', onAbort)
+                    resolve(value)
+                  },
+                  (err) => {
+                    signal.removeEventListener('abort', onAbort)
+                    reject(err)
+                  }
+                )
+              })
               if (toolCallId)
                 setBounded(
                   preparedHandles,
@@ -666,7 +682,7 @@ export function createHttpToolProvider(
                 )
               return { kind: 'http-request', request: info }
             } catch (error) {
-              if (toolCallId)
+              if (!signal.aborted && toolCallId)
                 setBounded(
                   previewErrors,
                   toolCallId,

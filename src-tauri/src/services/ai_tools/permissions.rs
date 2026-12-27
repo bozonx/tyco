@@ -139,6 +139,7 @@ pub fn whitelist_has(refs: &[ToolRef], kind: &str, source_id: &str, tool_name: &
 pub fn ai_command_tools(config: &Value, command_id: &str) -> Vec<ToolRef> {
     user_config::ai_command_tools(config, command_id)
         .into_iter()
+        .filter(|value| value.get("toolName").is_none_or(Value::is_string))
         .filter_map(|value| ToolRef::deserialize(value).ok())
         .collect()
 }
