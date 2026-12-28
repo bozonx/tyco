@@ -619,6 +619,19 @@ fn normalize_with_defaults(config: &mut Value, defaults: &Value) -> bool {
         fields.remove("aiVault");
     }
     repair_command_ids(config);
+    // Migrate a legacy `openaiCompatible` ollama entry before schema repair,
+    // which otherwise drops/replaces the unknown enum value.
+    if let Some(providers) = config
+        .get_mut("llm")
+        .and_then(|llm| llm.get_mut("providers"))
+        .and_then(Value::as_array_mut)
+    {
+        for provider in providers {
+            if provider["id"] == "ollama" && provider["type"] == "openaiCompatible" {
+                provider["type"] = json!("ollama");
+            }
+        }
+    }
     *config = repair(config, &SCHEMA, defaults);
     config["configVersion"] = json!(crate::services::settings::version::CONFIG_VERSION);
     for command in config["commands"].as_array_mut().into_iter().flatten() {
@@ -652,11 +665,18 @@ fn normalize_with_defaults(config: &mut Value, defaults: &Value) -> bool {
         .flatten()
     {
         if builtin_ids.contains(&default["id"].as_str().unwrap_or_default()) {
-            let mut merged = providers
+            let mut merged = default.clone();
+            if let Some(existing) = providers
                 .iter()
                 .find(|provider| provider["id"] == default["id"])
-                .cloned()
-                .unwrap_or_else(|| default.clone());
+            {
+                if let (Some(target), Some(source)) = (merged.as_object_mut(), existing.as_object())
+                {
+                    for (key, value) in source {
+                        target.insert(key.clone(), value.clone());
+                    }
+                }
+            }
             let has_base_url = merged["baseUrl"]
                 .as_str()
                 .is_some_and(|url| !url.trim().is_empty());
@@ -1537,7 +1557,10 @@ mod tests {
             .unwrap()
             .shift_remove("baseUrl");
         assert!(normalize_user_config(&mut config));
-        assert_eq!(config["llm"]["providers"][0]["baseUrl"], "http://example.com");
+        assert_eq!(
+            config["llm"]["providers"][0]["baseUrl"],
+            "http://example.com"
+        );
         assert_eq!(
             config["llm"]["providers"][1]["baseUrl"],
             "http://localhost:11434/v1"

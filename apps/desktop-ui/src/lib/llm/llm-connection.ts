@@ -47,7 +47,7 @@ export function createLlmConnectionChecker(options: {
       body: JSON.stringify({
         model: modelId,
         messages: [{ role: 'user', content: 'Reply with OK.' }],
-        max_tokens: 8,
+        max_tokens: 64,
         stream: false,
       }),
       signal,

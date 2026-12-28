@@ -102,7 +102,7 @@ it('checks actual generation and reports a configured model that cannot run', as
   )
   expect(JSON.parse(fetch.mock.calls[1][1].body)).toMatchObject({
     model: 'model',
-    max_tokens: 8,
+    max_tokens: 64,
     stream: false,
   })
 })

@@ -16,9 +16,9 @@ pub struct NetworkPolicy {
     /// The webhooks whose URL refers to a secret variable: their origin is
     /// known only with the values of the secrets, see `bind_variable_secrets`.
     secret_url_webhooks: Vec<SecretUrlWebhook>,
-    /// Current origin of each `openaiCompatible` LLM provider on this device,
-    /// by secret id (`llm.<provider id>`): keeps the key bound when a variable
-    /// in `baseUrl` changes.
+    /// Current origin of each configurable-URL LLM provider (`billing`, `ollama`)
+    /// on this device, by secret id (`llm.<provider id>`): keeps the key bound
+    /// when `baseUrl` or a variable in it changes.
     provider_secret_origins: BTreeMap<String, Option<String>>,
     variables: VariableValues,
 }
@@ -76,7 +76,7 @@ impl NetworkPolicy {
                 bind(&mut variable_secret_origins, id, &origin);
             }
         }
-        let provider_secret_origins = openai_compatible_providers(config)
+        let provider_secret_origins = configurable_llm_providers(config)
             .filter_map(|provider| {
                 let id = provider.get("id").and_then(Value::as_str)?;
                 let origin = provider
@@ -126,9 +126,9 @@ impl NetworkPolicy {
         secrets
     }
 
-    /// Updates origins of `openaiCompatible` LLM provider keys to match the
-    /// provider's resolved `baseUrl` on this device, so changing a variable in
-    /// `baseUrl` does not break the saved API key.
+    /// Updates origins of configurable-URL LLM provider keys (`billing`, `ollama`)
+    /// to match the provider's resolved `baseUrl` on this device, so changing
+    /// `baseUrl` or a variable in it does not break the saved API key.
     pub fn bind_provider_secrets(&self, mut secrets: Secrets) -> Secrets {
         for (id, origin) in &self.provider_secret_origins {
             if let Some(entry) = secrets.get_mut(id) {
@@ -228,14 +228,19 @@ fn stt_base_urls(config: &serde_json::Value) -> impl Iterator<Item = &str> {
         .filter_map(serde_json::Value::as_str)
 }
 
-fn openai_compatible_providers(config: &Value) -> impl Iterator<Item = &Value> {
+fn configurable_llm_providers(config: &Value) -> impl Iterator<Item = &Value> {
     config
         .get("llm")
         .and_then(|value| value.get("providers"))
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
-        .filter(|provider| provider.get("type").and_then(Value::as_str) == Some("openaiCompatible"))
+        .filter(|provider| {
+            matches!(
+                provider.get("type").and_then(Value::as_str),
+                Some("billing" | "ollama" | "openaiCompatible")
+            )
+        })
 }
 
 /// The settings of the enabled webhook commands of `config` on this platform.
@@ -462,5 +467,31 @@ mod tests {
             &secrets
         )
         .is_err());
+    }
+
+    #[test]
+    fn billing_provider_secret_follows_resolved_base_url() {
+        let config = serde_json::json!({
+            "llm": {
+                "providers": [
+                    {"id": "billing", "type": "billing", "baseUrl": "{{var:BILLING_URL}}/api/v1"}
+                ]
+            }
+        });
+        let values = VariableValues::from_pairs(&[("BILLING_URL", "https://billing.example:8443")]);
+        let policy = NetworkPolicy::from_config(&config, &values);
+        let mut secrets = Secrets::new();
+        secrets.insert(
+            "llm.billing".into(),
+            SecretEntry {
+                value: "gw-key".into(),
+                origins: vec!["http://localhost:3011".into()],
+            },
+        );
+        let bound = policy.bind_provider_secrets(secrets);
+        assert_eq!(
+            bound["llm.billing"].origins,
+            ["https://billing.example:8443"]
+        );
     }
 }
