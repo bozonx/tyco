@@ -10,20 +10,47 @@ import {
 } from './chat-llm-selection'
 
 function config(): LlmConfig {
-  return structuredClone(DEFAULT_LLM_CONFIG)
+  const base = structuredClone(DEFAULT_LLM_CONFIG)
+  return {
+    ...base,
+    models: [
+      ...base.models,
+      {
+        id: 'billing-gemini',
+        providerId: 'billing',
+        providerModelId: 'google/gemini-2.5-flash',
+        name: 'Gemini 2.5 Flash',
+        contextWindowTokens: 128_000,
+        canUseImages: true,
+        canUseTools: true,
+      },
+      {
+        id: 'billing-deepseek',
+        providerId: 'billing',
+        providerModelId: 'deepseek/deepseek-chat',
+        name: 'DeepSeek Chat',
+        contextWindowTokens: 128_000,
+        canUseImages: false,
+        canUseTools: true,
+      },
+    ],
+  }
 }
 
 describe('chat-llm-selection', () => {
-  it('offers only models with a key, and keyless local ones', () => {
-    const options = chatModelOptions(config(), (id) => id === 'deepseek')
+  it('offers billing models only with a key, and keyless ollama ones', () => {
+    const withoutKey = chatModelOptions(config(), () => false)
+    expect(withoutKey.map((option) => option.id)).toEqual(['ollama-qwen'])
 
-    expect(options.map((option) => option.id)).toEqual([
+    const withKey = chatModelOptions(config(), (id) => id === 'billing')
+    expect(withKey.map((option) => option.id)).toEqual([
       'ollama-qwen',
-      'deepseek-chat',
+      'billing-gemini',
+      'billing-deepseek',
     ])
-    expect(options[1]).toMatchObject({
-      name: 'DeepSeek Flash',
-      providerLabel: 'DeepSeek',
+    expect(withKey[1]).toMatchObject({
+      name: 'Gemini 2.5 Flash',
+      providerLabel: 'Billing',
     })
   })
 
@@ -31,7 +58,7 @@ describe('chat-llm-selection', () => {
     const llm = config()
     llm.models.push({
       id: 'blank',
-      providerId: 'google',
+      providerId: 'billing',
       providerModelId: ' ',
       canUseImages: false,
       canUseTools: false,
@@ -45,7 +72,9 @@ describe('chat-llm-selection', () => {
   it('picks the last used model while it is available', () => {
     const options = chatModelOptions(config(), () => true)
 
-    expect(pickChatModel(options, 'deepseek-chat')?.id).toBe('deepseek-chat')
+    expect(pickChatModel(options, 'billing-deepseek')?.id).toBe(
+      'billing-deepseek'
+    )
     expect(pickChatModel(options, 'gone')?.id).toBe('ollama-qwen')
     expect(pickChatModel([], 'gone')).toBeNull()
   })
@@ -58,9 +87,9 @@ describe('chat-llm-selection', () => {
     expect(
       pickScopedChatModel(options, {
         profileId: null,
-        chatModelId: 'deepseek-chat',
+        chatModelId: 'billing-deepseek',
       })?.id
-    ).toBe('deepseek-chat')
+    ).toBe('billing-deepseek')
 
     const capped = pickScopedChatModel(options, {
       profileId: 'writer',
@@ -85,12 +114,12 @@ describe('chat-llm-selection', () => {
 })
 
 describe('vision model options', () => {
-  it('defaults only known shipped vision models and honors overrides', () => {
+  it('honors canUseImages flags from billing and ollama models', () => {
     const llm = config()
     let options = chatModelOptions(llm, () => true)
     expect(
       options.filter((model) => model.canUseImages).map((model) => model.id)
-    ).toEqual(['gemini-flash', 'deepseek-chat', 'openrouter-gpt-4-1-mini'])
+    ).toEqual(['billing-gemini'])
     llm.models[0].canUseImages = true
     llm.models[1].canUseImages = false
     options = chatModelOptions(llm, () => true)
@@ -98,7 +127,7 @@ describe('vision model options', () => {
       options.find((model) => model.id === 'ollama-qwen')?.canUseImages
     ).toBe(true)
     expect(
-      options.find((model) => model.id === 'gemini-flash')?.canUseImages
+      options.find((model) => model.id === 'billing-gemini')?.canUseImages
     ).toBe(false)
   })
 })

@@ -728,7 +728,9 @@
     "toolsRequired": "Tento model neumí volat nástroje. Rychlé dotazy a chaty to potřebují: zapněte volání nástrojů v nastavení modelu nebo vyberte jiný.",
     "toolsUnsupported": "Pro tento požadavek vyberte model s podporou volání nástrojů.",
     "unavailable": "Poskytovatel je nedostupný",
-    "unknown": "Požadavek na AI selhal"
+    "unknown": "Požadavek na AI selhal",
+    "insufficientCredits": "Nedostatek kreditů na vašem fakturačním účtu.",
+    "entitlementDenied": "Váš tarif neumožňuje přístup k tomuto modelu nebo funkci."
   },
   "menu": {
     "repeatGlobalHotkey": "Hlavní akci spustíte také opětovným stisknutím globální zkratky {hotkey}.",
@@ -865,7 +867,6 @@
     "actionWindowNavTab": "Okno akcí",
     "addActionPage": "Přidat stránku",
     "addChatPrompt": "Přidat prompt",
-    "addConnection": "Přidat připojení",
     "addFavorite": "Přidat do oblíbených",
     "addModel": "Přidat model",
     "aiCategory": "Funkce AI",
@@ -898,7 +899,6 @@
     "apiKey": "Klíč API",
     "apiKeyBoundTo": "Uložený klíč se posílá jen na {origin}. Uložte ho znovu, chcete-li ho použít s touto adresou.",
     "apiKeyNotSetPlaceholder": "Na tomto zařízení zatím klíč není: vložte ho",
-    "apiKeyOptional": "Většina místních serverů klíč nepotřebuje.",
     "apiKeyReplacePlaceholder": "Vložte nový klíč místo uloženého",
     "appHotkeysTitle": "Klávesové zkratky aplikace",
     "appLanguage": "Jazyk rozhraní",
@@ -1282,8 +1282,6 @@
     "removeModel": "Odebrat model",
     "removeModelConfirm": "Odebrat tento model?",
     "removePluginPackage": "Odebrat balíček",
-    "removeProvider": "Odebrat server",
-    "removeProviderConfirm": "Odebrat toto připojení, jeho modely, přiřazení a uložený klíč?",
     "resetToDefault": "Obnovit výchozí",
     "restorePluginPackage": "Obnovit předchozí verzi",
     "rule": "Pravidlo",
@@ -1393,7 +1391,6 @@
     },
     "theme": "Motiv",
     "thinkingMode": "Režim přemýšlení",
-    "thinkingModeHint": "Model před odpovědí přemýšlí: je pomalejší, ale lépe zvládá složité úlohy. Teplota se v tomto režimu ignoruje.",
     "toolUse": "Volání nástrojů",
     "toolUseHint": "Umožňuje modelu používat v chatu nástroje. Vypněte, pokud model nebo jeho server neumí volat nástroje.",
     "transformationsHint": "Instrukce (prompty), které AI aplikuje k transformaci textu. V nabídce transformace se každá spouští vlastní klávesou; přetažením karet změníte jejich klávesy.",
@@ -1566,7 +1563,12 @@
     "unslottedRulesTitle": "Bez přiřazené klávesy",
     "assignFreeSlot": "Přiřadit klávesu",
     "unassignShortcut": "Odebrat z klávesy",
-    "itemWithoutTextHint": "Bez textu se nezobrazí v nabídce."
+    "itemWithoutTextHint": "Bez textu se nezobrazí v nabídce.",
+    "billingModelsHint": "Modely poskytované platební bránou. Tento seznam se aktualizuje automaticky.",
+    "refreshModels": "Obnovit modely",
+    "refreshingModels": "Obnovování...",
+    "noBillingModels": "Zatím nebyly načteny žádné cloudové modely. Uložte klíč API a obnovte.",
+    "billingSyncFailed": "Nepodařilo se načíst modely z fakturace"
   },
   "shortcuts": { "insertIntoEditor": "Vložit do editoru" },
   "theme": {

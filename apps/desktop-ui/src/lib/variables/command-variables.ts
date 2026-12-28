@@ -260,18 +260,10 @@ export function renameVariable(
     }),
     llm: {
       ...config.llm,
-      providers: config.llm.providers.map((provider) =>
-        provider.type === 'openaiCompatible'
-          ? {
-              ...provider,
-              baseUrl: renameVariableReferences(
-                provider.baseUrl ?? '',
-                from,
-                to
-              ),
-            }
-          : provider
-      ),
+      providers: config.llm.providers.map((provider) => ({
+        ...provider,
+        baseUrl: renameVariableReferences(provider.baseUrl ?? '', from, to),
+      })),
     },
   }
 }
@@ -339,10 +331,7 @@ export function variableUsage(
       )
       .map((command) => command.id),
     providerIds: config.llm.providers
-      .filter(
-        (provider) =>
-          provider.type === 'openaiCompatible' && refers(provider.baseUrl ?? '')
-      )
+      .filter((provider) => refers(provider.baseUrl ?? ''))
       .map((provider) => provider.id),
     profileIds: profiles
       .filter((profile) => profileUsesVariableId(profile, variableId))
@@ -388,7 +377,6 @@ export function withProviderVariables(
   return {
     ...llm,
     providers: llm.providers.map((provider) => {
-      if (provider.type !== 'openaiCompatible') return provider
       const url = providerBaseUrl(provider, variables)
       return { ...provider, baseUrl: url.ok ? url.value : '' }
     }),

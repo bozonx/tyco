@@ -1,4 +1,4 @@
-import { reactive } from 'vue'
+import { reactive, ref } from 'vue'
 
 import {
   llmSecretId,
@@ -10,11 +10,8 @@ import {
 
 import { createSecretKeyEditor } from '../settings/secret-key-editor'
 import { httpOrigin } from '../net/secrets'
-import {
-  addCompatibleProvider,
-  createModel,
-  removeProvider,
-} from './llm-config'
+import { mergeBillingModels } from './billing-models'
+import { createModel } from './llm-config'
 import { InvalidLlmBaseUrlError } from './llm-connection'
 import { providerBaseUrl } from '../variables/command-variables'
 import { parseModelTemperature, parseModelTokenCount } from './model-number'
@@ -26,10 +23,11 @@ export function createLlmSettingsModel(deps: {
   setSecret: (id: string, value: string, origins?: string[]) => Promise<void>
   removeSecret: (id: string) => Promise<void>
   checkConnection: (provider: LlmProvider) => Promise<unknown>
+  fetchBillingModels?: (provider: LlmProvider) => Promise<LlmModel[]>
   notifyKeyError: (error: unknown) => void
   notifyInvalidUrl: () => void
   formatConnectionError: (error: unknown) => string
-  providerRemoved: (id: string) => void
+  formatSyncError?: (error: unknown) => string
   /** The values of the variables on this device, for the base URLs */
   variables?: () => VariableValues
   /** A base URL refers to variables without a value on this device */
@@ -44,9 +42,12 @@ export function createLlmSettingsModel(deps: {
     Partial<Record<string, LlmConnectionCheckStatus>>
   >({})
   const connectionErrors = reactive<Record<string, string>>({})
+  const isSyncingBillingModels = ref(false)
+  const billingSyncError = ref<string | null>(null)
   const numberDrafts = reactive<Record<string, string>>({})
   const numberErrors = reactive<Record<string, boolean>>({})
   const requests = new Map<string, symbol>()
+  let syncRequest: symbol | null = null
 
   function clearConnectionCheck(id: string) {
     requests.delete(id)
@@ -74,7 +75,6 @@ export function createLlmSettingsModel(deps: {
    * refers to variables without a value here, which the user is told
    */
   function onThisDevice(provider: LlmProvider): LlmProvider | null {
-    if (provider.type !== 'openaiCompatible') return provider
     const url = providerBaseUrl(provider, deps.variables?.() ?? {})
     if (url.ok) return { ...provider, baseUrl: url.value }
     if (url.missing.length && deps.notifyVariablesNotSet)
@@ -87,29 +87,14 @@ export function createLlmSettingsModel(deps: {
     // the key is bound to the address the provider has on this device
     const provider = onThisDevice(saved)
     if (!provider) return
-    const origin =
-      provider.type === 'openaiCompatible' ? httpOrigin(provider.baseUrl) : null
-    if (provider.type === 'openaiCompatible' && !origin) {
+    const origin = httpOrigin(provider.baseUrl)
+    if (!origin) {
       deps.notifyInvalidUrl()
       return
     }
-    await keyEditor(provider.id).save(origin ? [origin] : undefined)
+    await keyEditor(provider.id).save([origin])
   }
   const removeKey = (id: string) => keyEditor(id).remove()
-  function addProvider() {
-    const provider = addCompatibleProvider(deps.getConfig())
-    expandedProviderIds.add(provider.id)
-  }
-  function removeProviderById(id: string) {
-    removeProvider(deps.getConfig(), id)
-    expandedProviderIds.delete(id)
-    requests.delete(id)
-    delete keyDrafts[id]
-    delete connectionCheckStatusByProviderId[id]
-    delete connectionErrors[id]
-    discardDrafts((model) => model.providerId === id)
-    deps.providerRemoved(id)
-  }
   function discardDrafts(isDiscarded: (model: LlmModel) => boolean) {
     for (let index = draftModels.length - 1; index >= 0; index -= 1) {
       const model = draftModels[index]
@@ -173,6 +158,28 @@ export function createLlmSettingsModel(deps: {
       }
     }
   }
+  async function syncBillingModels(saved: LlmProvider) {
+    if (!deps.fetchBillingModels) return
+    const provider = onThisDevice(saved)
+    if (!provider) return
+    const request = Symbol()
+    syncRequest = request
+    isSyncingBillingModels.value = true
+    billingSyncError.value = null
+    try {
+      const synced = await deps.fetchBillingModels({ ...provider })
+      if (syncRequest !== request) return
+      const merged = mergeBillingModels(deps.getConfig(), synced)
+      Object.assign(deps.getConfig(), merged)
+    } catch (error) {
+      if (syncRequest !== request) return
+      billingSyncError.value = deps.formatSyncError
+        ? deps.formatSyncError(error)
+        : deps.formatConnectionError(error)
+    } finally {
+      if (syncRequest === request) isSyncingBillingModels.value = false
+    }
+  }
   function setNumber(
     model: LlmModel,
     field: 'temperature' | 'maxOutputTokens' | 'contextWindowTokens',
@@ -194,6 +201,7 @@ export function createLlmSettingsModel(deps: {
   }
   function dispose() {
     requests.clear()
+    syncRequest = null
     discardDrafts(() => true)
   }
   return {
@@ -202,18 +210,19 @@ export function createLlmSettingsModel(deps: {
     expandedModelIds,
     connectionCheckStatusByProviderId,
     connectionErrors,
+    isSyncingBillingModels,
+    billingSyncError,
     numberDrafts,
     numberErrors,
     saveKey,
     removeKey,
-    addProvider,
-    removeProviderById,
     addModelToProvider,
     isDraftModel,
     modelsOf,
     updateModel,
     discardDraftModel,
     checkConnection,
+    syncBillingModels,
     setNumber,
     dispose,
   }

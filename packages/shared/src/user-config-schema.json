@@ -791,39 +791,20 @@
         "providers": {
           "type": "array",
           "items": {
-            "anyOf": [
-              {
-                "type": "object",
-                "properties": {
-                  "id": {
-                    "type": "string",
-                    "default": "",
-                    "minLength": 1,
-                    "pattern": "^[a-z0-9][a-z0-9._-]{0,59}$",
-                    "maxLength": 60
-                  },
-                  "type": { "enum": ["google", "openrouter", "deepseek"] },
-                  "name": { "type": "string", "default": "" }
-                },
-                "required": ["id", "type"]
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "default": "",
+                "minLength": 1,
+                "pattern": "^[a-z0-9][a-z0-9._-]{0,59}$",
+                "maxLength": 60
               },
-              {
-                "type": "object",
-                "properties": {
-                  "id": {
-                    "type": "string",
-                    "default": "",
-                    "minLength": 1,
-                    "pattern": "^[a-z0-9][a-z0-9._-]{0,59}$",
-                    "maxLength": 60
-                  },
-                  "type": { "enum": ["openaiCompatible"] },
-                  "name": { "type": "string", "default": "" },
-                  "baseUrl": { "type": "string", "default": "" }
-                },
-                "required": ["id", "type", "baseUrl"]
-              }
-            ]
+              "type": { "enum": ["billing", "ollama"] },
+              "name": { "type": "string", "default": "" },
+              "baseUrl": { "type": "string", "default": "" }
+            },
+            "required": ["id", "type", "baseUrl"]
           },
           "default": []
         },

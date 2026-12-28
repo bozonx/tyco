@@ -306,8 +306,7 @@ fn slot_values(slots: &Value) -> impl Iterator<Item = &Value> {
         .flat_map(|slots| slots.values())
 }
 
-const BUILTIN_LLM_PROVIDERS: [&str; 3] = ["google", "openrouter", "deepseek"];
-const CUSTOM_LLM_PROVIDER_TYPE: &str = "openaiCompatible";
+const BUILTIN_LLM_PROVIDERS: [&str; 2] = ["billing", "ollama"];
 
 /// The entity collections, each with distinct ids.
 const ENTITY_COLLECTIONS: [&str; 8] = [
@@ -388,10 +387,7 @@ fn validate_references(config: &Value) -> Result<(), AppError> {
     let providers = ids(config, "/llm/providers");
     for provider in config["llm"]["providers"].as_array().into_iter().flatten() {
         let id = provider["id"].as_str().unwrap_or_default();
-        let builtin = BUILTIN_LLM_PROVIDERS.contains(&id);
-        if (builtin && provider["type"] != id)
-            || (!builtin && provider["type"] != CUSTOM_LLM_PROVIDER_TYPE)
-        {
+        if !BUILTIN_LLM_PROVIDERS.contains(&id) || provider["type"] != id {
             return Err(invalid_field("llm.providers.type"));
         }
     }
@@ -632,18 +628,23 @@ fn normalize_with_defaults(config: &mut Value, defaults: &Value) -> bool {
         commands.retain(|command| command["operationId"] != "core.translate");
     }
     let builtin_ids = BUILTIN_LLM_PROVIDERS;
-    let mut providers = config["llm"]["providers"]
+    let providers: Vec<Value> = config["llm"]["providers"]
         .as_array()
         .cloned()
-        .unwrap_or_default();
-    providers.retain(|provider| {
-        let id = provider["id"].as_str().unwrap_or_default();
-        if builtin_ids.contains(&id) {
-            provider["type"] == id
-        } else {
-            provider["type"] == CUSTOM_LLM_PROVIDER_TYPE
-        }
-    });
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|mut provider| {
+            let id = provider["id"].as_str().unwrap_or_default().to_string();
+            if id == "ollama" && provider["type"] == "openaiCompatible" {
+                provider["type"] = json!("ollama");
+            }
+            if builtin_ids.contains(&id.as_str()) && provider["type"] == id {
+                Some(provider)
+            } else {
+                None
+            }
+        })
+        .collect();
     let mut ordered = Vec::new();
     for default in defaults["llm"]["providers"]
         .as_array()
@@ -651,25 +652,18 @@ fn normalize_with_defaults(config: &mut Value, defaults: &Value) -> bool {
         .flatten()
     {
         if builtin_ids.contains(&default["id"].as_str().unwrap_or_default()) {
-            ordered.push(
-                providers
-                    .iter()
-                    .find(|provider| provider["id"] == default["id"])
-                    .unwrap_or(default)
-                    .clone(),
-            );
-        }
-    }
-    ordered.extend(
-        providers
-            .into_iter()
-            .filter(|provider| !builtin_ids.contains(&provider["id"].as_str().unwrap_or_default())),
-    );
-    for provider in &mut ordered {
-        if provider["type"] != CUSTOM_LLM_PROVIDER_TYPE {
-            if let Some(fields) = provider.as_object_mut() {
-                fields.shift_remove("baseUrl");
+            let mut merged = providers
+                .iter()
+                .find(|provider| provider["id"] == default["id"])
+                .cloned()
+                .unwrap_or_else(|| default.clone());
+            let has_base_url = merged["baseUrl"]
+                .as_str()
+                .is_some_and(|url| !url.trim().is_empty());
+            if !has_base_url {
+                merged["baseUrl"] = default["baseUrl"].clone();
             }
+            ordered.push(merged);
         }
     }
     config["llm"]["providers"] = json!(ordered);
@@ -1538,16 +1532,19 @@ mod tests {
     fn llm_providers_carry_the_fields_of_their_type() {
         let mut config = crate::services::settings::defaults::default_user_config();
         config["llm"]["providers"][0]["baseUrl"] = json!("http://example.com");
-        config["llm"]["providers"][3]
+        config["llm"]["providers"][1]
             .as_object_mut()
             .unwrap()
             .shift_remove("baseUrl");
         assert!(normalize_user_config(&mut config));
-        assert!(config["llm"]["providers"][0].get("baseUrl").is_none());
-        assert_eq!(config["llm"]["providers"][3]["baseUrl"], "");
+        assert_eq!(config["llm"]["providers"][0]["baseUrl"], "http://example.com");
+        assert_eq!(
+            config["llm"]["providers"][1]["baseUrl"],
+            "http://localhost:11434/v1"
+        );
 
         let mut config = crate::services::settings::defaults::default_user_config();
-        config["llm"]["providers"][3]
+        config["llm"]["providers"][1]
             .as_object_mut()
             .unwrap()
             .shift_remove("baseUrl");

@@ -1,18 +1,12 @@
 import {
-  BUILTIN_LLM_PROVIDERS,
   LLM_TASKS,
   normalizeLlmConfig,
   type LlmConfig,
   type LlmModel,
-  type LlmProvider,
   type LlmTask,
 } from '@tyco/shared'
 
 export { normalizeLlmConfig }
-
-function isBuiltinProvider(id: string): boolean {
-  return (BUILTIN_LLM_PROVIDERS as readonly string[]).includes(id)
-}
 
 /** A fresh id that is not in `taken`: `prefix`, then `prefix-2`, `prefix-3`… */
 export function uniqueLlmId(prefix: string, taken: Iterable<string>): string {
@@ -25,34 +19,10 @@ export function uniqueLlmId(prefix: string, taken: Iterable<string>): string {
   }
 }
 
-export function addCompatibleProvider(config: LlmConfig): LlmProvider {
-  const provider: LlmProvider = {
-    id: `custom-${crypto.randomUUID()}`,
-    type: 'openaiCompatible',
-    name: '',
-    baseUrl: '',
-  }
-  config.providers.push(provider)
-  return provider
-}
-
-/** Removes a custom provider together with its models */
-export function removeProvider(config: LlmConfig, providerId: string) {
-  if (isBuiltinProvider(providerId)) return
-
-  config.providers = config.providers.filter(
-    (provider) => provider.id !== providerId
-  )
-  const removed = config.models
-    .filter((model) => model.providerId === providerId)
-    .map((model) => model.id)
-  removed.forEach((modelId) => removeModel(config, modelId))
-}
-
 /**
  * A fresh model that is not in the config yet; `takenIds` are ids it must not
- * reuse besides the config's own. A new model of a custom endpoint starts
- * without tools: local models often cannot call them
+ * reuse besides the config's own. A new Ollama model starts without tools:
+ * local models often cannot call them
  */
 export function createModel(
   config: LlmConfig,
@@ -69,7 +39,7 @@ export function createModel(
     providerModelId: '',
     name: '',
     canUseImages: false,
-    canUseTools: provider?.type !== 'openaiCompatible',
+    canUseTools: provider?.type !== 'ollama',
   }
 }
 

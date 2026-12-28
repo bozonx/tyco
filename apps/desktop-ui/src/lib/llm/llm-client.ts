@@ -37,6 +37,8 @@ export type LlmErrorKind =
   | 'image_unsupported'
   | 'output_truncated'
   | 'unsafe_correction'
+  | 'insufficient_credits'
+  | 'entitlement_denied'
   /** The tool loop used up its steps while the model still called tools */
   | 'step_limit'
 
@@ -58,14 +60,10 @@ export interface LlmClientDependencies {
   timeoutMs?: number
 }
 
-/**
- * Custom endpoints are usually local servers that take no key; the built-in
- * cloud providers always need one
- */
+/** Local Ollama runs without an API key; Billing always requires one */
 export function isKeylessProvider(config: LlmConfig, providerId: string) {
   return config.providers.some(
-    (provider) =>
-      provider.id === providerId && provider.type === 'openaiCompatible'
+    (provider) => provider.id === providerId && provider.type === 'ollama'
   )
 }
 
@@ -428,6 +426,30 @@ function ensureCompleteAnswer(finishReason: string, text: string) {
   throw error
 }
 
+function errorStatusCode(error: unknown): number | undefined {
+  if (!error || typeof error !== 'object') return undefined
+  const candidate = error as { status?: unknown; statusCode?: unknown }
+  if (typeof candidate.status === 'number') return candidate.status
+  if (typeof candidate.statusCode === 'number') return candidate.statusCode
+  return undefined
+}
+
+function billingErrorKind(
+  message: string,
+  statusCode?: number
+): LlmErrorKind | undefined {
+  if (statusCode === 402 || /INSUFFICIENT_CREDITS/i.test(message)) {
+    return 'insufficient_credits'
+  }
+  if (statusCode === 403 || /ENTITLEMENT_DENIED/i.test(message)) {
+    return 'entitlement_denied'
+  }
+  if (/LIMIT_EXCEEDED/i.test(message)) {
+    return 'rate_limit'
+  }
+  return undefined
+}
+
 export function toLlmError(error: unknown): LlmError {
   if (error instanceof LlmError) return error
   if (error instanceof NoSuitableModelError) {
@@ -439,16 +461,26 @@ export function toLlmError(error: unknown): LlmError {
   if (error instanceof AllCandidatesFailedError) {
     // The primary's failure is the one the user can act on
     const first = error.failures[0]?.error
+    const msg = first?.message ?? error.message
+    const billingKind = billingErrorKind(msg, errorStatusCode(first))
     return new LlmError(
-      first ? errorKind(first.kind) : 'unknown',
-      first?.message ?? error.message,
+      billingKind ?? (first ? errorKind(first.kind) : 'unknown'),
+      msg,
       { cause: error }
     )
   }
   if (error instanceof AiError) {
-    return new LlmError(errorKind(error.kind), error.message, { cause: error })
+    const billingKind = billingErrorKind(error.message, errorStatusCode(error))
+    return new LlmError(billingKind ?? errorKind(error.kind), error.message, {
+      cause: error,
+    })
   }
-  return new LlmError('unknown', errorMessage(error), { cause: error })
+  const message = errorMessage(error)
+  return new LlmError(
+    billingErrorKind(message, errorStatusCode(error)) ?? 'unknown',
+    message,
+    { cause: error }
+  )
 }
 
 function errorKind(kind: AiErrorKind): LlmErrorKind {

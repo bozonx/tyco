@@ -108,25 +108,30 @@ describe('llm-client', () => {
     expect(new Headers(init?.headers).get('authorization')).toBeNull()
   })
 
-  it('runs the chat on the model it is given', async () => {
+  it('runs the chat on the billing model it is given', async () => {
     const fetch = vi.fn<FetchFunction>(async () =>
-      streamResponse(sse(['from deepseek']))
+      streamResponse(sse(['from billing']))
     )
-    const { client } = setup(fetch, DEFAULT_LLM_CONFIG, {
-      'llm.deepseek': {
-        origins: ['https://api.deepseek.com'],
-        available: true,
-      },
+    const llm = structuredClone(DEFAULT_LLM_CONFIG)
+    llm.models.push({
+      id: 'billing-deepseek-chat',
+      providerId: 'billing',
+      providerModelId: 'deepseek/deepseek-chat',
+      canUseImages: false,
+      canUseTools: true,
+    })
+    const { client } = setup(fetch, llm, {
+      'llm.billing': { origins: ['http://localhost:3011'], available: true },
     })
 
     const text = await client.run('chat', prompt, {
-      modelId: 'deepseek-chat',
+      modelId: 'billing-deepseek-chat',
       onChunk: () => undefined,
     })
 
-    expect(text).toBe('from deepseek')
+    expect(text).toBe('from billing')
     const [url] = fetch.mock.calls[0]
-    expect(String(url)).toBe('https://api.deepseek.com/chat/completions')
+    expect(String(url)).toBe('http://localhost:3011/api/v1/chat/completions')
   })
 
   it('refuses the chat without a model', async () => {
@@ -290,23 +295,27 @@ describe('llm-client', () => {
     ).not.toHaveProperty('max_tokens')
   })
 
-  it('sends a key reference to a provider that has a key', async () => {
+  it('sends a key reference to billing', async () => {
     const fetch = vi.fn<FetchFunction>(async () => streamResponse(sse(['ok'])))
     const llm = structuredClone(DEFAULT_LLM_CONFIG)
-    llm.tasks.aiTask.modelId = 'deepseek-chat'
+    llm.models.push({
+      id: 'billing-deepseek-chat',
+      providerId: 'billing',
+      providerModelId: 'deepseek/deepseek-chat',
+      canUseImages: false,
+      canUseTools: true,
+    })
+    llm.tasks.aiTask.modelId = 'billing-deepseek-chat'
     const { client } = setup(fetch, llm, {
-      'llm.deepseek': {
-        origins: ['https://api.deepseek.com'],
-        available: true,
-      },
+      'llm.billing': { origins: ['http://localhost:3011'], available: true },
     })
 
     await client.run('aiTask', prompt, { onChunk: () => undefined })
 
     const [url, init] = fetch.mock.calls[0]
-    expect(String(url)).toBe('https://api.deepseek.com/chat/completions')
+    expect(String(url)).toBe('http://localhost:3011/api/v1/chat/completions')
     expect(new Headers(init?.headers).get('authorization')).toBe(
-      'Bearer tyco-secret:llm.deepseek'
+      'Bearer tyco-secret:llm.billing'
     )
   })
 
@@ -471,50 +480,57 @@ describe('built-in vision adapters', () => {
       },
     ],
   }
-  it('sends image data to Google through the transport', async () => {
-    const fetch = vi.fn<FetchFunction>(async () =>
-      jsonResponse(200, {
-        candidates: [
-          {
-            content: { role: 'model', parts: [{ text: 'Image reply' }] },
-            finishReason: 'STOP',
-          },
-        ],
-        usageMetadata: {
-          promptTokenCount: 1,
-          candidatesTokenCount: 1,
-          totalTokenCount: 2,
-        },
-      })
-    )
-    const { client } = setup(fetch, DEFAULT_LLM_CONFIG, {
-      'llm.google': {
-        origins: ['https://generativelanguage.googleapis.com'],
-        available: true,
-      },
-    })
-    expect(
-      await client.run('chat', imagePrompt, { modelId: 'gemini-flash' })
-    ).toBe('Image reply')
-    const body = JSON.parse(String(fetch.mock.calls[0][1]?.body))
-    expect(body.contents[0].parts).toContainEqual({
-      inlineData: { mimeType: 'image/png', data: 'AQID' },
-    })
-  })
-  it('sends image data to OpenRouter through the transport', async () => {
+  it('sends image data to Billing Gemini through the transport', async () => {
     const fetch = vi.fn<FetchFunction>(async () =>
       streamResponse(sse(['Image reply']))
     )
-    const { client } = setup(fetch, DEFAULT_LLM_CONFIG, {
-      'llm.openrouter': { origins: ['https://openrouter.ai'], available: true },
+    const llm = structuredClone(DEFAULT_LLM_CONFIG)
+    llm.models.push({
+      id: 'billing-gemini',
+      providerId: 'billing',
+      providerModelId: 'google/gemini-2.5-flash',
+      canUseImages: true,
+      canUseTools: true,
+    })
+    const { client } = setup(fetch, llm, {
+      'llm.billing': { origins: ['http://localhost:3011'], available: true },
     })
     expect(
       await client.run('chat', imagePrompt, {
-        modelId: 'openrouter-gpt-4-1-mini',
+        modelId: 'billing-gemini',
         onChunk: () => undefined,
       })
     ).toBe('Image reply')
     const body = JSON.parse(String(fetch.mock.calls[0][1]?.body))
+    expect(body.model).toBe('google/gemini-2.5-flash')
+    expect(body.messages[0].content).toContainEqual({
+      type: 'image_url',
+      image_url: { url: 'data:image/png;base64,AQID' },
+    })
+  })
+  it('sends image data to Billing OpenRouter through the transport', async () => {
+    const fetch = vi.fn<FetchFunction>(async () =>
+      streamResponse(sse(['Image reply']))
+    )
+    const llm = structuredClone(DEFAULT_LLM_CONFIG)
+    llm.models.push({
+      id: 'billing-openrouter',
+      providerId: 'billing',
+      providerModelId: 'openrouter/openai/gpt-4.1-mini',
+      canUseImages: true,
+      canUseTools: true,
+    })
+    const { client } = setup(fetch, llm, {
+      'llm.billing': { origins: ['http://localhost:3011'], available: true },
+    })
+    expect(
+      await client.run('chat', imagePrompt, {
+        modelId: 'billing-openrouter',
+        onChunk: () => undefined,
+      })
+    ).toBe('Image reply')
+    const body = JSON.parse(String(fetch.mock.calls[0][1]?.body))
+    expect(body.model).toBe('openrouter/openai/gpt-4.1-mini')
     expect(body.messages[0].content).toContainEqual({
       type: 'image_url',
       image_url: { url: 'data:image/png;base64,AQID' },
@@ -588,23 +604,28 @@ it('times out a model that does not answer', async () => {
   expect(fetch).toHaveBeenCalledOnce()
 })
 
-it('sends the preserved DeepSeek thinking mode to the provider', async () => {
+it('sends the preserved DeepSeek thinking mode to billing', async () => {
   const config = structuredClone(DEFAULT_LLM_CONFIG)
-  config.models.find(
-    (model) => model.id === 'deepseek-chat'
-  )!.isThinkingEnabled = true
+  config.models.push({
+    id: 'billing-deepseek-chat',
+    providerId: 'billing',
+    providerModelId: 'deepseek/deepseek-chat',
+    canUseImages: false,
+    canUseTools: true,
+    isThinkingEnabled: true,
+  })
   const fetch = vi.fn<FetchFunction>(async () =>
     streamResponse(sse(['answer']))
   )
   const { client } = setup(fetch, config, {
-    'llm.deepseek': { origins: ['https://api.deepseek.com'], available: true },
+    'llm.billing': { origins: ['http://localhost:3011'], available: true },
   })
   await client.run('chat', prompt, {
-    modelId: 'deepseek-chat',
+    modelId: 'billing-deepseek-chat',
     onChunk: () => undefined,
   })
   const body = JSON.parse(String(fetch.mock.calls[0][1]?.body))
-  expect(body.model).toBe('deepseek-flash')
+  expect(body.model).toBe('deepseek/deepseek-chat')
   expect(body.thinking).toEqual({ type: 'enabled' })
 })
 

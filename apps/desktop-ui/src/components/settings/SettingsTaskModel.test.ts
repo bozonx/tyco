@@ -27,8 +27,8 @@ function setup(modelId: (llm: typeof DEFAULT_LLM_CONFIG) => string) {
 
 describe('SettingsTaskModel.vue', () => {
   it('shows the task model', () => {
-    const { llm, wrapper } = setup(({ models }) => models[1].id)
-    expect(wrapper.text()).toContain(modelLabel(llm.models[1]))
+    const { llm, wrapper } = setup(({ models }) => models[0].id)
+    expect(wrapper.text()).toContain(modelLabel(llm.models[0]))
     expect(wrapper.text()).not.toContain('settings.taskModelNone')
   })
 

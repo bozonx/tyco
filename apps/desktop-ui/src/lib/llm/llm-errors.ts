@@ -14,6 +14,10 @@ export function llmErrorKey(kind: LlmErrorKind): string {
       return 'llmErrors.toolsUnsupported'
     case 'step_limit':
       return 'llmErrors.stepLimit'
+    case 'insufficient_credits':
+      return 'llmErrors.insufficientCredits'
+    case 'entitlement_denied':
+      return 'llmErrors.entitlementDenied'
     case 'auth':
       return 'llmErrors.auth'
     case 'rate_limit':

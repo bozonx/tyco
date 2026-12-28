@@ -1,34 +1,26 @@
 import configDefaults from '../user-config-defaults.json' with { type: 'json' }
 
-/** Provider families the app can talk to; see `@bozonx/ai-kit` */
-export type LlmProviderType =
-  'google' | 'openrouter' | 'deepseek' | 'openaiCompatible'
+/** Provider families the app can talk to; commercial models go through Billing */
+export type LlmProviderType = 'billing' | 'ollama'
 
 /** Providers that always exist once; their id equals their type */
-export const BUILTIN_LLM_PROVIDERS = [
-  'google',
-  'openrouter',
-  'deepseek',
-] as const
+export const BUILTIN_LLM_PROVIDERS = ['billing', 'ollama'] as const
 
 /**
  * One place models are served from. The id doubles as the id of its API key in
- * the Rust-side secret store; keys are never part of this config
+ * the Rust-side secret store (`llm.billing`); keys are never part of this
+ * config
  */
-export type LlmProvider =
-  | {
-      id: string
-      type: Exclude<LlmProviderType, 'openaiCompatible'>
-      name?: string
-      baseUrl?: never
-    }
-  | {
-      id: string
-      type: 'openaiCompatible'
-      name?: string
-      /** E.g. `http://localhost:11434/v1` */
-      baseUrl: string
-    }
+export interface LlmProvider {
+  id: string
+  type: LlmProviderType
+  name?: string
+  /**
+   * E.g. `http://localhost:3011/api/v1` (billing) or
+   * `http://localhost:11434/v1` (ollama)
+   */
+  baseUrl: string
+}
 
 export interface LlmModel {
   id: string

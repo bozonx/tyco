@@ -35,7 +35,7 @@ describe('settings operations', () => {
     const pending = f.model.finishProviderRemoval('local')
     f.config.llm.providers.push({
       id: 'local',
-      type: 'openaiCompatible',
+      type: 'ollama',
       baseUrl: 'http://localhost:11434/v1',
     })
     finish()

@@ -728,7 +728,9 @@
     "toolsRequired": "Questo modello non può chiamare strumenti. Le richieste rapide e le chat ne hanno bisogno: attiva la chiamata agli strumenti nelle impostazioni del modello o scegline un altro.",
     "toolsUnsupported": "Per questa richiesta scegli un modello che supporti le chiamate agli strumenti.",
     "unavailable": "Il provider non è raggiungibile",
-    "unknown": "La richiesta all’IA non è riuscita"
+    "unknown": "La richiesta all’IA non è riuscita",
+    "insufficientCredits": "Crediti insufficienti sul tuo account di fatturazione.",
+    "entitlementDenied": "Il tuo piano non consente l’accesso a questo modello o funzione."
   },
   "menu": {
     "repeatGlobalHotkey": "Premi di nuovo la scorciatoia globale {hotkey} per eseguire l’azione principale.",
@@ -865,7 +867,6 @@
     "actionWindowNavTab": "Finestra delle azioni",
     "addActionPage": "Aggiungi pagina",
     "addChatPrompt": "Aggiungi prompt",
-    "addConnection": "Aggiungi connessione",
     "addFavorite": "Aggiungi preferito",
     "addModel": "Aggiungi modello",
     "aiCategory": "Funzionalità IA",
@@ -898,7 +899,6 @@
     "apiKey": "Chiave API",
     "apiKeyBoundTo": "La chiave salvata viene inviata solo a {origin}. Salvala di nuovo per usarla con questo indirizzo.",
     "apiKeyNotSetPlaceholder": "Ancora nessuna chiave su questo dispositivo: incollane una",
-    "apiKeyOptional": "La maggior parte dei server locali non richiede una chiave.",
     "apiKeyReplacePlaceholder": "Incolla una nuova chiave per sostituire quella salvata",
     "appHotkeysTitle": "Scorciatoie dell’applicazione",
     "appLanguage": "Lingua dell’interfaccia",
@@ -1282,8 +1282,6 @@
     "removeModel": "Rimuovi il modello",
     "removeModelConfirm": "Rimuovere questo modello?",
     "removePluginPackage": "Rimuovi il pacchetto",
-    "removeProvider": "Rimuovi il server",
-    "removeProviderConfirm": "Rimuovere questa connessione, i suoi modelli, le assegnazioni e la chiave salvata?",
     "resetToDefault": "Ripristina predefinito",
     "restorePluginPackage": "Ripristina la versione precedente",
     "rule": "Regola",
@@ -1393,7 +1391,6 @@
     },
     "theme": "Tema",
     "thinkingMode": "Modalità ragionamento",
-    "thinkingModeHint": "Il modello ragiona prima di rispondere: è più lento, ma gestisce meglio le attività complesse. In questa modalità la temperatura viene ignorata.",
     "toolUse": "Chiamata di strumenti",
     "toolUseHint": "Consente al modello di usare strumenti nella chat. Disattivala se il modello o il suo server non sanno chiamare strumenti.",
     "transformationsHint": "Istruzioni (prompt) che l'IA applica per trasformare il testo. Nel menu di trasformazione ciascuna si esegue con il proprio tasto; trascina le schede per cambiare i tasti.",
@@ -1566,7 +1563,12 @@
     "unslottedRulesTitle": "Senza scorciatoia assegnata",
     "assignFreeSlot": "Assegna tasto",
     "unassignShortcut": "Rimuovi dal tasto",
-    "itemWithoutTextHint": "Senza testo non compare nel menu."
+    "itemWithoutTextHint": "Senza testo non compare nel menu.",
+    "billingModelsHint": "Modelli forniti dal gateway di fatturazione. L’elenco si aggiorna automaticamente.",
+    "refreshModels": "Aggiorna modelli",
+    "refreshingModels": "Aggiornamento...",
+    "noBillingModels": "Nessun modello cloud caricato. Salva la chiave API e aggiorna.",
+    "billingSyncFailed": "Impossibile caricare i modelli dalla fatturazione"
   },
   "shortcuts": { "insertIntoEditor": "Inserisci nell’editor" },
   "theme": {

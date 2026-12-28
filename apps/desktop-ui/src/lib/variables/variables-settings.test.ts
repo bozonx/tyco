@@ -64,10 +64,11 @@ const config = () =>
     llm: {
       ...DEFAULT_USER_CONFIG.llm,
       providers: [
-        ...DEFAULT_USER_CONFIG.llm.providers,
+        DEFAULT_USER_CONFIG.llm.providers[0],
         {
-          id: 'local',
-          type: 'openaiCompatible',
+          id: 'ollama',
+          type: 'ollama',
+          name: 'Ollama',
           baseUrl: '{{var:NOTES_DIR}}/v1',
         },
       ],
@@ -193,7 +194,7 @@ describe('variables settings', () => {
     const draft = config()
     expect(variableUsage(draft, 'NOTES_DIR')).toEqual({
       commandIds: ['save', 'hook', 'ask'],
-      providerIds: ['local'],
+      providerIds: ['ollama'],
       profileIds: [],
       variableIds: [],
     })
@@ -222,7 +223,7 @@ describe('variables settings', () => {
       variableUsers(draft, 'NOTES_DIR', (command) => command.id.toUpperCase())
     ).toEqual({
       commandLabels: ['SAVE', 'HOOK', 'ASK'],
-      providerLabels: ['openaiCompatible'],
+      providerLabels: ['Ollama'],
       profileLabels: [],
       variableNames: ['CHILD'],
     })

@@ -58,16 +58,6 @@
           @update:model-value="emit('update', { canUseTools: $event })"
         />
       </FieldRow>
-      <FieldRow
-        v-if="isDeepSeek"
-        :label="t('settings.thinkingMode')"
-        :info="t('settings.thinkingModeHint')"
-      >
-        <FieldSwitch
-          :model-value="model.isThinkingEnabled === true"
-          @update:model-value="emit('update', { isThinkingEnabled: $event })"
-        />
-      </FieldRow>
       <ModelNumberField
         kind="temperature"
         :model-value="
@@ -143,12 +133,6 @@ const {
 } = props.settings
 const displayName = computed(() => modelDisplayName(props.model))
 const isDraft = computed(() => isDraftModel(props.model.id))
-/** Only DeepSeek models switch thinking with a request option */
-const isDeepSeek = computed(
-  () =>
-    props.providers.find((provider) => provider.id === props.model.providerId)
-      ?.type === 'deepseek'
-)
 function toggle(set: Set<string>, id: string) {
   if (set.has(id)) set.delete(id)
   else set.add(id)

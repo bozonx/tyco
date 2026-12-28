@@ -5,17 +5,6 @@
       :description="t('settings.llmConnectionsHint')"
       bare
     >
-      <template #actions>
-        <Button
-          variant="primary"
-          size="sm"
-          icon="mdi:plus"
-          @click="addProvider"
-        >
-          {{ t('settings.addConnection') }}
-        </Button>
-      </template>
-
       <div class="flex flex-col gap-3">
         <SecretStorageNotice />
         <LlmConnectionCard
@@ -29,7 +18,6 @@
           :can-use-variables="Boolean(userConfig.isInDevelopment)"
           :settings="settings"
           :secrets="secretsStore.secrets"
-          @remove="requestRemoveProvider($event)"
           @update="Object.assign(provider, $event)"
         />
       </div>
@@ -125,15 +113,6 @@
         />
       </FieldRow>
     </SettingsSection>
-
-    <ConfirmModal
-      :open="pendingProviderId !== null"
-      :title="t('common.delete')"
-      :message="t('settings.removeProviderConfirm')"
-      danger
-      @confirm="confirmProviderRemoval"
-      @cancel="pendingProviderId = null"
-    />
   </div>
 </template>
 
@@ -145,6 +124,7 @@ import { useSettingsContext } from '../../composables/use-settings-context'
 import { useSettingsVariables } from '../../composables/use-settings-variables'
 import useToast from '../../composables/use-toast'
 import { describeError } from '../../lib/errors/describe-error'
+import { fetchBillingModels } from '../../lib/llm/billing-models'
 import { usableModels } from '../../lib/llm/llm-catalog'
 import { modelLabel } from '../../lib/llm/llm-config'
 import { createLlmConnectionChecker } from '../../lib/llm/llm-connection'
@@ -153,8 +133,6 @@ import { createTauriTransport, tauriNetIpc } from '../../lib/net/tauri-net'
 import { createSecretKeyEditor } from '../../lib/settings/secret-key-editor'
 import { withProviderVariables } from '../../lib/variables/command-variables'
 import { useSecretsStore } from '../../stores/secrets'
-import Button from '../common/Button.vue'
-import ConfirmModal from '../common/ConfirmModal.vue'
 import FieldNumber from '../common/FieldNumber.vue'
 import FieldRow from '../common/FieldRow.vue'
 import FieldSelect from '../common/FieldSelect.vue'
@@ -192,7 +170,7 @@ const TASK_INFO_KEYS = {
 } as const
 
 const { t } = useI18n()
-const { draft: userConfig, operations } = useSettingsContext()
+const { draft: userConfig } = useSettingsContext()
 const llm = computed(() => userConfig.value.llm)
 const visibleTasks = computed(() =>
   LLM_TASKS.filter(
@@ -204,8 +182,9 @@ const visibleTasks = computed(() =>
 const { toastKey, toastError, toastText } = useToast()
 const settingsVariables = useSettingsVariables()
 const secretsStore = useSecretsStore()
+const tauriFetch = createTauriTransport(tauriNetIpc).fetch
 const checkLlmConnection = createLlmConnectionChecker({
-  fetch: createTauriTransport(tauriNetIpc).fetch,
+  fetch: tauriFetch,
   hasKey,
   getModelId: (providerId) =>
     llm.value.models.find((model) => model.providerId === providerId)
@@ -213,21 +192,33 @@ const checkLlmConnection = createLlmConnectionChecker({
 })
 const settings = createLlmSettingsModel({
   getConfig: () => llm.value,
-  setSecret: (id, value, origins) => secretsStore.setSecret(id, value, origins),
+  setSecret: async (id, value, origins) => {
+    await secretsStore.setSecret(id, value, origins)
+    if (id === llmSecretId('billing')) {
+      const billing = llm.value.providers.find((item) => item.id === 'billing')
+      if (billing) void settings.syncBillingModels(billing)
+    }
+  },
   removeSecret: (id) => secretsStore.removeSecret(id),
   checkConnection: checkLlmConnection,
+  fetchBillingModels: (provider) =>
+    fetchBillingModels({
+      fetch: tauriFetch,
+      baseUrl: provider.baseUrl,
+      hasKey: hasKey(provider.id),
+    }),
   notifyKeyError: (error) => toastError(error, 'settings.keySaveFailed'),
   notifyInvalidUrl: () => toastKey('settings.invalidBaseUrl', 'error'),
   formatConnectionError: (error) =>
     `${t('settings.connectionFailed')}\n${describeError(error, t)}`,
-  providerRemoved: (id) => void operations.finishProviderRemoval(id),
+  formatSyncError: (error) =>
+    `${t('settings.billingSyncFailed')}\n${describeError(error, t)}`,
   variables: settingsVariables,
   notifyVariablesNotSet: (names) =>
     toastText(`${t('toast.variablesNotSet')}\n${names.join(', ')}`, 'error'),
 })
-const { addProvider, removeProviderById, dispose } = settings
+const { dispose } = settings
 onBeforeUnmount(dispose)
-const pendingProviderId = ref<string | null>(null)
 
 const areAllTaskModelsSame = computed(() => {
   const modelIds = LLM_TASKS.map((task) => llm.value.tasks[task]?.modelId ?? '')
@@ -317,19 +308,6 @@ function toggleProvider(providerId: string) {
   if (expanded.has(providerId)) expanded.delete(providerId)
   else expanded.add(providerId)
 }
-function requestRemoveProvider(providerId: string) {
-  const hasModels = llm.value.models.some((m) => m.providerId === providerId)
-  if (!hasModels && !hasKey(providerId)) {
-    removeProviderById(providerId)
-    return
-  }
-  pendingProviderId.value = providerId
-}
-
-function confirmProviderRemoval() {
-  if (pendingProviderId.value) removeProviderById(pendingProviderId.value)
-  pendingProviderId.value = null
-}
 
 const modelOptions = computed(() =>
   usableModels(withProviderVariables(llm.value, settingsVariables())).map(
@@ -398,9 +376,17 @@ function setMaxToolSteps(text: string) {
 }
 
 onMounted(() => {
-  secretsStore.refreshSecrets().catch((error: unknown) => {
-    toastError(error, 'settings.keySaveFailed')
-  })
+  secretsStore
+    .refreshSecrets()
+    .then(() => {
+      const billing = llm.value.providers.find((item) => item.id === 'billing')
+      if (billing && hasKey('billing')) {
+        void settings.syncBillingModels(billing)
+      }
+    })
+    .catch((error: unknown) => {
+      toastError(error, 'settings.keySaveFailed')
+    })
 })
 </script>
 

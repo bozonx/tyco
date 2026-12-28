@@ -74,12 +74,15 @@
       "commands": [],
       "llm": {
         "providers": [
-          { "id": "google", "type": "google", "name": "Google Gemini" },
-          { "id": "openrouter", "type": "openrouter", "name": "OpenRouter" },
-          { "id": "deepseek", "type": "deepseek", "name": "DeepSeek" },
+          {
+            "id": "billing",
+            "type": "billing",
+            "name": "Billing",
+            "baseUrl": "http://localhost:3011/api/v1"
+          },
           {
             "id": "ollama",
-            "type": "openaiCompatible",
+            "type": "ollama",
             "name": "Ollama",
             "baseUrl": "http://localhost:11434/v1"
           }
@@ -95,36 +98,6 @@
             "maxOutputTokens": 1024,
             "canUseImages": false,
             "canUseTools": false
-          },
-          {
-            "id": "gemini-flash",
-            "providerId": "google",
-            "providerModelId": "gemini-3.8-flash",
-            "name": "Gemini 3.8 Flash",
-            "temperature": 1,
-            "contextWindowTokens": 128000,
-            "canUseImages": true,
-            "canUseTools": true
-          },
-          {
-            "id": "deepseek-chat",
-            "providerId": "deepseek",
-            "providerModelId": "deepseek-flash",
-            "name": "DeepSeek Flash",
-            "temperature": 0.2,
-            "contextWindowTokens": 128000,
-            "canUseImages": false,
-            "canUseTools": true
-          },
-          {
-            "id": "openrouter-gpt-4-1-mini",
-            "providerId": "openrouter",
-            "providerModelId": "openai/gpt-4.1-mini",
-            "name": "GPT-4.1 mini",
-            "temperature": 0.2,
-            "contextWindowTokens": 128000,
-            "canUseImages": true,
-            "canUseTools": true
           }
         ],
         "tasks": {
@@ -276,12 +249,15 @@
       "commands": [],
       "llm": {
         "providers": [
-          { "id": "google", "type": "google", "name": "Google Gemini" },
-          { "id": "openrouter", "type": "openrouter", "name": "OpenRouter" },
-          { "id": "deepseek", "type": "deepseek", "name": "DeepSeek" },
+          {
+            "id": "billing",
+            "type": "billing",
+            "name": "Billing",
+            "baseUrl": "http://localhost:3011/api/v1"
+          },
           {
             "id": "ollama",
-            "type": "openaiCompatible",
+            "type": "ollama",
             "name": "Ollama",
             "baseUrl": "http://localhost:11434/v1"
           }
@@ -297,36 +273,6 @@
             "maxOutputTokens": 1024,
             "canUseImages": false,
             "canUseTools": false
-          },
-          {
-            "id": "gemini-flash",
-            "providerId": "google",
-            "providerModelId": "gemini-3.8-flash",
-            "name": "Gemini 3.8 Flash",
-            "temperature": 1,
-            "contextWindowTokens": 128000,
-            "canUseImages": true,
-            "canUseTools": true
-          },
-          {
-            "id": "deepseek-chat",
-            "providerId": "deepseek",
-            "providerModelId": "deepseek-flash",
-            "name": "DeepSeek Flash",
-            "temperature": 0.2,
-            "contextWindowTokens": 128000,
-            "canUseImages": false,
-            "canUseTools": true
-          },
-          {
-            "id": "openrouter-gpt-4-1-mini",
-            "providerId": "openrouter",
-            "providerModelId": "openai/gpt-4.1-mini",
-            "name": "GPT-4.1 mini",
-            "temperature": 0.2,
-            "contextWindowTokens": 128000,
-            "canUseImages": true,
-            "canUseTools": true
           }
         ],
         "tasks": {
@@ -472,12 +418,15 @@
       "commands": [],
       "llm": {
         "providers": [
-          { "id": "google", "type": "google", "name": "Google Gemini" },
-          { "id": "openrouter", "type": "openrouter", "name": "OpenRouter" },
-          { "id": "deepseek", "type": "deepseek", "name": "DeepSeek" },
+          {
+            "id": "billing",
+            "type": "billing",
+            "name": "Billing",
+            "baseUrl": "http://localhost:3011/api/v1"
+          },
           {
             "id": "ollama",
-            "type": "openaiCompatible",
+            "type": "ollama",
             "name": "Ollama",
             "baseUrl": "http://localhost:11434/v1"
           }
@@ -495,36 +444,6 @@
             "canUseTools": false
           },
           {
-            "id": "gemini-flash",
-            "providerId": "google",
-            "providerModelId": "gemini-3.8-flash",
-            "name": "Gemini 3.8 Flash",
-            "temperature": 1,
-            "contextWindowTokens": 128000,
-            "canUseImages": true,
-            "canUseTools": true
-          },
-          {
-            "id": "deepseek-chat",
-            "providerId": "deepseek",
-            "providerModelId": "deepseek-flash",
-            "name": "DeepSeek Flash",
-            "temperature": 0.2,
-            "contextWindowTokens": 128000,
-            "canUseImages": false,
-            "canUseTools": true
-          },
-          {
-            "id": "openrouter-gpt-4-1-mini",
-            "providerId": "openrouter",
-            "providerModelId": "openai/gpt-4.1-mini",
-            "name": "GPT-4.1 mini",
-            "temperature": 0.2,
-            "contextWindowTokens": 128000,
-            "canUseImages": true,
-            "canUseTools": true
-          },
-          {
             "id": "ollama-qwen",
             "providerId": "ollama",
             "providerModelId": "qwen2.5:7b",
@@ -539,11 +458,7 @@
         "tasks": {
           "chat": { "modelId": "", "rule": "" },
           "correction": { "modelId": "ollama-qwen", "rule": "" },
-          "translation": {
-            "modelId": "missing",
-            "rule": "",
-            "qualityGateRule": ""
-          },
+          "translation": { "modelId": "", "rule": "", "qualityGateRule": "" },
           "voiceCorrection": { "modelId": "ollama-qwen", "rule": "" },
           "aiTask": { "modelId": "ollama-qwen" }
         },
@@ -676,12 +591,15 @@
       "commands": [],
       "llm": {
         "providers": [
-          { "id": "google", "type": "google", "name": "Google Gemini" },
-          { "id": "openrouter", "type": "openrouter", "name": "OpenRouter" },
-          { "id": "deepseek", "type": "deepseek", "name": "DeepSeek" },
+          {
+            "id": "billing",
+            "type": "billing",
+            "name": "Billing",
+            "baseUrl": "http://localhost:3011/api/v1"
+          },
           {
             "id": "ollama",
-            "type": "openaiCompatible",
+            "type": "ollama",
             "name": "Ollama",
             "baseUrl": "http://localhost:11434/v1"
           }
@@ -697,36 +615,6 @@
             "maxOutputTokens": 1024,
             "canUseImages": false,
             "canUseTools": false
-          },
-          {
-            "id": "gemini-flash",
-            "providerId": "google",
-            "providerModelId": "gemini-3.8-flash",
-            "name": "Gemini 3.8 Flash",
-            "temperature": 1,
-            "contextWindowTokens": 128000,
-            "canUseImages": true,
-            "canUseTools": true
-          },
-          {
-            "id": "deepseek-chat",
-            "providerId": "deepseek",
-            "providerModelId": "deepseek-flash",
-            "name": "DeepSeek Flash",
-            "temperature": 0.2,
-            "contextWindowTokens": 128000,
-            "canUseImages": false,
-            "canUseTools": true
-          },
-          {
-            "id": "openrouter-gpt-4-1-mini",
-            "providerId": "openrouter",
-            "providerModelId": "openai/gpt-4.1-mini",
-            "name": "GPT-4.1 mini",
-            "temperature": 0.2,
-            "contextWindowTokens": 128000,
-            "canUseImages": true,
-            "canUseTools": true
           }
         ],
         "tasks": {
@@ -905,12 +793,15 @@
       "commands": [],
       "llm": {
         "providers": [
-          { "id": "google", "type": "google", "name": "Google Gemini" },
-          { "id": "openrouter", "type": "openrouter", "name": "OpenRouter" },
-          { "id": "deepseek", "type": "deepseek", "name": "DeepSeek" },
+          {
+            "id": "billing",
+            "type": "billing",
+            "name": "Billing",
+            "baseUrl": "http://localhost:3011/api/v1"
+          },
           {
             "id": "ollama",
-            "type": "openaiCompatible",
+            "type": "ollama",
             "name": "Ollama",
             "baseUrl": "http://localhost:11434/v1"
           }
@@ -926,36 +817,6 @@
             "maxOutputTokens": 1024,
             "canUseImages": false,
             "canUseTools": false
-          },
-          {
-            "id": "gemini-flash",
-            "providerId": "google",
-            "providerModelId": "gemini-3.8-flash",
-            "name": "Gemini 3.8 Flash",
-            "temperature": 1,
-            "contextWindowTokens": 128000,
-            "canUseImages": true,
-            "canUseTools": true
-          },
-          {
-            "id": "deepseek-chat",
-            "providerId": "deepseek",
-            "providerModelId": "deepseek-flash",
-            "name": "DeepSeek Flash",
-            "temperature": 0.2,
-            "contextWindowTokens": 128000,
-            "canUseImages": false,
-            "canUseTools": true
-          },
-          {
-            "id": "openrouter-gpt-4-1-mini",
-            "providerId": "openrouter",
-            "providerModelId": "openai/gpt-4.1-mini",
-            "name": "GPT-4.1 mini",
-            "temperature": 0.2,
-            "contextWindowTokens": 128000,
-            "canUseImages": true,
-            "canUseTools": true
           }
         ],
         "tasks": {
@@ -1097,12 +958,15 @@
       "commands": [],
       "llm": {
         "providers": [
-          { "id": "google", "type": "google", "name": "Google Gemini" },
-          { "id": "openrouter", "type": "openrouter", "name": "OpenRouter" },
-          { "id": "deepseek", "type": "deepseek", "name": "DeepSeek" },
+          {
+            "id": "billing",
+            "type": "billing",
+            "name": "Billing",
+            "baseUrl": "http://localhost:3011/api/v1"
+          },
           {
             "id": "ollama",
-            "type": "openaiCompatible",
+            "type": "ollama",
             "name": "Ollama",
             "baseUrl": "http://localhost:11434/v1"
           }
@@ -1118,36 +982,6 @@
             "maxOutputTokens": 1024,
             "canUseImages": false,
             "canUseTools": false
-          },
-          {
-            "id": "gemini-flash",
-            "providerId": "google",
-            "providerModelId": "gemini-3.8-flash",
-            "name": "Gemini 3.8 Flash",
-            "temperature": 1,
-            "contextWindowTokens": 128000,
-            "canUseImages": true,
-            "canUseTools": true
-          },
-          {
-            "id": "deepseek-chat",
-            "providerId": "deepseek",
-            "providerModelId": "deepseek-flash",
-            "name": "DeepSeek Flash",
-            "temperature": 0.2,
-            "contextWindowTokens": 128000,
-            "canUseImages": false,
-            "canUseTools": true
-          },
-          {
-            "id": "openrouter-gpt-4-1-mini",
-            "providerId": "openrouter",
-            "providerModelId": "openai/gpt-4.1-mini",
-            "name": "GPT-4.1 mini",
-            "temperature": 0.2,
-            "contextWindowTokens": 128000,
-            "canUseImages": true,
-            "canUseTools": true
           }
         ],
         "tasks": {
@@ -1330,12 +1164,15 @@
       "commands": [],
       "llm": {
         "providers": [
-          { "id": "google", "type": "google", "name": "Google Gemini" },
-          { "id": "openrouter", "type": "openrouter", "name": "OpenRouter" },
-          { "id": "deepseek", "type": "deepseek", "name": "DeepSeek" },
+          {
+            "id": "billing",
+            "type": "billing",
+            "name": "Billing",
+            "baseUrl": "http://localhost:3011/api/v1"
+          },
           {
             "id": "ollama",
-            "type": "openaiCompatible",
+            "type": "ollama",
             "name": "Ollama",
             "baseUrl": "http://localhost:11434/v1"
           }
@@ -1351,36 +1188,6 @@
             "maxOutputTokens": 1024,
             "canUseImages": false,
             "canUseTools": false
-          },
-          {
-            "id": "gemini-flash",
-            "providerId": "google",
-            "providerModelId": "gemini-3.8-flash",
-            "name": "Gemini 3.8 Flash",
-            "temperature": 1,
-            "contextWindowTokens": 128000,
-            "canUseImages": true,
-            "canUseTools": true
-          },
-          {
-            "id": "deepseek-chat",
-            "providerId": "deepseek",
-            "providerModelId": "deepseek-flash",
-            "name": "DeepSeek Flash",
-            "temperature": 0.2,
-            "contextWindowTokens": 128000,
-            "canUseImages": false,
-            "canUseTools": true
-          },
-          {
-            "id": "openrouter-gpt-4-1-mini",
-            "providerId": "openrouter",
-            "providerModelId": "openai/gpt-4.1-mini",
-            "name": "GPT-4.1 mini",
-            "temperature": 0.2,
-            "contextWindowTokens": 128000,
-            "canUseImages": true,
-            "canUseTools": true
           }
         ],
         "tasks": {
@@ -1527,12 +1334,15 @@
       "commands": [],
       "llm": {
         "providers": [
-          { "id": "google", "type": "google", "name": "Google Gemini" },
-          { "id": "openrouter", "type": "openrouter", "name": "OpenRouter" },
-          { "id": "deepseek", "type": "deepseek", "name": "DeepSeek" },
+          {
+            "id": "billing",
+            "type": "billing",
+            "name": "Billing",
+            "baseUrl": "http://localhost:3011/api/v1"
+          },
           {
             "id": "ollama",
-            "type": "openaiCompatible",
+            "type": "ollama",
             "name": "Ollama",
             "baseUrl": "http://localhost:11434/v1"
           }
@@ -1548,36 +1358,6 @@
             "maxOutputTokens": 1024,
             "canUseImages": false,
             "canUseTools": false
-          },
-          {
-            "id": "gemini-flash",
-            "providerId": "google",
-            "providerModelId": "gemini-3.8-flash",
-            "name": "Gemini 3.8 Flash",
-            "temperature": 1,
-            "contextWindowTokens": 128000,
-            "canUseImages": true,
-            "canUseTools": true
-          },
-          {
-            "id": "deepseek-chat",
-            "providerId": "deepseek",
-            "providerModelId": "deepseek-flash",
-            "name": "DeepSeek Flash",
-            "temperature": 0.2,
-            "contextWindowTokens": 128000,
-            "canUseImages": false,
-            "canUseTools": true
-          },
-          {
-            "id": "openrouter-gpt-4-1-mini",
-            "providerId": "openrouter",
-            "providerModelId": "openai/gpt-4.1-mini",
-            "name": "GPT-4.1 mini",
-            "temperature": 0.2,
-            "contextWindowTokens": 128000,
-            "canUseImages": true,
-            "canUseTools": true
           }
         ],
         "tasks": {
@@ -1765,10 +1545,14 @@
       "commands": [],
       "llm": {
         "providers": [
-          { "id": "google", "type": "openaiCompatible" },
-          { "id": "Bad Id", "type": "google" },
-          { "id": "custom", "type": "google" },
-          { "id": "ollama", "type": "openaiCompatible" }
+          { "id": "billing", "type": "ollama" },
+          { "id": "Bad Id", "type": "billing" },
+          { "id": "custom", "type": "billing" },
+          {
+            "id": "ollama",
+            "type": "openaiCompatible",
+            "baseUrl": "http://localhost:11434/v1"
+          }
         ],
         "models": [
           {
@@ -1952,10 +1736,18 @@
       "commands": [],
       "llm": {
         "providers": [
-          { "id": "google", "type": "google", "name": "Google Gemini" },
-          { "id": "openrouter", "type": "openrouter", "name": "OpenRouter" },
-          { "id": "deepseek", "type": "deepseek", "name": "DeepSeek" },
-          { "id": "ollama", "type": "openaiCompatible", "baseUrl": "" }
+          {
+            "id": "billing",
+            "type": "billing",
+            "name": "Billing",
+            "baseUrl": "http://localhost:3011/api/v1"
+          },
+          {
+            "id": "ollama",
+            "type": "ollama",
+            "name": "Ollama",
+            "baseUrl": "http://localhost:11434/v1"
+          }
         ],
         "models": [
           {
@@ -1966,36 +1758,6 @@
             "contextWindowTokens": 4096,
             "canUseImages": false,
             "canUseTools": false
-          },
-          {
-            "id": "gemini-flash",
-            "providerId": "google",
-            "providerModelId": "gemini-3.8-flash",
-            "name": "Gemini 3.8 Flash",
-            "temperature": 1,
-            "contextWindowTokens": 128000,
-            "canUseImages": true,
-            "canUseTools": false
-          },
-          {
-            "id": "deepseek-chat",
-            "providerId": "deepseek",
-            "providerModelId": "deepseek-flash",
-            "name": "DeepSeek Flash",
-            "temperature": 0.2,
-            "contextWindowTokens": 128000,
-            "canUseImages": false,
-            "canUseTools": true
-          },
-          {
-            "id": "openrouter-gpt-4-1-mini",
-            "providerId": "openrouter",
-            "providerModelId": "openai/gpt-4.1-mini",
-            "name": "GPT-4.1 mini",
-            "temperature": 0.2,
-            "contextWindowTokens": 128000,
-            "canUseImages": true,
-            "canUseTools": true
           }
         ],
         "tasks": {
@@ -2178,12 +1940,15 @@
       "commands": [],
       "llm": {
         "providers": [
-          { "id": "google", "type": "google", "name": "Google Gemini" },
-          { "id": "openrouter", "type": "openrouter", "name": "OpenRouter" },
-          { "id": "deepseek", "type": "deepseek", "name": "DeepSeek" },
+          {
+            "id": "billing",
+            "type": "billing",
+            "name": "Billing",
+            "baseUrl": "http://localhost:3011/api/v1"
+          },
           {
             "id": "ollama",
-            "type": "openaiCompatible",
+            "type": "ollama",
             "name": "Ollama",
             "baseUrl": "http://localhost:11434/v1"
           }
@@ -2199,36 +1964,6 @@
             "maxOutputTokens": 1024,
             "canUseImages": false,
             "canUseTools": false
-          },
-          {
-            "id": "gemini-flash",
-            "providerId": "google",
-            "providerModelId": "gemini-3.8-flash",
-            "name": "Gemini 3.8 Flash",
-            "temperature": 1,
-            "contextWindowTokens": 128000,
-            "canUseImages": true,
-            "canUseTools": true
-          },
-          {
-            "id": "deepseek-chat",
-            "providerId": "deepseek",
-            "providerModelId": "deepseek-flash",
-            "name": "DeepSeek Flash",
-            "temperature": 0.2,
-            "contextWindowTokens": 128000,
-            "canUseImages": false,
-            "canUseTools": true
-          },
-          {
-            "id": "openrouter-gpt-4-1-mini",
-            "providerId": "openrouter",
-            "providerModelId": "openai/gpt-4.1-mini",
-            "name": "GPT-4.1 mini",
-            "temperature": 0.2,
-            "contextWindowTokens": 128000,
-            "canUseImages": true,
-            "canUseTools": true
           }
         ],
         "tasks": {
@@ -2370,12 +2105,15 @@
       "commands": [],
       "llm": {
         "providers": [
-          { "id": "google", "type": "google", "name": "Google Gemini" },
-          { "id": "openrouter", "type": "openrouter", "name": "OpenRouter" },
-          { "id": "deepseek", "type": "deepseek", "name": "DeepSeek" },
+          {
+            "id": "billing",
+            "type": "billing",
+            "name": "Billing",
+            "baseUrl": "http://localhost:3011/api/v1"
+          },
           {
             "id": "ollama",
-            "type": "openaiCompatible",
+            "type": "ollama",
             "name": "Ollama",
             "baseUrl": "http://localhost:11434/v1"
           }
@@ -2391,36 +2129,6 @@
             "maxOutputTokens": 1024,
             "canUseImages": false,
             "canUseTools": false
-          },
-          {
-            "id": "gemini-flash",
-            "providerId": "google",
-            "providerModelId": "gemini-3.8-flash",
-            "name": "Gemini 3.8 Flash",
-            "temperature": 1,
-            "contextWindowTokens": 128000,
-            "canUseImages": true,
-            "canUseTools": true
-          },
-          {
-            "id": "deepseek-chat",
-            "providerId": "deepseek",
-            "providerModelId": "deepseek-flash",
-            "name": "DeepSeek Flash",
-            "temperature": 0.2,
-            "contextWindowTokens": 128000,
-            "canUseImages": false,
-            "canUseTools": true
-          },
-          {
-            "id": "openrouter-gpt-4-1-mini",
-            "providerId": "openrouter",
-            "providerModelId": "openai/gpt-4.1-mini",
-            "name": "GPT-4.1 mini",
-            "temperature": 0.2,
-            "contextWindowTokens": 128000,
-            "canUseImages": true,
-            "canUseTools": true
           }
         ],
         "tasks": {
@@ -2604,12 +2312,15 @@
       "commands": [],
       "llm": {
         "providers": [
-          { "id": "google", "type": "google", "name": "Google Gemini" },
-          { "id": "openrouter", "type": "openrouter", "name": "OpenRouter" },
-          { "id": "deepseek", "type": "deepseek", "name": "DeepSeek" },
+          {
+            "id": "billing",
+            "type": "billing",
+            "name": "Billing",
+            "baseUrl": "http://localhost:3011/api/v1"
+          },
           {
             "id": "ollama",
-            "type": "openaiCompatible",
+            "type": "ollama",
             "name": "Ollama",
             "baseUrl": "http://localhost:11434/v1"
           }
@@ -2625,36 +2336,6 @@
             "maxOutputTokens": 1024,
             "canUseImages": false,
             "canUseTools": false
-          },
-          {
-            "id": "gemini-flash",
-            "providerId": "google",
-            "providerModelId": "gemini-3.8-flash",
-            "name": "Gemini 3.8 Flash",
-            "temperature": 1,
-            "contextWindowTokens": 128000,
-            "canUseImages": true,
-            "canUseTools": true
-          },
-          {
-            "id": "deepseek-chat",
-            "providerId": "deepseek",
-            "providerModelId": "deepseek-flash",
-            "name": "DeepSeek Flash",
-            "temperature": 0.2,
-            "contextWindowTokens": 128000,
-            "canUseImages": false,
-            "canUseTools": true
-          },
-          {
-            "id": "openrouter-gpt-4-1-mini",
-            "providerId": "openrouter",
-            "providerModelId": "openai/gpt-4.1-mini",
-            "name": "GPT-4.1 mini",
-            "temperature": 0.2,
-            "contextWindowTokens": 128000,
-            "canUseImages": true,
-            "canUseTools": true
           }
         ],
         "tasks": {
@@ -2797,12 +2478,15 @@
       "commands": [],
       "llm": {
         "providers": [
-          { "id": "google", "type": "google", "name": "Google Gemini" },
-          { "id": "openrouter", "type": "openrouter", "name": "OpenRouter" },
-          { "id": "deepseek", "type": "deepseek", "name": "DeepSeek" },
+          {
+            "id": "billing",
+            "type": "billing",
+            "name": "Billing",
+            "baseUrl": "http://localhost:3011/api/v1"
+          },
           {
             "id": "ollama",
-            "type": "openaiCompatible",
+            "type": "ollama",
             "name": "Ollama",
             "baseUrl": "http://localhost:11434/v1"
           }
@@ -2818,36 +2502,6 @@
             "maxOutputTokens": 1024,
             "canUseImages": false,
             "canUseTools": false
-          },
-          {
-            "id": "gemini-flash",
-            "providerId": "google",
-            "providerModelId": "gemini-3.8-flash",
-            "name": "Gemini 3.8 Flash",
-            "temperature": 1,
-            "contextWindowTokens": 128000,
-            "canUseImages": true,
-            "canUseTools": true
-          },
-          {
-            "id": "deepseek-chat",
-            "providerId": "deepseek",
-            "providerModelId": "deepseek-flash",
-            "name": "DeepSeek Flash",
-            "temperature": 0.2,
-            "contextWindowTokens": 128000,
-            "canUseImages": false,
-            "canUseTools": true
-          },
-          {
-            "id": "openrouter-gpt-4-1-mini",
-            "providerId": "openrouter",
-            "providerModelId": "openai/gpt-4.1-mini",
-            "name": "GPT-4.1 mini",
-            "temperature": 0.2,
-            "contextWindowTokens": 128000,
-            "canUseImages": true,
-            "canUseTools": true
           }
         ],
         "tasks": {
@@ -3036,12 +2690,15 @@
       "commands": [],
       "llm": {
         "providers": [
-          { "id": "google", "type": "google", "name": "Google Gemini" },
-          { "id": "openrouter", "type": "openrouter", "name": "OpenRouter" },
-          { "id": "deepseek", "type": "deepseek", "name": "DeepSeek" },
+          {
+            "id": "billing",
+            "type": "billing",
+            "name": "Billing",
+            "baseUrl": "http://localhost:3011/api/v1"
+          },
           {
             "id": "ollama",
-            "type": "openaiCompatible",
+            "type": "ollama",
             "name": "Ollama",
             "baseUrl": "http://localhost:11434/v1"
           }
@@ -3057,36 +2714,6 @@
             "maxOutputTokens": 1024,
             "canUseImages": false,
             "canUseTools": false
-          },
-          {
-            "id": "gemini-flash",
-            "providerId": "google",
-            "providerModelId": "gemini-3.8-flash",
-            "name": "Gemini 3.8 Flash",
-            "temperature": 1,
-            "contextWindowTokens": 128000,
-            "canUseImages": true,
-            "canUseTools": true
-          },
-          {
-            "id": "deepseek-chat",
-            "providerId": "deepseek",
-            "providerModelId": "deepseek-flash",
-            "name": "DeepSeek Flash",
-            "temperature": 0.2,
-            "contextWindowTokens": 128000,
-            "canUseImages": false,
-            "canUseTools": true
-          },
-          {
-            "id": "openrouter-gpt-4-1-mini",
-            "providerId": "openrouter",
-            "providerModelId": "openai/gpt-4.1-mini",
-            "name": "GPT-4.1 mini",
-            "temperature": 0.2,
-            "contextWindowTokens": 128000,
-            "canUseImages": true,
-            "canUseTools": true
           }
         ],
         "tasks": {
@@ -3237,12 +2864,15 @@
       "commands": [],
       "llm": {
         "providers": [
-          { "id": "google", "type": "google", "name": "Google Gemini" },
-          { "id": "openrouter", "type": "openrouter", "name": "OpenRouter" },
-          { "id": "deepseek", "type": "deepseek", "name": "DeepSeek" },
+          {
+            "id": "billing",
+            "type": "billing",
+            "name": "Billing",
+            "baseUrl": "http://localhost:3011/api/v1"
+          },
           {
             "id": "ollama",
-            "type": "openaiCompatible",
+            "type": "ollama",
             "name": "Ollama",
             "baseUrl": "http://localhost:11434/v1"
           }
@@ -3258,36 +2888,6 @@
             "maxOutputTokens": 1024,
             "canUseImages": false,
             "canUseTools": false
-          },
-          {
-            "id": "gemini-flash",
-            "providerId": "google",
-            "providerModelId": "gemini-3.8-flash",
-            "name": "Gemini 3.8 Flash",
-            "temperature": 1,
-            "contextWindowTokens": 128000,
-            "canUseImages": true,
-            "canUseTools": true
-          },
-          {
-            "id": "deepseek-chat",
-            "providerId": "deepseek",
-            "providerModelId": "deepseek-flash",
-            "name": "DeepSeek Flash",
-            "temperature": 0.2,
-            "contextWindowTokens": 128000,
-            "canUseImages": false,
-            "canUseTools": true
-          },
-          {
-            "id": "openrouter-gpt-4-1-mini",
-            "providerId": "openrouter",
-            "providerModelId": "openai/gpt-4.1-mini",
-            "name": "GPT-4.1 mini",
-            "temperature": 0.2,
-            "contextWindowTokens": 128000,
-            "canUseImages": true,
-            "canUseTools": true
           }
         ],
         "tasks": {
@@ -3478,12 +3078,15 @@
       "commands": [],
       "llm": {
         "providers": [
-          { "id": "google", "type": "google", "name": "Google Gemini" },
-          { "id": "openrouter", "type": "openrouter", "name": "OpenRouter" },
-          { "id": "deepseek", "type": "deepseek", "name": "DeepSeek" },
+          {
+            "id": "billing",
+            "type": "billing",
+            "name": "Billing",
+            "baseUrl": "http://localhost:3011/api/v1"
+          },
           {
             "id": "ollama",
-            "type": "openaiCompatible",
+            "type": "ollama",
             "name": "Ollama",
             "baseUrl": "http://localhost:11434/v1"
           }
@@ -3499,36 +3102,6 @@
             "maxOutputTokens": 1024,
             "canUseImages": false,
             "canUseTools": false
-          },
-          {
-            "id": "gemini-flash",
-            "providerId": "google",
-            "providerModelId": "gemini-3.8-flash",
-            "name": "Gemini 3.8 Flash",
-            "temperature": 1,
-            "contextWindowTokens": 128000,
-            "canUseImages": true,
-            "canUseTools": true
-          },
-          {
-            "id": "deepseek-chat",
-            "providerId": "deepseek",
-            "providerModelId": "deepseek-flash",
-            "name": "DeepSeek Flash",
-            "temperature": 0.2,
-            "contextWindowTokens": 128000,
-            "canUseImages": false,
-            "canUseTools": true
-          },
-          {
-            "id": "openrouter-gpt-4-1-mini",
-            "providerId": "openrouter",
-            "providerModelId": "openai/gpt-4.1-mini",
-            "name": "GPT-4.1 mini",
-            "temperature": 0.2,
-            "contextWindowTokens": 128000,
-            "canUseImages": true,
-            "canUseTools": true
           }
         ],
         "tasks": {
@@ -3682,12 +3255,15 @@
       "commands": [],
       "llm": {
         "providers": [
-          { "id": "google", "type": "google", "name": "Google Gemini" },
-          { "id": "openrouter", "type": "openrouter", "name": "OpenRouter" },
-          { "id": "deepseek", "type": "deepseek", "name": "DeepSeek" },
+          {
+            "id": "billing",
+            "type": "billing",
+            "name": "Billing",
+            "baseUrl": "http://localhost:3011/api/v1"
+          },
           {
             "id": "ollama",
-            "type": "openaiCompatible",
+            "type": "ollama",
             "name": "Ollama",
             "baseUrl": "http://localhost:11434/v1"
           }
@@ -3703,36 +3279,6 @@
             "maxOutputTokens": 1024,
             "canUseImages": false,
             "canUseTools": false
-          },
-          {
-            "id": "gemini-flash",
-            "providerId": "google",
-            "providerModelId": "gemini-3.8-flash",
-            "name": "Gemini 3.8 Flash",
-            "temperature": 1,
-            "contextWindowTokens": 128000,
-            "canUseImages": true,
-            "canUseTools": true
-          },
-          {
-            "id": "deepseek-chat",
-            "providerId": "deepseek",
-            "providerModelId": "deepseek-flash",
-            "name": "DeepSeek Flash",
-            "temperature": 0.2,
-            "contextWindowTokens": 128000,
-            "canUseImages": false,
-            "canUseTools": true
-          },
-          {
-            "id": "openrouter-gpt-4-1-mini",
-            "providerId": "openrouter",
-            "providerModelId": "openai/gpt-4.1-mini",
-            "name": "GPT-4.1 mini",
-            "temperature": 0.2,
-            "contextWindowTokens": 128000,
-            "canUseImages": true,
-            "canUseTools": true
           }
         ],
         "tasks": {
@@ -3940,12 +3486,15 @@
       ],
       "llm": {
         "providers": [
-          { "id": "google", "type": "google", "name": "Google Gemini" },
-          { "id": "openrouter", "type": "openrouter", "name": "OpenRouter" },
-          { "id": "deepseek", "type": "deepseek", "name": "DeepSeek" },
+          {
+            "id": "billing",
+            "type": "billing",
+            "name": "Billing",
+            "baseUrl": "http://localhost:3011/api/v1"
+          },
           {
             "id": "ollama",
-            "type": "openaiCompatible",
+            "type": "ollama",
             "name": "Ollama",
             "baseUrl": "http://localhost:11434/v1"
           }
@@ -3961,36 +3510,6 @@
             "maxOutputTokens": 1024,
             "canUseImages": false,
             "canUseTools": false
-          },
-          {
-            "id": "gemini-flash",
-            "providerId": "google",
-            "providerModelId": "gemini-3.8-flash",
-            "name": "Gemini 3.8 Flash",
-            "temperature": 1,
-            "contextWindowTokens": 128000,
-            "canUseImages": true,
-            "canUseTools": true
-          },
-          {
-            "id": "deepseek-chat",
-            "providerId": "deepseek",
-            "providerModelId": "deepseek-flash",
-            "name": "DeepSeek Flash",
-            "temperature": 0.2,
-            "contextWindowTokens": 128000,
-            "canUseImages": false,
-            "canUseTools": true
-          },
-          {
-            "id": "openrouter-gpt-4-1-mini",
-            "providerId": "openrouter",
-            "providerModelId": "openai/gpt-4.1-mini",
-            "name": "GPT-4.1 mini",
-            "temperature": 0.2,
-            "contextWindowTokens": 128000,
-            "canUseImages": true,
-            "canUseTools": true
           }
         ],
         "tasks": {
@@ -4197,12 +3716,15 @@
       ],
       "llm": {
         "providers": [
-          { "id": "google", "type": "google", "name": "Google Gemini" },
-          { "id": "openrouter", "type": "openrouter", "name": "OpenRouter" },
-          { "id": "deepseek", "type": "deepseek", "name": "DeepSeek" },
+          {
+            "id": "billing",
+            "type": "billing",
+            "name": "Billing",
+            "baseUrl": "http://localhost:3011/api/v1"
+          },
           {
             "id": "ollama",
-            "type": "openaiCompatible",
+            "type": "ollama",
             "name": "Ollama",
             "baseUrl": "http://localhost:11434/v1"
           }
@@ -4218,36 +3740,6 @@
             "maxOutputTokens": 1024,
             "canUseImages": false,
             "canUseTools": false
-          },
-          {
-            "id": "gemini-flash",
-            "providerId": "google",
-            "providerModelId": "gemini-3.8-flash",
-            "name": "Gemini 3.8 Flash",
-            "temperature": 1,
-            "contextWindowTokens": 128000,
-            "canUseImages": true,
-            "canUseTools": true
-          },
-          {
-            "id": "deepseek-chat",
-            "providerId": "deepseek",
-            "providerModelId": "deepseek-flash",
-            "name": "DeepSeek Flash",
-            "temperature": 0.2,
-            "contextWindowTokens": 128000,
-            "canUseImages": false,
-            "canUseTools": true
-          },
-          {
-            "id": "openrouter-gpt-4-1-mini",
-            "providerId": "openrouter",
-            "providerModelId": "openai/gpt-4.1-mini",
-            "name": "GPT-4.1 mini",
-            "temperature": 0.2,
-            "contextWindowTokens": 128000,
-            "canUseImages": true,
-            "canUseTools": true
           }
         ],
         "tasks": {
@@ -4477,12 +3969,15 @@
       },
       "llm": {
         "providers": [
-          { "id": "google", "type": "google", "name": "Google Gemini" },
-          { "id": "openrouter", "type": "openrouter", "name": "OpenRouter" },
-          { "id": "deepseek", "type": "deepseek", "name": "DeepSeek" },
+          {
+            "id": "billing",
+            "type": "billing",
+            "name": "Billing",
+            "baseUrl": "http://localhost:3011/api/v1"
+          },
           {
             "id": "ollama",
-            "type": "openaiCompatible",
+            "type": "ollama",
             "name": "Ollama",
             "baseUrl": "http://localhost:11434/v1"
           }
@@ -4498,36 +3993,6 @@
             "maxOutputTokens": 1024,
             "canUseImages": false,
             "canUseTools": false
-          },
-          {
-            "id": "gemini-flash",
-            "providerId": "google",
-            "providerModelId": "gemini-3.8-flash",
-            "name": "Gemini 3.8 Flash",
-            "temperature": 1,
-            "contextWindowTokens": 128000,
-            "canUseImages": true,
-            "canUseTools": true
-          },
-          {
-            "id": "deepseek-chat",
-            "providerId": "deepseek",
-            "providerModelId": "deepseek-flash",
-            "name": "DeepSeek Flash",
-            "temperature": 0.2,
-            "contextWindowTokens": 128000,
-            "canUseImages": false,
-            "canUseTools": true
-          },
-          {
-            "id": "openrouter-gpt-4-1-mini",
-            "providerId": "openrouter",
-            "providerModelId": "openai/gpt-4.1-mini",
-            "name": "GPT-4.1 mini",
-            "temperature": 0.2,
-            "contextWindowTokens": 128000,
-            "canUseImages": true,
-            "canUseTools": true
           }
         ],
         "tasks": {
@@ -4740,12 +4205,15 @@
       "variableValues": { "notes": "/n" },
       "llm": {
         "providers": [
-          { "id": "google", "type": "google", "name": "Google Gemini" },
-          { "id": "openrouter", "type": "openrouter", "name": "OpenRouter" },
-          { "id": "deepseek", "type": "deepseek", "name": "DeepSeek" },
+          {
+            "id": "billing",
+            "type": "billing",
+            "name": "Billing",
+            "baseUrl": "http://localhost:3011/api/v1"
+          },
           {
             "id": "ollama",
-            "type": "openaiCompatible",
+            "type": "ollama",
             "name": "Ollama",
             "baseUrl": "http://localhost:11434/v1"
           }
@@ -4761,36 +4229,6 @@
             "maxOutputTokens": 1024,
             "canUseImages": false,
             "canUseTools": false
-          },
-          {
-            "id": "gemini-flash",
-            "providerId": "google",
-            "providerModelId": "gemini-3.8-flash",
-            "name": "Gemini 3.8 Flash",
-            "temperature": 1,
-            "contextWindowTokens": 128000,
-            "canUseImages": true,
-            "canUseTools": true
-          },
-          {
-            "id": "deepseek-chat",
-            "providerId": "deepseek",
-            "providerModelId": "deepseek-flash",
-            "name": "DeepSeek Flash",
-            "temperature": 0.2,
-            "contextWindowTokens": 128000,
-            "canUseImages": false,
-            "canUseTools": true
-          },
-          {
-            "id": "openrouter-gpt-4-1-mini",
-            "providerId": "openrouter",
-            "providerModelId": "openai/gpt-4.1-mini",
-            "name": "GPT-4.1 mini",
-            "temperature": 0.2,
-            "contextWindowTokens": 128000,
-            "canUseImages": true,
-            "canUseTools": true
           }
         ],
         "tasks": {

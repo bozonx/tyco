@@ -23,15 +23,18 @@ describe('modelRequestOptions', () => {
     ).toEqual({ maxOutputTokens: 100, temperature: 0.7 })
   })
 
-  it('drops the temperature of a thinking DeepSeek model', () => {
+  it('drops the temperature of a thinking DeepSeek model via billing', () => {
     expect(
       modelRequestOptions(
-        config('deepseek'),
-        model({ providerModelId: 'deepseek-reasoner', temperature: 1 }),
+        config('billing'),
+        model({
+          providerModelId: 'deepseek/deepseek-reasoner',
+          temperature: 1,
+        }),
         {}
       )
     ).toEqual({
-      providerOptions: { deepseek: { thinking: { type: 'enabled' } } },
+      providerOptions: { billing: { thinking: { type: 'enabled' } } },
     })
   })
 })

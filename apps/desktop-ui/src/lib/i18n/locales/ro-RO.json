@@ -728,7 +728,9 @@
     "toolsRequired": "Acest model nu poate apela instrumente. Cererile rapide și chaturile au nevoie de asta: activează apelarea instrumentelor în setările modelului sau alege alt model.",
     "toolsUnsupported": "Pentru această solicitare, alege un model compatibil cu apelarea instrumentelor.",
     "unavailable": "Furnizorul nu poate fi accesat",
-    "unknown": "Cererea către AI a eșuat"
+    "unknown": "Cererea către AI a eșuat",
+    "insufficientCredits": "Credite insuficiente în contul de facturare.",
+    "entitlementDenied": "Planul tău nu permite accesul la acest model sau funcție."
   },
   "menu": {
     "repeatGlobalHotkey": "Apasă din nou comanda rapidă globală {hotkey} pentru a efectua acțiunea principală.",
@@ -865,7 +867,6 @@
     "actionWindowNavTab": "Fereastra de acțiuni",
     "addActionPage": "Adaugă pagină",
     "addChatPrompt": "Adăugați prompt",
-    "addConnection": "Adaugă conexiune",
     "addFavorite": "Adaugă favorit",
     "addModel": "Adaugă model",
     "aiCategory": "Funcții IA",
@@ -898,7 +899,6 @@
     "apiKey": "Cheie API",
     "apiKeyBoundTo": "Cheia salvată este trimisă doar către {origin}. Salvați-o din nou pentru a o folosi cu această adresă.",
     "apiKeyNotSetPlaceholder": "Încă nu există o cheie pe acest dispozitiv: lipiți una",
-    "apiKeyOptional": "Majoritatea serverelor locale nu au nevoie de cheie.",
     "apiKeyReplacePlaceholder": "Lipiți o cheie nouă pentru a o înlocui pe cea salvată",
     "appHotkeysTitle": "Comenzi rapide ale aplicației",
     "appLanguage": "Limba interfeței",
@@ -1282,8 +1282,6 @@
     "removeModel": "Elimină modelul",
     "removeModelConfirm": "Eliminați acest model?",
     "removePluginPackage": "Elimină pachetul",
-    "removeProvider": "Elimină serverul",
-    "removeProviderConfirm": "Eliminați această conexiune, modelele ei, atribuirile și cheia salvată?",
     "resetToDefault": "Resetează la implicit",
     "restorePluginPackage": "Restaurează versiunea anterioară",
     "rule": "Regulă",
@@ -1393,7 +1391,6 @@
     },
     "theme": "Temă",
     "thinkingMode": "Mod de gândire",
-    "thinkingModeHint": "Modelul raționează înainte de a răspunde: mai lent, dar se descurcă mai bine cu sarcinile complexe. Temperatura este ignorată în acest mod.",
     "toolUse": "Apelarea instrumentelor",
     "toolUseHint": "Permite modelului să folosească instrumente în chat. Dezactivați dacă modelul sau serverul lui nu poate apela instrumente.",
     "transformationsHint": "Instrucțiuni (prompturi) pe care IA le aplică pentru a transforma textul. În meniul de transformare, fiecare se execută cu propria tastă; trageți cardurile pentru a le schimba tastele.",
@@ -1566,7 +1563,12 @@
     "unslottedRulesTitle": "Fără tastă atribuită",
     "assignFreeSlot": "Atribuie tastă",
     "unassignShortcut": "Elimină de pe tastă",
-    "itemWithoutTextHint": "Fără text nu apare în meniu."
+    "itemWithoutTextHint": "Fără text nu apare în meniu.",
+    "billingModelsHint": "Modele furnizate de gateway-ul de facturare. Lista se actualizează automat.",
+    "refreshModels": "Reîmprospătează modelele",
+    "refreshingModels": "Se reîmprospătează...",
+    "noBillingModels": "Nu s-au încărcat încă modele cloud. Salvează cheia API și reîmprospătează.",
+    "billingSyncFailed": "Nu s-au putut încărca modelele din facturare"
   },
   "shortcuts": { "insertIntoEditor": "Inserează în editor" },
   "theme": {

@@ -728,7 +728,9 @@
     "toolsRequired": "Ovaj model ne može pozivati alate. Brzi upiti i chatovi to trebaju: uključite pozivanje alata u postavkama modela ili odaberite drugi.",
     "toolsUnsupported": "Za ovaj zahtjev odaberite model koji podržava pozivanje alata.",
     "unavailable": "Pružatelj nije dostupan",
-    "unknown": "AI zahtjev nije uspio"
+    "unknown": "AI zahtjev nije uspio",
+    "insufficientCredits": "Nedovoljno kredita na računu naplate.",
+    "entitlementDenied": "Vaš paket ne dopušta pristup ovom modelu ili značajci."
   },
   "menu": {
     "repeatGlobalHotkey": "Ponovno pritisnite globalni prečac {hotkey} za izvršavanje glavne radnje.",
@@ -865,7 +867,6 @@
     "actionWindowNavTab": "Prozor radnji",
     "addActionPage": "Dodaj stranicu",
     "addChatPrompt": "Dodaj prompt",
-    "addConnection": "Dodaj vezu",
     "addFavorite": "Dodaj omiljeno",
     "addModel": "Dodaj model",
     "aiCategory": "Mogućnosti umjetne inteligencije",
@@ -898,7 +899,6 @@
     "apiKey": "API ključ",
     "apiKeyBoundTo": "Spremljeni ključ šalje se samo na {origin}. Spremite ga ponovno da biste ga koristili s ovom adresom.",
     "apiKeyNotSetPlaceholder": "Na ovom uređaju još nema ključa: zalijepite ga",
-    "apiKeyOptional": "Većina lokalnih poslužitelja ne treba ključ.",
     "apiKeyReplacePlaceholder": "Zalijepite novi ključ umjesto spremljenog",
     "appHotkeysTitle": "Tipkovnički prečaci aplikacije",
     "appLanguage": "Jezik sučelja",
@@ -1282,8 +1282,6 @@
     "removeModel": "Ukloni model",
     "removeModelConfirm": "Ukloniti ovaj model?",
     "removePluginPackage": "Ukloni paket",
-    "removeProvider": "Ukloni poslužitelj",
-    "removeProviderConfirm": "Ukloniti ovu vezu, njezine modele, dodjele i spremljeni ključ?",
     "resetToDefault": "Vrati na zadano",
     "restorePluginPackage": "Vrati prethodnu verziju",
     "rule": "Pravilo",
@@ -1393,7 +1391,6 @@
     },
     "theme": "Tema",
     "thinkingMode": "Način razmišljanja",
-    "thinkingModeHint": "Model razmišlja prije odgovora: sporije, ali bolje rješava složene zadatke. Temperatura se u ovom načinu zanemaruje.",
     "toolUse": "Pozivanje alata",
     "toolUseHint": "Omogućuje modelu da koristi alate u chatu. Isključite ako model ili njegov poslužitelj ne mogu pozivati alate.",
     "transformationsHint": "Upute (upiti) koje AI primjenjuje za transformaciju teksta. U izborniku transformacije svaka se pokreće vlastitom tipkom; povucite kartice da promijenite njihove tipke.",
@@ -1566,7 +1563,12 @@
     "unslottedRulesTitle": "Bez dodijeljenog prečaca",
     "assignFreeSlot": "Dodijeli tipku",
     "unassignShortcut": "Ukloni s tipke",
-    "itemWithoutTextHint": "Bez teksta neće se pojaviti u izborniku."
+    "itemWithoutTextHint": "Bez teksta neće se pojaviti u izborniku.",
+    "billingModelsHint": "Modeli dostupni putem sustava naplate. Popis se automatski ažurira.",
+    "refreshModels": "Osvježi modele",
+    "refreshingModels": "Osvježavanje...",
+    "noBillingModels": "Cloud modeli još nisu učitani. Spremite API ključ i osvježite.",
+    "billingSyncFailed": "Nije moguće učitati modele iz naplate"
   },
   "shortcuts": { "insertIntoEditor": "Umetni u uređivač" },
   "theme": {

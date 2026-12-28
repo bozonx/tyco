@@ -249,26 +249,48 @@ export function normalizeConfigValue<T>(path: string, value: unknown): T {
  * models of existing providers, task models that exist
  */
 export function normalizeLlmConfig(value: unknown): UserConfig['llm'] {
-  const llm = repair(value, schemaAt('llm')) as UserConfig['llm']
+  const rawProviders =
+    value &&
+    typeof value === 'object' &&
+    Array.isArray((value as { providers?: unknown }).providers)
+      ? (value as { providers: unknown[] }).providers
+      : undefined
+  // Migrate a legacy `openaiCompatible` ollama entry before schema repair
+  const migratedValue =
+    rawProviders && value && typeof value === 'object'
+      ? {
+          ...(value as Record<string, unknown>),
+          providers: rawProviders.map((entry) => {
+            if (
+              entry &&
+              typeof entry === 'object' &&
+              (entry as { id?: unknown }).id === 'ollama' &&
+              (entry as { type?: unknown }).type === 'openaiCompatible'
+            ) {
+              return { ...(entry as Record<string, unknown>), type: 'ollama' }
+            }
+            return entry
+          }),
+        }
+      : value
+  const llm = repair(migratedValue, schemaAt('llm')) as UserConfig['llm']
   const builtinIds: readonly string[] = BUILTIN_LLM_PROVIDERS
-  llm.providers = llm.providers.filter((provider) =>
-    builtinIds.includes(provider.id)
-      ? provider.type === provider.id
-      : provider.type === 'openaiCompatible'
-  )
   const builtins = configDefaults.llm.providers.filter((provider) =>
     builtinIds.includes(provider.id)
   )
-  llm.providers = deduplicate([
-    ...builtins.map(
-      (defaults) =>
-        llm.providers.find((provider) => provider.id === defaults.id) ??
-        ({ ...defaults } as UserConfig['llm']['providers'][number])
-    ),
-    ...llm.providers.filter((provider) => !builtinIds.includes(provider.id)),
-  ])
-  for (const provider of llm.providers)
-    if (provider.type !== 'openaiCompatible') delete provider.baseUrl
+  llm.providers = builtins.map((defaults) => {
+    const existing = llm.providers.find(
+      (provider) => provider.id === defaults.id && provider.type === defaults.id
+    )
+    if (!existing)
+      return { ...defaults } as UserConfig['llm']['providers'][number]
+    return {
+      ...defaults,
+      ...existing,
+      type: defaults.type as UserConfig['llm']['providers'][number]['type'],
+      baseUrl: existing.baseUrl?.trim() || defaults.baseUrl,
+    }
+  })
   const providers = new Set(llm.providers.map((provider) => provider.id))
   llm.models = deduplicate(llm.models).filter((model) =>
     providers.has(model.providerId)

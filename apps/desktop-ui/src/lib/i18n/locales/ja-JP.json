@@ -728,7 +728,9 @@
     "toolsRequired": "このモデルはツールを呼び出せません。クイックリクエストとチャットにはツール呼び出しが必要です。モデル設定で有効にするか、別のモデルを選んでください。",
     "toolsUnsupported": "このリクエストにはツール呼び出しに対応したモデルを選んでください。",
     "unavailable": "プロバイダーに接続できません",
-    "unknown": "AIリクエストに失敗しました"
+    "unknown": "AIリクエストに失敗しました",
+    "insufficientCredits": "課金アカウントのクレジットが不足しています。",
+    "entitlementDenied": "現在のプランではこのモデルまたは機能を利用できません。"
   },
   "menu": {
     "repeatGlobalHotkey": "グローバルショートカット {hotkey} をもう一度押すと、主操作を実行できます。",
@@ -865,7 +867,6 @@
     "actionWindowNavTab": "アクションウィンドウ",
     "addActionPage": "ページを追加",
     "addChatPrompt": "プロンプトを追加",
-    "addConnection": "接続を追加",
     "addFavorite": "お気に入りを追加",
     "addModel": "モデルを追加",
     "aiCategory": "AI機能",
@@ -898,7 +899,6 @@
     "apiKey": "APIキー",
     "apiKeyBoundTo": "保存されたキーは {origin} にのみ送信されます。このアドレスで使用するには再保存してください。",
     "apiKeyNotSetPlaceholder": "このデバイスにはまだキーがありません。貼り付けてください",
-    "apiKeyOptional": "ほとんどのローカルサーバーではキーは不要です。",
     "apiKeyReplacePlaceholder": "保存されたキーを置き換える新しいキーを貼り付け",
     "appHotkeysTitle": "アプリケーションのショートカット",
     "appLanguage": "UI表示言語",
@@ -1282,8 +1282,6 @@
     "removeModel": "モデルを削除",
     "removeModelConfirm": "このモデルを削除しますか？",
     "removePluginPackage": "パッケージを削除",
-    "removeProvider": "サーバーを削除",
-    "removeProviderConfirm": "この接続、モデル、割り当て、および保存されたキーを削除しますか？",
     "resetToDefault": "デフォルトに戻す",
     "restorePluginPackage": "以前のバージョンに戻す",
     "rule": "ルール",
@@ -1393,7 +1391,6 @@
     },
     "theme": "テーマ",
     "thinkingMode": "思考モード",
-    "thinkingModeHint": "モデルが回答前に推論します。遅くなりますが、複雑なタスクに強くなります。このモードでは温度は無視されます。",
     "toolUse": "ツール呼び出し",
     "toolUseHint": "チャット内でモデルがツールを使用できるようにします。モデルがツール呼び出しに対応していない場合はオフにしてください。",
     "transformationsHint": "AIがテキストを変換するために適用する指示（プロンプト）。変換メニューでは各項目が固有のキーで実行されます。カードをドラッグしてキーを変更できます。",
@@ -1566,7 +1563,12 @@
     "unslottedRulesTitle": "ショートカット未割り当て",
     "assignFreeSlot": "キーを割り当てる",
     "unassignShortcut": "キーから外す",
-    "itemWithoutTextHint": "テキストがないとメニューに表示されません。"
+    "itemWithoutTextHint": "テキストがないとメニューに表示されません。",
+    "billingModelsHint": "課金ゲートウェイから提供されるモデルです。一覧はサーバーから自動更新されます。",
+    "refreshModels": "モデルを更新",
+    "refreshingModels": "更新中...",
+    "noBillingModels": "クラウドモデルはまだ読み込まれていません。APIキーを保存して更新してください。",
+    "billingSyncFailed": "課金ゲートウェイからモデルを取得できませんでした"
   },
   "shortcuts": { "insertIntoEditor": "エディターに挿入" },
   "theme": {

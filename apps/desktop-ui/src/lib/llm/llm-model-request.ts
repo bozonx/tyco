@@ -30,9 +30,10 @@ export function modelRequestOptions(
   model: LlmModel,
   overrides: ModelRequestOverrides
 ): Pick<StreamRequest, 'providerOptions' | 'temperature' | 'maxOutputTokens'> {
-  const isDeepSeek =
-    config.providers.find((provider) => provider.id === model.providerId)
-      ?.type === 'deepseek'
+  const provider = config.providers.find((item) => item.id === model.providerId)
+  const isDeepSeekViaBilling =
+    provider?.type === 'billing' &&
+    model.providerModelId.startsWith('deepseek/')
   const temperature = overrides.temperature ?? model.temperature
   // Without a limit of its own a model answers as long as it needs; a
   // default here would cut long answers and the reasoning of thinking models
@@ -42,18 +43,18 @@ export function modelRequestOptions(
   ].filter((value): value is number => value !== undefined)
   const isThinkingEnabled =
     model.isThinkingEnabled === true ||
-    model.providerModelId === 'deepseek-reasoner'
+    model.providerModelId === 'deepseek/deepseek-reasoner'
   return {
-    ...(isDeepSeek
+    ...(isDeepSeekViaBilling
       ? {
           providerOptions: {
-            deepseek: {
+            billing: {
               thinking: { type: isThinkingEnabled ? 'enabled' : 'disabled' },
             },
           },
         }
       : {}),
-    ...(temperature === undefined || (isDeepSeek && isThinkingEnabled)
+    ...(temperature === undefined || (isDeepSeekViaBilling && isThinkingEnabled)
       ? {}
       : { temperature }),
     ...(outputTokenCaps.length

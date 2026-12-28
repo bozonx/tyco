@@ -728,7 +728,9 @@
     "toolsRequired": "This model cannot call tools. Quick requests and chats need tool calling: turn it on in the model settings or pick another model.",
     "toolsUnsupported": "Choose a model that supports tool calling for this request.",
     "unavailable": "The provider is not reachable",
-    "unknown": "The AI request failed"
+    "unknown": "The AI request failed",
+    "insufficientCredits": "Not enough credits on your Billing account.",
+    "entitlementDenied": "Your plan does not allow access to this model or feature."
   },
   "menu": {
     "repeatGlobalHotkey": "Press the global shortcut {hotkey} again to perform the primary action.",
@@ -865,7 +867,6 @@
     "actionWindowNavTab": "Actions window",
     "addActionPage": "Add page",
     "addChatPrompt": "Add prompt",
-    "addConnection": "Add connection",
     "addFavorite": "Add favorite",
     "addModel": "Add model",
     "aiCategory": "AI capabilities",
@@ -898,7 +899,6 @@
     "apiKey": "API Key",
     "apiKeyBoundTo": "The saved key only goes to {origin}. Save it again to use it with this address.",
     "apiKeyNotSetPlaceholder": "No key on this device yet: paste one",
-    "apiKeyOptional": "Most local servers need no key.",
     "apiKeyReplacePlaceholder": "Paste a new key to replace the saved one",
     "appHotkeysTitle": "Application hotkeys",
     "appLanguage": "Interface language",
@@ -1282,8 +1282,6 @@
     "removeModel": "Remove model",
     "removeModelConfirm": "Remove this model?",
     "removePluginPackage": "Remove package",
-    "removeProvider": "Remove server",
-    "removeProviderConfirm": "Remove this connection, its models, assignments, and saved key?",
     "resetToDefault": "Reset to default",
     "restorePluginPackage": "Restore previous version",
     "rule": "Rule",
@@ -1393,7 +1391,6 @@
     },
     "theme": "Theme",
     "thinkingMode": "Thinking mode",
-    "thinkingModeHint": "The model reasons before answering: slower, but better at complex tasks. Temperature is ignored in this mode.",
     "toolUse": "Tool calling",
     "toolUseHint": "Lets the model use tools in the chat. Turn it off if the model or its server cannot call tools.",
     "transformationsHint": "Instructions (prompts) the AI applies to transform the text. In the transformations menu each one runs with its own key; drag the cards to change their keys.",
@@ -1566,7 +1563,12 @@
     "unslottedRulesTitle": "Not assigned to a shortcut",
     "assignFreeSlot": "Assign shortcut",
     "unassignShortcut": "Remove from key",
-    "itemWithoutTextHint": "Without a text it does not appear in the menu."
+    "itemWithoutTextHint": "Without a text it does not appear in the menu.",
+    "billingModelsHint": "Models provided by the Billing gateway. This list updates automatically from the server.",
+    "refreshModels": "Refresh models",
+    "refreshingModels": "Refreshing...",
+    "noBillingModels": "No cloud models loaded yet. Save your API key and refresh.",
+    "billingSyncFailed": "Could not load models from Billing"
   },
   "shortcuts": { "insertIntoEditor": "Insert into editor" },
   "theme": {

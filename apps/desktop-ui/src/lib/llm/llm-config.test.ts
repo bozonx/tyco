@@ -2,13 +2,11 @@ import { DEFAULT_LLM_CONFIG, type LlmConfig } from '@tyco/shared'
 import { describe, expect, it } from 'vitest'
 
 import {
-  addCompatibleProvider,
   createModel,
   modelDisplayName,
   modelLabel,
   normalizeLlmConfig,
   removeModel,
-  removeProvider,
   taskModel,
   uniqueLlmId,
 } from './llm-config'
@@ -30,73 +28,76 @@ describe('llm-config', () => {
     expect(normalizeLlmConfig(undefined)).toEqual(DEFAULT_LLM_CONFIG)
   })
 
-  it('puts missing built-in providers back, first', () => {
+  it('keeps only built-in billing and ollama providers and migrates legacy ollama', () => {
     const config = normalizeLlmConfig({
       providers: [
         { id: 'local', type: 'openaiCompatible', baseUrl: 'http://x' },
         { id: 'deepseek', type: 'deepseek', name: 'Mine' },
+        {
+          id: 'ollama',
+          type: 'openaiCompatible',
+          name: 'Local Ollama',
+          baseUrl: 'http://127.0.0.1:11434/v1',
+        },
       ],
     })
 
     expect(config.providers.map((provider) => provider.id)).toEqual([
-      'google',
-      'openrouter',
-      'deepseek',
-      'local',
+      'billing',
+      'ollama',
     ])
-    expect(config.providers[2].name).toBe('Mine')
+    expect(config.providers[0].baseUrl).toBe('http://localhost:3011/api/v1')
+    expect(config.providers[1]).toEqual({
+      id: 'ollama',
+      type: 'ollama',
+      name: 'Local Ollama',
+      baseUrl: 'http://127.0.0.1:11434/v1',
+    })
   })
 
   it('drops providers that are malformed or impersonate a built-in', () => {
     const config = normalizeLlmConfig({
       providers: [
-        { id: 'google', type: 'openaiCompatible', baseUrl: 'http://evil' },
-        { id: 'Bad Id', type: 'openaiCompatible' },
-        { id: 'x', type: 'unknown' },
-        { id: 'custom', type: 'google' },
-        { id: 'local', type: 'openaiCompatible' },
-        { id: 'local', type: 'openaiCompatible', baseUrl: 'http://dup' },
+        { id: 'billing', type: 'ollama', baseUrl: 'http://evil' },
+        { id: 'Bad Id', type: 'billing', baseUrl: 'http://evil' },
+        { id: 'x', type: 'unknown', baseUrl: 'http://evil' },
+        { id: 'custom', type: 'billing', baseUrl: 'http://evil' },
       ],
     })
 
-    expect(config.providers.find((p) => p.id === 'google')?.type).toBe('google')
-    expect(
-      config.providers.filter(
-        (p) => !['google', 'openrouter', 'deepseek'].includes(p.id)
-      )
-    ).toEqual([{ id: 'local', type: 'openaiCompatible', baseUrl: '' }])
+    expect(config.providers).toEqual(DEFAULT_LLM_CONFIG.providers)
   })
 
-  it('keeps models of known providers and cleans their numbers', () => {
+  it('keeps models of billing and ollama and cleans their numbers', () => {
     const config = normalizeLlmConfig({
       models: [
         {
           id: 'a',
-          providerId: 'google',
-          providerModelId: 'gemini',
+          providerId: 'billing',
+          providerModelId: 'google/gemini-2.5-flash',
           temperature: '0.5',
           maxOutputTokens: '1000.4',
           contextWindowTokens: -1,
         },
-        { id: 'a', providerId: 'google', providerModelId: 'dup' },
-        { id: ' d ', providerId: 'google', providerModelId: 'spaced' },
-        { id: 'Upper', providerId: 'google', providerModelId: 'upper' },
-        { id: 'b', providerId: 'nowhere', providerModelId: 'x' },
-        { id: 'c', providerId: 'deepseek' },
+        { id: 'a', providerId: 'billing', providerModelId: 'dup' },
+        { id: ' d ', providerId: 'billing', providerModelId: 'spaced' },
+        { id: 'Upper', providerId: 'billing', providerModelId: 'upper' },
+        { id: 'b', providerId: 'google', providerModelId: 'gemini' },
+        { id: 'c', providerId: 'ollama' },
       ],
     })
 
     expect(config.models).toEqual([
       {
         id: 'a',
-        providerId: 'google',
-        providerModelId: 'gemini',
+        providerId: 'billing',
+        providerModelId: 'google/gemini-2.5-flash',
         canUseImages: false,
         canUseTools: false,
       },
       {
         id: 'c',
-        providerId: 'deepseek',
+        providerId: 'ollama',
         providerModelId: '',
         canUseImages: false,
         canUseTools: false,
@@ -107,8 +108,8 @@ describe('llm-config', () => {
   it('keeps task models that exist without silently assigning defaults', () => {
     const config = normalizeLlmConfig({
       models: [
-        { id: 'a', providerId: 'google', providerModelId: 'g' },
-        { id: 'b', providerId: 'deepseek', providerModelId: 'd' },
+        { id: 'a', providerId: 'billing', providerModelId: 'google/gemini' },
+        { id: 'b', providerId: 'ollama', providerModelId: 'qwen2.5:7b' },
       ],
       tasks: { aiTask: { modelId: 'b' }, translation: { modelId: 'gone' } },
     })
@@ -123,50 +124,23 @@ describe('llm-config', () => {
     expect(uniqueLlmId('local', ['local', 'local-2'])).toBe('local-3')
   })
 
-  it('does not reuse a removed provider id', () => {
-    const config = clone(DEFAULT_LLM_CONFIG)
-    const first = addCompatibleProvider(config)
-    removeProvider(config, first.id)
-    const second = addCompatibleProvider(config)
-    expect(second.id).not.toBe(first.id)
-  })
-
-  it('adds and removes a custom provider with its models', () => {
-    const config = clone(DEFAULT_LLM_CONFIG)
-    const provider = addCompatibleProvider(config)
-    const model = createModel(config, provider.id)
-    config.models.unshift(model)
-    config.tasks.aiTask.modelId = model.id
-    config.tasks.translation.modelId = 'ollama-qwen'
-
-    expect(provider.id).toMatch(/^custom-[a-f0-9-]{36}$/)
-    expect(model.id).toBe(`${provider.id}-model`)
-
-    removeProvider(config, provider.id)
-    expect(config.providers.some((item) => item.id === provider.id)).toBe(false)
-    expect(config.models.some((item) => item.id === model.id)).toBe(false)
-    expect(config.tasks.aiTask.modelId).toBe('')
-    expect(config.tasks.translation.modelId).toBe('ollama-qwen')
-  })
-
-  it('never removes a built-in provider', () => {
-    const config = clone(DEFAULT_LLM_CONFIG)
-    removeProvider(config, 'google')
-
-    expect(config.providers.some((item) => item.id === 'google')).toBe(true)
-    expect(config.models.some((item) => item.id === 'gemini-flash')).toBe(true)
-  })
-
   it('removes a model from every task', () => {
     const config = clone(DEFAULT_LLM_CONFIG)
-    config.commonModelId = 'gemini-flash'
+    config.models.push({
+      id: 'billing-gemini',
+      providerId: 'billing',
+      providerModelId: 'google/gemini-2.5-flash',
+      canUseImages: true,
+      canUseTools: true,
+    })
+    config.commonModelId = 'billing-gemini'
     config.customTaskModels = {
-      translation: 'gemini-flash',
+      translation: 'billing-gemini',
       correction: 'ollama-qwen',
     }
-    config.tasks.translation.modelId = 'gemini-flash'
+    config.tasks.translation.modelId = 'billing-gemini'
     config.tasks.correction.modelId = 'ollama-qwen'
-    removeModel(config, 'gemini-flash')
+    removeModel(config, 'billing-gemini')
 
     expect(config.tasks.translation.modelId).toBe('')
     expect(config.tasks.correction.modelId).toBe('ollama-qwen')
@@ -175,13 +149,17 @@ describe('llm-config', () => {
     expect(config.customTaskModels.correction).toBe('ollama-qwen')
   })
 
-  it('creates a model without reusing taken ids or adding it to the config', () => {
+  it('creates an ollama model without tools or reusing taken ids', () => {
     const config = clone(DEFAULT_LLM_CONFIG)
     const count = config.models.length
-    const first = createModel(config, 'google')
-    const second = createModel(config, 'google', [first.id])
+    const first = createModel(config, 'ollama')
+    const second = createModel(config, 'ollama', [first.id])
 
-    expect(first).toMatchObject({ providerId: 'google', providerModelId: '' })
+    expect(first).toMatchObject({
+      providerId: 'ollama',
+      providerModelId: '',
+      canUseTools: false,
+    })
     expect(second.id).not.toBe(first.id)
     expect(config.models).toHaveLength(count)
   })
@@ -199,9 +177,9 @@ describe('llm-config', () => {
 
   it('finds the model of a task, skipping unknown and empty ids', () => {
     const config = clone(DEFAULT_LLM_CONFIG)
-    const second = config.models[1]
-    config.tasks.correction.modelId = second.id
-    expect(taskModel(config, 'correction')).toBe(second)
+    const first = config.models[0]
+    config.tasks.correction.modelId = first.id
+    expect(taskModel(config, 'correction')).toBe(first)
     config.tasks.correction.modelId = 'gone'
     expect(taskModel(config, 'correction')).toBeUndefined()
     config.tasks.correction.modelId = ''

@@ -728,7 +728,9 @@
     "toolsRequired": "Ez a modell nem tud eszközöket hívni. A gyors kérésekhez és a csevegésekhez erre szükség van: kapcsold be az eszközhívást a modell beállításaiban, vagy válassz másikat.",
     "toolsUnsupported": "Ehhez a kéréshez válasszon eszközhívást támogató modellt.",
     "unavailable": "A szolgáltató nem érhető el",
-    "unknown": "Az MI-kérés sikertelen"
+    "unknown": "Az MI-kérés sikertelen",
+    "insufficientCredits": "Nincs elég kredit a számlázási fiókján.",
+    "entitlementDenied": "Az előfizetése nem engedélyezi ezt a modellt vagy funkciót."
   },
   "menu": {
     "repeatGlobalHotkey": "Az elsődleges művelethez nyomja meg újra a(z) {hotkey} globális gyorsbillentyűt.",
@@ -865,7 +867,6 @@
     "actionWindowNavTab": "Műveleti ablak",
     "addActionPage": "Oldal hozzáadása",
     "addChatPrompt": "Prompt hozzáadása",
-    "addConnection": "Kapcsolat hozzáadása",
     "addFavorite": "Kedvenc hozzáadása",
     "addModel": "Modell hozzáadása",
     "aiCategory": "MI-funkciók",
@@ -898,7 +899,6 @@
     "apiKey": "API-kulcs",
     "apiKeyBoundTo": "A mentett kulcs csak ide kerül elküldésre: {origin}. Mentse el újra, ha ezzel a címmel szeretné használni.",
     "apiKeyNotSetPlaceholder": "Ezen az eszközön még nincs kulcs: illesszen be egyet",
-    "apiKeyOptional": "A legtöbb helyi szervernek nincs szüksége kulcsra.",
     "apiKeyReplacePlaceholder": "Illesszen be új kulcsot a mentett helyett",
     "appHotkeysTitle": "Az alkalmazás billentyűparancsai",
     "appLanguage": "A felület nyelve",
@@ -1282,8 +1282,6 @@
     "removeModel": "Modell eltávolítása",
     "removeModelConfirm": "Eltávolítja ezt a modellt?",
     "removePluginPackage": "Csomag eltávolítása",
-    "removeProvider": "Szerver eltávolítása",
-    "removeProviderConfirm": "Eltávolítja ezt a kapcsolatot, a modelljeit, a hozzárendeléseit és a mentett kulcsot?",
     "resetToDefault": "Alapértelmezés visszaállítása",
     "restorePluginPackage": "Előző verzió visszaállítása",
     "rule": "Szabály",
@@ -1393,7 +1391,6 @@
     },
     "theme": "Téma",
     "thinkingMode": "Gondolkodó mód",
-    "thinkingModeHint": "A modell válasz előtt gondolkodik: lassabb, de jobban boldogul az összetett feladatokkal. Ebben a módban a hőmérséklet figyelmen kívül marad.",
     "toolUse": "Eszközhívás",
     "toolUseHint": "Lehetővé teszi, hogy a modell eszközöket használjon a csevegésben. Kapcsolja ki, ha a modell vagy a szervere nem tud eszközöket hívni.",
     "transformationsHint": "Utasítások (promptek), amelyeket az MI alkalmaz a szöveg átalakítására. Az átalakítás menüben mindegyik saját billentyűvel fut; húzza a kártyákat a billentyűk módosításához.",
@@ -1566,7 +1563,12 @@
     "unslottedRulesTitle": "Nincs billentyűhöz rendelve",
     "assignFreeSlot": "Billentyű hozzárendelése",
     "unassignShortcut": "Eltávolítás a billentyűről",
-    "itemWithoutTextHint": "Szöveg nélkül nem jelenik meg a menüben."
+    "itemWithoutTextHint": "Szöveg nélkül nem jelenik meg a menüben.",
+    "billingModelsHint": "A számlázási átjáró által biztosított modellek. A lista automatikusan frissül.",
+    "refreshModels": "Modellek frissítése",
+    "refreshingModels": "Frissítés...",
+    "noBillingModels": "Még nincsenek betöltött felhős modellek. Mentse az API-kulcsot és frissítsen.",
+    "billingSyncFailed": "Nem sikerült betölteni a modelleket a számlázásból"
   },
   "shortcuts": { "insertIntoEditor": "Beillesztés a szerkesztőbe" },
   "theme": {

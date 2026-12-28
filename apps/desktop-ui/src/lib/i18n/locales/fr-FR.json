@@ -728,7 +728,9 @@
     "toolsRequired": "Ce modèle ne peut pas appeler d’outils. Les requêtes rapides et les chats en ont besoin : activez l’appel d’outils dans les réglages du modèle ou choisissez-en un autre.",
     "toolsUnsupported": "Pour cette requête, choisissez un modèle qui prend en charge les appels d’outils.",
     "unavailable": "Le fournisseur est injoignable",
-    "unknown": "La requête à l’IA a échoué"
+    "unknown": "La requête à l’IA a échoué",
+    "insufficientCredits": "Crédits insuffisants sur votre compte de facturation.",
+    "entitlementDenied": "Votre offre ne permet pas d’accéder à ce modèle ou à cette fonctionnalité."
   },
   "menu": {
     "repeatGlobalHotkey": "Appuyez de nouveau sur le raccourci global {hotkey} pour effectuer l’action principale.",
@@ -865,7 +867,6 @@
     "actionWindowNavTab": "Fenêtre d'actions",
     "addActionPage": "Ajouter une page",
     "addChatPrompt": "Ajouter un prompt",
-    "addConnection": "Ajouter une connexion",
     "addFavorite": "Ajouter un favori",
     "addModel": "Ajouter un modèle",
     "aiCategory": "Fonctionnalités IA",
@@ -898,7 +899,6 @@
     "apiKey": "Clé d’API",
     "apiKeyBoundTo": "La clé enregistrée n’est envoyée qu’à {origin}. Enregistrez-la de nouveau pour l’utiliser avec cette adresse.",
     "apiKeyNotSetPlaceholder": "Pas encore de clé sur cet appareil : collez-en une",
-    "apiKeyOptional": "La plupart des serveurs locaux n’ont pas besoin de clé.",
     "apiKeyReplacePlaceholder": "Collez une nouvelle clé pour remplacer celle enregistrée",
     "appHotkeysTitle": "Raccourcis de l’application",
     "appLanguage": "Langue de l’interface",
@@ -1282,8 +1282,6 @@
     "removeModel": "Retirer le modèle",
     "removeModelConfirm": "Retirer ce modèle ?",
     "removePluginPackage": "Retirer le paquet",
-    "removeProvider": "Retirer le serveur",
-    "removeProviderConfirm": "Retirer cette connexion, ses modèles, ses attributions et la clé enregistrée ?",
     "resetToDefault": "Rétablir la valeur par défaut",
     "restorePluginPackage": "Restaurer la version précédente",
     "rule": "Règle",
@@ -1393,7 +1391,6 @@
     },
     "theme": "Thème",
     "thinkingMode": "Mode réflexion",
-    "thinkingModeHint": "Le modèle réfléchit avant de répondre : plus lent, mais meilleur pour les tâches complexes. La température est ignorée dans ce mode.",
     "toolUse": "Appel d’outils",
     "toolUseHint": "Permet au modèle d’utiliser des outils dans le chat. Désactivez-le si le modèle ou son serveur ne sait pas appeler d’outils.",
     "transformationsHint": "Instructions (prompts) que l'IA applique pour transformer le texte. Dans le menu de transformation, chacune s'exécute avec sa propre touche ; faites glisser les cartes pour modifier leurs touches.",
@@ -1566,7 +1563,12 @@
     "unslottedRulesTitle": "Sans raccourci attribué",
     "assignFreeSlot": "Attribuer une touche",
     "unassignShortcut": "Retirer de la touche",
-    "itemWithoutTextHint": "Sans texte, cet élément n’apparaît pas dans le menu."
+    "itemWithoutTextHint": "Sans texte, cet élément n’apparaît pas dans le menu.",
+    "billingModelsHint": "Modèles fournis par la passerelle de facturation. Cette liste se met à jour automatiquement.",
+    "refreshModels": "Actualiser les modèles",
+    "refreshingModels": "Actualisation...",
+    "noBillingModels": "Aucun modèle cloud chargé. Enregistrez votre clé API et actualisez.",
+    "billingSyncFailed": "Impossible de charger les modèles depuis la facturation"
   },
   "shortcuts": { "insertIntoEditor": "Insérer dans l’éditeur" },
   "theme": {

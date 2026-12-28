@@ -12,7 +12,7 @@ describe('LLM connection checker', () => {
 
     await check({
       id: 'local',
-      type: 'openaiCompatible',
+      type: 'ollama',
       baseUrl: ' http://localhost:11434/v1/ ',
     })
 
@@ -28,7 +28,7 @@ describe('LLM connection checker', () => {
 
     await check({
       id: 'private-server',
-      type: 'openaiCompatible',
+      type: 'ollama',
       baseUrl: 'https://llm.example/v1',
     })
 
@@ -43,11 +43,7 @@ describe('LLM connection checker', () => {
     const check = createLlmConnectionChecker({ fetch, hasKey: () => false })
 
     await expect(
-      check({
-        id: 'local',
-        type: 'openaiCompatible',
-        baseUrl: 'http://localhost:8080',
-      })
+      check({ id: 'local', type: 'ollama', baseUrl: 'http://localhost:8080' })
     ).rejects.toThrow('did not return an OpenAI-compatible model list')
   })
 
@@ -56,11 +52,7 @@ describe('LLM connection checker', () => {
     const check = createLlmConnectionChecker({ fetch, hasKey: () => false })
 
     await expect(
-      check({
-        id: 'local',
-        type: 'openaiCompatible',
-        baseUrl: 'file:///tmp/server',
-      })
+      check({ id: 'local', type: 'ollama', baseUrl: 'file:///tmp/server' })
     ).rejects.toBeInstanceOf(InvalidLlmBaseUrlError)
     expect(fetch).not.toHaveBeenCalled()
   })
@@ -72,7 +64,7 @@ describe('LLM connection checker', () => {
     await expect(
       check({
         id: 'private-server',
-        type: 'openaiCompatible',
+        type: 'ollama',
         baseUrl: 'https://llm.example/v1',
       })
     ).rejects.toThrow('HTTP 401')
@@ -85,7 +77,7 @@ describe('LLM connection checker', () => {
     await expect(
       check({
         id: 'local',
-        type: 'openaiCompatible',
+        type: 'ollama',
         baseUrl: 'http://localhost:11434/v1',
       })
     ).rejects.toThrow('HTTP 404')
@@ -103,11 +95,7 @@ it('checks actual generation and reports a configured model that cannot run', as
     getModelId: () => 'model',
   })
   await expect(
-    check({
-      id: 'local',
-      type: 'openaiCompatible',
-      baseUrl: 'http://localhost:11434/v1',
-    })
+    check({ id: 'local', type: 'ollama', baseUrl: 'http://localhost:11434/v1' })
   ).rejects.toThrow('Model model: HTTP 404')
   expect(fetch.mock.calls[1][0]).toBe(
     'http://localhost:11434/v1/chat/completions'
@@ -123,10 +111,6 @@ it('does not accept an arbitrary JSON response as a model list', async () => {
   const fetch = vi.fn().mockResolvedValue(new Response('{}'))
   const check = createLlmConnectionChecker({ fetch, hasKey: () => false })
   await expect(
-    check({
-      id: 'local',
-      type: 'openaiCompatible',
-      baseUrl: 'http://localhost:11434/v1',
-    })
+    check({ id: 'local', type: 'ollama', baseUrl: 'http://localhost:11434/v1' })
   ).rejects.toThrow('model list')
 })

@@ -80,14 +80,14 @@ describe('SettingsProfileMemorySection', () => {
     const userConfig = structuredClone(DEFAULT_USER_CONFIG) as UserConfig
     userConfig.llm.providers = [
       {
-        id: 'p1',
-        type: 'openaiCompatible',
+        id: 'ollama',
+        type: 'ollama',
         name: 'Local',
         baseUrl: 'http://localhost:11434/v1',
       },
     ] as UserConfig['llm']['providers']
     userConfig.llm.models = [
-      { id: 'fallback-model', providerId: 'p1', providerModelId: 'm1' },
+      { id: 'fallback-model', providerId: 'ollama', providerModelId: 'm1' },
     ] as UserConfig['llm']['models']
     desktop = await loadFakeDesktop({ userConfig })
   })

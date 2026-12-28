@@ -12,16 +12,32 @@ const names = (models: readonly { name: string }[]) =>
   models.map((model) => model.name)
 
 function config(overrides: Partial<LlmConfig> = {}): LlmConfig {
-  return { ...structuredClone(DEFAULT_LLM_CONFIG), ...overrides }
+  const base = structuredClone(DEFAULT_LLM_CONFIG)
+  return {
+    ...base,
+    models: [
+      ...base.models,
+      {
+        id: 'billing-gemini',
+        providerId: 'billing',
+        providerModelId: 'google/gemini-2.5-flash',
+        name: 'Gemini 2.5 Flash',
+        canUseImages: true,
+        canUseTools: true,
+      },
+    ],
+    ...overrides,
+  }
 }
 
 describe('llm-catalog', () => {
   it('maps every model to a catalog entry', () => {
     const catalog = buildLlmCatalog(config())!
 
-    const gemini = catalog.require('gemini-flash')
-    expect(gemini.provider).toBe('google')
-    expect(gemini.model).toBe('gemini-3.8-flash')
+    const gemini = catalog.require('billing-gemini')
+    expect(gemini.provider).toBe('billing')
+    expect(gemini.model).toBe('google/gemini-2.5-flash')
+    expect(gemini.baseUrl).toBe('http://localhost:3011/api/v1')
     expect(gemini.contextSize).toBe(128_000)
     expect(gemini.maxOutputTokens).toBe(OUTPUT_TOKENS_CEILING)
 
@@ -32,9 +48,8 @@ describe('llm-catalog', () => {
   })
 
   it('offers tools to the models that can use them', () => {
-    const base = config()
-    const catalog = buildLlmCatalog(base)!
-    expect(catalog.require('gemini-flash').capabilities.tools).toBe(true)
+    const catalog = buildLlmCatalog(config())!
+    expect(catalog.require('billing-gemini').capabilities.tools).toBe(true)
     expect(catalog.require('ollama-qwen').capabilities.tools).toBe(false)
   })
 
@@ -43,12 +58,12 @@ describe('llm-catalog', () => {
       config({
         tasks: {
           ...DEFAULT_LLM_CONFIG.tasks,
-          aiTask: { modelId: 'gemini-flash' },
+          aiTask: { modelId: 'billing-gemini' },
         },
       })
     )!
 
-    expect(names(catalog.candidatesFor('aiTask'))).toEqual(['gemini-flash'])
+    expect(names(catalog.candidatesFor('aiTask'))).toEqual(['billing-gemini'])
     expect(names(catalog.candidatesFor('translation'))).toEqual(['ollama-qwen'])
   })
 
@@ -57,7 +72,7 @@ describe('llm-catalog', () => {
     const catalog = buildLlmCatalog({
       ...base,
       providers: base.providers.map((provider) =>
-        provider.type === 'openaiCompatible'
+        provider.type === 'ollama'
           ? { ...provider, baseUrl: 'not a url' }
           : provider
       ),
@@ -65,7 +80,7 @@ describe('llm-catalog', () => {
         ...base.models,
         {
           id: 'blank',
-          providerId: 'google',
+          providerId: 'billing',
           providerModelId: '  ',
           canUseImages: false,
           canUseTools: false,
@@ -87,16 +102,16 @@ describe('llm-catalog', () => {
       models: [
         {
           id: 'a',
-          providerId: 'google',
-          providerModelId: 'g',
+          providerId: 'billing',
+          providerModelId: 'google/gemini-2.5-flash',
           maxOutputTokens: 1024,
           canUseImages: false,
           canUseTools: false,
         },
         {
           id: 'b',
-          providerId: 'google',
-          providerModelId: 'g',
+          providerId: 'billing',
+          providerModelId: 'google/gemini-2.5-flash',
           maxOutputTokens: 10_000_000,
           canUseImages: false,
           canUseTools: false,
@@ -120,9 +135,9 @@ describe('llm-catalog', () => {
     ).toBeNull()
   })
 
-  it('registers an adapter per custom endpoint only', () => {
+  it('registers an adapter for billing and ollama', () => {
     const factories = buildProviderFactories(config())
 
-    expect(Object.keys(factories)).toEqual(['ollama'])
+    expect(Object.keys(factories)).toEqual(['billing', 'ollama'])
   })
 })

@@ -728,7 +728,9 @@
     "toolsRequired": "Ten model nie potrafi wywoływać narzędzi. Szybkie zapytania i czaty tego wymagają: włącz wywoływanie narzędzi w ustawieniach modelu lub wybierz inny.",
     "toolsUnsupported": "Do tego żądania wybierz model obsługujący wywoływanie narzędzi.",
     "unavailable": "Dostawca jest nieosiągalny",
-    "unknown": "Zapytanie do AI nie powiodło się"
+    "unknown": "Zapytanie do AI nie powiodło się",
+    "insufficientCredits": "Niewystarczająca liczba kredytów na koncie rozliczeniowym.",
+    "entitlementDenied": "Twój plan nie daje dostępu do tego modelu lub funkcji."
   },
   "menu": {
     "repeatGlobalHotkey": "Naciśnij ponownie globalny skrót {hotkey}, aby wykonać główną akcję.",
@@ -865,7 +867,6 @@
     "actionWindowNavTab": "Okno działań",
     "addActionPage": "Dodaj stronę",
     "addChatPrompt": "Dodaj prompt",
-    "addConnection": "Dodaj połączenie",
     "addFavorite": "Dodaj do ulubionych",
     "addModel": "Dodaj model",
     "aiCategory": "Funkcje AI",
@@ -898,7 +899,6 @@
     "apiKey": "Klucz API",
     "apiKeyBoundTo": "Zapisany klucz jest wysyłany tylko do {origin}. Zapisz go ponownie, aby używać go z tym adresem.",
     "apiKeyNotSetPlaceholder": "Na tym urządzeniu nie ma jeszcze klucza: wklej go",
-    "apiKeyOptional": "Większość serwerów lokalnych nie wymaga klucza.",
     "apiKeyReplacePlaceholder": "Wklej nowy klucz, aby zastąpić zapisany",
     "appHotkeysTitle": "Skróty aplikacji",
     "appLanguage": "Język interfejsu",
@@ -1282,8 +1282,6 @@
     "removeModel": "Usuń model",
     "removeModelConfirm": "Usunąć ten model?",
     "removePluginPackage": "Usuń pakiet",
-    "removeProvider": "Usuń serwer",
-    "removeProviderConfirm": "Usunąć to połączenie, jego modele, przypisania i zapisany klucz?",
     "resetToDefault": "Przywróć domyślne",
     "restorePluginPackage": "Przywróć poprzednią wersję",
     "rule": "Reguła",
@@ -1393,7 +1391,6 @@
     },
     "theme": "Motyw",
     "thinkingMode": "Tryb myślenia",
-    "thinkingModeHint": "Model rozumuje przed odpowiedzią: wolniej, ale lepiej radzi sobie ze złożonymi zadaniami. W tym trybie temperatura jest ignorowana.",
     "toolUse": "Wywoływanie narzędzi",
     "toolUseHint": "Pozwala modelowi używać narzędzi na czacie. Wyłącz, jeśli model lub jego serwer nie potrafi wywoływać narzędzi.",
     "transformationsHint": "Instrukcje (prompty), które sztuczna inteligencja stosuje do transformacji tekstu. W menu transformacji każda uruchamia się osobnym klawiszem; przeciągaj karty, aby zmienić przypisane klawisze.",
@@ -1566,7 +1563,12 @@
     "unslottedRulesTitle": "Bez przypisanego skrótu",
     "assignFreeSlot": "Przypisz klawisz",
     "unassignShortcut": "Usuń z klawisza",
-    "itemWithoutTextHint": "Bez tekstu nie pojawi się w menu."
+    "itemWithoutTextHint": "Bez tekstu nie pojawi się w menu.",
+    "billingModelsHint": "Modele udostępniane przez bramkę rozliczeniową. Lista aktualizuje się automatycznie.",
+    "refreshModels": "Odśwież modele",
+    "refreshingModels": "Odświeżanie...",
+    "noBillingModels": "Nie załadowano jeszcze modeli w chmurze. Zapisz klucz API i odśwież.",
+    "billingSyncFailed": "Nie udało się pobrać modeli z rozliczeń"
   },
   "shortcuts": { "insertIntoEditor": "Wstaw do edytora" },
   "theme": {

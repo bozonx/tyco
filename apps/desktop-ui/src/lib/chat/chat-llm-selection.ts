@@ -27,10 +27,7 @@ export function chatModelOptions(
   hasKey: (providerId: string) => boolean
 ): ChatLlmOption[] {
   return usableModels(config)
-    .filter(
-      ({ provider }) =>
-        provider.type === 'openaiCompatible' || hasKey(provider.id)
-    )
+    .filter(({ provider }) => provider.type === 'ollama' || hasKey(provider.id))
     .map(({ model, provider }) => ({
       id: model.id,
       name: model.name?.trim() || model.providerModelId.trim(),

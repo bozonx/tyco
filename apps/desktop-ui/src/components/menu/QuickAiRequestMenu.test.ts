@@ -534,10 +534,7 @@ describe('QuickAiRequestMenu', () => {
 
   it('reads the keys, so that the models of keyed providers are listed', async () => {
     desktop.backend.handle('get_secret_statuses', () => ({
-      'llm.google': {
-        available: true,
-        origins: ['https://generativelanguage.googleapis.com'],
-      },
+      'llm.billing': { available: true, origins: ['http://localhost:3011'] },
     }))
     desktop.setUserConfig({
       llm: {
@@ -547,8 +544,8 @@ describe('QuickAiRequestMenu', () => {
           {
             id: 'gemini',
             name: 'Gemini',
-            providerId: 'google',
-            providerModelId: 'gemini',
+            providerId: 'billing',
+            providerModelId: 'google/gemini-2.5-flash',
             canUseImages: false,
             canUseTools: true,
           },

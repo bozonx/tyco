@@ -26,20 +26,49 @@ vi.mock('../../composables/use-toast', () => ({
   default: () => ({ toastKey: mocks.toastKey, toastText: mocks.toastText }),
 }))
 
+function createLlmWithBillingModel() {
+  const llm = structuredClone(DEFAULT_LLM_CONFIG)
+  llm.models.push(
+    {
+      id: 'billing-gemini-flash',
+      providerId: 'billing',
+      providerModelId: 'google/gemini-2.5-flash',
+      name: 'Gemini 2.5 Flash',
+      contextWindowTokens: 128_000,
+      canUseImages: true,
+      canUseTools: true,
+    },
+    {
+      id: 'billing-deepseek-chat',
+      providerId: 'billing',
+      providerModelId: 'deepseek/deepseek-chat',
+      name: 'DeepSeek Chat',
+      contextWindowTokens: 128_000,
+      canUseImages: false,
+      canUseTools: true,
+    }
+  )
+  return llm
+}
+
 function setup(isInDevelopment = true) {
   const context = createTestSettingsContext({
-    llm: structuredClone(DEFAULT_LLM_CONFIG),
+    llm: createLlmWithBillingModel(),
     isInDevelopment,
   })
   const llm = context.draft.value.llm
   const wrapper = mount(SettingsLlmTab, {
     global: { provide: context.provide, stubs: { BaseDialog: true } },
   })
+  const billingCard = () =>
+    wrapper
+      .findAll('.connection-card')
+      .find((card) => card.text().includes('Billing'))!
   const localCard = () =>
     wrapper
       .findAll('.connection-card')
       .find((card) => card.text().includes('Ollama'))!
-  return { context, llm, wrapper, localCard }
+  return { context, llm, wrapper, billingCard, localCard }
 }
 
 describe('LLM settings cards', () => {
@@ -69,27 +98,44 @@ describe('LLM settings cards', () => {
     expect(field.props('error')).toBeUndefined()
   })
 
-  it('edits the shared provider draft and updates the card summary', async () => {
+  it('renders billing models read-only and saves billing key bound to origin', async () => {
+    const { billingCard } = setup()
+    const card = billingCard()
+    await card.get('.disclosure-header').trigger('click')
+    expect(card.findAll('.billing-model-row')).toHaveLength(2)
+    expect(card.findAll('.model-row')).toHaveLength(0)
+
+    await card
+      .get('input[placeholder="http://localhost:3011/api/v1"]')
+      .setValue('https://billing.example.com/api/v1')
+    const keyField = card.get('.secret-key-field')
+    await keyField.get('input').setValue('new-billing-key')
+    await keyField.findAll('button')[0].trigger('click')
+    await flushPromises()
+    expect(mocks.setSecret).toHaveBeenCalledWith(
+      'llm.billing',
+      'new-billing-key',
+      ['https://billing.example.com']
+    )
+    expect((keyField.get('input').element as HTMLInputElement).value).toBe('')
+  })
+
+  it('edits ollama baseUrl draft and updates the card summary', async () => {
     const { llm, localCard } = setup()
     const card = localCard()
     await card.get('.disclosure-header').trigger('click')
-    await card.get('input[placeholder="Ollama"]').setValue('Local model server')
     await card
       .get('input[placeholder="http://localhost:11434/v1"]')
       .setValue('http://models.lan/v1')
     expect(
       llm.providers.find((provider) => provider.id === 'ollama')
-    ).toMatchObject({
-      name: 'Local model server',
-      baseUrl: 'http://models.lan/v1',
-    })
-    expect(card.get('.disclosure-title').text()).toContain('Local model server')
+    ).toMatchObject({ baseUrl: 'http://models.lan/v1' })
     expect(card.get('.disclosure-description').text()).toContain(
       'http://models.lan/v1'
     )
   })
 
-  it('updates model fields through the model editor and preserves invalid numeric drafts', async () => {
+  it('updates ollama model fields through the model editor and preserves invalid numeric drafts', async () => {
     const { llm, localCard, wrapper } = setup()
     const model = llm.models.find((item) => item.providerId === 'ollama')!
     model.name = ''
@@ -124,25 +170,8 @@ describe('LLM settings cards', () => {
     wrapper.unmount()
   })
 
-  it('saves a key using the updated provider origin and clears its draft', async () => {
-    const { localCard } = setup()
-    const card = localCard()
-    await card.get('.disclosure-header').trigger('click')
-    await card
-      .get('input[placeholder="http://localhost:11434/v1"]')
-      .setValue('http://models.lan/v1')
-    const keyField = card.get('.secret-key-field')
-    await keyField.get('input').setValue('new-secret')
-    await keyField.findAll('button')[0].trigger('click')
-    await flushPromises()
-    expect(mocks.setSecret).toHaveBeenCalledWith('llm.ollama', 'new-secret', [
-      'http://models.lan',
-    ])
-    expect((keyField.get('input').element as HTMLInputElement).value).toBe('')
-  })
-
-  it('adds a model through the card and keeps removal behind the parent confirmation', async () => {
-    const { context, llm, wrapper, localCard } = setup()
+  it('adds an ollama model through the card', async () => {
+    const { llm, localCard } = setup()
     const card = localCard()
     await card.get('.disclosure-header').trigger('click')
     const headerTooltip = card.get('.models-header').findComponent(InfoTooltip)
@@ -162,50 +191,6 @@ describe('LLM settings cards', () => {
       providerId: 'ollama',
       providerModelId: 'q',
     })
-    expect(card.findAll('.model-row')).toHaveLength(2)
-    const remove = card
-      .findAll('.connection-actions button')
-      .find((button) => button.text() === 'settings.removeProvider')!
-    await remove.trigger('click')
-    expect(llm.providers.some((provider) => provider.id === 'ollama')).toBe(
-      true
-    )
-    const confirmation = wrapper.findAllComponents(ConfirmModal).at(-1)!
-    expect(confirmation.props('open')).toBe(true)
-    confirmation.vm.$emit('cancel')
-    await flushPromises()
-    expect(llm.providers.some((provider) => provider.id === 'ollama')).toBe(
-      true
-    )
-    await remove.trigger('click')
-    confirmation.vm.$emit('confirm')
-    await flushPromises()
-    expect(llm.providers.some((provider) => provider.id === 'ollama')).toBe(
-      false
-    )
-    expect(llm.models.some((model) => model.providerId === 'ollama')).toBe(
-      false
-    )
-    expect(context.deps.persist).toHaveBeenCalled()
-  })
-
-  it('removes an empty provider immediately without confirmation', async () => {
-    const { llm, wrapper, localCard } = setup()
-    llm.models = llm.models.filter((m) => m.providerId !== 'ollama')
-    const card = localCard()
-    await card.get('.disclosure-header').trigger('click')
-
-    const remove = card
-      .findAll('.connection-actions button')
-      .find((button) => button.text() === 'settings.removeProvider')!
-    await remove.trigger('click')
-    await flushPromises()
-
-    const confirmation = wrapper.findAllComponents(ConfirmModal).at(-1)!
-    expect(confirmation.props('open')).toBe(false)
-    expect(llm.providers.some((provider) => provider.id === 'ollama')).toBe(
-      false
-    )
   })
 
   it('discards an unsaved model without a confirmation', async () => {
@@ -226,31 +211,6 @@ describe('LLM settings cards', () => {
     expect(card.getComponent(ConfirmModal).props('open')).toBe(false)
     expect(card.findAll('.model-row')).toHaveLength(1)
     expect(llm.models).toHaveLength(count)
-  })
-
-  it('shows the thinking mode only for DeepSeek models', async () => {
-    const { llm, wrapper, localCard } = setup()
-    const thinkingRows = () =>
-      wrapper
-        .findAllComponents(FieldRow)
-        .filter((field) => field.props('label') === 'settings.thinkingMode')
-    const deepseek = wrapper
-      .findAll('.connection-card')
-      .find((card) => card.text().includes('DeepSeek'))!
-    await deepseek.get('.disclosure-header').trigger('click')
-    await deepseek.get('.model-row .advanced-toggle button').trigger('click')
-    expect(thinkingRows()).toHaveLength(1)
-    await thinkingRows()[0].get('input[type="checkbox"]').setValue(true)
-    expect(
-      llm.models.find((model) => model.providerId === 'deepseek')
-        ?.isThinkingEnabled
-    ).toBe(true)
-
-    const local = localCard()
-    await local.get('.disclosure-header').trigger('click')
-    await local.get('.model-row .advanced-toggle button').trigger('click')
-    expect(local.findAll('.model-row input[type="checkbox"]')).toHaveLength(2)
-    expect(thinkingRows()).toHaveLength(1)
   })
 
   it('confirms model removal before deleting it from the card', async () => {
@@ -294,12 +254,12 @@ describe('feature models', () => {
     const allSelect = wrapper.findAllComponents(FieldSelect).at(-2)!
     expect(allSelect.props('modelValue')).toBe('ollama-qwen')
 
-    allSelect.vm.$emit('update:modelValue', 'gemini-flash')
+    allSelect.vm.$emit('update:modelValue', 'billing-gemini-flash')
     await flushPromises()
-    expect(llm.tasks.translation.modelId).toBe('gemini-flash')
-    expect(llm.tasks.correction.modelId).toBe('gemini-flash')
-    expect(llm.tasks.aiTask.modelId).toBe('gemini-flash')
-    expect(llm.commonModelId).toBe('gemini-flash')
+    expect(llm.tasks.translation.modelId).toBe('billing-gemini-flash')
+    expect(llm.tasks.correction.modelId).toBe('billing-gemini-flash')
+    expect(llm.tasks.aiTask.modelId).toBe('billing-gemini-flash')
+    expect(llm.commonModelId).toBe('billing-gemini-flash')
   })
 
   it('switches between all and per-feature mode while preserving choices', async () => {
@@ -307,7 +267,6 @@ describe('feature models', () => {
     const modeControl = wrapper.findComponent({ name: 'SegmentedControl' })
     expect(modeControl.props()['modelValue']).toBe('all')
 
-    // Switch to per-feature
     modeControl.vm.$emit('update:modelValue', 'perTask')
     await flushPromises()
 
@@ -317,36 +276,32 @@ describe('feature models', () => {
       .findComponent(FieldSelect)
     const options = translation.props('options') as { id: string }[]
     expect(options[0]).toEqual({ id: '', name: 'settings.taskModelNone' })
-    expect(options.map((option) => option.id)).toContain('gemini-flash')
+    expect(options.map((option) => option.id)).toContain('billing-gemini-flash')
     expect(translation.props('modelValue')).toBe('ollama-qwen')
 
-    // Change translation model in per-task mode
-    translation.vm.$emit('update:modelValue', 'gemini-flash')
+    translation.vm.$emit('update:modelValue', 'billing-gemini-flash')
     await flushPromises()
-    expect(llm.tasks.translation.modelId).toBe('gemini-flash')
+    expect(llm.tasks.translation.modelId).toBe('billing-gemini-flash')
     expect(llm.tasks.correction.modelId).toBe('ollama-qwen')
-    expect(llm.customTaskModels?.translation).toBe('gemini-flash')
+    expect(llm.customTaskModels?.translation).toBe('billing-gemini-flash')
 
-    // Switch back to all
     modeControl.vm.$emit('update:modelValue', 'all')
     await flushPromises()
     expect(llm.tasks.translation.modelId).toBe('ollama-qwen')
     expect(llm.tasks.correction.modelId).toBe('ollama-qwen')
     expect(llm.commonModelId).toBe('ollama-qwen')
 
-    // Change common model to deepseek-flash in all mode
     const allSelect = wrapper.findAllComponents(FieldSelect).at(-2)!
-    allSelect.vm.$emit('update:modelValue', 'deepseek-flash')
+    allSelect.vm.$emit('update:modelValue', 'billing-deepseek-chat')
     await flushPromises()
-    expect(llm.tasks.translation.modelId).toBe('deepseek-flash')
-    expect(llm.tasks.correction.modelId).toBe('deepseek-flash')
-    expect(llm.commonModelId).toBe('deepseek-flash')
-    expect(llm.customTaskModels?.translation).toBe('gemini-flash')
+    expect(llm.tasks.translation.modelId).toBe('billing-deepseek-chat')
+    expect(llm.tasks.correction.modelId).toBe('billing-deepseek-chat')
+    expect(llm.commonModelId).toBe('billing-deepseek-chat')
+    expect(llm.customTaskModels?.translation).toBe('billing-gemini-flash')
 
-    // Switch back to per-task: translation restores to gemini-flash!
     modeControl.vm.$emit('update:modelValue', 'perTask')
     await flushPromises()
-    expect(llm.tasks.translation.modelId).toBe('gemini-flash')
+    expect(llm.tasks.translation.modelId).toBe('billing-gemini-flash')
     expect(llm.tasks.correction.modelId).toBe('ollama-qwen')
   })
 })

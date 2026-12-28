@@ -6,16 +6,19 @@ import type { FakeDesktop } from './fake-desktop'
 /** A controlled OpenAI-compatible server at the native network boundary. */
 export function installLlm(desktop: FakeDesktop, seedConfig = true) {
   if (seedConfig) {
-    desktop.userConfig.llm.providers.push({
-      id: 'browser-test',
-      type: 'openaiCompatible',
-      name: 'Browser test',
-      baseUrl: 'http://llm.invalid/v1',
-    })
+    desktop.userConfig.llm.providers = [
+      ...desktop.userConfig.llm.providers.filter((p) => p.id !== 'ollama'),
+      {
+        id: 'ollama',
+        type: 'ollama',
+        name: 'Browser test',
+        baseUrl: 'http://llm.invalid/v1',
+      },
+    ]
     desktop.userConfig.llm.models = [
       {
         id: 'browser-model',
-        providerId: 'browser-test',
+        providerId: 'ollama',
         providerModelId: 'browser-model',
         canUseImages: false,
         canUseTools: false,

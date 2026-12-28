@@ -20,9 +20,9 @@ export function modelContextWindowTokens(
 ): number {
   if (model.contextWindowTokens !== undefined) return model.contextWindowTokens
   return providers.find((provider) => provider.id === model.providerId)
-    ?.type === 'openaiCompatible'
-    ? DEFAULT_CONTEXT_WINDOW_TOKENS
-    : HOSTED_CONTEXT_WINDOW_TOKENS
+    ?.type === 'billing'
+    ? HOSTED_CONTEXT_WINDOW_TOKENS
+    : DEFAULT_CONTEXT_WINDOW_TOKENS
 }
 /**
  * The output a prompt budget reserves. Requests send only a limit the model has
@@ -82,26 +82,24 @@ export function buildLlmCatalog(config: LlmConfig): Catalog | null {
   })
 }
 
-/** Adapters for the custom endpoints, keyed by provider id */
+/** Adapters for billing and local Ollama endpoints, keyed by provider id */
 export function buildProviderFactories(
   config: LlmConfig
 ): Record<string, ProviderFactory> {
   return Object.fromEntries(
-    config.providers
-      .filter((provider) => provider.type === 'openaiCompatible')
-      .map((provider): [string, ProviderFactory] => [
-        provider.id,
-        ({ apiKey, modelId, baseUrl, fetch }) =>
-          createOpenAICompatible({
-            name: provider.id,
-            baseURL: baseUrl ?? provider.baseUrl ?? '',
-            // A local server usually takes no key; send no header then
-            ...(apiKey ? { apiKey } : {}),
-            includeUsage: true,
-            supportsStructuredOutputs: true,
-            fetch,
-          }).chatModel(modelId),
-      ])
+    config.providers.map((provider): [string, ProviderFactory] => [
+      provider.id,
+      ({ apiKey, modelId, baseUrl, fetch }) =>
+        createOpenAICompatible({
+          name: provider.id,
+          baseURL: baseUrl ?? provider.baseUrl ?? '',
+          // Ollama takes no key; send no Authorization header then
+          ...(apiKey ? { apiKey } : {}),
+          includeUsage: true,
+          supportsStructuredOutputs: true,
+          fetch,
+        }).chatModel(modelId),
+    ])
   )
 }
 
@@ -113,7 +111,7 @@ export function usableModels(config: LlmConfig) {
   return config.models.flatMap((model) => {
     const provider = providers.get(model.providerId)
     if (!provider || !model.providerModelId.trim()) return []
-    if (provider.type === 'openaiCompatible' && !isHttpUrl(provider.baseUrl)) {
+    if (!isHttpUrl(provider.baseUrl)) {
       return []
     }
     return [{ model, provider }]
@@ -124,15 +122,11 @@ function toDefinition(
   model: LlmModel,
   provider: LlmProvider
 ): ModelDefinitionInput {
-  const custom = provider.type === 'openaiCompatible'
-
   return {
     name: model.id,
-    // Built-in providers are ai-kit's own adapters; a custom endpoint gets
-    // the adapter registered under its id
-    provider: custom ? provider.id : provider.type,
+    provider: provider.id,
     model: model.providerModelId.trim(),
-    ...(custom ? { baseUrl: provider.baseUrl!.trim() } : {}),
+    baseUrl: provider.baseUrl.trim(),
     // One tier for all: a fallback never crosses tiers, and the user's chain
     // is the whole policy
     tier: 'standard',

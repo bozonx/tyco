@@ -728,7 +728,9 @@
     "toolsRequired": "Este modelo não consegue chamar ferramentas. Solicitações rápidas e chats precisam disso: ative a chamada de ferramentas nas configurações do modelo ou escolha outro.",
     "toolsUnsupported": "Para esta solicitação, escolha um modelo compatível com chamadas de ferramentas.",
     "unavailable": "O provedor não está acessível",
-    "unknown": "A solicitação à IA falhou"
+    "unknown": "A solicitação à IA falhou",
+    "insufficientCredits": "Créditos insuficientes na sua conta de faturamento.",
+    "entitlementDenied": "Seu plano não permite acesso a este modelo ou recurso."
   },
   "menu": {
     "repeatGlobalHotkey": "Pressione o atalho global {hotkey} novamente para executar a ação principal.",
@@ -865,7 +867,6 @@
     "actionWindowNavTab": "Janela de ações",
     "addActionPage": "Adicionar página",
     "addChatPrompt": "Adicionar prompt",
-    "addConnection": "Adicionar conexão",
     "addFavorite": "Adicionar favorito",
     "addModel": "Adicionar modelo",
     "aiCategory": "Recursos de IA",
@@ -898,7 +899,6 @@
     "apiKey": "Chave de API",
     "apiKeyBoundTo": "A chave salva só é enviada para {origin}. Salve-a de novo para usá-la com este endereço.",
     "apiKeyNotSetPlaceholder": "Ainda não há chave neste dispositivo: cole uma",
-    "apiKeyOptional": "A maioria dos servidores locais não precisa de chave.",
     "apiKeyReplacePlaceholder": "Cole uma nova chave para substituir a salva",
     "appHotkeysTitle": "Atalhos do aplicativo",
     "appLanguage": "Idioma da interface",
@@ -1282,8 +1282,6 @@
     "removeModel": "Remover modelo",
     "removeModelConfirm": "Remover este modelo?",
     "removePluginPackage": "Remover pacote",
-    "removeProvider": "Remover servidor",
-    "removeProviderConfirm": "Remover esta conexão, os modelos dela, as atribuições e a chave salva?",
     "resetToDefault": "Restaurar padrão",
     "restorePluginPackage": "Restaurar a versão anterior",
     "rule": "Regra",
@@ -1393,7 +1391,6 @@
     },
     "theme": "Tema",
     "thinkingMode": "Modo de raciocínio",
-    "thinkingModeHint": "O modelo raciocina antes de responder: é mais lento, mas lida melhor com tarefas complexas. A temperatura é ignorada neste modo.",
     "toolUse": "Chamada de ferramentas",
     "toolUseHint": "Permite que o modelo use ferramentas no chat. Desative se o modelo ou o servidor dele não conseguir chamar ferramentas.",
     "transformationsHint": "Instruções (prompts) que a IA aplica para transformar o texto. No menu de transformações, cada uma é executada com sua própria tecla; arraste os cartões para alterar suas teclas.",
@@ -1566,7 +1563,12 @@
     "unslottedRulesTitle": "Sem atalho atribuído",
     "assignFreeSlot": "Atribuir tecla",
     "unassignShortcut": "Remover da tecla",
-    "itemWithoutTextHint": "Sem texto, não aparece no menu."
+    "itemWithoutTextHint": "Sem texto, não aparece no menu.",
+    "billingModelsHint": "Modelos fornecidos pelo gateway de faturamento. Esta lista é atualizada automaticamente.",
+    "refreshModels": "Atualizar modelos",
+    "refreshingModels": "Atualizando...",
+    "noBillingModels": "Nenhum modelo em nuvem carregado. Salve sua chave de API e atualize.",
+    "billingSyncFailed": "Não foi possível carregar os modelos do faturamento"
   },
   "shortcuts": { "insertIntoEditor": "Inserir no editor" },
   "theme": {

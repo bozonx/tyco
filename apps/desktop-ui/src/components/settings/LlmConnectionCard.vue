@@ -13,26 +13,18 @@
       }}</Badge></template
     >
     <div class="connection-body">
-      <template v-if="provider.type === 'openaiCompatible'">
-        <FieldRow :label="t('settings.name')">
-          <FieldInput
-            :model-value="provider.name || ''"
-            placeholder="Ollama"
-            @update:model-value="emit('update', { name: $event })"
-          />
-        </FieldRow>
-        <FieldRow :label="t('settings.baseUrl')">
-          <ActionTemplateField
-            without-text
-            :can-use-variables="canUseVariables"
-            :model-value="provider.baseUrl || ''"
-            placeholder="http://localhost:11434/v1"
-            @update:model-value="emit('update', { baseUrl: $event })"
-          />
-        </FieldRow>
-      </template>
+      <FieldRow :label="t('settings.baseUrl')">
+        <ActionTemplateField
+          without-text
+          :can-use-variables="canUseVariables"
+          :model-value="provider.baseUrl || ''"
+          :placeholder="baseUrlPlaceholder(provider)"
+          @update:model-value="emit('update', { baseUrl: $event })"
+        />
+      </FieldRow>
 
       <FieldRow
+        v-if="provider.type === 'billing'"
         :label="t('settings.apiKey')"
         :hint="keyHint(provider)"
         vertical
@@ -46,7 +38,67 @@
         />
       </FieldRow>
 
-      <div class="models-block">
+      <div v-if="provider.type === 'billing'" class="models-block">
+        <div class="models-header">
+          <div class="models-title">
+            <span>{{ t('settings.connectionModels') }}</span>
+            <InfoTooltip :text="t('settings.billingModelsHint')" />
+          </div>
+          <Button
+            size="sm"
+            variant="neutral"
+            icon="mdi:refresh"
+            :disabled="isSyncingBillingModels || !hasKey(provider.id)"
+            @click="syncBillingModels(provider)"
+          >
+            {{
+              isSyncingBillingModels
+                ? t('settings.refreshingModels')
+                : t('settings.refreshModels')
+            }}
+          </Button>
+        </div>
+        <InlineNotice
+          v-if="billingSyncError"
+          kind="error"
+          announcement="polite"
+          class="mt-3"
+          :message="billingSyncError"
+        />
+        <StateMessage
+          v-if="!savedModelsFor(provider.id).length"
+          density="compact"
+          :message="t('settings.noBillingModels')"
+        />
+        <div v-else class="billing-model-list">
+          <div
+            v-for="model in savedModelsFor(provider.id)"
+            :key="model.id"
+            class="billing-model-row"
+          >
+            <div class="billing-model-main">
+              <span class="billing-model-name">{{ modelLabel(model) }}</span>
+              <span class="billing-model-id">{{ model.providerModelId }}</span>
+            </div>
+            <div class="billing-model-caps">
+              <Badge v-if="model.contextWindowTokens" tone="neutral">
+                {{ Math.round(model.contextWindowTokens / 1000) }}k
+              </Badge>
+              <Badge v-if="model.canUseImages" tone="neutral">
+                {{ t('settings.vision') }}
+              </Badge>
+              <Badge v-if="model.canUseTools" tone="neutral">
+                {{ t('settings.toolUse') }}
+              </Badge>
+              <Badge v-if="model.isThinkingEnabled" tone="neutral">
+                {{ t('settings.thinkingMode') }}
+              </Badge>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div v-else class="models-block">
         <div class="models-header">
           <div class="models-title">
             <span>{{ t('settings.connectionModels') }}</span>
@@ -71,7 +123,7 @@
           :key="model.id"
           :model="model"
           :providers="llm.providers"
-          :placeholder="modelPlaceholder(model.providerId)"
+          placeholder="qwen2.5:7b"
           :settings="settings"
           @remove="requestModelRemoval"
           @update="updateModel(model, $event)"
@@ -80,7 +132,6 @@
 
       <div class="connection-actions">
         <Button
-          v-if="provider.type === 'openaiCompatible'"
           size="sm"
           variant="neutral"
           icon="mdi:connection"
@@ -107,16 +158,6 @@
           announcement="polite"
           :message="connectionErrors[provider.id]"
         />
-        <Button
-          v-if="provider.type === 'openaiCompatible'"
-          size="sm"
-          variant="ghost"
-          icon="mdi:trash-can-outline"
-          class="ml-auto"
-          @click="emit('remove', provider.id)"
-        >
-          {{ t('settings.removeProvider') }}
-        </Button>
       </div>
     </div>
 
@@ -125,7 +166,6 @@
       :title="t('settings.removeModel')"
       :message="t('settings.removeModelConfirm')"
       :confirm-text="t('common.delete')"
-      danger
       @confirm="confirmModelRemoval"
       @cancel="pendingModelId = null"
     />
@@ -136,7 +176,7 @@ import { ref } from 'vue'
 
 import { useI18n } from '../../composables/use-i18n'
 import { useSettingsVariables } from '../../composables/use-settings-variables'
-import { removeModel } from '../../lib/llm/llm-config'
+import { modelLabel, removeModel } from '../../lib/llm/llm-config'
 import type { createLlmSettingsModel } from '../../lib/llm/llm-settings-model'
 import { type SecretsStatus, httpOrigin } from '../../lib/net/secrets'
 import { providerBaseUrl } from '../../lib/variables/command-variables'
@@ -144,7 +184,6 @@ import Badge from '../common/Badge.vue'
 import Button from '../common/Button.vue'
 import ConfirmModal from '../common/ConfirmModal.vue'
 import DisclosurePanel from '../common/DisclosurePanel.vue'
-import FieldInput from '../common/FieldInput.vue'
 import FieldRow from '../common/FieldRow.vue'
 import InfoTooltip from '../common/InfoTooltip.vue'
 import InlineNotice from '../common/InlineNotice.vue'
@@ -166,7 +205,6 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{
   (event: 'toggle'): void
-  (event: 'remove', id: string): void
   (event: 'update', patch: Partial<Pick<LlmProvider, 'name' | 'baseUrl'>>): void
 }>()
 const { t } = useI18n()
@@ -174,6 +212,8 @@ const {
   keyDrafts,
   connectionCheckStatusByProviderId,
   connectionErrors,
+  isSyncingBillingModels,
+  billingSyncError,
   saveKey,
   removeKey,
   addModelToProvider,
@@ -182,6 +222,7 @@ const {
   updateModel,
   discardDraftModel,
   checkConnection,
+  syncBillingModels,
 } = props.settings
 const pendingModelId = ref<string | null>(null)
 /** A draft holds nothing saved, so it goes without a confirmation */
@@ -195,19 +236,15 @@ function confirmModelRemoval() {
     pendingModelId.value = null
   }
 }
-const MODEL_PLACEHOLDERS: Record<string, string> = {
-  google: 'gemini-3.8-flash',
-  openrouter: 'openai/gpt-4.1-mini',
-  deepseek: 'deepseek-flash',
-}
-const PROVIDER_ICONS: Record<string, string> = {
-  google: 'mdi:google',
-  openrouter: 'mdi:router-network',
-  deepseek: 'mdi:fish',
-  openaiCompatible: 'mdi:server-network',
-}
 function providerIcon(provider: LlmProvider) {
-  return PROVIDER_ICONS[provider.type] ?? 'mdi:cube-outline'
+  return provider.type === 'billing'
+    ? 'mdi:cloud-outline'
+    : 'mdi:server-network'
+}
+function baseUrlPlaceholder(provider: LlmProvider) {
+  return provider.type === 'billing'
+    ? 'http://localhost:3011/api/v1'
+    : 'http://localhost:11434/v1'
 }
 function savedModelsFor(id: string) {
   return props.llm.models.filter((model) => model.providerId === id)
@@ -220,17 +257,13 @@ function providerSummary(provider: LlmProvider) {
     ? `${provider.baseUrl.trim()} · ${count}`
     : count
 }
-function modelPlaceholder(id: string) {
-  return MODEL_PLACEHOLDERS[id] ?? 'qwen2.5:7b'
-}
 function hasKey(providerId: string) {
   return Object.hasOwn(props.secrets, llmSecretId(providerId))
 }
 function statusLabel(provider: LlmProvider) {
   if (connectionCheckStatusByProviderId[provider.id] === 'success')
     return t('settings.connectionReady')
-  if (provider.type === 'openaiCompatible' && !hasKey(provider.id))
-    return t('settings.connectionUnchecked')
+  if (provider.type === 'ollama') return t('settings.connectionUnchecked')
   return hasKey(provider.id)
     ? t('settings.connectionConfigured')
     : t('settings.connectionNotConfigured')
@@ -241,13 +274,12 @@ function statusTone(provider: LlmProvider) {
     : 'neutral'
 }
 function keyHint(provider: LlmProvider) {
-  if (provider.type !== 'openaiCompatible') return undefined
   const origins = props.secrets[llmSecretId(provider.id)]?.origins
   const url = providerBaseUrl(provider, variables())
   const origin = url.ok ? httpOrigin(url.value) : null
   return origins && origin && !origins.includes(origin)
     ? t('settings.apiKeyBoundTo', { origin: origins.join(', ') })
-    : t('settings.apiKeyOptional')
+    : undefined
 }
 </script>
 <style scoped>
@@ -269,7 +301,41 @@ function keyHint(provider: LlmProvider) {
   font-size: var(--text-body);
   font-weight: 600;
 }
-
+.billing-model-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin-top: var(--space-md);
+}
+.billing-model-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--app-border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--app-surface-raised);
+}
+.billing-model-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.billing-model-name {
+  font-weight: 500;
+  color: var(--color-text-primary);
+}
+.billing-model-id {
+  font-size: var(--text-meta);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+}
+.billing-model-caps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
 .connection-actions {
   justify-content: flex-start;
   padding: var(--space-md) var(--space-lg);

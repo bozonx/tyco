@@ -117,7 +117,7 @@ describe('AI command model availability', () => {
         expect(
           operation.getUnavailableReasonKey?.({
             ...config,
-            modelId: 'gemini-flash',
+            modelId: 'ollama-qwen',
           })
         ).toBeUndefined()
 
