@@ -154,7 +154,12 @@ describe('ai-kit over the Tauri transport', () => {
     const stt = createSttClient({ transport: createTauriTransport(fake.ipc) })
     const pending = (async () => {
       for await (const _part of stt.transcribeLive({
-        model: { provider: 'deepgram', modelId: 'nova-3' },
+        model: {
+          provider: 'billing',
+          protocol: 'deepgram',
+          modelId: 'deepgram/nova-3',
+          baseUrl: 'ws://localhost:3011/api/v1/stt/deepgram',
+        },
         audio: audio.values,
         sampleRate: 16000,
         hasApiKey: true,

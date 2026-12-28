@@ -10,16 +10,36 @@ import {
 } from '../../test/install-fake-desktop'
 import SttLanguagePicker from './SttLanguagePicker.vue'
 
+const BILLING_MODELS = [
+  { id: 'deepgram/nova-3', protocol: 'deepgram' as const, name: 'Nova 3' },
+  {
+    id: 'google/gemini-3.5-transcribe-live',
+    protocol: 'google' as const,
+    name: 'Gemini Live',
+  },
+]
+
 describe('SttLanguagePicker', () => {
   let desktop: TestDesktop
 
   afterEach(() => desktop?.dispose())
 
-  it('renders only when the STT provider is deepgram', async () => {
+  it('renders only when the active billing STT protocol is deepgram', async () => {
     desktop = await loadFakeDesktop({
       userConfig: {
         ...DEFAULT_USER_CONFIG,
-        stt: { ...DEFAULT_USER_CONFIG.stt, provider: 'geminiLive' },
+        stt: {
+          ...DEFAULT_USER_CONFIG.stt,
+          provider: 'billing',
+          providers: {
+            ...DEFAULT_USER_CONFIG.stt.providers,
+            billing: {
+              modelId: 'google/gemini-3.5-transcribe-live',
+              language: 'auto',
+              models: BILLING_MODELS,
+            },
+          },
+        },
       },
     })
     const wrapper = mount(SttLanguagePicker, {
@@ -31,22 +51,28 @@ describe('SttLanguagePicker', () => {
     await flushPromises()
     expect(wrapper.find('button').exists()).toBe(false)
 
-    useDesktopStore().desktopState.userConfig.stt.provider = 'deepgram'
+    const stt = useDesktopStore().desktopState.userConfig.stt
+    stt.provider = 'billing'
+    stt.providers.billing.modelId = 'deepgram/nova-3'
     await flushPromises()
     expect(wrapper.find('button').exists()).toBe(true)
     wrapper.unmount()
   })
 
-  it('persists selected language into userConfig.stt.providers.deepgram.language and emits change', async () => {
+  it('persists selected language into userConfig.stt.providers.billing.language and emits change', async () => {
     desktop = await loadFakeDesktop({
       userConfig: {
         ...DEFAULT_USER_CONFIG,
         stt: {
           ...DEFAULT_USER_CONFIG.stt,
-          provider: 'deepgram',
+          provider: 'billing',
           providers: {
             ...DEFAULT_USER_CONFIG.stt.providers,
-            deepgram: { modelId: 'nova-3', language: 'auto' },
+            billing: {
+              modelId: 'deepgram/nova-3',
+              language: 'auto',
+              models: BILLING_MODELS,
+            },
           },
         },
       },
@@ -69,7 +95,7 @@ describe('SttLanguagePicker', () => {
     ruButton!.click()
     await flushPromises()
 
-    expect(desktop.backend.userConfig.stt.providers.deepgram.language).toBe(
+    expect(desktop.backend.userConfig.stt.providers.billing.language).toBe(
       'ru-RU'
     )
     expect(wrapper.emitted('change')).toEqual([['ru-RU']])
@@ -81,7 +107,18 @@ describe('SttLanguagePicker', () => {
     desktop = await loadFakeDesktop({
       userConfig: {
         ...DEFAULT_USER_CONFIG,
-        stt: { ...DEFAULT_USER_CONFIG.stt, provider: 'deepgram' },
+        stt: {
+          ...DEFAULT_USER_CONFIG.stt,
+          provider: 'billing',
+          providers: {
+            ...DEFAULT_USER_CONFIG.stt.providers,
+            billing: {
+              modelId: 'deepgram/nova-3',
+              language: 'auto',
+              models: BILLING_MODELS,
+            },
+          },
+        },
       },
     })
     const activateMode = vi.fn()
@@ -116,7 +153,18 @@ describe('SttLanguagePicker', () => {
     desktop = await loadFakeDesktop({
       userConfig: {
         ...DEFAULT_USER_CONFIG,
-        stt: { ...DEFAULT_USER_CONFIG.stt, provider: 'deepgram' },
+        stt: {
+          ...DEFAULT_USER_CONFIG.stt,
+          provider: 'billing',
+          providers: {
+            ...DEFAULT_USER_CONFIG.stt.providers,
+            billing: {
+              modelId: 'deepgram/nova-3',
+              language: 'auto',
+              models: BILLING_MODELS,
+            },
+          },
+        },
       },
     })
     const wrapper = mount(SttLanguagePicker, {
@@ -145,10 +193,14 @@ describe('SttLanguagePicker', () => {
         ...DEFAULT_USER_CONFIG,
         stt: {
           ...DEFAULT_USER_CONFIG.stt,
-          provider: 'deepgram',
+          provider: 'billing',
           providers: {
             ...DEFAULT_USER_CONFIG.stt.providers,
-            deepgram: { modelId: 'nova-3', language: 'ru-RU' },
+            billing: {
+              modelId: 'deepgram/nova-3',
+              language: 'ru-RU',
+              models: BILLING_MODELS,
+            },
           },
         },
       },
@@ -170,7 +222,7 @@ describe('SttLanguagePicker', () => {
     await flushPromises()
 
     expect(desktop.backend.userConfig.stt.listenLanguage).toBe('de-DE')
-    expect(desktop.backend.userConfig.stt.providers.deepgram.language).toBe(
+    expect(desktop.backend.userConfig.stt.providers.billing.language).toBe(
       'ru-RU'
     )
     wrapper.unmount()

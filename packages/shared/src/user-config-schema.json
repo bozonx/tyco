@@ -1340,10 +1340,7 @@
     "stt": {
       "type": "object",
       "properties": {
-        "provider": {
-          "enum": ["deepgram", "sherpaOnnx", "geminiLive"],
-          "default": "deepgram"
-        },
+        "provider": { "enum": ["billing", "sherpaOnnx"], "default": "billing" },
         "correctionMode": {
           "type": "string",
           "enum": ["live", "onSubmit", "off"],
@@ -1365,14 +1362,34 @@
         "providers": {
           "type": "object",
           "properties": {
-            "deepgram": {
+            "billing": {
               "type": "object",
               "properties": {
-                "modelId": { "type": "string", "default": "nova-3" },
-                "language": { "type": "string", "default": "auto" }
+                "modelId": { "type": "string", "default": "" },
+                "language": { "type": "string", "default": "auto" },
+                "models": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      },
+                      "protocol": {
+                        "type": "string",
+                        "enum": ["deepgram", "google"]
+                      },
+                      "name": { "type": "string", "maxLength": 128 }
+                    },
+                    "required": ["id", "protocol", "name"]
+                  },
+                  "default": []
+                }
               },
-              "required": ["modelId", "language"],
-              "default": { "modelId": "nova-3", "language": "auto" }
+              "required": ["modelId", "language", "models"],
+              "default": { "modelId": "", "language": "auto", "models": [] }
             },
             "sherpaOnnx": {
               "type": "object",
@@ -1385,24 +1402,13 @@
               "required": ["baseUrl"],
               "default": { "baseUrl": "ws://localhost:6006" },
               "x-scope": "device"
-            },
-            "geminiLive": {
-              "type": "object",
-              "properties": {
-                "modelId": {
-                  "type": "string",
-                  "default": "gemini-3.5-transcribe-live"
-                }
-              },
-              "required": ["modelId"],
-              "default": { "modelId": "gemini-3.5-transcribe-live" }
             }
           },
-          "required": ["deepgram", "sherpaOnnx", "geminiLive"],
+          "required": ["billing", "sherpaOnnx"],
+          "additionalProperties": false,
           "default": {
-            "deepgram": { "modelId": "nova-3", "language": "auto" },
-            "sherpaOnnx": { "baseUrl": "ws://localhost:6006" },
-            "geminiLive": { "modelId": "gemini-3.5-transcribe-live" }
+            "billing": { "modelId": "", "language": "auto", "models": [] },
+            "sherpaOnnx": { "baseUrl": "ws://localhost:6006" }
           }
         }
       },

@@ -10,6 +10,15 @@ import {
 } from '../../test/install-fake-desktop'
 import DialogLanguageRoute from './DialogLanguageRoute.vue'
 
+const BILLING_MODELS = [
+  { id: 'deepgram/nova-3', protocol: 'deepgram' as const, name: 'Nova 3' },
+  {
+    id: 'google/gemini-3.5-transcribe-live',
+    protocol: 'google' as const,
+    name: 'Gemini Live',
+  },
+]
+
 describe('DialogLanguageRoute.vue', () => {
   let desktop: TestDesktop
   let container: HTMLDivElement
@@ -22,12 +31,13 @@ describe('DialogLanguageRoute.vue', () => {
         ...DEFAULT_USER_CONFIG,
         stt: {
           ...DEFAULT_USER_CONFIG.stt,
-          provider: 'deepgram',
+          provider: 'billing',
           providers: {
             ...DEFAULT_USER_CONFIG.stt.providers,
-            deepgram: {
-              ...DEFAULT_USER_CONFIG.stt.providers.deepgram,
+            billing: {
+              modelId: 'deepgram/nova-3',
               language: 'ru',
+              models: BILLING_MODELS,
             },
           },
         },
@@ -110,8 +120,8 @@ describe('DialogLanguageRoute.vue', () => {
         ...desktop.backend.userConfig.stt,
         providers: {
           ...desktop.backend.userConfig.stt.providers,
-          deepgram: {
-            ...desktop.backend.userConfig.stt.providers.deepgram,
+          billing: {
+            ...desktop.backend.userConfig.stt.providers.billing,
             language: 'multi',
           },
         },
@@ -169,7 +179,17 @@ describe('DialogLanguageRoute.vue', () => {
 
   it('hides own language and formats trigger without own language when Gemini Live is used', async () => {
     desktop.setUserConfig({
-      stt: { ...desktop.backend.userConfig.stt, provider: 'geminiLive' },
+      stt: {
+        ...desktop.backend.userConfig.stt,
+        provider: 'billing',
+        providers: {
+          ...desktop.backend.userConfig.stt.providers,
+          billing: {
+            ...desktop.backend.userConfig.stt.providers.billing,
+            modelId: 'google/gemini-3.5-transcribe-live',
+          },
+        },
+      },
       dialog: {
         ...desktop.backend.userConfig.dialog,
         translationTargetLanguage: 'ru-RU',

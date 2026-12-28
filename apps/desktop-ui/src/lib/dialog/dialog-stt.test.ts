@@ -10,6 +10,10 @@ function config(patch: Partial<SttConfig> = {}): SttConfig {
   return { ...DEFAULT_USER_CONFIG.stt, ...patch }
 }
 
+const billingModels = [
+  { id: 'deepgram/nova-3', protocol: 'deepgram' as const, name: 'Nova 3' },
+]
+
 describe('resolveDialogStt', () => {
   it('needs a usable key of the provider', async () => {
     await expect(
@@ -17,6 +21,7 @@ describe('resolveDialogStt', () => {
         getConfig: () => config(),
         refreshSecrets: async () => undefined,
         getSecrets: () => ({}),
+        getBillingBaseUrl: () => 'http://localhost:3011/api/v1',
         translate,
       })
     ).rejects.toBeInstanceOf(DictationError)
@@ -29,16 +34,18 @@ describe('resolveDialogStt', () => {
         config({
           providers: {
             ...DEFAULT_USER_CONFIG.stt.providers,
-            deepgram: { modelId: 'nova-3', language: 'de-DE' },
+            billing: {
+              modelId: 'deepgram/nova-3',
+              language: 'de-DE',
+              models: billingModels,
+            },
           },
         }),
       refreshSecrets,
       getSecrets: () => ({
-        'stt.deepgram': {
-          origins: ['https://api.deepgram.com'],
-          available: true,
-        },
+        'llm.billing': { origins: ['http://localhost:3011'], available: true },
       }),
+      getBillingBaseUrl: () => 'http://localhost:3011/api/v1',
       translate,
     })
     expect(refreshSecrets).toHaveBeenCalledOnce()
@@ -53,17 +60,19 @@ describe('resolveDialogStt', () => {
         config({
           providers: {
             ...DEFAULT_USER_CONFIG.stt.providers,
-            deepgram: { modelId: 'nova-3', language: 'ru-RU' },
+            billing: {
+              modelId: 'deepgram/nova-3',
+              language: 'ru-RU',
+              models: billingModels,
+            },
           },
         }),
       getRemoteLanguage: () => 'en-US',
       refreshSecrets: async () => undefined,
       getSecrets: () => ({
-        'stt.deepgram': {
-          origins: ['https://api.deepgram.com'],
-          available: true,
-        },
+        'llm.billing': { origins: ['http://localhost:3011'], available: true },
       }),
+      getBillingBaseUrl: () => 'http://localhost:3011/api/v1',
       translate,
     })
     expect(stt.languageOf('me')).toBe('ru')
@@ -76,17 +85,19 @@ describe('resolveDialogStt', () => {
         config({
           providers: {
             ...DEFAULT_USER_CONFIG.stt.providers,
-            deepgram: { modelId: 'nova-3', language: 'ru-RU' },
+            billing: {
+              modelId: 'deepgram/nova-3',
+              language: 'ru-RU',
+              models: billingModels,
+            },
           },
         }),
       getOwnLanguage: () => 'de-DE',
       refreshSecrets: async () => undefined,
       getSecrets: () => ({
-        'stt.deepgram': {
-          origins: ['https://api.deepgram.com'],
-          available: true,
-        },
+        'llm.billing': { origins: ['http://localhost:3011'], available: true },
       }),
+      getBillingBaseUrl: () => 'http://localhost:3011/api/v1',
       translate,
     })
     expect(stt.languageOf('me')).toBe('de')

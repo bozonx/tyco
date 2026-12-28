@@ -119,7 +119,12 @@ import {
 import { COMMON_LANGUAGE_OPTIONS } from '../../lib/locale/language'
 import { normalizeDeepgramLanguage } from '../../lib/stt/deepgram-language'
 import { DICTATION_LANGUAGE_AUTO } from '../../lib/stt/dictation-language'
-import { activeSttModel } from '../../lib/stt/stt-config'
+import {
+  activeSttModel,
+  activeSttProtocol,
+  isDeepgramStt,
+  isGeminiLiveStt,
+} from '../../lib/stt/stt-config'
 import {
   isSameTranslationLanguage,
   translationLanguageLabel,
@@ -154,11 +159,9 @@ const { style: panelStyle, theme: panelTheme } = useAnchoredPanel({
 })
 
 // only Deepgram is told the language of the other side
-const isDeepgram = computed(
-  () => desktopStore.userConfig.stt?.provider === 'deepgram'
-)
-const isGeminiLive = computed(
-  () => desktopStore.userConfig.stt?.provider === 'geminiLive'
+const isDeepgram = computed(() => isDeepgramStt(desktopStore.userConfig.stt))
+const isGeminiLive = computed(() =>
+  isGeminiLiveStt(desktopStore.userConfig.stt)
 )
 const routeTargetLanguage = computed(() =>
   dialog.areLanguagesLocked
@@ -170,7 +173,7 @@ const routeRemoteLanguage = computed(() =>
   dialog.areLanguagesLocked
     ? dialog.effectiveRemoteLanguage
     : dialogRemoteLanguage(
-        desktopStore.userConfig.stt?.provider,
+        activeSttProtocol(desktopStore.userConfig.stt),
         dialog.config.remoteLanguage
       )
 )

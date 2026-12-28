@@ -313,17 +313,16 @@
       "tools": { "sources": {}, "tools": {} },
       "chat": { "history": { "storage": "disk" } },
       "stt": {
-        "provider": "deepgram",
-        "providers": {
-          "deepgram": { "modelId": "nova-3", "language": "auto" },
-          "sherpaOnnx": { "baseUrl": "ws://localhost:6006" },
-          "geminiLive": { "modelId": "gemini-3.5-transcribe-live" }
-        },
+        "provider": "billing",
         "correctionMode": "off",
         "isVoiceInputHoldEnabled": false,
         "isVoiceCommandsHoldEnabled": false,
         "isStylingBarEnabled": false,
-        "isStylingBarDirectInsertEnabled": false
+        "isStylingBarDirectInsertEnabled": false,
+        "providers": {
+          "billing": { "modelId": "", "language": "auto", "models": [] },
+          "sherpaOnnx": { "baseUrl": "ws://localhost:6006" }
+        }
       },
       "customActionSlots": [
         { "action": null, "takesSelection": true },
@@ -651,17 +650,16 @@
       "tools": { "sources": {}, "tools": {} },
       "chat": { "history": { "storage": "disk" } },
       "stt": {
-        "provider": "deepgram",
-        "providers": {
-          "deepgram": { "modelId": "nova-3", "language": "auto" },
-          "sherpaOnnx": { "baseUrl": "ws://localhost:6006" },
-          "geminiLive": { "modelId": "gemini-3.5-transcribe-live" }
-        },
+        "provider": "billing",
         "correctionMode": "off",
         "isVoiceInputHoldEnabled": false,
         "isVoiceCommandsHoldEnabled": false,
         "isStylingBarEnabled": false,
-        "isStylingBarDirectInsertEnabled": false
+        "isStylingBarDirectInsertEnabled": false,
+        "providers": {
+          "billing": { "modelId": "", "language": "auto", "models": [] },
+          "sherpaOnnx": { "baseUrl": "ws://localhost:6006" }
+        }
       },
       "actionPages": [
         {
@@ -1022,17 +1020,16 @@
       "tools": { "sources": {}, "tools": {} },
       "chat": { "history": { "storage": "disk" } },
       "stt": {
-        "provider": "deepgram",
-        "providers": {
-          "deepgram": { "modelId": "nova-3", "language": "auto" },
-          "sherpaOnnx": { "baseUrl": "ws://localhost:6006" },
-          "geminiLive": { "modelId": "gemini-3.5-transcribe-live" }
-        },
+        "provider": "billing",
         "correctionMode": "off",
         "isVoiceInputHoldEnabled": false,
         "isVoiceCommandsHoldEnabled": false,
         "isStylingBarEnabled": false,
-        "isStylingBarDirectInsertEnabled": false
+        "isStylingBarDirectInsertEnabled": false,
+        "providers": {
+          "billing": { "modelId": "", "language": "auto", "models": [] },
+          "sherpaOnnx": { "baseUrl": "ws://localhost:6006" }
+        }
       },
       "actionPages": [
         {
@@ -1403,17 +1400,16 @@
       "tools": { "sources": {}, "tools": {} },
       "chat": { "history": { "storage": "disk" } },
       "stt": {
-        "provider": "deepgram",
-        "providers": {
-          "deepgram": { "modelId": "nova-3", "language": "auto" },
-          "sherpaOnnx": { "baseUrl": "ws://localhost:6006" },
-          "geminiLive": { "modelId": "gemini-3.5-transcribe-live" }
-        },
+        "provider": "billing",
         "correctionMode": "off",
         "isVoiceInputHoldEnabled": false,
         "isVoiceCommandsHoldEnabled": false,
         "isStylingBarEnabled": false,
-        "isStylingBarDirectInsertEnabled": false
+        "isStylingBarDirectInsertEnabled": false,
+        "providers": {
+          "billing": { "modelId": "", "language": "auto", "models": [] },
+          "sherpaOnnx": { "baseUrl": "ws://localhost:6006" }
+        }
       },
       "actionPages": [
         {
@@ -1798,17 +1794,16 @@
       "tools": { "sources": {}, "tools": {} },
       "chat": { "history": { "storage": "disk" } },
       "stt": {
-        "provider": "deepgram",
-        "providers": {
-          "deepgram": { "modelId": "nova-3", "language": "auto" },
-          "sherpaOnnx": { "baseUrl": "ws://localhost:6006" },
-          "geminiLive": { "modelId": "gemini-3.5-transcribe-live" }
-        },
+        "provider": "billing",
         "correctionMode": "off",
         "isVoiceInputHoldEnabled": false,
         "isVoiceCommandsHoldEnabled": false,
         "isStylingBarEnabled": false,
-        "isStylingBarDirectInsertEnabled": false
+        "isStylingBarDirectInsertEnabled": false,
+        "providers": {
+          "billing": { "modelId": "", "language": "auto", "models": [] },
+          "sherpaOnnx": { "baseUrl": "ws://localhost:6006" }
+        }
       },
       "actionPages": [
         {
@@ -2169,17 +2164,16 @@
       "tools": { "sources": {}, "tools": {} },
       "chat": { "history": { "storage": "disk" } },
       "stt": {
-        "provider": "deepgram",
-        "providers": {
-          "deepgram": { "modelId": "nova-3", "language": "auto" },
-          "sherpaOnnx": { "baseUrl": "ws://localhost:6006" },
-          "geminiLive": { "modelId": "gemini-3.5-transcribe-live" }
-        },
+        "provider": "billing",
         "correctionMode": "off",
         "isVoiceInputHoldEnabled": false,
         "isVoiceCommandsHoldEnabled": false,
         "isStylingBarEnabled": false,
-        "isStylingBarDirectInsertEnabled": false
+        "isStylingBarDirectInsertEnabled": false,
+        "providers": {
+          "billing": { "modelId": "", "language": "auto", "models": [] },
+          "sherpaOnnx": { "baseUrl": "ws://localhost:6006" }
+        }
       },
       "actionPages": [
         {
@@ -2542,17 +2536,16 @@
       "tools": { "sources": {}, "tools": {} },
       "chat": { "history": { "storage": "disk" } },
       "stt": {
-        "provider": "deepgram",
-        "providers": {
-          "deepgram": { "modelId": "nova-3", "language": "auto" },
-          "sherpaOnnx": { "baseUrl": "ws://localhost:6006" },
-          "geminiLive": { "modelId": "gemini-3.5-transcribe-live" }
-        },
+        "provider": "billing",
         "correctionMode": "off",
         "isVoiceInputHoldEnabled": false,
         "isVoiceCommandsHoldEnabled": false,
         "isStylingBarEnabled": false,
-        "isStylingBarDirectInsertEnabled": false
+        "isStylingBarDirectInsertEnabled": false,
+        "providers": {
+          "billing": { "modelId": "", "language": "auto", "models": [] },
+          "sherpaOnnx": { "baseUrl": "ws://localhost:6006" }
+        }
       },
       "actionPages": [
         {
@@ -2928,17 +2921,16 @@
       "tools": { "sources": {}, "tools": {} },
       "chat": { "history": { "storage": "disk" } },
       "stt": {
-        "provider": "deepgram",
-        "providers": {
-          "deepgram": { "modelId": "nova-3", "language": "auto" },
-          "sherpaOnnx": { "baseUrl": "ws://localhost:6006" },
-          "geminiLive": { "modelId": "gemini-3.5-transcribe-live" }
-        },
+        "provider": "billing",
         "correctionMode": "off",
         "isVoiceInputHoldEnabled": false,
         "isVoiceCommandsHoldEnabled": false,
         "isStylingBarEnabled": false,
-        "isStylingBarDirectInsertEnabled": false
+        "isStylingBarDirectInsertEnabled": false,
+        "providers": {
+          "billing": { "modelId": "", "language": "auto", "models": [] },
+          "sherpaOnnx": { "baseUrl": "ws://localhost:6006" }
+        }
       },
       "aiVaults": { "attached": [] },
       "transformations": {
@@ -3319,17 +3311,16 @@
       "tools": { "sources": {}, "tools": {} },
       "chat": { "history": { "storage": "disk" } },
       "stt": {
-        "provider": "deepgram",
-        "providers": {
-          "deepgram": { "modelId": "nova-3", "language": "auto" },
-          "sherpaOnnx": { "baseUrl": "ws://localhost:6006" },
-          "geminiLive": { "modelId": "gemini-3.5-transcribe-live" }
-        },
+        "provider": "billing",
         "correctionMode": "off",
         "isVoiceInputHoldEnabled": false,
         "isVoiceCommandsHoldEnabled": false,
         "isStylingBarEnabled": false,
-        "isStylingBarDirectInsertEnabled": false
+        "isStylingBarDirectInsertEnabled": false,
+        "providers": {
+          "billing": { "modelId": "", "language": "auto", "models": [] },
+          "sherpaOnnx": { "baseUrl": "ws://localhost:6006" }
+        }
       },
       "aiVaults": { "attached": [] },
       "transformations": {
@@ -3780,17 +3771,16 @@
       "tools": { "sources": {}, "tools": {} },
       "chat": { "history": { "storage": "disk" } },
       "stt": {
-        "provider": "deepgram",
-        "providers": {
-          "deepgram": { "modelId": "nova-3", "language": "auto" },
-          "sherpaOnnx": { "baseUrl": "ws://localhost:6006" },
-          "geminiLive": { "modelId": "gemini-3.5-transcribe-live" }
-        },
+        "provider": "billing",
         "correctionMode": "off",
         "isVoiceInputHoldEnabled": false,
         "isVoiceCommandsHoldEnabled": false,
         "isStylingBarEnabled": false,
-        "isStylingBarDirectInsertEnabled": false
+        "isStylingBarDirectInsertEnabled": false,
+        "providers": {
+          "billing": { "modelId": "", "language": "auto", "models": [] },
+          "sherpaOnnx": { "baseUrl": "ws://localhost:6006" }
+        }
       },
       "actionPages": [
         {
@@ -4269,17 +4259,16 @@
       "tools": { "sources": {}, "tools": {} },
       "chat": { "history": { "storage": "disk" } },
       "stt": {
-        "provider": "deepgram",
-        "providers": {
-          "deepgram": { "modelId": "nova-3", "language": "auto" },
-          "sherpaOnnx": { "baseUrl": "ws://localhost:6006" },
-          "geminiLive": { "modelId": "gemini-3.5-transcribe-live" }
-        },
+        "provider": "billing",
         "correctionMode": "off",
         "isVoiceInputHoldEnabled": false,
         "isVoiceCommandsHoldEnabled": false,
         "isStylingBarEnabled": false,
-        "isStylingBarDirectInsertEnabled": false
+        "isStylingBarDirectInsertEnabled": false,
+        "providers": {
+          "billing": { "modelId": "", "language": "auto", "models": [] },
+          "sherpaOnnx": { "baseUrl": "ws://localhost:6006" }
+        }
       },
       "actionPages": [
         {

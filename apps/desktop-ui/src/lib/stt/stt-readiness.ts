@@ -12,9 +12,8 @@ type Translate = (
 
 /** How the user knows the providers that take a key */
 const STT_PROVIDER_LABELS: Record<SttProvider, string> = {
-  deepgram: 'Deepgram',
+  billing: 'Billing',
   sherpaOnnx: 'sherpa-onnx',
-  geminiLive: 'Gemini Live',
 }
 
 /** Checks credentials before opening the microphone or contacting the provider. */
@@ -40,6 +39,7 @@ export function assertSttKeyAvailable(
 export interface SttReadinessDependencies {
   refreshSecrets: () => Promise<unknown>
   getSecrets: () => SecretsStatus
+  getBillingBaseUrl?: () => string | undefined
   translate: Translate
 }
 
@@ -51,8 +51,8 @@ export interface ReadySttModel {
 }
 
 /**
- * The model of `config`, checked before the microphone opens: a complete model,
- * and a key it can use where it takes one. `undefined` once `isCurrent` says
+ * The model of `config`, checked before the microphone opens: a key it can use
+ * where it takes one, and a complete model. `undefined` once `isCurrent` says
  * the start it is for was given up meanwhile.
  */
 export async function resolveReadySttModel(
@@ -60,16 +60,7 @@ export async function resolveReadySttModel(
   deps: SttReadinessDependencies,
   isCurrent: () => boolean = () => true
 ): Promise<ReadySttModel | undefined> {
-  const model = activeSttModel(config)
-  try {
-    buildSttCatalog(model)
-  } catch {
-    throw new DictationError(
-      'incompleteConfig',
-      deps.translate('toast.sttModelIncomplete')
-    )
-  }
-  const hasApiKey = isKeyRequiredForSttProvider(model.provider)
+  const hasApiKey = isKeyRequiredForSttProvider(config.provider)
   if (hasApiKey) {
     try {
       await deps.refreshSecrets()
@@ -83,7 +74,16 @@ export async function resolveReadySttModel(
       )
     }
     if (!isCurrent()) return undefined
-    assertSttKeyAvailable(deps.getSecrets(), model.provider, deps.translate)
+    assertSttKeyAvailable(deps.getSecrets(), config.provider, deps.translate)
+  }
+  const model = activeSttModel(config, deps.getBillingBaseUrl?.())
+  try {
+    buildSttCatalog(model)
+  } catch {
+    throw new DictationError(
+      'incompleteConfig',
+      deps.translate('toast.sttModelIncomplete')
+    )
   }
   return isCurrent() ? { model, hasApiKey } : undefined
 }

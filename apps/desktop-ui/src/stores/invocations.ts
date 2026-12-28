@@ -33,7 +33,7 @@ export function useInvocationRunnerDependencies(
   return {
     operations: operationsStore,
     language: () => {
-      const lang = desktopStore.userConfig?.stt?.providers?.deepgram?.language
+      const lang = desktopStore.userConfig?.stt?.providers?.billing?.language
       return lang && lang !== 'auto' ? lang : undefined
     },
     showToast: (message, type) => {

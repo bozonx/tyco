@@ -7,7 +7,7 @@
       "aiVaults": {},
       "stt": {
         "provider": "sherpaOnnx",
-        "providers": { "deepgram": { "modelId": "nova-3" } }
+        "providers": { "billing": { "modelId": "deepgram/nova-3" } }
       },
       "commands": [{ "id": "note", "operationId": "script" }],
       "variables": [{ "id": "notes", "name": "NOTES_DIR" }]
@@ -46,7 +46,7 @@
         "listenAppId": "firefox",
         "listenAppLabel": "Firefox",
         "providers": {
-          "deepgram": { "modelId": "nova-3" },
+          "billing": { "modelId": "deepgram/nova-3" },
           "sherpaOnnx": { "baseUrl": "ws://pc:6006" }
         }
       },

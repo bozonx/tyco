@@ -35,6 +35,11 @@ describe('dictation credential preflight', () => {
     desktop?.dispose()
     const userConfig = structuredClone(DEFAULT_USER_CONFIG) as UserConfig
     userConfig.stt.provider = provider
+    userConfig.stt.providers.billing = {
+      modelId: 'deepgram/nova-3',
+      language: 'auto',
+      models: [{ id: 'deepgram/nova-3', protocol: 'deepgram', name: 'Nova 3' }],
+    }
     userConfig.stt.correctionMode = 'off'
     desktop = await loadFakeDesktop({ userConfig })
   }
@@ -42,7 +47,7 @@ describe('dictation credential preflight', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks()
-    await loadWith('deepgram')
+    await loadWith('billing')
     mocks.secrets = {}
     mocks.refreshSecrets.mockResolvedValue(undefined)
     setI18nLocale('en-US')
@@ -56,7 +61,7 @@ describe('dictation credential preflight', () => {
   })
 
   it('explains how to unlock an inaccessible saved key', async () => {
-    mocks.secrets = { 'stt.deepgram': { origins: [], available: false } }
+    mocks.secrets = { 'llm.billing': { origins: [], available: false } }
     await expect(
       useDictationActions().startDictation(handlers)
     ).rejects.toThrow('Unlock the system keychain')
@@ -72,7 +77,7 @@ describe('dictation credential preflight', () => {
   })
 
   it('starts capture with a usable key', async () => {
-    mocks.secrets = { 'stt.deepgram': { origins: [], available: true } }
+    mocks.secrets = { 'llm.billing': { origins: [], available: true } }
     await useDictationActions().startDictation(handlers)
     expect(mocks.start).toHaveBeenCalledWith(
       expect.objectContaining({ hasApiKey: true })

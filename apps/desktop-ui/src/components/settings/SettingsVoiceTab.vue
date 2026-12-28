@@ -23,53 +23,63 @@
           @update:model-value="setSttServerUrl"
         />
       </FieldRow>
-      <FieldRow
-        v-if="userConfig.stt.provider === 'deepgram'"
-        :label="t('settings.model')"
-      >
-        <FieldInput
-          :model-value="userConfig.stt.providers.deepgram.modelId"
-          placeholder="nova-3"
-          @update:model-value="setSttModelName"
-        />
-      </FieldRow>
-      <FieldRow
-        v-if="userConfig.stt.provider === 'deepgram'"
-        :label="t('settings.sttLanguage')"
-      >
-        <FieldSelect
-          :model-value="
-            userConfig.stt.providers.deepgram.language === 'multi'
-              ? DICTATION_LANGUAGE_AUTO
-              : userConfig.stt.providers.deepgram.language ||
-                DICTATION_LANGUAGE_AUTO
-          "
-          :options="sttLanguageOptions"
-          @update:model-value="setSttLanguage"
-        />
-      </FieldRow>
-      <FieldRow
-        v-if="userConfig.stt.provider === 'geminiLive'"
-        :label="t('settings.model')"
-      >
-        <FieldInput
-          :model-value="
-            userConfig.stt.providers.geminiLive?.modelId ??
-            DEFAULT_GEMINI_LIVE_MODEL
-          "
-          :placeholder="DEFAULT_GEMINI_LIVE_MODEL"
-          @update:model-value="setGeminiLiveModelName"
-        />
-      </FieldRow>
-      <FieldRow v-if="sttNeedsKey" :label="t('settings.apiKey')">
-        <SecretKeyField
-          :key="secretId(currentSttModel)"
-          v-model:model-value="sttKeyDraft"
-          :has-key="hasSttKey"
-          :save="saveSttKey"
-          :remove="removeSttKey"
-        />
-      </FieldRow>
+      <template v-else>
+        <FieldRow
+          v-if="!hasBillingKey"
+          :label="t('settings.apiKey')"
+          :hint="t('settings.sttBillingKeyMissing')"
+        >
+          <Button
+            size="sm"
+            variant="neutral"
+            icon="mdi:cog-outline"
+            @click="openLlmSettings"
+          >
+            {{ t('settings.sttOpenLlmSettings') }}
+          </Button>
+        </FieldRow>
+        <FieldRow
+          :label="t('settings.model')"
+          :hint="billingModelsHint"
+          :error="billingSyncError ?? undefined"
+        >
+          <div class="billing-model-picker">
+            <FieldSelect
+              class="billing-model-select"
+              :model-value="userConfig.stt.providers.billing.modelId"
+              :options="billingModelOptions"
+              :disabled="!billingModelOptions.length"
+              @update:model-value="setBillingModelId"
+            />
+            <Button
+              size="sm"
+              variant="ghost"
+              icon="mdi:refresh"
+              :disabled="!hasBillingKey || isSyncingBillingModels"
+              :loading="isSyncingBillingModels"
+              @click="void syncBillingSttModels()"
+            >
+              {{
+                isSyncingBillingModels
+                  ? t('settings.refreshingModels')
+                  : t('settings.refreshModels')
+              }}
+            </Button>
+          </div>
+        </FieldRow>
+        <FieldRow v-if="isDeepgramSelected" :label="t('settings.sttLanguage')">
+          <FieldSelect
+            :model-value="
+              userConfig.stt.providers.billing.language === 'multi'
+                ? DICTATION_LANGUAGE_AUTO
+                : userConfig.stt.providers.billing.language ||
+                  DICTATION_LANGUAGE_AUTO
+            "
+            :options="sttLanguageOptions"
+            @update:model-value="setSttLanguage"
+          />
+        </FieldRow>
+      </template>
     </SettingsSection>
 
     <SettingsSection
@@ -167,25 +177,28 @@
   </div>
 </template>
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 
 import { useI18n } from '../../composables/use-i18n'
 import { useSettingsContext } from '../../composables/use-settings-context'
+import { useSettingsVariables } from '../../composables/use-settings-variables'
 import { useSoundCaptureActivity } from '../../composables/use-sound-capture-activity'
-import useToast from '../../composables/use-toast'
 import { useVoiceRecordingMeter } from '../../composables/use-voice-recording-meter'
+import { describeError } from '../../lib/errors/describe-error'
 import {
   COMMON_LANGUAGE_OPTIONS,
   buildLanguageOptions,
 } from '../../lib/locale/language'
-import { tauriNetIpc } from '../../lib/net/tauri-net'
-import { createSecretKeyEditor } from '../../lib/settings/secret-key-editor'
+import { createTauriTransport, tauriNetIpc } from '../../lib/net/tauri-net'
+import {
+  fetchBillingSttModels,
+  mergeBillingSttModels,
+} from '../../lib/stt/billing-stt-models'
 import {
   asDictationError,
   describeDictationError,
 } from '../../lib/stt/dictation-error'
 import { DICTATION_LANGUAGE_AUTO } from '../../lib/stt/dictation-language'
-import { DEFAULT_GEMINI_LIVE_MODEL } from '../../lib/stt/gemini-live-provider'
 import {
   buildMicrophoneOptions,
   createMicrophoneTester,
@@ -195,11 +208,16 @@ import {
   isDeepgramMultilingualModel,
   isKeyRequiredForSttProvider,
   isSttServerUrlValid,
-  secretId,
 } from '../../lib/stt/stt-client'
-import { activeSttModel } from '../../lib/stt/stt-config'
+import {
+  activeSttModel,
+  isDeepgramStt,
+  isGeminiLiveStt,
+} from '../../lib/stt/stt-config'
 import type { ControlOption } from '../../lib/ui/control-option'
+import { providerBaseUrl } from '../../lib/variables/command-variables'
 import { SOUND_CAPTURE_IDLE_MS } from '../../lib/voice/sound-capture-activity'
+import { useIpcStore } from '../../stores/ipc'
 import { useSecretsStore } from '../../stores/secrets'
 import Button from '../common/Button.vue'
 import FieldInput from '../common/FieldInput.vue'
@@ -207,7 +225,6 @@ import FieldPromptTextArea from '../common/FieldPromptTextArea.vue'
 import FieldRow from '../common/FieldRow.vue'
 import FieldSelect from '../common/FieldSelect.vue'
 import FieldSwitch from '../common/FieldSwitch.vue'
-import SecretKeyField from './SecretKeyField.vue'
 import SettingsSection from './SettingsSection.vue'
 import SettingsTaskModel from './SettingsTaskModel.vue'
 import {
@@ -216,13 +233,18 @@ import {
   type SttProvider,
   VOICE_CORRECTION_MODES,
   type VoiceCorrectionMode,
+  llmSecretId,
 } from '@tyco/shared'
 
 const { draft: userConfig } = useSettingsContext()
 const { t } = useI18n()
 const secretsStore = useSecretsStore()
-const { toastError } = useToast()
-const sttKeyDraft = ref('')
+const ipcStore = useIpcStore()
+const settingsVariables = useSettingsVariables()
+const tauriFetch = createTauriTransport(tauriNetIpc).fetch
+const isSyncingBillingModels = ref(false)
+const billingSyncError = ref<string | null>(null)
+let syncGeneration = 0
 const currentSttModel = computed(() => activeSttModel(userConfig.value.stt))
 
 const inputDevices = ref<AudioInputDevice[]>([])
@@ -356,9 +378,17 @@ const refreshOnFocus = () => void refreshInputDevices()
 onMounted(() => {
   void refreshInputDevices()
   window.addEventListener('focus', refreshOnFocus)
+  void Promise.resolve(secretsStore.refreshSecrets())
+    .then(() => {
+      if (hasBillingKey.value) {
+        void syncBillingSttModels()
+      }
+    })
+    .catch(() => undefined)
 })
 
 onUnmounted(() => {
+  syncGeneration += 1
   window.removeEventListener('focus', refreshOnFocus)
   void micTester.stop()
 })
@@ -367,29 +397,88 @@ const sttNeedsKey = computed(() =>
   isKeyRequiredForSttProvider(currentSttModel.value.provider)
 )
 
+const hasBillingKey = computed(() =>
+  Object.hasOwn(secretsStore.secrets, llmSecretId('billing'))
+)
+
+const isDeepgramSelected = computed(() => isDeepgramStt(userConfig.value.stt))
+
+const billingModelOptions = computed(() =>
+  (userConfig.value.stt.providers.billing.models ?? []).map((model) => ({
+    id: model.id,
+    name: model.name || model.id,
+  }))
+)
+
+const billingModelsHint = computed(() => {
+  if (
+    hasBillingKey.value &&
+    !isSyncingBillingModels.value &&
+    !billingSyncError.value &&
+    billingModelOptions.value.length === 0
+  ) {
+    return t('settings.sttBillingNoModels')
+  }
+  return undefined
+})
+
 const sttProviderOptions = computed(() => [
-  { id: 'deepgram', name: 'Deepgram' },
-  { id: 'geminiLive', name: t('settings.sttProviderGeminiLive') },
+  { id: 'billing', name: t('settings.sttProviderBilling') },
   { id: 'sherpaOnnx', name: t('settings.sttProviderSherpaOnnx') },
 ])
 
 const sttProviderHint = computed(() => {
-  const model = currentSttModel.value
-  switch (model.provider) {
-    case 'deepgram':
-      return isDeepgramMultilingualModel(model.modelId)
-        ? t('settings.sttLanguageHint')
-        : t('settings.sttLanguageExplicitHint')
-    case 'geminiLive':
-      return t('settings.sttGeminiLiveHint')
-    case 'sherpaOnnx':
-      return t('settings.sttServerUrlHint')
+  if (userConfig.value.stt.provider === 'sherpaOnnx') {
+    return t('settings.sttServerUrlHint')
   }
+  const model = currentSttModel.value
+  if (isGeminiLiveStt(userConfig.value.stt)) {
+    return t('settings.sttGeminiLiveHint')
+  }
+  if (isDeepgramStt(userConfig.value.stt)) {
+    return isDeepgramMultilingualModel(model.modelId)
+      ? t('settings.sttLanguageHint')
+      : t('settings.sttLanguageExplicitHint')
+  }
+  return t('settings.sttBillingHint')
 })
 
 const setSttProvider = (value: string | number | undefined) => {
   if (STT_PROVIDERS.includes(value as SttProvider))
     userConfig.value.stt.provider = value as SttProvider
+}
+
+function openLlmSettings() {
+  void ipcStore.callOrNotify('activate_mode', {
+    mode: 'config',
+    settingsTab: 'llm',
+  })
+}
+
+async function syncBillingSttModels() {
+  const billingProvider = userConfig.value.llm.providers.find(
+    (item) => item.id === 'billing'
+  )
+  if (!billingProvider) return
+  const resolved = providerBaseUrl(billingProvider, settingsVariables())
+  if (!resolved.ok || !resolved.value) return
+  const generation = ++syncGeneration
+  isSyncingBillingModels.value = true
+  billingSyncError.value = null
+  try {
+    const synced = await fetchBillingSttModels({
+      fetch: tauriFetch,
+      baseUrl: resolved.value,
+      hasKey: hasBillingKey.value,
+    })
+    if (generation !== syncGeneration) return
+    userConfig.value.stt = mergeBillingSttModels(userConfig.value.stt, synced)
+  } catch (error) {
+    if (generation !== syncGeneration) return
+    billingSyncError.value = `${t('settings.billingSyncFailed')}\n${describeError(error, t)}`
+  } finally {
+    if (generation === syncGeneration) isSyncingBillingModels.value = false
+  }
 }
 
 const voiceCorrectionOptions = computed<ControlOption<VoiceCorrectionMode>[]>(
@@ -421,52 +510,18 @@ const setSttServerUrl = (value: string) => {
   userConfig.value.stt.providers.sherpaOnnx.baseUrl = value.trim()
 }
 
-const setSttModelName = (value: string) => {
-  userConfig.value.stt.providers.deepgram.modelId = value
+const setBillingModelId = (value: string | number | undefined) => {
+  userConfig.value.stt.providers.billing.modelId = String(value ?? '')
 }
-
-const ensureGeminiLiveConfig = () => {
-  if (!userConfig.value.stt.providers.geminiLive) {
-    userConfig.value.stt.providers.geminiLive = {
-      modelId: DEFAULT_GEMINI_LIVE_MODEL,
-    }
-  }
-  return userConfig.value.stt.providers.geminiLive
-}
-
-const setGeminiLiveModelName = (value: string) => {
-  ensureGeminiLiveConfig().modelId = value
-}
-
-const hasSttKey = computed(() =>
-  Boolean(
-    currentSttModel.value &&
-    Object.hasOwn(secretsStore.secrets, secretId(currentSttModel.value))
-  )
-)
-
-const keyEditor = createSecretKeyEditor({
-  getSecretId: () =>
-    sttNeedsKey.value ? secretId(currentSttModel.value) : undefined,
-  getDraft: () => sttKeyDraft.value,
-  setDraft: (value) => {
-    sttKeyDraft.value = value
-  },
-  setSecret: secretsStore.setSecret,
-  removeSecret: secretsStore.removeSecret,
-  reportError: (error) => toastError(error, 'settings.keySaveFailed'),
-})
-const saveSttKey = () => keyEditor.save()
-const removeSttKey = keyEditor.remove
 
 const setSttLanguage = (value: string | number | undefined) => {
-  userConfig.value.stt.providers.deepgram.language = String(
+  userConfig.value.stt.providers.billing.language = String(
     value || DICTATION_LANGUAGE_AUTO
   )
 }
 
 const sttLanguageOptions = computed(() => {
-  const current = userConfig.value.stt.providers.deepgram.language?.trim()
+  const current = userConfig.value.stt.providers.billing.language?.trim()
   const base = [
     { id: DICTATION_LANGUAGE_AUTO, name: t('language.auto') },
     ...buildLanguageOptions([], false, t, COMMON_LANGUAGE_OPTIONS),
@@ -480,13 +535,6 @@ const sttLanguageOptions = computed(() => {
   }
   return base
 })
-
-watch(
-  () => secretId(currentSttModel.value),
-  () => {
-    sttKeyDraft.value = ''
-  }
-)
 </script>
 
 <style scoped>
@@ -547,5 +595,19 @@ watch(
 .mic-meter-hint {
   font-size: var(--text-caption);
   color: var(--app-text-muted);
+}
+
+.billing-model-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  width: 100%;
+  min-width: 0;
+}
+
+:deep(.billing-model-select) {
+  flex: 1 1 14rem;
+  min-width: 10rem;
 }
 </style>

@@ -22,7 +22,7 @@ export function deepgramLanguageBadge(
   return (dictationLanguageFor(normalized) ?? normalized).toUpperCase()
 }
 
-/** Returns an updated `SttConfig` with Deepgram's language changed. */
+/** Returns an updated `SttConfig` with Billing STT's language changed. */
 export function withDeepgramLanguage(
   stt: SttConfig,
   language: string
@@ -31,8 +31,8 @@ export function withDeepgramLanguage(
     ...stt,
     providers: {
       ...stt.providers,
-      deepgram: {
-        ...stt.providers.deepgram,
+      billing: {
+        ...stt.providers.billing,
         language: normalizeDeepgramLanguage(language),
       },
     },

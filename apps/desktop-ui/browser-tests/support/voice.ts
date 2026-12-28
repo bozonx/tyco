@@ -16,9 +16,8 @@ export function installVoice(desktop: FakeDesktop, channels = 1) {
     isStylingBarEnabled: false,
     isStylingBarDirectInsertEnabled: false,
     providers: {
-      deepgram: { modelId: 'nova-3', language: 'auto' },
+      billing: { modelId: '', language: 'auto', models: [] },
       sherpaOnnx: { baseUrl: 'ws://speech.invalid:6006' },
-      geminiLive: { modelId: 'gemini-3.5-transcribe-live' },
     },
   }
   let audio: DesktopChannel | undefined

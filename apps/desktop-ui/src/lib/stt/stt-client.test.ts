@@ -8,10 +8,16 @@ import {
   isDeepgramMultilingualModel,
 } from './stt-client'
 
-const model = { provider: 'deepgram' as const, modelId: 'nova-3' }
+const model = {
+  provider: 'billing' as const,
+  protocol: 'deepgram' as const,
+  modelId: 'deepgram/nova-3',
+  baseUrl: 'ws://localhost:3011/api/v1/stt/deepgram',
+}
 
 const sherpa = {
   provider: 'sherpaOnnx' as const,
+  protocol: 'sherpaOnnx' as const,
   modelId: 'sherpa-onnx',
   baseUrl: 'ws://speech.lan:6006',
 }
@@ -65,7 +71,8 @@ describe('buildSttCatalog', () => {
     expect(catalog.require('deepgram')).toMatchObject({
       kind: 'stt',
       provider: 'deepgram',
-      model: 'nova-3',
+      model: 'deepgram/nova-3',
+      baseUrl: 'ws://localhost:3011/api/v1/stt/deepgram',
       sttCapabilities: { realtime: true },
     })
   })
@@ -126,8 +133,9 @@ describe('createSttClient', () => {
     expect(parts.at(-1)).toMatchObject({ type: 'finish' })
 
     const [{ url, headers }] = deepgram.opened
-    expect(headers?.authorization).toBe('Token tyco-secret:stt.deepgram')
-    expect(url).toContain('model=nova-3')
+    expect(headers?.authorization).toBe('Token tyco-secret:llm.billing')
+    expect(url).toContain('ws://localhost:3011/api/v1/stt/deepgram/v1/listen')
+    expect(url).toContain('model=deepgram%2Fnova-3')
     expect(url).toContain('sample_rate=16000')
     expect(url).toContain('interim_results=true')
     expect(deepgram.sent).toEqual([
@@ -186,10 +194,13 @@ describe('createSttClient', () => {
 
   it.each([
     ['nova-3', true],
+    ['deepgram/nova-3', true],
     ['nova-3-medical', true],
+    ['deepgram/nova-3-medical', true],
     ['nova-2', true],
     ['nova-2-general', true],
     ['nova-2-meeting', false],
+    ['deepgram/enhanced', false],
     ['whisper-large', false],
   ])('knows whether %s takes multi', (modelId, expected) => {
     expect(isDeepgramMultilingualModel(modelId)).toBe(expected)
@@ -289,8 +300,10 @@ describe('createSttClient', () => {
     })
 
     const geminiModel = {
-      provider: 'geminiLive' as const,
-      modelId: 'gemini-3.5-transcribe-live',
+      provider: 'billing' as const,
+      protocol: 'google' as const,
+      modelId: 'google/gemini-3.5-transcribe-live',
+      baseUrl: 'ws://localhost:3011/api/v1/live/google',
     }
 
     const parts = await collect(
@@ -303,9 +316,10 @@ describe('createSttClient', () => {
     )
 
     // the key goes in a header only: a URL ends up in logs
+    expect(openedUrl).toBe('ws://localhost:3011/api/v1/live/google')
     expect(openedUrl).not.toContain('key=')
     expect(openedHeaders).toMatchObject({
-      'x-goog-api-key': 'tyco-secret:llm.google',
+      'x-goog-api-key': 'tyco-secret:llm.billing',
     })
     expect(parts.filter((part) => part.type === 'final')).toMatchObject([
       { segment: { text: 'Code transcribed' } },

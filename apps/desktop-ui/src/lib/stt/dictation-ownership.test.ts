@@ -3,7 +3,12 @@ import { createDictationOwnership } from './dictation-ownership'
 import type { LiveDictationStart } from './live-dictation'
 
 const request: LiveDictationStart = {
-  model: { provider: 'deepgram', modelId: 'nova-3' },
+  model: {
+    provider: 'billing',
+    protocol: 'deepgram',
+    modelId: 'deepgram/nova-3',
+    baseUrl: 'ws://localhost:3011/api/v1/stt/deepgram',
+  },
   hasApiKey: true,
   onText: vi.fn(),
   onError: vi.fn(),

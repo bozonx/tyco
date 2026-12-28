@@ -34,6 +34,20 @@ vi.mock('../../lib/stt/input-devices', async (importOriginal) => {
   }
 })
 
+const BILLING_MODELS = [
+  { id: 'deepgram/nova-3', protocol: 'deepgram' as const, name: 'Nova 3' },
+  {
+    id: 'deepgram/nova-2-phonecall',
+    protocol: 'deepgram' as const,
+    name: 'Nova 2 Phonecall',
+  },
+  {
+    id: 'google/gemini-3.5-transcribe-live',
+    protocol: 'google' as const,
+    name: 'Gemini Live',
+  },
+]
+
 describe('SettingsVoiceTab.vue', () => {
   let pinia: ReturnType<typeof createPinia>
 
@@ -53,9 +67,12 @@ describe('SettingsVoiceTab.vue', () => {
         isStylingBarEnabled: false,
         isStylingBarDirectInsertEnabled: false,
         providers: {
-          deepgram: { modelId: 'nova-3', language: 'auto' },
+          billing: {
+            modelId: 'deepgram/nova-3',
+            language: 'auto',
+            models: BILLING_MODELS,
+          },
           sherpaOnnx: { baseUrl: 'ws://localhost:6006' },
-          geminiLive: { modelId: 'gemini-3.5-transcribe-live' },
         },
       },
       ...overrides,
@@ -78,9 +95,9 @@ describe('SettingsVoiceTab.vue', () => {
               '<div class="field-row-stub" :data-label="label" :data-hint="hint"><slot /></div>',
           },
           FieldSelect: {
-            props: ['modelValue', 'options'],
+            props: ['modelValue', 'options', 'disabled'],
             template:
-              '<select class="field-select-stub" :value="modelValue" @change="$emit(\'update:modelValue\', $event.target.value)"><option v-for="option in options" :key="option.id" :value="option.id">{{ option.name }}</option></select>',
+              '<select class="field-select-stub" :value="modelValue" :disabled="disabled" @change="$emit(\'update:modelValue\', $event.target.value)"><option v-for="option in options" :key="option.id" :value="option.id">{{ option.name }}</option></select>',
           },
           FieldInput: {
             props: ['modelValue'],
@@ -101,34 +118,18 @@ describe('SettingsVoiceTab.vue', () => {
             props: ['task'],
             template: '<div class="task-model-stub" :data-task="task" />',
           },
-          SecretKeyField: {
-            props: ['hasKey', 'save', 'remove', 'modelValue'],
-            template:
-              '<div class="secret-key-stub" :data-has-key="hasKey"><input class="secret-draft" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" /><button class="save-key-btn" @click="save?.()">Save</button><button class="remove-key-btn" @click="remove?.()">Remove</button></div>',
-          },
           Button: {
-            props: ['icon', 'variant', 'size'],
+            props: ['icon', 'variant', 'size', 'disabled', 'loading'],
             emits: ['click'],
             template:
-              '<button class="btn-stub" @click="$emit(\'click\')"><slot /></button>',
-          },
-          IconButton: {
-            props: ['label', 'disabled'],
-            emits: ['click'],
-            template:
-              '<button class="icon-btn-stub" :aria-label="label" :disabled="disabled" @click="$emit(\'click\')" />',
-          },
-          InlineAction: {
-            emits: ['click'],
-            template:
-              '<button class="inline-action-stub" @click="$emit(\'click\')"><slot /></button>',
+              '<button class="btn-stub" :disabled="disabled" @click="$emit(\'click\')"><slot /></button>',
           },
         },
       },
     })
   }
 
-  it('renders sherpa-onnx fields and hides API key and model fields', () => {
+  it('renders sherpa-onnx fields and hides Billing model fields', () => {
     const config = createConfig()
     const wrapper = mountTab(config)
 
@@ -150,56 +151,61 @@ describe('SettingsVoiceTab.vue', () => {
     expect(labels).not.toContain('settings.model')
   })
 
-  it('renders API key and model fields when provider is deepgram', async () => {
+  it('renders Billing model picker and language field for Deepgram models', async () => {
+    const secretsStore = useSecretsStore()
+    secretsStore.secrets = {
+      'llm.billing': { origins: ['http://localhost:3011'], available: true },
+    }
     const config = createConfig()
-    config.stt.provider = 'deepgram'
+    config.stt.provider = 'billing'
     const wrapper = mountTab(config)
-
-    const sections = wrapper.findAll('.section-stub')
-    expect(sections[0].attributes('data-title')).toBe('settings.sttTab')
-    expect(sections[0].attributes('data-info')).toBe('settings.sttTabInfo')
-    expect(sections[1].attributes('data-title')).toBe(
-      'settings.sttDictationSection'
-    )
 
     const labels = wrapper
       .findAll('.field-row-stub')
       .map((f) => f.attributes('data-label'))
-    expect(labels).toContain('settings.apiKey')
+    expect(labels).not.toContain('settings.apiKey')
     expect(labels).toContain('settings.model')
     expect(labels).toContain('settings.sttLanguage')
     expect(labels).not.toContain('settings.sttServerUrl')
   })
 
-  it('renders API key and model when provider is geminiLive', async () => {
+  it('shows a link to AI models settings when Billing key is missing', () => {
     const config = createConfig()
-    config.stt.provider = 'geminiLive'
+    config.stt.provider = 'billing'
     const wrapper = mountTab(config)
 
     const labels = wrapper
       .findAll('.field-row-stub')
       .map((f) => f.attributes('data-label'))
     expect(labels).toContain('settings.apiKey')
-    expect(labels).toContain('settings.model')
-    expect(labels).not.toContain('settings.sttLanguage')
-    expect(labels).not.toContain('settings.sttServerUrl')
+    expect(wrapper.text()).toContain('settings.sttOpenLlmSettings')
   })
 
-  it('shows the hint for the selected provider and model', async () => {
+  it('hides language field for Gemini Live models and updates provider hint', async () => {
+    const secretsStore = useSecretsStore()
+    secretsStore.secrets = {
+      'llm.billing': { origins: ['http://localhost:3011'], available: true },
+    }
     const config = createConfig()
-    config.stt.provider = 'deepgram'
+    config.stt.provider = 'billing'
     const wrapper = mountTab(config)
     const provider = wrapper.get('[data-label="settings.sttProvider"]')
     expect(provider.attributes('data-hint')).toBe('settings.sttLanguageHint')
 
-    config.stt.providers.deepgram.modelId = 'nova-2-phonecall'
+    config.stt.providers.billing.modelId = 'deepgram/nova-2-phonecall'
     await wrapper.vm.$nextTick()
     expect(provider.attributes('data-hint')).toBe(
       'settings.sttLanguageExplicitHint'
     )
 
-    await provider.get('select').setValue('geminiLive')
+    config.stt.providers.billing.modelId = 'google/gemini-3.5-transcribe-live'
+    await wrapper.vm.$nextTick()
     expect(provider.attributes('data-hint')).toBe('settings.sttGeminiLiveHint')
+    const labels = wrapper
+      .findAll('.field-row-stub')
+      .map((f) => f.attributes('data-label'))
+    expect(labels).not.toContain('settings.sttLanguage')
+
     await provider.get('select').setValue('sherpaOnnx')
     expect(provider.attributes('data-hint')).toBe('settings.sttServerUrlHint')
   })
@@ -217,7 +223,7 @@ describe('SettingsVoiceTab.vue', () => {
     expect(wrapper.find('.field-textarea-stub').exists()).toBe(true)
     expect(config.stt.correctionMode).toBe('live')
 
-    config.stt.provider = 'geminiLive'
+    config.stt.provider = 'billing'
     await wrapper.vm.$nextTick()
     const labels = wrapper
       .findAll('.field-row-stub')
@@ -245,53 +251,6 @@ describe('SettingsVoiceTab.vue', () => {
 
     await directInsertSwitch!.setValue(true)
     expect(config.stt.isStylingBarDirectInsertEnabled).toBe(true)
-  })
-
-  it('calls secretsStore when saving and removing API key', async () => {
-    const secretsStore = useSecretsStore()
-    const setSecretSpy = vi.spyOn(secretsStore, 'setSecret').mockResolvedValue()
-    const removeSecretSpy = vi
-      .spyOn(secretsStore, 'removeSecret')
-      .mockResolvedValue()
-
-    const config = createConfig({
-      stt: {
-        ...structuredClone(DEFAULT_USER_CONFIG.stt),
-        provider: 'deepgram',
-        correctionMode: 'off',
-        isStylingBarEnabled: false,
-        isStylingBarDirectInsertEnabled: false,
-        providers: {
-          deepgram: { modelId: 'nova-3', language: 'auto' },
-          sherpaOnnx: { baseUrl: '' },
-          geminiLive: { modelId: 'gemini-3.5-transcribe-live' },
-        },
-      },
-    })
-    const wrapper = mountTab(config)
-
-    await wrapper.get('.secret-draft').setValue(' key ')
-    const saveBtn = wrapper.find('.save-key-btn')
-    await saveBtn.trigger('click')
-    expect(setSecretSpy).toHaveBeenCalledWith('stt.deepgram', 'key')
-
-    const removeBtn = wrapper.find('.remove-key-btn')
-    await removeBtn.trigger('click')
-    expect(removeSecretSpy).toHaveBeenCalled()
-  })
-
-  it('saves API key under llm.google when provider is geminiLive', async () => {
-    const secretsStore = useSecretsStore()
-    const setSecretSpy = vi.spyOn(secretsStore, 'setSecret').mockResolvedValue()
-
-    const config = createConfig()
-    config.stt.provider = 'geminiLive'
-    const wrapper = mountTab(config)
-
-    await wrapper.get('.secret-draft').setValue(' gemini-key ')
-    const saveBtn = wrapper.find('.save-key-btn')
-    await saveBtn.trigger('click')
-    expect(setSecretSpy).toHaveBeenCalledWith('llm.google', 'gemini-key')
   })
 
   it('selects a microphone and toggles the microphone level test meter', async () => {

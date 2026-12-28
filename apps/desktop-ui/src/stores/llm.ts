@@ -14,6 +14,11 @@ import {
   fetchBillingModels,
   mergeBillingModels,
 } from '../lib/llm/billing-models'
+import {
+  areBillingSttModelsEqual,
+  fetchBillingSttModels,
+  mergeBillingSttModels,
+} from '../lib/stt/billing-stt-models'
 import { normalizeLlmConfig } from '../lib/llm/llm-config'
 import {
   deviceVariableValues,
@@ -57,9 +62,34 @@ export const useLlmStore = defineStore('llm', () => {
       hasKey,
     })
     const current = normalizeLlmConfig(desktopStore.userConfig?.llm)
-    if (areBillingModelsEqual(current.models, synced)) return
-    const merged = mergeBillingModels(current, synced)
-    await desktopStore.updateUserConfig({ llm: merged })
+    const patch: {
+      llm?: ReturnType<typeof mergeBillingModels>
+      stt?: ReturnType<typeof mergeBillingSttModels>
+    } = {}
+    if (!areBillingModelsEqual(current.models, synced)) {
+      patch.llm = mergeBillingModels(current, synced)
+    }
+    try {
+      const syncedStt = await fetchBillingSttModels({
+        fetch: transport.fetch,
+        baseUrl: billing.baseUrl,
+        hasKey,
+      })
+      const currentStt = desktopStore.userConfig?.stt
+      if (
+        currentStt &&
+        !areBillingSttModelsEqual(
+          currentStt.providers.billing.models,
+          syncedStt
+        )
+      ) {
+        patch.stt = mergeBillingSttModels(currentStt, syncedStt)
+      }
+    } catch (error) {
+      clientLogger.error('Could not sync billing STT models', error, 'stt')
+    }
+    if (!patch.llm && !patch.stt) return
+    await desktopStore.updateUserConfig(patch)
   }
 
   const toast = useToastStore()

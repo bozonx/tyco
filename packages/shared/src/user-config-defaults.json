@@ -218,16 +218,15 @@
   "tools": { "sources": {}, "tools": {} },
   "chat": { "history": { "storage": "disk" } },
   "stt": {
-    "provider": "deepgram",
+    "provider": "billing",
     "correctionMode": "off",
     "isVoiceInputHoldEnabled": false,
     "isVoiceCommandsHoldEnabled": false,
     "isStylingBarEnabled": false,
     "isStylingBarDirectInsertEnabled": false,
     "providers": {
-      "deepgram": { "modelId": "nova-3", "language": "auto" },
-      "sherpaOnnx": { "baseUrl": "ws://localhost:6006" },
-      "geminiLive": { "modelId": "gemini-3.5-transcribe-live" }
+      "billing": { "modelId": "", "language": "auto", "models": [] },
+      "sherpaOnnx": { "baseUrl": "ws://localhost:6006" }
     }
   },
   "dialog": {

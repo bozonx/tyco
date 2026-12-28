@@ -7,7 +7,12 @@ import type { LiveTranscriptState } from './live-transcript'
 import type { SttClient, SttLiveRequest } from './stt-client'
 import type { VoiceCaptureControl } from './voice-capture'
 
-const model = { provider: 'deepgram' as const, modelId: 'nova-3' }
+const model = {
+  provider: 'billing' as const,
+  protocol: 'deepgram' as const,
+  modelId: 'deepgram/nova-3',
+  baseUrl: 'ws://localhost:3011/api/v1/stt/deepgram',
+}
 
 /** A microphone whose audio ends when stopped, and a provider driven by hand */
 function setup(finishTimeoutMs?: number) {

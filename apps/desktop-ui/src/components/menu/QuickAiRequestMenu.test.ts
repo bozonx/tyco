@@ -926,10 +926,7 @@ describe('QuickAiRequestMenu', () => {
 
     it('starts voice capture with Gemini Live key when opened in voice mode with empty secret cache', async () => {
       desktop.backend.handle('get_secret_statuses', () => ({
-        'llm.google': {
-          available: true,
-          origins: ['https://generativelanguage.googleapis.com'],
-        },
+        'llm.billing': { available: true, origins: ['http://localhost:3011'] },
       }))
       desktop.backend.handle('start_voice_capture', () => ({
         sessionId: 1,
@@ -943,7 +940,24 @@ describe('QuickAiRequestMenu', () => {
         mode: 'voiceQuickAiRequest',
         userConfig: {
           ...desktop.backend.userConfig,
-          stt: { ...desktop.backend.userConfig.stt, provider: 'geminiLive' },
+          stt: {
+            ...desktop.backend.userConfig.stt,
+            provider: 'billing',
+            providers: {
+              ...desktop.backend.userConfig.stt.providers,
+              billing: {
+                modelId: 'google/gemini-3.5-transcribe-live',
+                language: 'auto',
+                models: [
+                  {
+                    id: 'google/gemini-3.5-transcribe-live',
+                    protocol: 'google',
+                    name: 'Gemini Live',
+                  },
+                ],
+              },
+            },
+          },
         },
       })
 

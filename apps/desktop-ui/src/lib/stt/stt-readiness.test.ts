@@ -9,16 +9,16 @@ describe('STT key readiness', () => {
       `${key}: ${params?.provider}`
   )
 
-  it('accepts a usable stored key', () => {
+  it('accepts a usable stored billing key', () => {
     expect(() =>
       assertSttKeyAvailable(
         {
-          'stt.deepgram': {
-            origins: ['https://api.deepgram.com'],
+          'llm.billing': {
+            origins: ['http://localhost:3011'],
             available: true,
           },
         },
-        'deepgram',
+        'billing',
         translate
       )
     ).not.toThrow()
@@ -26,8 +26,8 @@ describe('STT key readiness', () => {
   })
 
   it('explains which provider needs a key', () => {
-    expect(() => assertSttKeyAvailable({}, 'deepgram', translate)).toThrow(
-      'toast.voiceKeyMissing: Deepgram'
+    expect(() => assertSttKeyAvailable({}, 'billing', translate)).toThrow(
+      'toast.voiceKeyMissing: Billing'
     )
   })
 
@@ -35,29 +35,20 @@ describe('STT key readiness', () => {
     expect(() =>
       assertSttKeyAvailable(
         {
-          'stt.deepgram': {
-            origins: ['https://api.deepgram.com'],
+          'llm.billing': {
+            origins: ['http://localhost:3011'],
             available: false,
           },
         },
-        'deepgram',
+        'billing',
         translate
       )
-    ).toThrow('toast.voiceKeyUnavailable: Deepgram')
+    ).toThrow('toast.voiceKeyUnavailable: Billing')
   })
 
-  it('accepts stored llm.google key for geminiLive', () => {
+  it('does not require a key for self-hosted sherpaOnnx', () => {
     expect(() =>
-      assertSttKeyAvailable(
-        {
-          'llm.google': {
-            origins: ['https://generativelanguage.googleapis.com'],
-            available: true,
-          },
-        },
-        'geminiLive',
-        translate
-      )
+      assertSttKeyAvailable({}, 'sherpaOnnx', translate)
     ).not.toThrow()
   })
 

@@ -13,7 +13,7 @@ export const TRANSLATION_SECRET_IDS = {
 } as const
 
 export const sttSecretId = (provider: SttProvider): string =>
-  provider === 'geminiLive' ? 'llm.google' : `stt.${provider}`
+  provider === 'billing' ? llmSecretId('billing') : `stt.${provider}`
 
 export const WEB_SECRET_IDS = { jina: 'web.jina' } as const
 

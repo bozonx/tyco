@@ -1,32 +1,44 @@
 /**
- * Dictation is live only: Deepgram in the cloud, Gemini Live over WebSockets,
- * or a sherpa-onnx streaming server the user runs themselves
+ * Dictation is live only: commercial models through the Billing gateway
+ * (Deepgram or Google Gemini Live over WebSockets), or a sherpa-onnx streaming
+ * server the user runs themselves
  */
-export const STT_PROVIDERS = ['deepgram', 'sherpaOnnx', 'geminiLive'] as const
+export const STT_PROVIDERS = ['billing', 'sherpaOnnx'] as const
 
 export type SttProvider = (typeof STT_PROVIDERS)[number]
+
+/** Upstream wire protocol used by a Billing-managed STT model */
+export const BILLING_STT_PROTOCOLS = ['deepgram', 'google'] as const
+export type BillingSttProtocol = (typeof BILLING_STT_PROTOCOLS)[number]
+
+export interface BillingSttModel {
+  /**
+   * Gateway model id, e.g. `deepgram/nova-3` or
+   * `google/gemini-3.5-transcribe-live`
+   */
+  id: string
+  protocol: BillingSttProtocol
+  name: string
+}
 
 export const VOICE_CORRECTION_MODES = ['live', 'onSubmit', 'off'] as const
 export type VoiceCorrectionMode = (typeof VOICE_CORRECTION_MODES)[number]
 
-export interface DeepgramSttSettings {
-  /** The Deepgram model, e.g. `nova-3` */
+export interface BillingSttSettings {
+  /** Selected Billing STT model id, e.g. `deepgram/nova-3` */
   modelId: string
   /**
    * `auto` (the default) lets the provider detect the spoken language; anything
-   * else is a locale such as `de-DE`
+   * else is a locale such as `de-DE`. Used by Deepgram models.
    */
   language: string
+  /** Models last synced from the Billing gateway (`GET /models?kind=stt`) */
+  models: BillingSttModel[]
 }
 
 export interface SherpaOnnxSttSettings {
   /** The server, e.g. `ws://localhost:6006` */
   baseUrl: string
-}
-
-export interface GeminiLiveSttSettings {
-  /** The Gemini model, e.g. `gemini-3.5-transcribe-live` */
-  modelId: string
 }
 
 export interface SttConfig {
@@ -78,9 +90,5 @@ export interface SttConfig {
   isStylingBarEnabled: boolean
   /** Whether pressing a style key inserts the result directly without preview */
   isStylingBarDirectInsertEnabled: boolean
-  providers: {
-    deepgram: DeepgramSttSettings
-    sherpaOnnx: SherpaOnnxSttSettings
-    geminiLive: GeminiLiveSttSettings
-  }
+  providers: { billing: BillingSttSettings; sherpaOnnx: SherpaOnnxSttSettings }
 }

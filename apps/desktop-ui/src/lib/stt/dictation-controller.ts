@@ -25,6 +25,7 @@ export interface DictationControllerDependencies {
   dictation: LiveDictation
   refreshSecrets: () => Promise<unknown>
   getSecrets: () => SecretsStatus
+  getBillingBaseUrl?: () => string | undefined
   translate: (key: string, params?: Record<string, string | number>) => string
   logError: (message: string, error: Error) => void
 }

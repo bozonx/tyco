@@ -13,7 +13,7 @@ import { secretRef } from '../net/secrets'
 import { createDeepgramProvider } from './deepgram-provider'
 import { createGeminiLiveProvider } from './gemini-live-provider'
 import { createSherpaProvider } from './sherpa-provider'
-import type { SttModel } from './stt-config'
+import type { SttModel, SttProtocol } from './stt-config'
 
 const TRANSCRIPTION_TASK = 'transcription'
 /** Covers opening the provider socket only; the session itself has no limit */
@@ -32,16 +32,20 @@ const DEEPGRAM_DEFAULT_LANGUAGE = 'en'
  * would send `multi` for a live session without a language.
  */
 export function isDeepgramMultilingualModel(modelId: string): boolean {
-  const id = modelId.trim().toLowerCase()
+  const id = modelId
+    .trim()
+    .toLowerCase()
+    .replace(/^deepgram\//, '')
+    .split(':')[0]
   return id.startsWith('nova-3') || id === 'nova-2' || id === 'nova-2-general'
 }
 /** Self-hosted servers: reached by the configured address, without a key */
 const KEYLESS_STT_PROVIDERS: readonly SttProvider[] = ['sherpaOnnx']
-/** The names `@bozonx/ai-kit` knows the providers by */
-const KIT_PROVIDERS: Record<SttProvider, string> = {
+/** The names `@bozonx/ai-kit` knows the protocols by */
+const KIT_PROVIDERS: Record<SttProtocol, string> = {
   deepgram: 'deepgram',
   sherpaOnnx: 'sherpa-onnx',
-  geminiLive: 'gemini-live',
+  google: 'gemini-live',
 }
 
 /** Whether dictation with this provider needs an API key */
@@ -82,24 +86,22 @@ export function buildSttCatalog(model: SttModel): Catalog {
     throw new Error('The speech recognition model name is empty')
   }
   const baseUrl = model.baseUrl?.trim()
-  if (!isKeyRequiredForSttProvider(model.provider)) {
-    if (!baseUrl)
-      throw new Error('The speech recognition server address is empty')
-    if (!isSttServerUrlValid(baseUrl))
-      throw new Error(
-        'The speech recognition server address must start with ws:// or wss://'
-      )
-  }
+  if (!baseUrl)
+    throw new Error('The speech recognition server address is empty')
+  if (!isSttServerUrlValid(baseUrl))
+    throw new Error(
+      'The speech recognition server address must start with ws:// or wss://'
+    )
 
   return Catalog.fromObject({
     requirePricing: false,
     models: [
       {
-        name: model.provider,
+        name: model.protocol,
         kind: 'stt',
-        provider: KIT_PROVIDERS[model.provider],
+        provider: KIT_PROVIDERS[model.protocol],
         model: model.modelId.trim(),
-        ...(baseUrl ? { baseUrl } : {}),
+        baseUrl,
         tier: 'standard',
         modalities: { input: ['audio'], output: ['text'] },
         sttCapabilities: {
@@ -109,7 +111,7 @@ export function buildSttCatalog(model: SttModel): Catalog {
         },
       },
     ],
-    taskClasses: { [TRANSCRIPTION_TASK]: [model.provider] },
+    taskClasses: { [TRANSCRIPTION_TASK]: [model.protocol] },
   })
 }
 
@@ -117,8 +119,7 @@ export function createSttClient(deps: SttClientDependencies): SttClient {
   const kits = new Map<string, AiKit>()
   const defaultKeys: KeyProvider = {
     async get(provider) {
-      if (KEYLESS_STT_PROVIDERS.some((id) => KIT_PROVIDERS[id] === provider))
-        return ''
+      if (provider === KIT_PROVIDERS.sherpaOnnx) return ''
       throw new Error(`No API key configured for provider "${provider}"`)
     },
   }
@@ -126,6 +127,7 @@ export function createSttClient(deps: SttClientDependencies): SttClient {
   const kitFor = (model: SttModel, isContinuous = false): AiKit => {
     const key = JSON.stringify({
       provider: model.provider,
+      protocol: model.protocol,
       model: model.modelId,
       baseUrl: model.baseUrl,
       isContinuous,
@@ -140,7 +142,7 @@ export function createSttClient(deps: SttClientDependencies): SttClient {
       sttProviders: {
         [KIT_PROVIDERS.deepgram]: createDeepgramProvider,
         [KIT_PROVIDERS.sherpaOnnx]: createSherpaProvider,
-        [KIT_PROVIDERS.geminiLive]: createGeminiLiveProvider(undefined, {
+        [KIT_PROVIDERS.google]: createGeminiLiveProvider(undefined, {
           isContinuous,
         }),
       },
@@ -156,7 +158,7 @@ export function createSttClient(deps: SttClientDependencies): SttClient {
       // `multi` is Deepgram's; a self-hosted server runs its one model
       const language =
         request.language ??
-        (request.model.provider === 'deepgram'
+        (request.model.protocol === 'deepgram'
           ? isDeepgramMultilingualModel(request.model.modelId)
             ? MULTILINGUAL_LANGUAGE
             : DEEPGRAM_DEFAULT_LANGUAGE
@@ -167,13 +169,13 @@ export function createSttClient(deps: SttClientDependencies): SttClient {
         policy: {
           mode: 'manual',
           taskClass: TRANSCRIPTION_TASK,
-          requestedModel: request.model.provider,
+          requestedModel: request.model.protocol,
         },
         options: { ...(language ? { language } : {}), punctuation: true },
         ...(request.hasApiKey
           ? {
               keys: {
-                [KIT_PROVIDERS[request.model.provider]]: secretRef(
+                [KIT_PROVIDERS[request.model.protocol]]: secretRef(
                   secretId(request.model)
                 ),
               },

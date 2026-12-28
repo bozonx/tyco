@@ -49,6 +49,8 @@ import {
   describeDictationError,
   isSettingsFixableDictationError,
 } from '../lib/stt/dictation-error'
+import { resolveBillingBaseUrl } from '../lib/stt/billing-stt-models'
+import { activeSttProtocol } from '../lib/stt/stt-config'
 import { createSttClient } from '../lib/stt/stt-client'
 import { createVoiceCaptureControl } from '../lib/stt/voice-capture'
 import { appNavigation } from '../navigation'
@@ -865,6 +867,11 @@ export const useDialogStore = defineStore('dialog', () => {
             getOwnLanguage: () => ownLanguage,
             refreshSecrets: () => secretsStore.refreshSecrets(),
             getSecrets: () => secretsStore.secrets,
+            getBillingBaseUrl: () =>
+              resolveBillingBaseUrl(
+                desktopStore.userConfig,
+                desktopStore.userData
+              ),
             translate,
           })
         } catch (error) {
@@ -879,7 +886,7 @@ export const useDialogStore = defineStore('dialog', () => {
         }
         currentTranslationLanguage.value = translationTargetLanguage
         sessionRemoteLanguage.value = dialogRemoteLanguage(
-          desktopStore.userConfig.stt?.provider,
+          activeSttProtocol(desktopStore.userConfig.stt),
           remoteLanguage
         )
         for (const side of ['me', 'remote'] as const) {

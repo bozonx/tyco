@@ -21,6 +21,7 @@ export interface DialogSttDependencies {
   getOwnLanguage?: () => string | undefined
   refreshSecrets: () => Promise<unknown>
   getSecrets: () => SecretsStatus
+  getBillingBaseUrl?: () => string | undefined
   translate: (key: string, params?: Record<string, string | number>) => string
 }
 

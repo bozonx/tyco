@@ -40,11 +40,11 @@ export function dialogLanguageOptions(options: {
  * choice made for Deepgram.
  */
 export function dialogRemoteLanguage(
-  sttProvider: string | undefined,
+  sttProtocol: string | undefined,
   remoteLanguage: string | undefined
 ): string | undefined {
   const language = remoteLanguage?.trim()
-  if (sttProvider !== 'deepgram' || !language) return undefined
+  if (sttProtocol !== 'deepgram' || !language) return undefined
   return language.toLowerCase() === 'auto' ? undefined : language
 }
 

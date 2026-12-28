@@ -131,6 +131,10 @@ import { createLlmConnectionChecker } from '../../lib/llm/llm-connection'
 import { createLlmSettingsModel } from '../../lib/llm/llm-settings-model'
 import { createTauriTransport, tauriNetIpc } from '../../lib/net/tauri-net'
 import { createSecretKeyEditor } from '../../lib/settings/secret-key-editor'
+import {
+  fetchBillingSttModels,
+  mergeBillingSttModels,
+} from '../../lib/stt/billing-stt-models'
 import { withProviderVariables } from '../../lib/variables/command-variables'
 import { useSecretsStore } from '../../stores/secrets'
 import FieldNumber from '../common/FieldNumber.vue'
@@ -201,12 +205,27 @@ const settings = createLlmSettingsModel({
   },
   removeSecret: (id) => secretsStore.removeSecret(id),
   checkConnection: checkLlmConnection,
-  fetchBillingModels: (provider) =>
-    fetchBillingModels({
+  fetchBillingModels: async (provider) => {
+    const models = await fetchBillingModels({
       fetch: tauriFetch,
       baseUrl: provider.baseUrl,
       hasKey: hasKey(provider.id),
-    }),
+    })
+    try {
+      const sttModels = await fetchBillingSttModels({
+        fetch: tauriFetch,
+        baseUrl: provider.baseUrl,
+        hasKey: hasKey(provider.id),
+      })
+      userConfig.value.stt = mergeBillingSttModels(
+        userConfig.value.stt,
+        sttModels
+      )
+    } catch {
+      // Keep LLM sync succeeding even if STT catalog sync fails
+    }
+    return models
+  },
   notifyKeyError: (error) => toastError(error, 'settings.keySaveFailed'),
   notifyInvalidUrl: () => toastKey('settings.invalidBaseUrl', 'error'),
   formatConnectionError: (error) =>

@@ -1,3 +1,4 @@
+import { resolveBillingBaseUrl } from '../lib/stt/billing-stt-models'
 import { createDictationController } from '../lib/stt/dictation-controller'
 import { translate } from '../lib/i18n'
 import { clientLogger } from '../lib/logger'
@@ -14,6 +15,8 @@ export function useDictationActions() {
     dictation: dictation.createSession(),
     refreshSecrets: secretsStore.refreshSecrets,
     getSecrets: () => secretsStore.secrets,
+    getBillingBaseUrl: () =>
+      resolveBillingBaseUrl(desktop.userConfig, desktop.userData),
     translate,
     logError: (message, error) => clientLogger.error(message, error, 'stt'),
   })

@@ -23,10 +23,10 @@ describe('deepgram-language', () => {
     expect(deepgramLanguageBadge('pt-BR', 'Auto')).toBe('PT-BR')
   })
 
-  it('updates deepgram language without mutating the original config', () => {
+  it('updates billing language without mutating the original config', () => {
     const stt = structuredClone(DEFAULT_USER_CONFIG.stt)
     const next = withDeepgramLanguage(stt, 'de-DE')
-    expect(next.providers.deepgram.language).toBe('de-DE')
-    expect(stt.providers.deepgram.language).toBe('auto')
+    expect(next.providers.billing.language).toBe('de-DE')
+    expect(stt.providers.billing.language).toBe('auto')
   })
 })

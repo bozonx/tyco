@@ -30,6 +30,7 @@ export type DictationErrorKind =
   | 'connection'
   | 'localServerUnavailable'
   | 'auth'
+  | 'insufficientCredits'
   | 'missingKey'
   | 'keyUnavailable'
   | 'incompleteConfig'
@@ -63,6 +64,7 @@ const DICTATION_ERROR_KEYS: Record<DictationErrorKind, string> = {
   connection: 'toast.sttConnectionFailed',
   localServerUnavailable: 'toast.sttLocalServerUnavailable',
   auth: 'toast.sttAuthFailed',
+  insufficientCredits: 'llmErrors.insufficientCredits',
   missingKey: 'toast.voiceKeyMissing',
   keyUnavailable: 'toast.voiceKeyUnavailable',
   incompleteConfig: 'toast.sttModelIncomplete',
@@ -97,8 +99,9 @@ export function isRetryableDictationError(error: unknown): boolean {
   )
 }
 
+const CREDITS_ERROR_RE = /\b(?:402|4402)\b|INSUFFICIENT_CREDITS/i
 const AUTH_ERROR_RE =
-  /\b(?:401|403|unauthorized|forbidden|authentication|api_key_invalid)\b|invalid.{0,20}(?:api.?key|token|credentials)|api.?key.{0,20}(?:not valid|invalid)/i
+  /\b(?:401|403|unauthorized|forbidden|authentication|api_key_invalid|invalid_api_key)\b|invalid.{0,20}(?:api.?key|token|credentials)|api.?key.{0,20}(?:not valid|invalid)/i
 /*
  * The system's own words are in the user's language on Windows; the codes
  * Rust adds, `(os error N)`, are not: errno on Linux, WSA codes on Windows.
@@ -114,6 +117,7 @@ const CONNECTION_ERROR_RE =
   /failed to lookup address|dns error|enotfound|etimedout|econnreset|ehostunreach|network is unreachable|timed out|socket closed before opening|connection closed without a close frame|closed with 1006|without confirming the final transcription|tls|certificate|broken pipe|unexpected eof|fetch failed|network error/i
 
 function classifyProviderError(message: string): DictationErrorKind {
+  if (CREDITS_ERROR_RE.test(message)) return 'insufficientCredits'
   if (AUTH_ERROR_RE.test(message)) return 'auth'
   if (LOCAL_REFUSED_RE.test(message)) return 'localServerUnavailable'
   if (FINAL_TIMEOUT_RE.test(message)) return 'timeout'
@@ -171,6 +175,7 @@ const SELF_CONTAINED_KINDS: ReadonlySet<DictationErrorKind> = new Set([
   'connection',
   'localServerUnavailable',
   'auth',
+  'insufficientCredits',
   'incompleteConfig',
 ])
 

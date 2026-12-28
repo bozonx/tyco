@@ -28,6 +28,7 @@ import {
   withDeepgramLanguage,
 } from '../../lib/stt/deepgram-language'
 import { DICTATION_LANGUAGE_AUTO } from '../../lib/stt/dictation-language'
+import { isDeepgramStt } from '../../lib/stt/stt-config'
 import { useDesktopStore } from '../../stores/desktop'
 import { useIpcStore } from '../../stores/ipc'
 import DropdownMenu, { type DropdownMenuItem } from '../common/DropdownMenu.vue'
@@ -61,15 +62,13 @@ const desktopStore = useDesktopStore()
 const ipcStore = useIpcStore()
 const isSaving = ref(false)
 
-const isDeepgram = computed(
-  () => desktopStore.userConfig.stt?.provider === 'deepgram'
-)
+const isDeepgram = computed(() => isDeepgramStt(desktopStore.userConfig.stt))
 
 const currentLanguage = computed(() =>
   normalizeDeepgramLanguage(
     props.target === 'computer'
       ? desktopStore.userConfig.stt?.listenLanguage
-      : desktopStore.userConfig.stt?.providers?.deepgram?.language
+      : desktopStore.userConfig.stt?.providers?.billing?.language
   )
 )
 

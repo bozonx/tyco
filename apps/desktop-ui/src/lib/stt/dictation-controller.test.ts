@@ -6,12 +6,32 @@ import { createDictationController } from './dictation-controller'
 import type { LiveDictationStart } from './live-dictation'
 import { createLiveTranscriptState } from './live-transcript'
 
+const BILLING_MODELS = [
+  { id: 'deepgram/nova-3', protocol: 'deepgram' as const, name: 'Nova 3' },
+  {
+    id: 'google/gemini-3.5-transcribe-live',
+    protocol: 'google' as const,
+    name: 'Gemini Live',
+  },
+]
+
 function setup(stt: Partial<SttConfig> = {}) {
   const config = structuredClone(DEFAULT_USER_CONFIG)
-  config.stt = { ...config.stt, ...stt }
+  config.stt = {
+    ...config.stt,
+    providers: {
+      billing: {
+        modelId: 'deepgram/nova-3',
+        language: 'auto',
+        models: BILLING_MODELS,
+      },
+      sherpaOnnx: { baseUrl: 'ws://localhost:6006' },
+    },
+    ...stt,
+  }
   config.language.ui = 'es'
   const secrets: SecretsStatus = {
-    'stt.deepgram': { origins: [], available: true },
+    'llm.billing': { origins: ['http://localhost:3011'], available: true },
   }
   const deps = {
     getConfig: () => config,
@@ -25,6 +45,7 @@ function setup(stt: Partial<SttConfig> = {}) {
     },
     refreshSecrets: vi.fn().mockResolvedValue(undefined),
     getSecrets: () => secrets,
+    getBillingBaseUrl: () => 'http://localhost:3011/api/v1',
     translate: (key: string) => key,
     logError: vi.fn(),
   }
@@ -71,6 +92,7 @@ describe('dictation controller', () => {
     await starting
     expect(deps.dictation.start).not.toHaveBeenCalled()
   })
+
   it('revokes a pending credential preflight when finished, including a late failure', async () => {
     const { deps, handlers, controller } = setup()
     let release!: () => void
@@ -106,7 +128,13 @@ describe('dictation controller', () => {
     )
     expect(deps.dictation.start).toHaveBeenCalledWith(
       expect.objectContaining({
-        model: { provider: 'deepgram', modelId: 'nova-3', language: 'auto' },
+        model: {
+          provider: 'billing',
+          protocol: 'deepgram',
+          modelId: 'deepgram/nova-3',
+          language: 'auto',
+          baseUrl: 'ws://localhost:3011/api/v1/stt/deepgram',
+        },
         language: undefined,
         hasApiKey: true,
         onText: handlers.onText,
@@ -116,11 +144,11 @@ describe('dictation controller', () => {
 
   it('rejects missing and unavailable keys before opening the microphone', async () => {
     const { secrets, deps, handlers, controller } = setup()
-    secrets['stt.deepgram']!.available = false
+    secrets['llm.billing']!.available = false
     await expect(controller.startDictation(handlers)).rejects.toThrow(
       'toast.voiceKeyUnavailable'
     )
-    delete secrets['stt.deepgram']
+    delete secrets['llm.billing']
     await expect(controller.startDictation(handlers)).rejects.toThrow(
       'toast.voiceKeyMissing'
     )
@@ -140,9 +168,12 @@ describe('dictation controller', () => {
     const { deps, handlers, controller } = setup({
       provider: 'sherpaOnnx',
       providers: {
-        deepgram: { modelId: 'nova-3', language: 'tr-TR' },
+        billing: {
+          modelId: 'deepgram/nova-3',
+          language: 'tr-TR',
+          models: BILLING_MODELS,
+        },
         sherpaOnnx: { baseUrl: 'ws://speech.lan:6006' },
-        geminiLive: { modelId: 'gemini-3.5-transcribe-live' },
       },
     })
     await controller.startDictation(handlers)
@@ -159,7 +190,7 @@ describe('dictation controller', () => {
     expect(controller.shouldCorrectContextually()).toBe(false)
     config.stt.correctionMode = 'live'
     expect(controller.shouldCorrectContextually()).toBe(true)
-    config.stt.provider = 'geminiLive'
+    config.stt.providers.billing.modelId = 'google/gemini-3.5-transcribe-live'
     expect(controller.shouldCorrectContextually()).toBe(true)
     config.stt.correctionMode = 'off'
     expect(controller.shouldCorrectContextually()).toBe(false)
@@ -172,7 +203,7 @@ describe('dictation controller', () => {
     expect(controller.shouldFormatRecognizedText('chat')).toBe(false)
     expect(controller.shouldFormatRecognizedText('editor')).toBe(false)
     config.stt.correctionMode = 'onSubmit'
-    config.stt.providers.deepgram.language = 'en-US'
+    config.stt.providers.billing.language = 'en-US'
     expect(controller.shouldFormatRecognizedText()).toBe(true)
     expect(controller.shouldFormatRecognizedText('external')).toBe(true)
     expect(controller.shouldFormatRecognizedText('chat')).toBe(false)
@@ -189,18 +220,17 @@ describe('dictation controller', () => {
     expect(controller.shouldFormatRecognizedText('external')).toBe(false)
   })
 
-  it('rejects an incomplete provider configuration before checking credentials', async () => {
+  it('rejects an incomplete provider configuration after checking credentials', async () => {
     const { deps, handlers, controller } = setup({
       providers: {
-        deepgram: { modelId: '', language: 'auto' },
+        billing: { modelId: '', language: 'auto', models: [] },
         sherpaOnnx: { baseUrl: '' },
-        geminiLive: { modelId: '' },
       },
     })
     await expect(controller.startDictation(handlers)).rejects.toThrow(
       'toast.sttModelIncomplete'
     )
-    expect(deps.refreshSecrets).not.toHaveBeenCalled()
+    expect(deps.refreshSecrets).toHaveBeenCalledOnce()
     expect(deps.dictation.start).not.toHaveBeenCalled()
   })
 
