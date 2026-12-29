@@ -228,16 +228,19 @@ describe('chat-tool-registry', () => {
       outputBudgetCharacters: 7_000,
     }))!
 
-    await run(set, 'read_note', {})
+    const first = String(await run(set, 'read_note', {}))
     const second = String(await run(set, 'read_note', {}))
     const third = String(await run(set, 'read_note', {}))
 
-    expect(limits).toEqual([7_000, 3_000, 2_000])
+    expect(limits).toEqual([7_000, 3_000, 0])
+    expect(first.length + second.length + third.length).toBeLessThanOrEqual(
+      7_000
+    )
     expect(second).toContain('[Output truncated')
-    expect(third).toContain('[Output truncated')
+    expect(third).toBe('')
   })
 
-  it('guarantees at least MIN_TOOL_OUTPUT_CHARACTERS even when budget is depleted', async () => {
+  it('returns empty output when the turn has no remaining output budget', async () => {
     const limits: number[] = []
     const registry = createChatToolRegistry({
       providers: () => [
@@ -257,11 +260,11 @@ describe('chat-tool-registry', () => {
       outputBudgetCharacters: 0,
     }))!
 
-    await run(set, 'read_note', {})
-    expect(limits[0]).toBe(2_000)
+    expect(await run(set, 'read_note', {})).toBe('')
+    expect(limits[0]).toBe(0)
   })
 
-  it('respects a tool limit that is smaller than the minimum', async () => {
+  it('respects a tool limit smaller than the remaining budget', async () => {
     const limits: number[] = []
     const registry = createChatToolRegistry({
       providers: () => [
@@ -279,7 +282,7 @@ describe('chat-tool-registry', () => {
     })
     const set = (await registry.resolve({
       ...context(settings({ notes: { isEnabled: true, access: 'allow' } })),
-      outputBudgetCharacters: 0,
+      outputBudgetCharacters: 2_000,
     }))!
 
     await run(set, 'read_note', {})
@@ -322,6 +325,30 @@ describe('chat-tool-registry', () => {
     expect(firstOutput).toBe('short')
     expect(String(second)).toBe('x'.repeat(1500))
     expect(String(third)).toBe('x'.repeat(1500))
+  })
+
+  it('limits calls within one model step', async () => {
+    const execute = vi.fn().mockResolvedValue('ok')
+    const registry = createChatToolRegistry({
+      providers: () => [provider([tool({ execute })])],
+      policy: createChatToolPolicy({ canAsk: true }),
+    })
+    const set = (await registry.resolve({
+      ...context(settings({ notes: { isEnabled: true, access: 'allow' } })),
+      maxToolCalls: 1,
+    }))!
+    const decide = (toolCallId: string) =>
+      (set.toolApproval as (options: unknown) => unknown)({
+        toolCall: { toolName: 'read_note', toolCallId, input: {} },
+      })
+
+    expect(decide('first')).toBe('approved')
+    expect(decide('second')).toMatchObject({ type: 'denied' })
+    expect(await run(set, 'read_note', {}, 'first')).toBe('ok')
+    await expect(run(set, 'read_note', {}, 'second')).rejects.toThrow(
+      'tool call limit'
+    )
+    expect(execute).toHaveBeenCalledTimes(1)
   })
 
   it('refunds reserved output when a tool fails', async () => {

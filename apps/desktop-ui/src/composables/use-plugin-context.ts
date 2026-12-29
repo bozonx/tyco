@@ -44,7 +44,10 @@ export default function usePluginContext() {
       registerFormatItems: (items) => edits.registerFormatItems(items),
       registerToolbarItems: (items) => toolbar.registerToolbarItems(items),
       registerOperations: (items, baseConfig) =>
-        tools.registerPluginOperations(id, items, baseConfig),
+        tools.registerPluginOperations(id, items, baseConfig, {
+          revision: lifecycle.recipientRevision,
+          capabilities: lifecycle.capabilities,
+        }),
       registerChatTools: (items) => pluginChatTools.register(items),
       invokeOperation: (operationId, snapshot, signal) =>
         invokeOperation(

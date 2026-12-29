@@ -17,11 +17,7 @@ import type {
 import type { CommandRunBudget } from '../operations/operation-types'
 import type { JsonSchema } from '@tyco/plugin-sdk'
 
-import {
-  MIN_TOOL_OUTPUT_CHARACTERS,
-  normalizeToolOutput,
-  TOOL_OUTPUT_CHARACTERS,
-} from './chat-tool-output'
+import { normalizeToolOutput, TOOL_OUTPUT_CHARACTERS } from './chat-tool-output'
 import {
   chatToolApprovalKey,
   stricterAccess,
@@ -59,6 +55,7 @@ export interface ChatToolExecuteOptions {
    * its output fits a page into it
    */
   outputLimitCharacters: number
+  requiresApprovedPreview?: boolean
   noteKnownUrl?: (url: string) => void
   /** The result of this call holds personal data, e.g. a sensitive response */
   notePersonalData?: () => void
@@ -229,6 +226,8 @@ export interface ChatToolDefinition {
    * `execute` reports why without doing anything
    */
   skipsApprovalOnPreviewError?: boolean
+  /** A call that asks must show a successful preview before it can run. */
+  requiresPreviewForApproval?: boolean
   /**
    * The input the chat keeps once the call ran, e.g. without what the user
    * asked to forget; the input itself when absent
@@ -279,6 +278,7 @@ export interface ChatToolContext {
   scope: ToolScope
   getCurrentScope?: () => ToolScope
   commandBudget?: CommandRunBudget
+  maxToolCalls?: number
   /** Where Rust is told the calls come from */
   callContext: ToolCallContext
   /** Profile long-term memory mode */
@@ -420,6 +420,16 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
     let remainingCharacters =
       context.outputBudgetCharacters ?? Number.POSITIVE_INFINITY
     const tools: ToolSet = {}
+    const reservedCalls = new Set<string>()
+    let executedCallCount = 0
+    const awaitingPreview = new Set<string>()
+    const reserveCall = (id: string) => {
+      if (context.maxToolCalls === undefined || reservedCalls.has(id))
+        return true
+      if (reservedCalls.size >= context.maxToolCalls) return false
+      reservedCalls.add(id)
+      return true
+    }
     const automaticCalls = new Set<string>()
     const automaticMemoryCalls = new Set<string>()
     for (const tool of definitions.values()) {
@@ -432,6 +442,14 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
           const current = currentStateOf(tool)
           const original = policies.get(tool.name)
           if (abortSignal?.aborted) throw abortSignal.reason
+          if (context.maxToolCalls !== undefined) {
+            if (
+              !reserveCall(toolCallId) ||
+              executedCallCount >= context.maxToolCalls
+            )
+              throw new Error('The tool call limit is reached')
+            executedCallCount += 1
+          }
           // a call that ran without asking runs only while it still would:
           // the tool's state, or the access of the call itself, may have
           // changed since it was approved
@@ -461,9 +479,8 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
               'External content requires approval before updating memory. Request approval again.'
             )
           const toolLimit = tool.outputLimitCharacters ?? TOOL_OUTPUT_CHARACTERS
-          const minCharacters = Math.min(toolLimit, MIN_TOOL_OUTPUT_CHARACTERS)
           const limitCharacters = Math.max(
-            minCharacters,
+            0,
             Math.floor(Math.min(toolLimit, remainingCharacters))
           )
           remainingCharacters -= limitCharacters
@@ -477,6 +494,7 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
                 signal: abortSignal ?? new AbortController().signal,
                 toolCallId,
                 outputLimitCharacters: limitCharacters,
+                requiresApprovedPreview: awaitingPreview.has(toolCallId),
                 noteKnownUrl: deps.policy.noteKnownUrl,
                 notePersonalData: deps.policy.notePersonalData,
                 noteUntrustedContent: () => deps.policy.noteUntrustedContent(),
@@ -599,6 +617,8 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
     const toolApproval: ToolApproval = ({ toolCall }) => {
       const tool = definitions.get(toolCall.toolName)
       if (!tool) return 'denied'
+      if (!reserveCall(toolCall.toolCallId))
+        return { type: 'denied', reason: 'The tool call limit is reached' }
       const input = toolCall.input
       const decision = deps.policy.decide(
         approvalKey(tool.name, input),
@@ -606,13 +626,18 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
         isAllowedForSessionOf(tool, input)
       )
       automaticCalls.delete(toolCall.toolCallId)
+      const requestUserApproval = () => {
+        if (tool.requiresPreviewForApproval)
+          awaitingPreview.add(toolCall.toolCallId)
+        return 'user-approval' as const
+      }
       if (decision === 'denied') return decision
-      if (decision === 'approved' && leakTargetOf(tool, input))
+      if (decision === 'user-approval') return requestUserApproval()
+      if (leakTargetOf(tool, input))
         return canAskIn(context.scope)
-          ? 'user-approval'
+          ? requestUserApproval()
           : { type: 'denied', reason: LEAK_DENIED_REASON }
-      if (decision === 'approved' && asksForUntrustedContent(tool, input))
-        return 'user-approval'
+      if (asksForUntrustedContent(tool, input)) return requestUserApproval()
       if (decision === 'approved' && tool.givesUntrustedContent)
         deps.policy.noteUntrustedContent(tool.untrustedSource?.(input))
       if (

@@ -92,6 +92,7 @@
 
       <SettingsProfileCommandTools
         :commands="commands"
+        :can-offer="canOfferCommand"
         :profile-id="profile.id"
         :tools="profile.tools"
         :catalog="desktopStore.userConfig?.tools"
@@ -222,6 +223,7 @@ import {
 import {
   FILES_SOURCE,
   HTTP_SOURCE,
+  canOfferCommandOperation,
   isSourceAvailable,
 } from '../../lib/chat-tools/tool-catalog'
 import { CORE_CATALOG } from '../../lib/chat-tools/tool-catalog-entries'
@@ -366,6 +368,13 @@ const areFilesAvailable = computed(() =>
 
 const isNew = computed(() => props.profileId === NEW_ENTITY_ID)
 const profile = computed(() => aiProfilesStore.getProfile(props.profileId))
+const canOfferCommand = (command: (typeof commands.value)[number]) =>
+  canOfferCommandOperation(
+    operationsStore.get(command.operationId),
+    desktopStore.userConfig?.tools,
+    profile.value?.tools
+  )
+
 // a profile reaches only the projects of its own workspace
 const projects = computed(() =>
   aiProfilesStore.projects.filter(

@@ -27,6 +27,7 @@ import { createPluginOperationAdapter } from './plugin-operation-adapter'
 /** A chat tool of a plugin, as the host keeps it */
 export interface HostPluginChatTool {
   pluginId: string
+  recipientRevision?: string
   /** The tool's own id within the plugin */
   toolId: string
   labelKey: string
@@ -270,6 +271,7 @@ export function createPluginContext(
         (scoped) =>
           scoped.map((item, index): HostPluginChatTool => ({
             pluginId: id,
+            recipientRevision: lifecycle.recipientRevision,
             toolId: items[index]!.id,
             labelKey: item.labelKey,
             description: item.description,

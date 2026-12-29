@@ -74,7 +74,7 @@ describe('desktop-chat-tools', () => {
       ...deps,
       profileId: context.profileId,
     })
-    const turn = await chat.turnTools('model', 1, toolSettings())
+    const turn = await chat.turnTools('model', 5_000, toolSettings())
     const { tools, toolApproval, approvalInfo } = turn.tools!.tools!
     const createInput = { name: ` ${project.name} ` }
     if (typeof toolApproval !== 'function')

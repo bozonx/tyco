@@ -118,11 +118,13 @@ export function createCommandTransformer(deps: CommandTransformDependencies) {
   return async (
     command: CommandConfig,
     text: string,
-    options: InvocationOptions = {}
+    options: InvocationOptions = {},
+    checkBeforeInvoke?: () => void
   ): Promise<OperationResult> => {
     if (!command.isEnabled) return disabled
     const pre = await prepare(command, text, options)
     if (!pre.ok) return pre.result
+    checkBeforeInvoke?.()
     const {
       unavailable,
       failure: _failure,

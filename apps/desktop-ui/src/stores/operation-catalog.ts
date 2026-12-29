@@ -22,6 +22,7 @@ export const useOperationCatalogStore = defineStore('operationCatalog', () => {
     tools: () => operationsStore.list(),
     commands: () => desktopStore.savedUserConfig.commands,
     environment: operationsStore.savedEnvironment,
+    toolCatalog: () => desktopStore.savedUserConfig.tools,
     recipientRevision: operationsStore.recipientRevision,
     t: (key) => translate(key),
     send: async (catalog) => {

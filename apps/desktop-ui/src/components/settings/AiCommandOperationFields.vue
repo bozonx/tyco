@@ -258,6 +258,7 @@ import {
   FILES_SOURCE,
   HTTP_SOURCE,
   READ_ONLY_TOOL,
+  canOfferCommandOperation,
   commandToolRef,
   isDestructiveTool,
   isOpenWorldTool,
@@ -556,12 +557,15 @@ const candidateGroups = computed<ToolCandidateGroup[]>(() => {
       items: callableCommands(props.command, commands.value)
         .filter(
           (command) =>
-            !profileConfig.value ||
-            (command.isEnabled &&
-              isToolAvailable(props.userConfig?.tools, {
-                source: COMMANDS_SOURCE,
-                name: command.id,
-              }))
+            command.isEnabled &&
+            isToolAvailable(props.userConfig?.tools, {
+              source: COMMANDS_SOURCE,
+              name: command.id,
+            }) &&
+            canOfferCommandOperation(
+              operationsStore.get(command.operationId),
+              props.userConfig?.tools
+            )
         )
         .map((command): ToolCandidate => ({
           ref: commandToolRef(
@@ -608,6 +612,9 @@ const candidateGroups = computed<ToolCandidateGroup[]>(() => {
             sourceKind: 'plugin',
             sourceId: entry.source.id,
             toolName: tool.name,
+            ...(tool.recipientRevision
+              ? { recipientRevision: tool.recipientRevision }
+              : {}),
           },
           label: t(tool.labelKey ?? tool.name),
           annotations: tool.annotations,
@@ -662,7 +669,11 @@ const sourceAnnotations = (items: readonly ToolCandidate[]) => ({
 })
 function sourceCandidate(group: ToolCandidateGroup): ToolCandidate | undefined {
   const first = group.items[0]
-  if (!first || first.ref.sourceKind === 'commands') return undefined
+  if (
+    !first ||
+    group.items.some((item) => item.ref.recipientRevision !== undefined)
+  )
+    return undefined
   const { sourceKind, sourceId } = first.ref
   return {
     ref: { sourceKind, sourceId },
@@ -721,7 +732,7 @@ const unavailable = computed(() =>
       !candidates.value.some(
         (item) =>
           isSameToolRef(item.ref, ref) ||
-          (ref.sourceKind !== 'commands' &&
+          (item.ref.recipientRevision === undefined &&
             ref.toolName === undefined &&
             item.ref.sourceKind === ref.sourceKind &&
             item.ref.sourceId === ref.sourceId)
@@ -733,6 +744,7 @@ function toggleTool(ref: ToolRef, isAllowed: boolean) {
   // a whole source on the list is split into its tools to take one off
   const expanded = toolRefs.value.flatMap((item) =>
     !profileConfig.value &&
+    ref.recipientRevision === undefined &&
     item.sourceKind !== 'commands' &&
     item.toolName === undefined &&
     item.sourceKind === ref.sourceKind &&
@@ -751,8 +763,9 @@ function toggleTool(ref: ToolRef, isAllowed: boolean) {
       !isSameToolRef(item, ref) &&
       !(
         isAllowed &&
-        ref.sourceKind === 'commands' &&
+        ref.recipientRevision !== undefined &&
         item.sourceKind === ref.sourceKind &&
+        item.sourceId === ref.sourceId &&
         (item.toolName === undefined ||
           (item.toolName === ref.toolName &&
             item.recipientRevision === undefined))

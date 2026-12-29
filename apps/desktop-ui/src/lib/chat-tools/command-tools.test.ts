@@ -161,6 +161,71 @@ describe('command-tools', () => {
     )
   })
 
+  it('binds both kinds of AI command to their local HTTP access', () => {
+    for (const operationId of ['core.aiTask', 'core.profileTask']) {
+      const command = mockCommand({ operationId })
+      const withLocalAccess = {
+        ...DEFAULT_USER_CONFIG,
+        tools: {
+          sources: {},
+          httpLocal: {
+            commands: {
+              [command.id]: { access: { loopback: 'allow' as const } },
+            },
+          },
+        },
+      }
+      expect(commandRecipientRevision(command, withLocalAccess)).not.toBe(
+        commandRecipientRevision(command, DEFAULT_USER_CONFIG)
+      )
+    }
+  })
+
+  it('labels a command that can delegate to a profile as a source of personal data', async () => {
+    const command = mockCommand({ operationId: 'core.aiTask' })
+    const provider = createCommandToolProvider({
+      commands: () => [command],
+      operations: createLookup({ 'core.aiTask': mockTool() }),
+    })
+    const [tool] = await provider.tools({
+      ...toolContext('writer'),
+      modelId: 'model',
+    })
+    expect(tool?.readsPersonalData).toBe(true)
+  })
+
+  it('preserves a wrapped plugin capability and rechecks the plugin switch at execution', async () => {
+    const command = mockCommand({ operationId: 'test.read' })
+    const operation = mockTool({
+      owner: { kind: 'plugin', pluginId: 'test' },
+      plugin: { revision: 'test', capabilities: ['notes'] },
+    })
+    const request = { ...toolContext('writer'), modelId: 'model' }
+    const provider = createCommandToolProvider({
+      commands: () => [command],
+      operations: createLookup({ 'test.read': operation }),
+    })
+    const disabled = {
+      ...request.scope,
+      catalog: { sources: { 'plugin:test': { isEnabled: false } } },
+    }
+    let current = request.scope
+    const [tool] = await provider.tools({
+      ...request,
+      getCurrentScope: () => current,
+    })
+    expect(tool?.capabilities).toEqual(['notes'])
+    current = disabled
+    expect(await provider.tools({ ...request, scope: disabled })).toEqual([])
+    await expect(
+      tool?.execute(
+        {},
+        { signal, toolCallId: 'c1', outputLimitCharacters: 100 }
+      )
+    ).rejects.toThrow('operation is no longer available')
+    expect(operation.run).not.toHaveBeenCalled()
+  })
+
   it('treats LLM preprocessing as an external effect of a local operation', async () => {
     const command = mockCommand({
       isLlmPreTransformEnabled: true,

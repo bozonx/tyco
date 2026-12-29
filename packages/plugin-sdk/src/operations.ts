@@ -208,9 +208,8 @@ export interface OperationDefinition {
    */
   annotations?: ChatToolAnnotations
   /**
-   * Whether the tool may be offered to an LLM chat as a tool. Defaults to true
-   * for text transformations. When false, the tool cannot be called directly by
-   * the chat model.
+   * Whether a command using this operation may be offered to a model as a tool,
+   * including from another AI command. Defaults to true.
    */
   canRunFromChat?: boolean
   /**

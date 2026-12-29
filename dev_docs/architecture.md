@@ -87,7 +87,8 @@ docs and UI:
   (files, web, memory, reply blocks), the `commands` provider (commands the
   profile selected, each with a description for the AI), plugin `chatTools`
   and, later, MCP servers. An operation never becomes a tool without a command
-  or a `chatTools` contribution.
+  or a `chatTools` contribution. An operation marked `canRunFromChat: false`
+  cannot be exposed to a model through a command, regardless of its entry point.
 
 ## Tool sources and permissions
 
@@ -365,7 +366,9 @@ Rust checks every call of the tools it runs (`ensure_web_tool_allowed`,
 `ensure_file_tool_allowed`, the project permissions, `memoryMode`), reading the
 profile or the config anew each time. It does not know whether the user was
 asked; it checks that the source and the tool are not switched off everywhere
-nor `off` in the profile, and that the project permission is not `deny`. Plugin tools run in the webview, which checks them.
+nor `off` in the profile, and that the project permission is not `deny`. Plugin tools run in the webview, which checks them. Direct plugin tools bind
+grants to the activated plugin revision. A wrapped plugin operation checks its
+plugin source for availability as well as the command's own settings.
 This is deliberate: the approval card is the webview's, so an approval token
 from Rust would only take the webview's word again. What keeps `ask` honest is
 that nothing untrusted runs in the webview: the CSP forbids inline and remote
@@ -392,7 +395,8 @@ the same command from both configurations. A saved script checks the settings
 its caller used to prepare input before starting a process.
 
 A grant to a library command names its recipient revision. The revision
-covers its operation settings, resolved variable values and configured model
+covers its operation settings, device-local HTTP access, the backing plugin
+revision, resolved variable values and configured model
 destinations. A secret variable contributes its opaque version. The command
 catalog publishes the revision and availability to the quiet-run preflight.
 Earlier grants with only a command ID require approval again, and an
@@ -413,8 +417,8 @@ specific scope on the button and saving before the call runs; never offered
 for sensitive files or failed HTTP previews), and deny. The chat header can
 clear chat-level grants. Calls of one model step can be allowed or denied
 together (except HTTP calls with an unbound secret or plain HTTP with a
-secret). A reviewed file write checks its preview again before applying the
-change.
+secret). A file change that needs confirmation requires a diff. Rust checks the shown
+diff again before applying the change.
 
 **Leak protection.** Once a chat holds personal data, network calls can
 require approval even when the tool is enabled. A one-time approval covers the
@@ -425,7 +429,9 @@ leak target). URLs written in the profile's `SOUL.md` and search results
 register known URLs (`noteKnownText` / `noteKnownUrl`) so `web_fetch` to them
 does not trigger a false leak prompt. History restores data and content
 sensitivity from earlier tool results, conservatively treating results from
-unavailable tools as personal and untrusted.
+unavailable tools as personal and untrusted. Results from wrapped commands and direct plugin tools count as personal,
+including when the chat is reopened. Chat turns limit the number of tool calls as well as model
+steps. Successful tool output shares one character budget across the turn.
 
 Where nobody can answer (`aiCommand`, `profileCommand`), every external tool
 in the run was explicitly granted in the command's `tools` whitelist

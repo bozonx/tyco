@@ -729,6 +729,8 @@ export function createFileToolProvider(
       const request = withReadVersion(spec.request(inputOf(input), outputLimit))
       const preview = previews.get(options.toolCallId)
       previews.delete(options.toolCallId)
+      if (options.requiresApprovedPreview && !preview)
+        throw new Error('The file change requires an approved preview')
       const output = preview
         ? await deps.run(scope, request, preview)
         : await deps.run(scope, request)
@@ -806,6 +808,7 @@ export function createFileToolProvider(
         asksForSensitive(input) ? 'chatTools.files.sensitiveNotice' : undefined,
       ...(spec.hasPreview
         ? {
+            requiresPreviewForApproval: true,
             preview: async (
               input: unknown,
               _signal: AbortSignal,

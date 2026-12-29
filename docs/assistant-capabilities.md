@@ -10,6 +10,10 @@ The rule behind every tool is **predictability**: an assistant can do exactly
 what you set up, and nothing more. It never decides on its own to reach
 something new.
 
+Profile chats, commands from the library, and web access in Ask AI are
+available in development mode. In that mode, the Ask AI web switch controls
+whether Ask AI can search and open web pages.
+
 ## What an assistant sees out of the box
 
 - Its own files (**Files** of the profile; the assistant sees them as
@@ -144,7 +148,12 @@ first or runs without asking. Every command with a description for the AI is
 available to a profile, new ones too — except profile AI commands belonging to
 other profiles, which are excluded by default — unless you switch the profile
 to the commands you select (where you can also explicitly pick another
-profile's command to delegate to it).
+profile's command to delegate to it). Operations that paste, copy to the
+clipboard, or open a chat are unavailable as model tools in every run.
+
+Turning a plugin source off in Tools also hides commands that use its
+operations. Updating a plugin or changing its effective configuration requires
+fresh approval for its direct tools and wrapped operations.
 
 ## What TyCo never does
 
@@ -185,7 +194,7 @@ outside these settings is refused without connecting.
 
 When one command can call another, permission applies to the settings you
 approved. If a webhook moves to a new address or the command sends text to a
-different model, add the command again in the tool picker. A profile chat
+different model or gains access to a local network destination, add the command again in the tool picker. A profile chat
 asks again for the changed command. The same step and tool-call limits apply
 across an AI command and all the commands it calls.
 

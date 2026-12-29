@@ -93,6 +93,7 @@ export type OperationOwner =
 /** A tool of the registry under its full id */
 export interface RegisteredOperation extends OperationDefinition {
   owner: OperationOwner
+  plugin?: { revision?: string; capabilities: readonly string[] }
   /**
    * The settings a command falls back to for the fields it leaves empty: the
    * settings of the plugin

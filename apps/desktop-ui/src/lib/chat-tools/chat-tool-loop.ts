@@ -36,7 +36,7 @@ export interface ChatToolApprovalRequest extends Partial<
 }
 
 /** Told to the model about a call the user refused */
-const DENIED_REASON = 'The user did not allow this tool call.'
+const DENIED_REASON = 'This tool call was not approved.'
 
 export interface ChatToolLoopDependencies {
   /** One streamed call on the chat's model */
@@ -309,19 +309,22 @@ export async function runChatToolLoop(
     // every call of the step that asks waits at once: the user answers them
     // together, one by one or all at the same time
     const decisions = await Promise.all(
-      requests.map((request) =>
-        (!request.leakTarget &&
+      requests.map((request) => {
+        const tool = input.tools?.definitions.get(request.toolName)
+        if (tool?.requiresPreviewForApproval)
+          return deps.requestApproval(request, input.signal)
+        return (!request.leakTarget &&
           (input.tools?.isApprovedForSession?.(
             request.toolName,
             request.input,
             { isAfterUntrustedContent: request.isAfterUntrustedContent }
           ) ??
             deps.policy.isAllowedForSession(request.approvalKey))) ||
-        (request.leakTarget !== undefined &&
-          deps.policy.isLeakAllowed(request.leakTarget))
+          (request.leakTarget !== undefined &&
+            deps.policy.isLeakAllowed(request.leakTarget))
           ? Promise.resolve<ChatToolDecision>('allow-once')
           : deps.requestApproval(request, input.signal)
-      )
+      })
     )
     if (input.signal.aborted) return state
     const responses: ModelMessage[] = requests.map((request, index) => {

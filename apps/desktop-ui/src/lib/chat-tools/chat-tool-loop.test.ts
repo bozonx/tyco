@@ -187,7 +187,7 @@ describe('chat-tool-loop', () => {
           type: 'tool-approval-response',
           approvalId: 'a1',
           approved: false,
-          reason: 'The user did not allow this tool call.',
+          reason: 'This tool call was not approved.',
         },
       ],
     })

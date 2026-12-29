@@ -124,6 +124,7 @@ const props = defineProps<{
   catalog: ToolCatalogSettings | undefined
   currentPlatform?: string
   revision?: (command: CommandConfig) => string
+  canOffer?: (command: CommandConfig) => boolean
 }>()
 
 const emit = defineEmits<{ update: [tools: ProfileToolSettings] }>()
@@ -165,7 +166,11 @@ function isCurrentPlatform(command: CommandConfig): boolean {
 }
 
 function isSupported(command: CommandConfig): boolean {
-  return hasDescription(command) && isCurrentPlatform(command)
+  return (
+    hasDescription(command) &&
+    isCurrentPlatform(command) &&
+    (props.canOffer?.(command) ?? true)
+  )
 }
 
 const supportedCommands = computed(() => props.commands.filter(isSupported))

@@ -29,6 +29,7 @@ import {
   AI_COMMAND_MAX_DEPTH,
   COMMAND_TOOL,
   COMMANDS_SOURCE,
+  canOfferCommandOperation,
   isCommandPicked,
   isOpenWorldTool,
   isSourceEnabledInProfile,
@@ -156,8 +157,14 @@ export function createCommandToolProvider(
         }
 
         if (isQuiet && !canOperationRunQuietly(tool)) continue
-        // Tools that cannot run from chat (e.g. editor paste/copy) are omitted.
-        if (runSource === 'chat' && tool.canRunFromChat === false) continue
+        if (
+          !canOfferCommandOperation(
+            tool,
+            scope.catalog,
+            scope.kind === 'profile' ? scope.settings : undefined
+          )
+        )
+          continue
         if (tool.getUnavailableReasonKey?.(command.operationConfig)) continue
         // the model gives the input whole, so a structured one needs no parser
         if (
@@ -178,33 +185,47 @@ export function createCommandToolProvider(
         const isThirdParty =
           tool.owner.kind === 'plugin' &&
           !(deps.isBuiltinPlugin?.(tool.owner.pluginId) ?? false)
+        const checkBeforeInvoke = () => {
+          const current = (deps.liveCommands ?? deps.commands)().find(
+            (item) => item.id === command.id
+          )
+          if (
+            !current?.isEnabled ||
+            liveRevisionOf(current) !== recipientRevision
+          )
+            throw new Error('The command changed during this turn')
+          const currentScope = context.getCurrentScope?.() ?? scope
+          const currentOperation = deps.operations.get(command.operationId)
+          if (
+            currentOperation?.plugin?.revision !== tool.plugin?.revision ||
+            !canOfferCommandOperation(
+              currentOperation,
+              currentScope.kind === 'askAi' ? undefined : currentScope.catalog,
+              currentScope.kind === 'profile'
+                ? currentScope.settings
+                : undefined
+            )
+          )
+            throw new Error('The command operation is no longer available')
+          const state = toolStateIn(currentScope, {
+            source: COMMANDS_SOURCE,
+            name: command.id,
+            recipientRevision,
+            annotations: COMMAND_TOOL,
+          })
+          if (state === 'off' || (isCommandScope && state !== 'allow')) {
+            throw new Error('The command permission changed during this turn')
+          }
+        }
         const chatTool = await adaptCommand(command, tool, {
           isThirdParty,
+          capabilities: tool.plugin?.capabilities,
           description,
           run: async (input, signal) => {
             if (isCommandScope && runSource !== 'chat' && runSource !== 'voice')
               await deps.refreshLiveConfig?.()
             signal.throwIfAborted()
-            const current = (deps.liveCommands ?? deps.commands)().find(
-              (item) => item.id === command.id
-            )
-            if (
-              !current?.isEnabled ||
-              liveRevisionOf(current) !== recipientRevision
-            )
-              throw new Error('The command changed during this turn')
-            const currentScope = context.getCurrentScope?.() ?? scope
-            if (
-              isCommandScope &&
-              toolStateIn(currentScope, {
-                source: COMMANDS_SOURCE,
-                name: command.id,
-                recipientRevision,
-                annotations: COMMAND_TOOL,
-              }) !== 'allow'
-            ) {
-              throw new Error('The command permission changed during this turn')
-            }
+            checkBeforeInvoke()
             const run = await runWithinCommandLimit(
               deps.runLimitSec?.(),
               signal,
@@ -220,7 +241,8 @@ export function createCommandToolProvider(
                     output: 'return',
                     ...(isCommandScope ? { callerCommandIds: chain } : {}),
                     ...(isQuiet ? { isQuiet } : {}),
-                  }
+                  },
+                  checkBeforeInvoke
                 )
             )
             const outcome: OperationResult = run.isTimedOut
@@ -255,6 +277,9 @@ export function createCommandToolProvider(
           ...chatTool,
           annotations,
           recipientRevision,
+          // Keep historical results personal even if the command later
+          // changes operation under the same ID.
+          readsPersonalData: true,
           ...(tool.owner.kind !== 'core' || isOpenWorldTool(annotations)
             ? { givesUntrustedContent: true }
             : {}),

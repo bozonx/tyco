@@ -1,6 +1,7 @@
 import type { AiAttachedFile, ProfileMemoryMode } from '@tyco/shared'
 
 import type { AiChatTools } from '../llm/llm-request'
+import { TOOL_OUTPUT_CHARACTERS } from './chat-tool-output'
 import { createChatToolApprovals } from './chat-tool-approvals'
 import {
   createChatToolPolicy,
@@ -91,14 +92,17 @@ export function createChatToolsSession(deps: ChatToolsSessionDependencies) {
       request.hasPersonalData
     )
       policy.notePersonalData()
+    const maxStepCount = deps.getMaxStepCount()
     const tools = await registry.resolve({
+      maxToolCalls: maxStepCount,
       profileId: request.scope.kind === 'profile' ? request.profileId : null,
       modelId: request.modelId,
       scope: request.scope,
       getCurrentScope: request.getCurrentScope,
       callContext: toolCallContextOf(request.scope),
       memoryMode: request.memoryMode,
-      outputBudgetCharacters: request.outputBudgetCharacters,
+      outputBudgetCharacters:
+        request.outputBudgetCharacters ?? maxStepCount * TOOL_OUTPUT_CHARACTERS,
       attachedFiles: request.attachedFiles,
     })
     if (!tools) return undefined
@@ -112,7 +116,7 @@ export function createChatToolsSession(deps: ChatToolsSessionDependencies) {
     }
     return {
       tools,
-      maxStepCount: deps.getMaxStepCount(),
+      maxStepCount,
       policy,
       // the user decides on what the call would change, when the tool can tell
       requestApproval: async (approval, signal) => {
@@ -126,6 +130,7 @@ export function createChatToolsSession(deps: ChatToolsSessionDependencies) {
           })
         // the call cannot run: the user is not asked about it, and its
         // execution tells the model why without doing anything
+        if (tool?.requiresPreviewForApproval && !preview) return 'deny'
         if (isPreviewRefused && tool?.skipsApprovalOnPreviewError)
           return 'allow-once'
         // "always allow" only where it can be saved; for HTTP, require a

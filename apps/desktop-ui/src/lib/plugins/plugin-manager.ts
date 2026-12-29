@@ -1,3 +1,5 @@
+import { sha256 } from '@noble/hashes/sha2.js'
+import { bytesToHex } from '@noble/hashes/utils.js'
 import { errorMessage } from '@tyco/shared/value-guards'
 import {
   RESERVED_PLUGIN_ID,
@@ -20,6 +22,7 @@ const DEFAULT_CLEANUP_TIMEOUT_MS = 2000
 const DEFAULT_ACTIVATION_TIMEOUT_MS = 10_000
 
 export interface PluginLifecycle {
+  recipientRevision?: string
   signal: AbortSignal
   capabilities: readonly PluginCapability[]
   iconPrefix?: string
@@ -179,6 +182,7 @@ export function createPluginManager(deps: PluginManagerDependencies) {
               const signature = JSON.stringify([
                 plugin.version,
                 plugin._revision,
+                plugin.capabilities,
                 config,
               ])
               if (active.get(id)?.signature === signature) return
@@ -193,6 +197,9 @@ export function createPluginManager(deps: PluginManagerDependencies) {
               setState(id, { status: 'activating' })
               const lifecycle: PluginLifecycle = {
                 signal: instance.controller.signal,
+                recipientRevision: bytesToHex(
+                  sha256(new TextEncoder().encode(signature))
+                ),
                 capabilities: plugin.capabilities ?? [],
                 iconPrefix: plugin.icons?.prefix,
                 notesDirectoryField: plugin.notesDirectoryField,

@@ -54,14 +54,15 @@ export function createOperationRegistry(
   const registerPluginOperations = (
     pluginId: string,
     definitions: readonly OperationDefinition[],
-    baseConfig?: () => Record<string, unknown>
+    baseConfig?: () => Record<string, unknown>,
+    plugin?: RegisteredOperation['plugin']
   ) => {
     const owner: OperationOwner = { kind: 'plugin', pluginId }
     const next = new Map(tools.value)
     for (const tool of definitions) {
       const id = pluginOperationId(pluginId, tool.id)
       if (next.has(id)) throw new Error(`Duplicate tool ID: ${id}`)
-      next.set(id, { ...tool, id, owner, baseConfig })
+      next.set(id, { ...tool, id, owner, baseConfig, plugin })
     }
     set(next)
     return () => {

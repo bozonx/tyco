@@ -62,6 +62,40 @@ describe('chat-tools-session', () => {
     expect(tools!.maxStepCount).toBe(3)
   })
 
+  it('refuses a file change whose required preview failed', async () => {
+    const session = createChatToolsSession({
+      providers: () => [
+        {
+          id: 'file-test',
+          tools: () => [
+            {
+              ...readNote,
+              requiresPreviewForApproval: true,
+              preview: async () => {
+                throw new Error('File was unavailable')
+              },
+            },
+          ],
+        },
+      ],
+      getMaxStepCount: () => 3,
+    })
+    const tools = (await session.toolsFor(request))!
+    expect(
+      await tools.requestApproval(
+        {
+          approvalId: 'a1',
+          toolCallId: 'c1',
+          toolName: 'read_note',
+          input: {},
+          approvalKey: 'read_note',
+        },
+        new AbortController().signal
+      )
+    ).toBe('deny')
+    expect(session.pendingApprovals.value).toEqual([])
+  })
+
   it('gives none to a model without tools or a chat without settings', async () => {
     const session = createChatToolsSession({
       providers: () => [notes],

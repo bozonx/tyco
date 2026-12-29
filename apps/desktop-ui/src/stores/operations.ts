@@ -233,7 +233,8 @@ export const useOperationsStore = defineStore('tools', () => {
       effectiveCommand,
       config,
       desktopStore.userData,
-      secretsStore.secrets
+      secretsStore.secrets,
+      operation?.plugin?.revision
     )
   }
   const commandTools = createCommandToolProvider({

@@ -37,10 +37,11 @@ export function commandRecipientRevision(
   command: CommandConfig,
   config?: Pick<
     UserConfig,
-    'llm' | 'translation' | 'variables' | 'variableValues'
+    'llm' | 'translation' | 'variables' | 'variableValues' | 'tools'
   >,
   device?: Pick<UserDataState, 'path' | 'deviceId'>,
-  secrets?: SecretsStatus
+  secrets?: SecretsStatus,
+  operationRevision?: string
 ): string {
   const variables = deviceVariableValues(config, device)
   const task = (kind: LlmTask, override?: unknown) => {
@@ -80,6 +81,10 @@ export function commandRecipientRevision(
         ? [config?.translation.provider, task('translation')]
         : undefined,
   }
+  const localHttp =
+    operationId === 'core.aiTask' || operationId === 'core.profileTask'
+      ? config?.tools?.httpLocal?.commands?.[command.id]?.access
+      : undefined
   const toolRefs = command.operationConfig.tools
   // The list of tools affects behavior. The proofs for individual calls are
   // checked at each edge, independently of the command's own revision.
@@ -122,6 +127,8 @@ export function commandRecipientRevision(
   const value = canonicalJson({
     operationId,
     destinations,
+    localHttp,
+    operationRevision,
     variables: resolved,
     ...(secretRevisions.length ? { secretRevisions } : {}),
     operationConfig,

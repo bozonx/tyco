@@ -13,6 +13,8 @@ import type {
   ToolState,
 } from '@tyco/shared'
 
+import type { RegisteredOperation } from '../operations/operation-types'
+
 /**
  * Tool sources, their MCP annotations and the permissions to them: which tools
  * a profile, the "Ask AI" chat or an AI command gets, and how freely they run.
@@ -298,6 +300,21 @@ export function isSourceEnabledInProfile(
   )
 }
 
+/** Whether a saved command's operation may be exposed to a model. */
+export function canOfferCommandOperation(
+  operation: RegisteredOperation | undefined,
+  catalog: ToolCatalogSettings | undefined,
+  settings?: ProfileToolSettingsView
+): boolean {
+  if (!operation || operation.canRunFromChat === false) return false
+  if (operation.owner.kind === 'core') return true
+  const source = { kind: 'plugin', id: operation.owner.pluginId } as const
+  return (
+    isSourceAvailable(catalog, source) &&
+    isSourceEnabledInProfile(settings, source)
+  )
+}
+
 /**
  * The state of a tool in a profile: off when its source is unavailable or off
  * in the profile, or the tool itself is; otherwise the profile's policy for it
@@ -312,12 +329,10 @@ export function effectiveToolState(
   if (!isSourceEnabledInProfile(settings, tool.source)) return 'off'
   if (tool.source.kind === 'commands' && !isCommandPicked(settings, tool.name))
     return 'off'
-  const own = hasPerToolSettings(tool.source)
-    ? settings?.tools[toolKey(tool.source, tool.name)] === 'off'
-      ? 'off'
-      : settings?.tools[toolApprovalTargetKey(tool)]
-    : undefined
-  return own ?? defaultToolPolicy(tool)
+  if (!hasPerToolSettings(tool.source)) return defaultToolPolicy(tool)
+  const byName = settings?.tools[toolKey(tool.source, tool.name)]
+  if (byName === 'off' || byName === 'ask') return byName
+  return settings?.tools[toolApprovalTargetKey(tool)] ?? defaultToolPolicy(tool)
 }
 
 /** The policy a profile runs a tool with; undefined when it is off */
@@ -367,7 +382,7 @@ export function withToolState(
         stored !== key &&
         !(
           state !== 'allow' &&
-          tool.source.kind === 'commands' &&
+          tool.recipientRevision !== undefined &&
           stored.startsWith(`${key}:`)
         )
     )

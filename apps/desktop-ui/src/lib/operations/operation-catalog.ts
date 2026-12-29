@@ -1,7 +1,12 @@
 import { watch } from 'vue'
 
-import type { CommandConfig, OperationCatalogEntry } from '@tyco/shared'
+import type {
+  CommandConfig,
+  OperationCatalogEntry,
+  ToolCatalogSettings,
+} from '@tyco/shared'
 
+import { canOfferCommandOperation } from '../chat-tools/tool-catalog'
 import { commandRecipientRevision } from '../commands/command-revision'
 import { invocationUnavailableReason } from '../invocation/invoke-operation'
 import type { CommandEnvironment } from '../variables/command-variables'
@@ -22,9 +27,11 @@ export function buildOperationCatalog(
   commands: readonly CommandConfig[] = [],
   options: {
     environment?: () => CommandEnvironment
+    toolCatalog?: () => ToolCatalogSettings | undefined
     recipientRevision?: (command: CommandConfig) => string
   } = {}
 ): OperationCatalogEntry[] {
+  const toolCatalog = options.toolCatalog?.()
   return tools.map((tool) => {
     const shape = schemaShape(tool.inputSchema)
     const reason = tool.getUnavailableReasonKey?.()
@@ -56,11 +63,13 @@ export function buildOperationCatalog(
               recipientRevision: (
                 options.recipientRevision ?? commandRecipientRevision
               )(command),
-              availableToAgent: !invocationUnavailableReason(
-                command,
-                { get: () => tool, environment: options.environment },
-                { hasExplicitInput: true }
-              ),
+              availableToAgent:
+                canOfferCommandOperation(tool, toolCatalog) &&
+                !invocationUnavailableReason(
+                  command,
+                  { get: () => tool, environment: options.environment },
+                  { hasExplicitInput: true }
+                ),
               input:
                 shape === 'structured' && tool.parseText ? 'parsed' : shape,
               inputSchema,
@@ -82,6 +91,7 @@ export interface OperationCatalogSyncDependencies {
   reportError: (error: unknown) => void
   retryMs?: number
   environment?: () => CommandEnvironment
+  toolCatalog?: () => ToolCatalogSettings | undefined
   recipientRevision?: (command: CommandConfig) => string
 }
 

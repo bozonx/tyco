@@ -38,6 +38,7 @@ export function createPluginChatToolProvider(
             name: await pluginChatToolName(tool.pluginId, tool.toolId),
             source: { kind: 'plugin' as const, id: tool.pluginId },
             catalogName: tool.toolId,
+            recipientRevision: tool.recipientRevision,
             annotations: trustedAnnotations(
               tool.annotations,
               !deps.isBuiltin(tool.pluginId)
@@ -45,6 +46,7 @@ export function createPluginChatToolProvider(
             ...(deps.isBuiltin(tool.pluginId) ? {} : { isThirdParty: true }),
             capabilities: tool.capabilities,
             givesUntrustedContent: true,
+            readsPersonalData: true,
             sourceLabel: deps.pluginLabel?.(tool.pluginId) ?? tool.pluginId,
             labelKey: tool.labelKey,
             description: tool.description,
@@ -75,6 +77,7 @@ export function pluginCatalogEntries(
     tools: tools.map((tool) => ({
       source: { kind: 'plugin', id: pluginId },
       name: tool.toolId,
+      recipientRevision: tool.recipientRevision,
       labelKey: tool.labelKey,
       annotations: trustedAnnotations(
         tool.annotations,

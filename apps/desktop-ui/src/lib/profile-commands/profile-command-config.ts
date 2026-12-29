@@ -296,6 +296,9 @@ export function profileAllowedToolsToAdd(
             sourceKind: tool.source.kind,
             sourceId: tool.source.id,
             toolName: tool.name,
+            ...(tool.recipientRevision
+              ? { recipientRevision: tool.recipientRevision }
+              : {}),
           }
     if (!result.some((item) => isSameToolRef(item, ref))) result.push(ref)
   }
