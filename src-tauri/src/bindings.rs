@@ -118,6 +118,7 @@ fn visit_command_types(visitor: &mut impl TypeVisitor) {
     visitor.visit::<services::ai_workspace::ProfileSoul>();
     visitor.visit::<services::ai_workspace::WorkspaceInfo>();
     visitor.visit::<services::ai_workspace::WorkspaceStatus>();
+    visitor.visit::<services::billing_auth::BillingAuthStatus>();
     visitor.visit::<services::ai_workspace::WorkspaceFolder>();
     visitor.visit::<services::ai_workspace::WorkspaceFolderKind>();
     visitor.visit::<services::ai_workspace::WorkspaceChatHistory>();

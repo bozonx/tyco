@@ -198,6 +198,9 @@ pub fn run() {
                 history.mark_chat_cleanup_pending();
             }
             app.manage(services::secrets::SecretStore::load_for_app(app.handle())?);
+            app.manage(services::billing_auth::BillingAuthService::load_for_app(
+                app.handle(),
+            )?);
             // reaching the system store may wait for an unlock prompt, which
             // must not hold up the start
             let secrets_app = app.handle().clone();
@@ -322,6 +325,11 @@ pub fn run() {
             commands::ai_workspace::search_ai_profile_memory,
             commands::ai_workspace::undo_ai_profile_memory,
             commands::ai_workspace::write_ai_profile_soul,
+            commands::billing_auth::cancel_billing_sign_in,
+            commands::billing_auth::get_billing_auth_status,
+            commands::billing_auth::refresh_billing_account,
+            commands::billing_auth::sign_in_billing,
+            commands::billing_auth::sign_out_billing,
             commands::chat_images::read_chat_image,
             commands::chat_images::read_dropped_file,
             commands::chat_images::release_deleted_chat_images,

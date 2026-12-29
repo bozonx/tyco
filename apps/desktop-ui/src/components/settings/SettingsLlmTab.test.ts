@@ -18,9 +18,92 @@ const mocks = vi.hoisted(() => ({
   refreshSecrets: vi.fn().mockResolvedValue(undefined),
   toastKey: vi.fn(),
   toastText: vi.fn(),
+  billingRefreshStatus: vi
+    .fn()
+    .mockResolvedValue({
+      state: 'signedOut',
+      account: null,
+      isConfigured: true,
+    }),
+  billingSignIn: vi
+    .fn()
+    .mockResolvedValue({
+      state: 'signedIn',
+      account: {
+        accountId: 'acc-1',
+        email: 'alice@example.com',
+        displayName: 'Alice',
+        status: 'active',
+        products: [
+          {
+            productId: 'p-1',
+            productCode: 'tyco',
+            productName: 'TyCo',
+            balanceMilli: 12_500,
+            heldMilli: 0,
+            debtMilli: 0,
+          },
+        ],
+      },
+      isConfigured: true,
+    }),
+  billingCancelSignIn: vi.fn().mockResolvedValue(undefined),
+  billingSignOut: vi
+    .fn()
+    .mockResolvedValue({
+      state: 'signedOut',
+      account: null,
+      isConfigured: true,
+    }),
+  billingRefreshAccount: vi.fn().mockResolvedValue(null),
+  billingAuthState: {
+    status: {
+      state: 'signedOut' as
+        'signedOut' | 'signingIn' | 'signedIn' | 'vaultUnavailable',
+      account: null as null | {
+        accountId: string
+        email: string | null
+        displayName: string | null
+        status: string
+        products: Array<{
+          productId: string
+          productCode: string
+          productName: string
+          balanceMilli: number
+          heldMilli: number
+          debtMilli: number
+        }>
+      },
+      isConfigured: true,
+    },
+    isBusy: false,
+    error: null as string | null,
+    isSignedIn: false,
+  },
 }))
 vi.mock('../../stores/secrets', () => ({
   useSecretsStore: () => ({ ...mocks, secrets: {}, vaultState: 'available' }),
+}))
+vi.mock('../../stores/billing-auth', () => ({
+  useBillingAuthStore: () => ({
+    get status() {
+      return mocks.billingAuthState.status
+    },
+    get isBusy() {
+      return mocks.billingAuthState.isBusy
+    },
+    get error() {
+      return mocks.billingAuthState.error
+    },
+    get isSignedIn() {
+      return mocks.billingAuthState.status.state === 'signedIn'
+    },
+    refreshStatus: mocks.billingRefreshStatus,
+    signIn: mocks.billingSignIn,
+    cancelSignIn: mocks.billingCancelSignIn,
+    signOut: mocks.billingSignOut,
+    refreshAccount: mocks.billingRefreshAccount,
+  }),
 }))
 vi.mock('../../composables/use-toast', () => ({
   default: () => ({ toastKey: mocks.toastKey, toastText: mocks.toastText }),
@@ -72,7 +155,16 @@ function setup(isInDevelopment = true) {
 }
 
 describe('LLM settings cards', () => {
-  beforeEach(() => vi.clearAllMocks())
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mocks.billingAuthState.status = {
+      state: 'signedOut',
+      account: null,
+      isConfigured: true,
+    }
+    mocks.billingAuthState.isBusy = false
+    mocks.billingAuthState.error = null
+  })
 
   it('hides automation controls outside development mode', () => {
     const { wrapper } = setup(false)
@@ -98,26 +190,54 @@ describe('LLM settings cards', () => {
     expect(field.props('error')).toBeUndefined()
   })
 
-  it('renders billing models read-only and saves billing key bound to origin', async () => {
+  it('renders billing models read-only and uses sign-in/sign-out instead of a manual API key', async () => {
     const { billingCard } = setup()
     const card = billingCard()
     await card.get('.disclosure-header').trigger('click')
     expect(card.findAll('.billing-model-row')).toHaveLength(2)
     expect(card.findAll('.model-row')).toHaveLength(0)
+    expect(card.find('.secret-key-field').exists()).toBe(false)
 
-    await card
-      .get('input[placeholder="http://localhost:3011/api/v1"]')
-      .setValue('https://billing.example.com/api/v1')
-    const keyField = card.get('.secret-key-field')
-    await keyField.get('input').setValue('new-billing-key')
-    await keyField.findAll('button')[0].trigger('click')
+    const signInButton = card
+      .findAll('.billing-account-block button')
+      .find((button) => button.text().includes('settings.billingSignIn'))!
+    expect(signInButton).toBeDefined()
+    await signInButton.trigger('click')
     await flushPromises()
-    expect(mocks.setSecret).toHaveBeenCalledWith(
-      'llm.billing',
-      'new-billing-key',
-      ['https://billing.example.com']
-    )
-    expect((keyField.get('input').element as HTMLInputElement).value).toBe('')
+    expect(mocks.billingSignIn).toHaveBeenCalledTimes(1)
+
+    mocks.billingAuthState.status = {
+      state: 'signedIn',
+      account: {
+        accountId: 'acc-1',
+        email: 'alice@example.com',
+        displayName: 'Alice',
+        status: 'active',
+        products: [
+          {
+            productId: 'p-1',
+            productCode: 'tyco',
+            productName: 'TyCo',
+            balanceMilli: 12_500,
+            heldMilli: 0,
+            debtMilli: 0,
+          },
+        ],
+      },
+      isConfigured: true,
+    }
+    const signedIn = setup()
+    const signedInCard = signedIn.billingCard()
+    await signedInCard.get('.disclosure-header').trigger('click')
+    expect(signedInCard.text()).toContain('Alice')
+    expect(signedInCard.text()).toContain('settings.billingBalance')
+    const signOutButton = signedInCard
+      .findAll('.billing-account-block button')
+      .find((button) => button.text().includes('settings.billingSignOut'))!
+    expect(signOutButton.classes()).not.toContain('btn-danger')
+    await signOutButton.trigger('click')
+    await flushPromises()
+    expect(mocks.billingSignOut).toHaveBeenCalledTimes(1)
   })
 
   it('edits ollama baseUrl draft and updates the card summary', async () => {

@@ -3,7 +3,10 @@ use std::collections::BTreeMap;
 use tauri::{AppHandle, Manager};
 
 use crate::errors::AppError;
+use crate::services::billing_auth::BillingAuthService;
+use crate::services::net::authorization::NetworkPolicy;
 use crate::services::secrets::{with_store, SecretStatus, SecretStore, VaultState};
+use crate::state::AppState;
 
 // Each command may wait for the system keychain, e.g. on an unlock prompt,
 // so all of them run off the main thread.
@@ -13,7 +16,29 @@ use crate::services::secrets::{with_store, SecretStatus, SecretStore, VaultState
 pub async fn get_secret_statuses(
     app: AppHandle,
 ) -> Result<BTreeMap<String, SecretStatus>, AppError> {
-    with_store(&app, SecretStore::status).await
+    let mut statuses = with_store(&app, SecretStore::status).await?;
+    if let Some(auth) = app.try_state::<BillingAuthService>() {
+        if auth.has_credentials().await {
+            let origins = if let Some(state) = app.try_state::<AppState>() {
+                let config = state.user_config();
+                NetworkPolicy::from_config(
+                    &config,
+                    &crate::services::storage::variable_values(&app, &config),
+                )
+                .billing_origins()
+            } else {
+                Vec::new()
+            };
+            statuses.insert(
+                String::from("llm.billing"),
+                SecretStatus {
+                    origins,
+                    is_available: true,
+                },
+            );
+        }
+    }
+    Ok(statuses)
 }
 
 /// Whether keys can be saved, for the settings to warn when they cannot.

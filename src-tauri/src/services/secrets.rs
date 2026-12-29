@@ -377,14 +377,23 @@ fn vault_unavailable() -> AppError {
     ))
 }
 
+pub fn vault_namespace_for_app(app: &AppHandle) -> Result<String, AppError> {
+    Ok(vault_namespace(
+        &app.config().identifier,
+        dev_paths_from_env(&app.config().identifier)?
+            .map(|paths| paths.device_dir)
+            .as_deref(),
+    ))
+}
+
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
-fn system_vault(namespace: String) -> Option<Box<dyn SecretVault>> {
+pub fn system_vault(namespace: String) -> Option<Box<dyn SecretVault>> {
     Some(Box::new(
         crate::services::platform::keychain::SystemKeychain::new(namespace),
     ))
 }
 
 #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
-fn system_vault(_namespace: String) -> Option<Box<dyn SecretVault>> {
+pub fn system_vault(_namespace: String) -> Option<Box<dyn SecretVault>> {
     None
 }

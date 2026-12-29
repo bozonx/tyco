@@ -25,17 +25,91 @@
 
       <FieldRow
         v-if="provider.type === 'billing'"
-        :label="t('settings.apiKey')"
-        :hint="keyHint(provider)"
+        :label="t('settings.billingAccount')"
+        :hint="billingAccountHint"
         vertical
       >
-        <SecretKeyField
-          :model-value="keyDrafts[provider.id] || ''"
-          :has-key="hasKey(provider.id)"
-          :save="() => saveKey(provider)"
-          :remove="() => removeKey(provider.id)"
-          @update:model-value="keyDrafts[provider.id] = $event"
-        />
+        <div class="billing-account-block">
+          <div
+            v-if="billingAuth?.state === 'signingIn'"
+            class="billing-account-row"
+          >
+            <span class="billing-account-text">{{
+              t('settings.billingSigningIn')
+            }}</span>
+            <Button size="sm" variant="neutral" @click="emit('cancelSignIn')">
+              {{ t('common.cancel') }}
+            </Button>
+          </div>
+          <div
+            v-else-if="billingAuth?.state === 'signedIn'"
+            class="billing-account-signed-in"
+          >
+            <div class="billing-account-row">
+              <div class="billing-account-identity">
+                <span class="billing-account-name">{{
+                  billingAccountLabel
+                }}</span>
+                <span
+                  v-if="billingBalanceLabel"
+                  class="billing-account-balance"
+                  >{{ billingBalanceLabel }}</span
+                >
+              </div>
+              <div class="billing-account-actions">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  icon="mdi:refresh"
+                  :disabled="billingAuthBusy"
+                  :aria-label="t('settings.billingRefreshAccount')"
+                  @click="emit('refreshAccount')"
+                />
+                <Button
+                  size="sm"
+                  variant="neutral"
+                  icon="mdi:logout"
+                  :disabled="billingAuthBusy"
+                  @click="emit('signOut')"
+                >
+                  {{ t('settings.billingSignOut') }}
+                </Button>
+              </div>
+            </div>
+            <InlineNotice
+              v-if="billingAuth.account?.status === 'suspended'"
+              kind="error"
+              announcement="polite"
+              :message="t('settings.billingAccountSuspended')"
+            />
+          </div>
+          <div v-else class="billing-account-row">
+            <span class="billing-account-text">{{
+              billingAuth?.state === 'vaultUnavailable'
+                ? t('settings.billingVaultUnavailable')
+                : t('settings.billingNotSignedIn')
+            }}</span>
+            <Button
+              size="sm"
+              variant="primary"
+              icon="mdi:login"
+              :disabled="
+                billingAuthBusy ||
+                billingAuth?.state === 'vaultUnavailable' ||
+                billingAuth?.isConfigured === false
+              "
+              @click="emit('signIn')"
+            >
+              {{ t('settings.billingSignIn') }}
+            </Button>
+          </div>
+          <InlineNotice
+            v-if="billingAuthError"
+            kind="error"
+            announcement="polite"
+            :message="billingAuthError"
+          />
+        </div>
       </FieldRow>
 
       <div v-if="provider.type === 'billing'" class="models-block">
@@ -48,7 +122,7 @@
             size="sm"
             variant="neutral"
             icon="mdi:refresh"
-            :disabled="isSyncingBillingModels || !hasKey(provider.id)"
+            :disabled="isSyncingBillingModels || !isBillingConnected"
             @click="syncBillingModels(provider)"
           >
             {{
@@ -172,14 +246,13 @@
   </DisclosurePanel>
 </template>
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
 import { useI18n } from '../../composables/use-i18n'
-import { useSettingsVariables } from '../../composables/use-settings-variables'
+import { formatBillingCredits } from '../../lib/billing/billing-auth-model'
 import { modelLabel, removeModel } from '../../lib/llm/llm-config'
 import type { createLlmSettingsModel } from '../../lib/llm/llm-settings-model'
-import { type SecretsStatus, httpOrigin } from '../../lib/net/secrets'
-import { providerBaseUrl } from '../../lib/variables/command-variables'
+import type { SecretsStatus } from '../../lib/net/secrets'
 import Badge from '../common/Badge.vue'
 import Button from '../common/Button.vue'
 import ConfirmModal from '../common/ConfirmModal.vue'
@@ -190,10 +263,13 @@ import InlineNotice from '../common/InlineNotice.vue'
 import StateMessage from '../common/StateMessage.vue'
 import ActionTemplateField from './ActionTemplateField.vue'
 import LlmModelEditor from './LlmModelEditor.vue'
-import SecretKeyField from './SecretKeyField.vue'
-import { type LlmConfig, type LlmProvider, llmSecretId } from '@tyco/shared'
+import {
+  type BillingAuthStatus,
+  type LlmConfig,
+  type LlmProvider,
+  llmSecretId,
+} from '@tyco/shared'
 
-const variables = useSettingsVariables()
 const props = defineProps<{
   expanded: boolean
   provider: LlmProvider
@@ -202,20 +278,24 @@ const props = defineProps<{
   llm: LlmConfig
   settings: ReturnType<typeof createLlmSettingsModel>
   secrets: SecretsStatus
+  billingAuth?: BillingAuthStatus
+  billingAuthBusy?: boolean
+  billingAuthError?: string | null
 }>()
 const emit = defineEmits<{
   (event: 'toggle'): void
   (event: 'update', patch: Partial<Pick<LlmProvider, 'name' | 'baseUrl'>>): void
+  (event: 'signIn'): void
+  (event: 'cancelSignIn'): void
+  (event: 'signOut'): void
+  (event: 'refreshAccount'): void
 }>()
 const { t } = useI18n()
 const {
-  keyDrafts,
   connectionCheckStatusByProviderId,
   connectionErrors,
   isSyncingBillingModels,
   billingSyncError,
-  saveKey,
-  removeKey,
   addModelToProvider,
   isDraftModel,
   modelsOf,
@@ -224,6 +304,40 @@ const {
   checkConnection,
   syncBillingModels,
 } = props.settings
+const isBillingConnected = computed(
+  () =>
+    props.billingAuth?.state === 'signedIn' ||
+    Object.hasOwn(props.secrets, llmSecretId('billing'))
+)
+const billingAccountLabel = computed(() => {
+  const account = props.billingAuth?.account
+  return (
+    account?.displayName?.trim() ||
+    account?.email?.trim() ||
+    t('settings.billingSignedIn')
+  )
+})
+const billingBalanceLabel = computed(() => {
+  const product =
+    props.billingAuth?.account?.products?.find(
+      (item) => item.productCode === 'tyco'
+    ) ?? props.billingAuth?.account?.products?.[0]
+  if (!product) return undefined
+  return t('settings.billingBalance', {
+    balance: formatBillingCredits(product.balanceMilli, product.heldMilli),
+  })
+})
+const billingAccountHint = computed(() => {
+  const account = props.billingAuth?.account
+  if (
+    props.billingAuth?.state === 'signedIn' &&
+    account?.displayName?.trim() &&
+    account?.email?.trim()
+  ) {
+    return account.email.trim()
+  }
+  return undefined
+})
 const pendingModelId = ref<string | null>(null)
 /** A draft holds nothing saved, so it goes without a confirmation */
 function requestModelRemoval(id: string) {
@@ -257,29 +371,19 @@ function providerSummary(provider: LlmProvider) {
     ? `${provider.baseUrl.trim()} · ${count}`
     : count
 }
-function hasKey(providerId: string) {
-  return Object.hasOwn(props.secrets, llmSecretId(providerId))
-}
 function statusLabel(provider: LlmProvider) {
   if (connectionCheckStatusByProviderId[provider.id] === 'success')
     return t('settings.connectionReady')
   if (provider.type === 'ollama') return t('settings.connectionUnchecked')
-  return hasKey(provider.id)
-    ? t('settings.connectionConfigured')
-    : t('settings.connectionNotConfigured')
+  return isBillingConnected.value
+    ? t('settings.billingSignedIn')
+    : t('settings.billingNotSignedIn')
 }
 function statusTone(provider: LlmProvider) {
-  return connectionCheckStatusByProviderId[provider.id] === 'success'
-    ? 'success'
-    : 'neutral'
-}
-function keyHint(provider: LlmProvider) {
-  const origins = props.secrets[llmSecretId(provider.id)]?.origins
-  const url = providerBaseUrl(provider, variables())
-  const origin = url.ok ? httpOrigin(url.value) : null
-  return origins && origin && !origins.includes(origin)
-    ? t('settings.apiKeyBoundTo', { origin: origins.join(', ') })
-    : undefined
+  if (connectionCheckStatusByProviderId[provider.id] === 'success')
+    return 'success'
+  if (provider.type === 'billing' && isBillingConnected.value) return 'success'
+  return 'neutral'
 }
 </script>
 <style scoped>
@@ -340,5 +444,38 @@ function keyHint(provider: LlmProvider) {
   justify-content: flex-start;
   padding: var(--space-md) var(--space-lg);
   border-top: 1px solid var(--app-border-subtle);
+}
+.billing-account-block,
+.billing-account-signed-in {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  width: 100%;
+}
+.billing-account-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+}
+.billing-account-identity {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.billing-account-name {
+  font-weight: 500;
+  color: var(--color-text-primary);
+}
+.billing-account-balance,
+.billing-account-text {
+  font-size: var(--text-meta);
+  color: var(--color-text-muted);
+}
+.billing-account-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
 }
 </style>

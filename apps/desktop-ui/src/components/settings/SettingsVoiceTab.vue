@@ -217,6 +217,7 @@ import {
 import type { ControlOption } from '../../lib/ui/control-option'
 import { providerBaseUrl } from '../../lib/variables/command-variables'
 import { SOUND_CAPTURE_IDLE_MS } from '../../lib/voice/sound-capture-activity'
+import { useBillingAuthStore } from '../../stores/billing-auth'
 import { useIpcStore } from '../../stores/ipc'
 import { useSecretsStore } from '../../stores/secrets'
 import Button from '../common/Button.vue'
@@ -238,6 +239,7 @@ import {
 
 const { draft: userConfig } = useSettingsContext()
 const { t } = useI18n()
+const billingAuthStore = useBillingAuthStore()
 const secretsStore = useSecretsStore()
 const ipcStore = useIpcStore()
 const settingsVariables = useSettingsVariables()
@@ -378,7 +380,10 @@ const refreshOnFocus = () => void refreshInputDevices()
 onMounted(() => {
   void refreshInputDevices()
   window.addEventListener('focus', refreshOnFocus)
-  void Promise.resolve(secretsStore.refreshSecrets())
+  void Promise.all([
+    billingAuthStore.refreshStatus().catch(() => undefined),
+    Promise.resolve(secretsStore.refreshSecrets()),
+  ])
     .then(() => {
       if (userConfig.value.stt.provider === 'billing' && hasBillingKey.value) {
         void syncBillingSttModels()
@@ -397,8 +402,10 @@ const sttNeedsKey = computed(() =>
   isKeyRequiredForSttProvider(currentSttModel.value.provider)
 )
 
-const hasBillingKey = computed(() =>
-  Object.hasOwn(secretsStore.secrets, llmSecretId('billing'))
+const hasBillingKey = computed(
+  () =>
+    billingAuthStore.isSignedIn ||
+    Object.hasOwn(secretsStore.secrets, llmSecretId('billing'))
 )
 
 const isDeepgramSelected = computed(() => isDeepgramStt(userConfig.value.stt))

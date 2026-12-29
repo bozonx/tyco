@@ -138,6 +138,16 @@ impl NetworkPolicy {
         secrets
     }
 
+    /// Resolved origins configured for the `billing` provider on this device.
+    pub fn billing_origins(&self) -> Vec<String> {
+        self.provider_secret_origins
+            .get("llm.billing")
+            .and_then(|origin| origin.as_ref())
+            .into_iter()
+            .cloned()
+            .collect()
+    }
+
     pub fn ensure_allowed(
         &self,
         protocol: Protocol,

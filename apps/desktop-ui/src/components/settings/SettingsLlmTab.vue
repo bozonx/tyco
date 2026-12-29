@@ -18,7 +18,20 @@
           :can-use-variables="Boolean(userConfig.isInDevelopment)"
           :settings="settings"
           :secrets="secretsStore.secrets"
+          :billing-auth="
+            provider.type === 'billing' ? billingAuthStore.status : undefined
+          "
+          :billing-auth-busy="
+            provider.type === 'billing' ? billingAuthStore.isBusy : undefined
+          "
+          :billing-auth-error="
+            provider.type === 'billing' ? billingAuthStore.error : undefined
+          "
           @update="Object.assign(provider, $event)"
+          @sign-in="void handleBillingSignIn()"
+          @cancel-sign-in="void billingAuthStore.cancelSignIn()"
+          @sign-out="void billingAuthStore.signOut()"
+          @refresh-account="void billingAuthStore.refreshAccount()"
         />
       </div>
     </SettingsSection>
@@ -136,6 +149,7 @@ import {
   mergeBillingSttModels,
 } from '../../lib/stt/billing-stt-models'
 import { withProviderVariables } from '../../lib/variables/command-variables'
+import { useBillingAuthStore } from '../../stores/billing-auth'
 import { useSecretsStore } from '../../stores/secrets'
 import FieldNumber from '../common/FieldNumber.vue'
 import FieldRow from '../common/FieldRow.vue'
@@ -185,6 +199,7 @@ const visibleTasks = computed(() =>
 )
 const { toastKey, toastError, toastText } = useToast()
 const settingsVariables = useSettingsVariables()
+const billingAuthStore = useBillingAuthStore()
 const secretsStore = useSecretsStore()
 const tauriFetch = createTauriTransport(tauriNetIpc).fetch
 const checkLlmConnection = createLlmConnectionChecker({
@@ -209,13 +224,13 @@ const settings = createLlmSettingsModel({
     const models = await fetchBillingModels({
       fetch: tauriFetch,
       baseUrl: provider.baseUrl,
-      hasKey: hasKey(provider.id),
+      hasKey: billingAuthStore.isSignedIn || hasKey(provider.id),
     })
     try {
       const sttModels = await fetchBillingSttModels({
         fetch: tauriFetch,
         baseUrl: provider.baseUrl,
-        hasKey: hasKey(provider.id),
+        hasKey: billingAuthStore.isSignedIn || hasKey(provider.id),
       })
       userConfig.value.stt = mergeBillingSttModels(
         userConfig.value.stt,
@@ -354,7 +369,10 @@ function providerName(id: string) {
   return provider ? providerLabel(provider) : id
 }
 function hasKey(providerId: string) {
-  return Object.hasOwn(secretsStore.secrets, llmSecretId(providerId))
+  return (
+    (providerId === 'billing' && billingAuthStore.isSignedIn) ||
+    Object.hasOwn(secretsStore.secrets, llmSecretId(providerId))
+  )
 }
 
 const jinaKeyDraft = ref('')
@@ -394,12 +412,22 @@ function setMaxToolSteps(text: string) {
   if (!maxToolStepsError.value) llm.value.maxToolSteps = steps
 }
 
+async function handleBillingSignIn() {
+  const result = await billingAuthStore.signIn()
+  if (result?.state === 'signedIn') {
+    const billing = llm.value.providers.find((item) => item.id === 'billing')
+    if (billing) void settings.syncBillingModels(billing)
+  }
+}
+
 onMounted(() => {
-  secretsStore
-    .refreshSecrets()
+  void Promise.all([
+    billingAuthStore.refreshStatus().catch(() => undefined),
+    secretsStore.refreshSecrets(),
+  ])
     .then(() => {
       const billing = llm.value.providers.find((item) => item.id === 'billing')
-      if (billing && hasKey('billing')) {
+      if (billing && (billingAuthStore.isSignedIn || hasKey('billing'))) {
         void settings.syncBillingModels(billing)
       }
     })

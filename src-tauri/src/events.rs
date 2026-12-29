@@ -124,6 +124,9 @@ desktop_events! {
     /// main window.
     SubtitlesHidden = "app://subtitles-hidden" =>
         Option<crate::services::runtime::subtitles_window::WindowGeometry>;
+    /// The Billing OAuth sign-in state changed.
+    BillingAuthChanged = "app://billing-auth-changed" =>
+        crate::services::billing_auth::BillingAuthStatus;
 }
 
 /// A text handed over to the editor of the main window.

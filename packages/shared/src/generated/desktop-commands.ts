@@ -15,6 +15,7 @@ import type {
   AiWebToolOutput,
   AiWebToolRequest,
   AudioInputDevice,
+  BillingAuthStatus,
   CaptureSource,
   Chat,
   ChatAttachment,
@@ -150,6 +151,7 @@ export interface DesktopCommands {
   }
   cancel_ai_http_request: { args: { runId: string }; result: boolean }
   cancel_ai_web_tool: { args: { runId: string }; result: boolean }
+  cancel_billing_sign_in: { args: undefined; result: void }
   cancel_external_job: { args: { id: string }; result: void }
   cancel_net_task: { args: { id: number }; result: void }
   cancel_screenshot_crop: {
@@ -242,6 +244,7 @@ export interface DesktopCommands {
     result: SelectionFinishStatus
   }
   get_ai_profile: { args: { id: string }; result: AiProfile }
+  get_billing_auth_status: { args: undefined; result: BillingAuthStatus }
   get_chat: {
     args: { id: string; importId?: string | null; profileId?: string | null }
     result: Chat | null
@@ -427,6 +430,7 @@ export interface DesktopCommands {
   read_dropped_file: { args: { path: string }; result: ArrayBuffer }
   rebind_hotkeys: { args: undefined; result: void }
   reclaim_quick_keyboard: { args: { activationId: number }; result: void }
+  refresh_billing_account: { args: undefined; result: BillingAuthStatus }
   release_deleted_chat_images: { args: { id: string }; result: void }
   release_dialog_recordings: { args: { id: string }; result: void }
   relink_ai_workspace: {
@@ -621,6 +625,8 @@ export interface DesktopCommands {
     result: void
   }
   show_subtitles: { args: { geometry?: WindowGeometry | null }; result: void }
+  sign_in_billing: { args: undefined; result: BillingAuthStatus }
+  sign_out_billing: { args: undefined; result: BillingAuthStatus }
   start_command_run: {
     args: { commandId: string; text?: string | null }
     result: ExternalJob

@@ -3,17 +3,21 @@
 
 use serde::Deserialize;
 use tauri::ipc::{Channel, InvokeResponseBody};
-use tauri::{AppHandle, State, WebviewWindow};
+use tauri::{AppHandle, Manager, State, WebviewWindow};
 use ts_rs::TS;
 
 use crate::errors::AppError;
 use crate::ipc::BinaryRequest;
+use crate::services::billing_auth::BillingAuthService;
 use crate::services::net::authorization::NetworkPolicy;
 use crate::services::net::http::FetchRequest;
 use crate::services::net::socket::{SocketCommand, SocketRequest};
 use crate::services::net::NetState;
-use crate::services::secrets::{with_store, SecretStore};
+use crate::services::secrets::{with_store, SecretEntry, SecretStore, Secrets};
 use crate::state::AppState;
+
+const BILLING_SECRET_ID: &str = "llm.billing";
+const BILLING_SECRET_REF: &str = "tyco-secret:llm.billing";
 
 /// Starts a request and returns its id at once; the response arrives through
 /// `on_event`. A request that cannot be sent at all — a bad URL, a secret for
@@ -28,11 +32,15 @@ pub async fn start_fetch(
     request: FetchRequest,
     on_event: Channel<InvokeResponseBody>,
 ) -> Result<u64, AppError> {
+    let policy = network_policy(&app, &app_state);
+    let url = request.url.clone();
+    let headers = request.headers.clone();
+    let origins = policy.billing_origins();
     crate::services::net::gateway::fetch(
         &net,
         window.label(),
-        network_policy(&app, &app_state),
-        with_store(&app, SecretStore::snapshot),
+        policy,
+        resolve_secrets_for_request(&app, origins, url, headers),
         request,
         on_event,
     )
@@ -61,11 +69,15 @@ pub async fn open_socket(
     request: SocketRequest,
     on_event: Channel<InvokeResponseBody>,
 ) -> Result<u64, AppError> {
+    let policy = network_policy(&app, &app_state);
+    let url = request.url.clone();
+    let headers = request.headers.clone();
+    let origins = policy.billing_origins();
     crate::services::net::gateway::open_socket(
         &net,
         window.label(),
-        network_policy(&app, &app_state),
-        with_store(&app, SecretStore::snapshot),
+        policy,
+        resolve_secrets_for_request(&app, origins, url, headers),
         request,
         on_event,
     )
@@ -125,4 +137,35 @@ fn network_policy(app: &AppHandle, app_state: &AppState) -> NetworkPolicy {
         &config,
         &crate::services::storage::variable_values(app, &config),
     )
+}
+
+fn references_billing_secret(url: &str, headers: &[(String, String)]) -> bool {
+    url.contains(BILLING_SECRET_REF)
+        || url.contains("tyco-secret%3Allm.billing")
+        || headers
+            .iter()
+            .any(|(_, value)| value.contains(BILLING_SECRET_REF))
+}
+
+async fn resolve_secrets_for_request(
+    app: &AppHandle,
+    billing_origins: Vec<String>,
+    url: String,
+    headers: Vec<(String, String)>,
+) -> Result<Secrets, AppError> {
+    let mut secrets = with_store(app, SecretStore::snapshot).await?;
+    if references_billing_secret(&url, &headers) {
+        if let Some(auth) = app.try_state::<BillingAuthService>() {
+            if let Some(access_token) = auth.get_valid_access_token().await? {
+                secrets.insert(
+                    BILLING_SECRET_ID.to_owned(),
+                    SecretEntry {
+                        value: access_token,
+                        origins: billing_origins,
+                    },
+                );
+            }
+        }
+    }
+    Ok(secrets)
 }

@@ -6,6 +6,7 @@ pub mod ai_files;
 pub mod ai_http;
 pub mod ai_web;
 pub mod ai_workspace;
+pub mod billing_auth;
 pub mod chat_images;
 pub mod chats;
 pub mod desktop_state;

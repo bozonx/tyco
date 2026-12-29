@@ -22,6 +22,7 @@ import { APP_ROUTES, isQuickWindowMode } from '../lib/navigation/routes'
 import { createSettingsShutdown } from '../lib/settings/settings-shutdown'
 import { browserStorage } from '../lib/ui/browser-storage'
 import { useAiProfilesStore } from '../stores/ai-profiles'
+import { useBillingAuthStore } from '../stores/billing-auth'
 import { useChatStore, useProfileChatStore } from '../stores/chat'
 import { useCloseWindowStore } from '../stores/close-window'
 import {
@@ -340,16 +341,40 @@ export function useAppRuntime() {
     goToEditor: appNavigation.goToEditor,
     resetMainWindow: mainWindowReset.reset,
   })
+  let stopBillingAuthListener: (() => void) | undefined
   onMounted(() => {
     void controller.start().then(() => {
       if (isQuickWindow) return
-      void useSecretsStore()
-        .refreshSecrets()
+      const billingAuthStore = useBillingAuthStore()
+      void desktopClient
+        .listen(DESKTOP_EVENTS.BILLING_AUTH_CHANGED, (status) => {
+          billingAuthStore.applyStatus(status)
+          void useSecretsStore()
+            .refreshSecrets()
+            .then(() => {
+              if (status.state === 'signedIn') {
+                return useLlmStore().syncBillingModels()
+              }
+              return undefined
+            })
+            .catch(() => undefined)
+        })
+        .then((unlisten) => {
+          stopBillingAuthListener = unlisten
+        })
+        .catch(() => undefined)
+      void Promise.all([
+        billingAuthStore.refreshStatus().catch(() => undefined),
+        useSecretsStore().refreshSecrets(),
+      ])
         .then(() => useLlmStore().syncBillingModels())
         .catch(() => undefined)
     })
   })
-  onUnmounted(controller.stop)
+  onUnmounted(() => {
+    stopBillingAuthListener?.()
+    controller.stop()
+  })
 
   return { settingsShutdown, t, isQuickWindow, navPanelStore }
 }

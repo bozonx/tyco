@@ -58,6 +58,7 @@
     "allow-search-chats",
     "allow-get-secret-statuses",
     "allow-get-secret-vault-state",
+    "allow-get-billing-auth-status",
     "allow-set-editor-history-item-result",
     "allow-set-editor-history-item-failure",
     "allow-set-editor-history-item-applied",

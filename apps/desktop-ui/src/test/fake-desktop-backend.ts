@@ -4,6 +4,7 @@ import {
   DEFAULT_USER_CONFIG,
   DEFAULT_USER_DATA_STATE,
   ActivationMode,
+  type BillingAuthStatus,
   type Chat,
   type DesktopActivationState,
   type DesktopEventPayloads,
@@ -86,6 +87,7 @@ export class FakeDesktopBackend {
   history: EditorHistoryItem[]
   chats: Chat[]
   dialogs: Dialog[]
+  billingAuth: BillingAuthStatus
 
   private revision = 1
   private nextId = 1
@@ -123,6 +125,7 @@ export class FakeDesktopBackend {
     this.history = structuredClone(options.history ?? [])
     this.chats = structuredClone(options.chats ?? [])
     this.dialogs = structuredClone(options.dialogs ?? [])
+    this.billingAuth = { state: 'signedOut', account: null, isConfigured: true }
     this.installDefaultHandlers()
   }
 
@@ -432,8 +435,67 @@ export class FakeDesktopBackend {
     this.handle('open_ai_profile_memory_journal', () => undefined)
     this.handle('delete_ai_profile_memory_journal', () => undefined)
     this.handle('list_installed_plugins', () => [])
-    this.handle('get_secret_statuses', () => ({}))
+    this.handle('get_secret_statuses', () => {
+      const statuses: DesktopCommandResult<'get_secret_statuses'> = {}
+      if (this.billingAuth.state === 'signedIn') {
+        statuses['llm.billing'] = {
+          origins: ['http://localhost:3011'],
+          available: true,
+        }
+      }
+      return statuses
+    })
     this.handle('get_secret_vault_state', () => 'available')
+    this.handle('get_billing_auth_status', () =>
+      structuredClone(this.billingAuth)
+    )
+    this.handle('sign_in_billing', async () => {
+      this.billingAuth = {
+        state: 'signedIn',
+        account: {
+          accountId: 'acc-test',
+          email: 'tester@example.com',
+          displayName: 'Test User',
+          status: 'active',
+          products: [
+            {
+              productId: 'prod-tyco',
+              productCode: 'tyco',
+              productName: 'TyCo',
+              balanceMilli: 5000,
+              heldMilli: 0,
+              debtMilli: 0,
+            },
+          ],
+        },
+        isConfigured: true,
+      }
+      await this.emitEvent(
+        DESKTOP_EVENTS.BILLING_AUTH_CHANGED,
+        structuredClone(this.billingAuth)
+      )
+      return structuredClone(this.billingAuth)
+    })
+    this.handle('cancel_billing_sign_in', noop)
+    this.handle('sign_out_billing', async () => {
+      this.billingAuth = {
+        state: 'signedOut',
+        account: null,
+        isConfigured: true,
+      }
+      await this.emitEvent(
+        DESKTOP_EVENTS.BILLING_AUTH_CHANGED,
+        structuredClone(this.billingAuth)
+      )
+      return structuredClone(this.billingAuth)
+    })
+    this.handle('refresh_billing_account', async () => {
+      await this.emitEvent(
+        DESKTOP_EVENTS.BILLING_AUTH_CHANGED,
+        structuredClone(this.billingAuth)
+      )
+      return structuredClone(this.billingAuth)
+    })
     this.handle('get_hotkey_provider_info', () => ({
       provider: 'global-shortcut',
       canConfigure: true,

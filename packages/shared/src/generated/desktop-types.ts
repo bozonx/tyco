@@ -1,6 +1,6 @@
 // Generated from src-tauri by scripts/generate-desktop-commands.mjs.
 // Do not edit: run pnpm generate:desktop.
-// Source hash: d2d04045e7f6c7ec952c694f6295d016ce21ca4d542ee9a5d4d2846065209015
+// Source hash: 977aa0cdba5409ab89346eb579e80c961d4813558330adea424e60bf1c27c39c
 import type { PluginManifest } from '@tyco/plugin-sdk'
 import type { ChatMessagePart } from '../desktop/chat'
 import type { UserConfig } from '../user-config'
@@ -369,6 +369,32 @@ export type AudioAppsEvent = { type: 'apps'; apps: Array<AudioApp> }
 
 /** An input device (microphone) available on this machine. */
 export type AudioInputDevice = { id: string; label: string; isDefault: boolean }
+
+export type BillingAccountInfo = {
+  accountId: string
+  email: string | null
+  displayName: string | null
+  status: string
+  products: Array<BillingProductBalance>
+}
+
+export type BillingAuthState =
+  'signedOut' | 'signingIn' | 'signedIn' | 'vaultUnavailable'
+
+export type BillingAuthStatus = {
+  state: BillingAuthState
+  account: BillingAccountInfo | null
+  isConfigured: boolean
+}
+
+export type BillingProductBalance = {
+  productId: string
+  productCode: string
+  productName: string
+  balanceMilli: number
+  heldMilli: number
+  debtMilli: number
+}
 
 /** What ended a capture with an error. */
 export type CaptureFailureKind = 'microphone' | 'playback' | 'backlog'
@@ -1813,4 +1839,5 @@ export interface DesktopEventPayloads {
   'app://subtitles-changed': SubtitlesView
   'app://subtitles-action-requested': SubtitlesAction
   'app://subtitles-hidden': WindowGeometry | null
+  'app://billing-auth-changed': BillingAuthStatus
 }

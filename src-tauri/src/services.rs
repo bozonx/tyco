@@ -6,6 +6,7 @@ pub mod ai_tools;
 pub mod ai_workspace;
 pub mod atomic_file;
 pub mod background;
+pub mod billing_auth;
 pub mod chat_images;
 pub mod clock;
 pub mod custom_actions;

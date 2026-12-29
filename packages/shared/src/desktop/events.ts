@@ -52,6 +52,8 @@ export const DESKTOP_EVENTS = {
   SUBTITLES_ACTION_REQUESTED: 'app://subtitles-action-requested',
   /** The strip hidden by the desktop, with where it was; to the main window */
   SUBTITLES_HIDDEN: 'app://subtitles-hidden',
+  /** The Billing OAuth sign-in state changed */
+  BILLING_AUTH_CHANGED: 'app://billing-auth-changed',
 } as const satisfies Record<string, DesktopEventName>
 
 export type DesktopEventName = keyof DesktopEventPayloads
