@@ -204,7 +204,10 @@ itself never runs), and an optional `modelId`. Both `core.aiTask` and
 `core.profileTask` inherit `llm.tasks.aiTask.modelId` when the command has no
 `modelId`. An unavailable explicit model blocks the run. The step limit of AI
 commands is configured globally via
-`commandAiMaxSteps` (1–50; `llm.maxToolSteps` when absent). The top-level
+`commandAiMaxSteps` (1–50; `llm.maxToolSteps` when absent). A root run and
+its nested commands share this tool-call limit. A run with a limit of `N`
+can use up to `2N + 1` model steps across the tree, allowing for a separate
+answer from each child. The top-level
 `tools.sources` switches plugin and MCP tool sources off everywhere, by
 `<kind>:<id>`; `tools.sensitiveFiles` (`access`, `patterns`, both optional with
 defaults in code) sets what the file tools do with files that may hold secrets,
@@ -274,7 +277,10 @@ and `{{TEXT}}` / `{{SELECTION}}` inside values remain literal. Missing nested
 dependencies and cycles stop the run. Unused invalid variables do not block
 unrelated commands; only successfully resolved values enter a script's
 environment. Renaming a variable updates references in local variable values,
-commands and provider URLs; deletion also counts dependent variables. A
+commands and provider URLs. The synced declaration keeps its previous names
+so device values that still use one can resolve it to the same declaration.
+Previous names are reserved while the declaration exists. Deletion also
+counts dependent variables. A
 variable without a value on this device (or not declared) stops the run, and the
 error names it; an empty value is never put in quietly. The escaping follows the
 place, as for `{{TEXT}}`:

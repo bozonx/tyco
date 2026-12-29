@@ -356,6 +356,14 @@ fn validate_references(config: &Value) -> Result<(), AppError> {
             return Err(invalid_field("variables.name"));
         }
     }
+    for variable in config["variables"].as_array().into_iter().flatten() {
+        for old in variable["previousNames"].as_array().into_iter().flatten() {
+            let old = old.as_str().unwrap_or_default();
+            if !is_user_variable_name(old) || !names.insert(old.to_owned()) {
+                return Err(invalid_field("variables.previousNames"));
+            }
+        }
+    }
     let transformations = ids(config, "/transformations/items");
     let stylings = ids(config, "/styling/items");
     let prompts = ids(config, "/chatPrompts/items");
@@ -916,6 +924,17 @@ fn retain_user_variables(config: &mut Value) {
         let name = variable["name"].as_str().unwrap_or_default();
         is_user_variable_name(name) && names.insert(name.to_ascii_uppercase())
     });
+    for variable in variables {
+        if let Some(previous) = variable
+            .get_mut("previousNames")
+            .and_then(Value::as_array_mut)
+        {
+            previous.retain(|old| {
+                old.as_str()
+                    .is_some_and(|old| is_user_variable_name(old) && names.insert(old.to_owned()))
+            });
+        }
+    }
 }
 
 fn is_device_schema(schema: &Value) -> bool {

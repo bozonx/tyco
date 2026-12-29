@@ -4,6 +4,7 @@ export const DESKTOP_EVENTS = {
   QUIT_REQUESTED: 'app://quit-requested',
   QUIT_CANCELLED: 'app://quit-cancelled',
   PLUGINS_CHANGED: 'app://plugins-changed',
+  SECRETS_CHANGED: 'app://secrets-changed',
   /** Relative paths changed by synchronization, or local workspace writes */
   STORAGE_CHANGED: 'app://storage-changed',
   STATE_CHANGED: 'app://state-changed',

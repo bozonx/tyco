@@ -96,6 +96,7 @@
         :tools="profile.tools"
         :catalog="desktopStore.userConfig?.tools"
         :current-platform="desktopStore.userData?.platform"
+        :revision="operationsStore.recipientRevision"
         @update="changeSettings({ tools: $event })"
       />
 
@@ -232,6 +233,7 @@ import {
 } from '../../lib/settings/settings-navigation'
 import { useAiProfilesStore } from '../../stores/ai-profiles'
 import { useDesktopStore } from '../../stores/desktop'
+import { useOperationsStore } from '../../stores/operations'
 import { useSecretsStore } from '../../stores/secrets'
 import Badge from '../common/Badge.vue'
 import Button from '../common/Button.vue'
@@ -344,6 +346,7 @@ const { t } = useI18n()
 const { toastError } = useToast()
 const aiProfilesStore = useAiProfilesStore()
 const desktopStore = useDesktopStore()
+const operationsStore = useOperationsStore()
 
 const commands = computed(() => desktopStore.userConfig?.commands ?? [])
 

@@ -1,3 +1,4 @@
+import type { CommandRunBudget } from '../operations/operation-types'
 import type { EditorInputSnapshot } from '@tyco/plugin-sdk'
 import type { CommandOutputAction, CommandRunSource } from '@tyco/shared'
 
@@ -53,6 +54,7 @@ export interface InvocationOptions {
   isQuiet?: boolean
   /** The AI commands that led to this run, see `HostOperationCall` */
   callerCommandIds?: readonly string[]
+  commandBudget?: CommandRunBudget
   /** Whether to report successful execution to the user (e.g. via toast) */
   notifySuccess?: boolean
   /** Whether to report failed execution to the user via toast (default true) */

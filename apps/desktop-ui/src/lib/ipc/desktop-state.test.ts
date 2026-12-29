@@ -299,7 +299,7 @@ describe('saved config', () => {
       ...(JSON.parse(JSON.stringify(stored)) as typeof stored),
       editor: { ...stored.editor, submitKey: 'Ctrl+Enter' as const },
     }
-    model.setExecutionConfig(runConfig)
+    const release = model.setExecutionConfig(runConfig)
     expect(model.userConfig.value.editor.submitKey).toBe('Ctrl+Enter')
     expect(model.savedUserConfig.value).toBe(stored)
     // a patch is stored over the saved config, never over the run's one
@@ -314,5 +314,8 @@ describe('saved config', () => {
     expect(baseConfig).toBe(stored)
     expect(userConfig.editor.submitKey).toBe(stored.editor.submitKey)
     expect(userConfig.aiVaults.attached[0]?.path).toBe('/vault')
+    expect(model.userConfig.value).toBe(runConfig)
+    release()
+    expect(model.userConfig.value).toBe(model.savedUserConfig.value)
   })
 })

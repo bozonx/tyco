@@ -3,7 +3,7 @@ import {
   variableNameIssue,
   variableReferences,
   resolveVariables,
-  variableSecretRef,
+  variableValuesOf,
   type CommandConfig,
   type HttpCommandSettings,
   type LlmProvider,
@@ -267,14 +267,7 @@ export function variableReferenceIssues(
   options: VariableReferenceOptions = {}
 ): VariableReferenceIssue[] {
   const hasSecretValue = options.hasSecretValue ?? (() => true)
-  const values = Object.fromEntries(
-    config.variables.flatMap((variable) => {
-      if (variable.isSecret)
-        return [[variable.name, variableSecretRef(variable.id)]]
-      const value = config.variableValues[variable.id]
-      return value?.trim() ? [[variable.name, value]] : []
-    })
-  )
+  const values = { ...variableValuesOf(config, { userDir: '', deviceId: '' }) }
   for (const name of builtinNames) values[name] = ''
   const referenced = templates.flatMap(variableReferences)
   const resolved = resolveVariables(referenced, values)

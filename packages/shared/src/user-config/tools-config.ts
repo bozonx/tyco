@@ -31,6 +31,8 @@ export interface ToolRef {
   sourceId: string
   /** The whole source when absent */
   toolName?: string
+  /** The approved behavior of a library command. */
+  recipientRevision?: string
 }
 
 /**

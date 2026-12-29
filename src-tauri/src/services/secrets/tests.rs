@@ -186,6 +186,30 @@ fn status_never_carries_values() {
 }
 
 #[test]
+fn a_secret_variable_has_a_new_opaque_revision_when_rotated() {
+    let (_directory, path) = temp_secrets_path("secret-revision");
+    let vault = Arc::new(FakeVault::default());
+    let store = load_with(&path, &vault);
+    store.set("var.hook", "https://first.test", None).unwrap();
+    let original = store.status()["var.hook"].revision.clone().unwrap();
+    let reloaded = load_with(&path, &vault);
+    assert_eq!(
+        reloaded.status()["var.hook"].revision.as_ref(),
+        Some(&original)
+    );
+    reloaded
+        .set("var.hook", "https://second.test", None)
+        .unwrap();
+    assert_ne!(
+        reloaded.status()["var.hook"].revision.as_ref(),
+        Some(&original)
+    );
+    assert!(!serde_json::to_string(&reloaded.status())
+        .unwrap()
+        .contains("second.test"));
+}
+
+#[test]
 fn values_go_to_the_vault_and_not_to_the_file() {
     let (_directory, path) = temp_secrets_path("vault");
     let vault = Arc::new(FakeVault::default());
@@ -273,6 +297,7 @@ fn a_secret_of_an_unreachable_vault_stays_listed() {
     assert_eq!(
         offline.status()["llm.google"],
         SecretStatus {
+            revision: None,
             origins: vec![String::from("https://generativelanguage.googleapis.com")],
             is_available: false,
         }

@@ -8,7 +8,7 @@ import {
   type SessionState,
   type TextInsertionStatus,
 } from '@tyco/shared'
-import { computed, ref } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import type { DesktopCall, DesktopInvoker } from './ipc-model'
 
 export interface DesktopStateDependencies {
@@ -37,6 +37,7 @@ export function createDesktopStateModel(deps: DesktopStateDependencies) {
   // the config of the last snapshot: a run with its own config never
   // changes what the settings edit and save over
   const savedUserConfig = ref<UserConfig>(desktopState.value.userConfig)
+  const executionConfig = shallowRef<{ config: UserConfig }>()
   const hasDesktopSnapshot = ref(false)
   let sessionStateWrites: Promise<unknown> = Promise.resolve()
 
@@ -122,11 +123,15 @@ export function createDesktopStateModel(deps: DesktopStateDependencies) {
   }
 
   /**
-   * Runs with `userConfig` until the next snapshot: an external run brings the
-   * config it was started with
+   * Holds the claimed configuration for the lifetime of a run while saved
+   * settings continue to receive snapshots.
    */
   const setExecutionConfig = (userConfig: UserConfig) => {
-    desktopState.value = { ...desktopState.value, userConfig }
+    const run = { config: userConfig }
+    executionConfig.value = run
+    return () => {
+      if (executionConfig.value === run) executionConfig.value = undefined
+    }
   }
 
   return {
@@ -135,7 +140,9 @@ export function createDesktopStateModel(deps: DesktopStateDependencies) {
     canInsertIntoWindow,
     insertTargetAppName,
     desktopState,
-    userConfig: computed(() => desktopState.value.userConfig),
+    userConfig: computed(
+      () => executionConfig.value?.config ?? desktopState.value.userConfig
+    ),
     /** The stored config, without the config of a run in progress */
     savedUserConfig: computed(() => savedUserConfig.value),
     sessionState: computed(() => desktopState.value.sessionState),

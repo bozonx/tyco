@@ -36,7 +36,19 @@ pub(super) fn ensure_run_context(
     };
     run_binding::ensure_bound(context, run, |root| {
         let config = app.state::<AppState>().user_config();
-        run_binding::reachable_commands(&config, root)
+        let Some(captured) = app.state::<ExternalJobs>().execution_config(is_quiet) else {
+            return run_binding::Reach::new();
+        };
+        let catalog = app
+            .state::<crate::services::external::command_library::OperationCatalogState>()
+            .get();
+        let current = run_binding::reachable_commands(&config, catalog.as_ref(), root);
+        let original = run_binding::reachable_commands(&captured, catalog.as_ref(), root);
+        current
+            .intersection(&original)
+            .filter(|id| run_binding::execution_settings_match(&config, &captured, id))
+            .cloned()
+            .collect()
     })
 }
 

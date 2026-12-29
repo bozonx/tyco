@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import type { CommandConfig, ProfileToolSettings } from '@tyco/shared'
 
+import { commandRecipientRevision } from '../../lib/commands/command-revision'
 import Button from '../common/Button.vue'
 import SegmentedControl from '../common/SegmentedControl.vue'
 import SettingsProfileCommandTools from './SettingsProfileCommandTools.vue'
@@ -87,8 +88,10 @@ describe('SettingsProfileCommandTools', () => {
     expect(lastUpdate(wrapper)).toEqual({
       sources: {},
       tools: {
-        'commands:commands:cmd-1': 'allow',
-        'commands:commands:cmd-3': 'allow',
+        [`commands:commands:cmd-1:${commandRecipientRevision(commandWithDesc)}`]:
+          'allow',
+        [`commands:commands:cmd-3:${commandRecipientRevision(commandTwo)}`]:
+          'allow',
       },
     })
     wrapper

@@ -9,10 +9,12 @@ import { desktopClient } from './lib/desktop/client'
 import { clientLogger } from './lib/logger'
 import { useDesktopStore } from './stores/desktop'
 import { useQuietRunStore } from './stores/quiet-run'
+import { useSecretsStore } from './stores/secrets'
 import { DESKTOP_EVENTS } from '@tyco/shared'
 
 const quietRun = useQuietRunStore()
 const desktop = useDesktopStore()
+const secrets = useSecretsStore()
 const listeners: (() => void)[] = []
 let disposed = false
 
@@ -27,6 +29,11 @@ onMounted(async () => {
       else listeners.push(stop)
     }
     await Promise.all([
+      subscribe(
+        desktopClient.listen(DESKTOP_EVENTS.SECRETS_CHANGED, () =>
+          secrets.refreshSecrets().catch(() => undefined)
+        )
+      ),
       subscribe(
         desktopClient.listen(DESKTOP_EVENTS.QUIET_RUN_CHANGED, quietRun.update)
       ),

@@ -180,9 +180,7 @@
                 class="ai-tool-row-icon"
                 aria-hidden="true"
               />
-              <span class="ai-tool-row-label">{{
-                toolRef.toolName ?? toolRef.sourceId
-              }}</span>
+              <span class="ai-tool-row-label">{{ toolRefLabel(toolRef) }}</span>
               <Badge tone="muted">{{ t('commands.aiToolUnavailable') }}</Badge>
             </div>
             <IconButton
@@ -566,7 +564,10 @@ const candidateGroups = computed<ToolCandidateGroup[]>(() => {
               }))
         )
         .map((command): ToolCandidate => ({
-          ref: commandToolRef(command.id),
+          ref: commandToolRef(
+            command.id,
+            operationsStore.recipientRevision(command, props.userConfig)
+          ),
           label: commandLabel(command),
           annotations: COMMAND_TOOL,
         })),
@@ -636,6 +637,7 @@ const profileToolsToAdd = computed(() => {
       .map((item) => ({
         source: COMMANDS_SOURCE,
         name: item.ref.toolName!,
+        recipientRevision: item.ref.recipientRevision,
         annotations: {},
       })),
   ]
@@ -660,7 +662,7 @@ const sourceAnnotations = (items: readonly ToolCandidate[]) => ({
 })
 function sourceCandidate(group: ToolCandidateGroup): ToolCandidate | undefined {
   const first = group.items[0]
-  if (!first) return undefined
+  if (!first || first.ref.sourceKind === 'commands') return undefined
   const { sourceKind, sourceId } = first.ref
   return {
     ref: { sourceKind, sourceId },
@@ -677,14 +679,25 @@ const pickerGroups = computed(() =>
   })
 )
 
+const toolRefLabel = (ref: ToolRef) =>
+  candidates.value.find(
+    (item) =>
+      item.ref.sourceKind === ref.sourceKind &&
+      item.ref.sourceId === ref.sourceId &&
+      item.ref.toolName === ref.toolName
+  )?.label ??
+  ref.toolName ??
+  ref.sourceId
+
 const refKey = (ref: ToolRef) =>
-  [ref.sourceKind, ref.sourceId, ref.toolName ?? ''].join(':')
+  [ref.sourceKind, ref.sourceId, ref.toolName, ref.recipientRevision].join(':')
 
 const isSelected = (ref: ToolRef) =>
   whitelistHas(
     toolRefs.value,
     { kind: ref.sourceKind, id: ref.sourceId },
-    ref.toolName ?? ''
+    ref.toolName ?? '',
+    ref.recipientRevision
   )
 
 const selectedCandidates = computed(() => {
@@ -708,7 +721,8 @@ const unavailable = computed(() =>
       !candidates.value.some(
         (item) =>
           isSameToolRef(item.ref, ref) ||
-          (ref.toolName === undefined &&
+          (ref.sourceKind !== 'commands' &&
+            ref.toolName === undefined &&
             item.ref.sourceKind === ref.sourceKind &&
             item.ref.sourceId === ref.sourceId)
       )
@@ -719,6 +733,7 @@ function toggleTool(ref: ToolRef, isAllowed: boolean) {
   // a whole source on the list is split into its tools to take one off
   const expanded = toolRefs.value.flatMap((item) =>
     !profileConfig.value &&
+    item.sourceKind !== 'commands' &&
     item.toolName === undefined &&
     item.sourceKind === ref.sourceKind &&
     item.sourceId === ref.sourceId
@@ -734,6 +749,14 @@ function toggleTool(ref: ToolRef, isAllowed: boolean) {
   const others = expanded.filter(
     (item) =>
       !isSameToolRef(item, ref) &&
+      !(
+        isAllowed &&
+        ref.sourceKind === 'commands' &&
+        item.sourceKind === ref.sourceKind &&
+        (item.toolName === undefined ||
+          (item.toolName === ref.toolName &&
+            item.recipientRevision === undefined))
+      ) &&
       !(
         isAllowed &&
         ref.toolName === undefined &&

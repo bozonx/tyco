@@ -95,7 +95,7 @@ function transformTool(
     annotations: {
       readOnlyHint: true,
       destructiveHint: false,
-      openWorldHint: false,
+      openWorldHint: true,
     },
     ...tool,
     inputSchema: TEXT_INPUT_SCHEMA,

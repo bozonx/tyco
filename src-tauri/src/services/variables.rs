@@ -102,12 +102,35 @@ impl VariableValues {
     pub fn of(config: &Value, builtins: &Builtins) -> Self {
         let values = &config["variableValues"];
         let declared = || config["variables"].as_array().into_iter().flatten();
+        let current_names: HashSet<_> = declared()
+            .filter_map(|variable| variable["name"].as_str())
+            .collect();
+        let previous_names: BTreeMap<_, _> = declared()
+            .filter_map(|variable| {
+                let name = variable["name"].as_str()?;
+                Some((name, variable["previousNames"].as_array()?))
+            })
+            .flat_map(|(name, previous)| {
+                previous
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .map(move |old| (old, name))
+            })
+            .filter(|(old, _)| !current_names.contains(old) && !old.starts_with(BUILTIN_PREFIX))
+            .collect();
         let user = declared()
             .filter(|variable| !is_secret(variable))
             .filter_map(|variable| {
                 let name = variable["name"].as_str()?;
                 let value = values[variable["id"].as_str()?].as_str()?;
-                (!value.trim().is_empty()).then(|| (name.to_owned(), value.to_owned()))
+                (!value.trim().is_empty()).then(|| {
+                    let value = fill_references(value, |old| {
+                        previous_names
+                            .get(old)
+                            .map(|current| format!("{{{{var:{current}}}}}"))
+                    });
+                    (name.to_owned(), value)
+                })
             })
             .collect();
         let secret_ids = declared()
@@ -471,6 +494,27 @@ mod tests {
                 (String::from("TYCO_VAR_NOTES_DIR"), String::from("/n")),
             ]
         );
+    }
+
+    #[test]
+    fn device_values_use_the_current_name_of_a_synced_variable() {
+        let config = json!({
+            "variables": [
+                {"id": "root", "name": "ROOT", "previousNames": ["OLD_ROOT"]},
+                {"id": "child", "name": "CHILD"}
+            ],
+            "variableValues": {"root": "/notes", "child": "{{var:OLD_ROOT}}/today"}
+        });
+        let values = VariableValues::of(
+            &config,
+            &Builtins {
+                user_dir: "",
+                device_id: "",
+            },
+        );
+        assert!(values
+            .env("")
+            .contains(&("TYCO_VAR_CHILD".into(), "/notes/today".into())));
     }
 
     #[test]

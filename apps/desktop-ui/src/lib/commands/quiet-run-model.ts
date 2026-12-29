@@ -14,7 +14,9 @@ type QuietRunDependencies = Pick<
   CommandRunSessionDependencies,
   'claim' | 'finish' | 'takesText' | 'logRun' | 'reportError'
 > & {
-  applyUserConfig?: (config: UserConfig) => void | Promise<void>
+  applyUserConfig?: (
+    config: UserConfig
+  ) => (() => void) | void | Promise<(() => void) | void>
   run: (
     command: CommandConfig,
     text: string,
@@ -40,6 +42,7 @@ export function createQuietRunModel(deps: QuietRunDependencies) {
     const controller = new AbortController()
     active = { id: jobId, controller }
     let claimed = false
+    let releaseConfig: (() => void) | void = undefined
     try {
       const payload = await deps.claim(jobId)
       if (!payload) return
@@ -48,7 +51,7 @@ export function createQuietRunModel(deps: QuietRunDependencies) {
         await finishSafe(jobId, { success: false, cancelled: true })
         return
       }
-      await deps.applyUserConfig?.(payload.userConfig)
+      releaseConfig = await deps.applyUserConfig?.(payload.userConfig)
       if (controller.signal.aborted) {
         await finishSafe(jobId, { success: false, cancelled: true })
         return
@@ -110,6 +113,7 @@ export function createQuietRunModel(deps: QuietRunDependencies) {
         }
       }
     } finally {
+      releaseConfig?.()
       if (active?.id === jobId) active = undefined
     }
   }

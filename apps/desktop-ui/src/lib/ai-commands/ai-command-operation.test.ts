@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { CommandConfig } from '@tyco/shared'
 
+import { commandRecipientRevision } from '../commands/command-revision'
 import { createCommand } from '../commands/command-config'
 import { createCommandToolProvider } from '../chat-tools/command-tools'
 import type { LlmStreamEvent, LlmStreamOptions } from '../llm/llm-client'
@@ -10,7 +11,7 @@ import type { LlmPrompt } from '../llm/llm-prompt'
 import {
   TEXT_INPUT_SCHEMA,
   type RegisteredOperation,
-  type OperationCall,
+  type HostOperationCall,
 } from '../operations/operation-types'
 import { commandToolRef } from '../chat-tools/tool-catalog'
 import {
@@ -25,7 +26,10 @@ const aiCommand = (
 ): CommandConfig => ({
   ...createCommand('core.aiTask', id),
   name: id.toUpperCase(),
-  operationConfig: { prompt, tools: allowedCommandIds.map(commandToolRef) },
+  operationConfig: {
+    prompt,
+    tools: allowedCommandIds.map((id) => commandToolRef(id)),
+  },
 })
 
 const script = (id: string): CommandConfig => ({
@@ -109,8 +113,19 @@ function fakeModel(turnsByPrompt: Record<string, Turn[]>) {
 
 function setup(
   commands: CommandConfig[],
-  turnsByPrompt: Record<string, Turn[]> = {}
+  turnsByPrompt: Record<string, Turn[]> = {},
+  maxSteps = 8
 ) {
+  for (const command of commands) {
+    const tools = command.operationConfig.tools
+    if (!Array.isArray(tools)) continue
+    command.operationConfig.tools = tools.map((ref) => {
+      const target = commands.find((item) => item.id === ref.toolName)
+      return target
+        ? commandToolRef(target.id, commandRecipientRevision(target))
+        : ref
+    })
+  }
   const model = fakeModel(turnsByPrompt)
   const ran: { id: string; input: Record<string, unknown> }[] = []
   /** Stands for any tool but AI commands: it says which command it ran */
@@ -133,7 +148,7 @@ function setup(
           ? {
               ...tool,
               owner: { kind: 'core' as const },
-              run: async (call: OperationCall) => {
+              run: async (call: HostOperationCall) => {
                 if (call.command)
                   ran.push({ id: call.command.id, input: call.input })
                 return tool.run(call)
@@ -148,7 +163,7 @@ function setup(
   const tool = createAiCommandOperation({
     stream: model.stream,
     instructions: () => 'App instructions',
-    defaultMaxSteps: () => 8,
+    defaultMaxSteps: () => maxSteps,
     commands: () => commands,
     toolProviders: () => [commandTools],
     getUnavailableReasonKey: (modelId) =>
@@ -159,7 +174,7 @@ function setup(
   const run = (
     command: CommandConfig,
     text = 'the text',
-    extra: Partial<OperationCall> = {}
+    extra: Partial<HostOperationCall> = {}
   ) =>
     tool.run({
       input: { text },
@@ -242,7 +257,7 @@ describe('createAiCommandOperation', () => {
       ...aiCommand('a', ['one']),
       operationConfig: {
         prompt: 'Prompt of a',
-        tools: ['one'].map(commandToolRef),
+        tools: ['one'].map((id) => commandToolRef(id)),
       },
     }
     const { run, calls } = setup([command, script('one')], {
@@ -313,6 +328,25 @@ describe('createAiCommandOperation', () => {
     expect(calls.at(-1)?.offered).toEqual([])
   })
 
+  it('shares the tool budget across parent and child commands', async () => {
+    const parent = aiCommand('a', ['b', 'one'])
+    const child = aiCommand('b', ['one'])
+    const { run, ran } = setup(
+      [parent, child, script('one')],
+      {
+        'Prompt of a': [{ call: 'b' }, { call: 'one' }, 'Parent done'],
+        'Prompt of b': [{ call: 'one' }, 'Child done'],
+      },
+      2
+    )
+
+    expect(await run(parent)).toMatchObject({
+      ok: true,
+      content: 'Parent done',
+    })
+    expect(ran.map(({ id }) => id)).toEqual(['b', 'one'])
+  })
+
   it('leaves out commands that are disabled, gone or cannot run now', async () => {
     const command = aiCommand('a', ['off', 'missing', 'broken', 'one'])
     const { run, calls } = setup(
@@ -365,7 +399,7 @@ describe('createAiCommandOperation', () => {
       getUnavailableReasonKey: () => undefined,
       describeError: (error) => (error as Error).message,
     })
-    const call: OperationCall = {
+    const call: HostOperationCall = {
       input: { text: 'x' },
       config: command.operationConfig,
       source: 'launcher',
@@ -408,11 +442,11 @@ describe('createAiCommandOperation', () => {
         describeError: (error) => (error as Error).message,
         variables: () => variables,
       })
-    const call: OperationCall = {
+    const call: HostOperationCall = {
       input: { text: 'x' },
       config: {
         prompt: 'Look in {{var:NOTES_DIR}}',
-        tools: [].map(commandToolRef),
+        tools: [].map((id) => commandToolRef(id)),
       },
       source: 'launcher',
       signal: new AbortController().signal,

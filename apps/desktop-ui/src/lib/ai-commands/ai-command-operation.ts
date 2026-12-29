@@ -45,6 +45,7 @@ export interface AiCommandOperationDependencies extends AiCommandRunnerDependenc
   toolProviders?: () => readonly ChatToolProvider[]
   /** The sources switched off everywhere */
   toolCatalog?: () => ToolCatalogSettings | undefined
+  liveToolCatalog?: () => ToolCatalogSettings | undefined
 }
 
 export interface ProfileCommandOperationDependencies {
@@ -199,6 +200,7 @@ export function createAiCommandOperation(
           signal: call.signal,
           isQuiet: call.isQuiet,
           callerCommandIds: chain,
+          commandBudget: call.commandBudget,
           runSource: call.source,
           ...(call.command ? { commandId: call.command.id } : {}),
           providers: deps.toolProviders?.() ?? [],
@@ -220,7 +222,7 @@ export function createAiCommandOperation(
                   current.operationId === AI_COMMAND_OPERATION_ID
                     ? aiCommandOperationConfigOf(current.operationConfig).tools
                     : [],
-                catalog: deps.toolCatalog?.(),
+                catalog: (deps.liveToolCatalog ?? deps.toolCatalog)?.(),
               }
             },
           }),

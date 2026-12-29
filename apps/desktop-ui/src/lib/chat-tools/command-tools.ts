@@ -1,7 +1,8 @@
 import type { CommandConfig, CommandRunSource } from '@tyco/shared'
 
 import { createCommandTransformer } from '../commands/command-runner'
-import { commandLabel } from '../commands/command-runtime'
+import { commandRecipientRevision } from '../commands/command-revision'
+import { commandLabel, commandTakesText } from '../commands/command-runtime'
 import { runWithinCommandLimit } from '../commands/command-run-limit'
 import { invocationUnavailableReason } from '../invocation/invoke-operation'
 import type {
@@ -51,24 +52,13 @@ export function isCommandOfferedByDefaultForProfile(
   return target === profileId
 }
 
-/**
- * Execution-relevant fields of a command: unrelated metadata changes (e.g.
- * renaming, hotkeys, voice phrases) do not invalidate an in-flight call.
- */
-function commandExecutionSignature(command: CommandConfig): string {
-  return JSON.stringify({
-    isEnabled: command.isEnabled,
-    operationId: command.operationId,
-    operationConfig: command.operationConfig,
-    platforms: command.platforms,
-    isLlmPreTransformEnabled: command.isLlmPreTransformEnabled,
-    llmPreTransformPrompt: command.llmPreTransformPrompt,
-  })
-}
-
 export interface CommandToolProviderDependencies {
   /** All user commands configured in the app */
   commands: () => readonly CommandConfig[]
+  liveCommands?: () => readonly CommandConfig[]
+  refreshLiveConfig?: () => Promise<unknown>
+  revision?: (command: CommandConfig) => string
+  liveRevision?: (command: CommandConfig) => string
   /** Tool registry to look up tools by command.operationId */
   operations: OperationLookup
   /** The platform and the variable values of this device */
@@ -95,6 +85,8 @@ export interface CommandToolProviderDependencies {
 export function createCommandToolProvider(
   deps: CommandToolProviderDependencies
 ): ChatToolProvider {
+  const revisionOf = deps.revision ?? commandRecipientRevision
+  const liveRevisionOf = deps.liveRevision ?? revisionOf
   const transform = createCommandTransformer({
     operations: deps.operations,
     language: deps.language,
@@ -125,6 +117,7 @@ export function createCommandToolProvider(
       const definitions: ChatToolDefinition[] = []
 
       for (const command of allCommands) {
+        const recipientRevision = revisionOf(command)
         if (scope.kind === 'profile') {
           if (scope.settings?.pickedCommandIds !== undefined) {
             if (!isCommandPicked(scope.settings, command.id)) continue
@@ -140,6 +133,7 @@ export function createCommandToolProvider(
             toolStateIn(scope, {
               source: COMMANDS_SOURCE,
               name: command.id,
+              recipientRevision,
               annotations: COMMAND_TOOL,
             }) !== 'allow'
           )
@@ -181,7 +175,6 @@ export function createCommandToolProvider(
             : about
               ? `${label}: ${about}`
               : label
-        const signature = commandExecutionSignature(command)
         const isThirdParty =
           tool.owner.kind === 'plugin' &&
           !(deps.isBuiltinPlugin?.(tool.owner.pluginId) ?? false)
@@ -189,11 +182,29 @@ export function createCommandToolProvider(
           isThirdParty,
           description,
           run: async (input, signal) => {
-            const current = deps
-              .commands()
-              .find((item) => item.id === command.id)
-            if (!current || commandExecutionSignature(current) !== signature)
+            if (isCommandScope && runSource !== 'chat' && runSource !== 'voice')
+              await deps.refreshLiveConfig?.()
+            signal.throwIfAborted()
+            const current = (deps.liveCommands ?? deps.commands)().find(
+              (item) => item.id === command.id
+            )
+            if (
+              !current?.isEnabled ||
+              liveRevisionOf(current) !== recipientRevision
+            )
               throw new Error('The command changed during this turn')
+            const currentScope = context.getCurrentScope?.() ?? scope
+            if (
+              isCommandScope &&
+              toolStateIn(currentScope, {
+                source: COMMANDS_SOURCE,
+                name: command.id,
+                recipientRevision,
+                annotations: COMMAND_TOOL,
+              }) !== 'allow'
+            ) {
+              throw new Error('The command permission changed during this turn')
+            }
             const run = await runWithinCommandLimit(
               deps.runLimitSec?.(),
               signal,
@@ -204,6 +215,7 @@ export function createCommandToolProvider(
                   {
                     input,
                     signal: limited,
+                    commandBudget: context.commandBudget,
                     source: runSource,
                     output: 'return',
                     ...(isCommandScope ? { callerCommandIds: chain } : {}),
@@ -231,13 +243,22 @@ export function createCommandToolProvider(
         })
         // Built-in local operations (e.g. text transforms) do not fetch
         // untrusted external content; scripts, webhooks and plugins do.
-        const isBuiltinLocal =
-          tool.owner.kind === 'core' && !isOpenWorldTool(chatTool.annotations)
-        definitions.push(
-          isBuiltinLocal
-            ? chatTool
-            : { ...chatTool, givesUntrustedContent: true }
-        )
+        const preTransforms =
+          command.isLlmPreTransformEnabled &&
+          command.operationId !== 'core.aiTask' &&
+          command.operationId !== 'core.profileTask' &&
+          commandTakesText(command, deps.operations)
+        const annotations = preTransforms
+          ? { ...chatTool.annotations, openWorldHint: true }
+          : chatTool.annotations
+        definitions.push({
+          ...chatTool,
+          annotations,
+          recipientRevision,
+          ...(tool.owner.kind !== 'core' || isOpenWorldTool(annotations)
+            ? { givesUntrustedContent: true }
+            : {}),
+        })
       }
 
       return definitions

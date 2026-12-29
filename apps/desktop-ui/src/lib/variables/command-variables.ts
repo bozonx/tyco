@@ -224,7 +224,15 @@ export function renameVariable(
 } {
   const from = config.variables.find((variable) => variable.id === id)?.name
   const variables = config.variables.map((variable) =>
-    variable.id === id ? { ...variable, name: to } : variable
+    variable.id === id && from && from !== to
+      ? {
+          ...variable,
+          name: to,
+          previousNames: [
+            ...new Set([...(variable.previousNames ?? []), from]),
+          ].filter((name) => name !== to),
+        }
+      : variable
   )
   if (!from || from === to)
     return {
@@ -309,16 +317,20 @@ export function variableUsage(
   variableIds: string[]
   profileIds: string[]
 } {
-  const refers = (text: string) => text.includes(`{{var:${name}}}`)
-  const variableId = config.variables?.find(
+  const declaration = config.variables?.find(
     (variable) => variable.name === name
-  )?.id
+  )
+  const refers = (text: string) => text.includes(`{{var:${name}}}`)
+  const refersInDeviceValue = (text: string) =>
+    refers(text) ||
+    declaration?.previousNames?.some((old) => text.includes(`{{var:${old}}}`))
+  const variableId = declaration?.id
   return {
     variableIds: (config.variables ?? [])
       .filter(
         (variable) =>
           variable.name !== name &&
-          refers(config.variableValues?.[variable.id] ?? '')
+          refersInDeviceValue(config.variableValues?.[variable.id] ?? '')
       )
       .map((variable) => variable.id),
     commandIds: config.commands

@@ -1,12 +1,24 @@
-import { toolContext } from '../../test/chat-tool-context'
+import { aiCommandToolContext, toolContext } from '../../test/chat-tool-context'
 import { describe, expect, it, vi } from 'vitest'
-import type { CommandConfig, ProfileToolSettings } from '@tyco/shared'
+import {
+  DEFAULT_USER_CONFIG,
+  type CommandConfig,
+  type ProfileToolSettings,
+} from '@tyco/shared'
 
 import type {
   RegisteredOperation,
   OperationLookup,
 } from '../operations/operation-types'
 import { createCommandToolProvider } from './command-tools'
+import { commandRecipientRevision } from '../commands/command-revision'
+import { createChatToolPolicy } from './chat-tool-policy'
+import { createChatToolRegistry } from './chat-tool-registry'
+import {
+  COMMANDS_SOURCE,
+  commandToolRef,
+  toolApprovalTargetKey,
+} from './tool-catalog'
 import { chatToolName } from './tool-name'
 
 const signal = new AbortController().signal
@@ -60,6 +72,113 @@ describe('command-tools', () => {
     expect(
       await provider.tools({ ...toolContext('p1'), modelId: 'm1' })
     ).toHaveLength(1)
+  })
+
+  it('asks again for a changed command and drops stale AI grants', async () => {
+    const original = mockCommand({
+      operationConfig: { command: 'echo before' },
+    })
+    let command = original
+    const provider = createCommandToolProvider({
+      commands: () => [command],
+      operations: createLookup(),
+    })
+    const revision = commandRecipientRevision(original)
+    const profile = {
+      ...toolContext('p1', {
+        sources: {},
+        tools: {
+          [toolApprovalTargetKey({
+            source: COMMANDS_SOURCE,
+            name: original.id,
+            recipientRevision: revision,
+          })]: 'allow',
+        },
+      }),
+      modelId: 'model',
+    }
+    const registry = createChatToolRegistry({
+      providers: () => [provider],
+      policy: createChatToolPolicy({ canAsk: true }),
+    })
+    const old = await registry.resolve(profile)
+    const modelName = await chatToolName(original.id)
+    expect(old?.approvalInfo(modelName, {}).alwaysAllow).toBeUndefined()
+
+    const agent = {
+      ...aiCommandToolContext('parent', [
+        commandToolRef(original.id, revision),
+      ]),
+      modelId: 'model',
+    }
+    expect(await provider.tools(agent)).toHaveLength(1)
+    command = { ...original, name: 'Renamed' }
+    expect(await provider.tools(agent)).toHaveLength(1)
+
+    command = { ...command, operationConfig: { command: 'echo after' } }
+    const changed = await registry.resolve(profile)
+    expect(changed?.approvalInfo(modelName, {}).alwaysAllow).toHaveLength(1)
+    expect(changed?.approvalKey(modelName, {})).not.toBe(
+      old?.approvalKey(modelName, {})
+    )
+    expect(await provider.tools(agent)).toHaveLength(0)
+    await expect(
+      old?.definitions
+        .get(modelName)
+        ?.execute(
+          {},
+          { signal, toolCallId: 'pending', outputLimitCharacters: 100 }
+        )
+    ).rejects.toThrow('The command changed during this turn')
+  })
+
+  it('binds a webhook grant to the destination supplied by device variables', () => {
+    const webhook = mockCommand({
+      operationId: 'webhook',
+      operationConfig: { url: '{{var:HOOK}}' },
+    })
+    const config = {
+      ...DEFAULT_USER_CONFIG,
+      variables: [{ id: 'hook', name: 'HOOK' }],
+      variableValues: { hook: 'https://before.test' },
+    }
+    const approved = commandRecipientRevision(webhook, config)
+    config.variableValues.hook = 'https://after.test'
+    expect(commandRecipientRevision(webhook, config)).not.toBe(approved)
+
+    const withSecret = {
+      ...config,
+      variables: [{ id: 'hook', name: 'HOOK', isSecret: true }],
+      variableValues: {},
+    }
+    const status = (revision: string) => ({
+      'var.hook': { available: true, origins: [], revision },
+    })
+    expect(
+      commandRecipientRevision(webhook, withSecret, undefined, status('first'))
+    ).not.toBe(
+      commandRecipientRevision(webhook, withSecret, undefined, status('second'))
+    )
+  })
+
+  it('treats LLM preprocessing as an external effect of a local operation', async () => {
+    const command = mockCommand({
+      isLlmPreTransformEnabled: true,
+      llmPreTransformPrompt: 'Summarize',
+    })
+    const provider = createCommandToolProvider({
+      commands: () => [command],
+      operations: createLookup({
+        script: mockTool({
+          annotations: { readOnlyHint: true, openWorldHint: false },
+        }),
+      }),
+    })
+    const [tool] = await provider.tools({
+      ...toolContext('p1'),
+      modelId: 'model',
+    })
+    expect(tool?.annotations.openWorldHint).toBe(true)
   })
 
   it('offers nothing with the commands off or none picked', async () => {

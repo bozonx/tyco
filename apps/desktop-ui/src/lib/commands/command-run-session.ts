@@ -76,7 +76,7 @@ export interface CommandRunSessionDependencies {
   /** Hides the overlay */
   hide: () => void
   /** The run brings the current config: the quick window misses its changes */
-  applyUserConfig?: (userConfig: UserConfig) => void
+  applyUserConfig?: (userConfig: UserConfig) => (() => void) | void
   logRun?: (record: CommandRunRecord) => Promise<void> | void
   reportError?: (error: unknown) => void
   t: (key: string, params?: Record<string, string>) => string
@@ -96,6 +96,7 @@ interface ActiveRun {
   controller: AbortController
   command?: CommandConfig
   payload?: CommandRunPayload
+  releaseConfig?: () => void
   /** The user ended it: nothing more is shown */
   isDismissed: boolean
   /** The run reached the backend with its outcome: it cannot be cancelled */
@@ -123,6 +124,7 @@ export function createCommandRunSession(deps: CommandRunSessionDependencies) {
   }
   const end = (run: ActiveRun, patch: Partial<CommandRunState>) => {
     update(run, patch)
+    run.releaseConfig?.()
     run.settle()
   }
 
@@ -265,7 +267,7 @@ export function createCommandRunSession(deps: CommandRunSessionDependencies) {
       return
     }
     run.payload = payload
-    deps.applyUserConfig?.(payload.userConfig)
+    run.releaseConfig = deps.applyUserConfig?.(payload.userConfig) || undefined
     const command = normalizeCommands(payload.userConfig.commands).find(
       (item) => item.id === payload.commandId
     )

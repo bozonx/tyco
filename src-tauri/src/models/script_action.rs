@@ -17,6 +17,9 @@ pub struct ScriptActionRequest {
     pub should_log_output: bool,
     /// Lets `cancel_script_action` stop the command.
     pub run_id: Option<String>,
+    /// A caller may pin the settings it used to prepare the input.
+    #[ts(type = "Record<string, unknown>", optional = nullable)]
+    pub expected_config: Option<serde_json::Value>,
 }
 
 #[cfg(test)]

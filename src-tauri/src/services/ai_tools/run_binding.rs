@@ -10,82 +10,60 @@
 //! there the webview names the context, as the chat itself does. See
 //! `dev_docs/architecture.md`, "Tool sources and permissions".
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, VecDeque};
 
-use serde::Deserialize;
 use serde_json::Value;
 
-use super::permissions::{ToolCallContext, ToolRef};
+use super::permissions::ToolCallContext;
 use crate::errors::AppError;
+use crate::services::external::command_library::{
+    agent_tools, command_by_id, granted_command, OperationCatalog, MAX_COMMAND_DEPTH,
+};
 
-/// The source of the commands a command may run as tools.
-const COMMANDS_SOURCE: (&str, &str) = ("commands", "commands");
+pub type Reach = BTreeSet<String>;
 
-/// The commands a run may reach.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Reach {
-    /// Every command: a whitelist names the whole source.
-    All,
-    Ids(BTreeSet<String>),
-}
-
-impl Reach {
-    pub fn has(&self, command_id: &str) -> bool {
-        match self {
-            Self::All => true,
-            Self::Ids(ids) => ids.contains(command_id),
-        }
-    }
-}
-
-/// The commands a list of tool references names; `None` for the whole source.
-fn named_commands(refs: &Value) -> Option<Vec<String>> {
-    let mut ids = Vec::new();
-    for item in refs.as_array().into_iter().flatten() {
-        if item.get("toolName").is_some_and(|v| !v.is_string()) {
-            continue;
-        }
-        let Ok(tool) = ToolRef::deserialize(item) else {
-            continue;
-        };
-        if (tool.source_kind.as_str(), tool.source_id.as_str()) != COMMANDS_SOURCE {
-            continue;
-        }
-        ids.push(tool.tool_name?);
-    }
-    Some(ids)
-}
-
-/// The commands a run of `root` may run: `root` and every command an AI
-/// command or a profile command of the chain may call as a tool.
-pub fn reachable_commands(config: &Value, root: &str) -> Reach {
+/// The commands reachable under the captured configuration and the current policy.
+pub fn reachable_commands(config: &Value, catalog: Option<&OperationCatalog>, root: &str) -> Reach {
     let mut seen = BTreeSet::new();
-    let mut pending = vec![root.to_owned()];
-    while let Some(id) = pending.pop() {
-        if !seen.insert(id.clone()) {
+    let mut pending = VecDeque::from([(root, 1)]);
+    while let Some((id, depth)) = pending.pop_front() {
+        if !seen.insert(id.to_owned()) || depth >= MAX_COMMAND_DEPTH {
             continue;
         }
-        let Some(command) = config["commands"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .find(|command| {
-                command["id"].as_str() == Some(id.as_str())
-                    && command["isEnabled"].as_bool() != Some(false)
-            })
-        else {
+        let Some(command) = command_by_id(config, id) else {
             continue;
         };
-        let refs = match command["operationId"].as_str() {
-            Some("core.aiTask" | "core.profileTask") => &command["operationConfig"]["tools"],
-            _ => continue,
-        };
-        match named_commands(refs) {
-            Some(ids) => pending.extend(ids),
-            None => return Reach::All,
+        for grant in agent_tools(command) {
+            if let Ok(Some(child)) = granted_command(config, catalog, grant) {
+                if let Some(id) = child["id"].as_str() {
+                    pending.push_back((id, depth + 1));
+                }
+            }
         }
     }
-    Reach::Ids(seen)
+    seen
+}
+
+pub fn execution_settings_match(current_config: &Value, captured_config: &Value, id: &str) -> bool {
+    let (Some(current), Some(captured)) = (
+        command_by_id(current_config, id),
+        command_by_id(captured_config, id),
+    ) else {
+        return false;
+    };
+    let local_http = |config: &Value| config["tools"]["httpLocal"]["commands"].get(id).cloned();
+    local_http(current_config) == local_http(captured_config)
+        && [
+            "isEnabled",
+            "operationId",
+            "operationConfig",
+            "platforms",
+            "isLlmPreTransformEnabled",
+            "llmPreTransformPrompt",
+            "isLlmArgumentParsingEnabled",
+        ]
+        .iter()
+        .all(|field| current[field] == captured[field])
 }
 
 /// The run a window holds, as the jobs know it.
@@ -126,7 +104,7 @@ pub fn ensure_bound(
             ))
         }
     };
-    if reach(root).has(command_id) {
+    if reach(root).contains(command_id) {
         Ok(())
     } else {
         Err(refused("The command is not part of the run of this window"))
@@ -142,17 +120,34 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    fn catalog(config: &Value) -> OperationCatalog {
+        let mut catalog = OperationCatalog::new();
+        for command in config["commands"].as_array().unwrap() {
+            let operation = command["operationId"].as_str().unwrap();
+            let entry = catalog.entry(operation.to_owned()).or_insert_with(|| {
+                serde_json::from_value(json!({"id": operation, "input": "none", "available": true}))
+                    .unwrap()
+            });
+            entry.command_inputs.insert(command["id"].as_str().unwrap().into(),
+                serde_json::from_value(json!({
+                    "operationConfig": command["operationConfig"], "input": "none", "inputSchema": {},
+                    "recipientRevision": "approved", "availableToAgent": true
+                })).unwrap());
+        }
+        catalog
+    }
+
     fn config() -> Value {
         json!({ "commands": [
             { "id": "summary", "operationId": "core.aiTask", "operationConfig": {
                 "tools": [
                     { "sourceKind": "core", "sourceId": "web" },
-                    { "sourceKind": "commands", "sourceId": "commands", "toolName": "review" }
+                    { "sourceKind": "commands", "sourceId": "commands", "toolName": "review", "recipientRevision": "approved" }
                 ] } },
             { "id": "review", "operationId": "core.profileTask", "operationConfig": {
                 "profileId": "writer", "vaultId": "work",
                 "tools": [
-                    { "sourceKind": "commands", "sourceId": "commands", "toolName": "upper" }
+                    { "sourceKind": "commands", "sourceId": "commands", "toolName": "upper", "recipientRevision": "approved" }
                 ] } },
             { "id": "upper", "operationId": "script", "operationConfig": {} },
             { "id": "other", "operationId": "core.aiTask", "operationConfig": { "tools": [] } },
@@ -162,25 +157,33 @@ mod tests {
     }
 
     fn ids(items: &[&str]) -> Reach {
-        Reach::Ids(items.iter().map(|item| item.to_string()).collect())
+        items.iter().map(|item| item.to_string()).collect()
     }
 
     #[test]
     fn a_run_reaches_the_commands_of_its_chain() {
         let config = config();
+        let catalog = catalog(&config);
         assert_eq!(
-            reachable_commands(&config, "summary"),
+            reachable_commands(&config, Some(&catalog), "summary"),
             ids(&["review", "summary", "upper"])
         );
-        assert_eq!(reachable_commands(&config, "other"), ids(&["other"]));
-        // the whole source in a whitelist
-        assert_eq!(reachable_commands(&config, "open"), Reach::All);
+        assert_eq!(
+            reachable_commands(&config, Some(&catalog), "other"),
+            ids(&["other"])
+        );
+        // A whole-source reference cannot authorize an individual command.
+        assert_eq!(
+            reachable_commands(&config, Some(&catalog), "open"),
+            ids(&["open"])
+        );
     }
 
     #[test]
     fn a_window_with_a_job_calls_tools_for_its_chain_only() {
         let config = config();
-        let reach = |root: &str| reachable_commands(&config, root);
+        let catalog = catalog(&config);
+        let reach = |root: &str| reachable_commands(&config, Some(&catalog), root);
         let command = |id: &str| ToolCallContext::AiCommand {
             command_id: id.into(),
         };

@@ -51,6 +51,8 @@ describe('buildOperationCatalog', () => {
       operationConfig: {},
       input: 'structured',
       inputSchema: structured,
+      recipientRevision: expect.stringMatching(/^[a-f0-9]{64}$/),
+      availableToAgent: true,
     })
     mode.value = 'none'
     expect(build().commandInputs?.dynamic?.input).toBe('none')

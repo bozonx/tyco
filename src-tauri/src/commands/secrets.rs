@@ -34,6 +34,7 @@ pub async fn get_secret_statuses(
                 SecretStatus {
                     origins,
                     is_available: true,
+                    revision: None,
                 },
             );
         }
@@ -55,7 +56,9 @@ pub async fn set_secret(
     value: String,
     origins: Option<Vec<String>>,
 ) -> Result<(), AppError> {
-    with_store(&app, move |secrets| secrets.set(&id, &value, origins)).await?
+    with_store(&app, move |secrets| secrets.set(&id, &value, origins)).await??;
+    publish_secret_change(&app);
+    Ok(())
 }
 
 /// Refuses while a saved setting still refers to the secret.
@@ -71,5 +74,13 @@ pub async fn delete_secret(app: AppHandle, id: String) -> Result<(), AppError> {
         )?;
         secrets.remove(&id)
     })
-    .await?
+    .await??;
+    publish_secret_change(&app);
+    Ok(())
+}
+
+fn publish_secret_change(app: &AppHandle) {
+    if let Err(error) = crate::events::emit::<crate::events::SecretsChanged, _>(app, ()) {
+        log::warn!("Could not publish the secret change: {error}");
+    }
 }

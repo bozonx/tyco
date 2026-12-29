@@ -1,6 +1,6 @@
 // Generated from src-tauri by scripts/generate-desktop-commands.mjs.
 // Do not edit: run pnpm generate:desktop.
-// Source hash: 977aa0cdba5409ab89346eb579e80c961d4813558330adea424e60bf1c27c39c
+// Source hash: 7aeea5739403fd44a408943a6455c1aa8b78fdd1ffa99984d59ead31fdf0b056
 import type { PluginManifest } from '@tyco/plugin-sdk'
 import type { ChatMessagePart } from '../desktop/chat'
 import type { UserConfig } from '../user-config'
@@ -541,6 +541,8 @@ export type CommandInputDescription = {
   operationConfig: Record<string, unknown>
   input: OperationCatalogInput
   inputSchema: Record<string, unknown>
+  recipientRevision?: string | null
+  availableToAgent?: boolean | null
 }
 
 /** What the command overlay runs once it has taken the job. */
@@ -1353,6 +1355,8 @@ export type ScriptActionRequest = {
   logOutput: boolean
   /** Lets `cancel_script_action` stop the command. */
   runId?: string | null
+  /** A caller may pin the settings it used to prepare the input. */
+  expectedConfig?: Record<string, unknown>
 }
 
 export type ScriptExecutionResult = {
@@ -1387,6 +1391,8 @@ export type SecretStatus = {
   origins: Array<string>
   /** False while the vault holding the value is locked or unreachable. */
   available: boolean
+  /** Opaque version of a secret variable, independent of its value. */
+  revision?: string | null
 }
 
 export type SelectionCancelEvent = { runId: number }
@@ -1811,6 +1817,7 @@ export interface DesktopEventPayloads {
   'app://quit-cancelled': null
   'app://storage-changed': StorageChangedEvent
   'app://plugins-changed': null
+  'app://secrets-changed': null
   'app://state-changed': DesktopSnapshot
   'app://hotkeys-changed': null
   'app://open-transferred-chat': ChatTransfer

@@ -135,6 +135,7 @@ function createScriptOperation(
             }
           ),
           runId,
+          expectedConfig: { ...config },
         })
       } catch (error) {
         if (call.signal.aborted) return cancelled

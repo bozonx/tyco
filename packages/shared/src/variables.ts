@@ -15,6 +15,8 @@ export interface VariableConfig {
   id: string
   /** What templates refer to, e.g. `NOTES_DIR` */
   name: string
+  /** Former names used to read old references in device values. */
+  previousNames?: string[]
   /**
    * The value is kept in the secret store of the device, not in the config. It
    * goes only into the URL, the headers and the body of a webhook and the
@@ -157,7 +159,8 @@ export function variableNameIssue(
   if (
     variables.some(
       (variable) =>
-        variable.id !== ownId && variable.name.toUpperCase() === upper
+        variable.id !== ownId &&
+        (variable.name === upper || variable.previousNames?.includes(upper))
     )
   )
     return 'nameTaken'
@@ -190,13 +193,34 @@ export function variableValuesOf(
   builtins: BuiltinVariableValues
 ): VariableValues {
   const values: Record<string, string> = {}
+  const currentNames = new Set(
+    config.variables.map((variable) => variable.name)
+  )
+  const previousNames = new Map<string, string>()
+  for (const variable of config.variables) {
+    for (const previous of variable.previousNames ?? []) {
+      if (
+        !currentNames.has(previous) &&
+        !previous.startsWith(BUILTIN_VARIABLE_PREFIX)
+      )
+        previousNames.set(previous, variable.name)
+    }
+  }
   for (const variable of config.variables) {
     if (variable.isSecret) {
       values[variable.name] = variableSecretRef(variable.id)
       continue
     }
     const value = config.variableValues[variable.id]
-    if (value?.trim()) values[variable.name] = value
+    if (value?.trim()) {
+      values[variable.name] = value.replace(
+        new RegExp(REFERENCE_SOURCE, 'g'),
+        (token, name: string) => {
+          const current = previousNames.get(name)
+          return current ? variablePlaceholder(current) : token
+        }
+      )
+    }
   }
   if (builtins.userDir) values.TYCO_USER_DIR = builtins.userDir
   if (builtins.deviceId) values.TYCO_DEVICE_ID = builtins.deviceId

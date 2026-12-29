@@ -21,6 +21,8 @@ import type {
   LlmStreamOptions,
 } from '../llm/llm-client'
 import { cleanLlmOutput } from '../llm/llm-output'
+import type { CommandRunBudget } from '../operations/operation-types'
+import { LlmError } from '../llm/llm-client'
 import type { LlmPrompt } from '../llm/llm-prompt'
 
 export interface AiCommandRunnerDependencies {
@@ -46,6 +48,7 @@ export interface AiCommandRunOptions {
   modelId?: string
   isQuiet?: boolean
   callerCommandIds?: readonly string[]
+  commandBudget?: CommandRunBudget
   runSource?: CommandRunSource
   signal: AbortSignal
   /** The AI command that runs, whose whitelist Rust checks its calls by */
@@ -124,14 +127,24 @@ export function createAiCommandRunner(deps: AiCommandRunnerDependencies) {
       if (quietAbort?.signal.aborted) quietAbort.signal.throwIfAborted()
     }
     let callsUsed = 0
+    let modelStepsUsed = 0
     /** What the last command that ran returned */
     let lastResult = ''
     const labels = new Map<string, string>()
     /** Counts a call against the limit; parallel calls share the budget */
-    const reserveCall = () => {
-      if (callsUsed >= maxSteps) return false
-      callsUsed += 1
-      return true
+    const commandBudget = options.commandBudget ?? {
+      reserveToolCall() {
+        if (callsUsed >= maxSteps) return false
+        callsUsed += 1
+        return true
+      },
+      reserveModelStep() {
+        // Each tool can take a model step and launch a child with a final
+        // answer of its own. One final answer belongs to the root.
+        if (modelStepsUsed >= 2 * maxSteps + 1) return false
+        modelStepsUsed += 1
+        return true
+      },
     }
     /** Every tool source, counted against the same call budget */
     const limited = (provider: ChatToolProvider): ChatToolProvider => ({
@@ -142,7 +155,7 @@ export function createAiCommandRunner(deps: AiCommandRunnerDependencies) {
           return {
             ...tool,
             execute: async (input, executeOptions) => {
-              if (!reserveCall()) return CALL_LIMIT_NOTICE
+              if (!commandBudget.reserveToolCall()) return CALL_LIMIT_NOTICE
               try {
                 const result = await tool.execute(input, executeOptions)
                 if (
@@ -195,6 +208,7 @@ export function createAiCommandRunner(deps: AiCommandRunnerDependencies) {
             memoryMode: options.profile?.memoryMode,
             scope,
             getCurrentScope: options.getCurrentScope,
+            commandBudget,
             callContext: toolCallContextOf(scope),
           })
         : null
@@ -211,11 +225,29 @@ export function createAiCommandRunner(deps: AiCommandRunnerDependencies) {
     let reportedCalls = 0
     const state = await runChatToolLoop(
       {
-        stream: (prompt, streamOptions) =>
-          deps.stream('aiTask', prompt, {
+        stream: (prompt, streamOptions) => {
+          const reserveStep = () => {
+            if (!commandBudget.reserveModelStep()) {
+              throw new LlmError(
+                'step_limit',
+                'The command tree used up its model steps'
+              )
+            }
+          }
+          reserveStep()
+          return deps.stream('aiTask', prompt, {
             ...streamOptions,
             ...(modelId ? { modelId } : {}),
-          }),
+            ...(streamOptions?.tools
+              ? {
+                  prepareStep: (step) => {
+                    if (step.stepNumber > 0) reserveStep()
+                    return streamOptions.prepareStep?.(step)
+                  },
+                }
+              : {}),
+          })
+        },
         // nothing asks: a call the whitelist does not grant is denied
         requestApproval: () => Promise.resolve('deny'),
         policy,

@@ -260,6 +260,9 @@ export function createOperationInvoker(deps: OperationInvokerDependencies) {
         ...(options.onProgress ? { onProgress: options.onProgress } : {}),
         ...(options.context ? { context: options.context } : {}),
         ...(options.isQuiet ? { isQuiet: true } : {}),
+        ...(options.commandBudget
+          ? { commandBudget: options.commandBudget }
+          : {}),
         ...(options.callerCommandIds
           ? { callerCommandIds: options.callerCommandIds }
           : {}),

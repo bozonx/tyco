@@ -2,7 +2,7 @@
 use crate::locks::MutexExt;
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use tyco_activation_protocol::{ErrorCode, Job, JobState, RunRequest};
@@ -27,6 +27,7 @@ struct ExternalJobEntry {
     created_at: Instant,
     selection_run_id: Option<u64>,
     command_snapshot: Option<serde_json::Value>,
+    execution_config: Option<Arc<serde_json::Value>>,
     pending_completion: Option<(Job, RunHistory)>,
     /// The user allowed this call to use the selection, see `services::external::access`.
     is_selection_approved: bool,
@@ -164,6 +165,7 @@ impl ExternalJobs {
                 created_at: now,
                 selection_run_id: None,
                 command_snapshot: new_job.command_snapshot,
+                execution_config: None,
                 pending_completion: None,
                 is_selection_approved: false,
                 run_limit: None,
@@ -212,6 +214,28 @@ impl ExternalJobs {
             .values()
             .find(|entry| entry.request.quiet == quiet && entry.job.state == JobState::Running)
             .map(|entry| entry.job.command_id.clone())
+    }
+
+    pub fn set_execution_config(&self, id: &str, config: Arc<serde_json::Value>) -> bool {
+        let mut entries = self.lock_entries();
+        let Some(entry) = entries.get_mut(id) else {
+            return false;
+        };
+        if entry.job.state != JobState::Running
+            || entry.pending_completion.is_some()
+            || entry.execution_config.is_some()
+        {
+            return false;
+        }
+        entry.execution_config = Some(config);
+        true
+    }
+
+    pub fn execution_config(&self, quiet: bool) -> Option<Arc<serde_json::Value>> {
+        self.lock_entries()
+            .values()
+            .find(|entry| entry.request.quiet == quiet && entry.job.state == JobState::Running)
+            .and_then(|entry| entry.execution_config.clone())
     }
 
     pub fn active_quiet_status(&self) -> Option<crate::events::QuietRunEvent> {
@@ -413,6 +437,7 @@ impl ExternalJobs {
         entry.request.text = None;
         entry.request.input = None;
         entry.command_snapshot = None;
+        entry.execution_config = None;
         let history = if selection_run_id.is_some() {
             entry.pending_completion = Some((job.clone(), history));
             entry.pending_since = Some(now);
@@ -611,6 +636,20 @@ mod tests {
         assert_eq!(jobs.running_command(true), None);
         succeed(&jobs, &visible.id);
         assert_eq!(jobs.running_command(false), None);
+    }
+
+    #[test]
+    fn a_claimed_job_keeps_its_execution_config_until_completion() {
+        let jobs = ExternalJobs::default();
+        let job = jobs.create(new_job("test")).unwrap();
+        let snapshot = Arc::new(serde_json::json!({"variableValues": {"root": "/before"}}));
+        assert!(!jobs.set_execution_config(&job.id, snapshot.clone()));
+        jobs.claim(&job.id, None).unwrap();
+        assert!(jobs.set_execution_config(&job.id, snapshot.clone()));
+        assert!(!jobs.set_execution_config(&job.id, Arc::new(serde_json::json!({}))));
+        assert_eq!(jobs.execution_config(false), Some(snapshot));
+        succeed(&jobs, &job.id);
+        assert_eq!(jobs.execution_config(false), None);
     }
 
     #[test]

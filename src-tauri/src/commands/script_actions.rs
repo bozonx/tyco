@@ -22,13 +22,29 @@ pub async fn execute_script_action(
         command_id: request.command_id.clone(),
     };
     ai_web::ensure_run_context(&app, &window, &context)?;
+    let captured = {
+        use crate::services::external::jobs::ExternalJobs;
+        use crate::services::runtime::{QUICK_WINDOW_LABEL, QUIET_WINDOW_LABEL};
+        match window.label() {
+            QUIET_WINDOW_LABEL => app.state::<ExternalJobs>().execution_config(true),
+            QUICK_WINDOW_LABEL => app.state::<ExternalJobs>().execution_config(false),
+            _ => None,
+        }
+    };
     run_blocking(move || {
-        let config = app.state::<AppState>().user_config();
+        let live = app.state::<AppState>().user_config();
+        let config = captured.as_ref().unwrap_or(&live);
+        custom_actions::ensure_script_settings(
+            &request.command_id,
+            &live,
+            captured.as_deref(),
+            request.expected_config.as_ref(),
+        )?;
         let log_dir = storage::app_log_dir(&app).ok();
-        let variables = storage::variable_values(&app, &config);
+        let variables = storage::variable_values(&app, config);
         custom_actions::execute_saved_script(
             &app.state::<custom_actions::ScriptRuns>(),
-            &config,
+            config,
             &variables,
             || app.state::<SecretStore>().snapshot(),
             &SavedScriptRun {

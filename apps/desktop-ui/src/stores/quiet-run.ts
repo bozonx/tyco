@@ -10,6 +10,7 @@ import { createQuietRunModel } from '../lib/commands/quiet-run-model'
 import { syncI18nLocale } from '../lib/i18n'
 import { resultOrThrow } from '../lib/ipc/ipc-model'
 import { clientLogger } from '../lib/logger'
+import { useSecretsStore } from './secrets'
 import { useDesktopStore } from './desktop'
 import { useInvocationRunnerDependencies } from './invocations'
 import { useIpcStore } from './ipc'
@@ -42,6 +43,7 @@ export const useQuietRunStore = defineStore('quietRun', () => {
     const desktop = useDesktopStore()
     const operations = useOperationsStore()
     const plugins = usePluginRuntimeStore()
+    const secrets = useSecretsStore()
     const jobs = createExternalJobAdapter({ call: ipc.call, reportError })
     const runner = createCommandRunner({
       ...useInvocationRunnerDependencies(),
@@ -55,9 +57,18 @@ export const useQuietRunStore = defineStore('quietRun', () => {
       run: runner.run,
       takesText: (command) => commandTakesText(command, operations),
       applyUserConfig: async (config) => {
-        desktop.setExecutionConfig(config)
-        syncI18nLocale(config.language.ui)
-        await plugins.refreshInstalledPlugins()
+        const release = desktop.setExecutionConfig(config)
+        try {
+          syncI18nLocale(config.language.ui)
+          await Promise.all([
+            plugins.refreshInstalledPlugins(),
+            secrets.refreshSecrets(),
+          ])
+          return release
+        } catch (error) {
+          release()
+          throw error
+        }
       },
       logRun: async (record) => {
         resultOrThrow(await ipc.call('log_command_run', { record }))

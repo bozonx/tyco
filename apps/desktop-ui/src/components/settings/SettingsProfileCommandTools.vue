@@ -96,6 +96,7 @@ import {
   withPickedCommands,
   withSourceState,
 } from '../../lib/chat-tools/tool-catalog'
+import { commandRecipientRevision } from '../../lib/commands/command-revision'
 import { commandLabel } from '../../lib/commands/command-runtime'
 import { SETTINGS_CONTEXT_KEY } from '../../lib/settings/settings-context'
 import { isOnPlatform } from '../../lib/variables/command-variables'
@@ -122,6 +123,7 @@ const props = defineProps<{
   tools: ProfileToolSettings | undefined
   catalog: ToolCatalogSettings | undefined
   currentPlatform?: string
+  revision?: (command: CommandConfig) => string
 }>()
 
 const emit = defineEmits<{ update: [tools: ProfileToolSettings] }>()
@@ -186,6 +188,7 @@ const commandTools = computed<CatalogTool[]>(() =>
   supportedCommands.value.map((command) => ({
     source: COMMANDS_SOURCE,
     name: command.id,
+    recipientRevision: (props.revision ?? commandRecipientRevision)(command),
     annotations: COMMAND_TOOL,
   }))
 )

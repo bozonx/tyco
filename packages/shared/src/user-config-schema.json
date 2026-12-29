@@ -767,7 +767,15 @@
             "maxLength": 64,
             "pattern": "^[A-Z][A-Z0-9_]*$"
           },
-          "isSecret": { "type": "boolean", "default": false }
+          "isSecret": { "type": "boolean", "default": false },
+          "previousNames": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[A-Z][A-Z0-9_]*$"
+            }
+          }
         },
         "required": ["id", "name"]
       },
@@ -1533,7 +1541,11 @@
             "properties": {
               "sourceKind": { "enum": ["core", "plugin", "mcp", "commands"] },
               "sourceId": { "type": "string", "minLength": 1 },
-              "toolName": { "type": "string", "minLength": 1 }
+              "toolName": { "type": "string", "minLength": 1 },
+              "recipientRevision": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
             },
             "not": {
               "properties": {

@@ -528,6 +528,9 @@ pub fn claim(app: &AppHandle, id: &str) -> Option<CommandRunPayload> {
             publish_quiet_status(app, event);
         }
     }
+    if !jobs.set_execution_config(id, config.clone()) {
+        return None;
+    }
     Some(CommandRunPayload {
         command_id,
         selection_text: request.selection.then(|| request.text.clone()).flatten(),

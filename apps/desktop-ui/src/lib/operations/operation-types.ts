@@ -1,4 +1,4 @@
-import type { CommandOutputAction } from '@tyco/shared'
+import type { CommandConfig, CommandOutputAction } from '@tyco/shared'
 import type { CommandEnvironment } from '../variables/command-variables'
 import type {
   OperationDefinition as SdkOperationDefinition,
@@ -16,6 +16,12 @@ export interface OperationResult extends SdkOperationResult {
   timedOut?: boolean
 }
 
+/** Shared by an AI command and all commands it delegates to. */
+export interface CommandRunBudget {
+  reserveToolCall(): boolean
+  reserveModelStep(): boolean
+}
+
 /** A call of a tool of the app: what the host knows beyond the plugin SDK */
 export interface HostOperationCall extends OperationCall {
   /**
@@ -23,6 +29,7 @@ export interface HostOperationCall extends OperationCall {
    * made by the user
    */
   callerCommandIds?: readonly string[]
+  commandBudget?: CommandRunBudget
 }
 
 export interface OperationDefinition extends SdkOperationDefinition {
@@ -95,6 +102,7 @@ export interface RegisteredOperation extends OperationDefinition {
 
 /** What the commands need from the registry */
 export interface OperationLookup {
+  recipientRevision?: (command: CommandConfig) => string
   get(operationId: string): RegisteredOperation | undefined
   /**
    * The platform and the variable values of this device; without it a command

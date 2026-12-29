@@ -24,6 +24,7 @@ interface ProfileCommandRuntimeDependencies extends ProfileInstructionsContext {
   loadProfile: (id: string) => Promise<AiProfile>
   commands: () => readonly CommandConfig[]
   catalog: () => ToolCatalogSettings | undefined
+  liveCatalog?: () => ToolCatalogSettings | undefined
   isWorkspaceAttached: (workspaceId: string) => boolean
   isProfileMissing?: (profileId: string) => boolean
   modelId: (config: ProfileCommandOperationConfig) => string | undefined
@@ -90,7 +91,7 @@ export function createProfileCommandRuntime(
               : undefined
           return {
             ...scope,
-            catalog: deps.catalog(),
+            catalog: (deps.liveCatalog ?? deps.catalog)(),
             isAvailable:
               saved !== undefined &&
               profileCommandProfileKey(saved) === scope.profileId,

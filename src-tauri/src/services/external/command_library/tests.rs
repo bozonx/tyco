@@ -160,6 +160,8 @@ fn configured_input_changes_schema_and_call_capabilities() {
         can_run_quietly: true,
     };
     tool.command_inputs.insert("configured".into(), CommandInputDescription {
+        recipient_revision: None,
+        available_to_agent: None,
         operation_config: command["operationConfig"].clone(), input: OperationInputKind::Structured,
         input_schema: json!({"type":"object", "properties":{"at":{"type":"string"}}, "required":["at"]}),
     });
@@ -498,73 +500,53 @@ fn legacy_translate_commands_are_not_callable() {
 }
 
 #[test]
-fn quiet_runs_check_reachable_command_whitelists() {
+fn quiet_runs_check_only_current_reachable_command_grants() {
+    use tyco_activation_protocol::ErrorCode;
     let mut config = json!({
         "commands": [
             {"id": "parent", "operationId": "core.aiTask", "operationConfig": {"tools": [
-                {"sourceKind": "commands", "sourceId": "commands", "toolName": "child"}
+                {"sourceKind": "commands", "sourceId": "commands", "toolName": "child", "recipientRevision": "approved"}
             ]}},
-            {"id": "child", "operationId": "core.aiTask", "operationConfig": {"tools": [
-                {"sourceKind": "commands", "sourceId": "commands", "toolName": "parent"},
-                {"sourceKind": "core", "sourceId": "web"},
-                {"sourceKind": "core", "sourceId": "system"}
-            ]}}
+            {"id": "child", "operationId": "core.copy", "operationConfig": {}}
         ]
     });
     let mut catalog = catalog();
     let mut ai = catalog["script"].clone();
     ai.id = "core.aiTask".into();
     catalog.insert(ai.id.clone(), ai);
-    use tyco_activation_protocol::ErrorCode;
-    assert_eq!(quiet_run_error(&config, "parent", Some(&catalog)), None);
-    config["commands"][1]["operationId"] = json!("core.copy");
+    let mut child = catalog["script"].clone();
+    child.id = "core.copy".into();
+    child.can_run_quietly = false;
+    child.command_inputs.insert(
+        "child".into(),
+        CommandInputDescription {
+            operation_config: json!({}),
+            input: OperationInputKind::None,
+            input_schema: json!({}),
+            recipient_revision: Some("approved".into()),
+            available_to_agent: Some(true),
+        },
+    );
+    catalog.insert(child.id.clone(), child);
     assert_eq!(
         quiet_run_error(&config, "parent", Some(&catalog)),
         Some(ErrorCode::QuietRunUnsupported)
     );
-    for id in [
-        "core.insert",
-        "core.copy",
-        "core.askInChat",
-        "core.askInNewChat",
-        "core.askInCurrentChat",
-    ] {
-        config["commands"][1]["operationId"] = json!(id);
-        assert_eq!(
-            quiet_run_error(&config, "child", Some(&catalog)),
-            Some(ErrorCode::QuietRunUnsupported)
-        );
-    }
-    config["commands"][1]["operationId"] = json!("Home.lights");
-    assert_eq!(quiet_run_error(&config, "child", Some(&catalog)), None);
-    catalog.get_mut("Home.lights").unwrap().can_run_quietly = false;
-    assert_eq!(
-        quiet_run_error(&config, "child", Some(&catalog)),
-        Some(ErrorCode::QuietRunUnsupported)
-    );
-    // Whole-source commands whitelist checks every enabled command.
-    let whole_source = json!({
-        "commands": [
-            {
-                "id": "parent",
-                "name": "Parent",
-                "isEnabled": true,
-                "operationId": "core.aiTask",
-                "operationConfig": {
-                    "tools": [{ "sourceKind": "commands", "sourceId": "commands" }]
-                }
-            },
-            {
-                "id": "interactive",
-                "name": "Interactive",
-                "isEnabled": true,
-                "operationId": "core.copy",
-                "operationConfig": {}
-            }
-        ]
-    });
-    assert_eq!(
-        quiet_run_error(&whole_source, "parent", Some(&catalog)),
-        Some(ErrorCode::QuietRunUnsupported)
-    );
+
+    // The same operation on a different platform cannot be called by the agent.
+    let other = if cfg!(target_os = "windows") {
+        "linux"
+    } else {
+        "windows"
+    };
+    config["commands"][1]["platforms"] = json!([other]);
+    assert_eq!(quiet_run_error(&config, "parent", Some(&catalog)), None);
+    config["commands"][1]["platforms"] = json!([]);
+
+    // A stale grant and an old whole-source reference confer no access.
+    config["commands"][0]["operationConfig"]["tools"][0]["recipientRevision"] = json!("stale");
+    assert_eq!(quiet_run_error(&config, "parent", Some(&catalog)), None);
+    config["commands"][0]["operationConfig"]["tools"][0] =
+        json!({"sourceKind": "commands", "sourceId": "commands"});
+    assert_eq!(quiet_run_error(&config, "parent", Some(&catalog)), None);
 }

@@ -20,7 +20,9 @@ export const useOperationCatalogStore = defineStore('operationCatalog', () => {
 
   const model = createOperationCatalogSync({
     tools: () => operationsStore.list(),
-    commands: () => desktopStore.userConfig.commands,
+    commands: () => desktopStore.savedUserConfig.commands,
+    environment: operationsStore.savedEnvironment,
+    recipientRevision: operationsStore.recipientRevision,
     t: (key) => translate(key),
     send: async (catalog) => {
       resultOrThrow(

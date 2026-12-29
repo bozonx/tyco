@@ -129,8 +129,9 @@ tool; it stays only in project permissions.
   (`toolHintBadges`).
 - Commands ask by default (the profile may allow them). Each command inherits
   its operation's `annotations` (falling back to `COMMAND_TOOL`): built-in
-  local text transforms declare `openWorldHint: false` (`READ_ONLY_TOOL`) so
-  they do not trigger false leak prompts, `core.script` and `core.webhook`
+  text transforms that use an LLM or translator declare `openWorldHint: true`.
+  Command-level LLM preprocessing also makes the command open-world.
+  `core.script` and `core.webhook`
   declare `destructiveHint: true, openWorldHint: true`, and `core.aiTask` /
   `core.profileTask` use `COMMAND_TOOL` (`destructiveHint: false,
 openWorldHint: true`, since they send the chat's text to a model of their
@@ -356,7 +357,8 @@ over IPC):
   own, and the whitelist is the user's grant. There is no per-tool `ask` and
   nothing to confirm; the runner's policy cannot ask (`canAsk: false`), so a
   call the whitelist does not grant is denied. No files or memory. An AI command never runs itself or a command that led to it, and
-  nests at most `AI_COMMAND_MAX_DEPTH` deep. Called from a profile chat it runs
+  nests at most `AI_COMMAND_MAX_DEPTH` deep. The root and all its children
+  spend the same tool-call and model-step budgets. Called from a profile chat it runs
   in its own context; the chat asks about the call as about any command.
 
 Rust checks every call of the tools it runs (`ensure_web_tool_allowed`,
@@ -377,12 +379,27 @@ claimed by the quick window or the background executor. While that window
 runs a job (`running_command`), every file, web, HTTP and memory-write call
 from it must carry an `aiCommand` or `profileCommand` context of the job's
 command or of a command its chain may call (`reachable_commands`: the `tools`
-whitelist of an AI command or a profile command; the whole commands source
-reaches all); `askAi` and `profile` are refused, so such a run never gets a
+whitelist of an AI command or a profile command, reached within the
+nesting limit); `askAi` and `profile` are refused, so such a run never gets a
 chat's permissions, nor one command another's. The background executor calls
 nothing without a claimed job. A command run from a chat or by voice has no
 job: there, as in the chat itself, the webview names the context, and the
 trust boundary is the webview.
+
+A claimed job retains its execution config in Rust and in its window until
+completion. Tool calls remain subject to live permissions, and must reach
+the same command from both configurations. A saved script checks the settings
+its caller used to prepare input before starting a process.
+
+A grant to a library command names its recipient revision. The revision
+covers its operation settings, resolved variable values and configured model
+destinations. A secret variable contributes its opaque version. The command
+catalog publishes the revision and availability to the quiet-run preflight.
+Earlier grants with only a command ID require approval again, and an
+entire commands source is not a grant for its members. Restrictive profile
+settings continue to apply by ID. Chat and profile approvals for a command
+also use its revision. Several revisions can coexist so each device can
+approve the settings it resolves locally.
 
 **Approvals** (`ChatToolApproval.vue`): allow once, allow in this chat (kept
 with the chat as `Chat.toolPermissions`, given back when it is reopened;

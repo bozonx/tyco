@@ -163,6 +163,21 @@ describe('variables settings', () => {
     ])
   })
 
+  it('resolves an old reference in a synced device value after renaming', () => {
+    const first = config()
+    const second = config()
+    addVariable(second, 'CHILD', '{{var:NOTES_DIR}}/child')
+    addVariable(first, 'CHILD')
+    renameVariableIn(first, 'notes', 'ROOT')
+    second.variables = first.variables
+
+    expect(variableReferenceIssues(['{{var:CHILD}}'], second)).toEqual([])
+    expect(variableUsage(second, 'ROOT').variableIds).toEqual(['child'])
+    expect(renameVariableIn(second, 'child', 'NOTES_DIR')).toBe(
+      'variables.errorNameTaken'
+    )
+  })
+
   it('reports nested missing values and cycles', () => {
     const draft = config()
     setVariableValue(draft, 'notes', '')

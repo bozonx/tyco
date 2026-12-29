@@ -2,6 +2,9 @@ import { watch } from 'vue'
 
 import type { CommandConfig, OperationCatalogEntry } from '@tyco/shared'
 
+import { commandRecipientRevision } from '../commands/command-revision'
+import { invocationUnavailableReason } from '../invocation/invoke-operation'
+import type { CommandEnvironment } from '../variables/command-variables'
 import { canOperationRunQuietly } from './quiet-operation'
 import { commandInputSchema } from './command-parameters'
 import { schemaShape } from './operation-input'
@@ -16,7 +19,11 @@ const MAX_RETRY_MS = 30_000
 export function buildOperationCatalog(
   tools: readonly RegisteredOperation[],
   t: (key: string) => string,
-  commands: readonly CommandConfig[] = []
+  commands: readonly CommandConfig[] = [],
+  options: {
+    environment?: () => CommandEnvironment
+    recipientRevision?: (command: CommandConfig) => string
+  } = {}
 ): OperationCatalogEntry[] {
   return tools.map((tool) => {
     const shape = schemaShape(tool.inputSchema)
@@ -46,6 +53,14 @@ export function buildOperationCatalog(
             command.id,
             {
               operationConfig: command.operationConfig,
+              recipientRevision: (
+                options.recipientRevision ?? commandRecipientRevision
+              )(command),
+              availableToAgent: !invocationUnavailableReason(
+                command,
+                { get: () => tool, environment: options.environment },
+                { hasExplicitInput: true }
+              ),
               input:
                 shape === 'structured' && tool.parseText ? 'parsed' : shape,
               inputSchema,
@@ -66,6 +81,8 @@ export interface OperationCatalogSyncDependencies {
   send: (catalog: OperationCatalogEntry[]) => Promise<void> | void
   reportError: (error: unknown) => void
   retryMs?: number
+  environment?: () => CommandEnvironment
+  recipientRevision?: (command: CommandConfig) => string
 }
 
 /**
@@ -127,7 +144,7 @@ export function createOperationCatalogSync(
     stop = watch(
       () =>
         JSON.stringify(
-          buildOperationCatalog(deps.tools(), deps.t, deps.commands?.())
+          buildOperationCatalog(deps.tools(), deps.t, deps.commands?.(), deps)
         ),
       (json) => {
         desired = json

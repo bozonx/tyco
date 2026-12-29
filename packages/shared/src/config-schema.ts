@@ -653,7 +653,7 @@ export function normalizeUserConfig(
  */
 export function normalizeVariables(value: unknown): UserConfig['variables'] {
   const names = new Set<string>()
-  return deduplicate(
+  const variables = deduplicate(
     repair(value, schemaAt('variables')) as UserConfig['variables']
   ).filter((variable) => {
     const name = variable.name.toUpperCase()
@@ -661,6 +661,16 @@ export function normalizeVariables(value: unknown): UserConfig['variables'] {
       return false
     names.add(name)
     return true
+  })
+  return variables.map((variable) => {
+    if (!variable.previousNames) return variable
+    const previousNames = variable.previousNames.filter((name) => {
+      if (name.startsWith(BUILTIN_VARIABLE_PREFIX) || names.has(name))
+        return false
+      names.add(name)
+      return true
+    })
+    return { ...variable, previousNames }
   })
 }
 

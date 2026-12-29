@@ -31,12 +31,15 @@ pub enum OperationInputKind {
 /// Effective input for one configured command, computed by its tool registry.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(optional_fields = nullable)]
 pub struct CommandInputDescription {
     #[ts(type = "Record<string, unknown>")]
     pub operation_config: Value,
     pub input: OperationInputKind,
     #[ts(type = "Record<string, unknown>")]
     pub input_schema: Value,
+    pub recipient_revision: Option<String>,
+    pub available_to_agent: Option<bool>,
 }
 
 /// A tool as the webview registry describes it, see `set_operation_catalog`.
@@ -457,6 +460,67 @@ pub fn list(user_config: &Value, catalog: Option<&OperationCatalog>) -> Value {
     serde_json::to_value(listed).unwrap_or_else(|_| Value::Array(Vec::new()))
 }
 
+/// Keep in step with AI_COMMAND_MAX_DEPTH in the webview's tool catalog.
+pub const MAX_COMMAND_DEPTH: usize = 3;
+
+pub fn agent_tools(command: &Value) -> impl Iterator<Item = &Value> {
+    let is_agent = matches!(
+        command["operationId"].as_str(),
+        Some("core.aiTask" | "core.profileTask")
+    );
+    command["operationConfig"]["tools"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(move |_| is_agent)
+}
+
+pub fn command_by_id<'a>(config: &'a Value, id: &str) -> Option<&'a Value> {
+    commands_of(config).find(|command| id_of(command) == id)
+}
+
+pub fn on_this_platform(command: &Value) -> bool {
+    let platforms = crate::models::user_config::platforms_from(&command["platforms"]);
+    crate::models::user_config::is_on_this_platform(&platforms)
+}
+
+/// Resolves a command grant against the same catalog entry used for execution.
+pub fn granted_command<'a>(
+    config: &'a Value,
+    catalog: Option<&OperationCatalog>,
+    grant: &Value,
+) -> Result<Option<&'a Value>, CommandLookupError> {
+    use crate::services::ai_tools::permissions::is_tool_available;
+    let (Some(id), Some(revision)) = (
+        grant["toolName"].as_str(),
+        grant["recipientRevision"].as_str(),
+    ) else {
+        return Ok(None);
+    };
+    if grant["sourceKind"] != "commands"
+        || grant["sourceId"] != "commands"
+        || !is_tool_available(config, "commands", "commands", id)
+    {
+        return Ok(None);
+    }
+    let Some(command) = command_by_id(config, id)
+        .filter(|command| is_enabled(command) && on_this_platform(command))
+    else {
+        return Ok(None);
+    };
+    let Some(operation) =
+        catalog.and_then(|catalog| catalog.get(str_field(command, "operationId").trim()))
+    else {
+        return Ok(None);
+    };
+    Ok(command_input(command, operation)?
+        .filter(|entry| {
+            entry.available_to_agent == Some(true)
+                && entry.recipient_revision.as_deref() == Some(revision)
+        })
+        .map(|_| command))
+}
+
 /// Why the command cannot run quietly: an operation or a whitelisted tool
 /// anywhere in its reachable command chain needs the interactive desktop. The
 /// whitelist grants its tools, so nothing in an AI command asks.
@@ -465,10 +529,12 @@ pub fn quiet_run_error(
     command_id: &str,
     catalog: Option<&OperationCatalog>,
 ) -> Option<tyco_activation_protocol::ErrorCode> {
+    use crate::services::ai_tools::permissions::is_tool_available;
+    use std::collections::VecDeque;
     use tyco_activation_protocol::ErrorCode;
-    let mut pending = vec![command_id.to_owned()];
+    let mut pending = VecDeque::from([(command_id.to_owned(), 1)]);
     let mut seen = std::collections::HashSet::new();
-    while let Some(id) = pending.pop() {
+    while let Some((id, depth)) = pending.pop_front() {
         if !seen.insert(id.clone()) {
             continue;
         }
@@ -493,32 +559,37 @@ pub fn quiet_run_error(
         if !is_safe {
             return Some(ErrorCode::QuietRunUnsupported);
         }
-        if operation != "core.aiTask" && operation != "core.profileTask" {
-            continue;
-        }
-        for tool in command["operationConfig"]["tools"]
-            .as_array()
-            .into_iter()
-            .flatten()
-        {
-            match tool["sourceKind"].as_str() {
-                Some("commands") => {
-                    if let Some(id) = tool["toolName"].as_str() {
-                        pending.push(id.to_owned());
-                    } else {
-                        for other in commands_of(config) {
-                            if is_enabled(other) {
-                                pending.push(id_of(other).to_owned());
-                            }
-                        }
+        for tool in agent_tools(command) {
+            let Some(kind) = tool["sourceKind"].as_str() else {
+                continue;
+            };
+            let Some(source_id) = tool["sourceId"].as_str() else {
+                continue;
+            };
+            if tool.get("toolName").is_some_and(|name| !name.is_string()) {
+                continue;
+            }
+            let name = tool["toolName"].as_str();
+            if !is_tool_available(config, kind, source_id, name.unwrap_or_default()) {
+                continue;
+            }
+            match kind {
+                "commands" => {
+                    if depth >= MAX_COMMAND_DEPTH {
+                        continue;
+                    }
+                    match granted_command(config, catalog, tool) {
+                        Ok(Some(child)) => pending.push_back((id_of(child).to_owned(), depth + 1)),
+                        Err(_) => return Some(ErrorCode::NotReady),
+                        _ => {}
                     }
                 }
-                Some("core")
+                "core"
                     if tool["sourceId"] == "web"
                         || tool["sourceId"] == "system"
                         || tool["sourceId"] == "http" => {}
-                Some("core")
-                    if tool["sourceId"] == "debug" && tool["toolName"] == "get_current_time" => {}
+                "core" if tool["sourceId"] == "debug" && tool["toolName"] == "get_current_time" => {
+                }
                 _ => return Some(ErrorCode::QuietRunUnsupported),
             }
         }

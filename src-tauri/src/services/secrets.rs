@@ -86,17 +86,22 @@ pub struct SecretEntry {
 /// and whether its value can be read now.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(optional_fields = nullable)]
 pub struct SecretStatus {
     pub origins: Vec<String>,
     /// False while the vault holding the value is locked or unreachable.
     #[serde(rename = "available")]
     pub is_available: bool,
+    /// Opaque version of a secret variable, independent of its value.
+    pub revision: Option<String>,
 }
 
 /// A secret as `secrets.json` keeps it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 struct StoredSecret {
     origins: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    revision: Option<String>,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -210,6 +215,7 @@ impl SecretStore {
                     SecretStatus {
                         origins: stored.origins.clone(),
                         is_available: state.value(id).is_some(),
+                        revision: stored.revision.clone(),
                     },
                 )
             })
@@ -229,11 +235,21 @@ impl SecretStore {
             _ => return Err(vault_unavailable()),
         };
 
+        let revision = if id.starts_with(VARIABLE_SECRET_PREFIX) {
+            let mut nonce = [0_u8; 16];
+            getrandom::fill(&mut nonce).map_err(|error| {
+                AppError::ServiceUnavailable(format!("Could not create secret revision: {error}"))
+            })?;
+            Some(nonce.iter().map(|byte| format!("{byte:02x}")).collect())
+        } else {
+            None
+        };
+
         // the list is written first: a key the vault took but the list does
         // not name would stay in the vault unseen
         let previous = state
             .stored
-            .insert(id.to_string(), StoredSecret { origins });
+            .insert(id.to_string(), StoredSecret { origins, revision });
         let saved = self.persist(&state).and_then(|()| {
             vault.set(id, value).map_err(|error| {
                 AppError::ServiceUnavailable(format!("Could not save secret \"{id}\": {error}"))

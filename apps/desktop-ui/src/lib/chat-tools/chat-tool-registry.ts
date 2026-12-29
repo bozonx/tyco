@@ -14,6 +14,7 @@ import type {
   ToolCallContext,
   ToolPolicy,
 } from '@tyco/shared'
+import type { CommandRunBudget } from '../operations/operation-types'
 import type { JsonSchema } from '@tyco/plugin-sdk'
 
 import {
@@ -32,7 +33,7 @@ import {
   isExplicitProfileToolAllow,
   isGrantedByCommand,
   isOpenWorldTool,
-  toolKey,
+  toolApprovalTargetKey,
   toolStateIn,
   type ToolScope,
   type ToolSourceRef,
@@ -106,6 +107,7 @@ export interface ChatToolDefinition {
    * when absent. A command's is its id, say
    */
   catalogName?: string
+  recipientRevision?: string
   /**
    * What the tool may do, as the MCP annotations: they set its default policy
    * and whether it may carry data out
@@ -249,7 +251,12 @@ export interface ChatToolDefinition {
 /** What "always allow" of a call writes into the profile */
 export type ChatToolAlwaysAllowTarget =
   /** The tool's policy becomes `allow` */
-  | { kind: 'tool'; source: ToolSourceRef; toolName: string }
+  | {
+      kind: 'tool'
+      source: ToolSourceRef
+      toolName: string
+      recipientRevision?: string
+    }
   /** The project's permissions for these operations become `allow` */
   | {
       kind: 'project'
@@ -271,6 +278,7 @@ export interface ChatToolContext {
   /** Where the tools are offered, which decides about each of them */
   scope: ToolScope
   getCurrentScope?: () => ToolScope
+  commandBudget?: CommandRunBudget
   /** Where Rust is told the calls come from */
   callContext: ToolCallContext
   /** Profile long-term memory mode */
@@ -372,6 +380,7 @@ export const catalogToolOf = (tool: ChatToolDefinition) => ({
   source: tool.source,
   name: tool.catalogName ?? tool.name,
   annotations: tool.annotations,
+  recipientRevision: tool.recipientRevision,
   ...(tool.defaultPolicy ? { defaultPolicy: tool.defaultPolicy } : {}),
   ...(tool.isThirdParty ? { isThirdParty: true } : {}),
 })
@@ -495,7 +504,12 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
     const approvalKey = (toolName: string, input: unknown) => {
       const tool = definitions.get(toolName)
       if (tool?.approvalKey) return tool.approvalKey(input)
-      return chatToolApprovalKey(toolName, tool?.approvalScope?.(input))
+      return chatToolApprovalKey(
+        tool?.recipientRevision
+          ? `${toolName}:${tool.recipientRevision}`
+          : toolName,
+        tool?.approvalScope?.(input)
+      )
     }
 
     /** The policy of the tool where it is offered */
@@ -535,7 +549,7 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
       const target = tool.leakTarget
         ? tool.leakTarget(input, deps.policy.isKnownUrl)
         : isOpenWorldTool(tool.annotations)
-          ? toolKey(tool.source, tool.catalogName ?? tool.name)
+          ? toolApprovalTargetKey(catalogToolOf(tool))
           : undefined
       if (!target || deps.policy.isLeakAllowed(target)) return undefined
       if (scope.kind === 'profile' && scope.chatApprovals) {
@@ -626,6 +640,9 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
           kind: 'tool',
           source: tool.source,
           toolName: tool.catalogName ?? tool.name,
+          ...(tool.recipientRevision
+            ? { recipientRevision: tool.recipientRevision }
+            : {}),
         })
       if ((tool.accessFor?.(input) ?? 'allow') !== 'allow') {
         const target = tool.alwaysAllowTarget?.(input)

@@ -35,7 +35,10 @@ import { createReplyBlocksToolProvider } from '../reply-blocks/reply-blocks-tool
 import type { OperationLookup } from '../operations/operation-types'
 import type { CommandEnvironment } from '../variables/command-variables'
 import type { ChatToolPermissionsState } from './chat-tool-policy'
-import type { ChatToolAlwaysAllowTarget } from './chat-tool-registry'
+import type {
+  ChatToolAlwaysAllowTarget,
+  ChatToolProvider,
+} from './chat-tool-registry'
 import {
   createChatToolsSession,
   type ChatToolResultRecord,
@@ -332,6 +335,7 @@ export interface DesktopChatToolsDependencies {
   warn: (message: string) => void
   extractDocumentText?: typeof readDocumentText
   isDebugEnabled?: () => boolean
+  commandToolProvider?: ChatToolProvider
   commands?: () => readonly CommandConfig[]
   operations?: OperationLookup
   environment?: () => CommandEnvironment
@@ -450,17 +454,19 @@ export function createDesktopChatToolProviders(
     ? createSystemToolProvider(deps.systemContext)
     : undefined
   const commandToolProvider =
-    deps.commands && deps.operations
+    deps.commandToolProvider ??
+    (deps.commands && deps.operations
       ? createCommandToolProvider({
           commands: deps.commands,
           operations: deps.operations,
+          revision: deps.operations.recipientRevision,
           environment: deps.environment,
           language: () => deps.getUserConfig?.()?.language.ui,
           warn: deps.warn,
           runLimitSec: deps.commandRunLimitSec,
           isBuiltinPlugin: deps.pluginTools?.isBuiltin,
         })
-      : undefined
+      : undefined)
 
   const pluginToolProvider = deps.pluginTools
     ? createPluginChatToolProvider(deps.pluginTools)

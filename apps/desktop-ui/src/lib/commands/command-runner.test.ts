@@ -135,6 +135,11 @@ describe('script commands', () => {
       captureOutput: false,
       logOutput: true,
       runId: expect.any(String),
+      expectedConfig: {
+        command: 'echo {{TEXT}}',
+        workingDirectory: '',
+        isDetached: false,
+      },
     })
     expect(deps.showToast).toHaveBeenCalledWith(
       'toast.scriptSuccess',

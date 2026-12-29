@@ -285,10 +285,13 @@ export function profileAllowedToolsToAdd(
       continue
     if (tool.source.kind === 'commands' && tool.name === commandId) continue
     if (effectiveToolState(catalog, profileTools, tool) !== 'allow') continue
-    if (whitelistHas(config.tools, tool.source, tool.name)) continue
+    if (
+      whitelistHas(config.tools, tool.source, tool.name, tool.recipientRevision)
+    )
+      continue
     const ref: ToolRef =
       tool.source.kind === 'commands'
-        ? commandToolRef(tool.name)
+        ? commandToolRef(tool.name, tool.recipientRevision)
         : {
             sourceKind: tool.source.kind,
             sourceId: tool.source.id,

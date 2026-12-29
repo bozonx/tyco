@@ -67,6 +67,7 @@ desktop_events! {
     /// Relative paths changed by synchronization, or local workspace writes.
     StorageChanged = "app://storage-changed" => StorageChangedEvent;
     PluginsChanged = "app://plugins-changed" => ();
+    SecretsChanged = "app://secrets-changed" => ();
     StateChanged = "app://state-changed" => DesktopSnapshot;
     HotkeysChanged = "app://hotkeys-changed" => ();
     OpenTransferredChat = "app://open-transferred-chat" => crate::models::ChatTransfer;

@@ -57,7 +57,7 @@ export interface SelectionReplaceDependencies {
     result: string
   ) => Promise<void>
   /** The run brings the current config: this window misses its changes */
-  applyUserConfig?: (userConfig: UserConfig) => void
+  applyUserConfig?: (userConfig: UserConfig) => (() => void) | void
   t: (key: string) => string
   describeError: (error: unknown) => string
   /** Whether the error means the request was aborted */
@@ -123,7 +123,6 @@ export function createSelectionReplace(deps: SelectionReplaceDependencies) {
 
   const handleRun = async (event: SelectionRunEvent): Promise<void> => {
     if (disposed) return
-    deps.applyUserConfig?.(event.userConfig)
     const action = parseSelectionAction(event.action)
     if (event.error) {
       reportCaptureError(action, event.error)
@@ -158,6 +157,7 @@ export function createSelectionReplace(deps: SelectionReplaceDependencies) {
       : Promise.resolve(null)
 
     let result: string
+    const releaseConfig = deps.applyUserConfig?.(event.userConfig)
     try {
       result = await deps.run(action, event.text, controller.signal)
     } catch (error) {
@@ -182,6 +182,8 @@ export function createSelectionReplace(deps: SelectionReplaceDependencies) {
       await finishQuietly(event.runId)
       fail(action, message)
       return
+    } finally {
+      releaseConfig?.()
     }
     const sourceId = await sourceSaved
     // a request layer may resolve with a partial text on abort

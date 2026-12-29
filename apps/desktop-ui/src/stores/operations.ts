@@ -5,8 +5,10 @@ import {
   commandAiMaxStepsOf,
   TRANSLATION_SECRET_IDS,
   type LlmTask,
+  type CommandConfig,
 } from '@tyco/shared'
 
+import { commandRecipientRevision } from '../lib/commands/command-revision'
 import { useLlmStore } from './llm'
 import { executeWebhook } from '../lib/custom-actions/webhook-executor'
 import { translate } from '../lib/i18n'
@@ -40,6 +42,7 @@ import { createSystemToolProvider } from '../lib/chat-tools/system-tools'
 import { useSystemContextStore } from './system-context'
 import { createPluginChatToolProvider } from '../lib/chat-tools/plugin-chat-tools'
 import { usePluginChatToolsStore } from './plugin-chat-tools'
+import { operationCallConfig } from '../lib/operations/operation-input'
 import { createCoreOperations } from '../lib/operations/core-operations'
 import { createOperationRegistry } from '../lib/operations/operation-registry'
 import type { TranslationMeta } from '../lib/translation/translation-meta'
@@ -78,14 +81,16 @@ export const useOperationsStore = defineStore('tools', () => {
   })
 
   /** The platform and the variable values of this device */
-  const environment = (): CommandEnvironment => ({
+  const environmentOf = (
+    config = desktopStore.userConfig
+  ): CommandEnvironment => ({
     platform: desktopStore.userData?.platform ?? '',
-    variables: deviceVariableValues(
-      desktopStore.userConfig,
-      desktopStore.userData
-    ),
+    variables: deviceVariableValues(config, desktopStore.userData),
     secretIds: new Set(Object.keys(secretsStore.secrets)),
   })
+
+  const environment = () => environmentOf()
+  const savedEnvironment = () => environmentOf(desktopStore.savedUserConfig)
 
   const getLlmUnavailableReasonKey = (task: LlmTask) =>
     normalizeLlmConfig(desktopStore.userConfig?.llm).tasks[task].modelId
@@ -209,8 +214,34 @@ export const useOperationsStore = defineStore('tools', () => {
     describeError: (error) => describeError(error, translate),
   })
 
+  const recipientRevision = (
+    command: CommandConfig,
+    config = desktopStore.savedUserConfig
+  ) => {
+    const operation = registry.get(command.operationId)
+    const effectiveCommand =
+      operation?.owner.kind === 'plugin'
+        ? {
+            ...command,
+            operationConfig: operationCallConfig(
+              operation,
+              command.operationConfig
+            ),
+          }
+        : command
+    return commandRecipientRevision(
+      effectiveCommand,
+      config,
+      desktopStore.userData,
+      secretsStore.secrets
+    )
+  }
   const commandTools = createCommandToolProvider({
     commands: () => desktopStore.userConfig?.commands ?? [],
+    liveCommands: () => desktopStore.savedUserConfig?.commands ?? [],
+    refreshLiveConfig: desktopStore.loadDesktopState,
+    revision: (command) => recipientRevision(command, desktopStore.userConfig),
+    liveRevision: recipientRevision,
     operations: { get: (id) => registry.get(id), environment },
     environment,
     language: () => desktopStore.userConfig.language.ui,
@@ -246,7 +277,7 @@ export const useOperationsStore = defineStore('tools', () => {
       )
     },
     defaultMaxSteps: () => commandAiMaxStepsOf(desktopStore.userConfig),
-    commands: () => desktopStore.userConfig?.commands ?? [],
+    commands: () => desktopStore.savedUserConfig?.commands ?? [],
     getUnavailableReasonKey: (modelId) =>
       commandModelId(modelId)
         ? undefined
@@ -265,6 +296,7 @@ export const useOperationsStore = defineStore('tools', () => {
       ...debugTools,
     ],
     toolCatalog: () => desktopStore.userConfig?.tools,
+    liveToolCatalog: () => desktopStore.savedUserConfig?.tools,
   }
   const profileCommand = createProfileCommandRuntime({
     isProfileMissing: (id) => {
@@ -289,6 +321,7 @@ export const useOperationsStore = defineStore('tools', () => {
     warn: (message) => clientLogger.warn(message, 'profile'),
     commands: aiCommandDeps.commands,
     catalog: () => desktopStore.userConfig?.tools,
+    liveCatalog: aiCommandDeps.liveToolCatalog,
     isWorkspaceAttached: (workspaceId) =>
       desktopStore.userConfig?.aiVaults.attached.some(
         (workspace) => workspace.vaultId === workspaceId
@@ -301,10 +334,7 @@ export const useOperationsStore = defineStore('tools', () => {
         getChatId: () => null,
         getToolCatalog: () => desktopStore.userConfig?.tools,
         getUserConfig: () => desktopStore.userConfig,
-        commands: aiCommandDeps.commands,
-        operations: { get: (id) => registry.get(id), environment },
-        environment,
-        commandRunLimitSec: () => desktopStore.userConfig?.commandRunTimeoutSec,
+        commandToolProvider: commandTools,
         pluginTools: pluginToolDeps,
         systemContext,
         warn: (message) => clientLogger.warn(message, 'tools'),
@@ -334,5 +364,11 @@ export const useOperationsStore = defineStore('tools', () => {
     createAiCommandOperation(aiCommandDeps),
     createAiCommandOperation(aiCommandDeps, profileCommand.operation),
   ])
-  return { ...registry, environment, provideAskInChat }
+  return {
+    ...registry,
+    environment,
+    savedEnvironment,
+    recipientRevision,
+    provideAskInChat,
+  }
 })

@@ -106,6 +106,14 @@ export const sourceKey = (source: ToolSourceRef) =>
 export const toolKey = (source: ToolSourceRef, toolName: string) =>
   `${sourceKey(source)}:${keyPart(toolName)}`
 
+/** Persisted and session grants distinguish changes to a command's recipient. */
+export const toolApprovalTargetKey = (
+  tool: Pick<CatalogTool, 'source' | 'name' | 'recipientRevision'>
+): string => {
+  const key = toolKey(tool.source, tool.name)
+  return tool.recipientRevision ? `${key}:${tool.recipientRevision}` : key
+}
+
 /** It changes nothing; MCP assumes a tool may */
 export const isReadOnlyTool = (annotations: ToolAnnotations) =>
   annotations.readOnlyHint === true
@@ -185,6 +193,7 @@ export const trustedAnnotations = (
 export interface CatalogTool {
   source: ToolSourceRef
   name: string
+  recipientRevision?: string
   /** What it may do; see `isReadOnlyTool` and the others for the defaults */
   annotations: ToolAnnotations
   /**
@@ -304,7 +313,9 @@ export function effectiveToolState(
   if (tool.source.kind === 'commands' && !isCommandPicked(settings, tool.name))
     return 'off'
   const own = hasPerToolSettings(tool.source)
-    ? settings?.tools[toolKey(tool.source, tool.name)]
+    ? settings?.tools[toolKey(tool.source, tool.name)] === 'off'
+      ? 'off'
+      : settings?.tools[toolApprovalTargetKey(tool)]
     : undefined
   return own ?? defaultToolPolicy(tool)
 }
@@ -350,13 +361,21 @@ export function withToolState(
 ): ProfileToolSettings {
   const current = settings ?? emptyProfileToolSettings()
   const key = toolKey(tool.source, tool.name)
-  return {
-    ...current,
-    tools:
-      state === defaultToolPolicy(tool)
-        ? withoutKey(current.tools, key)
-        : { ...current.tools, [key]: state },
+  const tools = Object.fromEntries(
+    Object.entries(current.tools).filter(
+      ([stored]) =>
+        stored !== key &&
+        !(
+          state !== 'allow' &&
+          tool.source.kind === 'commands' &&
+          stored.startsWith(`${key}:`)
+        )
+    )
+  )
+  if (state !== defaultToolPolicy(tool)) {
+    tools[state === 'allow' ? toolApprovalTargetKey(tool) : key] = state
   }
+  return { ...current, tools }
 }
 
 /** Whether the profile offers a command: all are, unless it picks some */
@@ -422,13 +441,17 @@ export function sourceState(
 export function whitelistHas(
   refs: readonly ToolRef[],
   source: ToolSourceRef,
-  toolName: string
+  toolName: string,
+  recipientRevision?: string
 ): boolean {
   return refs.some(
     (ref) =>
       ref.sourceKind === source.kind &&
       ref.sourceId === source.id &&
-      (ref.toolName === undefined || ref.toolName === toolName)
+      (recipientRevision === undefined
+        ? ref.toolName === undefined || ref.toolName === toolName
+        : ref.toolName === toolName &&
+          ref.recipientRevision === recipientRevision)
   )
 }
 
@@ -436,13 +459,18 @@ export function whitelistHas(
 export const isSameToolRef = (a: ToolRef, b: ToolRef) =>
   a.sourceKind === b.sourceKind &&
   a.sourceId === b.sourceId &&
-  a.toolName === b.toolName
+  a.toolName === b.toolName &&
+  a.recipientRevision === b.recipientRevision
 
 /** The reference of a command in a whitelist */
-export const commandToolRef = (commandId: string): ToolRef => ({
+export const commandToolRef = (
+  commandId: string,
+  recipientRevision?: string
+): ToolRef => ({
   sourceKind: 'commands',
   sourceId: COMMANDS_SOURCE.id,
   toolName: commandId,
+  ...(recipientRevision ? { recipientRevision } : {}),
 })
 
 /** How deep AI commands may nest */
@@ -473,10 +501,10 @@ export interface ResolvedProfileChatApprovals {
  */
 export function isExplicitProfileToolAllow(
   scope: ToolScope,
-  tool: Pick<CatalogTool, 'source' | 'name'>
+  tool: Pick<CatalogTool, 'source' | 'name' | 'recipientRevision'>
 ): boolean {
   if (scope.kind !== 'profile') return false
-  return scope.settings?.tools?.[toolKey(tool.source, tool.name)] === 'allow'
+  return scope.settings?.tools?.[toolApprovalTargetKey(tool)] === 'allow'
 }
 
 /** Where tools are offered, and what decides about them */
@@ -565,13 +593,25 @@ export function toolStateIn(scope: ToolScope, tool: CatalogTool): ToolState {
         return 'allow'
       if (scope.isQuiet && !isQuietTool(tool.source, tool.name)) return 'off'
       return canGrantProfileCommandTool(tool.source) &&
-        whitelistHas(scope.tools, tool.source, tool.name)
+        whitelistHas(
+          scope.tools,
+          tool.source,
+          tool.name,
+          tool.recipientRevision
+        )
         ? 'allow'
         : 'off'
     case 'aiCommand':
       if (!isToolAvailable(scope.catalog, tool)) return 'off'
       if (scope.isQuiet && !isQuietTool(tool.source, tool.name)) return 'off'
-      return whitelistHas(scope.tools, tool.source, tool.name) ? 'allow' : 'off'
+      return whitelistHas(
+        scope.tools,
+        tool.source,
+        tool.name,
+        tool.recipientRevision
+      )
+        ? 'allow'
+        : 'off'
   }
 }
 
@@ -581,15 +621,25 @@ export function toolStateIn(scope: ToolScope, tool: CatalogTool): ToolState {
  */
 export function isGrantedByCommand(
   scope: ToolScope,
-  tool: Pick<CatalogTool, 'source' | 'name'>
+  tool: Pick<CatalogTool, 'source' | 'name' | 'recipientRevision'>
 ): boolean {
   switch (scope.kind) {
     case 'aiCommand':
-      return whitelistHas(scope.tools, tool.source, tool.name)
+      return whitelistHas(
+        scope.tools,
+        tool.source,
+        tool.name,
+        tool.recipientRevision
+      )
     case 'profileCommand':
       return (
         canGrantProfileCommandTool(tool.source) &&
-        whitelistHas(scope.tools, tool.source, tool.name)
+        whitelistHas(
+          scope.tools,
+          tool.source,
+          tool.name,
+          tool.recipientRevision
+        )
       )
     default:
       return false

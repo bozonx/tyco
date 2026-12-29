@@ -31,7 +31,7 @@ export function maxStepsOf(value: unknown): number | undefined {
 /** A whitelist entry as stored, or undefined for one that is not */
 export function toolRefOf(value: unknown): ToolRef | undefined {
   if (!isRecord(value)) return undefined
-  const { sourceKind, sourceId, toolName } = value
+  const { sourceKind, sourceId, toolName, recipientRevision } = value
   if (
     typeof sourceKind !== 'string' ||
     !(TOOL_SOURCE_KINDS as readonly string[]).includes(sourceKind) ||
@@ -45,6 +45,10 @@ export function toolRefOf(value: unknown): ToolRef | undefined {
     sourceKind: sourceKind as ToolSourceKind,
     sourceId,
     ...(toolName === undefined ? {} : { toolName }),
+    ...(typeof recipientRevision === 'string' &&
+    /^[a-f0-9]{64}$/.test(recipientRevision)
+      ? { recipientRevision }
+      : {}),
   }
 }
 

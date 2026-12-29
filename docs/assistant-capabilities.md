@@ -183,6 +183,12 @@ could otherwise send what it reads anywhere it is allowed to. A secret variable 
 address its value may be sent to, and TyCo sends it nowhere else. A call
 outside these settings is refused without connecting.
 
+When one command can call another, permission applies to the settings you
+approved. If a webhook moves to a new address or the command sends text to a
+different model, add the command again in the tool picker. A profile chat
+asks again for the changed command. The same step and tool-call limits apply
+across an AI command and all the commands it calls.
+
 Ordinary and profile AI commands use the default model under **Settings → LLM**
 unless you choose a different one under **Advanced** in the command editor.
 A command with tools needs a model that supports calling them. If the selected

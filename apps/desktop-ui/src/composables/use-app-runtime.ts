@@ -211,7 +211,12 @@ export function useAppRuntime() {
       await pluginRuntime.refreshInstalledPlugins()
       await pluginRuntime.reloadPlugins()
       // external calls find the commands of plugin tools by this catalog
-      if (isQuickWindow) useOperationCatalogStore().start()
+      if (isQuickWindow) {
+        await useSecretsStore()
+          .refreshSecrets()
+          .catch(() => undefined)
+        useOperationCatalogStore().start()
+      }
     },
   })
 
@@ -342,7 +347,20 @@ export function useAppRuntime() {
     resetMainWindow: mainWindowReset.reset,
   })
   let stopBillingAuthListener: (() => void) | undefined
+  let stopSecretsListener: (() => void) | undefined
+  let disposed = false
   onMounted(() => {
+    void desktopClient
+      .listen(DESKTOP_EVENTS.SECRETS_CHANGED, () =>
+        useSecretsStore()
+          .refreshSecrets()
+          .catch(() => undefined)
+      )
+      .then((stop) => {
+        if (disposed) stop()
+        else stopSecretsListener = stop
+      })
+      .catch(() => undefined)
     void controller.start().then(() => {
       if (isQuickWindow) return
       const billingAuthStore = useBillingAuthStore()
@@ -379,6 +397,8 @@ export function useAppRuntime() {
     })
   })
   onUnmounted(() => {
+    disposed = true
+    stopSecretsListener?.()
     stopBillingAuthListener?.()
     controller.stop()
   })
