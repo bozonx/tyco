@@ -112,14 +112,18 @@ pub async fn exchange_code(
     code: &str,
     redirect_uri: &str,
     code_verifier: &str,
+    resource: Option<&str>,
 ) -> Result<TokenResponse, AppError> {
-    let form = vec![
+    let mut form = vec![
         ("grant_type", "authorization_code"),
         ("client_id", client_id),
         ("code", code),
         ("redirect_uri", redirect_uri),
         ("code_verifier", code_verifier),
     ];
+    if let Some(res) = resource.map(str::trim).filter(|v| !v.is_empty()) {
+        form.push(("resource", res));
+    }
     post_token_form(client, token_endpoint, &form)
         .await
         .map_err(AppError::from)

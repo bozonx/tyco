@@ -1,9 +1,42 @@
 //! Account profile and balance DTO fetched from `billing-api` (`GET /api/v1/me`).
 
+use serde::de::{self, Deserializer};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::errors::AppError;
+
+fn deserialize_i64_from_str_or_num<'de, D>(deserializer: D) -> Result<i64, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    struct I64FromStrOrNum;
+
+    impl de::Visitor<'_> for I64FromStrOrNum {
+        type Value = i64;
+
+        fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+            formatter.write_str("an integer or a decimal integer string")
+        }
+
+        fn visit_i64<E: de::Error>(self, value: i64) -> Result<Self::Value, E> {
+            Ok(value)
+        }
+
+        fn visit_u64<E: de::Error>(self, value: u64) -> Result<Self::Value, E> {
+            i64::try_from(value).map_err(|_| E::custom("integer out of range for i64"))
+        }
+
+        fn visit_str<E: de::Error>(self, value: &str) -> Result<Self::Value, E> {
+            value
+                .trim()
+                .parse::<i64>()
+                .map_err(|_| E::custom(format!("invalid integer string: {value}")))
+        }
+    }
+
+    deserializer.deserialize_any(I64FromStrOrNum)
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -11,8 +44,11 @@ pub struct BillingProductBalance {
     pub product_id: String,
     pub product_code: String,
     pub product_name: String,
+    #[serde(deserialize_with = "deserialize_i64_from_str_or_num")]
     pub balance_milli: i64,
+    #[serde(deserialize_with = "deserialize_i64_from_str_or_num")]
     pub held_milli: i64,
+    #[serde(deserialize_with = "deserialize_i64_from_str_or_num")]
     pub debt_milli: i64,
 }
 
@@ -54,4 +90,66 @@ pub async fn fetch_account_info(
     serde_json::from_str::<BillingAccountInfo>(&body).map_err(|error| {
         AppError::ServiceUnavailable(format!("Invalid billing account response: {error}"))
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_product_balances_from_strings() {
+        let info: BillingAccountInfo = serde_json::from_str(
+            r#"{
+                "accountId": "acc-1",
+                "email": "user@example.com",
+                "displayName": "Test User",
+                "status": "active",
+                "products": [{
+                    "productId": "prod-1",
+                    "productCode": "tyco",
+                    "productName": "TyCo",
+                    "balanceMilli": "5000",
+                    "heldMilli": "500",
+                    "debtMilli": "0"
+                }]
+            }"#,
+        )
+        .unwrap();
+        assert_eq!(info.products[0].balance_milli, 5000);
+        assert_eq!(info.products[0].held_milli, 500);
+        assert_eq!(info.products[0].debt_milli, 0);
+    }
+
+    #[test]
+    fn parses_product_balances_from_numbers() {
+        let balance: BillingProductBalance = serde_json::from_str(
+            r#"{
+                "productId": "prod-1",
+                "productCode": "tyco",
+                "productName": "TyCo",
+                "balanceMilli": 2500,
+                "heldMilli": 100,
+                "debtMilli": 0
+            }"#,
+        )
+        .unwrap();
+        assert_eq!(balance.balance_milli, 2500);
+        assert_eq!(balance.held_milli, 100);
+        assert_eq!(balance.debt_milli, 0);
+    }
+
+    #[test]
+    fn rejects_invalid_product_balance_values() {
+        let err = serde_json::from_str::<BillingProductBalance>(
+            r#"{
+                "productId": "prod-1",
+                "productCode": "tyco",
+                "productName": "TyCo",
+                "balanceMilli": "not-a-number",
+                "heldMilli": "0",
+                "debtMilli": "0"
+            }"#,
+        );
+        assert!(err.is_err());
+    }
 }

@@ -364,7 +364,14 @@ export function useAppRuntime() {
         })
         .catch(() => undefined)
       void Promise.all([
-        billingAuthStore.refreshStatus().catch(() => undefined),
+        billingAuthStore
+          .refreshStatus()
+          .then((status) => {
+            if (status.state === 'signedIn' && !status.account) {
+              void billingAuthStore.refreshAccount().catch(() => undefined)
+            }
+          })
+          .catch(() => undefined),
         useSecretsStore().refreshSecrets(),
       ])
         .then(() => useLlmStore().syncBillingModels())

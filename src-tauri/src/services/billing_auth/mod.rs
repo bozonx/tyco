@@ -11,6 +11,7 @@ pub mod loopback;
 pub mod oidc;
 pub mod pkce;
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -146,7 +147,8 @@ pub struct BillingAuthService {
     client: reqwest::Client,
     vault: Option<Arc<dyn SecretVault>>,
     session: tokio::sync::Mutex<SessionState>,
-    sign_in_cancel: Mutex<Option<watch::Sender<bool>>>,
+    sign_in_cancel: Mutex<Option<(u64, watch::Sender<bool>)>>,
+    next_sign_in_id: AtomicU64,
 }
 
 impl BillingAuthService {
@@ -174,6 +176,7 @@ impl BillingAuthService {
             vault,
             session: tokio::sync::Mutex::new(SessionState::default()),
             sign_in_cancel: Mutex::new(None),
+            next_sign_in_id: AtomicU64::new(0),
         })
     }
 
@@ -259,10 +262,11 @@ impl BillingAuthService {
         }
 
         // Cancel any previous in-flight sign-in attempt.
+        let attempt_id = self.next_sign_in_id.fetch_add(1, Ordering::Relaxed) + 1;
         let (cancel_tx, cancel_rx) = watch::channel(false);
         {
             let mut slot = self.sign_in_cancel.locked();
-            if let Some(previous) = slot.replace(cancel_tx) {
+            if let Some((_, previous)) = slot.replace((attempt_id, cancel_tx)) {
                 let _ = previous.send(true);
             }
         }
@@ -273,11 +277,16 @@ impl BillingAuthService {
 
         let result = self.run_sign_in(open_browser, cancel_rx).await;
 
-        {
+        let is_current = {
             let mut slot = self.sign_in_cancel.locked();
-            *slot = None;
-        }
-        {
+            if slot.as_ref().map(|(id, _)| *id) == Some(attempt_id) {
+                *slot = None;
+                true
+            } else {
+                false
+            }
+        };
+        if is_current {
             let mut session = self.session.lock().await;
             session.is_signing_in = false;
         }
@@ -319,6 +328,7 @@ impl BillingAuthService {
             &code,
             &redirect_uri,
             &pkce.verifier,
+            self.config.audience.as_deref(),
         )
         .await?;
 
@@ -348,7 +358,7 @@ impl BillingAuthService {
     }
 
     pub fn cancel_sign_in(&self) {
-        if let Some(tx) = self.sign_in_cancel.locked().take() {
+        if let Some((_, tx)) = self.sign_in_cancel.locked().as_ref() {
             let _ = tx.send(true);
         }
     }
@@ -674,9 +684,9 @@ mod tests {
                                 "productId": "prod-1",
                                 "productCode": "tyco",
                                 "productName": "TyCo",
-                                "balanceMilli": 5000,
-                                "heldMilli": 500,
-                                "debtMilli": 0
+                                "balanceMilli": "5000",
+                                "heldMilli": "500",
+                                "debtMilli": "0"
                             }]
                         })
                         .to_string(),
@@ -757,10 +767,67 @@ mod tests {
         let out = service.sign_out().await.unwrap();
         assert_eq!(out.state, BillingAuthState::SignedOut);
         assert_eq!(vault.get(REFRESH_TOKEN_KEY).unwrap(), None);
+        assert!(calls.locked().iter().any(|(req, body)| req == "POST /token"
+            && body.contains("grant_type=authorization_code")
+            && body.contains("resource=default")));
         assert!(calls
             .locked()
             .iter()
             .any(|(req, body)| req == "POST /revoke" && body.contains("token=refresh-2")));
+
+        server_task.abort();
+    }
+
+    #[tokio::test]
+    async fn overlapping_sign_in_does_not_clear_active_attempt_state() {
+        let (issuer, _calls, server_task) = spawn_mock_oidc().await;
+        let vault = Arc::new(MemoryVault::default());
+        let service = Arc::new(
+            BillingAuthService::new(
+                BillingAuthConfig {
+                    issuer,
+                    client_id: "tyco".into(),
+                    audience: Some("default".into()),
+                    scopes: "openid profile email offline_access".into(),
+                    redirect_ports: Vec::new(),
+                    billing_api_url: String::new(),
+                },
+                Some(vault),
+            )
+            .unwrap(),
+        );
+
+        let (started1_tx, started1_rx) = tokio::sync::oneshot::channel();
+        let (started2_tx, started2_rx) = tokio::sync::oneshot::channel();
+        let svc1 = Arc::clone(&service);
+        let first = tokio::spawn(async move {
+            svc1.sign_in(move |_url| {
+                let _ = started1_tx.send(());
+                Ok(())
+            })
+            .await
+        });
+        started1_rx.await.unwrap();
+
+        let svc2 = Arc::clone(&service);
+        let second = tokio::spawn(async move {
+            svc2.sign_in(move |_url| {
+                let _ = started2_tx.send(());
+                Ok(())
+            })
+            .await
+        });
+        started2_rx.await.unwrap();
+
+        // First attempt should finish cancelled without clearing the second attempt's state.
+        let first_res = first.await.unwrap();
+        assert!(matches!(first_res, Err(AppError::Failed(_))));
+        assert_eq!(service.status().await.state, BillingAuthState::SigningIn);
+
+        service.cancel_sign_in();
+        let second_res = second.await.unwrap();
+        assert!(matches!(second_res, Err(AppError::Failed(_))));
+        assert_eq!(service.status().await.state, BillingAuthState::SignedOut);
 
         server_task.abort();
     }
