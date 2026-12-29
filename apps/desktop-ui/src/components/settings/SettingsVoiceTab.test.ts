@@ -90,9 +90,9 @@ describe('SettingsVoiceTab.vue', () => {
               '<section class="section-stub" :data-title="title" :data-info="info"><slot /></section>',
           },
           FieldRow: {
-            props: ['label', 'hint', 'info'],
+            props: ['label', 'hint', 'info', 'error'],
             template:
-              '<div class="field-row-stub" :data-label="label" :data-hint="hint"><slot /></div>',
+              '<div class="field-row-stub" :data-label="label" :data-hint="hint" :data-error="error"><slot /></div>',
           },
           FieldSelect: {
             props: ['modelValue', 'options', 'disabled'],
@@ -283,5 +283,24 @@ describe('SettingsVoiceTab.vue', () => {
 
     await micSelect.setValue('')
     expect(config.stt.microphoneId).toBeUndefined()
+  })
+
+  it('shows an error when refreshing Billing STT models with an empty base URL', async () => {
+    const secretsStore = useSecretsStore()
+    vi.spyOn(secretsStore, 'refreshSecrets').mockResolvedValue(undefined)
+    secretsStore.secrets = {
+      'llm.billing': { origins: ['http://localhost:3011'], available: true },
+    }
+    const config = createConfig()
+    config.stt.provider = 'billing'
+    const billing = config.llm.providers.find((item) => item.id === 'billing')!
+    billing.baseUrl = ''
+    const wrapper = mountTab(config)
+    await flushPromises()
+
+    const modelRow = wrapper.get('[data-label="settings.model"]')
+    expect(modelRow.attributes('data-error')).toContain(
+      'settings.invalidBaseUrl'
+    )
   })
 })

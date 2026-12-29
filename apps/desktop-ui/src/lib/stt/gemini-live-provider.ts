@@ -351,11 +351,15 @@ const createGeminiConnection =
                 const raw = next.value
                 const message = parseGeminiLiveMessage(raw)
                 if (message.error) {
-                  const error = new AiError(
-                    'provider_unavailable',
-                    message.error.message ?? 'Gemini Live returned an error',
-                    { provider: 'gemini-live' }
-                  )
+                  const detail =
+                    message.error.message ?? 'Gemini Live returned an error'
+                  const text =
+                    message.error.code !== undefined
+                      ? `${message.error.code} ${detail}`
+                      : detail
+                  const error = new AiError('provider_unavailable', text, {
+                    provider: 'gemini-live',
+                  })
                   rejectSetup(error)
                   throw error
                 }

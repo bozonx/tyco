@@ -26,7 +26,6 @@ const BUILTIN_ORIGINS: &[(&str, &[&str])] = &[
         "translation.deepl",
         &["https://api.deepl.com", "https://api-free.deepl.com"],
     ),
-    ("stt.deepgram", &["https://api.deepgram.com"]),
     ("web.jina", &["https://s.jina.ai", "https://r.jina.ai"]),
 ];
 

@@ -35,11 +35,13 @@ import { useVisibleWorkStore } from '../stores/visible-work'
 import { useDesktopStore } from '../stores/desktop'
 import { useIpcStore } from '../stores/ipc'
 import { useHistoryStore } from '../stores/history'
+import { useLlmStore } from '../stores/llm'
 import { useMenuModalsStore } from '../stores/menu-modals'
 import { useNavPanelStore } from '../stores/nav-panel'
 import { usePluginRuntimeStore } from '../stores/plugin-runtime'
 import { useQuickInputStore } from '../stores/quick-input'
 import { useQuickDismissStore } from '../stores/quick-dismiss'
+import { useSecretsStore } from '../stores/secrets'
 import { useSelectionReplaceStore } from '../stores/selection-replace'
 import { useSettingsSessionStore } from '../stores/settings-session'
 import { useThemeStore } from '../stores/theme'
@@ -339,7 +341,13 @@ export function useAppRuntime() {
     resetMainWindow: mainWindowReset.reset,
   })
   onMounted(() => {
-    void controller.start()
+    void controller.start().then(() => {
+      if (isQuickWindow) return
+      void useSecretsStore()
+        .refreshSecrets()
+        .then(() => useLlmStore().syncBillingModels())
+        .catch(() => undefined)
+    })
   })
   onUnmounted(controller.stop)
 

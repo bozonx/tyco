@@ -82,6 +82,7 @@ describe('dialogRemoteLanguage', () => {
     expect(dialogRemoteLanguage('deepgram', 'de')).toBe('de')
     expect(dialogRemoteLanguage('deepgram', 'auto')).toBeUndefined()
     expect(dialogRemoteLanguage('deepgram', ' ')).toBeUndefined()
-    expect(dialogRemoteLanguage('geminiLive', 'de')).toBeUndefined()
+    expect(dialogRemoteLanguage('google', 'de')).toBeUndefined()
+    expect(dialogRemoteLanguage('billing', 'de')).toBeUndefined()
   })
 })

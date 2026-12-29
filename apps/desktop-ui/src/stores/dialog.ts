@@ -203,7 +203,7 @@ export const useDialogStore = defineStore('dialog', () => {
   const effectiveRemoteLanguage = computed<string | undefined>(() =>
     currentTranslationLanguage.value === null
       ? dialogRemoteLanguage(
-          desktopStore.userConfig?.stt?.provider,
+          activeSttProtocol(desktopStore.userConfig?.stt),
           config.value.remoteLanguage
         )
       : sessionRemoteLanguage.value
@@ -733,9 +733,13 @@ export const useDialogStore = defineStore('dialog', () => {
     isPermanentError: (error) => {
       const kind = asDictationError('provider', error).kind
       return (
-        ['auth', 'incompleteConfig', 'missingKey', 'keyUnavailable'].includes(
-          kind
-        ) || error === sttSetupError
+        [
+          'auth',
+          'insufficientCredits',
+          'incompleteConfig',
+          'missingKey',
+          'keyUnavailable',
+        ].includes(kind) || error === sttSetupError
       )
     },
   })

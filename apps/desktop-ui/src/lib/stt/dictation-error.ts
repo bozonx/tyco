@@ -101,7 +101,7 @@ export function isRetryableDictationError(error: unknown): boolean {
 
 const CREDITS_ERROR_RE = /\b(?:402|4402)\b|INSUFFICIENT_CREDITS/i
 const AUTH_ERROR_RE =
-  /\b(?:401|403|unauthorized|forbidden|authentication|api_key_invalid|invalid_api_key)\b|invalid.{0,20}(?:api.?key|token|credentials)|api.?key.{0,20}(?:not valid|invalid)/i
+  /\b(?:401|403|4401|4403|unauthorized|forbidden|authentication|api_key_invalid|invalid_api_key|entitlement_denied)\b|invalid.{0,20}(?:api.?key|token|credentials)|api.?key.{0,20}(?:not valid|invalid)/i
 /*
  * The system's own words are in the user's language on Windows; the codes
  * Rust adds, `(os error N)`, are not: errno on Linux, WSA codes on Windows.

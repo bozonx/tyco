@@ -380,7 +380,7 @@ onMounted(() => {
   window.addEventListener('focus', refreshOnFocus)
   void Promise.resolve(secretsStore.refreshSecrets())
     .then(() => {
-      if (hasBillingKey.value) {
+      if (userConfig.value.stt.provider === 'billing' && hasBillingKey.value) {
         void syncBillingSttModels()
       }
     })
@@ -459,9 +459,19 @@ async function syncBillingSttModels() {
   const billingProvider = userConfig.value.llm.providers.find(
     (item) => item.id === 'billing'
   )
-  if (!billingProvider) return
+  if (!billingProvider) {
+    billingSyncError.value = `${t('settings.billingSyncFailed')}\n${t('settings.invalidBaseUrl')}`
+    return
+  }
   const resolved = providerBaseUrl(billingProvider, settingsVariables())
-  if (!resolved.ok || !resolved.value) return
+  if (!resolved.ok) {
+    billingSyncError.value = `${t('settings.billingSyncFailed')}\n${t('toast.variablesNotSet')}: ${resolved.missing.join(', ')}`
+    return
+  }
+  if (!resolved.value) {
+    billingSyncError.value = `${t('settings.billingSyncFailed')}\n${t('settings.invalidBaseUrl')}`
+    return
+  }
   const generation = ++syncGeneration
   isSyncingBillingModels.value = true
   billingSyncError.value = null

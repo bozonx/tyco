@@ -76,6 +76,31 @@ describe('dictation-error', () => {
     expect(describeDictationError(auth, translate)).toBe('toast.sttAuthFailed')
     expect(isSettingsFixableDictationError(auth)).toBe(true)
     expect(isRetryableDictationError(auth)).toBe(false)
+
+    for (const msg of ['403 ENTITLEMENT_DENIED', 'ENTITLEMENT_DENIED']) {
+      const denied = asDictationError('provider', new Error(msg))
+      expect(denied.kind).toBe('auth')
+      expect(describeDictationError(denied, translate)).toBe(
+        'toast.sttAuthFailed'
+      )
+      expect(isRetryableDictationError(denied)).toBe(false)
+    }
+  })
+
+  it('classifies 402/4402/INSUFFICIENT_CREDITS as insufficientCredits', () => {
+    for (const msg of [
+      'HTTP error: 402',
+      'closed with 4402: INSUFFICIENT_CREDITS',
+      'INSUFFICIENT_CREDITS',
+    ]) {
+      const err = asDictationError('provider', new Error(msg))
+      expect(err.kind).toBe('insufficientCredits')
+      expect(describeDictationError(err, translate)).toBe(
+        'llmErrors.insufficientCredits'
+      )
+      expect(isRetryableDictationError(err)).toBe(false)
+      expect(isSettingsFixableDictationError(err)).toBe(false)
+    }
   })
 
   it('preserves translated message for missingKey and keyUnavailable', () => {

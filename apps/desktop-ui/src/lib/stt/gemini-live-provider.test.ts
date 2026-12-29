@@ -752,7 +752,7 @@ describe('gemini-live-provider', () => {
       }
     }).rejects.toMatchObject({
       kind: 'provider_unavailable',
-      message: 'Quota exceeded',
+      message: '429 Quota exceeded',
     })
   })
 })
