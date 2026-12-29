@@ -147,12 +147,23 @@
       <InlineNotice
         v-else-if="!chatStore.selectedModel"
         class="chat-no-models"
-        icon="mdi:key-alert-outline"
+        icon="mdi:account-alert-outline"
         :message="t('chat.noModelsHint')"
       >
-        <Button size="xs" icon="mdi:cog-outline" @click="openModelSettings">
-          {{ t('chat.configureModels') }}
-        </Button>
+        <div class="flex items-center gap-2">
+          <Button
+            v-if="!billingAuthStore.isSignedIn"
+            size="xs"
+            variant="primary"
+            icon="mdi:login"
+            @click="openAccountSettings"
+          >
+            {{ t('settings.billingSignIn') }}
+          </Button>
+          <Button size="xs" icon="mdi:cog-outline" @click="openModelSettings">
+            {{ t('chat.configureModels') }}
+          </Button>
+        </div>
       </InlineNotice>
       <ChatComposer
         v-else
@@ -185,6 +196,7 @@ import { formatChatToMarkdown } from '../../lib/chat/chat-export'
 import { projectTab } from '../../lib/settings/settings-navigation'
 import { appNavigation } from '../../navigation'
 import { useAiProfilesStore } from '../../stores/ai-profiles'
+import { useBillingAuthStore } from '../../stores/billing-auth'
 import { useInvocationsStore } from '../../stores/invocations'
 import { useMenuModalsStore } from '../../stores/menu-modals'
 import { useSecretsStore } from '../../stores/secrets'
@@ -222,6 +234,7 @@ function openProjectSettings(ref: string) {
   menuModalsStore.closeAll()
   void appNavigation.goToConfig(projectTab(ref))
 }
+const billingAuthStore = useBillingAuthStore()
 const secretsStore = useSecretsStore()
 const menuModalsStore = useMenuModalsStore()
 const { toastKey } = useToast()
@@ -289,6 +302,10 @@ function messageKey(message: ChatMessage) {
     messageKeys.set(raw, key)
   }
   return key
+}
+
+function openAccountSettings() {
+  void appNavigation.goToConfig('account')
 }
 
 function openModelSettings() {

@@ -318,7 +318,7 @@ describe('Settings.vue', () => {
         'correction',
       ],
       ['commands', 'variables', 'tools'],
-      ['general', 'global-actions', 'editor', 'history'],
+      ['account', 'general', 'global-actions', 'editor', 'history'],
       ['plugins', 'plugin:PluginA', 'plugin:PluginB'],
     ])
   })

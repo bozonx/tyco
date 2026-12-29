@@ -20,6 +20,11 @@ export interface LlmProvider {
    * `http://localhost:11434/v1` (ollama)
    */
   baseUrl: string
+  /**
+   * Whether models from this provider are enabled; defaults to `true` when
+   * unset
+   */
+  isEnabled?: boolean
 }
 
 export interface LlmModel {

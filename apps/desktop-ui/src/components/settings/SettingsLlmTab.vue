@@ -1,14 +1,15 @@
 <template>
   <div class="settings-stack">
     <SettingsSection
-      :title="t('settings.llmConnections')"
-      :description="t('settings.llmConnectionsHint')"
+      v-if="billingProviders.length > 0"
+      :title="t('settings.llmBuiltinModels')"
+      :description="t('settings.llmBuiltinModelsHint')"
       bare
     >
       <div class="flex flex-col gap-3">
         <SecretStorageNotice />
         <LlmConnectionCard
-          v-for="provider in llm.providers"
+          v-for="provider in billingProviders"
           :key="provider.id"
           :provider="provider"
           :expanded="settings.expandedProviderIds.has(provider.id)"
@@ -18,20 +19,38 @@
           :can-use-variables="Boolean(userConfig.isInDevelopment)"
           :settings="settings"
           :secrets="secretsStore.secrets"
-          :billing-auth="
-            provider.type === 'billing' ? billingAuthStore.status : undefined
-          "
-          :billing-auth-busy="
-            provider.type === 'billing' ? billingAuthStore.isBusy : undefined
-          "
-          :billing-auth-error="
-            provider.type === 'billing' ? billingAuthStore.error : undefined
-          "
+          :billing-auth="billingAuthStore.status"
+          :billing-auth-busy="billingAuthStore.isBusy"
+          :billing-auth-error="billingAuthStore.error"
           @update="Object.assign(provider, $event)"
           @sign-in="void handleBillingSignIn()"
           @cancel-sign-in="void billingAuthStore.cancelSignIn()"
           @sign-out="void billingAuthStore.signOut()"
           @refresh-account="void billingAuthStore.refreshAccount()"
+          @open-account="openAccountSettings"
+        />
+      </div>
+    </SettingsSection>
+
+    <SettingsSection
+      v-if="localProviders.length > 0"
+      :title="t('settings.llmLocalConnections')"
+      :description="t('settings.llmLocalConnectionsHint')"
+      bare
+    >
+      <div class="flex flex-col gap-3">
+        <LlmConnectionCard
+          v-for="provider in localProviders"
+          :key="provider.id"
+          :provider="provider"
+          :expanded="settings.expandedProviderIds.has(provider.id)"
+          @toggle="toggleProvider(provider.id)"
+          :label="providerLabel(provider)"
+          :llm="llm"
+          :can-use-variables="Boolean(userConfig.isInDevelopment)"
+          :settings="settings"
+          :secrets="secretsStore.secrets"
+          @update="Object.assign(provider, $event)"
         />
       </div>
     </SettingsSection>
@@ -149,6 +168,7 @@ import {
   mergeBillingSttModels,
 } from '../../lib/stt/billing-stt-models'
 import { withProviderVariables } from '../../lib/variables/command-variables'
+import { appNavigation } from '../../navigation'
 import { useBillingAuthStore } from '../../stores/billing-auth'
 import { useSecretsStore } from '../../stores/secrets'
 import FieldNumber from '../common/FieldNumber.vue'
@@ -201,6 +221,15 @@ const { toastKey, toastError, toastText } = useToast()
 const settingsVariables = useSettingsVariables()
 const billingAuthStore = useBillingAuthStore()
 const secretsStore = useSecretsStore()
+const billingProviders = computed(() =>
+  llm.value.providers.filter((provider) => provider.type === 'billing')
+)
+const localProviders = computed(() =>
+  llm.value.providers.filter((provider) => provider.type !== 'billing')
+)
+function openAccountSettings() {
+  void appNavigation.goToConfig('account')
+}
 const tauriFetch = createTauriTransport(tauriNetIpc).fetch
 const checkLlmConnection = createLlmConnectionChecker({
   fetch: tauriFetch,

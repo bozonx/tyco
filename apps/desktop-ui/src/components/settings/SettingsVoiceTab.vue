@@ -26,17 +26,32 @@
       <template v-else>
         <FieldRow
           v-if="!hasBillingKey"
-          :label="t('settings.apiKey')"
+          :label="t('settings.billingAccount')"
           :hint="t('settings.sttBillingKeyMissing')"
         >
-          <Button
-            size="sm"
-            variant="neutral"
-            icon="mdi:cog-outline"
-            @click="openLlmSettings"
-          >
-            {{ t('settings.sttOpenLlmSettings') }}
-          </Button>
+          <div class="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="primary"
+              icon="mdi:login"
+              :disabled="
+                billingAuthStore.isBusy ||
+                billingAuthStore.status.state === 'vaultUnavailable' ||
+                billingAuthStore.status.isConfigured === false
+              "
+              @click="void handleBillingSignIn()"
+            >
+              {{ t('settings.billingSignIn') }}
+            </Button>
+            <Button
+              size="sm"
+              variant="neutral"
+              icon="mdi:account-circle-outline"
+              @click="openAccountSettings"
+            >
+              {{ t('settings.accountTab') }}
+            </Button>
+          </div>
         </FieldRow>
         <FieldRow
           :label="t('settings.model')"
@@ -455,11 +470,18 @@ const setSttProvider = (value: string | number | undefined) => {
     userConfig.value.stt.provider = value as SttProvider
 }
 
-function openLlmSettings() {
+function openAccountSettings() {
   void ipcStore.callOrNotify('activate_mode', {
     mode: 'config',
-    settingsTab: 'llm',
+    settingsTab: 'account',
   })
+}
+
+async function handleBillingSignIn() {
+  const result = await billingAuthStore.signIn()
+  if (result?.state === 'signedIn') {
+    await syncBillingSttModels()
+  }
 }
 
 async function syncBillingSttModels() {

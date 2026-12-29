@@ -13,7 +13,21 @@
       }}</Badge></template
     >
     <div class="connection-body">
-      <FieldRow :label="t('settings.baseUrl')">
+      <FieldRow
+        v-if="provider.type === 'billing'"
+        :label="t('settings.billingModelsEnabled')"
+        :hint="t('settings.billingModelsEnabledHint')"
+      >
+        <FieldSwitch
+          :model-value="provider.isEnabled !== false"
+          @update:model-value="emit('update', { isEnabled: $event })"
+        />
+      </FieldRow>
+
+      <FieldRow
+        v-if="provider.type !== 'billing' || canUseVariables"
+        :label="t('settings.baseUrl')"
+      >
         <ActionTemplateField
           without-text
           :can-use-variables="canUseVariables"
@@ -60,6 +74,14 @@
                 <Button
                   size="sm"
                   variant="ghost"
+                  icon="mdi:account-circle-outline"
+                  @click="emit('openAccount')"
+                >
+                  {{ t('settings.manageAccount') }}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
                   icon="mdi:refresh"
                   :disabled="billingAuthBusy"
                   :aria-label="t('settings.billingRefreshAccount')"
@@ -89,19 +111,29 @@
                 ? t('settings.billingVaultUnavailable')
                 : t('settings.billingNotSignedIn')
             }}</span>
-            <Button
-              size="sm"
-              variant="primary"
-              icon="mdi:login"
-              :disabled="
-                billingAuthBusy ||
-                billingAuth?.state === 'vaultUnavailable' ||
-                billingAuth?.isConfigured === false
-              "
-              @click="emit('signIn')"
-            >
-              {{ t('settings.billingSignIn') }}
-            </Button>
+            <div class="billing-account-actions">
+              <Button
+                size="sm"
+                variant="primary"
+                icon="mdi:login"
+                :disabled="
+                  billingAuthBusy ||
+                  billingAuth?.state === 'vaultUnavailable' ||
+                  billingAuth?.isConfigured === false
+                "
+                @click="emit('signIn')"
+              >
+                {{ t('settings.billingSignIn') }}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                icon="mdi:account-circle-outline"
+                @click="emit('openAccount')"
+              >
+                {{ t('settings.manageAccount') }}
+              </Button>
+            </div>
           </div>
           <InlineNotice
             v-if="billingAuthError"
@@ -258,6 +290,7 @@ import Button from '../common/Button.vue'
 import ConfirmModal from '../common/ConfirmModal.vue'
 import DisclosurePanel from '../common/DisclosurePanel.vue'
 import FieldRow from '../common/FieldRow.vue'
+import FieldSwitch from '../common/FieldSwitch.vue'
 import InfoTooltip from '../common/InfoTooltip.vue'
 import InlineNotice from '../common/InlineNotice.vue'
 import StateMessage from '../common/StateMessage.vue'
@@ -284,11 +317,15 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{
   (event: 'toggle'): void
-  (event: 'update', patch: Partial<Pick<LlmProvider, 'name' | 'baseUrl'>>): void
+  (
+    event: 'update',
+    patch: Partial<Pick<LlmProvider, 'name' | 'baseUrl' | 'isEnabled'>>
+  ): void
   (event: 'signIn'): void
   (event: 'cancelSignIn'): void
   (event: 'signOut'): void
   (event: 'refreshAccount'): void
+  (event: 'openAccount'): void
 }>()
 const { t } = useI18n()
 const {
@@ -367,11 +404,15 @@ function providerSummary(provider: LlmProvider) {
   const count = t('settings.modelsCount', {
     count: savedModelsFor(provider.id).length,
   })
+  if (provider.type === 'billing' && !props.canUseVariables) {
+    return count
+  }
   return provider.baseUrl?.trim()
     ? `${provider.baseUrl.trim()} · ${count}`
     : count
 }
 function statusLabel(provider: LlmProvider) {
+  if (provider.isEnabled === false) return t('settings.providerDisabled')
   if (connectionCheckStatusByProviderId[provider.id] === 'success')
     return t('settings.connectionReady')
   if (provider.type === 'ollama') return t('settings.connectionUnchecked')
@@ -380,6 +421,7 @@ function statusLabel(provider: LlmProvider) {
     : t('settings.billingNotSignedIn')
 }
 function statusTone(provider: LlmProvider) {
+  if (provider.isEnabled === false) return 'neutral'
   if (connectionCheckStatusByProviderId[provider.id] === 'success')
     return 'success'
   if (provider.type === 'billing' && isBillingConnected.value) return 'success'

@@ -134,6 +134,7 @@ import { useSecretsStore } from '../../stores/secrets'
 import { useSettingsSessionStore } from '../../stores/settings-session'
 import Badge from '../common/Badge.vue'
 import NavigationList from '../common/NavigationList.vue'
+import SettingsAccountTab from './SettingsAccountTab.vue'
 import SettingsAiProfilesTab from './SettingsAiProfilesTab.vue'
 import SettingsChatPromptsTab from './SettingsChatPromptsTab.vue'
 import SettingsChatTab from './SettingsChatTab.vue'
@@ -165,6 +166,7 @@ const SECTION_TABS: Record<
   Exclude<SettingsPageSectionId, 'commands'>,
   Component
 > = {
+  account: SettingsAccountTab,
   general: SettingsGeneralTab,
   editor: SettingsEditorTab,
   history: SettingsHistoryTab,

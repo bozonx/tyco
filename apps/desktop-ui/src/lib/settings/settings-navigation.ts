@@ -104,6 +104,11 @@ export const SETTINGS_NAVIGATION_GROUPS = [
     isTitle: true,
     sections: [
       {
+        id: 'account',
+        labelKey: 'settings.accountTab',
+        icon: 'mdi:account-circle-outline',
+      },
+      {
         id: 'general',
         labelKey: 'settings.generalTab',
         icon: 'mdi:tune-variant',

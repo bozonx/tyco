@@ -124,6 +124,19 @@ describe('llm-catalog', () => {
     expect(catalog.require('b').maxOutputTokens).toBe(OUTPUT_TOKENS_CEILING)
   })
 
+  it('excludes models of a disabled provider', () => {
+    const base = config()
+    const catalog = buildLlmCatalog({
+      ...base,
+      providers: base.providers.map((provider) =>
+        provider.id === 'billing' ? { ...provider, isEnabled: false } : provider
+      ),
+    })!
+
+    expect(catalog.find('billing-flash')).toBeUndefined()
+    expect(catalog.find('ollama-qwen')).toBeDefined()
+  })
+
   it('has no catalog when no model is usable', () => {
     const base = config()
 

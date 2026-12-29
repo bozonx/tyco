@@ -110,7 +110,12 @@ export function usableModels(config: LlmConfig) {
 
   return config.models.flatMap((model) => {
     const provider = providers.get(model.providerId)
-    if (!provider || !model.providerModelId.trim()) return []
+    if (
+      !provider ||
+      provider.isEnabled === false ||
+      !model.providerModelId.trim()
+    )
+      return []
     if (!isHttpUrl(provider.baseUrl)) {
       return []
     }

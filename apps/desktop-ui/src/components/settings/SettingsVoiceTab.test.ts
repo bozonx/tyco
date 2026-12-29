@@ -169,7 +169,7 @@ describe('SettingsVoiceTab.vue', () => {
     expect(labels).not.toContain('settings.sttServerUrl')
   })
 
-  it('shows a link to AI models settings when Billing key is missing', () => {
+  it('shows sign-in and account actions when Billing auth is missing', () => {
     const config = createConfig()
     config.stt.provider = 'billing'
     const wrapper = mountTab(config)
@@ -177,8 +177,9 @@ describe('SettingsVoiceTab.vue', () => {
     const labels = wrapper
       .findAll('.field-row-stub')
       .map((f) => f.attributes('data-label'))
-    expect(labels).toContain('settings.apiKey')
-    expect(wrapper.text()).toContain('settings.sttOpenLlmSettings')
+    expect(labels).toContain('settings.billingAccount')
+    expect(wrapper.text()).toContain('settings.billingSignIn')
+    expect(wrapper.text()).toContain('settings.accountTab')
   })
 
   it('hides language field for Gemini Live models and updates provider hint', async () => {

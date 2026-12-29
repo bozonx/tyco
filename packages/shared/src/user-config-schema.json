@@ -802,7 +802,8 @@
               },
               "type": { "enum": ["billing", "ollama"] },
               "name": { "type": "string", "default": "" },
-              "baseUrl": { "type": "string", "default": "" }
+              "baseUrl": { "type": "string", "default": "" },
+              "isEnabled": { "type": "boolean" }
             },
             "required": ["id", "type", "baseUrl"]
           },
