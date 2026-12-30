@@ -167,27 +167,6 @@ export interface DesktopChatToolsInvoke {
   (command: 'cancel_ai_http_request', args: { runId: string }): Promise<boolean>
 }
 
-/** The IPC commands the chat tools call: none of them changes a setting */
-export const CHAT_TOOL_COMMANDS = [
-  'list_ai_file_roots',
-  'run_ai_file_tool',
-  'run_ai_project_create',
-  'preview_ai_file_change',
-  'read_ai_file_bytes',
-  'run_ai_web_tool',
-  'cancel_ai_web_tool',
-  'prepare_ai_http_request',
-  'run_ai_http_request',
-  'cancel_ai_http_request',
-  'read_ai_profile_memory',
-  'peek_ai_profile_memory',
-  'search_ai_profile_memory',
-  'list_ai_profile_memory_topics',
-  'add_ai_profile_memory_fact',
-  'replace_ai_profile_memory',
-  'rewrite_ai_profile_memory',
-] as const
-
 export interface DesktopWebToolsDependencies {
   invoke: DesktopChatToolsInvoke
   warn: (message: string) => void

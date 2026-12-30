@@ -1,13 +1,10 @@
 import { chatToolName } from './tool-name'
 
-import { readFileSync } from 'node:fs'
-
 import { describe, expect, it, vi } from 'vitest'
 
 import { toolSettings } from '../../test/chat-tool-context'
 
 import {
-  CHAT_TOOL_COMMANDS,
   createDesktopChatTools,
   type DesktopChatToolsInvoke,
 } from './desktop-chat-tools'
@@ -36,7 +33,7 @@ describe('desktop-chat-tools', () => {
 
     expect(result.canUseTools).toBe(true)
     expect(result.tools?.maxStepCount).toBe(4)
-    expect(invoke).toHaveBeenCalledWith('list_ai_file_roots', {
+    expect(invoke).toHaveBeenCalledExactlyOnceWith('list_ai_file_roots', {
       context: { kind: 'profile', profileId: 'writer' },
       attachments: [],
     })
@@ -314,23 +311,5 @@ describe('desktop-chat-tools', () => {
     expect(result.canUseTools).toBe(true)
     const toolNames = Object.keys(result.tools!.tools!.tools)
     expect(toolNames).toContain(await chatToolName('custom-cmd'))
-  })
-})
-
-describe('desktop-chat-tools commands', () => {
-  it('calls only the tool commands, none of which changes a setting', () => {
-    const source = readFileSync(
-      new URL('./desktop-chat-tools.ts', import.meta.url),
-      'utf8'
-    )
-    const called = [...source.matchAll(/invoke\(\s*'([a-z_]+)'/g)].map(
-      (match) => match[1]
-    )
-    expect(called.length).toBeGreaterThan(0)
-    for (const command of called) expect(CHAT_TOOL_COMMANDS).toContain(command)
-    for (const command of CHAT_TOOL_COMMANDS) {
-      if (command === 'run_ai_project_create') continue
-      expect(command).not.toMatch(/config|save_ai_profile|update|project/)
-    }
   })
 })

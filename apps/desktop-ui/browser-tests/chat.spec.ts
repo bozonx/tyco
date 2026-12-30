@@ -1,3 +1,4 @@
+import { chatToolName } from '../src/lib/chat-tools/tool-name'
 import { expect, test } from './support/fixtures'
 import { installLlm } from './support/llm'
 
@@ -248,13 +249,47 @@ test('copies an image from the viewer and sends it with no text', async ({
     })
 })
 
-for (const decision of ['Allow', 'Deny'] as const) {
-  test(`continues the answer after the user chooses ${decision} for a file tool`, async ({
+for (const [decision, kind] of [
+  ['Allow', 'file'],
+  ['Deny', 'file'],
+  ['Allow', 'command'],
+  ['Deny', 'command'],
+] as const) {
+  test(`continues the answer after the user chooses ${decision} for a ${kind} tool`, async ({
     page,
     desktop,
   }) => {
     const llm = installLlm(desktop)
     desktop.userConfig.llm.models[0]!.canUseTools = true
+    const isCommand = kind === 'command'
+    const commandId = 'browser-command'
+    const toolName = isCommand ? await chatToolName(commandId) : 'read_file'
+    const ipcCommand = isCommand ? 'execute_script_action' : 'run_ai_file_tool'
+    if (isCommand) {
+      desktop.userConfig.commands = [
+        {
+          id: commandId,
+          name: 'Browser command',
+          description: 'Returns the project status',
+          operationId: 'script',
+          operationConfig: { command: 'printf browser {{TEXT}}' },
+          phrases: [],
+          isEnabled: true,
+          isVoiceEnabled: false,
+          isLlmArgumentParsingEnabled: false,
+          outputAction: 'none',
+          isOutputLogged: false,
+          isAvailableExternally: false,
+        },
+      ]
+      desktop.handle('execute_script_action', () => ({
+        success: true,
+        detached: false,
+        exitCode: 0,
+        stdout: 'The project is ready.',
+        stderr: '',
+      }))
+    }
     const profile = {
       id: 'browser-profile',
       name: 'Browser profile',
@@ -266,7 +301,7 @@ for (const decision of ['Allow', 'Deny'] as const) {
       tools: {
         sources: {},
         tools: { 'core:files:read_file': 'ask' as const },
-        commandIds: [],
+        pickedCommandIds: isCommand ? [commandId] : [],
       },
     }
     desktop.handle('list_ai_profiles', () => [profile])
@@ -300,14 +335,17 @@ for (const decision of ['Allow', 'Deny'] as const) {
     await llm.start()
     expect(JSON.parse(llm.requests[0]!.body).tools).toContainEqual(
       expect.objectContaining({
-        function: expect.objectContaining({ name: 'read_file' }),
+        function: expect.objectContaining({ name: toolName }),
       })
     )
-    await llm.toolCall('read_file', { path: 'workspace/note.txt' })
+    await llm.toolCall(
+      toolName,
+      isCommand ? { text: 'input marker' } : { path: 'workspace/note.txt' }
+    )
     await expect(
       page.getByRole('button', { name: decision, exact: true })
     ).toBeVisible()
-    expect(desktop.callsOf('run_ai_file_tool')).toHaveLength(0)
+    expect(desktop.callsOf(ipcCommand)).toHaveLength(0)
     await page.getByRole('button', { name: decision, exact: true }).click()
     await llm.start(1)
     const messages = JSON.parse(llm.requests[1]!.body).messages
@@ -315,19 +353,30 @@ for (const decision of ['Allow', 'Deny'] as const) {
       expect.objectContaining({ role: 'tool', tool_call_id: 'browser-call' })
     )
     if (decision === 'Allow') {
-      expect(desktop.callsOf('run_ai_file_tool')).toEqual([
-        {
-          context: { kind: 'profile', profileId: profile.id },
-          attachments: [],
-          request: expect.objectContaining({
-            operation: 'readFile',
-            path: 'workspace/note.txt',
-          }),
-        },
-      ])
+      if (isCommand) {
+        expect(desktop.callsOf(ipcCommand)).toEqual([
+          {
+            request: expect.objectContaining({
+              commandId,
+              text: 'input marker',
+              captureOutput: true,
+            }),
+          },
+        ])
+      } else
+        expect(desktop.callsOf(ipcCommand)).toEqual([
+          {
+            context: { kind: 'profile', profileId: profile.id },
+            attachments: [],
+            request: expect.objectContaining({
+              operation: 'readFile',
+              path: 'workspace/note.txt',
+            }),
+          },
+        ])
       expect(JSON.stringify(messages)).toContain('The project is ready.')
     } else {
-      expect(desktop.callsOf('run_ai_file_tool')).toHaveLength(0)
+      expect(desktop.callsOf(ipcCommand)).toHaveLength(0)
     }
     await llm.chunk(
       decision === 'Allow'

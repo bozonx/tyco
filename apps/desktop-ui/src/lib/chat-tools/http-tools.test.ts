@@ -299,36 +299,7 @@ describe('http-tools', () => {
     expect(isPersonalHttpResult('not json')).toBe(true)
   })
 
-  it('drops the chat approval when the address class changed', async () => {
-    const { tools, deps } = setup()
-    const set = (await tools)!
-    deps.prepare.mockRejectedValueOnce({
-      code: 'stale',
-      message:
-        'addressClassChanged: the host resolves to private, not public as the approval assumed',
-    })
-    const forgetApproval = vi.fn()
-    await expect(
-      set.definitions
-        .get('http_request')!
-        .execute(
-          { method: 'GET', url: 'https://nas.example.com/' },
-          {
-            signal: new AbortController().signal,
-            toolCallId: 'y',
-            outputLimitCharacters: 52_000,
-            forgetApproval,
-          }
-        )
-    ).rejects.toBeDefined()
-    expect(forgetApproval).toHaveBeenCalled()
-    // the next call uses the class Rust reported
-    expect(
-      set.approvalInfo('http_request', {
-        method: 'GET',
-        url: 'https://nas.example.com/',
-      }).httpApproval?.addressClass
-    ).toBe('private')
+  it('recognizes a reported loopback address class', () => {
     expect(
       changedClassOf(
         new Error('addressClassChanged: the host resolves to loopback')
@@ -358,6 +329,9 @@ describe('http-tools approvals', () => {
     ).rejects.toBeDefined()
     expect(set.isApprovedForSession?.('http_request', input)).toBe(false)
     expect(policy.getHttpApprovals()).toEqual([])
+    expect(
+      set.approvalInfo('http_request', input).httpApproval?.addressClass
+    ).toBe('private')
   })
 })
 

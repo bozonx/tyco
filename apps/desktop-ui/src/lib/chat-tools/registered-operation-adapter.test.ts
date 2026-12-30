@@ -92,7 +92,7 @@ describe('registered-operation-adapter', () => {
     })
   })
 
-  it('adapts a user command with custom metadata and timeout', async () => {
+  it('adapts a user command with custom metadata and a supplied runner', async () => {
     const run = vi.fn<RegisteredOperation['run']>(async () => ({
       ok: true,
       content: 'RESULT',
@@ -119,7 +119,11 @@ describe('registered-operation-adapter', () => {
       isEnabled: true,
     }
 
-    const definition = await adaptCommand(command, tool, {})
+    const execute = vi.fn(async (_input, _signal) => ({
+      ok: true,
+      content: 'RESULT',
+    }))
+    const definition = await adaptCommand(command, tool, { run: execute })
     expect(definition.source).toEqual({ kind: 'commands', id: 'commands' })
     expect(definition.catalogName).toBe('cmd-1')
     // Tyco cannot know what a command does: it may reach out and change data
@@ -134,17 +138,8 @@ describe('registered-operation-adapter', () => {
       { signal, toolCallId: 'c1', outputLimitCharacters: 20_000 }
     )
     expect(output).toBe('RESULT')
-    expect(run).toHaveBeenCalledWith(
-      expect.objectContaining({
-        command: {
-          id: 'cmd-1',
-          name: 'My Custom Script',
-          isOutputLogged: true,
-        },
-        source: 'chat',
-        isOutputRequested: true,
-      })
-    )
+    expect(execute).toHaveBeenCalledWith({ text: 'in' }, signal)
+    expect(run).not.toHaveBeenCalled()
   })
 
   it('applies cautious defaults for third-party plugin commands even without annotations', async () => {

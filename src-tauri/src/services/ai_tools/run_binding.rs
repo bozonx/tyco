@@ -180,6 +180,28 @@ mod tests {
     }
 
     #[test]
+    fn a_run_keeps_its_execution_settings_when_the_command_is_renamed() {
+        let captured = config();
+        let mut current = captured.clone();
+        current["commands"][0]["name"] = json!("New label");
+        assert!(execution_settings_match(&current, &captured, "summary"));
+    }
+
+    #[test]
+    fn a_run_rejects_changed_execution_settings_and_local_http_access() {
+        let captured = config();
+        let mut current = captured.clone();
+        current["commands"][0]["operationConfig"]["prompt"] = json!("New prompt");
+        assert!(!execution_settings_match(&current, &captured, "summary"));
+
+        let mut current = captured.clone();
+        current["tools"]["httpLocal"]["commands"]["summary"] =
+            json!({ "access": { "loopback": "allow" } });
+        assert!(!execution_settings_match(&current, &captured, "summary"));
+        assert!(!execution_settings_match(&current, &captured, "missing"));
+    }
+
+    #[test]
     fn a_window_with_a_job_calls_tools_for_its_chain_only() {
         let config = config();
         let catalog = catalog(&config);

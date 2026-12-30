@@ -204,6 +204,32 @@ try {
   })
   assert.equal(denied, true, 'Main window must not claim quick-window jobs')
 
+  const listed = await invoke('run_ai_file_tool', {
+    context: { kind: 'askAi' },
+    attachments: [],
+    request: { operation: 'listDir' },
+  })
+  assert.equal(listed.operation, 'listDir')
+  assert.deepEqual(listed.entries, [])
+
+  const refusedFileRead = await request(
+    'POST',
+    `/session/${session}/execute/async`,
+    {
+      script: `const done = arguments[arguments.length - 1];
+        window.__TAURI_INTERNALS__.invoke('run_ai_file_tool', arguments[0])
+          .then(() => done(null), error => done(JSON.stringify(error)));`,
+      args: [
+        {
+          context: { kind: 'askAi' },
+          attachments: [],
+          request: { operation: 'readFile', path: 'unavailable/note.txt' },
+        },
+      ],
+    }
+  )
+  assert.match(refusedFileRead, /Unknown path unavailable\/note\.txt/)
+
   const quietCommand = {
     id: 'quiet-smoke',
     name: 'Quiet smoke',

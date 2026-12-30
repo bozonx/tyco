@@ -63,15 +63,15 @@ const profileSettings = (
 })
 
 describe('command-tools', () => {
-  it('offers every command when the profile picked none', async () => {
+  it('offers all eligible commands when the profile has no explicit selection', async () => {
     const provider = createCommandToolProvider({
-      commands: () => [mockCommand()],
+      commands: () => [mockCommand(), mockCommand({ id: 'cmd-2' })],
       operations: createLookup(),
     })
 
     expect(
       await provider.tools({ ...toolContext('p1'), modelId: 'm1' })
-    ).toHaveLength(1)
+    ).toHaveLength(2)
   })
 
   it('asks again for a changed command and drops stale AI grants', async () => {
@@ -224,6 +224,46 @@ describe('command-tools', () => {
       )
     ).rejects.toThrow('operation is no longer available')
     expect(operation.run).not.toHaveBeenCalled()
+  })
+
+  it('refuses a wrapped plugin replaced after the initial execution check', async () => {
+    const command = mockCommand({ operationId: 'test.run' })
+    const original = mockTool({
+      owner: { kind: 'plugin', pluginId: 'test' },
+      plugin: { revision: 'first', capabilities: [] },
+    })
+    const replacement = {
+      ...original,
+      plugin: { revision: 'second', capabilities: [] },
+      run: vi.fn(original.run),
+    }
+    let operation = original
+    let onScopeRead = () => {}
+    const request = toolContext('writer')
+    const provider = createCommandToolProvider({
+      commands: () => [command],
+      operations: { get: () => operation },
+    })
+    const [tool] = await provider.tools({
+      ...request,
+      modelId: 'model',
+      getCurrentScope: () => {
+        onScopeRead()
+        return request.scope
+      },
+    })
+    onScopeRead = () =>
+      queueMicrotask(() => {
+        operation = replacement
+      })
+    await expect(
+      tool!.execute(
+        {},
+        { signal, toolCallId: 'queued', outputLimitCharacters: 100 }
+      )
+    ).rejects.toThrow('The command operation is no longer available')
+    expect(original.run).not.toHaveBeenCalled()
+    expect(replacement.run).not.toHaveBeenCalled()
   })
 
   it('treats LLM preprocessing as an external effect of a local operation', async () => {
