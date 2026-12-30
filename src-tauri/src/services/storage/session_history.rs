@@ -57,10 +57,16 @@ impl SessionChats {
         self.chats.remove(scope).unwrap_or_default()
     }
 
-    pub fn rekey(&mut self, from: &str, to: Option<&str>) {
+    pub fn move_profile_chats(&mut self, from: &str, to: Option<&str>) {
         let chats = self.take(from);
         if let Some(to) = to {
-            for chat in chats {
+            for mut chat in chats {
+                chat.project_id = None;
+                if let Some(permissions) = &mut chat.tool_permissions {
+                    permissions
+                        .allowed
+                        .retain(|key| !super::chat_history::is_project_file_approval(key));
+                }
                 self.save(to, chat);
             }
         }
@@ -218,6 +224,29 @@ mod tests {
 
     fn summary(id: &str, at: u64) -> ChatSummary {
         ChatSummary::from(&chat(id, at))
+    }
+
+    #[test]
+    fn moved_session_chats_drop_the_old_workspace_project_and_its_approvals() {
+        let mut session = SessionChats::default();
+        let mut item = chat("chat-1", 1);
+        item.project_id = Some("notes".into());
+        item.tool_permissions = Some(crate::models::ChatToolPermissions {
+            allowed: vec![
+                "write_file:projects/notes".into(),
+                "write_file:workspace".into(),
+            ],
+            ..Default::default()
+        });
+        session.save("home:writer", item);
+        session.move_profile_chats("home:writer", Some("work:writer"));
+        assert!(session.list("home:writer").is_empty());
+        let moved = session.get("work:writer", "chat-1").unwrap();
+        assert!(moved.project_id.is_none());
+        assert_eq!(
+            moved.tool_permissions.as_ref().unwrap().allowed,
+            ["write_file:workspace"]
+        );
     }
 
     #[test]

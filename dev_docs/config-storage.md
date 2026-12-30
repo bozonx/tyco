@@ -814,19 +814,21 @@ to change `isExternal`. `convert_ai_project` changes it on purpose, from a
 dialog of the settings that first shows `inspect_ai_project_transfer`: the
 files to transfer (`TreeSummary`: count, bytes, a `.git` folder, links that
 lead out of the files), the names taken in the destination, whether it is
-another disk, and how many other projects of this device use the same
-folder. The settings dialog previews the destination and always requests a
-move when a source folder is available. A shared source folder blocks the
+another disk, and how many other project folders of this device overlap the
+source, including ancestors and descendants. The settings dialog previews the
+destination and always requests a move when a source folder is available. An overlapping folder blocks the
 move. Once confirmed, the dialog displays indeterminate progress and stays
 open until the operation settles. An internal project always moves its files (all but `project.json`)
 to the new folder. An external one copies the files of its folder on this
 device into the workspace with `transferFiles`, and with `trashSource` then moves
-that folder to the trash, which a folder another project of this device uses
-refuses; without `trashSource` the folder of the user is never touched. A
+that folder to the trash if no other project folder overlaps it. Without
+`trashSource` the folder of the user is never touched. A
 name taken in the destination or a link leading out of the files refuses the
 conversion before anything is copied; the files are copied (never renamed, so
 another disk is the same path) before the description is written, and a
-failed copy removes what it copied. Files of the old place that cannot be
+failed copy removes what it copied. When converting to external, TyCo saves
+the device path before committing the new type. A failed device write rolls
+back the copied files while the source and its revision stay intact. Files of the old place that cannot be
 removed afterwards are left there: the result (`ProjectConversion`) says so
 with `isSourceLeft`, and the settings show a warning. Without `transferFiles`
 only the type changes. Other devices see the new type with the next sync: an
@@ -863,10 +865,12 @@ The entity is copied into a hidden folder of the destination, its description
 rewritten (unknown fields kept), moved into place whole, and only then is the
 source removed; a failure removes the partial copy. The id is kept unless it
 is taken there, then a fresh one is made. A profile drops all its project
-permissions, its memory read versions and its chat index; once the workspace locks
-are released, the backend rewrites the references in `config.json` to the
-returned one (`ai_workspace::config_refs`, plugin sections kept) as a regular
-settings save. A
+permissions, its memory read versions and its chat index. The profile's saved
+and session chats lose their active project links and project-scoped approvals,
+since those ids belong to the source workspace. Once the workspace locks are
+released, the backend updates the settings references that follow the profile and
+rekeys its device-local HTTP settings. Profile AI commands keep their original
+references and grants, and plugin sections stay opaque (`ai_workspace::config_refs`). A
 project is removed from the source as `delete_project` does, so profiles left
 behind drop their permissions; an external project's folder on this device
 moves to the destination key of `aiProjectPaths`, other devices set it again.
@@ -876,8 +880,11 @@ then hold a mutex for that workspace's canonical root for the complete operation
 including profile permission cleanup on project deletion. Different workspaces have
 independent mutexes; list-all operations lock each workspace individually. The
 path-based service primitives expect the caller to hold that I/O lock when used
-concurrently. The lock order is relocation gate, workspace I/O, settings/history,
-then file writes. Attaching and
+concurrently. File tools that change files hold the workspace mutex through
+the mutation. Read and search tools release it after resolving their roots.
+Conversion holds the relocation gate exclusively because external folders
+can overlap across workspaces. The lock order is relocation gate, workspace
+I/O, settings/history, then file writes. Attaching and
 removing workspaces, and relocating the data folder, hold exclusive access through
 settings publication. Settings saves and history maintenance acquire workspace
 access before the settings and history locks. Timestamps in the stored files

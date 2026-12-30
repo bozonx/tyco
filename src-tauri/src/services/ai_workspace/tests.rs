@@ -1626,23 +1626,25 @@ fn a_folder_that_cannot_be_discarded_is_reported_not_failed() {
 }
 
 #[test]
-fn a_folder_another_project_uses_is_never_discarded() {
+fn overlapping_project_folders_are_never_discarded() {
     let test_dir = TestDir::new("ai_workspace_project_convert_shared");
     let workspace_root = test_dir.join("workspace");
     let site = test_dir.join("site");
     fs::create_dir_all(&site).unwrap();
     let paths = paths();
-    for id in ["one", "two"] {
+    let nested = site.join("nested");
+    fs::create_dir(&nested).unwrap();
+    for (id, folder) in [("one", &site), ("two", &nested), ("three", &site)] {
         let mut external = project(id, 1);
         external.is_external = true;
-        external.target_path = Some(site.to_str().unwrap().into());
+        external.target_path = Some(folder.to_str().unwrap().into());
         create_project(&workspace_root, &paths, external).unwrap();
     }
     assert_eq!(
         inspect_project_transfer(&workspace_root, &paths, "one", None)
             .unwrap()
             .shared_folder_count,
-        1
+        2
     );
     let discard = |_: &Path| -> Result<(), AppError> { panic!("must not be discarded") };
     assert!(convert_project(
@@ -1656,6 +1658,55 @@ fn a_folder_another_project_uses_is_never_discarded() {
     )
     .is_err());
     assert!(list_projects(&workspace_root, &paths).unwrap()[0].is_external);
+    assert_eq!(
+        inspect_project_transfer(&workspace_root, &paths, "two", None)
+            .unwrap()
+            .shared_folder_count,
+        2
+    );
+}
+
+#[test]
+fn a_failed_device_write_leaves_an_internal_project_ready_to_retry() {
+    let test_dir = TestDir::new("ai_workspace_convert_device_write");
+    let workspace_root = test_dir.join("workspace");
+    let target = test_dir.join("external");
+    fs::create_dir(&target).unwrap();
+    let device_path = test_dir.join("device.json");
+    let device = DeviceStore::open(device_path.clone(), None).unwrap();
+    let paths = ProjectPaths {
+        device: &device,
+        workspace_id: "workspace",
+        protected_roots: Vec::new(),
+    };
+    let revision = create_project(&workspace_root, &paths, project("docs", 1)).unwrap();
+    let source = workspace_root.join("projects/docs/note.md");
+    fs::write(&source, "note").unwrap();
+    fs::write(target.join("existing.md"), "keep").unwrap();
+    fs::remove_file(&device_path).unwrap();
+    fs::create_dir(&device_path).unwrap();
+    let convert = || {
+        convert_project(
+            &workspace_root,
+            &paths,
+            "docs",
+            target.to_str(),
+            true,
+            None,
+            Some(&revision),
+        )
+    };
+    assert!(convert().is_err());
+    let stored = list_projects(&workspace_root, &paths).unwrap().remove(0);
+    assert!(!stored.is_external);
+    assert_eq!(stored.revision.as_deref(), Some(revision.as_str()));
+    assert!(source.is_file());
+    assert!(!target.join("note.md").exists());
+    assert!(target.join("existing.md").is_file());
+    fs::remove_dir(&device_path).unwrap();
+    convert().unwrap();
+    assert_eq!(fs::read_to_string(target.join("note.md")).unwrap(), "note");
+    assert!(!source.exists());
 }
 
 #[cfg(unix)]

@@ -338,7 +338,7 @@ pub async fn convert_ai_project(
             trash::delete(path)
                 .map_err(|error| AppError::Failed(format!("Could not move to the trash: {error}")))
         };
-        ai_workspace::with_projects(&app, workspace_id, |dir, paths| {
+        ai_workspace::with_project_conversion(&app, workspace_id, |dir, paths| {
             ai_workspace::convert_project(
                 dir,
                 paths,

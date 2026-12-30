@@ -15,7 +15,7 @@ pub(super) const PROFILE_FILE: &str = "profile.json";
 pub const PROJECT_FILE: &str = "project.json";
 const SOUL_FILE: &str = "SOUL.md";
 /// The chats of a profile, laid out as the app's own `chats` folder.
-const PROFILE_CHATS_DIR: &str = "chats";
+pub(super) const PROFILE_CHATS_DIR: &str = "chats";
 /// The folder of the profile files, named `workspace/` for the model and on
 /// disk; it is not the AI workspace that holds the profile.
 pub const PROFILE_FILES_DIR: &str = "workspace";
@@ -523,11 +523,6 @@ fn validate_project(project: &AiProject) -> Result<(), AppError> {
     Ok(())
 }
 
-/// The canonical form of `path`, or `path` itself when it is not there.
-fn canonical_or_same(path: &Path) -> PathBuf {
-    fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
-}
-
 /// Refuses a folder for an external project that lies inside a protected
 /// root or holds one: the file tools of its profiles would reach the
 /// profiles, memories and chats kept there.
@@ -914,7 +909,7 @@ pub struct ProjectTransferPreview {
     pub taken_names: Vec<String>,
     /// The files go to another disk: they are copied byte by byte.
     pub is_other_disk: bool,
-    /// Other projects of this device, in any workspace, with the same folder.
+    /// Other projects of this device, in any workspace, with overlapping folders.
     pub shared_folder_count: u32,
 }
 
@@ -992,9 +987,10 @@ pub fn inspect_project_transfer(
     })
 }
 
-/// The other projects of this device, in any workspace, whose folder is `folder`.
+/// The other project folders of this device that overlap `folder`.
 fn shared_folder_count(paths: &ProjectPaths, id: &str, folder: &Path) -> u32 {
-    let folder = canonical_or_same(folder);
+    use crate::services::storage::sync_roots::{comparable_parts, is_nested_parts};
+    let folder = comparable_parts(folder);
     let snapshot = paths.device.snapshot();
     let count = snapshot
         .ai_project_paths
@@ -1006,7 +1002,7 @@ fn shared_folder_count(paths: &ProjectPaths, id: &str, folder: &Path) -> u32 {
         })
         .filter(|(workspace_id, project_id, path)| {
             !(workspace_id.as_str() == paths.workspace_id && project_id.as_str() == id)
-                && canonical_or_same(Path::new(path)) == folder
+                && is_nested_parts(&comparable_parts(Path::new(path)), &folder)
         })
         .count();
     u32::try_from(count).unwrap_or(u32::MAX)
@@ -1038,12 +1034,12 @@ pub fn convert_project(
     if !dir.join(PROJECT_FILE).is_file() {
         return Err(not_found("Project", id));
     }
-    if let Some(expected) = expected_revision {
-        if file_revision(&dir.join(PROJECT_FILE))? != expected {
-            return Err(AppError::StaleRevision(format!(
-                "The project {id} was changed on another device or outside TyCo"
-            )));
-        }
+    let description_path = dir.join(PROJECT_FILE);
+    let original_revision = file_revision(&description_path)?;
+    if expected_revision.is_some_and(|expected| expected != original_revision) {
+        return Err(AppError::StaleRevision(format!(
+            "The project {id} was changed on another device or outside TyCo"
+        )));
     }
     let stored = read_project(&dir)?;
     let converted = AiProject {
@@ -1055,26 +1051,37 @@ pub fn convert_project(
         },
         ..stored.clone()
     };
+    let description = project_file_content(&converted)?;
+    let commit = || write_checked(&description_path, &description, Some(&original_revision));
 
     if converted.is_external {
         let target = checked_target(&converted, workspace_root, paths)?.ok_or_else(|| {
             AppError::InvalidInput("External project requires a target path".into())
         })?;
-        let target = Path::new(target);
-        copy_project_files(&dir, target, true)?;
-        let revision = write_checked(
-            &dir.join(PROJECT_FILE),
-            &project_file_content(&converted)?,
-            None,
-        )?;
-        paths.set(id, target.to_str())?;
+        let previous_path = paths.get(id);
+        let copied = copy_project_files(&dir, Path::new(target), true)?;
+        // The path is inactive while the description still says internal.
+        if let Err(error) = paths.set(id, Some(target)) {
+            remove_copied_files(&copied);
+            return Err(error);
+        }
+        let revision = match commit() {
+            Ok(revision) => revision,
+            Err(error) => {
+                if let Err(rollback) = paths.set(id, previous_path.as_deref()) {
+                    log::warn!("Could not restore the device path for project {id}: {rollback}");
+                }
+                remove_copied_files(&copied);
+                return Err(error);
+            }
+        };
         let is_source_left = !remove_project_files(&dir);
         Ok(ProjectConversion {
             revision,
             is_source_left,
         })
     } else {
-        let source = if transfer_files {
+        let (source, copied) = if transfer_files {
             let source = project_files_dir_checked(
                 workspace_root,
                 paths,
@@ -1085,21 +1092,26 @@ pub fn convert_project(
             )?;
             if discard_source.is_some() && shared_folder_count(paths, id, &source) > 0 {
                 return Err(AppError::InvalidInput(
-                    "Another project of this device uses the folder: it is not moved to the trash"
+                    "The folder overlaps another project's folder and cannot be moved to the trash"
                         .into(),
                 ));
             }
-            copy_project_files(&source, &dir, false)?;
-            Some(source)
+            let copied = copy_project_files(&source, &dir, false)?;
+            (Some(source), copied)
         } else {
-            None
+            (None, Vec::new())
         };
-        let revision = write_checked(
-            &dir.join(PROJECT_FILE),
-            &project_file_content(&converted)?,
-            None,
-        )?;
-        paths.set(id, None)?;
+        let revision = match commit() {
+            Ok(revision) => revision,
+            Err(error) => {
+                remove_copied_files(&copied);
+                return Err(error);
+            }
+        };
+        // The conversion is committed. An internal project ignores a local path.
+        if let Err(error) = paths.set(id, None) {
+            log::warn!("Could not clear the inactive device path for project {id}: {error}");
+        }
         let mut is_source_left = false;
         if let (Some(source), Some(discard)) = (source, discard_source) {
             if let Err(error) = discard(&source) {
@@ -1129,7 +1141,7 @@ fn project_entries(dir: &Path, is_internal: bool) -> Result<Vec<PathBuf>, AppErr
 /// Copies the files of the project folder `from` into `to`. Refuses before
 /// copying anything when a name is taken in `to` or a link leads out of
 /// `from`; on a failure removes what it copied.
-fn copy_project_files(from: &Path, to: &Path, is_internal: bool) -> Result<(), AppError> {
+fn copy_project_files(from: &Path, to: &Path, is_internal: bool) -> Result<Vec<PathBuf>, AppError> {
     let entries = project_entries(from, is_internal)?;
     for entry in &entries {
         let destination = to.join(entry.file_name().unwrap_or_default());
@@ -1146,17 +1158,21 @@ fn copy_project_files(from: &Path, to: &Path, is_internal: bool) -> Result<(), A
         let destination = to.join(entry.file_name().unwrap_or_default());
         copied.push(destination.clone());
         if let Err(error) = copy_tree(from, entry, &destination) {
-            for path in &copied {
-                if let Err(cleanup) = remove_entry(path) {
-                    if cleanup.kind() != std::io::ErrorKind::NotFound {
-                        log::warn!("Could not remove {}: {cleanup}", path.display());
-                    }
-                }
-            }
+            remove_copied_files(&copied);
             return Err(error);
         }
     }
-    Ok(())
+    Ok(copied)
+}
+
+fn remove_copied_files(copied: &[PathBuf]) {
+    for path in copied {
+        if let Err(error) = remove_entry(path) {
+            if error.kind() != std::io::ErrorKind::NotFound {
+                log::warn!("Could not remove {}: {error}", path.display());
+            }
+        }
+    }
 }
 
 /// Removes the files of an internal project folder, keeping its description.

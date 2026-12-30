@@ -814,6 +814,73 @@ describe('file-tools', () => {
       // the file read is not given twice
       expect(output).toBe('Use tabs.\n')
     })
+
+    it('defers all parallel changes until the model has received the instructions', async () => {
+      const { provider, deps } = setupProject({
+        'projects/site/AGENTS.md': 'Use tabs.\n',
+        'projects/site/src/AGENTS.md': 'Keep the tests next to the code.\n',
+      })
+      const readFile = deps.run.getMockImplementation()!
+      deps.run.mockImplementation(async (scope, request) =>
+        request.operation === 'writeFile'
+          ? {
+              operation: 'writeFile',
+              path: request.path,
+              isCreated: true,
+              bytes: 4,
+              version: 'v1',
+            }
+          : readFile(scope, request)
+      )
+      const write = (await toolsOf(provider)).get('write_file')!
+      const run = (
+        toolCallId: string,
+        path: string,
+        seen: string[] = [],
+        outputLimitCharacters = 20_000
+      ) =>
+        write.execute(
+          { path, content: 'code', createOnly: true },
+          {
+            signal: new AbortController().signal,
+            toolCallId,
+            outputLimitCharacters,
+            hasToolResult: (id) => seen.includes(id),
+          }
+        )
+
+      await run('clipped', 'projects/site/src/a.js', [], 0)
+      const first = await run('first', 'projects/site/src/a.js', ['clipped'])
+      const parallel = await run('parallel', 'projects/site/src/b.js')
+      expect(first).toContain('Keep the tests next to the code.')
+      expect(first).toContain('File change deferred.')
+      expect(parallel).toContain('File change deferred.')
+      expect(
+        deps.run.mock.calls.every(([, req]) => req.operation === 'readFile')
+      ).toBe(true)
+
+      await run('retry', 'projects/site/src/a.js', ['first', 'parallel'])
+      expect(deps.run).toHaveBeenLastCalledWith(
+        SCOPE,
+        expect.objectContaining({
+          operation: 'writeFile',
+          path: 'projects/site/src/a.js',
+        })
+      )
+    })
+
+    it('delivers the instructions before deleting their file', async () => {
+      const { provider, deps } = setupProject({
+        'projects/site/AGENTS.md': 'Keep this file.\n',
+      })
+      const remove = (await toolsOf(provider)).get('delete_path')
+      expect(
+        await execute(remove, { path: 'projects/site/AGENTS.md' })
+      ).toContain('Keep this file.')
+      expect(
+        deps.run.mock.calls.every(([, req]) => req.operation === 'readFile')
+      ).toBe(true)
+    })
   })
 
   it('disables batch and always-allow choices for sensitive files while keeping session approval', async () => {

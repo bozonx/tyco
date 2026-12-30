@@ -81,11 +81,15 @@ type ToolCallPart = Extract<ChatMessagePart, { type: 'tool-call' }>
  * The last step of a call answers in words: no tools are offered to it, so a
  * turn ends with an answer rather than with a call nobody will run
  */
-function lastStepWithoutTools(stepCount: number): PrepareStep {
-  return ({ stepNumber }) =>
-    stepNumber >= stepCount - 1
+function prepareToolStep(stepCount: number, tools: ChatToolSet): PrepareStep {
+  return ({ stepNumber, messages }) => {
+    // Approved calls can resume before the model gets the other results of
+    // their step. Only messages about to be sent to the model count as seen.
+    tools.noteModelStep?.(messages ?? [])
+    return stepNumber >= stepCount - 1
       ? { activeTools: [], toolChoice: 'none' }
       : undefined
+  }
 }
 
 /**
@@ -178,7 +182,7 @@ export async function runChatToolLoop(
             tools: input.tools.tools,
             toolApproval: input.tools.toolApproval,
             maxSteps: stepCount,
-            prepareStep: lastStepWithoutTools(stepCount),
+            prepareStep: prepareToolStep(stepCount, input.tools),
           }
         : {}),
     }

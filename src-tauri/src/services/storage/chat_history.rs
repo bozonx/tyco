@@ -314,6 +314,38 @@ fn chat_file_id(path: &Path) -> Option<&str> {
     validate_chat_id(id).ok().map(|_| id)
 }
 
+/// A project's id and approval scopes are local to the source workspace.
+/// Detach them on the staged copy without rewriting any other chat fields.
+pub(crate) fn detach_copied_project_chats(chats_dir: &Path) -> Result<(), AppError> {
+    for (_, path) in chat_files(chats_dir)? {
+        let raw = fs::read(&path)?;
+        let Ok(Value::Object(mut chat)) = serde_json::from_slice(&raw) else {
+            // Preserve damaged entries just as the history index does.
+            continue;
+        };
+        let detached = chat.remove("projectId").is_some();
+        let mut removed_approvals = false;
+        if let Some(allowed) = chat
+            .get_mut("toolPermissions")
+            .and_then(|permissions| permissions.get_mut("allowed"))
+            .and_then(Value::as_array_mut)
+        {
+            let before = allowed.len();
+            allowed.retain(|value| !value.as_str().is_some_and(is_project_file_approval));
+            removed_approvals = allowed.len() != before;
+        }
+        if detached || removed_approvals {
+            write_json(&path, &chat)?;
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn is_project_file_approval(key: &str) -> bool {
+    key.split_once(':')
+        .is_some_and(|(_, scope)| scope.split('>').any(|path| path.starts_with("projects/")))
+}
+
 fn validate_stored_chat_id(path: &Path, chat: &Chat) -> Result<(), AppError> {
     validate_chat_id(&chat.id)?;
     if chat_file_id(path) != Some(chat.id.as_str()) {

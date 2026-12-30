@@ -467,6 +467,36 @@ describe('chat-tool-loop', () => {
     expect(step(2)).toEqual({ activeTools: [], toolChoice: 'none' })
   })
 
+  it('records tool results as seen only when preparing an actual model step', async () => {
+    const { deps, input, fake } = setup([approvalStop, afterApproval])
+    const noteModelStep = vi.fn()
+    await runChatToolLoop(deps, {
+      ...input,
+      tools: { ...toolSet, noteModelStep },
+    })
+
+    expect(noteModelStep).not.toHaveBeenCalled()
+    const messages: ModelMessage[] = [
+      {
+        role: 'tool',
+        content: [
+          {
+            type: 'tool-result',
+            toolCallId: 'c1',
+            toolName: 'now',
+            output: { type: 'text', value: '12:00' },
+          },
+        ],
+      },
+    ]
+    const prepareStep = fake.calls[1].options.prepareStep!
+    await prepareStep({ stepNumber: 0, messages } as Parameters<
+      typeof prepareStep
+    >[0])
+    expect(noteModelStep).toHaveBeenCalledOnce()
+    expect(noteModelStep).toHaveBeenCalledWith(messages)
+  })
+
   it('fails as a step limit when an approval comes at the last step', async () => {
     const { deps, input } = setup([approvalStop])
 

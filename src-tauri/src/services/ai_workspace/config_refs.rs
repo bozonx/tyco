@@ -1,10 +1,10 @@
 //! Points the settings that name a profile to where it moved: grid items,
-//! prompts and every other `profileId` with its optional `vaultId`
-//! (`dev_docs/config-storage.md`). Plugin sections are opaque and kept.
+//! prompts and device-local HTTP settings. Profile commands keep their saved
+//! references so a move cannot change the scope of a command's grants.
 use serde_json::{Map, Value};
 
-/// Sections whose content belongs to plugins and is never rewritten.
-const OPAQUE_SECTIONS: [&str; 1] = ["plugins"];
+/// Sections with their own reference semantics.
+const OPAQUE_SECTIONS: [&str; 2] = ["plugins", "commands"];
 
 /// The reference `[workspaceId:]id` an object of the config names, if any.
 fn named_ref(object: &Map<String, Value>) -> Option<String> {
@@ -53,8 +53,7 @@ fn rewrite(value: &mut Value, from: &str, to: &str) -> bool {
     }
 }
 
-/// Rewrites, in place, every reference of `config` to the profile `from` to
-/// name `to`. Returns whether anything changed.
+/// Rewrites references that follow a moved profile, including device-local keys.
 pub fn rewrite_profile_refs(config: &mut Value, from: &str, to: &str) -> bool {
     if from == to {
         return false;
@@ -63,6 +62,20 @@ pub fn rewrite_profile_refs(config: &mut Value, from: &str, to: &str) -> bool {
         return false;
     };
     let mut changed = false;
+    if let Some(profiles) = sections
+        .get_mut("tools")
+        .and_then(|tools| tools.get_mut("httpLocal"))
+        .and_then(|local| local.get_mut("profiles"))
+        .and_then(Value::as_object_mut)
+    {
+        let previous = profiles.remove(from);
+        // A stale row at the destination must never become a grant for this profile.
+        changed |= profiles.remove(to).is_some();
+        if let Some(settings) = previous {
+            profiles.insert(to.to_owned(), settings);
+            changed = true;
+        }
+    }
     for (key, section) in sections.iter_mut() {
         if !OPAQUE_SECTIONS.contains(&key.as_str()) {
             changed |= rewrite(section, from, to);
@@ -105,6 +118,36 @@ mod tests {
         let mut config = json!({ "grid": [{ "profileId": "p1", "vaultId": "w1" }] });
         assert!(rewrite_profile_refs(&mut config, "w1:p1", "p1"));
         assert_eq!(config["grid"][0], json!({ "profileId": "p1" }));
+    }
+
+    #[test]
+    fn local_http_settings_follow_the_profile_and_profile_commands_keep_their_grants() {
+        let command = json!({
+            "operationId": "core.profileTask",
+            "operationConfig": {
+                "profileId": "p1", "vaultId": "source",
+                "projectPermissions": {"notes": "full"}
+            }
+        });
+        let local = json!({ "access": { "loopback": "ask" } });
+        let mut config = json!({
+            "commands": [command.clone()],
+            "tools": { "httpLocal": { "profiles": {
+                "source:p1": local.clone(),
+                "destination:p1": { "access": { "loopback": "allow" } },
+                "p1": { "access": { "loopback": "off" } }
+            } } }
+        });
+        assert!(rewrite_profile_refs(
+            &mut config,
+            "source:p1",
+            "destination:p1"
+        ));
+        assert_eq!(config["commands"][0], command);
+        let profiles = &config["tools"]["httpLocal"]["profiles"];
+        assert_eq!(profiles["destination:p1"], local);
+        assert_eq!(profiles["p1"]["access"]["loopback"], "off");
+        assert!(profiles.get("source:p1").is_none());
     }
 
     #[test]

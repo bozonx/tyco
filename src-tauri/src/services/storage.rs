@@ -20,6 +20,7 @@ pub mod user_data_relocation;
 pub mod user_files;
 pub mod watcher;
 
+pub(crate) use chat_history::detach_copied_project_chats;
 pub use chat_history::{remove_profile_index, remove_workspace_indexes};
 pub use history_store::*;
 pub use paths::{app_log_dir, get_storage_info, storage_dir};

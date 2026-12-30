@@ -83,13 +83,13 @@ export function createProjectInstructions() {
 
   /**
    * What a call with these paths is to be given; `maxCharacters` caps the whole
-   * text, `readText` reads as the call would. A path that is itself a file of
-   * instructions is not given again
+   * text, `readText` reads as the call would. An explicit read of an
+   * instruction file already returns its contents.
    */
   async function pending(
     conversationId: string,
     roots: readonly AiFileRoot[],
-    paths: readonly { path: string; isFolder: boolean }[],
+    paths: readonly { path: string; isFolder: boolean; isReading?: boolean }[],
     maxCharacters: number,
     readText: ReadInstructionText
   ): Promise<PendingInstructions> {
@@ -97,7 +97,11 @@ export function createProjectInstructions() {
     const folders: string[] = []
     const blocks: string[] = []
     let remaining = Math.min(maxCharacters, MAX_PROJECT_INSTRUCTION_CHARACTERS)
-    const named = new Set(paths.map(({ path }) => partsOf(path).join('/')))
+    const named = new Set(
+      paths
+        .filter(({ isReading }) => isReading)
+        .map(({ path }) => partsOf(path).join('/'))
+    )
     for (const { path, isFolder } of paths) {
       const found = projectFoldersOf(roots, path, isFolder)
       if (!found) continue
@@ -105,7 +109,6 @@ export function createProjectInstructions() {
         // a folder whose file finds no room is looked at with a later call
         if (seen.has(folder) || folders.includes(folder) || remaining <= 0)
           continue
-        folders.push(folder)
         // the top's file is known from the roots; a folder below is looked into
         const names =
           folder === found.root.path
@@ -114,7 +117,9 @@ export function createProjectInstructions() {
               : []
             : PROJECT_INSTRUCTION_FILES
         const file = await readFirst(readText, folder, names, remaining)
-        if (!file || named.has(file.path) || !file.text.trim()) continue
+        if (file && named.has(file.path)) continue
+        folders.push(folder)
+        if (!file || (!file.text.trim() && !file.isCut)) continue
         remaining -= file.text.length
         const cut = file.isCut
           ? `\n[Only the start of ${file.path}: read it for the rest.]`

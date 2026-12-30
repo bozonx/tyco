@@ -477,4 +477,35 @@ describe('ai-profiles-model', () => {
     expect(model.getProfile('tech-writer')).toEqual(remote)
     expect(deps.saveProfile).toHaveBeenCalledOnce()
   })
+
+  it('keeps the latest conflict draft when a chat refreshes the profile', async () => {
+    const remote = { ...mockProfile, name: 'On disk', revision: 'remote' }
+    const deps = createDeps()
+    deps.getProfile.mockResolvedValue(remote)
+    deps.saveProfile
+      .mockRejectedValueOnce(new IpcCallError('changed', 'staleRevision'))
+      .mockRejectedValueOnce(new IpcCallError('changed', 'staleRevision'))
+      .mockRejectedValueOnce(new Error('disk full'))
+    const model = createAiProfilesModel(deps)
+    model.profiles.value = [{ ...mockProfile, revision: 'r1' }]
+
+    await expect(
+      model.updateProfile(mockProfile.id, { name: 'Mine' })
+    ).rejects.toThrow()
+    expect(await model.refreshProfile(mockProfile.id)).toEqual(remote)
+    await expect(
+      model.updateProfile(mockProfile.id, { temperature: 0.7 })
+    ).rejects.toThrow()
+    await expect(model.resolveConflict(mockProfile.id, true)).rejects.toThrow(
+      'disk full'
+    )
+    expect(model.conflicts.value[mockProfile.id]?.name).toBe('Mine')
+    await model.resolveConflict(mockProfile.id, true)
+
+    expect(deps.saveProfile).toHaveBeenLastCalledWith(
+      expect.objectContaining({ name: 'Mine', temperature: 0.7 }),
+      'remote'
+    )
+    expect(model.conflicts.value).toEqual({})
+  })
 })

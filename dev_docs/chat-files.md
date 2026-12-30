@@ -95,6 +95,8 @@ root before approval and execution. Explicit `workspace/`, `attachments/`
 and `projects/<id>/` paths keep their meaning. When the project is deleted
 or disconnected, the chat retains its link and shows it as unavailable.
 Subsequent turns use ordinary profile chat paths and instructions.
+Moving the profile to a different workspace clears the chat's project link and
+project-scoped approvals. Project ids in the destination refer to its own projects.
 
 ## Tools
 
@@ -199,12 +201,13 @@ What the tools do with a file:
   with `ask` Rust refuses a link whose own name is not sensitive, naming the
   file it leads to, so that the model calls that path and the webview asks.
 - **Project instructions.** A root names the `AGENTS.md` (else `CLAUDE.md`)
-  at the top of its project (`AiFileRoot.instructionFile`). The first
-  successful call of a conversation in a folder of a project gets the
-  instructions files from the top down to that folder before its output,
-  within half the call's output limit and 12,000 characters
-  (`lib/chat-tools/project-instructions.ts`); a folder is looked at once per
-  conversation, kept in memory, so after a restart they come again.
+  at the top of its project (`AiFileRoot.instructionFile`). File tools read
+  instructions from the top down to the folders they reach, capped at 12,000
+  characters and sized to the result budget
+  (`lib/chat-tools/project-instructions.ts`). A read includes them with its
+  output. A mutation that finds new instructions returns them and waits for
+  the model to make a new call. Parallel mutations from the same model step
+  cannot use instructions the model has yet to receive.
 - **Untrusted content.** What files hold may be written by somebody else (a
   downloaded document, a cloned repository), so `read_file` and
   `search_files` are `givesUntrustedContent`, and a call that brings project

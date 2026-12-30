@@ -12,8 +12,8 @@ use std::path::{Path, PathBuf};
 use super::entity_files::{check_links, copy_tree};
 use super::operations::{
     create_entity_dir, delete_project, ensure_workspace_dirs, existing_profile_dir, profile_dir,
-    project_dir, read_project, remove_stale_staging, ProjectPaths, PROFILE_FILE, PROJECT_FILE,
-    STAGING_PREFIX,
+    project_dir, read_project, remove_stale_staging, ProjectPaths, PROFILE_CHATS_DIR, PROFILE_FILE,
+    PROJECT_FILE, STAGING_PREFIX,
 };
 use crate::errors::AppError;
 use crate::services::atomic_file::write_private;
@@ -143,7 +143,8 @@ pub fn move_profile(from_root: &Path, to_root: &Path, id: &str) -> Result<MovedE
                 "projectPermissions".into(),
                 Value::Object(Default::default()),
             );
-        })
+        })?;
+        crate::services::storage::detach_copied_project_chats(&copy.join(PROFILE_CHATS_DIR))
     })?;
     // the copy is in place: a failure now leaves the profile in both workspaces,
     // never in none
@@ -271,6 +272,15 @@ mod tests {
         save_profile(&from, stored, revision.as_deref()).unwrap();
         let note = from.join("profiles/profile-aaaaaaaa/workspace/note.md");
         fs::write(&note, "kept").unwrap();
+        let chat_path = "profiles/profile-aaaaaaaa/chats/chat-1.json";
+        let chat = serde_json::json!({
+            "id": "chat-1", "title": "Notes", "lastMessageAt": 1,
+            "messages": [], "projectId": "project-bbbbbbbb", "futureField": 1,
+            "toolPermissions": {
+                "allowed": ["move_path:workspace>projects/project-bbbbbbbb", "get_system_info"]
+            }
+        });
+        fs::write(from.join(chat_path), chat.to_string()).unwrap();
 
         let moved = move_profile(&from, &to, "profile-aaaaaaaa").unwrap();
 
@@ -278,6 +288,14 @@ mod tests {
         assert!(list_profiles(&from).unwrap().is_empty());
         let landed = get_profile(&to, "profile-aaaaaaaa").unwrap();
         assert!(landed.project_permissions.is_empty());
+        let moved_chat: Value =
+            serde_json::from_str(&fs::read_to_string(to.join(chat_path)).unwrap()).unwrap();
+        assert!(moved_chat.get("projectId").is_none());
+        assert_eq!(moved_chat["futureField"], 1);
+        assert_eq!(
+            moved_chat["toolPermissions"]["allowed"],
+            serde_json::json!(["get_system_info"])
+        );
         assert_eq!(
             fs::read_to_string(to.join("profiles/profile-aaaaaaaa/workspace/note.md")).unwrap(),
             "kept"

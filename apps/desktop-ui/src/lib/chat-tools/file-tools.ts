@@ -31,6 +31,7 @@ import type {
   ChatToolExecuteOptions,
   ChatToolProvider,
 } from './chat-tool-registry'
+import { normalizeToolOutput } from './chat-tool-output'
 import {
   ATTACHMENTS_SOURCE,
   DELETE_TOOL,
@@ -400,6 +401,7 @@ const FILE_TOOLS: readonly FileToolSpec[] = [
     access: 'write',
     paths: (input) => [text(input.from), text(input.to)],
     pathAccess: ['delete', 'write'],
+    takesFolders: true,
     request: (input) => ({
       operation: 'movePath',
       from: text(input.from),
@@ -418,6 +420,7 @@ const FILE_TOOLS: readonly FileToolSpec[] = [
       required: ['path'],
     },
     access: 'delete',
+    takesFolders: true,
     paths: (input) => [text(input.path)],
     request: (input) => ({ operation: 'deletePath', path: text(input.path) }),
   },
@@ -459,6 +462,7 @@ export function createFileToolProvider(
       roots: AiFileRoot[]
       projectRoot?: string
       profileCommandPolicy?: ProfileCommandFileAccessPolicy
+      instructionResults: Map<string, readonly string[]>
     }
   >()
   const readVersions = createFileReadVersions()
@@ -510,6 +514,7 @@ export function createFileToolProvider(
       roots: readonly AiFileRoot[]
       projectRoot?: string
       profileCommandPolicy?: ProfileCommandFileAccessPolicy
+      instructionResults: Map<string, readonly string[]>
     },
     source: ToolSourceRef
   ): ChatToolDefinition {
@@ -696,7 +701,11 @@ export function createFileToolProvider(
         turn.roots,
         spec
           .paths(inputOf(input))
-          .map((path) => ({ path, isFolder: spec.takesFolders === true })),
+          .map((path) => ({
+            path,
+            isFolder: spec.takesFolders === true,
+            isReading: spec.name === 'read_file',
+          })),
         Math.floor(limitCharacters / 2),
         readInstructionText
       )
@@ -715,10 +724,43 @@ export function createFileToolProvider(
         await recheckAccess(input)
       }
       if (options.signal.aborted) throw options.signal.reason
+      const id = conversationId()
+      for (const [callId, folders] of turn.instructionResults) {
+        if (!options.hasToolResult?.(callId)) continue
+        projectInstructions.note(id, folders)
+        turn.instructionResults.delete(callId)
+      }
       const instructions = await instructionsFor(
         input,
-        options.outputLimitCharacters
+        spec.access === 'read'
+          ? options.outputLimitCharacters
+          : Math.max(512, options.outputLimitCharacters)
       )
+      if (options.signal.aborted) throw options.signal.reason
+      const noteInstructions = (output: string) => {
+        if (instructions.text) {
+          options.noteUntrustedContent?.()
+          const limited = normalizeToolOutput(
+            output,
+            options.outputLimitCharacters
+          )
+          if (!limited.text.startsWith(instructions.text)) return output
+        }
+        if (instructions.folders.length && options.hasToolResult) {
+          // Parallel calls from the same model step have not seen this output.
+          turn.instructionResults.set(options.toolCallId, instructions.folders)
+        } else {
+          projectInstructions.note(id, instructions.folders)
+        }
+        return output
+      }
+      const preview = previews.get(options.toolCallId)
+      previews.delete(options.toolCallId)
+      if (spec.access !== 'read' && instructions.text) {
+        return noteInstructions(
+          `${instructions.text}\n\nFile change deferred. Review these instructions and issue the appropriate file operation again.`
+        )
+      }
       // the output keeps within the call's limit with the instructions before it
       const outputLimit = instructions.text
         ? Math.max(
@@ -727,40 +769,37 @@ export function createFileToolProvider(
           )
         : options.outputLimitCharacters
       const request = withReadVersion(spec.request(inputOf(input), outputLimit))
-      const preview = previews.get(options.toolCallId)
-      previews.delete(options.toolCallId)
       if (options.requiresApprovedPreview && !preview)
         throw new Error('The file change requires an approved preview')
       const output = preview
         ? await deps.run(scope, request, preview)
         : await deps.run(scope, request)
       noteVersions(request, output)
-      projectInstructions.note(conversationId(), instructions.folders)
-      // the instructions are a project's text, as untrusted as its files
-      if (instructions.text) options.noteUntrustedContent?.()
       const withInstructions = (text: string) =>
         instructions.text ? `${instructions.text}\n\n${text}` : text
       if (output.operation !== 'readDocument')
-        return withInstructions(formatFileToolOutput(output))
+        return noteInstructions(withInstructions(formatFileToolOutput(output)))
       const documentText = await deps.readDocumentText(
         scope,
         output.path,
         output.mediaType
       )
-      return withInstructions(
-        formatTextPage(
-          pageText(
-            documentText,
-            (request.operation === 'readFile' ? request.offset : null) ??
-              undefined,
-            (request.operation === 'readFile' ? request.limit : null) ??
-              undefined,
-            pageCharacterLimit(outputLimit),
-            (request.operation === 'readFile'
-              ? request.characterOffset
-              : null) ?? undefined
-          ),
-          output.path
+      return noteInstructions(
+        withInstructions(
+          formatTextPage(
+            pageText(
+              documentText,
+              (request.operation === 'readFile' ? request.offset : null) ??
+                undefined,
+              (request.operation === 'readFile' ? request.limit : null) ??
+                undefined,
+              pageCharacterLimit(outputLimit),
+              (request.operation === 'readFile'
+                ? request.characterOffset
+                : null) ?? undefined
+            ),
+            output.path
+          )
         )
       )
     }
@@ -872,6 +911,7 @@ export function createFileToolProvider(
         projectRoot:
           path && roots.some((root) => root.path === path) ? path : undefined,
         profileCommandPolicy,
+        instructionResults: new Map<string, readonly string[]>(),
       }
       turnFiles.set(context, turn)
       if (hasFolders) {

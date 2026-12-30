@@ -223,6 +223,16 @@ pub struct TextEdit {
 }
 
 impl AiFileToolRequest {
+    pub(crate) fn is_mutation(&self) -> bool {
+        matches!(
+            self,
+            Self::WriteFile { .. }
+                | Self::EditFile { .. }
+                | Self::MovePath { .. }
+                | Self::DeletePath { .. }
+        )
+    }
+
     /// Whether the call only reads the conversation's attachments.
     pub fn reads_attachments(&self) -> bool {
         match self {
@@ -629,14 +639,9 @@ impl ConversationFiles<'_> {
         preview: Option<AiFileChangePreview>,
     ) -> Result<AiFileToolOutput, AppError> {
         static MUTATIONS: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _guard = matches!(
-            &request,
-            AiFileToolRequest::WriteFile { .. }
-                | AiFileToolRequest::EditFile { .. }
-                | AiFileToolRequest::MovePath { .. }
-                | AiFileToolRequest::DeletePath { .. }
-        )
-        .then(|| MUTATIONS.lock().unwrap_or_else(|error| error.into_inner()));
+        let _guard = request
+            .is_mutation()
+            .then(|| MUTATIONS.lock().unwrap_or_else(|error| error.into_inner()));
         if let Some(preview) = preview {
             if self.preview(request.clone())? != preview {
                 return Err(AppError::invalid_input(

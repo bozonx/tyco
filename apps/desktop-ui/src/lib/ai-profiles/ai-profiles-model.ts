@@ -153,7 +153,10 @@ export function createAiProfilesModel(deps: AiProfilesModelDependencies) {
     const current = getProfile(id)
     if (!current) return Promise.resolve(undefined)
     ++loadRequest
-    replace({ ...current, ...patch, updatedAt: now() })
+    const updated = { ...current, ...patch, updatedAt: now() }
+    replace(updated)
+    if (conflicts.value[id])
+      conflicts.value = { ...conflicts.value, [id]: updated }
     const previous = pendingSaves.get(id) ?? Promise.resolve()
     const save = previous
       .catch(() => {})
@@ -172,7 +175,10 @@ export function createAiProfilesModel(deps: AiProfilesModelDependencies) {
             return revision
           } catch (error) {
             if (isIpcErrorCode(error, 'staleRevision'))
-              conflicts.value = { ...conflicts.value, [id]: latest }
+              conflicts.value = {
+                ...conflicts.value,
+                [id]: getProfile(id) ?? latest,
+              }
             throw error
           }
         } finally {
@@ -209,7 +215,8 @@ export function createAiProfilesModel(deps: AiProfilesModelDependencies) {
     )
       return getProfile(id)
     ++loadRequest
-    replace(stored)
+    // A live chat needs the disk version, while the editor still owns its draft.
+    if (!conflicts.value[id]) replace(stored)
     return stored
   }
 
@@ -293,18 +300,23 @@ export function createAiProfilesModel(deps: AiProfilesModelDependencies) {
     id: string,
     keepMine: boolean
   ): Promise<string | undefined> => {
-    const mine = conflicts.value[id]
-    if (!mine) return getProfile(id)?.revision
+    if (!conflicts.value[id]) return getProfile(id)?.revision
     await pendingSaves.get(id)?.catch(() => {})
     const stored = await deps.getProfile(id)
-    forgetConflict(id)
+    const mine = conflicts.value[id]
+    if (!mine) return getProfile(id)?.revision
     ++loadRequest
     if (!keepMine) {
+      forgetConflict(id)
       replace(stored)
       return stored.revision
     }
-    replace({ ...(getProfile(id) ?? mine), revision: stored.revision })
-    return updateProfile(id, {})
+    replace({ ...mine, revision: stored.revision })
+    const save = updateProfile(id, {})
+    const savingDraft = conflicts.value[id]
+    const revision = await save
+    if (conflicts.value[id] === savingDraft) forgetConflict(id)
+    return revision
   }
 
   const readSoul = async (id: string): Promise<string> =>

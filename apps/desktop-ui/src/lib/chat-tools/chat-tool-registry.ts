@@ -1,6 +1,7 @@
 import {
   dynamicTool,
   jsonSchema,
+  type ModelMessage,
   type ToolApproval,
   type ToolSet,
 } from '@bozonx/ai-kit'
@@ -55,6 +56,8 @@ export interface ChatToolExecuteOptions {
    * its output fits a page into it
    */
   outputLimitCharacters: number
+  /** Whether a previous tool result is already in the model's step input */
+  hasToolResult?: (toolCallId: string) => boolean
   requiresApprovedPreview?: boolean
   noteKnownUrl?: (url: string) => void
   /** The result of this call holds personal data, e.g. a sensitive response */
@@ -316,6 +319,8 @@ export interface ChatToolSet {
   definitions: ReadonlyMap<string, ChatToolDefinition>
   /** The calls whose output was cut, so the chat can mark them */
   truncatedCallIds: ReadonlySet<string>
+  /** Records the tool results present when the model begins a new step */
+  noteModelStep?(messages: readonly ModelMessage[]): void
   /** What "allow in this session" of a call is remembered by */
   approvalKey(toolName: string, input: unknown): string
   /** Whether a call is already covered by session permissions */
@@ -432,6 +437,7 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
     }
     const automaticCalls = new Set<string>()
     const automaticMemoryCalls = new Set<string>()
+    const modelToolResults = new Set<string>()
     for (const tool of definitions.values()) {
       tools[tool.name] = dynamicTool({
         description: tool.description,
@@ -494,6 +500,7 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
                 signal: abortSignal ?? new AbortController().signal,
                 toolCallId,
                 outputLimitCharacters: limitCharacters,
+                hasToolResult: (id) => modelToolResults.has(id),
                 requiresApprovedPreview: awaitingPreview.has(toolCallId),
                 noteKnownUrl: deps.policy.noteKnownUrl,
                 notePersonalData: deps.policy.notePersonalData,
@@ -764,6 +771,16 @@ export function createChatToolRegistry(deps: ChatToolRegistryDependencies) {
       toolApproval,
       definitions,
       truncatedCallIds,
+      noteModelStep(messages) {
+        modelToolResults.clear()
+        for (const message of messages) {
+          if (message.role !== 'tool') continue
+          for (const part of message.content) {
+            if (part.type === 'tool-result')
+              modelToolResults.add(part.toolCallId)
+          }
+        }
+      },
       approvalKey,
       isApprovedForSession,
       approvalInfo,

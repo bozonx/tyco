@@ -195,6 +195,27 @@ pub fn delete_project_on_device(app: &AppHandle, reference: &str) -> Result<(), 
     })
 }
 
+/// Conversion can copy or discard an external folder shared across workspaces.
+/// Keep project links and native file operations stable until it settles.
+pub fn with_project_conversion<T>(
+    app: &AppHandle,
+    workspace_id: &str,
+    operation: impl FnOnce(&std::path::Path, &ProjectPaths) -> Result<T, AppError>,
+) -> Result<T, AppError> {
+    let state = app.state::<crate::state::AppState>();
+    let _access = state.write_workspace();
+    let workspace = resolve_workspace(app, workspace_id)?;
+    let device = app.state::<crate::services::storage::device::DeviceStore>();
+    operation(
+        &workspace.root,
+        &ProjectPaths {
+            device: &device,
+            workspace_id: &workspace.id,
+            protected_roots: protected_roots(app),
+        },
+    )
+}
+
 /// [`with_projects`] for work that may take long, such as a file tool
 /// searching a large project: `load` runs under the lock of the workspace,
 /// `then` only with the workspace access held, so that it holds up no other
@@ -257,8 +278,7 @@ fn with_two_workspaces<T>(
 }
 
 /// Moves a profile, named by its reference, to the workspace `to_id` (empty: the
-/// main one). Returns its reference there; the webview rewrites the
-/// references in the settings.
+/// main one). Returns its reference there and updates settings on this device.
 pub fn move_profile_to_workspace(
     app: &AppHandle,
     profile_ref: &str,
@@ -266,22 +286,21 @@ pub fn move_profile_to_workspace(
 ) -> Result<MovedEntity, AppError> {
     let (from_id, id) = split_ref(profile_ref);
     let (from_ref, moved) = with_two_workspaces(app, from_id, to_id, |from, to| {
+        let from_ref = join_ref(&canonical_workspace_ref(app, from_id, from), id);
+        let to_ref = canonical_workspace_ref(app, to_id, to);
         let moved = crate::services::storage::while_chats_locked_in_workspace(app, || {
-            transfer::move_profile(&from.root, &to.root, id)
+            let moved = transfer::move_profile(&from.root, &to.root, id)?;
+            let id = join_ref(&to_ref, &moved.id);
+            crate::services::storage::move_session_chats(app, &from_ref, Some(&id));
+            Ok(MovedEntity { id })
         })?;
         app.state::<MemoryReadVersions>()
             .clear_profile(&from.root, id);
         if let Err(error) = crate::services::storage::remove_profile_index(app, &from.id, id) {
             log::warn!("Could not remove the chat index of the profile {id}: {error}");
         }
-        Ok((
-            join_ref(&canonical_workspace_ref(app, from_id, from), id),
-            MovedEntity {
-                id: join_ref(&canonical_workspace_ref(app, to_id, to), &moved.id),
-            },
-        ))
+        Ok((from_ref, moved))
     })?;
-    crate::services::storage::move_session_chats(app, &from_ref, Some(&moved.id));
     // after the workspace locks are released: a settings save takes workspace access
     // itself. The profile is moved already, so a failure here is only logged
     // and leaves the settings naming a profile that is gone.

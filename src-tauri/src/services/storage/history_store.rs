@@ -320,7 +320,7 @@ fn enforce_chat_history_policies(
 pub fn move_session_chats(app: &AppHandle, from: &str, to: Option<&str>) {
     let state = app.state::<AppState>();
     let mut session = state.history.session_chats.locked();
-    session.rekey(from, to);
+    session.move_profile_chats(from, to);
     prune_session_files(app, &session);
 }
 
