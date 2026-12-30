@@ -2,6 +2,13 @@ import type { AiProfile } from '@tyco/shared'
 import { expect, it, vi } from 'vitest'
 
 import { createAiCommandOperation } from '../ai-commands/ai-command-operation'
+import { createChatToolPolicy } from '../chat-tools/chat-tool-policy'
+import { createChatToolRegistry } from '../chat-tools/chat-tool-registry'
+import { createCommandToolProvider } from '../chat-tools/command-tools'
+import { createSystemToolProvider } from '../chat-tools/system-tools'
+import { commandToolRef, toolCallContextOf } from '../chat-tools/tool-catalog'
+import { chatToolName } from '../chat-tools/tool-name'
+import { commandRecipientRevision } from '../commands/command-revision'
 import { createCommand } from '../commands/command-config'
 import { runCommandTest } from '../commands/command-test-run'
 import { testOperations } from '../operations/testing'
@@ -136,3 +143,103 @@ it.each([
     expect(stream).toHaveBeenCalledTimes(2)
   }
 )
+
+it('runs only granted tools with the prepared profile command scope', async () => {
+  const child = { ...createCommand('script', 'child'), isEnabled: true }
+  let command = {
+    ...baseCommand,
+    isEnabled: true,
+    operationConfig: {
+      ...baseCommand.operationConfig,
+      tools: [commandToolRef(child.id, commandRecipientRevision(child))],
+    },
+  }
+  const profile: AiProfile = {
+    id: 'writer',
+    name: 'Writer',
+    createdAt: 1,
+    updatedAt: 1,
+    projectPermissions: {},
+    memoryMode: 'off',
+  }
+  const commands = () => [command, child]
+  const run = vi.fn(async () => ({ ok: true, content: 'child result' }))
+  const providers = [
+    createCommandToolProvider({
+      commands,
+      operations: {
+        get: () => ({
+          id: 'script',
+          owner: { kind: 'core' },
+          description: 'Runs a script',
+          inputSchema: { type: 'object', properties: {} },
+          run,
+        }),
+      },
+    }),
+    createSystemToolProvider({
+      details: async () => {
+        throw new Error('Unexpected system call')
+      },
+    }),
+  ]
+  const { operation } = createProfileCommandRuntime({
+    commands,
+    loadProfile: async () => profile,
+    readSoul: async () => '',
+    readCoreMemory: async () => '',
+    catalog: () => undefined,
+    isWorkspaceAttached: () => true,
+    modelId: () => 'model',
+    providers: () => providers,
+  })
+  const signal = new AbortController().signal
+  const prepared = await operation.prepare(command.operationConfig, {
+    command: { id: command.id, name: command.name, isOutputLogged: false },
+    config: command.operationConfig,
+    input: {},
+    signal,
+    source: 'launcher',
+    isOutputRequested: true,
+  })
+  expect(prepared).toBeDefined()
+  const { scope } = prepared!.profile
+  const callContext = toolCallContextOf(scope)
+  expect(callContext).toEqual({
+    kind: 'profileCommand',
+    profileId: 'work:writer',
+    commandId: command.id,
+  })
+  const registry = createChatToolRegistry({
+    providers: () => prepared!.providers,
+    policy: createChatToolPolicy({ canAsk: false }),
+  })
+  const set = await registry.resolve({
+    profileId: scope.profileId,
+    scope,
+    callContext,
+    modelId: 'model',
+    getCurrentScope: prepared!.getCurrentScope,
+  })
+  const name = await chatToolName(child.id)
+  expect(Object.keys(set!.tools)).toEqual([name])
+  const execute = () =>
+    set!.tools[name]!.execute!(
+      {},
+      {
+        toolCallId: 'child-call',
+        messages: [],
+        abortSignal: signal,
+        context: undefined,
+      }
+    )
+  await expect(execute()).resolves.toBe('child result')
+  command = {
+    ...command,
+    operationConfig: { ...command.operationConfig, tools: [] },
+  }
+  await expect(execute()).rejects.toThrow(
+    'The tool permissions changed during this turn'
+  )
+  expect(run).toHaveBeenCalledTimes(1)
+})
