@@ -1597,11 +1597,10 @@
     "accountSectionHint": "Sign in to use built-in AI models and cloud transcription.",
     "accountStatus": "Account status",
     "manageAccount": "Account",
-    "billingModelsEnabled": "Use built-in models",
-    "billingModelsEnabledHint": "Turn off to use only local models.",
     "providerDisabled": "Disabled",
     "llmBuiltinModels": "Built-in models",
     "llmBuiltinModelsHint": "Commercial models included with your account.",
+    "llmBuiltinSignInPrompt": "Sign in to your account to use TyCo models.",
     "llmLocalConnections": "Local models",
     "llmLocalConnectionsHint": "Connect local or self-hosted servers such as Ollama.",
     "billingEmailNotVerified": "Please verify your email address to use Billing features."

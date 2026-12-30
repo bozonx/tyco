@@ -1597,11 +1597,10 @@
     "accountSectionHint": "기본 제공 AI 모델과 클라우드 음성 인식을 사용하려면 로그인하세요.",
     "accountStatus": "계정 상태",
     "manageAccount": "계정",
-    "billingModelsEnabled": "기본 제공 모델 사용",
-    "billingModelsEnabledHint": "로컬 모델만 사용하려면 끄세요.",
     "providerDisabled": "비활성화됨",
     "llmBuiltinModels": "기본 제공 모델",
     "llmBuiltinModelsHint": "계정에 포함된 상용 모델입니다.",
+    "llmBuiltinSignInPrompt": "TyCo 모델을 사용하려면 계정에 로그인하세요.",
     "llmLocalConnections": "로컬 모델",
     "llmLocalConnectionsHint": "Ollama와 같은 로컬 또는 자체 호스팅 서버를 연결합니다.",
     "billingEmailNotVerified": "결제 기능을 사용하려면 이메일 주소를 인증해 주세요."

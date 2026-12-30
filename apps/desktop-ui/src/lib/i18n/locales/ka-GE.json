@@ -1597,11 +1597,10 @@
     "accountSectionHint": "შედით ჩაშენებული AI მოდელებისა და ღრუბლოვანი ტრანსკრიფციის გამოსაყენებლად.",
     "accountStatus": "ანგარიშის სტატუსი",
     "manageAccount": "ანგარიში",
-    "billingModelsEnabled": "ჩაშენებული მოდელების გამოყენება",
-    "billingModelsEnabledHint": "გამორთეთ მხოლოდ ლოკალური მოდელების გამოსაყენებლად.",
     "providerDisabled": "გამორთულია",
     "llmBuiltinModels": "ჩაშენებული მოდელები",
     "llmBuiltinModelsHint": "თქვენს ანგარიშში ხელმისაწვდომი კომერციული მოდელები.",
+    "llmBuiltinSignInPrompt": "TyCo მოდელების გამოსაყენებლად შედით თქვენს ანგარიშში.",
     "llmLocalConnections": "ლოკალური მოდელები",
     "llmLocalConnectionsHint": "დაუკავშირეთ ლოკალური ან საკუთარი სერვერები, მაგალითად Ollama.",
     "billingEmailNotVerified": "გთხოვთ დაადასტუროთ თქვენი ელფოსტა ბილინგის ფუნქციების გამოსაყენებლად."

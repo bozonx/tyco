@@ -1597,11 +1597,10 @@
     "accountSectionHint": "Συνδεθείτε για να χρησιμοποιήσετε ενσωματωμένα μοντέλα AI και μεταγραφή cloud.",
     "accountStatus": "Κατάσταση λογαριασμού",
     "manageAccount": "Λογαριασμός",
-    "billingModelsEnabled": "Χρήση ενσωματωμένων μοντέλων",
-    "billingModelsEnabledHint": "Απενεργοποιήστε για χρήση μόνο τοπικών μοντέλων.",
     "providerDisabled": "Απενεργοποιημένο",
     "llmBuiltinModels": "Ενσωματωμένα μοντέλα",
     "llmBuiltinModelsHint": "Εμπορικά μοντέλα που περιλαμβάνονται στον λογαριασμό σας.",
+    "llmBuiltinSignInPrompt": "Συνδεθείτε στον λογαριασμό σας για να χρησιμοποιήσετε τα μοντέλα TyCo.",
     "llmLocalConnections": "Τοπικά μοντέλα",
     "llmLocalConnectionsHint": "Συνδέστε τοπικούς ή ιδιόκτητους διακομιστές όπως το Ollama.",
     "billingEmailNotVerified": "Επιβεβαιώστε τη διεύθυνση email σας για να χρησιμοποιήσετε τις λειτουργίες χρέωσης."

@@ -1597,11 +1597,10 @@
     "accountSectionHint": "Inicia sesión para usar los modelos de IA integrados y la transcripción en la nube.",
     "accountStatus": "Estado de la cuenta",
     "manageAccount": "Cuenta",
-    "billingModelsEnabled": "Usar modelos integrados",
-    "billingModelsEnabledHint": "Desactívalo para usar solo modelos locales.",
     "providerDisabled": "Desactivado",
     "llmBuiltinModels": "Modelos integrados",
     "llmBuiltinModelsHint": "Modelos comerciales incluidos en tu cuenta.",
+    "llmBuiltinSignInPrompt": "Inicia sesión en tu cuenta para usar los modelos de TyCo.",
     "llmLocalConnections": "Modelos locales",
     "llmLocalConnectionsHint": "Conecta servidores locales o propios como Ollama.",
     "billingEmailNotVerified": "Verifica tu dirección de correo electrónico para usar las funciones de facturación."

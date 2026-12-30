@@ -1597,11 +1597,10 @@
     "accountSectionHint": "Yerleşik yapay zeka modellerini ve bulut transkripsiyonunu kullanmak için giriş yapın.",
     "accountStatus": "Hesap durumu",
     "manageAccount": "Hesap",
-    "billingModelsEnabled": "Yerleşik modelleri kullan",
-    "billingModelsEnabledHint": "Yalnızca yerel modelleri kullanmak için kapatın.",
     "providerDisabled": "Devre dışı",
     "llmBuiltinModels": "Yerleşik modeller",
     "llmBuiltinModelsHint": "Hesabınızla birlikte sunulan ticari modeller.",
+    "llmBuiltinSignInPrompt": "TyCo modellerini kullanmak için hesabınıza giriş yapın.",
     "llmLocalConnections": "Yerel modeller",
     "llmLocalConnectionsHint": "Ollama gibi yerel veya kendi barındırdığınız sunucuları bağlayın.",
     "billingEmailNotVerified": "Faturalandırma özelliklerini kullanmak için e-posta adresinizi doğrulayın."

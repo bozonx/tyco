@@ -8,21 +8,35 @@
     >
       <div class="flex flex-col gap-3">
         <SecretStorageNotice />
-        <LlmConnectionCard
-          v-for="provider in billingProviders"
-          :key="provider.id"
-          :provider="provider"
-          :expanded="settings.expandedProviderIds.has(provider.id)"
-          @toggle="toggleProvider(provider.id)"
-          :label="providerLabel(provider)"
-          :llm="llm"
-          :can-use-variables="Boolean(userConfig.isInDevelopment)"
-          :settings="settings"
-          :secrets="secretsStore.secrets"
-          :billing-auth="billingAuthStore.status"
-          @update="Object.assign(provider, $event)"
-          @open-account="openAccountSettings"
-        />
+        <template v-if="billingAuthStore.isSignedIn">
+          <LlmConnectionCard
+            v-for="provider in billingProviders"
+            :key="provider.id"
+            :provider="provider"
+            :expanded="settings.expandedProviderIds.has(provider.id)"
+            @toggle="toggleProvider(provider.id)"
+            :label="providerLabel(provider)"
+            :llm="llm"
+            :can-use-variables="Boolean(userConfig.isInDevelopment)"
+            :settings="settings"
+            :secrets="secretsStore.secrets"
+            :billing-auth="billingAuthStore.status"
+            @update="Object.assign(provider, $event)"
+          />
+        </template>
+        <div v-else class="surface billing-sign-in-card">
+          <span class="billing-sign-in-text">{{
+            t('settings.llmBuiltinSignInPrompt')
+          }}</span>
+          <Button
+            size="sm"
+            variant="neutral"
+            icon="mdi:account-circle-outline"
+            @click="openAccountSettings"
+          >
+            {{ t('settings.manageAccount') }}
+          </Button>
+        </div>
       </div>
     </SettingsSection>
 
@@ -165,6 +179,7 @@ import { withProviderVariables } from '../../lib/variables/command-variables'
 import { appNavigation } from '../../navigation'
 import { useBillingAuthStore } from '../../stores/billing-auth'
 import { useSecretsStore } from '../../stores/secrets'
+import Button from '../common/Button.vue'
 import FieldNumber from '../common/FieldNumber.vue'
 import FieldRow from '../common/FieldRow.vue'
 import FieldSelect from '../common/FieldSelect.vue'
@@ -453,5 +468,19 @@ onMounted(() => {
   display: flex;
   padding: var(--space-md) var(--space-lg);
   border-bottom: 1px solid var(--app-border-subtle);
+}
+.billing-sign-in-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+  padding: var(--space-md) var(--space-lg);
+  border-color: var(--app-border);
+  box-shadow: var(--app-shadow-sm);
+}
+.billing-sign-in-text {
+  font-size: var(--text-body);
+  color: var(--color-text-muted);
 }
 </style>

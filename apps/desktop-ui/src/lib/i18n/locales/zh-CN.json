@@ -1597,11 +1597,10 @@
     "accountSectionHint": "登录以使用内置 AI 模型和云端转录。",
     "accountStatus": "账号状态",
     "manageAccount": "账号",
-    "billingModelsEnabled": "使用内置模型",
-    "billingModelsEnabledHint": "关闭后仅使用本地模型。",
     "providerDisabled": "已禁用",
     "llmBuiltinModels": "内置模型",
     "llmBuiltinModelsHint": "您的账号中包含的商业模型。",
+    "llmBuiltinSignInPrompt": "登录您的账户以使用 TyCo 模型。",
     "llmLocalConnections": "本地模型",
     "llmLocalConnectionsHint": "连接本地或自托管服务器（如 Ollama）。",
     "billingEmailNotVerified": "请验证您的电子邮件地址以使用计费功能。"

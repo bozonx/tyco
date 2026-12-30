@@ -1597,11 +1597,10 @@
     "accountSectionHint": "組み込みAIモデルとクラウド文字起こしを使用するにはサインインしてください。",
     "accountStatus": "アカウント状態",
     "manageAccount": "アカウント",
-    "billingModelsEnabled": "組み込みモデルを使用",
-    "billingModelsEnabledHint": "ローカルモデルのみを使用する場合はオフにしてください。",
     "providerDisabled": "無効",
     "llmBuiltinModels": "組み込みモデル",
     "llmBuiltinModelsHint": "アカウントに含まれる商用モデルです。",
+    "llmBuiltinSignInPrompt": "TyCoモデルを使用するにはアカウントにサインインしてください。",
     "llmLocalConnections": "ローカルモデル",
     "llmLocalConnectionsHint": "Ollamaなどのローカルまたはセルフホストサーバーに接続します。",
     "billingEmailNotVerified": "請求機能を使用するにはメールアドレスを確認してください。"

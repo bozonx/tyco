@@ -146,7 +146,7 @@ function setup(isInDevelopment = true) {
   const billingCard = () =>
     wrapper
       .findAll('.connection-card')
-      .find((card) => card.text().includes('Billing'))!
+      .find((card) => !card.text().includes('Ollama'))!
   const localCard = () =>
     wrapper
       .findAll('.connection-card')
@@ -190,21 +190,16 @@ describe('LLM settings cards', () => {
     expect(field.props('error')).toBeUndefined()
   })
 
-  it('renders billing models read-only, hides baseUrl and connection check, and links to account settings', async () => {
-    const { billingCard } = setup()
-    const card = billingCard()
-    await card.get('.disclosure-header').trigger('click')
-    expect(card.findAll('.billing-model-row')).toHaveLength(2)
-    expect(card.findAll('.model-row')).toHaveLength(0)
-    expect(card.find('.secret-key-field').exists()).toBe(false)
-    expect(card.find('.connection-actions').exists()).toBe(false)
-    expect(card.text()).not.toContain('settings.baseUrl')
-    expect(card.text()).toContain('settings.billingNotSignedIn')
-
-    const manageButton = card
-      .findAll('.billing-account-row button')
-      .find((button) => button.text().includes('settings.manageAccount'))!
-    expect(manageButton).toBeDefined()
+  it('shows a sign-in prompt when signed out and a collapsed account card with models when signed in', async () => {
+    const { wrapper, billingCard } = setup()
+    expect(billingCard()).toBeUndefined()
+    const signInCard = wrapper.get('.billing-sign-in-card')
+    expect(signInCard.text()).toContain('settings.llmBuiltinSignInPrompt')
+    expect(
+      signInCard
+        .findAll('button')
+        .some((button) => button.text().includes('settings.manageAccount'))
+    ).toBe(true)
 
     mocks.billingAuthState.status = {
       state: 'signedIn',
@@ -227,14 +222,24 @@ describe('LLM settings cards', () => {
       isConfigured: true,
     }
     const signedIn = setup()
+    expect(signedIn.wrapper.find('.billing-sign-in-card').exists()).toBe(false)
     const signedInCard = signedIn.billingCard()
+    expect(signedInCard.get('.disclosure-header').text()).toContain(
+      'Alice · alice@example.com'
+    )
+    expect(signedInCard.get('.disclosure-header').text()).toContain(
+      'settings.modelsCount'
+    )
+    expect(signedInCard.find('.disclosure-panel-body').exists()).toBe(false)
+
     await signedInCard.get('.disclosure-header').trigger('click')
-    expect(signedInCard.text()).toContain('Alice')
-    expect(
-      signedInCard
-        .findAll('.billing-account-row button')
-        .some((button) => button.text().includes('settings.manageAccount'))
-    ).toBe(true)
+    expect(signedInCard.findAll('.billing-model-row')).toHaveLength(2)
+    expect(signedInCard.findAll('.model-row')).toHaveLength(0)
+    expect(signedInCard.find('.secret-key-field').exists()).toBe(false)
+    expect(signedInCard.find('.connection-actions').exists()).toBe(false)
+    expect(signedInCard.find('input[type="checkbox"]').exists()).toBe(false)
+    expect(signedInCard.text()).not.toContain('settings.baseUrl')
+    expect(signedInCard.text()).not.toContain('settings.billingAccount')
     expect(signedInCard.text()).not.toContain('settings.billingSignOut')
   })
 

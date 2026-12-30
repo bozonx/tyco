@@ -1597,11 +1597,10 @@
     "accountSectionHint": "Войдите, чтобы использовать встроенные модели ИИ и облачную транскрибацию.",
     "accountStatus": "Статус аккаунта",
     "manageAccount": "Аккаунт",
-    "billingModelsEnabled": "Использовать встроенные модели",
-    "billingModelsEnabledHint": "Выключите, чтобы использовать только локальные модели.",
     "providerDisabled": "Выключено",
     "llmBuiltinModels": "Встроенные модели",
     "llmBuiltinModelsHint": "Коммерческие модели, доступные через ваш аккаунт.",
+    "llmBuiltinSignInPrompt": "Чтобы использовать модели TyCo, выполните вход в аккаунт.",
     "llmLocalConnections": "Локальные модели",
     "llmLocalConnectionsHint": "Подключите локальные или собственные серверы, например Ollama.",
     "billingEmailNotVerified": "Подтвердите адрес электронной почты, чтобы использовать функции биллинга."

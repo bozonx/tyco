@@ -1597,11 +1597,10 @@
     "accountSectionHint": "Кірістірілген ЖИ модельдері мен бұлтты транскрибацияны пайдалану үшін кіріңіз.",
     "accountStatus": "Аккаунт күйі",
     "manageAccount": "Аккаунт",
-    "billingModelsEnabled": "Кірістірілген модельдерді пайдалану",
-    "billingModelsEnabledHint": "Тек жергілікті модельдерді пайдалану үшін өшіріңіз.",
     "providerDisabled": "Өшірулі",
     "llmBuiltinModels": "Кірістірілген модельдер",
     "llmBuiltinModelsHint": "Аккаунтыңыз арқылы қолжетімді коммерциялық модельдер.",
+    "llmBuiltinSignInPrompt": "TyCo модельдерін пайдалану үшін аккаунтыңызға кіріңіз.",
     "llmLocalConnections": "Жергілікті модельдер",
     "llmLocalConnectionsHint": "Ollama сияқты жергілікті немесе өз серверлеріңізді қосыңыз.",
     "billingEmailNotVerified": "Биллинг мүмкіндіктерін пайдалану үшін электрондық поштаңызды растаңыз."

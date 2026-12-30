@@ -1597,11 +1597,10 @@
     "accountSectionHint": "Conectează-te pentru a folosi modelele AI integrate și transcrierea în cloud.",
     "accountStatus": "Stare cont",
     "manageAccount": "Cont",
-    "billingModelsEnabled": "Folosește modelele integrate",
-    "billingModelsEnabledHint": "Dezactivează pentru a folosi doar modele locale.",
     "providerDisabled": "Dezactivat",
     "llmBuiltinModels": "Modele integrate",
     "llmBuiltinModelsHint": "Modele comerciale incluse în contul tău.",
+    "llmBuiltinSignInPrompt": "Conectează-te la contul tău pentru a folosi modelele TyCo.",
     "llmLocalConnections": "Modele locale",
     "llmLocalConnectionsHint": "Conectează servere locale sau proprii precum Ollama.",
     "billingEmailNotVerified": "Vă rugăm să vă verificați adresa de e-mail pentru a utiliza funcțiile de facturare."

@@ -1597,11 +1597,10 @@
     "accountSectionHint": "Увійдіть, щоб використовувати вбудовані моделі ШІ та хмарну транскрибацію.",
     "accountStatus": "Статус акаунта",
     "manageAccount": "Акаунт",
-    "billingModelsEnabled": "Використовувати вбудовані моделі",
-    "billingModelsEnabledHint": "Вимкніть, щоб використовувати лише локальні моделі.",
     "providerDisabled": "Вимкнено",
     "llmBuiltinModels": "Вбудовані моделі",
     "llmBuiltinModelsHint": "Комерційні моделі, доступні через ваш акаунт.",
+    "llmBuiltinSignInPrompt": "Щоб використовувати моделі TyCo, увійдіть в акаунт.",
     "llmLocalConnections": "Локальні моделі",
     "llmLocalConnectionsHint": "Підключіть локальні або власні сервери, наприклад Ollama.",
     "billingEmailNotVerified": "Підтвердьте адресу електронної пошти, щоб користуватися функціями білінгу."

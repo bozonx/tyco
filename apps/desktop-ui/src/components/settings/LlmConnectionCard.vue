@@ -2,28 +2,17 @@
   <DisclosurePanel
     class="connection-card"
     :expanded="expanded"
-    :title="label"
+    :title="cardTitle"
     :description="providerSummary(provider)"
     :icon="providerIcon(provider)"
     @toggle="emit('toggle')"
   >
-    <template #status
+    <template v-if="provider.type !== 'billing'" #status
       ><Badge :tone="statusTone(provider)">{{
         statusLabel(provider)
       }}</Badge></template
     >
     <div class="connection-body">
-      <FieldRow
-        v-if="provider.type === 'billing'"
-        :label="t('settings.billingModelsEnabled')"
-        :hint="t('settings.billingModelsEnabledHint')"
-      >
-        <FieldSwitch
-          :model-value="provider.isEnabled !== false"
-          @update:model-value="emit('update', { isEnabled: $event })"
-        />
-      </FieldRow>
-
       <FieldRow
         v-if="provider.type !== 'billing'"
         :label="t('settings.baseUrl')"
@@ -37,25 +26,10 @@
         />
       </FieldRow>
 
-      <FieldRow
+      <div
         v-if="provider.type === 'billing'"
-        :label="t('settings.billingAccount')"
-        :hint="billingAccountHint"
+        class="models-block models-block--flush"
       >
-        <div class="billing-account-row">
-          <span class="billing-account-text">{{ billingAccountSummary }}</span>
-          <Button
-            size="sm"
-            variant="ghost"
-            icon="mdi:account-circle-outline"
-            @click="emit('openAccount')"
-          >
-            {{ t('settings.manageAccount') }}
-          </Button>
-        </div>
-      </FieldRow>
-
-      <div v-if="provider.type === 'billing'" class="models-block">
         <div class="models-header">
           <div class="models-title">
             <span>{{ t('settings.connectionModels') }}</span>
@@ -200,7 +174,6 @@ import Button from '../common/Button.vue'
 import ConfirmModal from '../common/ConfirmModal.vue'
 import DisclosurePanel from '../common/DisclosurePanel.vue'
 import FieldRow from '../common/FieldRow.vue'
-import FieldSwitch from '../common/FieldSwitch.vue'
 import InfoTooltip from '../common/InfoTooltip.vue'
 import InlineNotice from '../common/InlineNotice.vue'
 import StateMessage from '../common/StateMessage.vue'
@@ -229,7 +202,6 @@ const emit = defineEmits<{
     event: 'update',
     patch: Partial<Pick<LlmProvider, 'name' | 'baseUrl' | 'isEnabled'>>
   ): void
-  (event: 'openAccount'): void
 }>()
 const { t } = useI18n()
 const {
@@ -250,33 +222,15 @@ const isBillingConnected = computed(
     props.billingAuth?.state === 'signedIn' ||
     Object.hasOwn(props.secrets, llmSecretId('billing'))
 )
-const billingAccountSummary = computed(() => {
-  if (props.billingAuth?.state === 'signingIn') {
-    return t('settings.billingSigningIn')
-  }
-  if (props.billingAuth?.state === 'signedIn') {
-    const account = props.billingAuth.account
-    return (
-      account?.displayName?.trim() ||
-      account?.email?.trim() ||
-      t('settings.billingSignedIn')
-    )
-  }
-  if (props.billingAuth?.state === 'vaultUnavailable') {
-    return t('settings.billingVaultUnavailable')
-  }
-  return t('settings.billingNotSignedIn')
-})
-const billingAccountHint = computed(() => {
+const cardTitle = computed(() => {
+  if (props.provider.type !== 'billing') return props.label
   const account = props.billingAuth?.account
-  if (
-    props.billingAuth?.state === 'signedIn' &&
-    account?.displayName?.trim() &&
-    account?.email?.trim()
-  ) {
-    return account.email.trim()
+  const displayName = account?.displayName?.trim()
+  const email = account?.email?.trim()
+  if (displayName && email && displayName !== email) {
+    return `${displayName} · ${email}`
   }
-  return undefined
+  return displayName || email || props.label
 })
 const pendingModelId = ref<string | null>(null)
 /** A draft holds nothing saved, so it goes without a confirmation */
@@ -336,6 +290,9 @@ function statusTone(provider: LlmProvider) {
   padding: var(--space-lg);
   border-top: 1px solid var(--app-border-subtle);
 }
+.models-block--flush {
+  border-top: none;
+}
 .models-header,
 .connection-actions {
   display: flex;
@@ -389,38 +346,5 @@ function statusTone(provider: LlmProvider) {
   justify-content: flex-start;
   padding: var(--space-md) var(--space-lg);
   border-top: 1px solid var(--app-border-subtle);
-}
-.billing-account-block,
-.billing-account-signed-in {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-  width: 100%;
-}
-.billing-account-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-md);
-  flex-wrap: wrap;
-}
-.billing-account-identity {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.billing-account-name {
-  font-weight: 500;
-  color: var(--color-text-primary);
-}
-.billing-account-balance,
-.billing-account-text {
-  font-size: var(--text-meta);
-  color: var(--color-text-muted);
-}
-.billing-account-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
 }
 </style>

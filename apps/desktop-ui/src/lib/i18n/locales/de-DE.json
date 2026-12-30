@@ -1597,11 +1597,10 @@
     "accountSectionHint": "Melden Sie sich an, um integrierte KI-Modelle und Cloud-Transkription zu nutzen.",
     "accountStatus": "Kontostatus",
     "manageAccount": "Konto",
-    "billingModelsEnabled": "Integrierte Modelle verwenden",
-    "billingModelsEnabledHint": "Deaktivieren, um nur lokale Modelle zu verwenden.",
     "providerDisabled": "Deaktiviert",
     "llmBuiltinModels": "Integrierte Modelle",
     "llmBuiltinModelsHint": "Kommerzielle Modelle, die über Ihr Konto verfügbar sind.",
+    "llmBuiltinSignInPrompt": "Melden Sie sich bei Ihrem Konto an, um TyCo-Modelle zu verwenden.",
     "llmLocalConnections": "Lokale Modelle",
     "llmLocalConnectionsHint": "Verbinden Sie lokale oder selbst gehostete Server wie Ollama.",
     "billingEmailNotVerified": "Bitte bestätigen Sie Ihre E-Mail-Adresse, um die Abrechnungsfunktionen zu nutzen."

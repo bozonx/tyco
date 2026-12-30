@@ -1597,11 +1597,10 @@
     "accountSectionHint": "登入以使用內建 AI 模型與雲端轉錄。",
     "accountStatus": "帳號狀態",
     "manageAccount": "帳號",
-    "billingModelsEnabled": "使用內建模型",
-    "billingModelsEnabledHint": "關閉後僅使用本機模型。",
     "providerDisabled": "已停用",
     "llmBuiltinModels": "內建模型",
     "llmBuiltinModelsHint": "您的帳號中包含的商業模型。",
+    "llmBuiltinSignInPrompt": "登入您的帳戶以使用 TyCo 模型。",
     "llmLocalConnections": "本機模型",
     "llmLocalConnectionsHint": "連線本機或自架伺服器（如 Ollama）。",
     "billingEmailNotVerified": "請驗證您的電子郵件地址以使用計費功能。"

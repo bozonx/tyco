@@ -1597,11 +1597,10 @@
     "accountSectionHint": "Jelentkezzen be a beépített AI-modellek és a felhőalapú átírás használatához.",
     "accountStatus": "Fiók állapota",
     "manageAccount": "Fiók",
-    "billingModelsEnabled": "Beépített modellek használata",
-    "billingModelsEnabledHint": "Kapcsolja ki, ha csak helyi modelleket szeretne használni.",
     "providerDisabled": "Kikapcsolva",
     "llmBuiltinModels": "Beépített modellek",
     "llmBuiltinModelsHint": "A fiókjához tartozó kereskedelmi modellek.",
+    "llmBuiltinSignInPrompt": "Jelentkezzen be fiókjába a TyCo modellek használatához.",
     "llmLocalConnections": "Helyi modellek",
     "llmLocalConnectionsHint": "Csatlakoztasson helyi vagy saját kiszolgálókat, például Ollamát.",
     "billingEmailNotVerified": "Kérjük, erősítse meg e-mail-címét a számlázási funkciók használatához."
