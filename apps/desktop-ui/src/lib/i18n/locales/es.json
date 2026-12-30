@@ -26,7 +26,9 @@
     "insertIntoApp": "En {app}",
     "insertIntoAppTitle": "Insertar en {app}"
   },
-  "app": { "title": "TyCo" },
+  "app": {
+    "title": "TyCo"
+  },
   "chat": {
     "addFile": "Adjuntar archivo",
     "alertCaution": "Precaución",
@@ -240,7 +242,9 @@
       "pickSome": "Seleccionados",
       "openSettings": "Configurar comandos"
     },
-    "replyBlocks": { "toolLabel": "Bloques de respuesta" },
+    "replyBlocks": {
+      "toolLabel": "Bloques de respuesta"
+    },
     "http": {
       "accessInternetHttp": "Internet por HTTP sin cifrar",
       "accessInternetHttps": "Internet por HTTPS",
@@ -814,17 +818,25 @@
     "cancelled": "Cancelado",
     "done": "Listo",
     "emptyResult": "El modelo devolvió un resultado vacío",
-    "failed": { "correction": "La corrección falló" },
+    "failed": {
+      "correction": "La corrección falló"
+    },
     "focusChanged": "La ventana cambió mientras tanto, así que el resultado se copió al portapapeles",
     "noSelection": "No hay nada seleccionado",
     "noTarget": "Ninguna ventana de aplicación tiene el foco",
     "resultInClipboard": "El resultado está en el portapapeles",
-    "review": { "correction": "La corrección debe revisarse" },
+    "review": {
+      "correction": "La corrección debe revisarse"
+    },
     "reviewInHistory": "La corrección cambia algo más que la ortografía, así que la selección se ha dejado como estaba. Revísala en el historial.",
     "selectionChanged": "La selección cambió mientras tanto, así que el resultado se copió al portapapeles",
     "terminalSelection": "Una selección en un terminal no se puede reemplazar, así que el resultado se copió al portapapeles",
-    "unchanged": { "correction": "No se encontraron errores" },
-    "working": { "correction": "Corrigiendo…" }
+    "unchanged": {
+      "correction": "No se encontraron errores"
+    },
+    "working": {
+      "correction": "Corrigiendo…"
+    }
   },
   "settings": {
     "accessAllow": "Sin preguntar",
@@ -1561,7 +1573,7 @@
     "billingModelsHint": "Modelos proporcionados por la pasarela de facturación. Esta lista se actualiza automáticamente.",
     "refreshModels": "Actualizar modelos",
     "refreshingModels": "Actualizando...",
-    "noBillingModels": "Aún no hay modelos en la nube. Guarda tu clave API y actualiza.",
+    "noBillingModels": "Aún no hay modelos en la nube. Inicia sesión en tu cuenta y actualiza.",
     "billingSyncFailed": "No se pudieron cargar los modelos de facturación",
     "sttProviderBilling": "Billing (modelos comerciales)",
     "sttBillingHint": "Los modelos comerciales de reconocimiento de voz se enrutan a través de Billing con tu cuenta.",
@@ -1591,7 +1603,9 @@
     "llmLocalConnections": "Modelos locales",
     "llmLocalConnectionsHint": "Conecta servidores locales o propios como Ollama."
   },
-  "shortcuts": { "insertIntoEditor": "Insertar en el editor" },
+  "shortcuts": {
+    "insertIntoEditor": "Insertar en el editor"
+  },
   "theme": {
     "auto": "Como en el sistema",
     "dark": "Oscuro",

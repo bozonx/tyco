@@ -26,7 +26,9 @@
     "insertIntoApp": "To {app}",
     "insertIntoAppTitle": "Insert into {app}"
   },
-  "app": { "title": "TyCo" },
+  "app": {
+    "title": "TyCo"
+  },
   "chat": {
     "addFile": "Attach file",
     "alertCaution": "Caution",
@@ -240,7 +242,9 @@
       "pickSome": "Selected",
       "openSettings": "Set up commands"
     },
-    "replyBlocks": { "toolLabel": "Reply Blocks" },
+    "replyBlocks": {
+      "toolLabel": "Reply Blocks"
+    },
     "http": {
       "accessInternetHttp": "Internet over plain HTTP",
       "accessInternetHttps": "Internet over HTTPS",
@@ -814,17 +818,25 @@
     "cancelled": "Cancelled",
     "done": "Done",
     "emptyResult": "The model returned an empty result",
-    "failed": { "correction": "Correction failed" },
+    "failed": {
+      "correction": "Correction failed"
+    },
     "focusChanged": "The window changed meanwhile, so the result was copied to the clipboard",
     "noSelection": "Nothing is selected",
     "noTarget": "No application window has the focus",
     "resultInClipboard": "The result is in the clipboard",
-    "review": { "correction": "Correction needs review" },
+    "review": {
+      "correction": "Correction needs review"
+    },
     "reviewInHistory": "The correction changes more than spelling, so the selection was left as it is. Review it in the history.",
     "selectionChanged": "The selection changed meanwhile, so the result was copied to the clipboard",
     "terminalSelection": "Text selected in a terminal cannot be replaced, so the result was copied to the clipboard",
-    "unchanged": { "correction": "No mistakes found" },
-    "working": { "correction": "Correcting…" }
+    "unchanged": {
+      "correction": "No mistakes found"
+    },
+    "working": {
+      "correction": "Correcting…"
+    }
   },
   "settings": {
     "accessAllow": "No asking",
@@ -1561,7 +1573,7 @@
     "billingModelsHint": "Models provided by the Billing gateway. This list updates automatically from the server.",
     "refreshModels": "Refresh models",
     "refreshingModels": "Refreshing...",
-    "noBillingModels": "No cloud models loaded yet. Save your API key and refresh.",
+    "noBillingModels": "No cloud models loaded yet. Sign in to your account and refresh.",
     "billingSyncFailed": "Could not load models from Billing",
     "sttProviderBilling": "Billing (commercial models)",
     "sttBillingHint": "Commercial speech recognition models are routed through Billing using your signed-in account.",
@@ -1591,7 +1603,9 @@
     "llmLocalConnections": "Local models",
     "llmLocalConnectionsHint": "Connect local or self-hosted servers such as Ollama."
   },
-  "shortcuts": { "insertIntoEditor": "Insert into editor" },
+  "shortcuts": {
+    "insertIntoEditor": "Insert into editor"
+  },
   "theme": {
     "auto": "System default",
     "dark": "Dark",

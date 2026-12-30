@@ -26,7 +26,9 @@
     "insertIntoApp": "Dans {app}",
     "insertIntoAppTitle": "Insérer dans {app}"
   },
-  "app": { "title": "TyCo" },
+  "app": {
+    "title": "TyCo"
+  },
   "chat": {
     "addFile": "Joindre un fichier",
     "alertCaution": "Attention",
@@ -240,7 +242,9 @@
       "pickSome": "Sélectionnées",
       "openSettings": "Configurer les commandes"
     },
-    "replyBlocks": { "toolLabel": "Blocs de réponse" },
+    "replyBlocks": {
+      "toolLabel": "Blocs de réponse"
+    },
     "http": {
       "accessInternetHttp": "Internet en HTTP non chiffré",
       "accessInternetHttps": "Internet en HTTPS",
@@ -814,17 +818,25 @@
     "cancelled": "Annulé",
     "done": "Terminé",
     "emptyResult": "Le modèle a renvoyé un résultat vide",
-    "failed": { "correction": "La correction a échoué" },
+    "failed": {
+      "correction": "La correction a échoué"
+    },
     "focusChanged": "La fenêtre a changé entre-temps, le résultat a donc été copié dans le presse-papiers",
     "noSelection": "Rien n’est sélectionné",
     "noTarget": "Aucune fenêtre d’application n’a le focus",
     "resultInClipboard": "Le résultat est dans le presse-papiers",
-    "review": { "correction": "La correction doit être vérifiée" },
+    "review": {
+      "correction": "La correction doit être vérifiée"
+    },
     "reviewInHistory": "La correction modifie plus que l’orthographe, la sélection a donc été laissée telle quelle. Vérifiez-la dans l’historique.",
     "selectionChanged": "La sélection a changé entre-temps, le résultat a donc été copié dans le presse-papiers",
     "terminalSelection": "Une sélection dans un terminal ne peut pas être remplacée, le résultat a donc été copié dans le presse-papiers",
-    "unchanged": { "correction": "Aucune faute trouvée" },
-    "working": { "correction": "Correction…" }
+    "unchanged": {
+      "correction": "Aucune faute trouvée"
+    },
+    "working": {
+      "correction": "Correction…"
+    }
   },
   "settings": {
     "accessAllow": "Sans demander",
@@ -1561,7 +1573,7 @@
     "billingModelsHint": "Modèles fournis par la passerelle de facturation. Cette liste se met à jour automatiquement.",
     "refreshModels": "Actualiser les modèles",
     "refreshingModels": "Actualisation...",
-    "noBillingModels": "Aucun modèle cloud chargé. Enregistrez votre clé API et actualisez.",
+    "noBillingModels": "Aucun modèle cloud chargé. Connectez-vous à votre compte et actualisez.",
     "billingSyncFailed": "Impossible de charger les modèles depuis la facturation",
     "sttProviderBilling": "Billing (modèles commerciaux)",
     "sttBillingHint": "Les modèles commerciaux de reconnaissance vocale passent par Billing avec votre compte connecté.",
@@ -1591,7 +1603,9 @@
     "llmLocalConnections": "Modèles locaux",
     "llmLocalConnectionsHint": "Connectez des serveurs locaux ou auto-hébergés comme Ollama."
   },
-  "shortcuts": { "insertIntoEditor": "Insérer dans l’éditeur" },
+  "shortcuts": {
+    "insertIntoEditor": "Insérer dans l’éditeur"
+  },
   "theme": {
     "auto": "Comme le système",
     "dark": "Sombre",

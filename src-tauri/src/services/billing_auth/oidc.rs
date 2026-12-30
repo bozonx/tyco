@@ -71,6 +71,14 @@ pub async fn discover(client: &reqwest::Client, issuer: &str) -> Result<OidcDisc
     Ok(discovery)
 }
 
+/// Returns `true` when `value` is a valid RFC 8707 `resource` indicator:
+/// an absolute URI without a query or fragment component.
+fn is_valid_rfc8707_resource(value: &str) -> bool {
+    Url::parse(value)
+        .map(|url| url.query().is_none() && url.fragment().is_none())
+        .unwrap_or(false)
+}
+
 pub fn build_authorize_url(
     discovery: &OidcDiscovery,
     config: &BillingAuthConfig,
@@ -98,7 +106,9 @@ pub fn build_authorize_url(
             .map(str::trim)
             .filter(|v| !v.is_empty())
         {
-            pairs.append_pair("resource", audience);
+            if is_valid_rfc8707_resource(audience) {
+                pairs.append_pair("resource", audience);
+            }
             pairs.append_pair("audience", audience);
         }
     }
@@ -121,7 +131,10 @@ pub async fn exchange_code(
         ("redirect_uri", redirect_uri),
         ("code_verifier", code_verifier),
     ];
-    if let Some(res) = resource.map(str::trim).filter(|v| !v.is_empty()) {
+    if let Some(res) = resource
+        .map(str::trim)
+        .filter(|v| !v.is_empty() && is_valid_rfc8707_resource(v))
+    {
         form.push(("resource", res));
     }
     post_token_form(client, token_endpoint, &form)
@@ -141,7 +154,10 @@ pub async fn refresh_tokens(
         ("client_id", client_id),
         ("refresh_token", refresh_token),
     ];
-    if let Some(res) = resource.map(str::trim).filter(|v| !v.is_empty()) {
+    if let Some(res) = resource
+        .map(str::trim)
+        .filter(|v| !v.is_empty() && is_valid_rfc8707_resource(v))
+    {
         form.push(("resource", res));
     }
     post_token_form(client, token_endpoint, &form).await
@@ -281,8 +297,39 @@ mod tests {
         );
         assert_eq!(query.get("state").map(String::as_str), Some("state-1"));
         assert_eq!(query.get("nonce").map(String::as_str), Some("nonce-1"));
-        assert_eq!(query.get("resource").map(String::as_str), Some("default"));
+        assert_eq!(query.get("resource").map(String::as_str), None);
         assert_eq!(query.get("audience").map(String::as_str), Some("default"));
+
+        let uri_config = BillingAuthConfig {
+            audience: Some("https://billing.example.com/api".into()),
+            ..config
+        };
+        let uri_url_str = build_authorize_url(
+            &discovery,
+            &uri_config,
+            "http://127.0.0.1:41234/callback",
+            "state-1",
+            "nonce-1",
+            "challenge-1",
+        )
+        .unwrap();
+        let uri_url = Url::parse(&uri_url_str).unwrap();
+        let uri_query: std::collections::HashMap<_, _> =
+            uri_url.query_pairs().into_owned().collect();
+        assert_eq!(
+            uri_query.get("resource").map(String::as_str),
+            Some("https://billing.example.com/api")
+        );
+        assert_eq!(
+            uri_query.get("audience").map(String::as_str),
+            Some("https://billing.example.com/api")
+        );
+        assert!(!is_valid_rfc8707_resource(
+            "https://billing.example.com/api?foo=1"
+        ));
+        assert!(!is_valid_rfc8707_resource(
+            "https://billing.example.com/api#frag"
+        ));
     }
 
     #[test]

@@ -25,7 +25,7 @@
       </FieldRow>
 
       <FieldRow
-        v-if="provider.type !== 'billing' || canUseVariables"
+        v-if="provider.type !== 'billing'"
         :label="t('settings.baseUrl')"
       >
         <ActionTemplateField
@@ -41,106 +41,17 @@
         v-if="provider.type === 'billing'"
         :label="t('settings.billingAccount')"
         :hint="billingAccountHint"
-        vertical
       >
-        <div class="billing-account-block">
-          <div
-            v-if="billingAuth?.state === 'signingIn'"
-            class="billing-account-row"
+        <div class="billing-account-row">
+          <span class="billing-account-text">{{ billingAccountSummary }}</span>
+          <Button
+            size="sm"
+            variant="ghost"
+            icon="mdi:account-circle-outline"
+            @click="emit('openAccount')"
           >
-            <span class="billing-account-text">{{
-              t('settings.billingSigningIn')
-            }}</span>
-            <Button size="sm" variant="neutral" @click="emit('cancelSignIn')">
-              {{ t('common.cancel') }}
-            </Button>
-          </div>
-          <div
-            v-else-if="billingAuth?.state === 'signedIn'"
-            class="billing-account-signed-in"
-          >
-            <div class="billing-account-row">
-              <div class="billing-account-identity">
-                <span class="billing-account-name">{{
-                  billingAccountLabel
-                }}</span>
-                <span
-                  v-if="billingBalanceLabel"
-                  class="billing-account-balance"
-                  >{{ billingBalanceLabel }}</span
-                >
-              </div>
-              <div class="billing-account-actions">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  icon="mdi:account-circle-outline"
-                  @click="emit('openAccount')"
-                >
-                  {{ t('settings.manageAccount') }}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  icon="mdi:refresh"
-                  :disabled="billingAuthBusy"
-                  :aria-label="t('settings.billingRefreshAccount')"
-                  @click="emit('refreshAccount')"
-                />
-                <Button
-                  size="sm"
-                  variant="neutral"
-                  icon="mdi:logout"
-                  :disabled="billingAuthBusy"
-                  @click="emit('signOut')"
-                >
-                  {{ t('settings.billingSignOut') }}
-                </Button>
-              </div>
-            </div>
-            <InlineNotice
-              v-if="billingAuth.account?.status === 'suspended'"
-              kind="error"
-              announcement="polite"
-              :message="t('settings.billingAccountSuspended')"
-            />
-          </div>
-          <div v-else class="billing-account-row">
-            <span class="billing-account-text">{{
-              billingAuth?.state === 'vaultUnavailable'
-                ? t('settings.billingVaultUnavailable')
-                : t('settings.billingNotSignedIn')
-            }}</span>
-            <div class="billing-account-actions">
-              <Button
-                size="sm"
-                variant="primary"
-                icon="mdi:login"
-                :disabled="
-                  billingAuthBusy ||
-                  billingAuth?.state === 'vaultUnavailable' ||
-                  billingAuth?.isConfigured === false
-                "
-                @click="emit('signIn')"
-              >
-                {{ t('settings.billingSignIn') }}
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                icon="mdi:account-circle-outline"
-                @click="emit('openAccount')"
-              >
-                {{ t('settings.manageAccount') }}
-              </Button>
-            </div>
-          </div>
-          <InlineNotice
-            v-if="billingAuthError"
-            kind="error"
-            announcement="polite"
-            :message="billingAuthError"
-          />
+            {{ t('settings.manageAccount') }}
+          </Button>
         </div>
       </FieldRow>
 
@@ -236,7 +147,7 @@
         />
       </div>
 
-      <div class="connection-actions">
+      <div v-if="provider.type !== 'billing'" class="connection-actions">
         <Button
           size="sm"
           variant="neutral"
@@ -281,7 +192,6 @@
 import { computed, ref } from 'vue'
 
 import { useI18n } from '../../composables/use-i18n'
-import { formatBillingCredits } from '../../lib/billing/billing-auth-model'
 import { modelLabel, removeModel } from '../../lib/llm/llm-config'
 import type { createLlmSettingsModel } from '../../lib/llm/llm-settings-model'
 import type { SecretsStatus } from '../../lib/net/secrets'
@@ -312,8 +222,6 @@ const props = defineProps<{
   settings: ReturnType<typeof createLlmSettingsModel>
   secrets: SecretsStatus
   billingAuth?: BillingAuthStatus
-  billingAuthBusy?: boolean
-  billingAuthError?: string | null
 }>()
 const emit = defineEmits<{
   (event: 'toggle'): void
@@ -321,10 +229,6 @@ const emit = defineEmits<{
     event: 'update',
     patch: Partial<Pick<LlmProvider, 'name' | 'baseUrl' | 'isEnabled'>>
   ): void
-  (event: 'signIn'): void
-  (event: 'cancelSignIn'): void
-  (event: 'signOut'): void
-  (event: 'refreshAccount'): void
   (event: 'openAccount'): void
 }>()
 const { t } = useI18n()
@@ -346,23 +250,22 @@ const isBillingConnected = computed(
     props.billingAuth?.state === 'signedIn' ||
     Object.hasOwn(props.secrets, llmSecretId('billing'))
 )
-const billingAccountLabel = computed(() => {
-  const account = props.billingAuth?.account
-  return (
-    account?.displayName?.trim() ||
-    account?.email?.trim() ||
-    t('settings.billingSignedIn')
-  )
-})
-const billingBalanceLabel = computed(() => {
-  const product =
-    props.billingAuth?.account?.products?.find(
-      (item) => item.productCode === 'tyco'
-    ) ?? props.billingAuth?.account?.products?.[0]
-  if (!product) return undefined
-  return t('settings.billingBalance', {
-    balance: formatBillingCredits(product.balanceMilli, product.heldMilli),
-  })
+const billingAccountSummary = computed(() => {
+  if (props.billingAuth?.state === 'signingIn') {
+    return t('settings.billingSigningIn')
+  }
+  if (props.billingAuth?.state === 'signedIn') {
+    const account = props.billingAuth.account
+    return (
+      account?.displayName?.trim() ||
+      account?.email?.trim() ||
+      t('settings.billingSignedIn')
+    )
+  }
+  if (props.billingAuth?.state === 'vaultUnavailable') {
+    return t('settings.billingVaultUnavailable')
+  }
+  return t('settings.billingNotSignedIn')
 })
 const billingAccountHint = computed(() => {
   const account = props.billingAuth?.account
@@ -404,7 +307,7 @@ function providerSummary(provider: LlmProvider) {
   const count = t('settings.modelsCount', {
     count: savedModelsFor(provider.id).length,
   })
-  if (provider.type === 'billing' && !props.canUseVariables) {
+  if (provider.type === 'billing') {
     return count
   }
   return provider.baseUrl?.trim()

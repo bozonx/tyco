@@ -26,7 +26,9 @@
     "insertIntoApp": "В {app}",
     "insertIntoAppTitle": "Вставить в {app}"
   },
-  "app": { "title": "TyCo" },
+  "app": {
+    "title": "TyCo"
+  },
   "chat": {
     "addFile": "Прикрепить файл",
     "alertCaution": "Осторожно",
@@ -240,7 +242,9 @@
       "pickSome": "Выбранные",
       "openSettings": "Настроить команды"
     },
-    "replyBlocks": { "toolLabel": "Варианты ответа" },
+    "replyBlocks": {
+      "toolLabel": "Варианты ответа"
+    },
     "http": {
       "accessInternetHttp": "Интернет по HTTP без шифрования",
       "accessInternetHttps": "Интернет по HTTPS",
@@ -814,17 +818,25 @@
     "cancelled": "Отменено",
     "done": "Готово",
     "emptyResult": "Модель вернула пустой результат",
-    "failed": { "correction": "Не удалось исправить текст" },
+    "failed": {
+      "correction": "Не удалось исправить текст"
+    },
     "focusChanged": "Пока шла обработка, окно сменилось, поэтому результат скопирован в буфер обмена",
     "noSelection": "Ничего не выделено",
     "noTarget": "Нет активного окна приложения",
     "resultInClipboard": "Результат в буфере обмена",
-    "review": { "correction": "Исправление нужно проверить" },
+    "review": {
+      "correction": "Исправление нужно проверить"
+    },
     "reviewInHistory": "Исправление меняет не только орфографию, поэтому выделенный текст оставлен как есть. Проверьте его в истории.",
     "selectionChanged": "Пока шла обработка, выделение изменилось, поэтому результат скопирован в буфер обмена",
     "terminalSelection": "Выделение в терминале нельзя заменить, поэтому результат скопирован в буфер обмена",
-    "unchanged": { "correction": "Ошибок не найдено" },
-    "working": { "correction": "Исправляю…" }
+    "unchanged": {
+      "correction": "Ошибок не найдено"
+    },
+    "working": {
+      "correction": "Исправляю…"
+    }
   },
   "settings": {
     "accessAllow": "Без вопросов",
@@ -1561,7 +1573,7 @@
     "billingModelsHint": "Модели, доступные через шлюз биллинга. Список обновляется автоматически с сервера.",
     "refreshModels": "Обновить список",
     "refreshingModels": "Обновление...",
-    "noBillingModels": "Облачные модели ещё не загружены. Сохраните API-ключ и обновите список.",
+    "noBillingModels": "Облачные модели ещё не загружены. Войдите в аккаунт и обновите список.",
     "billingSyncFailed": "Не удалось загрузить модели из биллинга",
     "sttProviderBilling": "Биллинг (коммерческие модели)",
     "sttBillingHint": "Коммерческие модели распознавания речи работают через шлюз биллинга с вашим аккаунтом.",
@@ -1591,7 +1603,9 @@
     "llmLocalConnections": "Локальные модели",
     "llmLocalConnectionsHint": "Подключите локальные или собственные серверы, например Ollama."
   },
-  "shortcuts": { "insertIntoEditor": "Вставить в редактор" },
+  "shortcuts": {
+    "insertIntoEditor": "Вставить в редактор"
+  },
   "theme": {
     "auto": "Как в системе",
     "dark": "Темная",

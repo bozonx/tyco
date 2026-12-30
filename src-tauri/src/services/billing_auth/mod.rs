@@ -769,7 +769,7 @@ mod tests {
         assert_eq!(vault.get(REFRESH_TOKEN_KEY).unwrap(), None);
         assert!(calls.locked().iter().any(|(req, body)| req == "POST /token"
             && body.contains("grant_type=authorization_code")
-            && body.contains("resource=default")));
+            && !body.contains("resource=")));
         assert!(calls
             .locked()
             .iter()

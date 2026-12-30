@@ -26,7 +26,9 @@
     "insertIntoApp": "Ide: {app}",
     "insertIntoAppTitle": "Beszúrás ide: {app}"
   },
-  "app": { "title": "TyCo" },
+  "app": {
+    "title": "TyCo"
+  },
   "chat": {
     "addFile": "Fájl csatolása",
     "alertCaution": "Vigyázat",
@@ -240,7 +242,9 @@
       "pickSome": "Kiválasztottak",
       "openSettings": "Parancsok beállítása"
     },
-    "replyBlocks": { "toolLabel": "Válaszblokkok" },
+    "replyBlocks": {
+      "toolLabel": "Válaszblokkok"
+    },
     "http": {
       "accessInternetHttp": "Internet titkosítatlan HTTP-n",
       "accessInternetHttps": "Internet HTTPS-en",
@@ -814,17 +818,25 @@
     "cancelled": "Megszakítva",
     "done": "Kész",
     "emptyResult": "A modell üres eredményt adott",
-    "failed": { "correction": "A javítás sikertelen" },
+    "failed": {
+      "correction": "A javítás sikertelen"
+    },
     "focusChanged": "Közben megváltozott az ablak, ezért az eredmény a vágólapra került",
     "noSelection": "Nincs kijelölés",
     "noTarget": "Egyik alkalmazásablak sincs fókuszban",
     "resultInClipboard": "Az eredmény a vágólapon van",
-    "review": { "correction": "A javítást ellenőrizni kell" },
+    "review": {
+      "correction": "A javítást ellenőrizni kell"
+    },
     "reviewInHistory": "A javítás többet változtat a helyesírásnál, ezért a kijelölés változatlan maradt. Ellenőrizze az előzményekben.",
     "selectionChanged": "A kijelölés időközben megváltozott, ezért az eredmény a vágólapra került",
     "terminalSelection": "A terminálban lévő kijelölés nem cserélhető le, ezért az eredmény a vágólapra került",
-    "unchanged": { "correction": "Nem található hiba" },
-    "working": { "correction": "Javítás…" }
+    "unchanged": {
+      "correction": "Nem található hiba"
+    },
+    "working": {
+      "correction": "Javítás…"
+    }
   },
   "settings": {
     "accessAllow": "Kérdés nélkül",
@@ -1561,7 +1573,7 @@
     "billingModelsHint": "A számlázási átjáró által biztosított modellek. A lista automatikusan frissül.",
     "refreshModels": "Modellek frissítése",
     "refreshingModels": "Frissítés...",
-    "noBillingModels": "Még nincsenek betöltött felhős modellek. Mentse az API-kulcsot és frissítsen.",
+    "noBillingModels": "Még nincsenek betöltött felhős modellek. Jelentkezzen be a fiókjába és frissítsen.",
     "billingSyncFailed": "Nem sikerült betölteni a modelleket a számlázásból",
     "sttProviderBilling": "Billing (kereskedelmi modellek)",
     "sttBillingHint": "A kereskedelmi beszédfelismerő modellek a Billingen keresztül, a bejelentkezett fiókjával működnek.",
@@ -1591,7 +1603,9 @@
     "llmLocalConnections": "Helyi modellek",
     "llmLocalConnectionsHint": "Csatlakoztasson helyi vagy saját kiszolgálókat, például Ollamát."
   },
-  "shortcuts": { "insertIntoEditor": "Beillesztés a szerkesztőbe" },
+  "shortcuts": {
+    "insertIntoEditor": "Beillesztés a szerkesztőbe"
+  },
   "theme": {
     "auto": "Rendszer szerint",
     "dark": "Sötét",

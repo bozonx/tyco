@@ -20,13 +20,7 @@
           :settings="settings"
           :secrets="secretsStore.secrets"
           :billing-auth="billingAuthStore.status"
-          :billing-auth-busy="billingAuthStore.isBusy"
-          :billing-auth-error="billingAuthStore.error"
           @update="Object.assign(provider, $event)"
-          @sign-in="void handleBillingSignIn()"
-          @cancel-sign-in="void billingAuthStore.cancelSignIn()"
-          @sign-out="void billingAuthStore.signOut()"
-          @refresh-account="void billingAuthStore.refreshAccount()"
           @open-account="openAccountSettings"
         />
       </div>
@@ -439,14 +433,6 @@ function setMaxToolSteps(text: string) {
     steps <= MAX_TOOL_STEPS
   )
   if (!maxToolStepsError.value) llm.value.maxToolSteps = steps
-}
-
-async function handleBillingSignIn() {
-  const result = await billingAuthStore.signIn()
-  if (result?.state === 'signedIn') {
-    const billing = llm.value.providers.find((item) => item.id === 'billing')
-    if (billing) void settings.syncBillingModels(billing)
-  }
 }
 
 onMounted(() => {

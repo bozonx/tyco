@@ -190,21 +190,21 @@ describe('LLM settings cards', () => {
     expect(field.props('error')).toBeUndefined()
   })
 
-  it('renders billing models read-only and uses sign-in/sign-out instead of a manual API key', async () => {
+  it('renders billing models read-only, hides baseUrl and connection check, and links to account settings', async () => {
     const { billingCard } = setup()
     const card = billingCard()
     await card.get('.disclosure-header').trigger('click')
     expect(card.findAll('.billing-model-row')).toHaveLength(2)
     expect(card.findAll('.model-row')).toHaveLength(0)
     expect(card.find('.secret-key-field').exists()).toBe(false)
+    expect(card.find('.connection-actions').exists()).toBe(false)
+    expect(card.text()).not.toContain('settings.baseUrl')
+    expect(card.text()).toContain('settings.billingNotSignedIn')
 
-    const signInButton = card
-      .findAll('.billing-account-block button')
-      .find((button) => button.text().includes('settings.billingSignIn'))!
-    expect(signInButton).toBeDefined()
-    await signInButton.trigger('click')
-    await flushPromises()
-    expect(mocks.billingSignIn).toHaveBeenCalledTimes(1)
+    const manageButton = card
+      .findAll('.billing-account-row button')
+      .find((button) => button.text().includes('settings.manageAccount'))!
+    expect(manageButton).toBeDefined()
 
     mocks.billingAuthState.status = {
       state: 'signedIn',
@@ -230,14 +230,12 @@ describe('LLM settings cards', () => {
     const signedInCard = signedIn.billingCard()
     await signedInCard.get('.disclosure-header').trigger('click')
     expect(signedInCard.text()).toContain('Alice')
-    expect(signedInCard.text()).toContain('settings.billingBalance')
-    const signOutButton = signedInCard
-      .findAll('.billing-account-block button')
-      .find((button) => button.text().includes('settings.billingSignOut'))!
-    expect(signOutButton.classes()).not.toContain('btn-danger')
-    await signOutButton.trigger('click')
-    await flushPromises()
-    expect(mocks.billingSignOut).toHaveBeenCalledTimes(1)
+    expect(
+      signedInCard
+        .findAll('.billing-account-row button')
+        .some((button) => button.text().includes('settings.manageAccount'))
+    ).toBe(true)
+    expect(signedInCard.text()).not.toContain('settings.billingSignOut')
   })
 
   it('edits ollama baseUrl draft and updates the card summary', async () => {
