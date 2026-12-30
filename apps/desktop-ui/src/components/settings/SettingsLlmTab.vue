@@ -236,10 +236,6 @@ const settings = createLlmSettingsModel({
   getConfig: () => llm.value,
   setSecret: async (id, value, origins) => {
     await secretsStore.setSecret(id, value, origins)
-    if (id === llmSecretId('billing')) {
-      const billing = llm.value.providers.find((item) => item.id === 'billing')
-      if (billing) void settings.syncBillingModels(billing)
-    }
   },
   removeSecret: (id) => secretsStore.removeSecret(id),
   checkConnection: checkLlmConnection,
@@ -247,13 +243,13 @@ const settings = createLlmSettingsModel({
     const models = await fetchBillingModels({
       fetch: tauriFetch,
       baseUrl: provider.baseUrl,
-      hasKey: billingAuthStore.isSignedIn || hasKey(provider.id),
+      hasKey: billingAuthStore.isSignedIn,
     })
     try {
       const sttModels = await fetchBillingSttModels({
         fetch: tauriFetch,
         baseUrl: provider.baseUrl,
-        hasKey: billingAuthStore.isSignedIn || hasKey(provider.id),
+        hasKey: billingAuthStore.isSignedIn,
       })
       userConfig.value.stt = mergeBillingSttModels(
         userConfig.value.stt,
@@ -442,7 +438,7 @@ onMounted(() => {
   ])
     .then(() => {
       const billing = llm.value.providers.find((item) => item.id === 'billing')
-      if (billing && (billingAuthStore.isSignedIn || hasKey('billing'))) {
+      if (billing && billingAuthStore.isSignedIn) {
         void settings.syncBillingModels(billing)
       }
     })

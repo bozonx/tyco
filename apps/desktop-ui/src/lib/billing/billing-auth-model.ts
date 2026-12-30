@@ -23,12 +23,16 @@ const DEFAULT_STATUS: BillingAuthStatus = {
   isConfigured: true,
 }
 
-/** Formats milli-credits (balance minus active holds) for display. */
+/**
+ * Formats available milli-credits (balance minus active holds and debt) for
+ * display.
+ */
 export function formatBillingCredits(
   balanceMilli: number,
-  heldMilli: number
+  heldMilli: number,
+  debtMilli = 0
 ): string {
-  const available = (balanceMilli - heldMilli) / 1000
+  const available = (balanceMilli - heldMilli - debtMilli) / 1000
   const rounded = Math.round(available * 100) / 100
   return rounded.toFixed(rounded % 1 === 0 ? 0 : 2)
 }

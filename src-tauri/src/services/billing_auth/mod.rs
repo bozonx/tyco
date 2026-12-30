@@ -153,6 +153,7 @@ struct SessionState {
     account: Option<BillingAccountInfo>,
     discovery: Option<OidcDiscovery>,
     is_signing_in: bool,
+    force_login_prompt: bool,
 }
 
 pub struct BillingAuthService {
@@ -195,6 +196,9 @@ impl BillingAuthService {
 
     /// Quick credential check for `get_secret_statuses`.
     pub async fn has_credentials(&self) -> bool {
+        if !self.config.is_configured() {
+            return false;
+        }
         let has_access = {
             let session = self.session.lock().await;
             session.access_token.is_some()
@@ -220,6 +224,13 @@ impl BillingAuthService {
                 state: BillingAuthState::SigningIn,
                 account,
                 is_configured,
+            };
+        }
+        if !is_configured {
+            return BillingAuthStatus {
+                state: BillingAuthState::SignedOut,
+                account: None,
+                is_configured: false,
             };
         }
         if has_access {
@@ -316,7 +327,16 @@ impl BillingAuthService {
 
         let loopback = LoopbackServer::bind(&self.config.redirect_ports).await?;
         let redirect_uri = loopback.redirect_uri();
-        let auth_req = oidc::build_authorize_request(&discovery, &self.config, &redirect_uri)?;
+        let force_login = {
+            let session = self.session.lock().await;
+            session.force_login_prompt
+        };
+        let auth_req = oidc::build_authorize_request(
+            &discovery,
+            &self.config,
+            &redirect_uri,
+            force_login.then_some("login"),
+        )?;
 
         open_browser(&auth_req.authorize_url)?;
 
@@ -342,6 +362,10 @@ impl BillingAuthService {
             .filter(|v| !v.trim().is_empty())
         {
             self.write_refresh_token(refresh_token).await?;
+        } else {
+            log::warn!(
+                "OIDC token response did not include a refresh_token; session will not persist across restarts"
+            );
         }
 
         let account = self.fetch_account_best_effort(&tokens.access_token).await;
@@ -352,6 +376,7 @@ impl BillingAuthService {
             session.discovery = Some(discovery);
             session.account = account.clone();
             session.is_signing_in = false;
+            session.force_login_prompt = false;
         }
 
         Ok(BillingAuthStatus {
@@ -480,13 +505,22 @@ impl BillingAuthService {
                 else {
                     return Ok(self.status().await);
                 };
-                account::fetch_account_info(
+                match account::fetch_account_info(
                     &self.client,
                     &self.config.billing_api_url,
                     &fresh_token,
                 )
                 .await
-                .map_err(AppError::from)?
+                {
+                    Ok(info) => info,
+                    Err(AccountFetchError::Unauthorized) => {
+                        let mut session = self.session.lock().await;
+                        session.access_token = None;
+                        session.expires_at = None;
+                        return Err(AppError::from(AccountFetchError::Unauthorized));
+                    }
+                    Err(AccountFetchError::Other(error)) => return Err(error),
+                }
             }
             Err(AccountFetchError::Other(error)) => return Err(error),
         };
@@ -536,6 +570,7 @@ impl BillingAuthService {
             session.expires_at = None;
             session.account = None;
             session.is_signing_in = false;
+            session.force_login_prompt = true;
         }
 
         Ok(BillingAuthStatus {

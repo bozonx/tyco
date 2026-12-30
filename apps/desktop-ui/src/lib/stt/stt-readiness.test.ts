@@ -25,13 +25,13 @@ describe('STT key readiness', () => {
     expect(translate).not.toHaveBeenCalled()
   })
 
-  it('explains which provider needs a key', () => {
+  it('explains when billing sign-in is required', () => {
     expect(() => assertSttKeyAvailable({}, 'billing', translate)).toThrow(
-      'toast.voiceKeyMissing: Billing'
+      'settings.billingNotSignedIn'
     )
   })
 
-  it('distinguishes an inaccessible saved key from a missing key', () => {
+  it('distinguishes an unavailable billing session from signed out', () => {
     expect(() =>
       assertSttKeyAvailable(
         {
@@ -43,7 +43,7 @@ describe('STT key readiness', () => {
         'billing',
         translate
       )
-    ).toThrow('toast.voiceKeyUnavailable: Billing')
+    ).toThrow('settings.billingVaultUnavailable')
   })
 
   it('does not require a key for self-hosted sherpaOnnx', () => {

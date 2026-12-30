@@ -82,6 +82,26 @@ describe('LLM connection checker', () => {
       })
     ).rejects.toThrow('HTTP 404')
   })
+
+  it('skips billable generation probe for billing providers', async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(new Response('{"data":[{"id":"openai/gpt-4o"}]}'))
+    const check = createLlmConnectionChecker({
+      fetch,
+      hasKey: () => true,
+      getModelId: () => 'openai/gpt-4o',
+    })
+
+    await check({
+      id: 'billing',
+      type: 'billing',
+      baseUrl: 'https://gateway.example/api/v1',
+    })
+
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(fetch.mock.calls[0][0]).toBe('https://gateway.example/api/v1/models')
+  })
 })
 
 it('checks actual generation and reports a configured model that cannot run', async () => {

@@ -3,7 +3,7 @@
 use tauri::{AppHandle, Manager};
 
 use crate::errors::AppError;
-use crate::events::{self, BillingAuthChanged};
+use crate::events::{self, BillingAuthChanged, SecretsChanged};
 use crate::services::billing_auth::{BillingAuthService, BillingAuthStatus};
 use crate::services::platform::open_web_page;
 use crate::services::secrets::with_store;
@@ -27,6 +27,7 @@ pub async fn sign_in_billing(app: AppHandle) -> Result<BillingAuthStatus, AppErr
         .await?;
     let _ = with_store(&app, |store| store.remove(LEGACY_BILLING_SECRET_ID)).await;
     let _ = events::emit::<BillingAuthChanged, _>(&app, status.clone());
+    let _ = events::emit::<SecretsChanged, _>(&app, ());
     Ok(status)
 }
 
@@ -41,6 +42,7 @@ pub async fn sign_out_billing(app: AppHandle) -> Result<BillingAuthStatus, AppEr
     let status = auth.sign_out().await?;
     let _ = with_store(&app, |store| store.remove(LEGACY_BILLING_SECRET_ID)).await;
     let _ = events::emit::<BillingAuthChanged, _>(&app, status.clone());
+    let _ = events::emit::<SecretsChanged, _>(&app, ());
     Ok(status)
 }
 
@@ -49,5 +51,6 @@ pub async fn refresh_billing_account(app: AppHandle) -> Result<BillingAuthStatus
     let auth = app.state::<BillingAuthService>();
     let status = auth.refresh_account().await?;
     let _ = events::emit::<BillingAuthChanged, _>(&app, status.clone());
+    let _ = events::emit::<SecretsChanged, _>(&app, ());
     Ok(status)
 }

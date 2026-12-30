@@ -143,7 +143,12 @@ import { formatBillingCredits } from '../../lib/billing/billing-auth-model'
 import { describeError } from '../../lib/errors/describe-error'
 import { createLlmConnectionChecker } from '../../lib/llm/llm-connection'
 import { createTauriTransport, tauriNetIpc } from '../../lib/net/tauri-net'
+import {
+  deviceVariableValues,
+  withProviderVariables,
+} from '../../lib/variables/command-variables'
 import { useBillingAuthStore } from '../../stores/billing-auth'
+import { useDesktopStore } from '../../stores/desktop'
 import { useSecretsStore } from '../../stores/secrets'
 import Button from '../common/Button.vue'
 import FieldRow from '../common/FieldRow.vue'
@@ -155,6 +160,7 @@ import { llmSecretId } from '@tyco/shared'
 const { t } = useI18n()
 const { draft: userConfig } = useSettingsContext()
 const billingAuthStore = useBillingAuthStore()
+const desktopStore = useDesktopStore()
 const secretsStore = useSecretsStore()
 
 const billingProvider = computed(() =>
@@ -168,8 +174,9 @@ const tauriFetch = createTauriTransport(tauriNetIpc).fetch
 const checkLlmConnection = createLlmConnectionChecker({
   fetch: tauriFetch,
   hasKey: (providerId) =>
-    (providerId === 'billing' && billingAuthStore.isSignedIn) ||
-    Object.hasOwn(secretsStore.secrets, llmSecretId(providerId)),
+    providerId === 'billing'
+      ? billingAuthStore.isSignedIn
+      : Object.hasOwn(secretsStore.secrets, llmSecretId(providerId)),
   getModelId: (providerId) =>
     userConfig.value.llm.models.find((model) => model.providerId === providerId)
       ?.providerModelId,
@@ -178,10 +185,15 @@ const checkLlmConnection = createLlmConnectionChecker({
 async function checkBillingConnection() {
   const provider = billingProvider.value
   if (!provider) return
+  const resolved = withProviderVariables(
+    userConfig.value.llm,
+    deviceVariableValues(userConfig.value, desktopStore.userData)
+  ).providers.find((item) => item.id === provider.id)
+  if (!resolved) return
   connectionStatus.value = 'checking'
   connectionError.value = null
   try {
-    await checkLlmConnection({ ...provider })
+    await checkLlmConnection({ ...resolved })
     connectionStatus.value = 'success'
   } catch (error) {
     connectionStatus.value = 'error'
@@ -210,7 +222,11 @@ const billingBalanceLabel = computed(() => {
     ) ?? billingAuthStore.status.account?.products?.[0]
   if (!product) return null
   return t('settings.billingBalance', {
-    balance: formatBillingCredits(product.balanceMilli, product.heldMilli),
+    balance: formatBillingCredits(
+      product.balanceMilli,
+      product.heldMilli,
+      product.debtMilli
+    ),
   })
 })
 

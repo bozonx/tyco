@@ -26,6 +26,15 @@ export function assertSttKeyAvailable(
   const id = sttSecretId(provider)
   if (isSecretUsable(secrets, id)) return
   const hasSaved = Object.hasOwn(secrets, id)
+  if (provider === 'billing') {
+    const key = hasSaved
+      ? 'settings.billingVaultUnavailable'
+      : 'settings.billingNotSignedIn'
+    throw new DictationError(
+      hasSaved ? 'keyUnavailable' : 'missingKey',
+      translate(key)
+    )
+  }
   const key = hasSaved ? 'toast.voiceKeyUnavailable' : 'toast.voiceKeyMissing'
   const providerLabel = Object.hasOwn(STT_PROVIDER_LABELS, provider)
     ? STT_PROVIDER_LABELS[provider]

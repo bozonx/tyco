@@ -175,6 +175,7 @@ pub fn build_authorize_request(
     discovery: &OidcDiscovery,
     config: &BillingAuthConfig,
     redirect_uri: &str,
+    prompt: Option<&str>,
 ) -> Result<AuthRequest, AppError> {
     let oidc_client = build_client(discovery, &config.client_id).set_redirect_uri(
         RedirectUrl::new(redirect_uri.to_owned())
@@ -192,6 +193,10 @@ pub fn build_authorize_request(
 
     for scope in config.scopes.split_whitespace() {
         auth = auth.add_scope(Scope::new(scope.to_owned()));
+    }
+
+    if let Some(prompt_value) = prompt.map(str::trim).filter(|v| !v.is_empty()) {
+        auth = auth.add_extra_param("prompt", prompt_value);
     }
 
     if let Some(audience) = config
@@ -432,8 +437,13 @@ mod tests {
             redirect_ports: Vec::new(),
             billing_api_url: "http://localhost:3010/api/v1".into(),
         };
-        let req = build_authorize_request(&discovery, &config, "http://127.0.0.1:41234/callback")
-            .unwrap();
+        let req = build_authorize_request(
+            &discovery,
+            &config,
+            "http://127.0.0.1:41234/callback",
+            Some("login"),
+        )
+        .unwrap();
         let url = Url::parse(&req.authorize_url).unwrap();
         let query: std::collections::HashMap<_, _> = url.query_pairs().into_owned().collect();
         assert_eq!(query.get("response_type").map(String::as_str), Some("code"));
@@ -457,14 +467,19 @@ mod tests {
         );
         assert_eq!(query.get("resource").map(String::as_str), None);
         assert_eq!(query.get("audience").map(String::as_str), Some("default"));
+        assert_eq!(query.get("prompt").map(String::as_str), Some("login"));
 
         let uri_config = BillingAuthConfig {
             audience: Some("https://billing.example.com/api".into()),
             ..config
         };
-        let uri_req =
-            build_authorize_request(&discovery, &uri_config, "http://127.0.0.1:41234/callback")
-                .unwrap();
+        let uri_req = build_authorize_request(
+            &discovery,
+            &uri_config,
+            "http://127.0.0.1:41234/callback",
+            None,
+        )
+        .unwrap();
         let uri_url = Url::parse(&uri_req.authorize_url).unwrap();
         let uri_query: std::collections::HashMap<_, _> =
             uri_url.query_pairs().into_owned().collect();

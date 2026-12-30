@@ -142,15 +142,15 @@ describe('dictation controller', () => {
     )
   })
 
-  it('rejects missing and unavailable keys before opening the microphone', async () => {
+  it('rejects missing and unavailable credentials before opening the microphone', async () => {
     const { secrets, deps, handlers, controller } = setup()
     secrets['llm.billing']!.available = false
     await expect(controller.startDictation(handlers)).rejects.toThrow(
-      'toast.voiceKeyUnavailable'
+      'settings.billingVaultUnavailable'
     )
     delete secrets['llm.billing']
     await expect(controller.startDictation(handlers)).rejects.toThrow(
-      'toast.voiceKeyMissing'
+      'settings.billingNotSignedIn'
     )
     expect(deps.dictation.start).not.toHaveBeenCalled()
   })

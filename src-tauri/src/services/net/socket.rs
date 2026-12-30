@@ -119,6 +119,22 @@ pub async fn connect(
                 resp.status()
             )))
         }
+        Ok(Err(tokio_tungstenite::tungstenite::Error::Http(resp))) => {
+            let status = resp.status();
+            let detail = resp
+                .body()
+                .as_deref()
+                .map(|bytes| {
+                    let slice = &bytes[..bytes.len().min(512)];
+                    String::from_utf8_lossy(slice).trim().to_owned()
+                })
+                .filter(|s| !s.is_empty());
+            let message = match detail {
+                Some(body) => format!("HTTP error: {status} ({body})"),
+                None => format!("HTTP error: {status}"),
+            };
+            Err(ConnectError::Other(message))
+        }
         Ok(Err(error)) => Err(ConnectError::Other(error.to_string())),
         Err(_) => Err(ConnectError::Other(String::from(
             "WebSocket handshake timed out",
@@ -488,6 +504,43 @@ mod tests {
         assert_eq!(
             events,
             vec![serde_json::json!({ "type": "close", "code": 1000, "reason": "" })]
+        );
+    }
+
+    #[tokio::test]
+    async fn integration_connect_preserves_http_error_body_for_non_401() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            let mut buf = [0u8; 4096];
+            let _ = stream.read(&mut buf).await.unwrap();
+            let body = r#"{"code":"EMAIL_NOT_VERIFIED"}"#;
+            let response = format!(
+                "HTTP/1.1 403 Forbidden\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            stream.write_all(response.as_bytes()).await.unwrap();
+        });
+
+        let prepared = prepare(
+            Protocol::WebSocket,
+            &format!("ws://{address}/stt/deepgram"),
+            &[],
+            &Secrets::new(),
+        )
+        .unwrap();
+        let err = connect(&prepared, &[]).await.unwrap_err();
+        server.await.unwrap();
+
+        assert!(matches!(err, ConnectError::Other(_)));
+        let message = err.to_string();
+        assert!(message.contains("403"), "expected status in {message}");
+        assert!(
+            message.contains("EMAIL_NOT_VERIFIED"),
+            "expected error body in {message}"
         );
     }
 }

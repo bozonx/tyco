@@ -56,6 +56,8 @@ describe('billing-auth-model', () => {
   it('formats available milli-credits cleanly', () => {
     expect(formatBillingCredits(5000, 0)).toBe('5')
     expect(formatBillingCredits(10_000, 1_500)).toBe('8.50')
+    expect(formatBillingCredits(10_000, 1_500, 2_000)).toBe('6.50')
+    expect(formatBillingCredits(0, 0, 500)).toBe('-0.50')
     expect(formatBillingCredits(0, 0)).toBe('0')
   })
 

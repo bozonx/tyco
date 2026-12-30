@@ -9,7 +9,7 @@ use tauri::{AppHandle, Manager, State, WebviewWindow};
 use ts_rs::TS;
 
 use crate::errors::AppError;
-use crate::events::{self, BillingAuthChanged};
+use crate::events::{self, BillingAuthChanged, SecretsChanged};
 use crate::ipc::BinaryRequest;
 use crate::services::billing_auth::BillingAuthService;
 use crate::services::net::authorization::NetworkPolicy;
@@ -62,6 +62,7 @@ pub async fn start_fetch(
             origins,
             url,
             headers,
+            !is_webhook,
             if is_webhook {
                 None
             } else {
@@ -117,7 +118,7 @@ pub async fn open_socket(
         &net,
         window.label(),
         policy,
-        resolve_secrets_for_request(&app, origins, url, headers, Some(used_billing_token)),
+        resolve_secrets_for_request(&app, origins, url, headers, true, Some(used_billing_token)),
         request,
         on_event,
         retry_hook,
@@ -193,22 +194,34 @@ async fn resolve_secrets_for_request(
     billing_origins: Vec<String>,
     url: String,
     headers: Vec<(String, String)>,
+    allow_billing_auth: bool,
     used_billing_token: Option<Arc<Mutex<Option<String>>>>,
 ) -> Result<Secrets, AppError> {
     let mut secrets = with_store(app, SecretStore::snapshot).await?;
-    if references_billing_secret(&url, &headers) {
+    if allow_billing_auth && references_billing_secret(&url, &headers) {
+        secrets.remove(BILLING_SECRET_ID);
         if let Some(auth) = app.try_state::<BillingAuthService>() {
-            if let Some(access_token) = auth.get_valid_access_token().await? {
-                if let Some(slot) = used_billing_token {
-                    *slot.lock().unwrap_or_else(|e| e.into_inner()) = Some(access_token.clone());
+            let had_credentials = auth.has_credentials().await;
+            match auth.get_valid_access_token().await? {
+                Some(access_token) => {
+                    if let Some(slot) = used_billing_token {
+                        *slot.lock().unwrap_or_else(|e| e.into_inner()) =
+                            Some(access_token.clone());
+                    }
+                    secrets.insert(
+                        BILLING_SECRET_ID.to_owned(),
+                        SecretEntry {
+                            value: access_token,
+                            origins: billing_origins,
+                        },
+                    );
                 }
-                secrets.insert(
-                    BILLING_SECRET_ID.to_owned(),
-                    SecretEntry {
-                        value: access_token,
-                        origins: billing_origins,
-                    },
-                );
+                None if had_credentials => {
+                    let status = auth.status().await;
+                    let _ = events::emit::<BillingAuthChanged, _>(app, status);
+                    let _ = events::emit::<SecretsChanged, _>(app, ());
+                }
+                None => {}
             }
         }
     }
@@ -252,6 +265,7 @@ fn billing_retry_hook(
                 Ok(None) => {
                     let status = auth.status().await;
                     let _ = events::emit::<BillingAuthChanged, _>(&app, status);
+                    let _ = events::emit::<SecretsChanged, _>(&app, ());
                     None
                 }
                 Err(error) => {

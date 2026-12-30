@@ -39,6 +39,8 @@ export function createLlmConnectionChecker(options: {
         'The server did not return an OpenAI-compatible model list'
       )
     }
+    // Do not send a billable chat completion probe to the paid Billing gateway.
+    if (provider.type === 'billing') return
     const modelId = options.getModelId?.(provider.id)?.trim()
     if (!modelId) return
     const generated = await options.fetch(`${baseUrl}/chat/completions`, {
