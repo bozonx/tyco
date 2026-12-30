@@ -340,7 +340,13 @@ for (const [decision, kind] of [
       desktop.handle('run_ai_file_tool', () => {
         if (diskContent !== preview.before) throw new Error(conflictMessage)
         diskContent = preview.after
-        return { operation: 'writeFile', path: preview.path }
+        return {
+          operation: 'writeFile',
+          path: preview.path,
+          isCreated: false,
+          bytes: Buffer.byteLength(diskContent),
+          version: 'updated',
+        }
       })
     }
     await page.goto('/')
@@ -374,7 +380,7 @@ for (const [decision, kind] of [
     expect(desktop.callsOf(ipcCommand)).toHaveLength(0)
     if (isConflict) {
       await expect(
-        page.getByText(preview.after, { exact: false })
+        page.getByText(`+ ${preview.after}`, { exact: true })
       ).toBeVisible()
       diskContent = 'Concurrent change'
     }
@@ -442,5 +448,39 @@ for (const [decision, kind] of [
               : 'The file was not read.',
         })
     ).toBeVisible()
+
+    if (isCommand && decision === 'Allow') {
+      await expect
+        .poll(() => desktop.chats[0]?.messages.at(-1)?.content)
+        .toBe('The note says the project is ready.')
+      await llm.answer('Project status', 2)
+      await expect.poll(() => desktop.chats[0]?.title).toBe('Project status')
+      await page.reload()
+      await page
+        .getByRole('banner')
+        .getByRole('button', { name: profile.name, exact: true })
+        .click()
+      await expect(
+        page.getByText('The note says the project is ready.', { exact: true })
+      ).toBeVisible()
+      await page
+        .getByRole('textbox', { name: 'Enter text...' })
+        .fill('Summarize the previous result')
+      await page
+        .getByRole('button', { name: 'Send message', exact: true })
+        .click()
+      await llm.start(3)
+      const restored = JSON.parse(llm.requests[3]!.body).messages
+      expect(restored).toContainEqual(
+        expect.objectContaining({
+          role: 'tool',
+          tool_call_id: 'browser-call',
+          content: expect.stringContaining('The project is ready.'),
+        })
+      )
+      expect(desktop.callsOf(ipcCommand)).toHaveLength(1)
+      await llm.chunk('The project is ready.', 3)
+      await llm.finish(3)
+    }
   })
 }

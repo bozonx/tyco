@@ -170,9 +170,9 @@ pnpm test:cov:rust
 With a distribution-managed Rust toolchain, matching LLVM binaries can instead be
 provided through `LLVM_COV` and `LLVM_PROFDATA`.
 
-CI runs the full Rust suite with all features on Linux and uploads a separate Rust unit LCOV report. Rust coverage is initially informational: platform adapters cannot be
-fully exercised by a Linux unit runner. Reports exclude tagged integration tests,
-while all platforms continue to run the full Rust test suite across CI jobs.
+CI runs the full Rust suite with all features on Linux and uploads an LCOV
+report covering both unit tests and tagged integration tests. The report is
+informational. Platform behavior is also exercised by the other CI jobs.
 
 ## Browser tests
 

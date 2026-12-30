@@ -10,6 +10,8 @@ import type {
   RegisteredOperation,
   OperationLookup,
 } from '../operations/operation-types'
+import { executeWebhook } from '../custom-actions/webhook-executor'
+import { createScriptAndWebhookOperations } from '../operations/script-and-webhook-operations'
 import { createCommandToolProvider } from './command-tools'
 import { commandRecipientRevision } from '../commands/command-revision'
 import { createChatToolPolicy } from './chat-tool-policy'
@@ -159,6 +161,55 @@ describe('command-tools', () => {
     ).not.toBe(
       commandRecipientRevision(webhook, withSecret, undefined, status('second'))
     )
+  })
+
+  it('sends a wrapped webhook only for the destination bound to the call', async () => {
+    const command = mockCommand({
+      operationId: 'webhook',
+      operationConfig: {
+        url: '{{var:HOOK}}',
+        method: 'POST',
+        payloadTemplate: '{{TEXT}}',
+      },
+    })
+    const config = {
+      ...DEFAULT_USER_CONFIG,
+      variables: [{ id: 'hook', name: 'HOOK' }],
+      variableValues: { hook: 'https://before.test' },
+    }
+    const fetchWebhook = vi.fn(async () => new Response('received'))
+    const operation = createScriptAndWebhookOperations({
+      executeWebhook: (target, text, signal) =>
+        executeWebhook(target, text, fetchWebhook, undefined, signal, {
+          HOOK: config.variableValues.hook,
+        }),
+    }).find(({ id }) => id === 'webhook')!
+    const provider = createCommandToolProvider({
+      commands: () => [command],
+      revision: (item) => commandRecipientRevision(item, config),
+      operations: createLookup({
+        webhook: { ...operation, owner: { kind: 'core' } },
+      }),
+    })
+    const [tool] = await provider.tools({
+      ...toolContext('writer'),
+      modelId: 'model',
+    })
+    const execute = () =>
+      tool!.execute(
+        { text: 'note' },
+        { signal, toolCallId: 'webhook-call', outputLimitCharacters: 100 }
+      )
+    await expect(execute()).resolves.toBe('received')
+    expect(fetchWebhook).toHaveBeenCalledExactlyOnceWith(
+      'https://before.test',
+      expect.objectContaining({ method: 'POST', body: 'note' })
+    )
+    config.variableValues.hook = 'https://after.test'
+    await expect(execute()).rejects.toThrow(
+      'The command changed during this turn'
+    )
+    expect(fetchWebhook).toHaveBeenCalledTimes(1)
   })
 
   it('binds both kinds of AI command to their local HTTP access', () => {

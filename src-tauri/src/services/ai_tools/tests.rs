@@ -532,6 +532,23 @@ fn reviewed_write_does_not_overwrite_a_changed_file() {
 }
 
 #[test]
+fn a_reviewed_creation_preserves_a_file_created_after_the_preview() {
+    let (dir, files) = fixture("ai_files_review_creation");
+    let path = dir.join("workspace/new.md");
+    let request = AiFileToolRequest::WriteFile {
+        path: "workspace/new.md".into(),
+        content: "Approved content".into(),
+        create_only: false,
+        read_version: None,
+    };
+    let preview = files.preview(request.clone()).unwrap();
+    assert_eq!(preview.before, None);
+    fs::write(&path, "Concurrent creation").unwrap();
+    assert!(files.run_reviewed(request, Some(preview)).is_err());
+    assert_eq!(fs::read_to_string(path).unwrap(), "Concurrent creation");
+}
+
+#[test]
 fn a_create_only_write_preserves_an_existing_file() {
     let (dir, files) = fixture("ai_files_create");
     let path = dir.join("workspace/new.md");

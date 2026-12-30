@@ -134,16 +134,16 @@ jobs:
       - name: Install LLVM tools for the pinned Rust toolchain
         run: rustup component add llvm-tools-preview
 
-      - name: Collect Rust unit test coverage
+      - name: Collect Rust unit and integration test coverage
         run: |
           mkdir -p coverage/rust
-          cargo llvm-cov --manifest-path src-tauri/Cargo.toml --locked --workspace --lib --bins --lcov --output-path coverage/rust/lcov.info -- --skip integration_
+          cargo llvm-cov --manifest-path src-tauri/Cargo.toml --locked --workspace --all-features --lib --bins --lcov --output-path coverage/rust/lcov.info
 
       - name: Upload Rust coverage
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: rust-unit-coverage
+          name: rust-coverage
           path: coverage/rust/
           if-no-files-found: error
 

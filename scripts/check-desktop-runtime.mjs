@@ -261,6 +261,17 @@ try {
     },
   })
 
+  const scriptResult = await invoke('execute_script_action', {
+    request: {
+      commandId: quietCommand.id,
+      text: '',
+      captureOutput: true,
+      logOutput: false,
+    },
+  })
+  assert.equal(scriptResult.success, true)
+  assert.equal(scriptResult.stdout.trim(), 'quiet-smoke-output')
+
   const historyId = await invoke('add_editor_history_item', {
     entry: {
       text: 'Desktop smoke source',
@@ -295,10 +306,11 @@ try {
       ...networkConfig,
       llm: {
         ...networkConfig.llm,
-        providers: [
-          ...(networkConfig.llm?.providers ?? []),
-          { id: 'desktop-smoke', type: 'openaiCompatible', baseUrl: proxyUrl },
-        ],
+        providers: networkConfig.llm.providers.map((provider) =>
+          provider.id === 'ollama'
+            ? { ...provider, baseUrl: proxyUrl }
+            : provider
+        ),
       },
     },
   })

@@ -521,6 +521,18 @@ pub async fn run(
         .timeout(WEB_TIMEOUT)
         .build()
         .map_err(|e| AppError::Failed(format!("Failed to build HTTP client: {e}")))?;
+    run_with_client(&client, secret, request, |request| client.execute(request)).await
+}
+
+async fn run_with_client<F>(
+    client: &reqwest::Client,
+    secret: Option<&str>,
+    request: AiWebToolRequest,
+    execute: impl FnOnce(reqwest::Request) -> F,
+) -> Result<AiWebToolOutput, AppError>
+where
+    F: std::future::Future<Output = Result<reqwest::Response, reqwest::Error>>,
+{
     let has_secret = secret.map(|s| !s.trim().is_empty()).unwrap_or(false);
 
     match request {
@@ -535,10 +547,9 @@ pub async fn run(
         } => {
             let prepared = prepare_search(query, count, country, language, location, page, site)?;
             let count = prepared.payload.num;
-            let req = build_search_request(&client, secret, &prepared)?;
+            let req = build_search_request(client, secret, &prepared)?;
 
-            let response = client
-                .execute(req)
+            let response = execute(req)
                 .await
                 .map_err(|e| AppError::Failed(format!("Jina search request failed: {e}")))?;
 
@@ -595,10 +606,9 @@ pub async fn run(
             locale,
         } => {
             let prepared = prepare_fetch(url, max_characters, offset, locale)?;
-            let req = build_fetch_request(&client, secret, &prepared)?;
+            let req = build_fetch_request(client, secret, &prepared)?;
 
-            let response = client
-                .execute(req)
+            let response = execute(req)
                 .await
                 .map_err(|e| AppError::Failed(format!("Jina reader request failed: {e}")))?;
 
@@ -659,6 +669,62 @@ pub async fn run(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[tokio::test]
+    async fn integration_web_fetch_pages_a_reader_response() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        use tokio::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let target =
+            reqwest::Url::parse(&format!("http://{}/", listener.local_addr().unwrap())).unwrap();
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut request = Vec::new();
+            while !request.ends_with(b"\r\n\r\n") {
+                request.push(socket.read_u8().await.unwrap());
+            }
+            let request = String::from_utf8(request).unwrap().to_ascii_lowercase();
+            assert!(request.contains("x-return-format: markdown"));
+            let body = r#"{"data":{"title":"Fixture","content":"aé🙂z"}}"#;
+            let response = format!(
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            socket.write_all(response.as_bytes()).await.unwrap();
+        });
+        let client = crate::services::net::client_builder()
+            .no_proxy()
+            .timeout(std::time::Duration::from_secs(5))
+            .build()
+            .unwrap();
+        let request = AiWebToolRequest::Fetch {
+            url: "https://example.test/article".into(),
+            max_characters: Some(2),
+            offset: Some(1),
+            locale: None,
+        };
+        let result = run_with_client(&client, None, request, |mut request| {
+            assert_eq!(request.url().host_str(), Some("r.jina.ai"));
+            *request.url_mut() = target;
+            client.execute(request)
+        })
+        .await
+        .unwrap();
+        let AiWebToolOutput::Fetch {
+            content,
+            offset,
+            total_characters,
+            ..
+        } = result
+        else {
+            panic!("Expected a page");
+        };
+        assert_eq!(content, "é🙂");
+        assert_eq!(offset, 1);
+        assert_eq!(total_characters, 4);
+        server.await.unwrap();
+    }
+
     #[test]
     fn test_prepare_and_build_search_request() {
         let prepared = prepare_search(
