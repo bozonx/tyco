@@ -87,6 +87,26 @@ describe('dictation-error', () => {
     }
   })
 
+  it('classifies EMAIL_NOT_VERIFIED and ACCOUNT_SUSPENDED before generic auth', () => {
+    const unverified = asDictationError(
+      'provider',
+      new Error('403 EMAIL_NOT_VERIFIED')
+    )
+    expect(unverified.kind).toBe('emailNotVerified')
+    expect(describeDictationError(unverified, translate)).toBe(
+      'llmErrors.emailNotVerified'
+    )
+
+    const suspended = asDictationError(
+      'provider',
+      new Error('403 ACCOUNT_SUSPENDED')
+    )
+    expect(suspended.kind).toBe('accountSuspended')
+    expect(describeDictationError(suspended, translate)).toBe(
+      'llmErrors.accountSuspended'
+    )
+  })
+
   it('classifies 402/4402/INSUFFICIENT_CREDITS as insufficientCredits', () => {
     for (const msg of [
       'HTTP error: 402',

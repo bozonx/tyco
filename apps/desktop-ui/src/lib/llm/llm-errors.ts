@@ -16,6 +16,10 @@ export function llmErrorKey(kind: LlmErrorKind): string {
       return 'llmErrors.stepLimit'
     case 'insufficient_credits':
       return 'llmErrors.insufficientCredits'
+    case 'email_not_verified':
+      return 'llmErrors.emailNotVerified'
+    case 'account_suspended':
+      return 'llmErrors.accountSuspended'
     case 'entitlement_denied':
       return 'llmErrors.entitlementDenied'
     case 'auth':

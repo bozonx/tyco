@@ -1,16 +1,20 @@
 //! Requests and sockets of the webview, sent from here; see `services::net`.
 //! A task is steered only by the window that started it.
 
+use std::sync::{Arc, Mutex};
+
 use serde::Deserialize;
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Manager, State, WebviewWindow};
 use ts_rs::TS;
 
 use crate::errors::AppError;
+use crate::events::{self, BillingAuthChanged};
 use crate::ipc::BinaryRequest;
 use crate::services::billing_auth::BillingAuthService;
 use crate::services::net::authorization::NetworkPolicy;
-use crate::services::net::http::FetchRequest;
+use crate::services::net::http::{FetchPurpose, FetchRequest, UnauthorizedRetry};
+use crate::services::net::request::Protocol;
 use crate::services::net::socket::{SocketCommand, SocketRequest};
 use crate::services::net::NetState;
 use crate::services::secrets::{with_store, SecretEntry, SecretStore, Secrets};
@@ -36,13 +40,37 @@ pub async fn start_fetch(
     let url = request.url.clone();
     let headers = request.headers.clone();
     let origins = policy.billing_origins();
-    crate::services::net::gateway::fetch(
+    let used_billing_token = Arc::new(Mutex::new(None::<String>));
+    let retry_hook = if request.purpose.is_none() && references_billing_secret(&url, &headers) {
+        Some(billing_retry_hook(
+            app.clone(),
+            Protocol::Http,
+            url.clone(),
+            headers.clone(),
+            Arc::clone(&used_billing_token),
+        ))
+    } else {
+        None
+    };
+    let is_webhook = request.purpose == Some(FetchPurpose::Webhook);
+    crate::services::net::gateway::fetch_with_retry(
         &net,
         window.label(),
         policy,
-        resolve_secrets_for_request(&app, origins, url, headers),
+        resolve_secrets_for_request(
+            &app,
+            origins,
+            url,
+            headers,
+            if is_webhook {
+                None
+            } else {
+                Some(used_billing_token)
+            },
+        ),
         request,
         on_event,
+        retry_hook,
     )
     .await
 }
@@ -73,13 +101,26 @@ pub async fn open_socket(
     let url = request.url.clone();
     let headers = request.headers.clone();
     let origins = policy.billing_origins();
+    let used_billing_token = Arc::new(Mutex::new(None::<String>));
+    let retry_hook = if references_billing_secret(&url, &headers) {
+        Some(billing_retry_hook(
+            app.clone(),
+            Protocol::WebSocket,
+            url.clone(),
+            headers.clone(),
+            Arc::clone(&used_billing_token),
+        ))
+    } else {
+        None
+    };
     crate::services::net::gateway::open_socket(
         &net,
         window.label(),
         policy,
-        resolve_secrets_for_request(&app, origins, url, headers),
+        resolve_secrets_for_request(&app, origins, url, headers, Some(used_billing_token)),
         request,
         on_event,
+        retry_hook,
     )
     .await
 }
@@ -152,11 +193,15 @@ async fn resolve_secrets_for_request(
     billing_origins: Vec<String>,
     url: String,
     headers: Vec<(String, String)>,
+    used_billing_token: Option<Arc<Mutex<Option<String>>>>,
 ) -> Result<Secrets, AppError> {
     let mut secrets = with_store(app, SecretStore::snapshot).await?;
     if references_billing_secret(&url, &headers) {
         if let Some(auth) = app.try_state::<BillingAuthService>() {
             if let Some(access_token) = auth.get_valid_access_token().await? {
+                if let Some(slot) = used_billing_token {
+                    *slot.lock().unwrap_or_else(|e| e.into_inner()) = Some(access_token.clone());
+                }
                 secrets.insert(
                     BILLING_SECRET_ID.to_owned(),
                     SecretEntry {
@@ -168,4 +213,52 @@ async fn resolve_secrets_for_request(
         }
     }
     Ok(secrets)
+}
+
+fn billing_retry_hook(
+    app: AppHandle,
+    protocol: Protocol,
+    url: String,
+    headers: Vec<(String, String)>,
+    used_billing_token: Arc<Mutex<Option<String>>>,
+) -> UnauthorizedRetry {
+    Arc::new(move || {
+        let app = app.clone();
+        let url = url.clone();
+        let headers = headers.clone();
+        let used_billing_token = Arc::clone(&used_billing_token);
+        Box::pin(async move {
+            let rejected_token = used_billing_token
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .clone()?;
+            let auth = app.try_state::<BillingAuthService>()?;
+            match auth.force_refresh_access_token(&rejected_token).await {
+                Ok(Some(fresh_token)) => {
+                    let app_state = app.try_state::<AppState>()?;
+                    let policy = network_policy(&app, &app_state);
+                    let origins = policy.billing_origins();
+                    let mut secrets = with_store(&app, SecretStore::snapshot).await.ok()?;
+                    secrets.insert(
+                        BILLING_SECRET_ID.to_owned(),
+                        SecretEntry {
+                            value: fresh_token,
+                            origins,
+                        },
+                    );
+                    let secrets = policy.bind_provider_secrets(secrets);
+                    policy.prepare(protocol, &url, &headers, &secrets).ok()
+                }
+                Ok(None) => {
+                    let status = auth.status().await;
+                    let _ = events::emit::<BillingAuthChanged, _>(&app, status);
+                    None
+                }
+                Err(error) => {
+                    log::warn!("Could not refresh billing access token after 401: {error}");
+                    None
+                }
+            }
+        })
+    })
 }

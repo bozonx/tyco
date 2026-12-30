@@ -26,7 +26,9 @@
     "insertIntoApp": "In {app}",
     "insertIntoAppTitle": "Inserisci in {app}"
   },
-  "app": { "title": "TyCo" },
+  "app": {
+    "title": "TyCo"
+  },
   "chat": {
     "addFile": "Allega file",
     "alertCaution": "Attenzione",
@@ -240,7 +242,9 @@
       "pickSome": "Selezionati",
       "openSettings": "Configura comandi"
     },
-    "replyBlocks": { "toolLabel": "Blocchi di risposta" },
+    "replyBlocks": {
+      "toolLabel": "Blocchi di risposta"
+    },
     "http": {
       "accessInternetHttp": "Internet via HTTP non cifrato",
       "accessInternetHttps": "Internet via HTTPS",
@@ -730,7 +734,9 @@
     "unavailable": "Il provider non è raggiungibile",
     "unknown": "La richiesta all’IA non è riuscita",
     "insufficientCredits": "Crediti insufficienti sul tuo account di fatturazione.",
-    "entitlementDenied": "Il tuo piano non consente l’accesso a questo modello o funzione."
+    "entitlementDenied": "Il tuo piano non consente l’accesso a questo modello o funzione.",
+    "emailNotVerified": "Verifica il tuo indirizzo email e riprova.",
+    "accountSuspended": "Il tuo account di fatturazione è stato sospeso."
   },
   "menu": {
     "repeatGlobalHotkey": "Premi di nuovo la scorciatoia globale {hotkey} per eseguire l’azione principale.",
@@ -814,17 +820,25 @@
     "cancelled": "Annullato",
     "done": "Fatto",
     "emptyResult": "Il modello ha restituito un risultato vuoto",
-    "failed": { "correction": "La correzione non è riuscita" },
+    "failed": {
+      "correction": "La correzione non è riuscita"
+    },
     "focusChanged": "Nel frattempo la finestra è cambiata, quindi il risultato è stato copiato negli appunti",
     "noSelection": "Non è selezionato nulla",
     "noTarget": "Nessuna finestra di applicazione ha il focus",
     "resultInClipboard": "Il risultato è negli appunti",
-    "review": { "correction": "La correzione va controllata" },
+    "review": {
+      "correction": "La correzione va controllata"
+    },
     "reviewInHistory": "La correzione cambia più dell’ortografia, quindi la selezione è stata lasciata com’era. Controllala nella cronologia.",
     "selectionChanged": "Nel frattempo la selezione è cambiata, quindi il risultato è stato copiato negli appunti",
     "terminalSelection": "Una selezione in un terminale non può essere sostituita, quindi il risultato è stato copiato negli appunti",
-    "unchanged": { "correction": "Nessun errore trovato" },
-    "working": { "correction": "Correzione…" }
+    "unchanged": {
+      "correction": "Nessun errore trovato"
+    },
+    "working": {
+      "correction": "Correzione…"
+    }
   },
   "settings": {
     "accessAllow": "Senza chiedere",
@@ -1589,9 +1603,12 @@
     "llmBuiltinModels": "Modelli integrati",
     "llmBuiltinModelsHint": "Modelli commerciali inclusi nel tuo account.",
     "llmLocalConnections": "Modelli locali",
-    "llmLocalConnectionsHint": "Collega server locali o self-hosted come Ollama."
+    "llmLocalConnectionsHint": "Collega server locali o self-hosted come Ollama.",
+    "billingEmailNotVerified": "Verifica il tuo indirizzo email per utilizzare le funzionalità di fatturazione."
   },
-  "shortcuts": { "insertIntoEditor": "Inserisci nell’editor" },
+  "shortcuts": {
+    "insertIntoEditor": "Inserisci nell’editor"
+  },
   "theme": {
     "auto": "Come nel sistema",
     "dark": "Scuro",

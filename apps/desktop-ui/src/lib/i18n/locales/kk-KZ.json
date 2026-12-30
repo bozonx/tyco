@@ -26,7 +26,9 @@
     "insertIntoApp": "{app} ішіне",
     "insertIntoAppTitle": "{app} ішіне кірістіру"
   },
-  "app": { "title": "TyCo" },
+  "app": {
+    "title": "TyCo"
+  },
   "chat": {
     "addFile": "Файл тіркеу",
     "alertCaution": "Абайлаңыз",
@@ -240,7 +242,9 @@
       "pickSome": "Таңдалғандар",
       "openSettings": "Командаларды баптау"
     },
-    "replyBlocks": { "toolLabel": "Жауап нұсқалары" },
+    "replyBlocks": {
+      "toolLabel": "Жауап нұсқалары"
+    },
     "http": {
       "accessInternetHttp": "Шифрланбаған HTTP арқылы интернет",
       "accessInternetHttps": "HTTPS арқылы интернет",
@@ -730,7 +734,9 @@
     "unavailable": "Провайдер қолжетімсіз",
     "unknown": "ЖИ сұрауы сәтсіз аяқталды",
     "insufficientCredits": "Биллинг шотында кредиттер жеткіліксіз.",
-    "entitlementDenied": "Тарифіңіз бұл модельге немесе функцияға қолжетімділік бермейді."
+    "entitlementDenied": "Тарифіңіз бұл модельге немесе функцияға қолжетімділік бермейді.",
+    "emailNotVerified": "Электрондық поштаңызды растап, қайталап көріңіз.",
+    "accountSuspended": "Биллинг тіркелгіңіз уақытша тоқтатылды."
   },
   "menu": {
     "repeatGlobalHotkey": "Негізгі әрекетті орындау үшін {hotkey} жаһандық пернелер тіркесімін қайта басыңыз.",
@@ -814,17 +820,25 @@
     "cancelled": "Бас тартылды",
     "done": "Дайын",
     "emptyResult": "Модель бос нәтиже қайтарды",
-    "failed": { "correction": "Түзету сәтсіз аяқталды" },
+    "failed": {
+      "correction": "Түзету сәтсіз аяқталды"
+    },
     "focusChanged": "Осы аралықта терезе ауысты, сондықтан нәтиже алмасу буферіне көшірілді",
     "noSelection": "Ештеңе белгіленбеген",
     "noTarget": "Ешбір қолданба терезесі фокуста емес",
     "resultInClipboard": "Нәтиже алмасу буферінде",
-    "review": { "correction": "Түзетуді тексеру керек" },
+    "review": {
+      "correction": "Түзетуді тексеру керек"
+    },
     "reviewInHistory": "Түзету емледен басқасын да өзгертеді, сондықтан таңдалған мәтін өзгеріссіз қалдырылды. Оны тарихтан тексеріңіз.",
     "selectionChanged": "Өңдеу кезінде белгіленген мәтін өзгерді, сондықтан нәтиже алмасу буферіне көшірілді",
     "terminalSelection": "Терминалдағы белгілеуді ауыстыру мүмкін емес, сондықтан нәтиже алмасу буферіне көшірілді",
-    "unchanged": { "correction": "Қате табылмады" },
-    "working": { "correction": "Түзетілуде…" }
+    "unchanged": {
+      "correction": "Қате табылмады"
+    },
+    "working": {
+      "correction": "Түзетілуде…"
+    }
   },
   "settings": {
     "accessAllow": "Сұраусыз",
@@ -1589,9 +1603,12 @@
     "llmBuiltinModels": "Кірістірілген модельдер",
     "llmBuiltinModelsHint": "Аккаунтыңыз арқылы қолжетімді коммерциялық модельдер.",
     "llmLocalConnections": "Жергілікті модельдер",
-    "llmLocalConnectionsHint": "Ollama сияқты жергілікті немесе өз серверлеріңізді қосыңыз."
+    "llmLocalConnectionsHint": "Ollama сияқты жергілікті немесе өз серверлеріңізді қосыңыз.",
+    "billingEmailNotVerified": "Биллинг мүмкіндіктерін пайдалану үшін электрондық поштаңызды растаңыз."
   },
-  "shortcuts": { "insertIntoEditor": "Редакторға кірістіру" },
+  "shortcuts": {
+    "insertIntoEditor": "Редакторға кірістіру"
+  },
   "theme": {
     "auto": "Жүйедегідей",
     "dark": "Қараңғы",

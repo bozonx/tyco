@@ -57,17 +57,47 @@ pub struct BillingProductBalance {
 pub struct BillingAccountInfo {
     pub account_id: String,
     pub email: Option<String>,
+    #[serde(default)]
+    pub email_verified: Option<bool>,
     pub display_name: Option<String>,
     pub status: String,
     #[serde(default)]
     pub products: Vec<BillingProductBalance>,
 }
 
+#[derive(Debug)]
+pub enum AccountFetchError {
+    Unauthorized,
+    Other(AppError),
+}
+
+impl std::fmt::Display for AccountFetchError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            AccountFetchError::Unauthorized => {
+                f.write_str("Billing session expired or unauthorized")
+            }
+            AccountFetchError::Other(error) => write!(f, "{error}"),
+        }
+    }
+}
+
+impl From<AccountFetchError> for AppError {
+    fn from(value: AccountFetchError) -> Self {
+        match value {
+            AccountFetchError::Unauthorized => {
+                AppError::InvalidInput(String::from("Billing session expired or unauthorized"))
+            }
+            AccountFetchError::Other(error) => error,
+        }
+    }
+}
+
 pub async fn fetch_account_info(
     client: &reqwest::Client,
     billing_api_url: &str,
     access_token: &str,
-) -> Result<BillingAccountInfo, AppError> {
+) -> Result<BillingAccountInfo, AccountFetchError> {
     let base = billing_api_url.trim_end_matches('/');
     let url = format!("{base}/me");
     let response = client
@@ -76,19 +106,30 @@ pub async fn fetch_account_info(
         .send()
         .await
         .map_err(|error| {
-            AppError::ServiceUnavailable(format!("Could not reach billing API: {error}"))
+            AccountFetchError::Other(AppError::ServiceUnavailable(format!(
+                "Could not reach billing API: {error}"
+            )))
         })?;
+    if response.status() == reqwest::StatusCode::UNAUTHORIZED {
+        return Err(AccountFetchError::Unauthorized);
+    }
     if !response.status().is_success() {
-        return Err(AppError::ServiceUnavailable(format!(
-            "Billing account request failed with HTTP {}",
-            response.status().as_u16()
+        return Err(AccountFetchError::Other(AppError::ServiceUnavailable(
+            format!(
+                "Billing account request failed with HTTP {}",
+                response.status().as_u16()
+            ),
         )));
     }
     let body = response.text().await.map_err(|error| {
-        AppError::ServiceUnavailable(format!("Could not read billing account response: {error}"))
+        AccountFetchError::Other(AppError::ServiceUnavailable(format!(
+            "Could not read billing account response: {error}"
+        )))
     })?;
     serde_json::from_str::<BillingAccountInfo>(&body).map_err(|error| {
-        AppError::ServiceUnavailable(format!("Invalid billing account response: {error}"))
+        AccountFetchError::Other(AppError::ServiceUnavailable(format!(
+            "Invalid billing account response: {error}"
+        )))
     })
 }
 
@@ -102,6 +143,7 @@ mod tests {
             r#"{
                 "accountId": "acc-1",
                 "email": "user@example.com",
+                "emailVerified": true,
                 "displayName": "Test User",
                 "status": "active",
                 "products": [{
@@ -115,6 +157,7 @@ mod tests {
             }"#,
         )
         .unwrap();
+        assert_eq!(info.email_verified, Some(true));
         assert_eq!(info.products[0].balance_milli, 5000);
         assert_eq!(info.products[0].held_milli, 500);
         assert_eq!(info.products[0].debt_milli, 0);

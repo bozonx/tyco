@@ -9,10 +9,22 @@ use url::Url;
 
 use crate::errors::AppError;
 
-use super::pkce::constant_time_eq;
-
 const MAX_REQUEST_BYTES: usize = 8 * 1024;
 const CALLBACK_PATH: &str = "/callback";
+
+/// Constant-time string comparison for OAuth `state` validation.
+fn constant_time_eq(a: &str, b: &str) -> bool {
+    let a = a.as_bytes();
+    let b = b.as_bytes();
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for (x, y) in a.iter().zip(b.iter()) {
+        diff |= x ^ y;
+    }
+    diff == 0
+}
 
 const HTML_SUCCESS: &str = "<!doctype html><html><head><meta charset=\"utf-8\"><title>TyCo</title>\
 <style>body{font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;background:#f8fafc;color:#0f172a}\
@@ -253,6 +265,13 @@ mod tests {
         let mut buf = String::new();
         stream.read_to_string(&mut buf).await.unwrap();
         buf
+    }
+
+    #[test]
+    fn constant_time_eq_compares_bytes_accurately() {
+        assert!(constant_time_eq("abc123", "abc123"));
+        assert!(!constant_time_eq("abc123", "abc124"));
+        assert!(!constant_time_eq("abc", "abcd"));
     }
 
     #[tokio::test]

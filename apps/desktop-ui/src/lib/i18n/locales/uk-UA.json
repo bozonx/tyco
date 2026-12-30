@@ -26,7 +26,9 @@
     "insertIntoApp": "У {app}",
     "insertIntoAppTitle": "Вставити в {app}"
   },
-  "app": { "title": "TyCo" },
+  "app": {
+    "title": "TyCo"
+  },
   "chat": {
     "addFile": "Прикріпити файл",
     "alertCaution": "Обережно",
@@ -240,7 +242,9 @@
       "pickSome": "Вибрані",
       "openSettings": "Налаштувати команди"
     },
-    "replyBlocks": { "toolLabel": "Варіанти відповіді" },
+    "replyBlocks": {
+      "toolLabel": "Варіанти відповіді"
+    },
     "http": {
       "accessInternetHttp": "Інтернет через HTTP без шифрування",
       "accessInternetHttps": "Інтернет через HTTPS",
@@ -730,7 +734,9 @@
     "unavailable": "Провайдер недоступний",
     "unknown": "Помилка запиту до ШІ",
     "insufficientCredits": "Недостатньо кредитів на рахунку білінгу.",
-    "entitlementDenied": "Ваш тариф не надає доступу до цієї моделі або функції."
+    "entitlementDenied": "Ваш тариф не надає доступу до цієї моделі або функції.",
+    "emailNotVerified": "Підтвердьте адресу електронної пошти та спробуйте ще раз.",
+    "accountSuspended": "Ваш обліковий запис білінгу призупинено."
   },
   "menu": {
     "repeatGlobalHotkey": "Щоб виконати основну дію, натисніть глобальну комбінацію клавіш {hotkey} ще раз.",
@@ -814,17 +820,25 @@
     "cancelled": "Скасовано",
     "done": "Готово",
     "emptyResult": "Модель повернула порожній результат",
-    "failed": { "correction": "Не вдалося виправити" },
+    "failed": {
+      "correction": "Не вдалося виправити"
+    },
     "focusChanged": "Тим часом вікно змінилося, тому результат скопійовано в буфер обміну",
     "noSelection": "Нічого не виділено",
     "noTarget": "Жодне вікно застосунку не має фокусу",
     "resultInClipboard": "Результат у буфері обміну",
-    "review": { "correction": "Виправлення потрібно перевірити" },
+    "review": {
+      "correction": "Виправлення потрібно перевірити"
+    },
     "reviewInHistory": "Виправлення змінює не лише орфографію, тому виділений текст залишено як є. Перевірте його в історії.",
     "selectionChanged": "Поки тривала обробка, виділення змінилося, тому результат скопійовано в буфер обміну",
     "terminalSelection": "Виділення в терміналі не можна замінити, тому результат скопійовано в буфер обміну",
-    "unchanged": { "correction": "Помилок не знайдено" },
-    "working": { "correction": "Виправлення…" }
+    "unchanged": {
+      "correction": "Помилок не знайдено"
+    },
+    "working": {
+      "correction": "Виправлення…"
+    }
   },
   "settings": {
     "accessAllow": "Без запитань",
@@ -1589,9 +1603,12 @@
     "llmBuiltinModels": "Вбудовані моделі",
     "llmBuiltinModelsHint": "Комерційні моделі, доступні через ваш акаунт.",
     "llmLocalConnections": "Локальні моделі",
-    "llmLocalConnectionsHint": "Підключіть локальні або власні сервери, наприклад Ollama."
+    "llmLocalConnectionsHint": "Підключіть локальні або власні сервери, наприклад Ollama.",
+    "billingEmailNotVerified": "Підтвердьте адресу електронної пошти, щоб користуватися функціями білінгу."
   },
-  "shortcuts": { "insertIntoEditor": "Вставити в редактор" },
+  "shortcuts": {
+    "insertIntoEditor": "Вставити в редактор"
+  },
   "theme": {
     "auto": "Як у системі",
     "dark": "Темна",

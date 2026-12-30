@@ -65,6 +65,12 @@
               announcement="polite"
               :message="t('settings.billingAccountSuspended')"
             />
+            <InlineNotice
+              v-if="billingAuthStore.status.account?.emailVerified === false"
+              kind="warning"
+              announcement="polite"
+              :message="t('settings.billingEmailNotVerified')"
+            />
           </div>
 
           <div v-else class="account-row">

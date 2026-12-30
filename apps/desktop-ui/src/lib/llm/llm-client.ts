@@ -39,6 +39,8 @@ export type LlmErrorKind =
   | 'unsafe_correction'
   | 'insufficient_credits'
   | 'entitlement_denied'
+  | 'email_not_verified'
+  | 'account_suspended'
   /** The tool loop used up its steps while the model still called tools */
   | 'step_limit'
 
@@ -440,6 +442,12 @@ function billingErrorKind(
 ): LlmErrorKind | undefined {
   if (statusCode === 402 || /INSUFFICIENT_CREDITS/i.test(message)) {
     return 'insufficient_credits'
+  }
+  if (/EMAIL_NOT_VERIFIED/i.test(message)) {
+    return 'email_not_verified'
+  }
+  if (/ACCOUNT_SUSPENDED|ACCOUNT_DELETED/i.test(message)) {
+    return 'account_suspended'
   }
   if (statusCode === 403 || /ENTITLEMENT_DENIED/i.test(message)) {
     return 'entitlement_denied'

@@ -26,7 +26,9 @@
     "insertIntoApp": "В {app}",
     "insertIntoAppTitle": "Вставить в {app}"
   },
-  "app": { "title": "TyCo" },
+  "app": {
+    "title": "TyCo"
+  },
   "chat": {
     "addFile": "Прикрепить файл",
     "alertCaution": "Осторожно",
@@ -240,7 +242,9 @@
       "pickSome": "Выбранные",
       "openSettings": "Настроить команды"
     },
-    "replyBlocks": { "toolLabel": "Варианты ответа" },
+    "replyBlocks": {
+      "toolLabel": "Варианты ответа"
+    },
     "http": {
       "accessInternetHttp": "Интернет по HTTP без шифрования",
       "accessInternetHttps": "Интернет по HTTPS",
@@ -730,7 +734,9 @@
     "unavailable": "Провайдер недоступен",
     "unknown": "Запрос к AI не удался",
     "insufficientCredits": "Недостаточно кредитов на счёте биллинга.",
-    "entitlementDenied": "Ваш тариф не даёт доступа к этой модели или функции."
+    "entitlementDenied": "Ваш тариф не даёт доступа к этой модели или функции.",
+    "emailNotVerified": "Подтвердите адрес электронной почты и повторите попытку.",
+    "accountSuspended": "Ваш аккаунт биллинга приостановлен."
   },
   "menu": {
     "repeatGlobalHotkey": "Чтобы выполнить основное действие, можно повторно нажать глобальную горячую клавишу {hotkey}.",
@@ -814,17 +820,25 @@
     "cancelled": "Отменено",
     "done": "Готово",
     "emptyResult": "Модель вернула пустой результат",
-    "failed": { "correction": "Не удалось исправить текст" },
+    "failed": {
+      "correction": "Не удалось исправить текст"
+    },
     "focusChanged": "Пока шла обработка, окно сменилось, поэтому результат скопирован в буфер обмена",
     "noSelection": "Ничего не выделено",
     "noTarget": "Нет активного окна приложения",
     "resultInClipboard": "Результат в буфере обмена",
-    "review": { "correction": "Исправление нужно проверить" },
+    "review": {
+      "correction": "Исправление нужно проверить"
+    },
     "reviewInHistory": "Исправление меняет не только орфографию, поэтому выделенный текст оставлен как есть. Проверьте его в истории.",
     "selectionChanged": "Пока шла обработка, выделение изменилось, поэтому результат скопирован в буфер обмена",
     "terminalSelection": "Выделение в терминале нельзя заменить, поэтому результат скопирован в буфер обмена",
-    "unchanged": { "correction": "Ошибок не найдено" },
-    "working": { "correction": "Исправляю…" }
+    "unchanged": {
+      "correction": "Ошибок не найдено"
+    },
+    "working": {
+      "correction": "Исправляю…"
+    }
   },
   "settings": {
     "accessAllow": "Без вопросов",
@@ -1589,9 +1603,12 @@
     "llmBuiltinModels": "Встроенные модели",
     "llmBuiltinModelsHint": "Коммерческие модели, доступные через ваш аккаунт.",
     "llmLocalConnections": "Локальные модели",
-    "llmLocalConnectionsHint": "Подключите локальные или собственные серверы, например Ollama."
+    "llmLocalConnectionsHint": "Подключите локальные или собственные серверы, например Ollama.",
+    "billingEmailNotVerified": "Подтвердите адрес электронной почты, чтобы использовать функции биллинга."
   },
-  "shortcuts": { "insertIntoEditor": "Вставить в редактор" },
+  "shortcuts": {
+    "insertIntoEditor": "Вставить в редактор"
+  },
   "theme": {
     "auto": "Как в системе",
     "dark": "Темная",

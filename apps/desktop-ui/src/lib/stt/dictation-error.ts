@@ -31,6 +31,8 @@ export type DictationErrorKind =
   | 'localServerUnavailable'
   | 'auth'
   | 'insufficientCredits'
+  | 'emailNotVerified'
+  | 'accountSuspended'
   | 'missingKey'
   | 'keyUnavailable'
   | 'incompleteConfig'
@@ -65,6 +67,8 @@ const DICTATION_ERROR_KEYS: Record<DictationErrorKind, string> = {
   localServerUnavailable: 'toast.sttLocalServerUnavailable',
   auth: 'toast.sttAuthFailed',
   insufficientCredits: 'llmErrors.insufficientCredits',
+  emailNotVerified: 'llmErrors.emailNotVerified',
+  accountSuspended: 'llmErrors.accountSuspended',
   missingKey: 'toast.voiceKeyMissing',
   keyUnavailable: 'toast.voiceKeyUnavailable',
   incompleteConfig: 'toast.sttModelIncomplete',
@@ -118,6 +122,10 @@ const CONNECTION_ERROR_RE =
 
 function classifyProviderError(message: string): DictationErrorKind {
   if (CREDITS_ERROR_RE.test(message)) return 'insufficientCredits'
+  if (/EMAIL_NOT_VERIFIED/i.test(message)) return 'emailNotVerified'
+  if (/ACCOUNT_SUSPENDED|ACCOUNT_DELETED/i.test(message)) {
+    return 'accountSuspended'
+  }
   if (AUTH_ERROR_RE.test(message)) return 'auth'
   if (LOCAL_REFUSED_RE.test(message)) return 'localServerUnavailable'
   if (FINAL_TIMEOUT_RE.test(message)) return 'timeout'
@@ -176,6 +184,8 @@ const SELF_CONTAINED_KINDS: ReadonlySet<DictationErrorKind> = new Set([
   'localServerUnavailable',
   'auth',
   'insufficientCredits',
+  'emailNotVerified',
+  'accountSuspended',
   'incompleteConfig',
 ])
 

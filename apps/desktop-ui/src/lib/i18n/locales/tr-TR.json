@@ -26,7 +26,9 @@
     "insertIntoApp": "{app} uygulamasına",
     "insertIntoAppTitle": "{app} uygulamasına ekle"
   },
-  "app": { "title": "TyCo" },
+  "app": {
+    "title": "TyCo"
+  },
   "chat": {
     "addFile": "Dosya ekle",
     "alertCaution": "Dikkat",
@@ -240,7 +242,9 @@
       "pickSome": "Seçilenler",
       "openSettings": "Komutları ayarla"
     },
-    "replyBlocks": { "toolLabel": "Yanıt blokları" },
+    "replyBlocks": {
+      "toolLabel": "Yanıt blokları"
+    },
     "http": {
       "accessInternetHttp": "Şifresiz HTTP ile internet",
       "accessInternetHttps": "HTTPS ile internet",
@@ -730,7 +734,9 @@
     "unavailable": "Sağlayıcıya ulaşılamıyor",
     "unknown": "Yapay zekâ isteği başarısız oldu",
     "insufficientCredits": "Faturalandırma hesabınızda yeterli kredi yok.",
-    "entitlementDenied": "Planınız bu modele veya özelliğe erişime izin vermiyor."
+    "entitlementDenied": "Planınız bu modele veya özelliğe erişime izin vermiyor.",
+    "emailNotVerified": "E-posta adresinizi doğrulayın ve tekrar deneyin.",
+    "accountSuspended": "Faturalandırma hesabınız askıya alındı."
   },
   "menu": {
     "repeatGlobalHotkey": "Birincil işlemi yapmak için {hotkey} genel kısayoluna tekrar basın.",
@@ -814,17 +820,25 @@
     "cancelled": "İptal edildi",
     "done": "Tamam",
     "emptyResult": "Model boş bir sonuç döndürdü",
-    "failed": { "correction": "Metin düzeltilemedi" },
+    "failed": {
+      "correction": "Metin düzeltilemedi"
+    },
     "focusChanged": "Bu sırada pencere değişti, bu yüzden sonuç panoya kopyalandı",
     "noSelection": "Hiçbir şey seçili değil",
     "noTarget": "Odakta bir uygulama penceresi yok",
     "resultInClipboard": "Sonuç panoda",
-    "review": { "correction": "Düzeltmenin gözden geçirilmesi gerekiyor" },
+    "review": {
+      "correction": "Düzeltmenin gözden geçirilmesi gerekiyor"
+    },
     "reviewInHistory": "Düzeltme yazımdan fazlasını değiştiriyor, bu yüzden seçim olduğu gibi bırakıldı. Geçmişte gözden geçirin.",
     "selectionChanged": "Bu sırada seçim değişti, bu yüzden sonuç panoya kopyalandı",
     "terminalSelection": "Terminaldeki bir seçim değiştirilemez, bu yüzden sonuç panoya kopyalandı",
-    "unchanged": { "correction": "Hata bulunamadı" },
-    "working": { "correction": "Düzeltiliyor…" }
+    "unchanged": {
+      "correction": "Hata bulunamadı"
+    },
+    "working": {
+      "correction": "Düzeltiliyor…"
+    }
   },
   "settings": {
     "accessAllow": "Sormadan",
@@ -1589,9 +1603,12 @@
     "llmBuiltinModels": "Yerleşik modeller",
     "llmBuiltinModelsHint": "Hesabınızla birlikte sunulan ticari modeller.",
     "llmLocalConnections": "Yerel modeller",
-    "llmLocalConnectionsHint": "Ollama gibi yerel veya kendi barındırdığınız sunucuları bağlayın."
+    "llmLocalConnectionsHint": "Ollama gibi yerel veya kendi barındırdığınız sunucuları bağlayın.",
+    "billingEmailNotVerified": "Faturalandırma özelliklerini kullanmak için e-posta adresinizi doğrulayın."
   },
-  "shortcuts": { "insertIntoEditor": "Editöre ekle" },
+  "shortcuts": {
+    "insertIntoEditor": "Editöre ekle"
+  },
   "theme": {
     "auto": "Sistem dili",
     "dark": "Koyu",
@@ -1789,7 +1806,11 @@
     "clickToFocus": "Devam etmek için tıklayın",
     "moveOverlay": "Taşımak için sürükleyin",
     "cyclePosition": "Konum: {position} (Alt+P)",
-    "position": { "center": "Orta", "right": "Sağ", "bottomRight": "Sağ alt" },
+    "position": {
+      "center": "Orta",
+      "right": "Sağ",
+      "bottomRight": "Sağ alt"
+    },
     "collapseRecording": "Kayıt çubuğunu daralt",
     "expandRecording": "Kayıt çubuğunu genişlet"
   },

@@ -1,6 +1,6 @@
 // Generated from src-tauri by scripts/generate-desktop-commands.mjs.
 // Do not edit: run pnpm generate:desktop.
-// Source hash: 39947ebc085b70d795ea59f9f70e18954e2bf7bfb983085cbaed210668a76684
+// Source hash: a2cbef6a10d11c51a067dbf55a7a71810181528a2fb6317c6d500f19388cb909
 import type { PluginManifest } from '@tyco/plugin-sdk'
 import type { ChatMessagePart } from '../desktop/chat'
 import type { UserConfig } from '../user-config'
@@ -373,6 +373,7 @@ export type AudioInputDevice = { id: string; label: string; isDefault: boolean }
 export type BillingAccountInfo = {
   accountId: string
   email: string | null
+  emailVerified: boolean | null
   displayName: string | null
   status: string
   products: Array<BillingProductBalance>

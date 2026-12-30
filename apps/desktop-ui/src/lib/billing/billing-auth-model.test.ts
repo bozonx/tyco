@@ -21,6 +21,7 @@ function makeClient(
       account: {
         accountId: 'acc-1',
         email: 'user@example.com',
+        emailVerified: true,
         displayName: 'Alice',
         status: 'active',
         products: [
@@ -99,6 +100,7 @@ describe('billing-auth-model', () => {
       account: {
         accountId: 'acc-1',
         email: 'user@example.com',
+        emailVerified: true,
         displayName: 'Alice',
         status: 'active',
         products: [],

@@ -1,10 +1,10 @@
 //! Request admission, authorization and task startup belong to the network service.
 use super::{
     authorization::NetworkPolicy,
-    http::{self, FetchRequest},
+    http::{self, FetchRequest, UnauthorizedRetry},
     request::{fill_body_secrets, fill_url_secrets, request_origin, Protocol},
     response_redaction::RedactingSink,
-    socket::{self, SocketRequest},
+    socket::{self, ConnectError, SocketRequest},
     EventSink, NetState,
 };
 use crate::errors::AppError;
@@ -13,6 +13,7 @@ use futures_util::future::Abortable;
 use std::future::Future;
 use tokio::sync::mpsc;
 
+#[cfg(test)]
 pub async fn fetch<S: EventSink>(
     net: &NetState,
     owner: &str,
@@ -20,6 +21,18 @@ pub async fn fetch<S: EventSink>(
     secret_snapshot: impl Future<Output = Result<Secrets, AppError>>,
     request: FetchRequest,
     sink: S,
+) -> Result<u64, AppError> {
+    fetch_with_retry(net, owner, policy, secret_snapshot, request, sink, None).await
+}
+
+pub async fn fetch_with_retry<S: EventSink>(
+    net: &NetState,
+    owner: &str,
+    policy: NetworkPolicy,
+    secret_snapshot: impl Future<Output = Result<Secrets, AppError>>,
+    request: FetchRequest,
+    sink: S,
+    on_unauthorized: Option<UnauthorizedRetry>,
 ) -> Result<u64, AppError> {
     let has_secret_markers = !request.url_secrets.is_empty() || !request.body_secrets.is_empty();
     if has_secret_markers && request.purpose != Some(http::FetchPurpose::Webhook) {
@@ -70,7 +83,7 @@ pub async fn fetch<S: EventSink>(
 
     tauri::async_runtime::spawn(async move {
         if hidden_secrets.is_empty() {
-            let run = http::run_fetch_controlled(
+            let run = http::run_fetch_controlled_with_retry(
                 &client,
                 method,
                 prepared,
@@ -78,13 +91,14 @@ pub async fn fetch<S: EventSink>(
                 &sink,
                 Some(chunk_permits),
                 response_limit_bytes,
+                on_unauthorized,
             );
             let _ = Abortable::new(run, registration).await;
         } else {
             // the body is held until it ends, so it is not paced by the
             // webview; a webhook response is small
             let sink = RedactingSink::new(sink, hidden_secrets);
-            let run = http::run_fetch_controlled(
+            let run = http::run_fetch_controlled_with_retry(
                 &client,
                 method,
                 prepared,
@@ -92,6 +106,7 @@ pub async fn fetch<S: EventSink>(
                 &sink,
                 None,
                 response_limit_bytes,
+                on_unauthorized,
             );
             let _ = Abortable::new(run, registration).await;
         }
@@ -108,6 +123,7 @@ pub async fn open_socket<S: EventSink>(
     secret_snapshot: impl Future<Output = Result<Secrets, AppError>>,
     request: SocketRequest,
     sink: S,
+    on_unauthorized: Option<UnauthorizedRetry>,
 ) -> Result<u64, AppError> {
     let (task, registration) = net.register_task(owner)?;
     let secrets = policy.bind_provider_secrets(secret_snapshot.await?);
@@ -123,7 +139,28 @@ pub async fn open_socket<S: EventSink>(
         let run = async {
             let connection = match socket::connect(&prepared, &request.protocols).await {
                 Ok(connection) => connection,
-                Err(message) => {
+                Err(ConnectError::Unauthorized(message)) => {
+                    if let Some(retry) = on_unauthorized {
+                        if let Some(next_prepared) = retry().await {
+                            match socket::connect(&next_prepared, &request.protocols).await {
+                                Ok(connection) => connection,
+                                Err(error) => {
+                                    sink.send_event(&socket::SocketEvent::Error {
+                                        message: error.to_string(),
+                                    });
+                                    return;
+                                }
+                            }
+                        } else {
+                            sink.send_event(&socket::SocketEvent::Error { message });
+                            return;
+                        }
+                    } else {
+                        sink.send_event(&socket::SocketEvent::Error { message });
+                        return;
+                    }
+                }
+                Err(ConnectError::Other(message)) => {
                     sink.send_event(&socket::SocketEvent::Error { message });
                     return;
                 }

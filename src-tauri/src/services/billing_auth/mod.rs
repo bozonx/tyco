@@ -9,7 +9,6 @@
 pub mod account;
 pub mod loopback;
 pub mod oidc;
-pub mod pkce;
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -24,10 +23,10 @@ use crate::errors::AppError;
 use crate::locks::MutexExt;
 use crate::services::secrets::{system_vault, vault_namespace_for_app, SecretVault};
 
+use account::AccountFetchError;
 pub use account::BillingAccountInfo;
 use loopback::LoopbackServer;
 use oidc::{OidcDiscovery, TokenError, TokenResponse};
-use pkce::{generate_pkce, generate_random_token};
 
 /// Keyring item id for the Billing OAuth refresh token.
 /// Stored separately from `SecretStore` so it is never exposed in `get_secret_statuses`
@@ -59,40 +58,54 @@ pub struct BillingAuthConfig {
     pub billing_api_url: String,
 }
 
+fn resolve_env_value(runtime_key: &str, compile_time: Option<&'static str>) -> Option<String> {
+    let runtime = std::env::var(runtime_key)
+        .ok()
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty());
+    if runtime.is_some() {
+        return runtime;
+    }
+    compile_time
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty())
+}
+
 impl BillingAuthConfig {
     pub fn from_env() -> Self {
-        let env_non_empty = |key: &str| {
-            std::env::var(key)
-                .ok()
-                .map(|value| value.trim().to_owned())
-                .filter(|value| !value.is_empty())
-        };
-
         #[cfg(debug_assertions)]
-        let issuer =
-            env_non_empty("TYCO_OIDC_ISSUER").unwrap_or_else(|| String::from(DEV_DEFAULT_ISSUER));
+        let issuer = resolve_env_value("TYCO_OIDC_ISSUER", option_env!("TYCO_OIDC_ISSUER"))
+            .unwrap_or_else(|| String::from(DEV_DEFAULT_ISSUER));
         #[cfg(not(debug_assertions))]
-        let issuer = env_non_empty("TYCO_OIDC_ISSUER").unwrap_or_default();
+        let issuer = resolve_env_value("TYCO_OIDC_ISSUER", option_env!("TYCO_OIDC_ISSUER"))
+            .unwrap_or_default();
 
         #[cfg(debug_assertions)]
-        let audience = env_non_empty("TYCO_OIDC_AUDIENCE")
+        let audience = resolve_env_value("TYCO_OIDC_AUDIENCE", option_env!("TYCO_OIDC_AUDIENCE"))
             .or_else(|| Some(String::from(DEV_DEFAULT_AUDIENCE)));
         #[cfg(not(debug_assertions))]
-        let audience = env_non_empty("TYCO_OIDC_AUDIENCE");
+        let audience = resolve_env_value("TYCO_OIDC_AUDIENCE", option_env!("TYCO_OIDC_AUDIENCE"));
 
         #[cfg(debug_assertions)]
-        let billing_api_url = env_non_empty("TYCO_BILLING_API_URL")
-            .unwrap_or_else(|| String::from(DEV_DEFAULT_BILLING_API_URL));
+        let billing_api_url =
+            resolve_env_value("TYCO_BILLING_API_URL", option_env!("TYCO_BILLING_API_URL"))
+                .unwrap_or_else(|| String::from(DEV_DEFAULT_BILLING_API_URL));
         #[cfg(not(debug_assertions))]
-        let billing_api_url = env_non_empty("TYCO_BILLING_API_URL").unwrap_or_default();
+        let billing_api_url =
+            resolve_env_value("TYCO_BILLING_API_URL", option_env!("TYCO_BILLING_API_URL"))
+                .unwrap_or_default();
 
         let client_id =
-            env_non_empty("TYCO_OIDC_CLIENT_ID").unwrap_or_else(|| String::from(DEFAULT_CLIENT_ID));
-        let scopes =
-            env_non_empty("TYCO_OIDC_SCOPES").unwrap_or_else(|| String::from(DEFAULT_SCOPES));
-        let redirect_ports = env_non_empty("TYCO_OIDC_REDIRECT_PORTS")
-            .map(|raw| parse_redirect_ports(&raw))
-            .unwrap_or_default();
+            resolve_env_value("TYCO_OIDC_CLIENT_ID", option_env!("TYCO_OIDC_CLIENT_ID"))
+                .unwrap_or_else(|| String::from(DEFAULT_CLIENT_ID));
+        let scopes = resolve_env_value("TYCO_OIDC_SCOPES", option_env!("TYCO_OIDC_SCOPES"))
+            .unwrap_or_else(|| String::from(DEFAULT_SCOPES));
+        let redirect_ports = resolve_env_value(
+            "TYCO_OIDC_REDIRECT_PORTS",
+            option_env!("TYCO_OIDC_REDIRECT_PORTS"),
+        )
+        .map(|raw| parse_redirect_ports(&raw))
+        .unwrap_or_default();
 
         Self {
             issuer,
@@ -300,34 +313,25 @@ impl BillingAuthService {
         cancel_rx: watch::Receiver<bool>,
     ) -> Result<BillingAuthStatus, AppError> {
         let discovery = oidc::discover(&self.client, &self.config.issuer).await?;
-        let pkce = generate_pkce()?;
-        let state = generate_random_token(32)?;
-        let nonce = generate_random_token(32)?;
 
         let loopback = LoopbackServer::bind(&self.config.redirect_ports).await?;
         let redirect_uri = loopback.redirect_uri();
-        let authorize_url = oidc::build_authorize_url(
-            &discovery,
-            &self.config,
-            &redirect_uri,
-            &state,
-            &nonce,
-            &pkce.challenge,
-        )?;
+        let auth_req = oidc::build_authorize_request(&discovery, &self.config, &redirect_uri)?;
 
-        open_browser(&authorize_url)?;
+        open_browser(&auth_req.authorize_url)?;
 
         let code = loopback
-            .wait_for_callback(&state, SIGN_IN_TIMEOUT, cancel_rx)
+            .wait_for_callback(auth_req.csrf_state.secret(), SIGN_IN_TIMEOUT, cancel_rx)
             .await?;
 
         let tokens = oidc::exchange_code(
             &self.client,
-            &discovery.token_endpoint,
+            &discovery,
             &self.config.client_id,
             &code,
             &redirect_uri,
-            &pkce.verifier,
+            auth_req.pkce_verifier,
+            &auth_req.nonce,
             self.config.audience.as_deref(),
         )
         .await?;
@@ -372,7 +376,32 @@ impl BillingAuthService {
                 return Ok(Some(token.clone()));
             }
         }
+        self.refresh_under_lock(&mut session).await
+    }
 
+    /// Forces a token refresh after an upstream `401` for `rejected_token`.
+    /// If another task already rotated the token while waiting for the lock,
+    /// returns that newer token without issuing a duplicate refresh request.
+    pub async fn force_refresh_access_token(
+        &self,
+        rejected_token: &str,
+    ) -> Result<Option<String>, AppError> {
+        let mut session = self.session.lock().await;
+        if let (Some(current), Some(expires_at)) = (&session.access_token, session.expires_at) {
+            if current != rejected_token && Instant::now() + ACCESS_TOKEN_REFRESH_SKEW < expires_at
+            {
+                return Ok(Some(current.clone()));
+            }
+        }
+        session.access_token = None;
+        session.expires_at = None;
+        self.refresh_under_lock(&mut session).await
+    }
+
+    async fn refresh_under_lock(
+        &self,
+        session: &mut SessionState,
+    ) -> Result<Option<String>, AppError> {
         let Some(refresh_token) = self.read_refresh_token().await? else {
             session.access_token = None;
             session.expires_at = None;
@@ -395,7 +424,7 @@ impl BillingAuthService {
 
         let refreshed = oidc::refresh_tokens(
             &self.client,
-            &discovery.token_endpoint,
+            &discovery,
             &self.config.client_id,
             &refresh_token,
             self.config.audience.as_deref(),
@@ -414,7 +443,7 @@ impl BillingAuthService {
                     }
                 }
                 let access = tokens.access_token.clone();
-                apply_tokens(&mut session, tokens);
+                apply_tokens(session, tokens);
                 Ok(Some(access))
             }
             Err(TokenError::InvalidGrant(message)) => {
@@ -438,9 +467,29 @@ impl BillingAuthService {
         if self.config.billing_api_url.trim().is_empty() {
             return Ok(self.status().await);
         }
-        let account =
-            account::fetch_account_info(&self.client, &self.config.billing_api_url, &access_token)
-                .await?;
+        let account = match account::fetch_account_info(
+            &self.client,
+            &self.config.billing_api_url,
+            &access_token,
+        )
+        .await
+        {
+            Ok(info) => info,
+            Err(AccountFetchError::Unauthorized) => {
+                let Some(fresh_token) = self.force_refresh_access_token(&access_token).await?
+                else {
+                    return Ok(self.status().await);
+                };
+                account::fetch_account_info(
+                    &self.client,
+                    &self.config.billing_api_url,
+                    &fresh_token,
+                )
+                .await
+                .map_err(AppError::from)?
+            }
+            Err(AccountFetchError::Other(error)) => return Err(error),
+        };
         {
             let mut session = self.session.lock().await;
             session.account = Some(account.clone());
@@ -469,14 +518,9 @@ impl BillingAuthService {
             None => None,
         };
 
-        if let (Some(token), Some(endpoint)) = (
-            refresh_token.as_deref(),
-            discovery
-                .as_ref()
-                .and_then(|d| d.revocation_endpoint.as_deref()),
-        ) {
+        if let (Some(token), Some(discovery)) = (refresh_token.as_deref(), discovery.as_ref()) {
             if let Err(error) =
-                oidc::revoke_token(&self.client, endpoint, &self.config.client_id, token).await
+                oidc::revoke_token(&self.client, discovery, &self.config.client_id, token).await
             {
                 log::warn!("Could not revoke billing refresh token: {error}");
             }
@@ -606,6 +650,23 @@ mod tests {
         assert!(parse_redirect_ports("").is_empty());
     }
 
+    #[test]
+    fn resolve_env_prefers_runtime_over_compile_time() {
+        let key = "TYCO_TEST_RESOLVE_ENV_VAR";
+        std::env::remove_var(key);
+        assert_eq!(
+            resolve_env_value(key, Some(" https://compile.example ")).as_deref(),
+            Some("https://compile.example")
+        );
+        assert_eq!(resolve_env_value(key, Some("   ")), None);
+        std::env::set_var(key, " https://runtime.example ");
+        assert_eq!(
+            resolve_env_value(key, Some("https://compile.example")).as_deref(),
+            Some("https://runtime.example")
+        );
+        std::env::remove_var(key);
+    }
+
     async fn spawn_mock_oidc() -> (
         String,
         Arc<Mutex<Vec<(String, String)>>>,
@@ -624,19 +685,49 @@ mod tests {
                 let Ok((mut stream, _)) = listener.accept().await else {
                     break;
                 };
-                let mut buf = vec![0u8; 8192];
-                let Ok(n) = stream.read(&mut buf).await else {
+                let mut buf = Vec::with_capacity(4096);
+                let mut chunk = [0u8; 4096];
+                let header_end = loop {
+                    let Ok(n) = stream.read(&mut chunk).await else {
+                        break None;
+                    };
+                    if n == 0 {
+                        break None;
+                    }
+                    buf.extend_from_slice(&chunk[..n]);
+                    if let Some(pos) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+                        break Some(pos + 4);
+                    }
+                };
+                let Some(header_end) = header_end else {
                     continue;
                 };
-                if n == 0 {
-                    continue;
+                let headers_str = String::from_utf8_lossy(&buf[..header_end]).into_owned();
+                let content_length = headers_str
+                    .lines()
+                    .find_map(|line| {
+                        let (name, val) = line.split_once(':')?;
+                        name.eq_ignore_ascii_case("content-length")
+                            .then(|| val.trim().parse::<usize>().ok())?
+                    })
+                    .unwrap_or(0);
+                while buf.len() < header_end + content_length {
+                    let Ok(n) = stream.read(&mut chunk).await else {
+                        break;
+                    };
+                    if n == 0 {
+                        break;
+                    }
+                    buf.extend_from_slice(&chunk[..n]);
                 }
-                let raw = String::from_utf8_lossy(&buf[..n]);
-                let first_line = raw.lines().next().unwrap_or_default();
+                let first_line = headers_str.lines().next().unwrap_or_default();
                 let mut parts = first_line.split_whitespace();
                 let method = parts.next().unwrap_or_default();
                 let path = parts.next().unwrap_or_default();
-                let body = raw.split("\r\n\r\n").nth(1).unwrap_or_default().to_owned();
+                let body = String::from_utf8_lossy(
+                    &buf[header_end..(header_end + content_length).min(buf.len())],
+                )
+                .into_owned();
                 calls_for_server
                     .locked()
                     .push((format!("{method} {path}"), body.clone()));
@@ -648,29 +739,54 @@ mod tests {
                             "issuer": issuer_for_server,
                             "authorization_endpoint": format!("{issuer_for_server}/authorize"),
                             "token_endpoint": format!("{issuer_for_server}/token"),
-                            "revocation_endpoint": format!("{issuer_for_server}/revoke")
+                            "jwks_uri": format!("{issuer_for_server}/jwks"),
+                            "revocation_endpoint": format!("{issuer_for_server}/revoke"),
+                            "response_types_supported": ["code"],
+                            "subject_types_supported": ["public"],
+                            "id_token_signing_alg_values_supported": ["RS256"]
                         })
                         .to_string(),
                     ),
+                    ("GET", "/jwks") => ("200 OK", serde_json::json!({ "keys": [] }).to_string()),
                     ("POST", "/token") => {
-                        token_counter += 1;
-                        let access = format!("access-{token_counter}");
-                        let refresh = format!("refresh-{token_counter}");
-                        let expires_in = if body.contains("grant_type=authorization_code") {
-                            1u64
+                        if body.contains("refresh_token=trigger-invalid-request") {
+                            (
+                                "400 Bad Request",
+                                serde_json::json!({
+                                    "error": "invalid_request",
+                                    "error_description": "temporary bad request"
+                                })
+                                .to_string(),
+                            )
+                        } else if body.contains("refresh_token=trigger-invalid-grant") {
+                            (
+                                "400 Bad Request",
+                                serde_json::json!({
+                                    "error": "invalid_grant",
+                                    "error_description": "revoked"
+                                })
+                                .to_string(),
+                            )
                         } else {
-                            3600u64
-                        };
-                        (
-                            "200 OK",
-                            serde_json::json!({
-                                "access_token": access,
-                                "refresh_token": refresh,
-                                "expires_in": expires_in,
-                                "token_type": "Bearer"
-                            })
-                            .to_string(),
-                        )
+                            token_counter += 1;
+                            let access = format!("access-{token_counter}");
+                            let refresh = format!("refresh-{token_counter}");
+                            let expires_in = if body.contains("grant_type=authorization_code") {
+                                1u64
+                            } else {
+                                3600u64
+                            };
+                            (
+                                "200 OK",
+                                serde_json::json!({
+                                    "access_token": access,
+                                    "refresh_token": refresh,
+                                    "expires_in": expires_in,
+                                    "token_type": "Bearer"
+                                })
+                                .to_string(),
+                            )
+                        }
                     }
                     ("POST", "/revoke") => ("200 OK", String::new()),
                     ("GET", "/api/v1/me") => (
@@ -678,6 +794,7 @@ mod tests {
                         serde_json::json!({
                             "accountId": "acc-1",
                             "email": "user@example.com",
+                            "emailVerified": true,
                             "displayName": "Test User",
                             "status": "active",
                             "products": [{
@@ -770,10 +887,14 @@ mod tests {
         assert!(calls.locked().iter().any(|(req, body)| req == "POST /token"
             && body.contains("grant_type=authorization_code")
             && !body.contains("resource=")));
-        assert!(calls
-            .locked()
-            .iter()
-            .any(|(req, body)| req == "POST /revoke" && body.contains("token=refresh-2")));
+        assert!(
+            calls
+                .locked()
+                .iter()
+                .any(|(req, body)| req == "POST /revoke" && body.contains("token=refresh-2")),
+            "unexpected calls: {:?}",
+            *calls.locked()
+        );
 
         server_task.abort();
     }
@@ -828,6 +949,82 @@ mod tests {
         let second_res = second.await.unwrap();
         assert!(matches!(second_res, Err(AppError::Failed(_))));
         assert_eq!(service.status().await.state, BillingAuthState::SignedOut);
+
+        server_task.abort();
+    }
+
+    #[tokio::test]
+    async fn integration_refresh_preserves_token_on_invalid_request_and_clears_on_invalid_grant() {
+        let (issuer, _calls, server_task) = spawn_mock_oidc().await;
+        let vault = Arc::new(MemoryVault::default());
+        vault
+            .set(REFRESH_TOKEN_KEY, "trigger-invalid-request")
+            .unwrap();
+        let service = BillingAuthService::new(
+            BillingAuthConfig {
+                issuer,
+                client_id: "tyco".into(),
+                audience: Some("default".into()),
+                scopes: "openid profile email offline_access".into(),
+                redirect_ports: Vec::new(),
+                billing_api_url: String::new(),
+            },
+            Some(vault.clone()),
+        )
+        .unwrap();
+
+        let err = service.get_valid_access_token().await;
+        assert!(matches!(err, Err(AppError::ServiceUnavailable(_))));
+        assert_eq!(
+            vault.get(REFRESH_TOKEN_KEY).unwrap().as_deref(),
+            Some("trigger-invalid-request")
+        );
+
+        vault
+            .set(REFRESH_TOKEN_KEY, "trigger-invalid-grant")
+            .unwrap();
+        let cleared = service.get_valid_access_token().await.unwrap();
+        assert_eq!(cleared, None);
+        assert_eq!(vault.get(REFRESH_TOKEN_KEY).unwrap(), None);
+
+        server_task.abort();
+    }
+
+    #[tokio::test]
+    async fn integration_force_refresh_reuses_token_rotated_by_peer() {
+        let (issuer, calls, server_task) = spawn_mock_oidc().await;
+        let vault = Arc::new(MemoryVault::default());
+        vault.set(REFRESH_TOKEN_KEY, "initial-rt").unwrap();
+        let service = BillingAuthService::new(
+            BillingAuthConfig {
+                issuer,
+                client_id: "tyco".into(),
+                audience: Some("default".into()),
+                scopes: "openid profile email offline_access".into(),
+                redirect_ports: Vec::new(),
+                billing_api_url: String::new(),
+            },
+            Some(vault),
+        )
+        .unwrap();
+
+        let first = service
+            .force_refresh_access_token("stale-at")
+            .await
+            .unwrap();
+        assert_eq!(first.as_deref(), Some("access-1"));
+        let second = service
+            .force_refresh_access_token("stale-at")
+            .await
+            .unwrap();
+        assert_eq!(second.as_deref(), Some("access-1"));
+
+        let token_posts = calls
+            .locked()
+            .iter()
+            .filter(|(req, _)| req == "POST /token")
+            .count();
+        assert_eq!(token_posts, 1);
 
         server_task.abort();
     }

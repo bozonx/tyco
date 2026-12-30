@@ -26,7 +26,9 @@
     "insertIntoApp": "În {app}",
     "insertIntoAppTitle": "Inserează în {app}"
   },
-  "app": { "title": "TyCo" },
+  "app": {
+    "title": "TyCo"
+  },
   "chat": {
     "addFile": "Atașează un fișier",
     "alertCaution": "Atenție",
@@ -240,7 +242,9 @@
       "pickSome": "Selectate",
       "openSettings": "Configurează comenzile"
     },
-    "replyBlocks": { "toolLabel": "Blocuri de răspuns" },
+    "replyBlocks": {
+      "toolLabel": "Blocuri de răspuns"
+    },
     "http": {
       "accessInternetHttp": "Internet prin HTTP necriptat",
       "accessInternetHttps": "Internet prin HTTPS",
@@ -730,7 +734,9 @@
     "unavailable": "Furnizorul nu poate fi accesat",
     "unknown": "Cererea către AI a eșuat",
     "insufficientCredits": "Credite insuficiente în contul de facturare.",
-    "entitlementDenied": "Planul tău nu permite accesul la acest model sau funcție."
+    "entitlementDenied": "Planul tău nu permite accesul la acest model sau funcție.",
+    "emailNotVerified": "Vă rugăm să vă verificați adresa de e-mail și să încercați din nou.",
+    "accountSuspended": "Contul dvs. de facturare a fost suspendat."
   },
   "menu": {
     "repeatGlobalHotkey": "Apasă din nou comanda rapidă globală {hotkey} pentru a efectua acțiunea principală.",
@@ -814,17 +820,25 @@
     "cancelled": "Anulat",
     "done": "Gata",
     "emptyResult": "Modelul a returnat un rezultat gol",
-    "failed": { "correction": "Corectarea a eșuat" },
+    "failed": {
+      "correction": "Corectarea a eșuat"
+    },
     "focusChanged": "Între timp fereastra s-a schimbat, așa că rezultatul a fost copiat în clipboard",
     "noSelection": "Nu este selectat nimic",
     "noTarget": "Nicio fereastră de aplicație nu are focusul",
     "resultInClipboard": "Rezultatul este în clipboard",
-    "review": { "correction": "Corectura trebuie verificată" },
+    "review": {
+      "correction": "Corectura trebuie verificată"
+    },
     "reviewInHistory": "Corectura schimbă mai mult decât ortografia, așa că selecția a fost lăsată neschimbată. Verificați-o în istoric.",
     "selectionChanged": "Între timp selecția s-a schimbat, așa că rezultatul a fost copiat în clipboard",
     "terminalSelection": "O selecție dintr-un terminal nu poate fi înlocuită, așa că rezultatul a fost copiat în clipboard",
-    "unchanged": { "correction": "Nu s-au găsit greșeli" },
-    "working": { "correction": "Se corectează…" }
+    "unchanged": {
+      "correction": "Nu s-au găsit greșeli"
+    },
+    "working": {
+      "correction": "Se corectează…"
+    }
   },
   "settings": {
     "accessAllow": "Fără întrebări",
@@ -1589,9 +1603,12 @@
     "llmBuiltinModels": "Modele integrate",
     "llmBuiltinModelsHint": "Modele comerciale incluse în contul tău.",
     "llmLocalConnections": "Modele locale",
-    "llmLocalConnectionsHint": "Conectează servere locale sau proprii precum Ollama."
+    "llmLocalConnectionsHint": "Conectează servere locale sau proprii precum Ollama.",
+    "billingEmailNotVerified": "Vă rugăm să vă verificați adresa de e-mail pentru a utiliza funcțiile de facturare."
   },
-  "shortcuts": { "insertIntoEditor": "Inserează în editor" },
+  "shortcuts": {
+    "insertIntoEditor": "Inserează în editor"
+  },
   "theme": {
     "auto": "Ca în sistem",
     "dark": "Întunecată",

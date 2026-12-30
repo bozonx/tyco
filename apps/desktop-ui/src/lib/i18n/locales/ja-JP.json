@@ -26,7 +26,9 @@
     "insertIntoApp": "{app} へ",
     "insertIntoAppTitle": "{app} に挿入"
   },
-  "app": { "title": "TyCo" },
+  "app": {
+    "title": "TyCo"
+  },
   "chat": {
     "addFile": "ファイルを添付",
     "alertCaution": "注意",
@@ -240,7 +242,9 @@
       "pickSome": "選択したもの",
       "openSettings": "コマンドを設定"
     },
-    "replyBlocks": { "toolLabel": "返答ブロック" },
+    "replyBlocks": {
+      "toolLabel": "返答ブロック"
+    },
     "http": {
       "accessInternetHttp": "暗号化されていない HTTP のインターネット",
       "accessInternetHttps": "HTTPS のインターネット",
@@ -730,7 +734,9 @@
     "unavailable": "プロバイダーに接続できません",
     "unknown": "AIリクエストに失敗しました",
     "insufficientCredits": "課金アカウントのクレジットが不足しています。",
-    "entitlementDenied": "現在のプランではこのモデルまたは機能を利用できません。"
+    "entitlementDenied": "現在のプランではこのモデルまたは機能を利用できません。",
+    "emailNotVerified": "メールアドレスを確認してからもう一度お試しください。",
+    "accountSuspended": "請求アカウントが一時停止されています。"
   },
   "menu": {
     "repeatGlobalHotkey": "グローバルショートカット {hotkey} をもう一度押すと、主操作を実行できます。",
@@ -814,17 +820,25 @@
     "cancelled": "キャンセルされました",
     "done": "完了",
     "emptyResult": "モデルが空の結果を返しました",
-    "failed": { "correction": "校正に失敗しました" },
+    "failed": {
+      "correction": "校正に失敗しました"
+    },
     "focusChanged": "その間にアクティブウィンドウが変わったため、結果がクリップボードにコピーされました",
     "noSelection": "何も選択されていません",
     "noTarget": "フォーカスされているアプリケーションウィンドウがありません",
     "resultInClipboard": "結果をクリップボードにコピーしました",
-    "review": { "correction": "修正の確認が必要です" },
+    "review": {
+      "correction": "修正の確認が必要です"
+    },
     "reviewInHistory": "修正がスペル以外にも及ぶため、選択テキストはそのままにしました。履歴で確認してください。",
     "selectionChanged": "処理中に選択範囲が変わったため、結果をクリップボードにコピーしました",
     "terminalSelection": "ターミナルの選択範囲は置き換えられないため、結果をクリップボードにコピーしました",
-    "unchanged": { "correction": "修正箇所は見つかりませんでした" },
-    "working": { "correction": "校正中…" }
+    "unchanged": {
+      "correction": "修正箇所は見つかりませんでした"
+    },
+    "working": {
+      "correction": "校正中…"
+    }
   },
   "settings": {
     "accessAllow": "確認なし",
@@ -1589,9 +1603,12 @@
     "llmBuiltinModels": "組み込みモデル",
     "llmBuiltinModelsHint": "アカウントに含まれる商用モデルです。",
     "llmLocalConnections": "ローカルモデル",
-    "llmLocalConnectionsHint": "Ollamaなどのローカルまたはセルフホストサーバーに接続します。"
+    "llmLocalConnectionsHint": "Ollamaなどのローカルまたはセルフホストサーバーに接続します。",
+    "billingEmailNotVerified": "請求機能を使用するにはメールアドレスを確認してください。"
   },
-  "shortcuts": { "insertIntoEditor": "エディターに挿入" },
+  "shortcuts": {
+    "insertIntoEditor": "エディターに挿入"
+  },
   "theme": {
     "auto": "システム設定に従う",
     "dark": "ダーク",
@@ -1789,7 +1806,11 @@
     "clickToFocus": "クリックして続行",
     "moveOverlay": "ドラッグして移動",
     "cyclePosition": "位置：{position} (Alt+P)",
-    "position": { "center": "中央", "right": "右", "bottomRight": "右下" },
+    "position": {
+      "center": "中央",
+      "right": "右",
+      "bottomRight": "右下"
+    },
     "collapseRecording": "録音バーを折りたたむ",
     "expandRecording": "録音バーを展開"
   },

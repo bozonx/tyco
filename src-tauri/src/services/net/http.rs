@@ -2,9 +2,16 @@ use crate::errors::AppError;
 use base64::Engine;
 use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
+use std::future::Future;
+use std::pin::Pin;
 use std::sync::Arc;
 use tokio::sync::Semaphore;
 use ts_rs::TS;
+
+/// Optional async hook invoked once when an upstream request returns HTTP 401.
+/// Returning `Some(next)` retries the request once with the refreshed headers/URL.
+pub type UnauthorizedRetry =
+    Arc<dyn Fn() -> Pin<Box<dyn Future<Output = Option<PreparedRequest>> + Send>> + Send + Sync>;
 
 use super::request::PreparedRequest;
 use super::{EventSink, HTTP_CHUNK_SIZE, READ_TIMEOUT};
@@ -112,6 +119,8 @@ pub fn parse_method(method: &str) -> Result<reqwest::Method, AppError> {
 
 /// Sends one request and streams its response into `sink`. Every outcome ends
 /// with exactly one `End` or `Error`, unless the listener is gone first.
+#[cfg(test)]
+#[allow(clippy::too_many_arguments)]
 pub async fn run_fetch_controlled<S: EventSink>(
     client: &reqwest::Client,
     method: reqwest::Method,
@@ -121,15 +130,44 @@ pub async fn run_fetch_controlled<S: EventSink>(
     chunk_permits: Option<Arc<Semaphore>>,
     response_limit_bytes: usize,
 ) {
-    let mut builder = client.request(method, prepared.url);
-    for (name, value) in &prepared.headers {
-        builder = builder.header(name, value);
-    }
-    if let Some(body) = body {
-        builder = builder.body(body);
-    }
+    run_fetch_controlled_with_retry(
+        client,
+        method,
+        prepared,
+        body,
+        sink,
+        chunk_permits,
+        response_limit_bytes,
+        None,
+    )
+    .await;
+}
 
-    let response = match builder.send().await {
+/// Same as `run_fetch_controlled`, retrying once when the first response is 401
+/// and `on_unauthorized` supplies refreshed request credentials.
+#[allow(clippy::too_many_arguments)]
+pub async fn run_fetch_controlled_with_retry<S: EventSink>(
+    client: &reqwest::Client,
+    method: reqwest::Method,
+    prepared: PreparedRequest,
+    body: Option<Vec<u8>>,
+    sink: &S,
+    chunk_permits: Option<Arc<Semaphore>>,
+    response_limit_bytes: usize,
+    on_unauthorized: Option<UnauthorizedRetry>,
+) {
+    let send = |prepared: PreparedRequest, body: Option<Vec<u8>>| {
+        let mut builder = client.request(method.clone(), prepared.url);
+        for (name, value) in &prepared.headers {
+            builder = builder.header(name, value);
+        }
+        if let Some(body) = body {
+            builder = builder.body(body);
+        }
+        builder.send()
+    };
+
+    let response = match send(prepared, body.clone()).await {
         Ok(response) => response,
         Err(error) => {
             sink.send_event(&FetchEvent::Error {
@@ -137,6 +175,28 @@ pub async fn run_fetch_controlled<S: EventSink>(
             });
             return;
         }
+    };
+
+    let response = if response.status() == reqwest::StatusCode::UNAUTHORIZED {
+        if let Some(retry) = on_unauthorized {
+            if let Some(next_prepared) = retry().await {
+                match send(next_prepared, body).await {
+                    Ok(retried) => retried,
+                    Err(error) => {
+                        sink.send_event(&FetchEvent::Error {
+                            message: describe(&error),
+                        });
+                        return;
+                    }
+                }
+            } else {
+                response
+            }
+        } else {
+            response
+        }
+    } else {
+        response
     };
 
     let status = response.status();
@@ -682,6 +742,77 @@ mod tests {
             panic!("{events:?}");
         };
         assert_eq!(event["type"], "error");
+    }
+
+    #[tokio::test]
+    async fn integration_retries_once_on_401_when_retry_hook_provides_fresh_request() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            for _ in 0..2 {
+                let Ok((mut stream, _)) = listener.accept().await else {
+                    break;
+                };
+                let mut buf = vec![0u8; 4096];
+                let n = stream.read(&mut buf).await.unwrap();
+                let req = String::from_utf8_lossy(&buf[..n]);
+                let (status, body) = if req.contains("Bearer fresh-token") {
+                    ("200 OK", "ok")
+                } else {
+                    ("401 Unauthorized", "expired")
+                };
+                let resp = format!(
+                    "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                stream.write_all(resp.as_bytes()).await.unwrap();
+            }
+        });
+
+        let url = format!("http://{address}/models");
+        let initial = prepare(
+            Protocol::Http,
+            &url,
+            &[("authorization".into(), "Bearer stale-token".into())],
+            &Secrets::new(),
+        )
+        .unwrap();
+        let retry_url = url.clone();
+        let retry: UnauthorizedRetry = Arc::new(move || {
+            let retry_url = retry_url.clone();
+            Box::pin(async move {
+                prepare(
+                    Protocol::Http,
+                    &retry_url,
+                    &[("authorization".into(), "Bearer fresh-token".into())],
+                    &Secrets::new(),
+                )
+                .ok()
+            })
+        });
+        let sink = RecordingSink::default();
+        run_fetch_controlled_with_retry(
+            &crate::services::net::client_builder().build().unwrap(),
+            reqwest::Method::GET,
+            initial,
+            None,
+            &sink,
+            None,
+            MAX_RESPONSE_BODY_BYTES,
+            Some(retry),
+        )
+        .await;
+        server.await.unwrap();
+
+        let events = sink.take();
+        assert!(events.iter().any(|event| matches!(
+            event,
+            Recorded::Event(value) if value["type"] == "head" && value["status"] == 200
+        )));
+        assert!(!events.iter().any(|event| matches!(
+            event,
+            Recorded::Event(value) if value["type"] == "head" && value["status"] == 401
+        )));
     }
 
     #[test]

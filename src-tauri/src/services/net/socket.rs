@@ -63,23 +63,41 @@ pub enum SocketEvent {
     Error { message: String },
 }
 
-pub async fn connect(prepared: &PreparedRequest, protocols: &[String]) -> Result<Socket, String> {
+#[derive(Debug, Clone)]
+pub enum ConnectError {
+    Unauthorized(String),
+    Other(String),
+}
+
+impl std::fmt::Display for ConnectError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ConnectError::Unauthorized(msg) | ConnectError::Other(msg) => f.write_str(msg),
+        }
+    }
+}
+
+pub async fn connect(
+    prepared: &PreparedRequest,
+    protocols: &[String],
+) -> Result<Socket, ConnectError> {
     let mut request = prepared
         .url
         .as_str()
         .into_client_request()
-        .map_err(|error| error.to_string())?;
+        .map_err(|error| ConnectError::Other(error.to_string()))?;
     let headers = request.headers_mut();
     for (name, value) in &prepared.headers {
         let name = tokio_tungstenite::tungstenite::http::HeaderName::from_bytes(name.as_bytes())
-            .map_err(|error| format!("Invalid header \"{name}\": {error}"))?;
-        let value = HeaderValue::from_str(value)
-            .map_err(|error| format!("Invalid value for header \"{name}\": {error}"))?;
+            .map_err(|error| ConnectError::Other(format!("Invalid header \"{name}\": {error}")))?;
+        let value = HeaderValue::from_str(value).map_err(|error| {
+            ConnectError::Other(format!("Invalid value for header \"{name}\": {error}"))
+        })?;
         headers.append(name, value);
     }
     if !protocols.is_empty() {
         let value = HeaderValue::from_str(&protocols.join(", "))
-            .map_err(|error| format!("Invalid subprotocols: {error}"))?;
+            .map_err(|error| ConnectError::Other(format!("Invalid subprotocols: {error}")))?;
         headers.insert("sec-websocket-protocol", value);
     }
 
@@ -93,8 +111,18 @@ pub async fn connect(prepared: &PreparedRequest, protocols: &[String]) -> Result
     .await
     {
         Ok(Ok((socket, _))) => Ok(socket),
-        Ok(Err(error)) => Err(error.to_string()),
-        Err(_) => Err(String::from("WebSocket handshake timed out")),
+        Ok(Err(tokio_tungstenite::tungstenite::Error::Http(resp)))
+            if resp.status() == tokio_tungstenite::tungstenite::http::StatusCode::UNAUTHORIZED =>
+        {
+            Err(ConnectError::Unauthorized(format!(
+                "HTTP error: {}",
+                resp.status()
+            )))
+        }
+        Ok(Err(error)) => Err(ConnectError::Other(error.to_string())),
+        Err(_) => Err(ConnectError::Other(String::from(
+            "WebSocket handshake timed out",
+        ))),
     }
 }
 

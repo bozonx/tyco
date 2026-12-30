@@ -455,6 +455,7 @@ export class FakeDesktopBackend {
         account: {
           accountId: 'acc-test',
           email: 'tester@example.com',
+          emailVerified: true,
           displayName: 'Test User',
           status: 'active',
           products: [

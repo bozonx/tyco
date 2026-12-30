@@ -26,7 +26,9 @@
     "insertIntoApp": "En {app}",
     "insertIntoAppTitle": "Insertar en {app}"
   },
-  "app": { "title": "TyCo" },
+  "app": {
+    "title": "TyCo"
+  },
   "chat": {
     "addFile": "Adjuntar archivo",
     "alertCaution": "Precaución",
@@ -240,7 +242,9 @@
       "pickSome": "Seleccionados",
       "openSettings": "Configurar comandos"
     },
-    "replyBlocks": { "toolLabel": "Bloques de respuesta" },
+    "replyBlocks": {
+      "toolLabel": "Bloques de respuesta"
+    },
     "http": {
       "accessInternetHttp": "Internet por HTTP sin cifrar",
       "accessInternetHttps": "Internet por HTTPS",
@@ -730,7 +734,9 @@
     "unavailable": "No se puede contactar con el proveedor",
     "unknown": "La solicitud a la IA falló",
     "insufficientCredits": "No hay suficientes créditos en tu cuenta de facturación.",
-    "entitlementDenied": "Tu plan no permite acceder a este modelo o función."
+    "entitlementDenied": "Tu plan no permite acceder a este modelo o función.",
+    "emailNotVerified": "Verifica tu dirección de correo electrónico e inténtalo de nuevo.",
+    "accountSuspended": "Tu cuenta de facturación ha sido suspendida."
   },
   "menu": {
     "repeatGlobalHotkey": "Vuelve a pulsar el atajo global {hotkey} para realizar la acción principal.",
@@ -814,17 +820,25 @@
     "cancelled": "Cancelado",
     "done": "Listo",
     "emptyResult": "El modelo devolvió un resultado vacío",
-    "failed": { "correction": "La corrección falló" },
+    "failed": {
+      "correction": "La corrección falló"
+    },
     "focusChanged": "La ventana cambió mientras tanto, así que el resultado se copió al portapapeles",
     "noSelection": "No hay nada seleccionado",
     "noTarget": "Ninguna ventana de aplicación tiene el foco",
     "resultInClipboard": "El resultado está en el portapapeles",
-    "review": { "correction": "La corrección debe revisarse" },
+    "review": {
+      "correction": "La corrección debe revisarse"
+    },
     "reviewInHistory": "La corrección cambia algo más que la ortografía, así que la selección se ha dejado como estaba. Revísala en el historial.",
     "selectionChanged": "La selección cambió mientras tanto, así que el resultado se copió al portapapeles",
     "terminalSelection": "Una selección en un terminal no se puede reemplazar, así que el resultado se copió al portapapeles",
-    "unchanged": { "correction": "No se encontraron errores" },
-    "working": { "correction": "Corrigiendo…" }
+    "unchanged": {
+      "correction": "No se encontraron errores"
+    },
+    "working": {
+      "correction": "Corrigiendo…"
+    }
   },
   "settings": {
     "accessAllow": "Sin preguntar",
@@ -1589,9 +1603,12 @@
     "llmBuiltinModels": "Modelos integrados",
     "llmBuiltinModelsHint": "Modelos comerciales incluidos en tu cuenta.",
     "llmLocalConnections": "Modelos locales",
-    "llmLocalConnectionsHint": "Conecta servidores locales o propios como Ollama."
+    "llmLocalConnectionsHint": "Conecta servidores locales o propios como Ollama.",
+    "billingEmailNotVerified": "Verifica tu dirección de correo electrónico para usar las funciones de facturación."
   },
-  "shortcuts": { "insertIntoEditor": "Insertar en el editor" },
+  "shortcuts": {
+    "insertIntoEditor": "Insertar en el editor"
+  },
   "theme": {
     "auto": "Como en el sistema",
     "dark": "Oscuro",
