@@ -8,6 +8,7 @@ use std::fs::{File, OpenOptions};
 use std::io::{self, BufWriter, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc::{self, SyncSender};
 
 const ENV_VAR: &str = "TYCO_DUMP_STT_AUDIO";
 const HEADER_BYTES: u32 = 44;
@@ -27,12 +28,8 @@ const PATCH_INTERVAL_BYTES: u32 = 32_000;
 
 impl WavDump<BufWriter<File>> {
     /// A dump in the folder `TYCO_DUMP_STT_AUDIO` names, if it is set.
-    pub(crate) fn from_env(sample_rate_hz: u32, channels: u16) -> Option<Self> {
-        let folder = std::env::var_os(ENV_VAR).filter(|value| !value.is_empty())?;
-        let path = dump_path(
-            Path::new(&folder),
-            NEXT_DUMP.fetch_add(1, Ordering::Relaxed),
-        );
+    fn open(folder: &Path, sample_rate_hz: u32, channels: u16) -> Option<Self> {
+        let path = dump_path(folder, NEXT_DUMP.fetch_add(1, Ordering::Relaxed));
         let mut options = OpenOptions::new();
         options.write(true).create_new(true);
         #[cfg(unix)]
@@ -40,7 +37,7 @@ impl WavDump<BufWriter<File>> {
             use std::os::unix::fs::OpenOptionsExt;
             options.mode(0o600);
         }
-        let opened = std::fs::create_dir_all(&folder)
+        let opened = std::fs::create_dir_all(folder)
             .and_then(|()| options.open(&path))
             .and_then(|file| Self::new(BufWriter::new(file), sample_rate_hz, channels));
         match opened {
@@ -148,21 +145,43 @@ impl<W: Write + Seek> Drop for WavDump<W> {
     }
 }
 
-/// A dump that stops at its first failed write.
-pub(crate) struct CaptureDump(Option<WavDump<BufWriter<File>>>);
+/// The diagnostic writer never blocks the capture or buffers indefinitely.
+pub(crate) struct CaptureDump(Option<SyncSender<Vec<u8>>>);
 
 impl CaptureDump {
     pub(crate) fn from_env(sample_rate_hz: u32, channels: u16) -> Self {
-        Self(WavDump::from_env(sample_rate_hz, channels))
+        let Some(folder) = std::env::var_os(ENV_VAR).filter(|value| !value.is_empty()) else {
+            return Self(None);
+        };
+        let (send, chunks) = mpsc::sync_channel::<Vec<u8>>(16);
+        let started = std::thread::Builder::new()
+            .name("tyco-audio-dump".into())
+            .spawn(move || {
+                if let Some(mut dump) = WavDump::open(Path::new(&folder), sample_rate_hz, channels)
+                {
+                    for bytes in chunks {
+                        if let Err(error) = dump.push(&bytes) {
+                            log::warn!("The audio dump stopped: {error}");
+                            break;
+                        }
+                    }
+                }
+            });
+        if let Err(error) = started {
+            log::warn!("Could not start the audio dump: {error}");
+            return Self(None);
+        }
+        Self(Some(send))
     }
 
     pub(crate) fn push(&mut self, bytes: &[u8]) {
-        let Some(dump) = self.0.as_mut() else {
-            return;
-        };
-        if let Err(error) = dump.push(bytes) {
-            log::warn!("The audio dump stopped: {error}");
-            self.0 = None;
+        if let Some(send) = &self.0 {
+            if let Err(error) = send.try_send(bytes.to_vec()) {
+                if matches!(error, mpsc::TrySendError::Full(_)) {
+                    log::warn!("The audio dump stopped because the disk did not keep up");
+                }
+                self.0 = None;
+            }
         }
     }
 }
@@ -197,7 +216,7 @@ mod tests {
     #[test]
     fn without_the_variable_nothing_is_dumped() {
         if std::env::var_os(ENV_VAR).is_none() {
-            assert!(WavDump::from_env(16_000, 1).is_none());
+            assert!(CaptureDump::from_env(16_000, 1).0.is_none());
         }
     }
 }

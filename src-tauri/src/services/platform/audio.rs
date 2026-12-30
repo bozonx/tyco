@@ -24,6 +24,7 @@ mod wasapi;
 /// Whatever keeps a capture running; dropping it ends the capture.
 pub(crate) type CaptureStream = Box<dyn Any>;
 
+#[derive(Clone)]
 pub(crate) struct SystemAudioSource {
     pub microphone_id: Option<String>,
     pub is_microphone_muted: Arc<AtomicBool>,
@@ -98,6 +99,9 @@ impl AudioSource for SystemAudioSource {
         source: &CaptureSource,
         stop_flag: &Arc<AtomicBool>,
     ) -> PendingOpen<Self::Stream> {
+        if *source == CaptureSource::MicrophoneAndSystemMix {
+            return self.begin_open_mix();
+        }
         if !matches!(
             source,
             CaptureSource::SystemMix | CaptureSource::Application { .. }
@@ -128,6 +132,74 @@ impl AudioSource for SystemAudioSource {
                     "The playback source failed to open".into(),
                 ))),
             }
+        })
+    }
+}
+
+/// CPAL streams stay on their opening thread. Only their context and a
+/// handle that releases them cross over to the running capture.
+struct MixedSourceWorker {
+    release: Option<std::sync::mpsc::Sender<()>>,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
+
+impl Drop for MixedSourceWorker {
+    fn drop(&mut self) {
+        self.release.take();
+        if let Some(thread) = self.thread.take() {
+            super::super::voice::join_within(
+                thread,
+                std::time::Duration::from_secs(2),
+                "mixed source",
+            );
+        }
+    }
+}
+
+impl SystemAudioSource {
+    fn begin_open_mix(&self) -> PendingOpen<CaptureStream> {
+        use std::sync::mpsc;
+        let system = self.clone();
+        let stop = Arc::new(AtomicBool::new(false));
+        let (send_opened, opened) = mpsc::sync_channel(1);
+        let (release, released) = mpsc::channel::<()>();
+        let thread = std::thread::Builder::new()
+            .name("tyco-open-mixed-source".into())
+            .spawn(
+                move || match system.open(&CaptureSource::MicrophoneAndSystemMix, &stop) {
+                    Ok(capture) => {
+                        if send_opened
+                            .send(Ok((capture.context, capture.output_sample_rate_hz)))
+                            .is_ok()
+                        {
+                            let _ = released.recv();
+                        }
+                        drop(capture.stream);
+                    }
+                    Err(error) => {
+                        let _ = send_opened.send(Err(error));
+                    }
+                },
+            );
+        let mut thread = match thread {
+            Ok(thread) => Some(thread),
+            Err(error) => return Box::new(move || Some(Err(AppError::Failed(error.to_string())))),
+        };
+        let mut release = Some(release);
+        Box::new(move || match opened.try_recv() {
+            Ok(Ok((context, output_sample_rate_hz))) => Some(Ok(OpenedCapture {
+                stream: Box::new(MixedSourceWorker {
+                    release: release.take(),
+                    thread: thread.take(),
+                }),
+                context,
+                output_sample_rate_hz,
+            })),
+            Ok(Err(error)) => Some(Err(error)),
+            Err(mpsc::TryRecvError::Empty) => None,
+            Err(mpsc::TryRecvError::Disconnected) => Some(Err(AppError::Failed(
+                "The mixed source failed to open".into(),
+            ))),
         })
     }
 }

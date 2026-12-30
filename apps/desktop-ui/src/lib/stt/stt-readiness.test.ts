@@ -1,7 +1,7 @@
-import type { SttProvider } from '@tyco/shared'
+import { DEFAULT_USER_CONFIG, type SttProvider } from '@tyco/shared'
 import { describe, expect, it, vi } from 'vitest'
 
-import { assertSttKeyAvailable } from './stt-readiness'
+import { assertSttKeyAvailable, resolveReadySttModel } from './stt-readiness'
 
 describe('STT key readiness', () => {
   const translate = vi.fn(
@@ -56,5 +56,22 @@ describe('STT key readiness', () => {
     expect(() =>
       assertSttKeyAvailable({}, 'toString' as SttProvider, translate)
     ).toThrow('toast.voiceKeyMissing: toString')
+  })
+  it('opens a self-hosted connection without refreshing the keychain', async () => {
+    const config = structuredClone(DEFAULT_USER_CONFIG.stt)
+    config.provider = 'sherpaOnnx'
+    config.providers.sherpaOnnx = { baseUrl: 'ws://localhost:6006' }
+    const refreshSecrets = vi.fn()
+    await expect(
+      resolveReadySttModel(config, {
+        refreshSecrets,
+        getSecrets: () => ({}),
+        translate,
+      })
+    ).resolves.toMatchObject({
+      hasApiKey: false,
+      model: { baseUrl: 'ws://localhost:6006' },
+    })
+    expect(refreshSecrets).not.toHaveBeenCalled()
   })
 })

@@ -89,4 +89,33 @@ describe('input-devices', () => {
     expect(onError).toHaveBeenCalledWith('Device disconnected')
     expect(onStopped).toHaveBeenCalledTimes(2)
   })
+  it('stops a late microphone test after cancellation, including a rejected cleanup', async () => {
+    let finishOpening: () => void = () => undefined
+    const opened = new Promise((resolve) => {
+      finishOpening = () =>
+        resolve({ sampleRate: 16_000, channels: 1, sessionId: 42 })
+    })
+    const fake = createFakeNetIpc({
+      start_voice_capture: () => opened,
+      stop_voice_capture: () => {
+        throw new Error('Device disconnected during cleanup')
+      },
+    })
+    const tester = createMicrophoneTester({
+      ipc: fake.ipc,
+      onStopped: vi.fn(),
+      onError: vi.fn(),
+    })
+
+    const start = tester.start()
+    await vi.waitFor(() =>
+      expect(fake.callsOf('start_voice_capture')).toHaveLength(1)
+    )
+    await tester.stop()
+    finishOpening()
+    await start
+    expect(fake.callsOf('stop_voice_capture').map((call) => call.args)).toEqual(
+      [{ sessionId: 42 }]
+    )
+  })
 })

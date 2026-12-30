@@ -605,10 +605,9 @@ natively: PipeWire on Linux (`audio/pipewire.rs`: a source node, the monitors
 of the device sinks, or every output stream of one application, mixed by
 `voice/mixer.rs`) and WASAPI on Windows (`audio/wasapi.rs`: a capture
 endpoint, process loopback or every active render endpoint). PipeWire takes
-the sinks with a `device.id`: a virtual sink (an equalizer such as
-EasyEffects, a filter chain) feeds a device sink, and both monitors would
-hear the same sound a little apart. Virtual sinks count only when there is
-no device sink. A node or endpoint that keeps failing is left out while it
+the sinks with a `device.id` and independent virtual sinks. It follows graph
+links from a virtual sink to exclude it when a device sink already receives
+its output. A node or endpoint that keeps failing is left out while it
 exists; the capture fails only when nothing it should record works. The microphone
 list is what the system sound settings show: PipeWire source nodes (`Audio/Source`,
 `Audio/Source/Virtual`, `Audio/Duplex`) by `node.name` and description, or
@@ -638,8 +637,8 @@ and the device stays closed. A successful mute command acknowledges release
 of the stream handle. An open or capture failure mutes the channel and emits
 `microphoneFailed`; the playback clock continues filling gaps when needed.
 While the user keeps the microphone on, the worker tries a failed one again
-(after 2 s, doubling up to 30 s) and emits `microphoneRestored` once it
-records; the webview turns the channel back on. Any mute or unmute request
+(after 2 s, doubling up to 30 s) and emits `microphoneRestored` once the
+input delivers samples; the webview turns the channel back on. Any mute or unmute request
 from the user ends these retries.
 A microphone that delivers only digital zeros (below -120 dBFS) for 3 s while
 unmuted, typically one muted in hardware or blocked by the system's privacy
@@ -683,11 +682,15 @@ sends. `dialog.isRecordingMixedDown`, off by default, writes the two channels
 as one by summing with a lookahead limiter (`RecordingSink::push`). Both are read from the
 config when the recording starts (`models::user_config::dialog_recording`). For a
 lossless copy set `TYCO_DUMP_STT_AUDIO=<folder>` before starting the app:
-every capture, dictation included, also writes a WAV of the bytes it sends
-(`voice/debug_dump.rs`). The encoder runs
+every capture, including dictation and microphone testing, writes a WAV of
+the bytes it sends (`voice/debug_dump.rs`). The WAV writer runs off the capture
+thread, stops if its queue fills or the RIFF limit is reached, and keeps its
+files separately from the history. The Opus encoder runs
 on a thread of its own behind a bounded queue (`RecordingSink`). Chunks that
 do not fit a full queue are owed and sent as silence when it frees or when
-the recording closes. The writer drains queued audio, then writes any owed
+the recording closes. A gap sends `recordingGap` so the history marks that
+file incomplete while the writer keeps recording. The writer drains queued
+audio, then writes any owed
 silence and the final limiter samples in order; a recording that failed ends
 at its last audio, without the silence it was owed. A gap over one minute or a failed write stops the
 recording only and sends `recordingFailed` on the audio channel, and the
@@ -698,19 +701,17 @@ names a recording by its file name (a `Dialog` entry with a `recordingFile`
 is stored even without text, so the file stays reachable);
 `check_dialog_recordings` and
 `discard_dialog_recording` accept only names of that pattern.
-The history plays a recording inline with `<audio>`. On Windows,
-`services/media_protocol.rs` serves `http://tyco-media.localhost` with range
-responses of up to 2 MiB. On Linux, the GStreamer media pipeline receives a
-URL from `dialog_recording_stream_url`. The recording service binds to
+The history plays a recording inline with `<audio>` using the URL from
+`dialog_recording_stream_url`. The recording service binds to
 `127.0.0.1` on an ephemeral port, requires an unguessable path prefix, and
-streams complete or range responses from disk in 64 KiB blocks. Both
-routes accept recording identifiers and names and serve only finalized
-recordings. Ogg/Opus
+streams complete or range responses from disk in 64 KiB blocks. The service
+accepts recording identifiers and names and serves only finalized recordings. Ogg/Opus
 plays in WebView2 and in WebKitGTK with the base GStreamer plugins; the
 AppImage bundles them (`bundle.linux.appimage.bundleMediaFramework`). The
 history offers no playback while any capture runs: every capture publishes
 `app://voice-audio-level` to all windows, which
-`lib/voice/sound-capture-activity.ts` reads as a capture running. A dialog
+`lib/voice/sound-capture-activity.ts` follows by session ID and explicit active
+state. A dialog
 stopped while its capture starts never names its recording in an entry: the
 webview discards the file (`onCaptureAbandoned`).
 The dialog's subtitles are a window of their own, `subtitles`

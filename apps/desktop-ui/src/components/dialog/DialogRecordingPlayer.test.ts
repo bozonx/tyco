@@ -59,7 +59,7 @@ describe('DialogRecordingPlayer.vue', () => {
     )
   })
 
-  it('starts playback when play button is clicked and shows seekbar and speeds', async () => {
+  it('applies native duration, seek and speed controls to the audio element', async () => {
     desktop.backend.handle(
       'dialog_recording_stream_url',
       () =>
@@ -78,10 +78,31 @@ describe('DialogRecordingPlayer.vue', () => {
     await vi.waitFor(() => {
       expect(wrapper.find('audio').exists()).toBe(true)
     })
-    expect(wrapper.find('.history-player-seek').exists()).toBe(true)
+    const audio = wrapper.get<HTMLAudioElement>('audio')
+    const seek = wrapper.get<HTMLInputElement>('.history-player-seek')
+    expect(seek.element.disabled).toBe(true)
+    Object.defineProperty(audio.element, 'duration', { value: 120 })
+    await audio.trigger('loadedmetadata')
+    expect(seek.element.max).toBe('120')
+    expect(seek.element.disabled).toBe(false)
+    await seek.setValue('75')
+    expect(audio.element.currentTime).toBe(75)
+    expect(wrapper.get('.history-player-time').text()).toContain('1:15 / 2:00')
     const options = wrapper
       .findAll('.history-player-speed .option-label')
       .map((option) => option.text())
     expect(options).toEqual(['1×', '1.5×', '2×'])
+    await wrapper
+      .findAll<HTMLInputElement>('.history-player-speed input[type=radio]')
+      .at(-1)!
+      .setValue(true)
+    expect(audio.element.playbackRate).toBe(2)
+    await audio.trigger('error')
+    expect(wrapper.text()).toContain(
+      i18n.global.t('history.recordingUnplayable')
+    )
+    vi.spyOn(audio.element, 'pause').mockImplementation(() => undefined)
+    vi.spyOn(audio.element, 'load').mockImplementation(() => undefined)
+    wrapper.unmount()
   })
 })

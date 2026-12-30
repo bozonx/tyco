@@ -728,7 +728,18 @@ mod tests {
         let dirs = RecordingDirs::at(&root);
         write(&dirs.active.join(DIALOG_ID).join(NAME));
         write(&dirs.active.join(DIALOG_ID).join("unknown.opus"));
-        settle_leftovers(&dirs, |_, _| Ok(())).unwrap();
+        let marked = std::cell::RefCell::new(Vec::new());
+        settle_leftovers(&dirs, |dialog_id, name| {
+            marked
+                .borrow_mut()
+                .push((dialog_id.to_owned(), name.to_owned()));
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(
+            marked.into_inner(),
+            [(DIALOG_ID.to_owned(), NAME.to_owned())]
+        );
         assert!(dirs.shared.join(DIALOG_ID).join(NAME).is_file());
         assert!(dirs.active.join(DIALOG_ID).join("unknown.opus").is_file());
     }

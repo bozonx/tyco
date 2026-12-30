@@ -53,18 +53,22 @@ describe('dictation credential preflight', () => {
     setI18nLocale('en-US')
   })
 
-  it('explains how to configure a missing key before starting capture', async () => {
+  it('requires billing sign-in before starting capture', async () => {
     await expect(
       useDictationActions().startDictation(handlers)
-    ).rejects.toThrow('Open Settings → Transcription')
+    ).rejects.toMatchObject({ kind: 'missingKey', message: 'Not signed in' })
     expect(mocks.start).not.toHaveBeenCalled()
   })
 
-  it('explains how to unlock an inaccessible saved key', async () => {
+  it('reports an unavailable billing keychain before starting capture', async () => {
     mocks.secrets = { 'llm.billing': { origins: [], available: false } }
     await expect(
       useDictationActions().startDictation(handlers)
-    ).rejects.toThrow('Unlock the system keychain')
+    ).rejects.toMatchObject({
+      kind: 'keyUnavailable',
+      message:
+        'The system keychain is unavailable, so sign-in cannot be stored.',
+    })
     expect(mocks.start).not.toHaveBeenCalled()
   })
 

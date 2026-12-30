@@ -103,11 +103,13 @@ pub(crate) fn open_dialog_microphone<M>(
                 }
             };
             let mut converted = Vec::new();
+            let mut is_restoring = false;
             while !worker_quit.load(Ordering::SeqCst) {
                 match requests.recv_timeout(PUMP_INTERVAL) {
                     Ok(request) => {
                         // the user decided: no retry behind their back
                         retry = None;
+                        is_restoring = false;
                         let result = if request.is_muted {
                             muted.store(true, Ordering::SeqCst);
                             pending.locked().clear();
@@ -149,10 +151,8 @@ pub(crate) fn open_dialog_microphone<M>(
                                     if !muted.load(Ordering::SeqCst)
                                         && !stop.load(Ordering::SeqCst) =>
                                 {
-                                    log::info!("The dialog microphone records again");
                                     active = Some(microphone);
-                                    microphone_error.locked().take();
-                                    microphone_restored.store(true, Ordering::SeqCst);
+                                    is_restoring = true;
                                 }
                                 Ok(_) => {}
                                 Err(error) => {
@@ -169,10 +169,17 @@ pub(crate) fn open_dialog_microphone<M>(
                     converted.clear();
                     if let Err(message) = microphone.read(&mut converted) {
                         pending.locked().clear();
+                        is_restoring = false;
                         *microphone_error.locked() = Some(message);
                         drop(active.take());
                         retry = Some(Retry::first());
-                    } else {
+                    } else if !converted.is_empty() && !muted.load(Ordering::SeqCst) {
+                        if is_restoring {
+                            is_restoring = false;
+                            log::info!("The dialog microphone records again");
+                            microphone_error.locked().take();
+                            microphone_restored.store(true, Ordering::SeqCst);
+                        }
                         pending.locked().extend_from_slice(&converted);
                     }
                 }
@@ -349,9 +356,11 @@ mod tests {
                 if count.fetch_add(1, Ordering::SeqCst) < 2 {
                     return Err(AppError::ServiceUnavailable("not connected".into()));
                 }
+                let context = StreamContext::new(&Arc::default(), RATE, RATE);
+                context.pending_samples.locked().push(0.25);
                 Ok(OpenedCapture {
                     stream: (),
-                    context: StreamContext::new(&Arc::default(), RATE, RATE),
+                    context,
                     output_sample_rate_hz: RATE,
                 })
             },

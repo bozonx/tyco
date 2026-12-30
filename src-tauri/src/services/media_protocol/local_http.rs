@@ -1,5 +1,5 @@
-//! WebKitGTK delegates media to GStreamer, which needs an HTTP URL to stream
-//! and seek. Only this app's unguessable URL prefix grants access to finished
+//! Streams seekable recordings to the webview media player.
+//! Only this app's unguessable URL prefix grants access to finished
 //! dialog recordings, and the listener is bound to the IPv4 loopback address.
 use std::sync::Arc;
 use std::time::Duration;

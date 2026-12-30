@@ -23,6 +23,7 @@ export function installVoice(desktop: FakeDesktop, channels = 1) {
   let audio: DesktopChannel | undefined
   const sockets: Array<{ id: number; channel: DesktopChannel }> = []
   const samples = new Map<number, Set<number>>()
+  const tailMarker = 0.125
   let nextSocketId = 8
   desktop.handle('start_voice_capture', ({ onAudio }) => {
     audio = onAudio
@@ -31,7 +32,13 @@ export function installVoice(desktop: FakeDesktop, channels = 1) {
     return { sampleRate: 16000, channels, sessionId: 7 }
   })
   desktop.handle('stop_voice_capture', async () => {
-    if (audio) await desktop.sendChannel(audio, { type: 'end' })
+    if (!audio) return
+    const tail = new Uint8Array(320 * channels)
+    const view = new DataView(tail.buffer)
+    for (let offset = 0; offset < tail.length; offset += 2)
+      view.setInt16(offset, tailMarker * 32768, true)
+    await desktop.sendChannel(audio, tail)
+    await desktop.sendChannel(audio, { type: 'end' })
   })
   desktop.handle('open_socket', async ({ request, onEvent }) => {
     expect(request.url).toBe('ws://speech.invalid:6006')
@@ -70,6 +77,9 @@ export function installVoice(desktop: FakeDesktop, channels = 1) {
         expect(samples.get(socket.id)?.has(marker) ?? false).toBe(false)
     }
   }
+  const expectTail = async (id: number) => {
+    await expect.poll(() => samples.get(id)?.has(tailMarker)).toBe(true)
+  }
   return {
     async partial(text: string) {
       const channel = await connected()
@@ -91,17 +101,20 @@ export function installVoice(desktop: FakeDesktop, channels = 1) {
       await expect
         .poll(() => desktop.callsOf('stop_voice_capture'))
         .toContainEqual({ sessionId: 7 })
-      for (const channel of sockets)
+      for (const channel of sockets) {
+        await expectTail(channel.id)
         await desktop.sendChannel(channel.channel, {
           type: 'message',
           data: 'Done!',
         })
+      }
     },
     async finish(text: string) {
       const channel = await connected()
       await expect
         .poll(() => desktop.callsOf('stop_voice_capture'))
         .toContainEqual({ sessionId: 7 })
+      await expectTail(channel.id)
       await desktop.sendChannel(channel.channel, {
         type: 'message',
         data: JSON.stringify({ text, is_final: true }),

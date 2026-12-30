@@ -183,6 +183,73 @@ describe('createVoiceCaptureControl', () => {
     expect(seen).toEqual(['default silent', 'silent', 'restored'])
   })
 
+  it('routes dialog microphone controls and reports recording gaps separately', async () => {
+    const fake = createFakeNetIpc({
+      start_voice_capture: () => ({
+        sampleRate: 16_000,
+        channels: 2,
+        sessionId: 7,
+      }),
+      set_capture_microphone_muted: ({ args }) => {
+        if (args?.isMuted === false)
+          throw 'The selected microphone is unavailable'
+      },
+    })
+    const control = createVoiceCaptureControl(fake.ipc)
+    const events: string[] = []
+
+    await expect(control.setMicrophoneMuted?.(true)).rejects.toThrow(
+      'No running microphone'
+    )
+    const capture = await control.start(
+      { kind: 'dialog', isMicrophoneEnabled: true },
+      {
+        onRecordingGap: () => events.push('gap'),
+        onMicrophoneFailed: (message) => events.push(message),
+      }
+    )
+    await control.setMicrophoneMuted?.(true)
+    await expect(control.setMicrophoneMuted?.(false)).rejects.toThrow(
+      'The selected microphone is unavailable'
+    )
+    fake.emit({ type: 'recordingGap' })
+    fake.emit({ type: 'microphoneFailed', message: 'Microphone unplugged' })
+    fake.emit(pcm(1, 2, 3, 4))
+    fake.emit({ type: 'end' })
+
+    expect(
+      fake.callsOf('set_capture_microphone_muted').map((call) => call.args)
+    ).toEqual([
+      { sessionId: 7, isMuted: true },
+      { sessionId: 7, isMuted: false },
+    ])
+    expect(events).toEqual(['gap', 'Microphone unplugged'])
+    expect(await collect(capture.audio)).toEqual([[1, 2, 3, 4]])
+  })
+
+  it('cleans up a capture cancelled before its native reply', async () => {
+    let finishOpening: () => void = () => undefined
+    const opened = new Promise((resolve) => {
+      finishOpening = () =>
+        resolve({ sampleRate: 16_000, channels: 1, sessionId: 7 })
+    })
+    const fake = createFakeNetIpc({
+      start_voice_capture: () => opened,
+      stop_voice_capture: () => {
+        throw new Error('The capture already ended')
+      },
+    })
+    const control = createVoiceCaptureControl(fake.ipc)
+    const start = control.start()
+    await control.stop()
+    finishOpening()
+    await start
+    await control.stop()
+    expect(fake.callsOf('stop_voice_capture').map((call) => call.args)).toEqual(
+      [{ sessionId: 7 }]
+    )
+  })
+
   it('reports a microphone that cannot be opened', async () => {
     const fake = createFakeNetIpc({
       ['start_voice_capture']: () => {
@@ -198,6 +265,9 @@ describe('createVoiceCaptureControl', () => {
 
 it('bounds incoming audio and stops the overflowing capture before its id arrives', async () => {
   const fake = createFakeNetIpc({
+    stop_voice_capture: () => {
+      throw new Error('The overflowing capture already ended')
+    },
     ['start_voice_capture']: () => {
       fake.emit(new Uint8Array(4 * 1024 * 1024 + 1).buffer)
       return { sampleRate: 16000, sessionId: 7 }
@@ -216,6 +286,9 @@ it('keeps a newer capture running when an old audio queue overflows', async () =
   let nextId = 1
   const channels: ((message: unknown) => void)[] = []
   const fake = createFakeNetIpc({
+    stop_voice_capture: () => {
+      throw new Error('The overflowing capture already ended')
+    },
     ['start_voice_capture']: () => {
       return { sampleRate: 16000, sessionId: nextId++ }
     },

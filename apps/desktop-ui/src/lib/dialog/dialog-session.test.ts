@@ -181,6 +181,18 @@ describe('createChannelPipe', () => {
     expect(gaps).toBe(1)
   })
 
+  it('keeps only the newest complete samples from an oversized block', async () => {
+    const dropped: number[] = []
+    const pipe = createChannelPipe(4, (bytes) => dropped.push(bytes))
+    pipe.push(Uint8Array.of(1, 0, 2, 0, 3, 0, 4, 0))
+    pipe.end()
+    const received: number[] = []
+    for await (const chunk of pipe.reader(new AbortController().signal))
+      received.push(...chunk.data)
+    expect(received).toEqual([3, 0, 4, 0])
+    expect(dropped).toEqual([4])
+  })
+
   it('reports how much audio it dropped', () => {
     const dropped: number[] = []
     const pipe = createChannelPipe(4, (bytes) => dropped.push(bytes))

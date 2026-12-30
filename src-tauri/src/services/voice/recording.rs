@@ -884,7 +884,7 @@ mod tests {
         let mut power = [[0.0; 2]; 2];
         while let Some(packet) = reader.read_packet().unwrap() {
             let frames = decoder.decode(&packet.data, &mut pcm, false).unwrap();
-            for (index, pair) in pcm.chunks_exact(2).take(frames).enumerate() {
+            for (index, pair) in pcm.as_chunks::<2>().0.iter().take(frames).enumerate() {
                 let at = decoded_frames + index;
                 let window = match at {
                     4000..12000 => 0,

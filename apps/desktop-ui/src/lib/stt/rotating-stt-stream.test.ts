@@ -149,6 +149,7 @@ describe('rotating STT stream', () => {
             }
             for await (const chunk of segment.audio)
               received.push(chunk.data[0])
+            yield { type: 'language', language: 'en' } as const
           },
         }
       },
