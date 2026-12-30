@@ -26,9 +26,7 @@
     "insertIntoApp": "U {app}",
     "insertIntoAppTitle": "Umetni u {app}"
   },
-  "app": {
-    "title": "TyCo"
-  },
+  "app": { "title": "TyCo" },
   "chat": {
     "addFile": "Priloži datoteku",
     "alertCaution": "Oprez",
@@ -242,9 +240,7 @@
       "pickSome": "Odabrane",
       "openSettings": "Postavi naredbe"
     },
-    "replyBlocks": {
-      "toolLabel": "Blokovi odgovora"
-    },
+    "replyBlocks": { "toolLabel": "Blokovi odgovora" },
     "http": {
       "accessInternetHttp": "Internet preko nešifriranog HTTP-a",
       "accessInternetHttps": "Internet preko HTTPS-a",
@@ -818,25 +814,17 @@
     "cancelled": "Otkazano",
     "done": "Gotovo",
     "emptyResult": "Model je vratio prazan rezultat",
-    "failed": {
-      "correction": "Ispravak nije uspio"
-    },
+    "failed": { "correction": "Ispravak nije uspio" },
     "focusChanged": "U međuvremenu se prozor promijenio pa je rezultat kopiran u međuspremnik",
     "noSelection": "Ništa nije odabrano",
     "noTarget": "Nijedan prozor aplikacije nije u fokusu",
     "resultInClipboard": "Rezultat je u međuspremniku",
-    "review": {
-      "correction": "Ispravak treba pregledati"
-    },
+    "review": { "correction": "Ispravak treba pregledati" },
     "reviewInHistory": "Ispravak mijenja više od pravopisa pa je odabir ostavljen kakav jest. Pregledajte ga u povijesti.",
     "selectionChanged": "Odabir se u međuvremenu promijenio, pa je rezultat kopiran u međuspremnik",
     "terminalSelection": "Odabir u terminalu ne može se zamijeniti, pa je rezultat kopiran u međuspremnik",
-    "unchanged": {
-      "correction": "Nisu pronađene pogreške"
-    },
-    "working": {
-      "correction": "Ispravljanje…"
-    }
+    "unchanged": { "correction": "Nisu pronađene pogreške" },
+    "working": { "correction": "Ispravljanje…" }
   },
   "settings": {
     "accessAllow": "Bez pitanja",
@@ -1603,9 +1591,7 @@
     "llmLocalConnections": "Lokalni modeli",
     "llmLocalConnectionsHint": "Povežite lokalne ili vlastite poslužitelje poput Ollame."
   },
-  "shortcuts": {
-    "insertIntoEditor": "Umetni u uređivač"
-  },
+  "shortcuts": { "insertIntoEditor": "Umetni u uređivač" },
   "theme": {
     "auto": "Kao u sustavu",
     "dark": "Tamna",

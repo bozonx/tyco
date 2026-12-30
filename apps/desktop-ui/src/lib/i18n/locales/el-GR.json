@@ -26,9 +26,7 @@
     "insertIntoApp": "Στο {app}",
     "insertIntoAppTitle": "Εισαγωγή στο {app}"
   },
-  "app": {
-    "title": "TyCo"
-  },
+  "app": { "title": "TyCo" },
   "chat": {
     "addFile": "Επισύναψη αρχείου",
     "alertCaution": "Προσοχή",
@@ -242,9 +240,7 @@
       "pickSome": "Επιλεγμένες",
       "openSettings": "Ρύθμιση εντολών"
     },
-    "replyBlocks": {
-      "toolLabel": "Μπλοκ απαντήσεων"
-    },
+    "replyBlocks": { "toolLabel": "Μπλοκ απαντήσεων" },
     "http": {
       "accessInternetHttp": "Διαδίκτυο μέσω μη κρυπτογραφημένου HTTP",
       "accessInternetHttps": "Διαδίκτυο μέσω HTTPS",
@@ -818,25 +814,17 @@
     "cancelled": "Ακυρώθηκε",
     "done": "Ολοκληρώθηκε",
     "emptyResult": "Το μοντέλο επέστρεψε κενό αποτέλεσμα",
-    "failed": {
-      "correction": "Η διόρθωση απέτυχε"
-    },
+    "failed": { "correction": "Η διόρθωση απέτυχε" },
     "focusChanged": "Στο μεταξύ το παράθυρο άλλαξε, οπότε το αποτέλεσμα αντιγράφηκε στο πρόχειρο",
     "noSelection": "Δεν υπάρχει επιλογή",
     "noTarget": "Κανένα παράθυρο εφαρμογής δεν είναι εστιασμένο",
     "resultInClipboard": "Το αποτέλεσμα είναι στο πρόχειρο",
-    "review": {
-      "correction": "Η διόρθωση χρειάζεται έλεγχο"
-    },
+    "review": { "correction": "Η διόρθωση χρειάζεται έλεγχο" },
     "reviewInHistory": "Η διόρθωση αλλάζει περισσότερα από την ορθογραφία, οπότε η επιλογή έμεινε ως είχε. Ελέγξτε την στο ιστορικό.",
     "selectionChanged": "Η επιλογή άλλαξε στο μεταξύ, οπότε το αποτέλεσμα αντιγράφηκε στο πρόχειρο",
     "terminalSelection": "Μια επιλογή σε τερματικό δεν μπορεί να αντικατασταθεί, οπότε το αποτέλεσμα αντιγράφηκε στο πρόχειρο",
-    "unchanged": {
-      "correction": "Δεν βρέθηκαν λάθη"
-    },
-    "working": {
-      "correction": "Διόρθωση…"
-    }
+    "unchanged": { "correction": "Δεν βρέθηκαν λάθη" },
+    "working": { "correction": "Διόρθωση…" }
   },
   "settings": {
     "accessAllow": "Χωρίς ερώτηση",
@@ -1603,9 +1591,7 @@
     "llmLocalConnections": "Τοπικά μοντέλα",
     "llmLocalConnectionsHint": "Συνδέστε τοπικούς ή ιδιόκτητους διακομιστές όπως το Ollama."
   },
-  "shortcuts": {
-    "insertIntoEditor": "Εισαγωγή στον επεξεργαστή"
-  },
+  "shortcuts": { "insertIntoEditor": "Εισαγωγή στον επεξεργαστή" },
   "theme": {
     "auto": "Όπως στο σύστημα",
     "dark": "Σκούρο",

@@ -26,9 +26,7 @@
     "insertIntoApp": "In {app}",
     "insertIntoAppTitle": "In {app} einfügen"
   },
-  "app": {
-    "title": "TyCo"
-  },
+  "app": { "title": "TyCo" },
   "chat": {
     "addFile": "Datei anhängen",
     "alertCaution": "Vorsicht",
@@ -242,9 +240,7 @@
       "pickSome": "Ausgewählte",
       "openSettings": "Befehle einrichten"
     },
-    "replyBlocks": {
-      "toolLabel": "Antwortblöcke"
-    },
+    "replyBlocks": { "toolLabel": "Antwortblöcke" },
     "http": {
       "accessInternetHttp": "Internet über HTTP (unverschlüsselt)",
       "accessInternetHttps": "Internet über HTTPS",
@@ -818,25 +814,17 @@
     "cancelled": "Abgebrochen",
     "done": "Fertig",
     "emptyResult": "Das Modell hat ein leeres Ergebnis geliefert",
-    "failed": {
-      "correction": "Korrektur fehlgeschlagen"
-    },
+    "failed": { "correction": "Korrektur fehlgeschlagen" },
     "focusChanged": "Das Fenster hat sich inzwischen geändert, daher wurde das Ergebnis in die Zwischenablage kopiert",
     "noSelection": "Nichts ausgewählt",
     "noTarget": "Kein Anwendungsfenster hat den Fokus",
     "resultInClipboard": "Das Ergebnis ist in der Zwischenablage",
-    "review": {
-      "correction": "Korrektur muss geprüft werden"
-    },
+    "review": { "correction": "Korrektur muss geprüft werden" },
     "reviewInHistory": "Die Korrektur ändert mehr als die Rechtschreibung, daher wurde die Auswahl unverändert gelassen. Prüfen Sie sie im Verlauf.",
     "selectionChanged": "Die Auswahl hat sich inzwischen geändert, daher wurde das Ergebnis in die Zwischenablage kopiert",
     "terminalSelection": "Eine Auswahl im Terminal kann nicht ersetzt werden, daher wurde das Ergebnis in die Zwischenablage kopiert",
-    "unchanged": {
-      "correction": "Keine Fehler gefunden"
-    },
-    "working": {
-      "correction": "Wird korrigiert…"
-    }
+    "unchanged": { "correction": "Keine Fehler gefunden" },
+    "working": { "correction": "Wird korrigiert…" }
   },
   "settings": {
     "accessAllow": "Ohne Nachfrage",
@@ -1603,9 +1591,7 @@
     "llmLocalConnections": "Lokale Modelle",
     "llmLocalConnectionsHint": "Verbinden Sie lokale oder selbst gehostete Server wie Ollama."
   },
-  "shortcuts": {
-    "insertIntoEditor": "In den Editor einfügen"
-  },
+  "shortcuts": { "insertIntoEditor": "In den Editor einfügen" },
   "theme": {
     "auto": "Wie im System",
     "dark": "Dunkel",

@@ -26,9 +26,7 @@
     "insertIntoApp": "{app} へ",
     "insertIntoAppTitle": "{app} に挿入"
   },
-  "app": {
-    "title": "TyCo"
-  },
+  "app": { "title": "TyCo" },
   "chat": {
     "addFile": "ファイルを添付",
     "alertCaution": "注意",
@@ -242,9 +240,7 @@
       "pickSome": "選択したもの",
       "openSettings": "コマンドを設定"
     },
-    "replyBlocks": {
-      "toolLabel": "返答ブロック"
-    },
+    "replyBlocks": { "toolLabel": "返答ブロック" },
     "http": {
       "accessInternetHttp": "暗号化されていない HTTP のインターネット",
       "accessInternetHttps": "HTTPS のインターネット",
@@ -818,25 +814,17 @@
     "cancelled": "キャンセルされました",
     "done": "完了",
     "emptyResult": "モデルが空の結果を返しました",
-    "failed": {
-      "correction": "校正に失敗しました"
-    },
+    "failed": { "correction": "校正に失敗しました" },
     "focusChanged": "その間にアクティブウィンドウが変わったため、結果がクリップボードにコピーされました",
     "noSelection": "何も選択されていません",
     "noTarget": "フォーカスされているアプリケーションウィンドウがありません",
     "resultInClipboard": "結果をクリップボードにコピーしました",
-    "review": {
-      "correction": "修正の確認が必要です"
-    },
+    "review": { "correction": "修正の確認が必要です" },
     "reviewInHistory": "修正がスペル以外にも及ぶため、選択テキストはそのままにしました。履歴で確認してください。",
     "selectionChanged": "処理中に選択範囲が変わったため、結果をクリップボードにコピーしました",
     "terminalSelection": "ターミナルの選択範囲は置き換えられないため、結果をクリップボードにコピーしました",
-    "unchanged": {
-      "correction": "修正箇所は見つかりませんでした"
-    },
-    "working": {
-      "correction": "校正中…"
-    }
+    "unchanged": { "correction": "修正箇所は見つかりませんでした" },
+    "working": { "correction": "校正中…" }
   },
   "settings": {
     "accessAllow": "確認なし",
@@ -1603,9 +1591,7 @@
     "llmLocalConnections": "ローカルモデル",
     "llmLocalConnectionsHint": "Ollamaなどのローカルまたはセルフホストサーバーに接続します。"
   },
-  "shortcuts": {
-    "insertIntoEditor": "エディターに挿入"
-  },
+  "shortcuts": { "insertIntoEditor": "エディターに挿入" },
   "theme": {
     "auto": "システム設定に従う",
     "dark": "ダーク",
@@ -1803,11 +1789,7 @@
     "clickToFocus": "クリックして続行",
     "moveOverlay": "ドラッグして移動",
     "cyclePosition": "位置：{position} (Alt+P)",
-    "position": {
-      "center": "中央",
-      "right": "右",
-      "bottomRight": "右下"
-    },
+    "position": { "center": "中央", "right": "右", "bottomRight": "右下" },
     "collapseRecording": "録音バーを折りたたむ",
     "expandRecording": "録音バーを展開"
   },

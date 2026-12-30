@@ -130,7 +130,6 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { llmSecretId } from '@tyco/shared'
 
 import { useI18n } from '../../composables/use-i18n'
 import { useSettingsContext } from '../../composables/use-settings-context'
@@ -145,6 +144,7 @@ import FieldRow from '../common/FieldRow.vue'
 import InlineNotice from '../common/InlineNotice.vue'
 import SecretStorageNotice from './SecretStorageNotice.vue'
 import SettingsSection from './SettingsSection.vue'
+import { llmSecretId } from '@tyco/shared'
 
 const { t } = useI18n()
 const { draft: userConfig } = useSettingsContext()

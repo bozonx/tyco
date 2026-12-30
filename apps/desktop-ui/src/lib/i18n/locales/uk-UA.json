@@ -26,9 +26,7 @@
     "insertIntoApp": "У {app}",
     "insertIntoAppTitle": "Вставити в {app}"
   },
-  "app": {
-    "title": "TyCo"
-  },
+  "app": { "title": "TyCo" },
   "chat": {
     "addFile": "Прикріпити файл",
     "alertCaution": "Обережно",
@@ -242,9 +240,7 @@
       "pickSome": "Вибрані",
       "openSettings": "Налаштувати команди"
     },
-    "replyBlocks": {
-      "toolLabel": "Варіанти відповіді"
-    },
+    "replyBlocks": { "toolLabel": "Варіанти відповіді" },
     "http": {
       "accessInternetHttp": "Інтернет через HTTP без шифрування",
       "accessInternetHttps": "Інтернет через HTTPS",
@@ -818,25 +814,17 @@
     "cancelled": "Скасовано",
     "done": "Готово",
     "emptyResult": "Модель повернула порожній результат",
-    "failed": {
-      "correction": "Не вдалося виправити"
-    },
+    "failed": { "correction": "Не вдалося виправити" },
     "focusChanged": "Тим часом вікно змінилося, тому результат скопійовано в буфер обміну",
     "noSelection": "Нічого не виділено",
     "noTarget": "Жодне вікно застосунку не має фокусу",
     "resultInClipboard": "Результат у буфері обміну",
-    "review": {
-      "correction": "Виправлення потрібно перевірити"
-    },
+    "review": { "correction": "Виправлення потрібно перевірити" },
     "reviewInHistory": "Виправлення змінює не лише орфографію, тому виділений текст залишено як є. Перевірте його в історії.",
     "selectionChanged": "Поки тривала обробка, виділення змінилося, тому результат скопійовано в буфер обміну",
     "terminalSelection": "Виділення в терміналі не можна замінити, тому результат скопійовано в буфер обміну",
-    "unchanged": {
-      "correction": "Помилок не знайдено"
-    },
-    "working": {
-      "correction": "Виправлення…"
-    }
+    "unchanged": { "correction": "Помилок не знайдено" },
+    "working": { "correction": "Виправлення…" }
   },
   "settings": {
     "accessAllow": "Без запитань",
@@ -1603,9 +1591,7 @@
     "llmLocalConnections": "Локальні моделі",
     "llmLocalConnectionsHint": "Підключіть локальні або власні сервери, наприклад Ollama."
   },
-  "shortcuts": {
-    "insertIntoEditor": "Вставити в редактор"
-  },
+  "shortcuts": { "insertIntoEditor": "Вставити в редактор" },
   "theme": {
     "auto": "Як у системі",
     "dark": "Темна",

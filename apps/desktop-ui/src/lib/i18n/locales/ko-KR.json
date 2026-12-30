@@ -26,9 +26,7 @@
     "insertIntoApp": "{app}(으)로",
     "insertIntoAppTitle": "{app}에 삽입"
   },
-  "app": {
-    "title": "TyCo"
-  },
+  "app": { "title": "TyCo" },
   "chat": {
     "addFile": "파일 첨부",
     "alertCaution": "주의",
@@ -242,9 +240,7 @@
       "pickSome": "선택한 명령",
       "openSettings": "명령 설정"
     },
-    "replyBlocks": {
-      "toolLabel": "답변 블록"
-    },
+    "replyBlocks": { "toolLabel": "답변 블록" },
     "http": {
       "accessInternetHttp": "암호화되지 않은 HTTP 인터넷",
       "accessInternetHttps": "HTTPS 인터넷",
@@ -818,25 +814,17 @@
     "cancelled": "취소됨",
     "done": "완료",
     "emptyResult": "모델이 빈 결과를 반환했습니다",
-    "failed": {
-      "correction": "교정 실패"
-    },
+    "failed": { "correction": "교정 실패" },
     "focusChanged": "그 사이에 활성 창이 변경되어 결과가 클립보드에 복사되었습니다",
     "noSelection": "선택된 내용이 없습니다",
     "noTarget": "포커스가 있는 애플리케이션 창이 없습니다",
     "resultInClipboard": "결과가 클립보드에 복사되었습니다",
-    "review": {
-      "correction": "교정 내용을 확인해야 합니다"
-    },
+    "review": { "correction": "교정 내용을 확인해야 합니다" },
     "reviewInHistory": "교정이 맞춤법 이상을 바꾸므로 선택한 텍스트는 그대로 두었습니다. 기록에서 확인하세요.",
     "selectionChanged": "처리하는 동안 선택 영역이 바뀌어 결과를 클립보드에 복사했습니다",
     "terminalSelection": "터미널의 선택 영역은 바꿀 수 없어 결과를 클립보드에 복사했습니다",
-    "unchanged": {
-      "correction": "오류를 찾지 못했습니다"
-    },
-    "working": {
-      "correction": "교정 중…"
-    }
+    "unchanged": { "correction": "오류를 찾지 못했습니다" },
+    "working": { "correction": "교정 중…" }
   },
   "settings": {
     "accessAllow": "묻지 않음",
@@ -1603,9 +1591,7 @@
     "llmLocalConnections": "로컬 모델",
     "llmLocalConnectionsHint": "Ollama와 같은 로컬 또는 자체 호스팅 서버를 연결합니다."
   },
-  "shortcuts": {
-    "insertIntoEditor": "편집기에 삽입"
-  },
+  "shortcuts": { "insertIntoEditor": "편집기에 삽입" },
   "theme": {
     "auto": "시스템 설정 따르기",
     "dark": "다크",
