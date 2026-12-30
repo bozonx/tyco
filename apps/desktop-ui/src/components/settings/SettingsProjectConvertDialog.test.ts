@@ -56,16 +56,12 @@ const openDialog = async (wrapper: ReturnType<typeof mountDialog>) => {
 }
 
 describe('SettingsProjectConvertDialog.vue', () => {
-  it('always moves the files of an internal project to the chosen folder', async () => {
+  it('submits the selected folder when converting an internal project', async () => {
     const inspect = vi.fn(async () => preview())
     const wrapper = mountDialog({ toExternal: true, inspect })
     await openDialog(wrapper)
     expect(inspect).toHaveBeenCalledWith(undefined)
-    expect(wrapper.findComponent({ name: 'SegmentedControl' }).exists()).toBe(
-      false
-    )
     expect(wrapper.text()).toContain('settings.projectConvertToExternalMessage')
-    expect(wrapper.find('[data-testid="convert-summary"]').exists()).toBe(false)
     const confirm = wrapper.get('[data-testid="convert-confirm"]')
     expect(confirm.attributes('disabled')).toBeDefined()
 
@@ -79,21 +75,51 @@ describe('SettingsProjectConvertDialog.vue', () => {
     ])
   })
 
-  it('refuses a folder with taken names or links leading out', async () => {
+  it.each([
+    [
+      'settings.projectConvertTakenNames',
+      preview({ takenNames: ['readme.md'] }),
+    ],
+    [
+      'settings.projectConvertOutsideLinks',
+      preview({}, { outsideLinks: ['out'] }),
+    ],
+  ])('blocks submission for %s', async (message, blockedPreview) => {
     const wrapper = mountDialog({
       toExternal: true,
-      inspect: vi.fn(async () =>
-        preview({ takenNames: ['readme.md'] }, { outsideLinks: ['out'] })
-      ),
+      inspect: async () => blockedPreview,
     })
     await openDialog(wrapper)
     await wrapper.get('[data-testid="project-folder-pick"]').trigger('click')
     await flushPromises()
-    expect(wrapper.text()).toContain('settings.projectConvertTakenNames')
-    expect(wrapper.text()).toContain('settings.projectConvertOutsideLinks')
+    expect(wrapper.text()).toContain(message)
     expect(
       wrapper.get('[data-testid="convert-confirm"]').attributes('disabled')
     ).toBeDefined()
+    await wrapper.get('form').trigger('submit')
+    expect(wrapper.emitted('confirm')).toBeUndefined()
+  })
+
+  it('keeps the selected folder preview when an earlier preview arrives late', async () => {
+    let resolveEarlier!: (value: ProjectTransferPreview) => void
+    const earlier = new Promise<ProjectTransferPreview>((resolve) => {
+      resolveEarlier = resolve
+    })
+    const wrapper = mountDialog({
+      toExternal: true,
+      inspect: async (path) => (path ? preview() : earlier),
+    })
+    await openDialog(wrapper)
+    await wrapper.get('[data-testid="project-folder-pick"]').trigger('click')
+    await flushPromises()
+    resolveEarlier(preview({ takenNames: ['readme.md'] }))
+    await flushPromises()
+
+    expect(wrapper.text()).not.toContain('settings.projectConvertTakenNames')
+    await wrapper.get('form').trigger('submit')
+    expect(wrapper.emitted('confirm')).toEqual([
+      [{ targetPath: '/work', transferFiles: false, trashSource: false }],
+    ])
   })
 
   it('moves external project files into the workspace and sends the original folder to the trash', async () => {
@@ -105,9 +131,6 @@ describe('SettingsProjectConvertDialog.vue', () => {
     await openDialog(wrapper)
     expect(wrapper.text()).toContain('settings.projectConvertHasGit')
     expect(wrapper.text()).toContain('settings.projectConvertMoveHint')
-    expect(wrapper.findComponent({ name: 'SegmentedControl' }).exists()).toBe(
-      false
-    )
     await wrapper.get('form').trigger('submit')
     expect(wrapper.emitted('confirm')).toEqual([
       [{ targetPath: undefined, transferFiles: true, trashSource: true }],

@@ -17,7 +17,14 @@ function deferred<T>() {
   return { promise, resolve }
 }
 
-const profile = (id: string, name: string) => ({ id, name }) as AiProfile
+const profile = (id: string, name: string): AiProfile => ({
+  id,
+  name,
+  memoryMode: 'auto',
+  projectPermissions: {},
+  createdAt: 1,
+  updatedAt: 1,
+})
 
 let desktop: TestDesktop
 
@@ -54,7 +61,7 @@ it('keeps a successful profile list when reading projects fails', async () => {
       message: 'unavailable',
     })
   })
-  desktop.backend.handle('list_ai_profiles', () => [
+  desktop.backend.handle('list_ai_profiles', (): AiProfile[] => [
     profile('writer', 'Writer'),
   ])
   const store = useAiProfilesStore()
@@ -97,4 +104,70 @@ it('refreshes workspace lists when another window changes the attached workspace
 
   await vi.waitFor(() => expect(store.profiles[0]?.id).toBe('work:writer'))
   expect(listProfiles).toHaveBeenCalledOnce()
+})
+
+it('keeps the original profile after a refused move and reloads the new reference on retry', async () => {
+  const original = profile('writer', 'Writer')
+  const moved = profile('work:writer-copy', 'Writer')
+  let stored = original
+  let refuseMove = true
+  desktop.backend.handle('list_ai_profiles', (): AiProfile[] => [stored])
+  desktop.backend.handle('move_ai_profile', () => {
+    if (refuseMove) {
+      throw new FakeDesktopError({
+        code: 'operationFailed',
+        message: 'Destination is unavailable',
+      })
+    }
+    stored = moved
+    return { id: moved.id }
+  })
+  const store = useAiProfilesStore()
+  await store.loadAll()
+
+  await expect(store.moveProfile(original.id, 'work')).rejects.toThrow(
+    'Destination is unavailable'
+  )
+  expect(store.profiles.map(({ id }) => id)).toEqual([original.id])
+
+  refuseMove = false
+  await expect(store.moveProfile(original.id, 'work')).resolves.toBe(moved.id)
+  expect(store.profiles.map(({ id }) => id)).toEqual([moved.id])
+  expect(desktop.backend.callsOf('move_ai_profile')).toEqual([
+    { id: original.id, workspaceId: 'work' },
+    { id: original.id, workspaceId: 'work' },
+  ])
+})
+
+it('refreshes profile grants after deleting a project through IPC', async () => {
+  const project = {
+    id: 'work:docs',
+    name: 'Docs',
+    isExternal: false,
+    createdAt: 1,
+    updatedAt: 1,
+  }
+  let isDeleted = false
+  desktop.backend.handle('list_ai_projects', () => (isDeleted ? [] : [project]))
+  desktop.backend.handle('list_ai_profiles', (): AiProfile[] => [
+    {
+      ...profile('work:writer', 'Writer'),
+      projectPermissions: isDeleted
+        ? {}
+        : { 'work:docs': { read: 'allow', write: 'ask', delete: 'deny' } },
+    },
+  ])
+  desktop.backend.handle('delete_ai_project', () => {
+    isDeleted = true
+  })
+  const store = useAiProfilesStore()
+  await store.loadAll()
+
+  expect(store.profiles[0]?.projectPermissions).toHaveProperty('work:docs')
+  await store.deleteProject(project.id)
+  expect(desktop.backend.callsOf('delete_ai_project')).toEqual([
+    { id: project.id },
+  ])
+  expect(store.projects).toEqual([])
+  expect(store.profiles[0]?.projectPermissions).toEqual({})
 })

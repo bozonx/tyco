@@ -119,7 +119,10 @@ describe('settings navigation', () => {
         ],
       ],
       ['settings.automationCategory', ['commands', 'variables', 'tools']],
-      ['nav.settings', ['general', 'global-actions', 'editor', 'history']],
+      [
+        'nav.settings',
+        ['account', 'general', 'global-actions', 'editor', 'history'],
+      ],
       ['settings.pluginsTab', ['plugins', 'plugin:case']],
     ])
     const [allPlugins, plugin] = groups.at(-1)!.items

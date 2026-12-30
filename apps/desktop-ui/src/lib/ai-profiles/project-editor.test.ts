@@ -45,9 +45,14 @@ describe('project editor', () => {
   it('saves the trimmed fields a moment after the last change', async () => {
     const { deps, editor } = setup()
     editor.load(project)
+    editor.name.value = 'Draft'
+    editor.change()
+    await vi.advanceTimersByTimeAsync(60)
     editor.name.value = ' Journal '
     editor.change()
-    await vi.advanceTimersByTimeAsync(100)
+    await vi.advanceTimersByTimeAsync(40)
+    expect(deps.saveProject).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(60)
 
     expect(deps.saveProject).toHaveBeenCalledOnce()
     expect(deps.saveProject).toHaveBeenCalledWith(
@@ -115,16 +120,33 @@ describe('project editor', () => {
     }
   )
 
-  it('reports a failed save', async () => {
+  it('reports a failed save and retries the draft with its original revision', async () => {
     const { deps, editor } = setup()
-    deps.saveProject.mockRejectedValue(new Error('disk full'))
-    editor.load(project)
+    deps.saveProject.mockRejectedValueOnce(new Error('disk full'))
+    editor.load({ ...project, revision: 'r1' })
+    editor.name.value = 'Journal'
     editor.change()
     await vi.advanceTimersByTimeAsync(100)
     await nextTick()
     expect(deps.reportError).toHaveBeenCalledWith(
       'disk full',
       expect.any(Function)
+    )
+    const retry = deps.reportError.mock.calls[0]![1] as () => void
+    retry()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(deps.saveProject).toHaveBeenCalledTimes(2)
+    expect(deps.saveProject).toHaveBeenLastCalledWith(
+      expect.objectContaining({ name: 'Journal' }),
+      'r1'
+    )
+
+    editor.description.value = 'Updated notes'
+    editor.change()
+    await editor.flush()
+    expect(deps.saveProject).toHaveBeenLastCalledWith(
+      expect.objectContaining({ description: 'Updated notes' }),
+      'r2'
     )
   })
 })

@@ -597,7 +597,9 @@ fn test_project_crud() {
     let test_dir = TestDir::new("ai_workspace_project_crud");
     let workspace_root = test_dir.join("workspace");
     let ext_dir = test_dir.join("external_folder");
-    std::fs::create_dir_all(&ext_dir).unwrap();
+    fs::create_dir_all(&ext_dir).unwrap();
+    let user_file = ext_dir.join("notes.md");
+    fs::write(&user_file, "External project notes").unwrap();
 
     create_project(&workspace_root, &paths(), project("internal", 1000)).unwrap();
     assert!(create_project(&workspace_root, &paths(), project("internal", 1500)).is_err());
@@ -631,7 +633,10 @@ fn test_project_crud() {
 
     // Delete external project does not delete target_path
     delete_project(&workspace_root, &paths(), "external").unwrap();
-    assert!(ext_dir.is_dir());
+    assert_eq!(
+        fs::read_to_string(user_file).unwrap(),
+        "External project notes"
+    );
     assert_eq!(list_projects(&workspace_root, &paths()).unwrap().len(), 1);
     assert!(paths().device.snapshot().ai_project_paths.is_empty());
 }
