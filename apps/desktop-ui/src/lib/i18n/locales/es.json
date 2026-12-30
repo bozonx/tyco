@@ -26,9 +26,7 @@
     "insertIntoApp": "En {app}",
     "insertIntoAppTitle": "Insertar en {app}"
   },
-  "app": {
-    "title": "TyCo"
-  },
+  "app": { "title": "TyCo" },
   "chat": {
     "addFile": "Adjuntar archivo",
     "alertCaution": "Precaución",
@@ -242,9 +240,7 @@
       "pickSome": "Seleccionados",
       "openSettings": "Configurar comandos"
     },
-    "replyBlocks": {
-      "toolLabel": "Bloques de respuesta"
-    },
+    "replyBlocks": { "toolLabel": "Bloques de respuesta" },
     "http": {
       "accessInternetHttp": "Internet por HTTP sin cifrar",
       "accessInternetHttps": "Internet por HTTPS",
@@ -820,25 +816,17 @@
     "cancelled": "Cancelado",
     "done": "Listo",
     "emptyResult": "El modelo devolvió un resultado vacío",
-    "failed": {
-      "correction": "La corrección falló"
-    },
+    "failed": { "correction": "La corrección falló" },
     "focusChanged": "La ventana cambió mientras tanto, así que el resultado se copió al portapapeles",
     "noSelection": "No hay nada seleccionado",
     "noTarget": "Ninguna ventana de aplicación tiene el foco",
     "resultInClipboard": "El resultado está en el portapapeles",
-    "review": {
-      "correction": "La corrección debe revisarse"
-    },
+    "review": { "correction": "La corrección debe revisarse" },
     "reviewInHistory": "La corrección cambia algo más que la ortografía, así que la selección se ha dejado como estaba. Revísala en el historial.",
     "selectionChanged": "La selección cambió mientras tanto, así que el resultado se copió al portapapeles",
     "terminalSelection": "Una selección en un terminal no se puede reemplazar, así que el resultado se copió al portapapeles",
-    "unchanged": {
-      "correction": "No se encontraron errores"
-    },
-    "working": {
-      "correction": "Corrigiendo…"
-    }
+    "unchanged": { "correction": "No se encontraron errores" },
+    "working": { "correction": "Corrigiendo…" }
   },
   "settings": {
     "accessAllow": "Sin preguntar",
@@ -1350,7 +1338,7 @@
     "sttLlmRulesInfo": "Instrucciones adicionales para el modelo de IA sobre el procesamiento del habla reconocida. Podés indicar, por ejemplo: eliminar muletillas, puntuar, formatear listas o mantener un estilo específico.",
     "sttNavTab": "Transcripción",
     "sttProvider": "Proveedor de STT",
-    "sttProviderSherpaOnnx": "sherpa-onnx (autoalojado)",
+    "sttProviderSherpaOnnx": "Servidor propio",
     "sttServerUrl": "Dirección del servidor",
     "sttServerUrlHint": "Dirección WebSocket de un servidor de streaming sherpa-onnx, en este equipo o en la red local. El modelo de reconocimiento es el que ejecuta el servidor.",
     "sttServerUrlInvalid": "La dirección debe empezar por ws:// o wss://",
@@ -1573,11 +1561,8 @@
     "unassignShortcut": "Quitar de la tecla",
     "itemWithoutTextHint": "Sin texto no aparece en el menú.",
     "billingModelsHint": "Modelos proporcionados por la pasarela de facturación. Esta lista se actualiza automáticamente.",
-    "refreshModels": "Actualizar modelos",
-    "refreshingModels": "Actualizando...",
     "noBillingModels": "Aún no hay modelos en la nube. Inicia sesión en tu cuenta y actualiza.",
     "billingSyncFailed": "No se pudieron cargar los modelos de facturación",
-    "sttProviderBilling": "Billing (modelos comerciales)",
     "sttBillingHint": "Los modelos comerciales de reconocimiento de voz se enrutan a través de Billing con tu cuenta.",
     "sttBillingKeyMissing": "Inicia sesión en tu cuenta para usar la transcripción en la nube.",
     "sttBillingNoModels": "Aún no se han cargado modelos de reconocimiento de voz. Pulsa Actualizar para cargarlos desde Billing.",
@@ -1605,9 +1590,7 @@
     "llmLocalConnectionsHint": "Conecta servidores locales o propios como Ollama.",
     "billingEmailNotVerified": "Verifica tu dirección de correo electrónico para usar las funciones de facturación."
   },
-  "shortcuts": {
-    "insertIntoEditor": "Insertar en el editor"
-  },
+  "shortcuts": { "insertIntoEditor": "Insertar en el editor" },
   "theme": {
     "auto": "Como en el sistema",
     "dark": "Oscuro",

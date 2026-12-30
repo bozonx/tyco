@@ -182,7 +182,7 @@ describe('SettingsVoiceTab.vue', () => {
     expect(wrapper.text()).toContain('settings.accountTab')
   })
 
-  it('hides language field for Gemini Live models and updates provider hint', async () => {
+  it('hides language field for Gemini Live models and updates model hint', async () => {
     const secretsStore = useSecretsStore()
     secretsStore.secrets = {
       'llm.billing': { origins: ['http://localhost:3011'], available: true },
@@ -190,25 +190,27 @@ describe('SettingsVoiceTab.vue', () => {
     const config = createConfig()
     config.stt.provider = 'billing'
     const wrapper = mountTab(config)
-    const provider = wrapper.get('[data-label="settings.sttProvider"]')
-    expect(provider.attributes('data-hint')).toBe('settings.sttLanguageHint')
+    const modelRow = wrapper.get('[data-label="settings.model"]')
+    expect(modelRow.attributes('data-hint')).toBe('settings.sttLanguageHint')
 
     config.stt.providers.billing.modelId = 'deepgram/nova-2-phonecall'
     await wrapper.vm.$nextTick()
-    expect(provider.attributes('data-hint')).toBe(
+    expect(modelRow.attributes('data-hint')).toBe(
       'settings.sttLanguageExplicitHint'
     )
 
     config.stt.providers.billing.modelId = 'google/gemini-3.5-transcribe-live'
     await wrapper.vm.$nextTick()
-    expect(provider.attributes('data-hint')).toBe('settings.sttGeminiLiveHint')
+    expect(modelRow.attributes('data-hint')).toBe('settings.sttGeminiLiveHint')
     const labels = wrapper
       .findAll('.field-row-stub')
       .map((f) => f.attributes('data-label'))
     expect(labels).not.toContain('settings.sttLanguage')
 
-    await provider.get('select').setValue('sherpaOnnx')
-    expect(provider.attributes('data-hint')).toBe('settings.sttServerUrlHint')
+    const provider = wrapper.get('[data-label="settings.sttProvider"]')
+    await provider.get('input[value="sherpaOnnx"]').setValue(true)
+    const serverRow = wrapper.get('[data-label="settings.sttServerUrl"]')
+    expect(serverRow.attributes('data-hint')).toBe('settings.sttServerUrlHint')
   })
 
   it('switches voice correction mode to reveal the model and rules fields for any provider', async () => {

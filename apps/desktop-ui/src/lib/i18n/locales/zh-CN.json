@@ -26,9 +26,7 @@
     "insertIntoApp": "到 {app}",
     "insertIntoAppTitle": "插入到 {app}"
   },
-  "app": {
-    "title": "TyCo"
-  },
+  "app": { "title": "TyCo" },
   "chat": {
     "addFile": "添加附件",
     "alertCaution": "小心",
@@ -242,9 +240,7 @@
       "pickSome": "已选命令",
       "openSettings": "设置命令"
     },
-    "replyBlocks": {
-      "toolLabel": "回复块"
-    },
+    "replyBlocks": { "toolLabel": "回复块" },
     "http": {
       "accessInternetHttp": "未加密 HTTP 的互联网",
       "accessInternetHttps": "HTTPS 的互联网",
@@ -820,25 +816,17 @@
     "cancelled": "已取消",
     "done": "已完成",
     "emptyResult": "模型返回了空结果",
-    "failed": {
-      "correction": "纠错失败"
-    },
+    "failed": { "correction": "纠错失败" },
     "focusChanged": "在此期间活动窗口已更改，结果已复制到剪贴板",
     "noSelection": "未选中任何内容",
     "noTarget": "没有具有焦点的应用程序窗口",
     "resultInClipboard": "结果已复制到剪贴板",
-    "review": {
-      "correction": "更正需要检查"
-    },
+    "review": { "correction": "更正需要检查" },
     "reviewInHistory": "此更正不只修改了拼写，因此所选文本保持不变。请在历史记录中检查。",
     "selectionChanged": "处理期间选区已改变，因此结果已复制到剪贴板",
     "terminalSelection": "终端中的选区无法替换，因此结果已复制到剪贴板",
-    "unchanged": {
-      "correction": "未发现错误"
-    },
-    "working": {
-      "correction": "正在纠错…"
-    }
+    "unchanged": { "correction": "未发现错误" },
+    "working": { "correction": "正在纠错…" }
   },
   "settings": {
     "accessAllow": "无需询问",
@@ -1350,7 +1338,7 @@
     "sttLlmRulesInfo": "用于处理识别语音的 AI 模型附加说明。例如可以指定：去除口头禅、添加标点、设置列表格式或保持特定风格。",
     "sttNavTab": "转录",
     "sttProvider": "语音识别提供商",
-    "sttProviderSherpaOnnx": "sherpa-onnx (自托管)",
+    "sttProviderSherpaOnnx": "自建服务器",
     "sttServerUrl": "服务器地址",
     "sttServerUrlHint": "本台计算机或局域网中 sherpa-onnx 流式服务器的 WebSocket 地址。识别模型即为该服务器运行的模型。",
     "sttServerUrlInvalid": "地址必须以 ws:// 或 wss:// 开头",
@@ -1573,11 +1561,8 @@
     "unassignShortcut": "从按键移除",
     "itemWithoutTextHint": "没有文本时不会显示在菜单中。",
     "billingModelsHint": "由计费网关提供的模型。此列表会自动从服务器更新。",
-    "refreshModels": "刷新模型",
-    "refreshingModels": "正在刷新...",
     "noBillingModels": "尚未加载云端模型。请登录您的账户并刷新。",
     "billingSyncFailed": "无法从计费网关加载模型",
-    "sttProviderBilling": "Billing（商业模型）",
     "sttBillingHint": "商业语音识别模型通过您已登录的 Billing 账户路由。",
     "sttBillingKeyMissing": "登录您的账号以使用云端转录。",
     "sttBillingNoModels": "尚未加载语音识别模型。点击刷新以从 Billing 加载。",
@@ -1605,9 +1590,7 @@
     "llmLocalConnectionsHint": "连接本地或自托管服务器（如 Ollama）。",
     "billingEmailNotVerified": "请验证您的电子邮件地址以使用计费功能。"
   },
-  "shortcuts": {
-    "insertIntoEditor": "插入到编辑器"
-  },
+  "shortcuts": { "insertIntoEditor": "插入到编辑器" },
   "theme": {
     "auto": "跟随系统",
     "dark": "深色",
@@ -1805,11 +1788,7 @@
     "clickToFocus": "点击以继续",
     "moveOverlay": "拖动以移动",
     "cyclePosition": "位置：{position} (Alt+P)",
-    "position": {
-      "center": "居中",
-      "right": "右侧",
-      "bottomRight": "右下角"
-    },
+    "position": { "center": "居中", "right": "右侧", "bottomRight": "右下角" },
     "collapseRecording": "收起录音栏",
     "expandRecording": "展开录音栏"
   },

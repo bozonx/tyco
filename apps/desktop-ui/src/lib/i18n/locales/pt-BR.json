@@ -26,9 +26,7 @@
     "insertIntoApp": "Em {app}",
     "insertIntoAppTitle": "Inserir em {app}"
   },
-  "app": {
-    "title": "TyCo"
-  },
+  "app": { "title": "TyCo" },
   "chat": {
     "addFile": "Anexar arquivo",
     "alertCaution": "Cuidado",
@@ -242,9 +240,7 @@
       "pickSome": "Selecionados",
       "openSettings": "Configurar comandos"
     },
-    "replyBlocks": {
-      "toolLabel": "Blocos de resposta"
-    },
+    "replyBlocks": { "toolLabel": "Blocos de resposta" },
     "http": {
       "accessInternetHttp": "Internet por HTTP sem criptografia",
       "accessInternetHttps": "Internet por HTTPS",
@@ -820,25 +816,17 @@
     "cancelled": "Cancelado",
     "done": "Concluído",
     "emptyResult": "O modelo retornou um resultado vazio",
-    "failed": {
-      "correction": "A correção falhou"
-    },
+    "failed": { "correction": "A correção falhou" },
     "focusChanged": "A janela mudou nesse meio-tempo, então o resultado foi copiado para a área de transferência",
     "noSelection": "Nada está selecionado",
     "noTarget": "Nenhuma janela de aplicativo está em foco",
     "resultInClipboard": "O resultado está na área de transferência",
-    "review": {
-      "correction": "A correção precisa ser revisada"
-    },
+    "review": { "correction": "A correção precisa ser revisada" },
     "reviewInHistory": "A correção muda mais do que a ortografia, então a seleção foi mantida como estava. Revise-a no histórico.",
     "selectionChanged": "A seleção mudou nesse meio-tempo, então o resultado foi copiado para a área de transferência",
     "terminalSelection": "Uma seleção em um terminal não pode ser substituída, então o resultado foi copiado para a área de transferência",
-    "unchanged": {
-      "correction": "Nenhum erro encontrado"
-    },
-    "working": {
-      "correction": "Corrigindo…"
-    }
+    "unchanged": { "correction": "Nenhum erro encontrado" },
+    "working": { "correction": "Corrigindo…" }
   },
   "settings": {
     "accessAllow": "Sem perguntar",
@@ -1350,7 +1338,7 @@
     "sttLlmRulesInfo": "Instruções adicionais para o modelo de IA sobre o processamento da fala reconhecida. Você pode especificar, por exemplo: remover palavras de preenchimento, pontuar, formatar listas ou manter um estilo específico.",
     "sttNavTab": "Transcrição",
     "sttProvider": "Provedor de STT",
-    "sttProviderSherpaOnnx": "sherpa-onnx (auto-hospedado)",
+    "sttProviderSherpaOnnx": "Servidor próprio",
     "sttServerUrl": "Endereço do servidor",
     "sttServerUrlHint": "Endereço WebSocket de um servidor de streaming sherpa-onnx, neste computador ou na rede local. O modelo de reconhecimento é o que o servidor executa.",
     "sttServerUrlInvalid": "O endereço deve começar com ws:// ou wss://",
@@ -1573,11 +1561,8 @@
     "unassignShortcut": "Remover da tecla",
     "itemWithoutTextHint": "Sem texto, não aparece no menu.",
     "billingModelsHint": "Modelos fornecidos pelo gateway de faturamento. Esta lista é atualizada automaticamente.",
-    "refreshModels": "Atualizar modelos",
-    "refreshingModels": "Atualizando...",
     "noBillingModels": "Nenhum modelo em nuvem carregado. Entre na sua conta e atualize.",
     "billingSyncFailed": "Não foi possível carregar os modelos do faturamento",
-    "sttProviderBilling": "Billing (modelos comerciais)",
     "sttBillingHint": "Modelos comerciais de reconhecimento de fala são roteados pelo Billing com sua conta conectada.",
     "sttBillingKeyMissing": "Entre na sua conta para usar a transcrição na nuvem.",
     "sttBillingNoModels": "Nenhum modelo de reconhecimento de voz carregado ainda. Clique em Atualizar para carregá-los do Billing.",
@@ -1605,9 +1590,7 @@
     "llmLocalConnectionsHint": "Conecte servidores locais ou próprios como Ollama.",
     "billingEmailNotVerified": "Verifique seu endereço de e-mail para usar os recursos de cobrança."
   },
-  "shortcuts": {
-    "insertIntoEditor": "Inserir no editor"
-  },
+  "shortcuts": { "insertIntoEditor": "Inserir no editor" },
   "theme": {
     "auto": "Seguir o sistema",
     "dark": "Escuro",

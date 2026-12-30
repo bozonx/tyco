@@ -35,19 +35,6 @@
             <span>{{ t('settings.connectionModels') }}</span>
             <InfoTooltip :text="t('settings.billingModelsHint')" />
           </div>
-          <Button
-            size="sm"
-            variant="neutral"
-            icon="mdi:refresh"
-            :disabled="isSyncingBillingModels || !isBillingConnected"
-            @click="syncBillingModels(provider)"
-          >
-            {{
-              isSyncingBillingModels
-                ? t('settings.refreshingModels')
-                : t('settings.refreshModels')
-            }}
-          </Button>
         </div>
         <InlineNotice
           v-if="billingSyncError"
@@ -68,13 +55,15 @@
             class="billing-model-row"
           >
             <div class="billing-model-main">
-              <span class="billing-model-name">{{ modelLabel(model) }}</span>
+              <div class="billing-model-heading">
+                <span class="billing-model-name">{{ modelLabel(model) }}</span>
+                <Badge v-if="model.contextWindowTokens" tone="neutral">
+                  {{ Math.round(model.contextWindowTokens / 1000) }}k
+                </Badge>
+              </div>
               <span class="billing-model-id">{{ model.providerModelId }}</span>
             </div>
             <div class="billing-model-caps">
-              <Badge v-if="model.contextWindowTokens" tone="neutral">
-                {{ Math.round(model.contextWindowTokens / 1000) }}k
-              </Badge>
               <Badge v-if="model.canUseImages" tone="neutral">
                 {{ t('settings.vision') }}
               </Badge>
@@ -207,7 +196,6 @@ const { t } = useI18n()
 const {
   connectionCheckStatusByProviderId,
   connectionErrors,
-  isSyncingBillingModels,
   billingSyncError,
   addModelToProvider,
   isDraftModel,
@@ -215,7 +203,6 @@ const {
   updateModel,
   discardDraftModel,
   checkConnection,
-  syncBillingModels,
 } = props.settings
 const isBillingConnected = computed(
   () =>
@@ -310,15 +297,15 @@ function statusTone(provider: LlmProvider) {
 .billing-model-list {
   display: flex;
   flex-direction: column;
-  gap: var(--space-xs);
-  margin-top: var(--space-md);
+  gap: 0.375rem;
+  margin-top: var(--space-sm);
 }
 .billing-model-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-md);
-  padding: var(--space-sm) var(--space-md);
+  gap: var(--space-sm);
+  padding: 0.45rem 0.7rem;
   border: 1px solid var(--app-border-subtle);
   border-radius: var(--radius-md);
   background: var(--app-surface-raised);
@@ -326,21 +313,35 @@ function statusTone(provider: LlmProvider) {
 .billing-model-main {
   display: flex;
   flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+.billing-model-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
   min-width: 0;
 }
 .billing-model-name {
+  font-size: var(--text-body);
   font-weight: 500;
+  line-height: 1.25;
   color: var(--color-text-primary);
 }
 .billing-model-id {
-  font-size: var(--text-meta);
+  font-size: var(--text-micro);
+  line-height: 1.25;
   color: var(--color-text-muted);
   font-family: var(--font-mono);
+  overflow-wrap: anywhere;
 }
 .billing-model-caps {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: var(--space-xs);
+  flex-shrink: 0;
 }
 .connection-actions {
   justify-content: flex-start;

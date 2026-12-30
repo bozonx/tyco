@@ -26,9 +26,7 @@
     "insertIntoApp": "到 {app}",
     "insertIntoAppTitle": "插入到 {app}"
   },
-  "app": {
-    "title": "TyCo"
-  },
+  "app": { "title": "TyCo" },
   "chat": {
     "addFile": "附加檔案",
     "alertCaution": "注意",
@@ -242,9 +240,7 @@
       "pickSome": "已選命令",
       "openSettings": "設定指令"
     },
-    "replyBlocks": {
-      "toolLabel": "回覆區塊"
-    },
+    "replyBlocks": { "toolLabel": "回覆區塊" },
     "http": {
       "accessInternetHttp": "未加密 HTTP 的網際網路",
       "accessInternetHttps": "HTTPS 的網際網路",
@@ -820,25 +816,17 @@
     "cancelled": "已取消",
     "done": "完成",
     "emptyResult": "模型傳回了空白結果",
-    "failed": {
-      "correction": "校對失敗"
-    },
+    "failed": { "correction": "校對失敗" },
     "focusChanged": "視窗在此期間已切換，因此結果已複製到剪貼簿",
     "noSelection": "未選取任何內容",
     "noTarget": "沒有任何應用程式視窗取得焦點",
     "resultInClipboard": "結果已存入剪貼簿",
-    "review": {
-      "correction": "更正需要檢查"
-    },
+    "review": { "correction": "更正需要檢查" },
     "reviewInHistory": "此更正不只修改了拼寫，因此所選文字保持不變。請在歷史記錄中檢查。",
     "selectionChanged": "處理期間選取範圍已變更，因此結果已複製到剪貼簿",
     "terminalSelection": "終端機中的選取範圍無法取代，因此結果已複製到剪貼簿",
-    "unchanged": {
-      "correction": "未發現任何錯誤"
-    },
-    "working": {
-      "correction": "正在校對…"
-    }
+    "unchanged": { "correction": "未發現任何錯誤" },
+    "working": { "correction": "正在校對…" }
   },
   "settings": {
     "accessAllow": "無需詢問",
@@ -1350,7 +1338,7 @@
     "sttLlmRulesInfo": "用於處理辨識語音的 AI 模型附加指示。例如可以指定：去除贅字、添加標點、設定清單格式或維持特定風格。",
     "sttNavTab": "轉錄",
     "sttProvider": "STT 提供者",
-    "sttProviderSherpaOnnx": "sherpa-onnx（自行託管）",
+    "sttProviderSherpaOnnx": "自建伺服器",
     "sttServerUrl": "伺服器位址",
     "sttServerUrlHint": "本機或區域網路中 sherpa-onnx 串流伺服器的 WebSocket 位址。辨識模型取決於伺服器所執行的模型。",
     "sttServerUrlInvalid": "位址必須以 ws:// 或 wss:// 開頭",
@@ -1573,11 +1561,8 @@
     "unassignShortcut": "從按鍵移除",
     "itemWithoutTextHint": "沒有文字時不會顯示在選單中。",
     "billingModelsHint": "由計費閘道提供的模型。此清單會自動從伺服器更新。",
-    "refreshModels": "重新整理模型",
-    "refreshingModels": "重新整理中...",
     "noBillingModels": "尚未載入雲端模型。請登入您的帳戶並重新整理。",
     "billingSyncFailed": "無法從計費閘道載入模型",
-    "sttProviderBilling": "Billing（商業模型）",
     "sttBillingHint": "商業語音辨識模型透過您已登入的 Billing 帳戶路由。",
     "sttBillingKeyMissing": "登入您的帳號以使用雲端轉錄。",
     "sttBillingNoModels": "尚未載入語音辨識模型。按一下重新整理以從 Billing 載入。",
@@ -1605,9 +1590,7 @@
     "llmLocalConnectionsHint": "連線本機或自架伺服器（如 Ollama）。",
     "billingEmailNotVerified": "請驗證您的電子郵件地址以使用計費功能。"
   },
-  "shortcuts": {
-    "insertIntoEditor": "插入至編輯器"
-  },
+  "shortcuts": { "insertIntoEditor": "插入至編輯器" },
   "theme": {
     "auto": "跟隨系統",
     "dark": "深色",
@@ -1805,11 +1788,7 @@
     "clickToFocus": "按一下以繼續",
     "moveOverlay": "拖曳以移動",
     "cyclePosition": "位置：{position} (Alt+P)",
-    "position": {
-      "center": "置中",
-      "right": "右側",
-      "bottomRight": "右下角"
-    },
+    "position": { "center": "置中", "right": "右側", "bottomRight": "右下角" },
     "collapseRecording": "收合錄音列",
     "expandRecording": "展開錄音列"
   },

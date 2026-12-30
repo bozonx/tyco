@@ -4,9 +4,10 @@
       :title="t('settings.sttTab')"
       :info="t('settings.sttTabInfo')"
     >
-      <FieldRow :label="t('settings.sttProvider')" :hint="sttProviderHint">
-        <FieldSelect
+      <FieldRow :label="t('settings.sttProvider')">
+        <SegmentedControl
           :model-value="userConfig.stt.provider"
+          :label="t('settings.sttProvider')"
           :options="sttProviderOptions"
           @update:model-value="setSttProvider"
         />
@@ -14,6 +15,7 @@
       <FieldRow
         v-if="userConfig.stt.provider === 'sherpaOnnx'"
         :label="t('settings.sttServerUrl')"
+        :hint="t('settings.sttServerUrlHint')"
         :error="sttServerUrlError"
         device-scoped
       >
@@ -55,32 +57,15 @@
         </FieldRow>
         <FieldRow
           :label="t('settings.model')"
-          :hint="billingModelsHint"
+          :hint="billingModelHint"
           :error="billingSyncError ?? undefined"
         >
-          <div class="billing-model-picker">
-            <FieldSelect
-              class="billing-model-select"
-              :model-value="userConfig.stt.providers.billing.modelId"
-              :options="billingModelOptions"
-              :disabled="!billingModelOptions.length"
-              @update:model-value="setBillingModelId"
-            />
-            <Button
-              size="sm"
-              variant="ghost"
-              icon="mdi:refresh"
-              :disabled="!hasBillingKey || isSyncingBillingModels"
-              :loading="isSyncingBillingModels"
-              @click="void syncBillingSttModels()"
-            >
-              {{
-                isSyncingBillingModels
-                  ? t('settings.refreshingModels')
-                  : t('settings.refreshModels')
-              }}
-            </Button>
-          </div>
+          <FieldSelect
+            :model-value="userConfig.stt.providers.billing.modelId"
+            :options="billingModelOptions"
+            :disabled="!billingModelOptions.length"
+            @update:model-value="setBillingModelId"
+          />
         </FieldRow>
         <FieldRow v-if="isDeepgramSelected" :label="t('settings.sttLanguage')">
           <FieldSelect
@@ -241,6 +226,7 @@ import FieldPromptTextArea from '../common/FieldPromptTextArea.vue'
 import FieldRow from '../common/FieldRow.vue'
 import FieldSelect from '../common/FieldSelect.vue'
 import FieldSwitch from '../common/FieldSwitch.vue'
+import SegmentedControl from '../common/SegmentedControl.vue'
 import SettingsSection from './SettingsSection.vue'
 import SettingsTaskModel from './SettingsTaskModel.vue'
 import {
@@ -432,7 +418,21 @@ const billingModelOptions = computed(() =>
   }))
 )
 
-const billingModelsHint = computed(() => {
+const billingAccountTabLabel = computed(() => {
+  const account = billingAuthStore.status.account
+  return (
+    account?.email?.trim() ||
+    account?.displayName?.trim() ||
+    t('settings.billingAccount')
+  )
+})
+
+const sttProviderOptions = computed(() => [
+  { id: 'billing', name: billingAccountTabLabel.value },
+  { id: 'sherpaOnnx', name: t('settings.sttProviderSherpaOnnx') },
+])
+
+const billingModelHint = computed(() => {
   if (
     hasBillingKey.value &&
     !isSyncingBillingModels.value &&
@@ -440,18 +440,6 @@ const billingModelsHint = computed(() => {
     billingModelOptions.value.length === 0
   ) {
     return t('settings.sttBillingNoModels')
-  }
-  return undefined
-})
-
-const sttProviderOptions = computed(() => [
-  { id: 'billing', name: t('settings.sttProviderBilling') },
-  { id: 'sherpaOnnx', name: t('settings.sttProviderSherpaOnnx') },
-])
-
-const sttProviderHint = computed(() => {
-  if (userConfig.value.stt.provider === 'sherpaOnnx') {
-    return t('settings.sttServerUrlHint')
   }
   const model = currentSttModel.value
   if (isGeminiLiveStt(userConfig.value.stt)) {
@@ -466,8 +454,12 @@ const sttProviderHint = computed(() => {
 })
 
 const setSttProvider = (value: string | number | undefined) => {
-  if (STT_PROVIDERS.includes(value as SttProvider))
-    userConfig.value.stt.provider = value as SttProvider
+  if (!STT_PROVIDERS.includes(value as SttProvider)) return
+  const next = value as SttProvider
+  userConfig.value.stt.provider = next
+  if (next === 'billing' && hasBillingKey.value) {
+    void syncBillingSttModels()
+  }
 }
 
 function openAccountSettings() {
@@ -634,19 +626,5 @@ const sttLanguageOptions = computed(() => {
 .mic-meter-hint {
   font-size: var(--text-caption);
   color: var(--app-text-muted);
-}
-
-.billing-model-picker {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-xs);
-  width: 100%;
-  min-width: 0;
-}
-
-:deep(.billing-model-select) {
-  flex: 1 1 14rem;
-  min-width: 10rem;
 }
 </style>

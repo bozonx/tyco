@@ -373,8 +373,15 @@ const imageQualityOptions = computed(() => [
 ])
 function toggleProvider(providerId: string) {
   const expanded = settings.expandedProviderIds
-  if (expanded.has(providerId)) expanded.delete(providerId)
-  else expanded.add(providerId)
+  if (expanded.has(providerId)) {
+    expanded.delete(providerId)
+    return
+  }
+  expanded.add(providerId)
+  const provider = llm.value.providers.find((item) => item.id === providerId)
+  if (provider?.type === 'billing' && billingAuthStore.isSignedIn) {
+    void settings.syncBillingModels(provider)
+  }
 }
 
 const modelOptions = computed(() =>

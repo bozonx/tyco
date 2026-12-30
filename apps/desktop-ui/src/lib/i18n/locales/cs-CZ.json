@@ -26,9 +26,7 @@
     "insertIntoApp": "Do {app}",
     "insertIntoAppTitle": "Vložit do {app}"
   },
-  "app": {
-    "title": "TyCo"
-  },
+  "app": { "title": "TyCo" },
   "chat": {
     "addFile": "Přiložit soubor",
     "alertCaution": "Pozor",
@@ -242,9 +240,7 @@
       "pickSome": "Vybrané",
       "openSettings": "Nastavit příkazy"
     },
-    "replyBlocks": {
-      "toolLabel": "Varianty odpovědí"
-    },
+    "replyBlocks": { "toolLabel": "Varianty odpovědí" },
     "http": {
       "accessInternetHttp": "Internet přes nešifrované HTTP",
       "accessInternetHttps": "Internet přes HTTPS",
@@ -820,25 +816,17 @@
     "cancelled": "Zrušeno",
     "done": "Hotovo",
     "emptyResult": "Model vrátil prázdný výsledek",
-    "failed": {
-      "correction": "Oprava selhala"
-    },
+    "failed": { "correction": "Oprava selhala" },
     "focusChanged": "Mezitím se změnilo okno, proto byl výsledek zkopírován do schránky",
     "noSelection": "Nic není vybráno",
     "noTarget": "Žádné okno aplikace nemá fokus",
     "resultInClipboard": "Výsledek je ve schránce",
-    "review": {
-      "correction": "Opravu je třeba zkontrolovat"
-    },
+    "review": { "correction": "Opravu je třeba zkontrolovat" },
     "reviewInHistory": "Oprava mění víc než pravopis, proto byl výběr ponechán beze změny. Zkontrolujte ji v historii.",
     "selectionChanged": "Výběr se mezitím změnil, proto byl výsledek zkopírován do schránky",
     "terminalSelection": "Výběr v terminálu nelze nahradit, proto byl výsledek zkopírován do schránky",
-    "unchanged": {
-      "correction": "Nenalezeny žádné chyby"
-    },
-    "working": {
-      "correction": "Opravuje se…"
-    }
+    "unchanged": { "correction": "Nenalezeny žádné chyby" },
+    "working": { "correction": "Opravuje se…" }
   },
   "settings": {
     "accessAllow": "Bez ptaní",
@@ -1350,7 +1338,7 @@
     "sttLlmRulesInfo": "Dodatečné pokyny pro model AI ke zpracování rozpoznané řeči. Můžete například uvést: odstranit vycpávková slova, doplnit interpunkci, formátovat seznamy nebo dodržovat určitý styl.",
     "sttNavTab": "Přepis řeči",
     "sttProvider": "Poskytovatel STT",
-    "sttProviderSherpaOnnx": "sherpa-onnx (vlastní server)",
+    "sttProviderSherpaOnnx": "Vlastní server",
     "sttServerUrl": "Adresa serveru",
     "sttServerUrlHint": "Adresa WebSocket streamovacího serveru sherpa-onnx na tomto počítači nebo v místní síti. Model rozpoznávání je ten, který server spouští.",
     "sttServerUrlInvalid": "Adresa musí začínat ws:// nebo wss://",
@@ -1573,11 +1561,8 @@
     "unassignShortcut": "Odebrat z klávesy",
     "itemWithoutTextHint": "Bez textu se nezobrazí v nabídce.",
     "billingModelsHint": "Modely poskytované platební bránou. Tento seznam se aktualizuje automaticky.",
-    "refreshModels": "Obnovit modely",
-    "refreshingModels": "Obnovování...",
     "noBillingModels": "Zatím nebyly načteny žádné cloudové modely. Přihlaste se ke svému účtu a obnovte.",
     "billingSyncFailed": "Nepodařilo se načíst modely z fakturace",
-    "sttProviderBilling": "Billing (komerční modely)",
     "sttBillingHint": "Komerční modely rozpoznávání řeči jsou směrovány přes Billing pomocí vašeho přihlášeného účtu.",
     "sttBillingKeyMissing": "Přihlaste se ke svému účtu pro použití cloudového přepisu.",
     "sttBillingNoModels": "Zatím nejsou načteny žádné modely rozpoznávání řeči. Kliknutím na Obnovit je načtete z Billing.",
@@ -1605,9 +1590,7 @@
     "llmLocalConnectionsHint": "Připojte lokální nebo vlastní servery, například Ollama.",
     "billingEmailNotVerified": "Potvrďte prosím svou e-mailovou adresu, abyste mohli používat fakturační funkce."
   },
-  "shortcuts": {
-    "insertIntoEditor": "Vložit do editoru"
-  },
+  "shortcuts": { "insertIntoEditor": "Vložit do editoru" },
   "theme": {
     "auto": "Podle systému",
     "dark": "Tmavý",

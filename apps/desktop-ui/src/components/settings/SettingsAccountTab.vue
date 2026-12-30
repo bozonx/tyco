@@ -43,11 +43,22 @@
                 <Button
                   size="sm"
                   variant="ghost"
-                  icon="mdi:refresh"
-                  :disabled="billingAuthStore.isBusy"
+                  class="account-refresh-btn"
+                  :class="{ 'account-refresh-btn--done': justRefreshed }"
+                  :disabled="billingAuthStore.isBusy || isRefreshingAccount"
+                  :aria-busy="isRefreshingAccount || undefined"
                   :aria-label="t('settings.billingRefreshAccount')"
-                  @click="void billingAuthStore.refreshAccount()"
-                />
+                  @click="void handleRefreshAccount()"
+                >
+                  <AppIcon
+                    :icon="justRefreshed ? 'mdi:check' : 'mdi:refresh'"
+                    size="md"
+                    class="account-refresh-icon"
+                    :class="{
+                      'account-refresh-icon--spinning': isRefreshingAccount,
+                    }"
+                  />
+                </Button>
                 <Button
                   size="sm"
                   variant="neutral"
@@ -107,11 +118,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
 import { useI18n } from '../../composables/use-i18n'
 import { formatBillingCredits } from '../../lib/billing/billing-auth-model'
 import { useBillingAuthStore } from '../../stores/billing-auth'
+import AppIcon from '../common/AppIcon.vue'
 import Button from '../common/Button.vue'
 import FieldRow from '../common/FieldRow.vue'
 import InlineNotice from '../common/InlineNotice.vue'
@@ -120,9 +132,48 @@ import SettingsSection from './SettingsSection.vue'
 
 const { t } = useI18n()
 const billingAuthStore = useBillingAuthStore()
+const isRefreshingAccount = ref(false)
+const justRefreshed = ref(false)
+let refreshedResetTimer: ReturnType<typeof setTimeout> | null = null
+
+const MIN_REFRESH_SPIN_MS = 500
+const REFRESHED_INDICATOR_MS = 1200
+
+function clearRefreshedTimer() {
+  if (refreshedResetTimer !== null) {
+    clearTimeout(refreshedResetTimer)
+    refreshedResetTimer = null
+  }
+}
+
+async function handleRefreshAccount() {
+  if (isRefreshingAccount.value) return
+  clearRefreshedTimer()
+  justRefreshed.value = false
+  isRefreshingAccount.value = true
+  try {
+    await Promise.all([
+      billingAuthStore.refreshAccount(),
+      new Promise((resolve) => setTimeout(resolve, MIN_REFRESH_SPIN_MS)),
+    ])
+    if (!billingAuthStore.error) {
+      justRefreshed.value = true
+      refreshedResetTimer = setTimeout(() => {
+        justRefreshed.value = false
+        refreshedResetTimer = null
+      }, REFRESHED_INDICATOR_MS)
+    }
+  } finally {
+    isRefreshingAccount.value = false
+  }
+}
 
 onMounted(() => {
   void billingAuthStore.refreshStatus()
+})
+
+onBeforeUnmount(() => {
+  clearRefreshedTimer()
 })
 
 const billingAccountLabel = computed(() => {
@@ -209,5 +260,28 @@ const billingAccountHint = computed(() => {
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+.account-refresh-btn--done {
+  color: var(--color-success);
+}
+
+.account-refresh-icon--spinning {
+  animation: account-refresh-spin 0.65s linear infinite;
+}
+
+@keyframes account-refresh-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .account-refresh-icon--spinning {
+    animation: none;
+  }
 }
 </style>

@@ -26,9 +26,7 @@
     "insertIntoApp": "U {app}",
     "insertIntoAppTitle": "Umetni u {app}"
   },
-  "app": {
-    "title": "TyCo"
-  },
+  "app": { "title": "TyCo" },
   "chat": {
     "addFile": "Priloži datoteku",
     "alertCaution": "Oprez",
@@ -242,9 +240,7 @@
       "pickSome": "Odabrane",
       "openSettings": "Postavi naredbe"
     },
-    "replyBlocks": {
-      "toolLabel": "Blokovi odgovora"
-    },
+    "replyBlocks": { "toolLabel": "Blokovi odgovora" },
     "http": {
       "accessInternetHttp": "Internet preko nešifriranog HTTP-a",
       "accessInternetHttps": "Internet preko HTTPS-a",
@@ -820,25 +816,17 @@
     "cancelled": "Otkazano",
     "done": "Gotovo",
     "emptyResult": "Model je vratio prazan rezultat",
-    "failed": {
-      "correction": "Ispravak nije uspio"
-    },
+    "failed": { "correction": "Ispravak nije uspio" },
     "focusChanged": "U međuvremenu se prozor promijenio pa je rezultat kopiran u međuspremnik",
     "noSelection": "Ništa nije odabrano",
     "noTarget": "Nijedan prozor aplikacije nije u fokusu",
     "resultInClipboard": "Rezultat je u međuspremniku",
-    "review": {
-      "correction": "Ispravak treba pregledati"
-    },
+    "review": { "correction": "Ispravak treba pregledati" },
     "reviewInHistory": "Ispravak mijenja više od pravopisa pa je odabir ostavljen kakav jest. Pregledajte ga u povijesti.",
     "selectionChanged": "Odabir se u međuvremenu promijenio, pa je rezultat kopiran u međuspremnik",
     "terminalSelection": "Odabir u terminalu ne može se zamijeniti, pa je rezultat kopiran u međuspremnik",
-    "unchanged": {
-      "correction": "Nisu pronađene pogreške"
-    },
-    "working": {
-      "correction": "Ispravljanje…"
-    }
+    "unchanged": { "correction": "Nisu pronađene pogreške" },
+    "working": { "correction": "Ispravljanje…" }
   },
   "settings": {
     "accessAllow": "Bez pitanja",
@@ -1350,7 +1338,7 @@
     "sttLlmRulesInfo": "Dodatne upute za AI model o obradi prepoznatog govora. Možete navesti npr.: uklanjanje poštapalica, interpunkciju, oblikovanje popisa ili određeni stil.",
     "sttNavTab": "Transkripcija",
     "sttProvider": "STT pružatelj",
-    "sttProviderSherpaOnnx": "sherpa-onnx (vlastiti poslužitelj)",
+    "sttProviderSherpaOnnx": "Vlastiti poslužitelj",
     "sttServerUrl": "Adresa poslužitelja",
     "sttServerUrlHint": "WebSocket adresa sherpa-onnx poslužitelja za strujanje, na ovom računalu ili u lokalnoj mreži. Model prepoznavanja je onaj koji pokreće poslužitelj.",
     "sttServerUrlInvalid": "Adresa mora počinjati s ws:// ili wss://",
@@ -1573,11 +1561,8 @@
     "unassignShortcut": "Ukloni s tipke",
     "itemWithoutTextHint": "Bez teksta neće se pojaviti u izborniku.",
     "billingModelsHint": "Modeli dostupni putem sustava naplate. Popis se automatski ažurira.",
-    "refreshModels": "Osvježi modele",
-    "refreshingModels": "Osvježavanje...",
     "noBillingModels": "Cloud modeli još nisu učitani. Prijavite se na svoj račun i osvježite.",
     "billingSyncFailed": "Nije moguće učitati modele iz naplate",
-    "sttProviderBilling": "Billing (komercijalni modeli)",
     "sttBillingHint": "Komercijalni modeli prepoznavanja govora koriste se putem Billinga s vašim prijavljenim računom.",
     "sttBillingKeyMissing": "Prijavite se na svoj račun za korištenje transkripcije u oblaku.",
     "sttBillingNoModels": "Modeli prepoznavanja govora još nisu učitani. Kliknite Osvježi za učitavanje iz Billinga.",
@@ -1605,9 +1590,7 @@
     "llmLocalConnectionsHint": "Povežite lokalne ili vlastite poslužitelje poput Ollame.",
     "billingEmailNotVerified": "Potvrdite svoju adresu e-pošte kako biste koristili značajke naplate."
   },
-  "shortcuts": {
-    "insertIntoEditor": "Umetni u uređivač"
-  },
+  "shortcuts": { "insertIntoEditor": "Umetni u uređivač" },
   "theme": {
     "auto": "Kao u sustavu",
     "dark": "Tamna",

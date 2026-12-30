@@ -26,9 +26,7 @@
     "insertIntoApp": "In {app}",
     "insertIntoAppTitle": "In {app} einfügen"
   },
-  "app": {
-    "title": "TyCo"
-  },
+  "app": { "title": "TyCo" },
   "chat": {
     "addFile": "Datei anhängen",
     "alertCaution": "Vorsicht",
@@ -242,9 +240,7 @@
       "pickSome": "Ausgewählte",
       "openSettings": "Befehle einrichten"
     },
-    "replyBlocks": {
-      "toolLabel": "Antwortblöcke"
-    },
+    "replyBlocks": { "toolLabel": "Antwortblöcke" },
     "http": {
       "accessInternetHttp": "Internet über HTTP (unverschlüsselt)",
       "accessInternetHttps": "Internet über HTTPS",
@@ -820,25 +816,17 @@
     "cancelled": "Abgebrochen",
     "done": "Fertig",
     "emptyResult": "Das Modell hat ein leeres Ergebnis geliefert",
-    "failed": {
-      "correction": "Korrektur fehlgeschlagen"
-    },
+    "failed": { "correction": "Korrektur fehlgeschlagen" },
     "focusChanged": "Das Fenster hat sich inzwischen geändert, daher wurde das Ergebnis in die Zwischenablage kopiert",
     "noSelection": "Nichts ausgewählt",
     "noTarget": "Kein Anwendungsfenster hat den Fokus",
     "resultInClipboard": "Das Ergebnis ist in der Zwischenablage",
-    "review": {
-      "correction": "Korrektur muss geprüft werden"
-    },
+    "review": { "correction": "Korrektur muss geprüft werden" },
     "reviewInHistory": "Die Korrektur ändert mehr als die Rechtschreibung, daher wurde die Auswahl unverändert gelassen. Prüfen Sie sie im Verlauf.",
     "selectionChanged": "Die Auswahl hat sich inzwischen geändert, daher wurde das Ergebnis in die Zwischenablage kopiert",
     "terminalSelection": "Eine Auswahl im Terminal kann nicht ersetzt werden, daher wurde das Ergebnis in die Zwischenablage kopiert",
-    "unchanged": {
-      "correction": "Keine Fehler gefunden"
-    },
-    "working": {
-      "correction": "Wird korrigiert…"
-    }
+    "unchanged": { "correction": "Keine Fehler gefunden" },
+    "working": { "correction": "Wird korrigiert…" }
   },
   "settings": {
     "accessAllow": "Ohne Nachfrage",
@@ -1350,7 +1338,7 @@
     "sttLlmRulesInfo": "Zusätzliche Anweisungen für das KI-Modell zur Verarbeitung der erkannten Sprache. Du kannst z. B. angeben: Füllwörter entfernen, Zeichensetzung ergänzen, Listen formatieren oder einen bestimmten Stil einhalten.",
     "sttNavTab": "Transkription",
     "sttProvider": "STT-Anbieter",
-    "sttProviderSherpaOnnx": "sherpa-onnx (selbst gehostet)",
+    "sttProviderSherpaOnnx": "Eigener Server",
     "sttServerUrl": "Serveradresse",
     "sttServerUrlHint": "WebSocket-Adresse eines sherpa-onnx-Streaming-Servers auf diesem Computer oder im lokalen Netzwerk. Das Erkennungsmodell ist dasjenige, das der Server ausführt.",
     "sttServerUrlInvalid": "Die Adresse muss mit ws:// oder wss:// beginnen",
@@ -1573,11 +1561,8 @@
     "unassignShortcut": "Von der Taste entfernen",
     "itemWithoutTextHint": "Ohne Text erscheint es nicht im Menü.",
     "billingModelsHint": "Vom Billing-Gateway bereitgestellte Modelle. Diese Liste wird automatisch aktualisiert.",
-    "refreshModels": "Modelle aktualisieren",
-    "refreshingModels": "Aktualisiere...",
     "noBillingModels": "Noch keine Cloud-Modelle geladen. Melden Sie sich bei Ihrem Konto an und aktualisieren Sie.",
     "billingSyncFailed": "Modelle konnten nicht vom Billing geladen werden",
-    "sttProviderBilling": "Billing (kommerzielle Modelle)",
     "sttBillingHint": "Kommerzielle Spracherkennungsmodelle werden über Billing mit Ihrem angemeldeten Konto genutzt.",
     "sttBillingKeyMissing": "Melden Sie sich bei Ihrem Konto an, um die Cloud-Transkription zu nutzen.",
     "sttBillingNoModels": "Noch keine Spracherkennungsmodelle geladen. Klicken Sie auf Aktualisieren, um sie von Billing zu laden.",
@@ -1605,9 +1590,7 @@
     "llmLocalConnectionsHint": "Verbinden Sie lokale oder selbst gehostete Server wie Ollama.",
     "billingEmailNotVerified": "Bitte bestätigen Sie Ihre E-Mail-Adresse, um die Abrechnungsfunktionen zu nutzen."
   },
-  "shortcuts": {
-    "insertIntoEditor": "In den Editor einfügen"
-  },
+  "shortcuts": { "insertIntoEditor": "In den Editor einfügen" },
   "theme": {
     "auto": "Wie im System",
     "dark": "Dunkel",
