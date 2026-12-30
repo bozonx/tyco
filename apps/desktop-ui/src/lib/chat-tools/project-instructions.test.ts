@@ -105,4 +105,25 @@ describe('project instructions', () => {
       expect.anything()
     )
   })
+  it('does not read project instructions after the project is disconnected', async () => {
+    const instructions = createProjectInstructions()
+    const files = [{ path: 'projects/site/docs/guide.md', isFolder: false }]
+    const read = reader({
+      'projects/site/docs/AGENTS.md': 'Apply the site glossary.',
+    })
+    const before = await instructions.pending('chat', roots, files, 1000, read)
+    expect(before.text).toContain('Apply the site glossary.')
+
+    read.mockClear()
+    const remainingRoots = roots.filter(({ path }) => path !== 'projects/site')
+    const after = await instructions.pending(
+      'chat',
+      remainingRoots,
+      files,
+      1000,
+      read
+    )
+    expect(after).toEqual({ text: '', folders: [] })
+    expect(read).not.toHaveBeenCalled()
+  })
 })

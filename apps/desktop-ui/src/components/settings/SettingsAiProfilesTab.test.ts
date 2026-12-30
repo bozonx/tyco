@@ -533,6 +533,64 @@ describe('SettingsAiProfilesTab.vue', () => {
     expect(store.deleteProject).toHaveBeenCalledWith('proj-empty')
   })
 
+  it('does not delete a different project when an earlier preview arrives late', async () => {
+    store.projects.push(
+      { id: 'first', name: 'First project', isExternal: false },
+      { id: 'second', name: 'Second project', isExternal: false }
+    )
+    const empty = await store.inspectProjectTransfer()
+    let resolveFirst!: (value: typeof empty) => void
+    store.inspectProjectTransfer
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveFirst = resolve
+          })
+      )
+      .mockResolvedValueOnce({
+        ...empty,
+        files: { ...empty.files, fileCount: 1 },
+      })
+    const wrapper = mountTab()
+    const deleteFrom = (title: string) =>
+      projectMenu(wrapper, title)
+        .find((item) => item.label === 'common.delete')!
+        .action()
+
+    const first = deleteFrom('First project')
+    await deleteFrom('Second project')
+    resolveFirst(empty)
+    await first
+
+    expect(store.deleteProject).not.toHaveBeenCalled()
+    const confirm = wrapper.get('[data-title="settings.deleteProject"]')
+    expect(confirm.attributes('data-open')).toBe('true')
+    await confirm.get('.confirm-yes').trigger('click')
+    expect(store.deleteProject).toHaveBeenCalledExactlyOnceWith('second')
+  })
+
+  it('keeps a project when its preview fails and the user cancels deletion', async () => {
+    store.projects.push({ id: 'docs', name: 'Docs', isExternal: false })
+    store.inspectProjectTransfer.mockRejectedValueOnce(
+      new Error('Cannot inspect')
+    )
+    const wrapper = mountTab()
+    await projectMenu(wrapper, 'Docs')
+      .find(({ label }) => label === 'common.delete')!
+      .action()
+
+    const dialog = wrapper
+      .findAllComponents({ name: 'ConfirmModal' })
+      .find((modal) => modal.props('title') === 'settings.deleteProject')!
+    expect(dialog.props('open')).toBe(true)
+    dialog.vm.$emit('cancel')
+    await flushPromises()
+
+    expect(dialog.props('open')).toBe(false)
+    expect(store.deleteProject).not.toHaveBeenCalled()
+    expect(store.projects.map(({ id }) => id)).toEqual(['docs'])
+  })
+
   it('confirms deletion of an empty profile when its command would become unavailable', async () => {
     store.profiles.push(profile({}))
     store.countChats.mockResolvedValue(0)
@@ -558,6 +616,34 @@ describe('SettingsAiProfilesTab.vue', () => {
     expect(store.deleteProfile).toHaveBeenCalledWith('writer')
     expect(context.draft.value.commands).toEqual([command])
   })
+
+  it.each(['instructions', 'read error'])(
+    'asks before deleting a profile with no chats when it has %s',
+    async (scenario) => {
+      store.profiles.push(profile({}))
+      store.countChats.mockResolvedValue(0)
+      store.readSoul.mockResolvedValue('Keep this instruction')
+      if (scenario === 'read error') {
+        store.readSoul.mockRejectedValueOnce(new Error('Read failed'))
+      }
+      const wrapper = mountTab()
+      const menu = wrapper
+        .getComponent({ name: 'SettingsEntityItem' })
+        .getComponent({ name: 'DropdownMenu' })
+      const items = menu.props('items') as {
+        label: string
+        action: () => void
+      }[]
+      await items.find(({ label }) => label === 'common.delete')!.action()
+      await flushPromises()
+
+      expect(store.deleteProfile).not.toHaveBeenCalled()
+      const confirm = wrapper.get('[data-title="settings.deleteProfile"]')
+      expect(confirm.attributes('data-open')).toBe('true')
+      await confirm.get('.confirm-yes').trigger('click')
+      expect(store.deleteProfile).toHaveBeenCalledExactlyOnceWith('writer')
+    }
+  )
 
   it('deletes an empty profile immediately without confirmation', async () => {
     store.profiles.push(profile({}))

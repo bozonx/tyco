@@ -528,10 +528,13 @@ const deleteProfileMessage = computed(() => {
   return [message, warning].filter(Boolean).join(' ')
 })
 
+let profileDeleteRequest = 0
+
 async function askDeleteProfile(profile: { id: string; name: string }) {
+  const request = ++profileDeleteRequest
+  showDeleteProfileConfirm.value = false
   profileToDelete.value = profile
   const count = await aiProfilesStore.countChats(profile.id).catch(() => null)
-  chatCount.value = count
 
   let isProfileEmpty = false
   if (count === 0) {
@@ -547,6 +550,8 @@ async function askDeleteProfile(profile: { id: string; name: string }) {
     }
   }
 
+  if (request !== profileDeleteRequest) return
+  chatCount.value = count
   if (isProfileEmpty && !commandWarning(profile.id)) {
     await handleDeleteProfile()
     return
@@ -556,13 +561,16 @@ async function askDeleteProfile(profile: { id: string; name: string }) {
 
 async function handleDeleteProfile() {
   if (!profileToDelete.value) return
+  const request = profileDeleteRequest
   try {
     await aiProfilesStore.deleteProfile(profileToDelete.value.id)
   } catch (error) {
     toastError(error)
   } finally {
-    showDeleteProfileConfirm.value = false
-    profileToDelete.value = null
+    if (request === profileDeleteRequest) {
+      showDeleteProfileConfirm.value = false
+      profileToDelete.value = null
+    }
   }
 }
 
@@ -600,7 +608,11 @@ const showDeleteProjectConfirm = ref(false)
 const projectToDelete = ref<AiProject | null>(null)
 
 /** Asks before deleting a project, unless deleting it loses nothing */
+let projectDeleteRequest = 0
+
 async function askDeleteProject(project: AiProject) {
+  const request = ++projectDeleteRequest
+  showDeleteProjectConfirm.value = false
   projectToDelete.value = project
   const fileCount = project.isExternal
     ? null
@@ -608,6 +620,7 @@ async function askDeleteProject(project: AiProject) {
         .inspectProjectTransfer(project.id)
         .then((preview) => preview.files.fileCount)
         .catch(() => null)
+  if (request !== projectDeleteRequest) return
   if (isProjectEmpty(project, profiles.value, fileCount)) {
     await handleDeleteProject()
     return
@@ -617,13 +630,16 @@ async function askDeleteProject(project: AiProject) {
 
 async function handleDeleteProject() {
   if (!projectToDelete.value) return
+  const request = projectDeleteRequest
   try {
     await aiProfilesStore.deleteProject(projectToDelete.value.id)
   } catch (error) {
     toastError(error)
   } finally {
-    showDeleteProjectConfirm.value = false
-    projectToDelete.value = null
+    if (request === projectDeleteRequest) {
+      showDeleteProjectConfirm.value = false
+      projectToDelete.value = null
+    }
   }
 }
 

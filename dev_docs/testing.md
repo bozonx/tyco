@@ -274,7 +274,7 @@ Keep this suite small. Its scenarios cover:
 4. Production CSP blocking direct HTTP and the Rust proxy reaching the same fixture.
 5. CLI status and CLI/D-Bus activation delivering text to the editor.
 6. Loading a preinstalled plugin through the native protocol under its CSP.
-7. Changing the theme through the UI and restoring it and one history entry after restart.
+7. Changing the theme through the UI and restoring it and one history entry after restart. The same restart also verifies a profile, its root instruction, an internal project and its profile grant through native IPC.
 8. On Linux/X11 and Windows, preserving an independent editor's focus during
    a quiet run and delivering Quick Input text to the same editor. Linux also
    reloads the quick webview while a quiet job is running.

@@ -137,6 +137,29 @@ describe('SettingsProjectConvertDialog.vue', () => {
     ])
   })
 
+  it('blocks confirmation on inspection failure and recovers after reopening', async () => {
+    const inspect = vi.fn(async () => preview())
+    inspect.mockRejectedValueOnce(new Error('Folder unavailable'))
+    const wrapper = mountDialog({
+      toExternal: false,
+      hasSourceFolder: true,
+      inspect,
+    })
+
+    await openDialog(wrapper)
+    expect(wrapper.text()).toContain('Folder unavailable')
+    await wrapper.get('form').trigger('submit')
+    expect(wrapper.emitted('confirm')).toBeUndefined()
+
+    await wrapper.setProps({ open: false })
+    await openDialog(wrapper)
+    expect(wrapper.text()).not.toContain('Folder unavailable')
+    await wrapper.get('form').trigger('submit')
+    expect(wrapper.emitted('confirm')).toEqual([
+      [{ targetPath: undefined, transferFiles: true, trashSource: true }],
+    ])
+  })
+
   it('blocks a move from a folder another project uses', async () => {
     const wrapper = mountDialog({
       toExternal: false,

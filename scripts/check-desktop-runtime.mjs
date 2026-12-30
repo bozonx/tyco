@@ -473,6 +473,28 @@ try {
         .theme === 'eInk',
     'UI setting persisted by Rust'
   )
+  const profileId = 'smoke-writer'
+  const projectId = 'smoke-notes'
+  const timestamps = { createdAt: Date.now(), updatedAt: Date.now() }
+  await invoke('create_ai_profile', {
+    profile: {
+      ...timestamps,
+      id: profileId,
+      name: 'Smoke writer',
+      memoryMode: 'auto',
+      projectPermissions: {},
+    },
+    soul: 'Write concise notes.',
+  })
+  await invoke('create_ai_project', {
+    project: {
+      ...timestamps,
+      id: projectId,
+      name: 'Smoke notes',
+      isExternal: false,
+    },
+    profileId,
+  })
   await request('DELETE', `/session/${session}`)
   session = undefined
   await startSession()
@@ -496,6 +518,24 @@ try {
         "return document.body.textContent.includes('Desktop sandbox verified')"
       ),
     'plugin activation after restart'
+  )
+  const restoredProfile = await invoke('get_ai_profile', { id: profileId })
+  assert.equal(restoredProfile.name, 'Smoke writer')
+  assert.deepEqual(restoredProfile.projectPermissions[projectId], {
+    read: 'allow',
+    write: 'allow',
+    delete: 'ask',
+  })
+  const restoredProjects = await invoke('list_ai_projects')
+  assert.equal(
+    restoredProjects.find(
+      (/** @type {{ id: string }} */ project) => project.id === projectId
+    )?.name,
+    'Smoke notes'
+  )
+  assert.equal(
+    (await invoke('read_ai_profile_soul', { id: profileId })).content,
+    'Write concise notes.'
   )
   await invoke('uninstall_plugin_package', { id: manifest.id })
   {

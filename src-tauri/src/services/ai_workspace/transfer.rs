@@ -383,4 +383,41 @@ mod tests {
         assert!(code.join("main.rs").is_file());
         assert!(!to.join("projects/project-cccccccc/main.rs").exists());
     }
+    #[test]
+    fn a_failed_external_path_write_keeps_the_source_and_allows_retry() {
+        let dir = TestDir::new("transfer-project-device-write");
+        let (from, to) = (dir.join("from"), dir.join("to"));
+        let folder = dir.join("code");
+        fs::create_dir(&folder).unwrap();
+        fs::write(folder.join("notes.md"), "keep").unwrap();
+        let source_device = DeviceStore::in_memory(DeviceFile::default());
+        let device_path = dir.join("target-device.json");
+        let target_device = DeviceStore::open(device_path.clone(), None).unwrap();
+        let (from_paths, to_paths) = (paths(&source_device, "a"), paths(&target_device, "b"));
+        let id = "project-aaaaaaaa";
+        let folder_path = folder.to_str().unwrap();
+        create_project(&from, &from_paths, project(id, Some(folder_path))).unwrap();
+        let mut writer = profile("profile-aaaaaaaa");
+        writer.project_permissions.insert(id.into(), allow());
+        create_profile(&from, writer, "").unwrap();
+
+        fs::remove_file(&device_path).unwrap();
+        fs::create_dir(&device_path).unwrap();
+        let move_project = || super::move_project(&from, &from_paths, &to, &to_paths, id);
+        assert!(move_project().is_err());
+        assert_eq!(from_paths.get(id).as_deref(), Some(folder_path));
+        assert_eq!(list_projects(&from, &from_paths).unwrap()[0].id, id);
+        assert!(get_profile(&from, "profile-aaaaaaaa")
+            .unwrap()
+            .project_permissions
+            .contains_key(id));
+        assert_eq!(fs::read_dir(to.join("projects")).unwrap().count(), 0);
+        assert_eq!(to_paths.get(id), None);
+        assert_eq!(fs::read_to_string(folder.join("notes.md")).unwrap(), "keep");
+
+        fs::remove_dir(&device_path).unwrap();
+        assert_eq!(move_project().unwrap().id, id);
+        assert_eq!(to_paths.get(id).as_deref(), Some(folder_path));
+        assert!(list_projects(&from, &from_paths).unwrap().is_empty());
+    }
 }
