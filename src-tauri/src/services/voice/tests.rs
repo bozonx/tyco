@@ -117,6 +117,7 @@ struct TestSource {
     trace: Trace,
     fail: bool,
     stop_on_open: bool,
+    missed_input_samples: u64,
     stream_error: Option<String>,
 }
 
@@ -140,8 +141,9 @@ impl AudioSource for TestSource {
             },
             output_sample_rate_hz: TARGET_SAMPLE_RATE_HZ,
             context: StreamContext {
+                pending_timestamp_ns: Arc::default(),
                 pending_samples,
-                missed_input_samples: Arc::default(),
+                missed_input_samples: Arc::new(AtomicU64::new(self.missed_input_samples)),
                 stream_error: Arc::new(Mutex::new(self.stream_error.clone())),
                 recoverable_error: Arc::new(Mutex::new(None)),
                 microphone_error: Arc::default(),
@@ -220,6 +222,40 @@ fn stream_stops_before_final_samples_and_end_and_resets_the_audio_level() {
             r#"{"type":"end"}"#
         ]
     );
+}
+
+#[test]
+fn final_flush_emits_all_native_overflow_silence() {
+    let missed = u64::from(TARGET_SAMPLE_RATE_HZ) * 6;
+    let source = TestSource {
+        stop_on_open: true,
+        missed_input_samples: missed,
+        ..TestSource::default()
+    };
+    let stop = Arc::new(AtomicBool::new(false));
+    let clock = TestRuntime {
+        now: std::cell::Cell::new(Instant::now()),
+        stop: Arc::clone(&stop),
+    };
+    let sink = RecordingSink::default();
+    let (tx, _rx) = std_mpsc::sync_channel(1);
+    run_capture(
+        &source,
+        &source.trace,
+        &clock,
+        &sink,
+        &stop,
+        &AtomicBool::new(false),
+        &tx,
+    )
+    .unwrap();
+    let chunks = sink.chunks.locked();
+    assert_eq!(
+        chunks.iter().map(Vec::len).sum::<usize>(),
+        (missed as usize + 1_601) * 2
+    );
+    let events = sink.events.locked();
+    assert!(events.last().is_some_and(|event| event.contains("backlog")));
 }
 
 #[test]
@@ -1378,11 +1414,7 @@ fn record_dialog(is_processed: bool) -> (u64, usize) {
             })
         }
     }
-    let folder = std::env::temp_dir().join(format!(
-        "tyco-dialog-recording-{is_processed}-{}-{:?}",
-        std::process::id(),
-        Instant::now()
-    ));
+    let folder = crate::services::test_support::TestDir::new("dialog-recording");
     let name = if is_processed {
         "2026-11-21 10-00-00 a1b2c3.opus"
     } else {
@@ -1434,7 +1466,6 @@ fn record_dialog(is_processed: bool) -> (u64, usize) {
     )
     .unwrap();
     let bytes = std::fs::read(&path).unwrap();
-    let _ = std::fs::remove_dir_all(&folder);
     // the granule of the last page: the pre-skip and the 100 ms sent, at 48 kHz
     let last = bytes
         .windows(4)
@@ -1486,4 +1517,15 @@ async fn microphone_muting_updates_session_state() {
         .await
         .is_ok());
     stop_capture(&state, Some(dialog.session_id)).await.unwrap();
+}
+
+#[test]
+fn switching_keeps_the_timestamped_suffix_after_the_outgoing_tail() {
+    let mut tail = vec![1.0, 2.0, 3.0, 4.0];
+    splice_capture_tail(&mut tail, &[8.0, 9.0, 5.0, 6.0], 1_000_000, 1_000, 2);
+    assert_eq!(tail, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
+
+    let mut tail = vec![1.0];
+    splice_capture_tail(&mut tail, &[2.0], 3_000_000, 1_000, 1);
+    assert_eq!(tail, [1.0, 0.0, 0.0, 2.0]);
 }

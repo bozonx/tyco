@@ -107,14 +107,11 @@ pub async fn fetch_account_info(
     if let Some(token) = id_token.map(str::trim).filter(|value| !value.is_empty()) {
         request = request.header("x-oidc-id-token", token);
     }
-    let response = request
-        .send()
-        .await
-        .map_err(|error| {
-            AccountFetchError::Other(AppError::ServiceUnavailable(format!(
-                "Could not reach billing API: {error}"
-            )))
-        })?;
+    let response = request.send().await.map_err(|error| {
+        AccountFetchError::Other(AppError::ServiceUnavailable(format!(
+            "Could not reach billing API: {error}"
+        )))
+    })?;
     if response.status() == reqwest::StatusCode::UNAUTHORIZED {
         return Err(AccountFetchError::Unauthorized);
     }

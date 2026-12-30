@@ -72,6 +72,7 @@ pub(crate) fn open_dialog_microphone<M>(
 ) -> Result<OpenedCapture<DialogMicrophone>, AppError> {
     let context = StreamContext::new(stop_flag, rate, rate);
     let pending = Arc::clone(&context.pending_samples);
+    let pending_timestamp = Arc::clone(&context.pending_timestamp_ns);
     let microphone_error = Arc::clone(&context.microphone_error);
     let microphone_restored = Arc::clone(&context.microphone_restored);
     let stop = Arc::clone(stop_flag);
@@ -167,20 +168,28 @@ pub(crate) fn open_dialog_microphone<M>(
                 }
                 if let Some(microphone) = active.as_mut() {
                     converted.clear();
-                    if let Err(message) = microphone.read(&mut converted) {
-                        pending.locked().clear();
-                        is_restoring = false;
-                        *microphone_error.locked() = Some(message);
-                        drop(active.take());
-                        retry = Some(Retry::first());
-                    } else if !converted.is_empty() && !muted.load(Ordering::SeqCst) {
-                        if is_restoring {
+                    match microphone.read(&mut converted) {
+                        Err(message) => {
+                            pending.locked().clear();
                             is_restoring = false;
-                            log::info!("The dialog microphone records again");
-                            microphone_error.locked().take();
-                            microphone_restored.store(true, Ordering::SeqCst);
+                            *microphone_error.locked() = Some(message);
+                            drop(active.take());
+                            retry = Some(Retry::first());
                         }
-                        pending.locked().extend_from_slice(&converted);
+                        Ok(timestamp) if !converted.is_empty() && !muted.load(Ordering::SeqCst) => {
+                            if is_restoring {
+                                is_restoring = false;
+                                log::info!("The dialog microphone records again");
+                                microphone_error.locked().take();
+                                microphone_restored.store(true, Ordering::SeqCst);
+                            }
+                            let mut samples = pending.locked();
+                            if samples.is_empty() {
+                                *pending_timestamp.locked() = timestamp;
+                            }
+                            samples.extend_from_slice(&converted);
+                        }
+                        Ok(_) => {}
                     }
                 }
             }
@@ -188,8 +197,13 @@ pub(crate) fn open_dialog_microphone<M>(
                 // Stop the device before draining what it recorded last.
                 drop(microphone.stream.take());
                 converted.clear();
-                let _ = microphone.read(&mut converted);
-                pending.locked().extend_from_slice(&converted);
+                if let Ok(timestamp) = microphone.read(&mut converted) {
+                    let mut samples = pending.locked();
+                    if samples.is_empty() {
+                        *pending_timestamp.locked() = timestamp;
+                    }
+                    samples.extend_from_slice(&converted);
+                }
             }
         })
         .map_err(|error| {
@@ -242,11 +256,11 @@ impl<M> LiveMicrophone<M> {
         })
     }
 
-    fn read(&mut self, output: &mut Vec<f32>) -> Result<(), String> {
+    fn read(&mut self, output: &mut Vec<f32>) -> Result<Option<i128>, String> {
         if let Some(error) = self.context.stream_error.locked().take() {
             return Err(error);
         }
-        let samples = self.context.take_input_samples();
+        let (samples, timestamp) = self.context.take_timed_input();
         if samples.is_empty() {
             if self.context.recoverable_error.locked().is_some() {
                 let since = *self
@@ -274,7 +288,7 @@ impl<M> LiveMicrophone<M> {
                 }
             }
         }
-        Ok(())
+        Ok(timestamp)
     }
 }
 

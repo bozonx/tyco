@@ -371,10 +371,10 @@ impl Mix {
         // playback first: when it resumes after silence it joins at the
         // present, which is where the microphone's batch of the same
         // moment begins
-        let playback = self.playback.take_input_samples();
+        let (playback, playback_timestamp) = self.playback.take_timed_input();
         let has_playback = !playback.is_empty();
 
-        let recorded = self.microphone.take_input_samples();
+        let (recorded, microphone_timestamp) = self.microphone.take_timed_input();
         let has_mic = !recorded.is_empty();
         self.mic_scratch.clear();
         self.upsampler.push(&recorded, &mut self.mic_scratch);
@@ -396,12 +396,28 @@ impl Mix {
                 clock.microphone_attached = true;
             }
         }
-        self.mixer.push(PLAYBACK, &playback);
-        self.mixer.push(MICROPHONE, &self.mic_scratch);
+        let first_timestamp = [
+            playback_timestamp.filter(|_| has_playback),
+            microphone_timestamp.filter(|_| has_mic && !is_muted),
+        ]
+        .into_iter()
+        .flatten()
+        .min();
+        self.mixer.anchor_capture_clock(first_timestamp);
+        self.mixer
+            .push_timed(PLAYBACK, &playback, playback_timestamp, self.rate_hz);
+        if !is_muted || self.dialog_clock.is_none() {
+            self.mixer.push_timed(
+                MICROPHONE,
+                &self.mic_scratch,
+                microphone_timestamp,
+                self.rate_hz,
+            );
+        }
 
         // Compensate hardware clock drift only while both streams are actively
         // delivering audio so silence pauses never skew or latch the rate.
-        if has_playback && has_mic {
+        if has_playback && has_mic && microphone_timestamp.zip(playback_timestamp).is_none() {
             if let Some(offset) = self.mixer.cursor_offset(MICROPHONE, PLAYBACK) {
                 self.drift_ema += 0.05 * (offset as f64 - self.drift_ema);
                 let deadband = f64::from(self.rate_hz) * DRIFT_DEADBAND_MS / 1_000.0;
@@ -550,6 +566,7 @@ pub(crate) fn mix_captures<M, P>(
         ));
     }
     let context = StreamContext {
+        pending_timestamp_ns: Arc::default(),
         pending_samples: Arc::default(),
         missed_input_samples: Arc::default(),
         stream_error: Arc::clone(&microphone.context.stream_error),
@@ -980,6 +997,30 @@ mod tests {
             .0
             .iter()
             .all(|frame| frame[0] > 0.0 && frame[1] < 0.0));
+    }
+
+    #[test]
+    fn separate_channels_use_the_first_capture_timestamp() {
+        let (mut mix, pending, _) = mix_as(MixLayout::Separate);
+        record(&mix.microphone, &[8_000; 1_600]);
+        record(&mix.playback, &[-4_000; 1_600]);
+        *mix.microphone.pending_timestamp_ns.locked() = Some(1_000_000_000);
+        *mix.playback.pending_timestamp_ns.locked() = Some(1_050_000_000);
+        mix.step(true);
+        let output = pending.locked();
+        let (frames, remainder) = output.as_chunks::<2>();
+        assert!(remainder.is_empty());
+        let offset = RATE as usize / 20;
+        assert_eq!(frames.len(), 1_600 + offset);
+        assert!(frames[..offset]
+            .iter()
+            .all(|frame| frame[0] > 0.0 && frame[1] == 0.0));
+        assert!(frames[offset..1_600]
+            .iter()
+            .all(|frame| frame[0] > 0.0 && frame[1] < 0.0));
+        assert!(frames[1_600..]
+            .iter()
+            .all(|frame| frame[0] == 0.0 && frame[1] < 0.0));
     }
 
     #[test]

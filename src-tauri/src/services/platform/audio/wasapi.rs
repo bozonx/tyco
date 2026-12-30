@@ -443,13 +443,17 @@ impl WasapiStream {
     }
 
     /// Waits for the next buffer and hands its frames to `deliver`.
-    fn read(&mut self, wait_ms: u32, mut deliver: impl FnMut(&[f32])) -> Result<(), AppError> {
+    fn read(
+        &mut self,
+        wait_ms: u32,
+        mut deliver: impl FnMut(&[f32], Option<i128>),
+    ) -> Result<(), AppError> {
         // SAFETY: the buffer is read within GetBuffer and ReleaseBuffer
         unsafe {
             match WaitForSingleObject(self.event, wait_ms) {
                 WAIT_OBJECT_0 => {}
                 WAIT_TIMEOUT => return Ok(()),
-                _ => return Err(com_error(windows::core::Error::from_win32())),
+                _ => return Err(com_error(windows::core::Error::from_thread())),
             }
             loop {
                 let packet = self.capture.GetNextPacketSize().map_err(com_error)?;
@@ -460,13 +464,14 @@ impl WasapiStream {
                 let mut frames = 0;
                 let mut flags = 0;
                 let mut device_frame = 0;
+                let mut qpc = 0;
                 self.capture
                     .GetBuffer(
                         &mut data,
                         &mut frames,
                         &mut flags,
                         Some(&mut device_frame),
-                        None,
+                        Some(&mut qpc),
                     )
                     .map_err(com_error)?;
                 let has_timestamp = flags & AUDCLNT_BUFFERFLAGS_TIMESTAMP_ERROR.0 as u32 == 0;
@@ -488,20 +493,21 @@ impl WasapiStream {
                         let chunk = remaining.min(self.sample_rate_hz as usize / 10);
                         self.scratch.clear();
                         self.scratch.resize(chunk * channels, 0.0);
-                        deliver(&self.scratch);
+                        deliver(&self.scratch, None);
                         remaining -= chunk;
                     }
                 }
                 self.next_device_frame =
                     has_timestamp.then(|| device_frame.saturating_add(u64::from(frames)));
+                let pts = (has_timestamp && qpc != 0).then(|| i128::from(qpc) * 100);
                 let samples = frames as usize * usize::from(self.channels);
                 // AUDCLNT_BUFFERFLAGS_SILENT: the data is to be read as silence
                 if flags & AUDCLNT_BUFFERFLAGS_SILENT.0 as u32 != 0 || data.is_null() {
                     self.scratch.clear();
                     self.scratch.resize(samples, 0.0);
-                    deliver(&self.scratch);
+                    deliver(&self.scratch, pts);
                 } else if data.cast::<f32>().is_aligned() {
-                    deliver(std::slice::from_raw_parts(data.cast::<f32>(), samples));
+                    deliver(std::slice::from_raw_parts(data.cast::<f32>(), samples), pts);
                 } else {
                     let bytes = std::slice::from_raw_parts(data.cast::<u8>(), samples * 4);
                     self.scratch.clear();
@@ -510,7 +516,7 @@ impl WasapiStream {
                             f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]])
                         }),
                     );
-                    deliver(&self.scratch);
+                    deliver(&self.scratch, pts);
                 }
                 self.capture.ReleaseBuffer(frames).map_err(com_error)?;
             }
@@ -869,8 +875,8 @@ fn run_device_capture(
                 _ => {}
             }
         }
-        if let Err(error) = stream.read(WAIT_INTERVAL_MS, |frames| {
-            converter.deliver(context, frames)
+        if let Err(error) = stream.read(WAIT_INTERVAL_MS, |frames, pts| {
+            converter.deliver(context, frames, pts)
         }) {
             // An endpoint can disappear before the next default-device poll or
             // during a Bluetooth profile switch; retry briefly before failing.
@@ -898,6 +904,7 @@ impl SharedContext {
     fn of(context: &StreamContext) -> Self {
         Self {
             context: StreamContext {
+                pending_timestamp_ns: Arc::clone(&context.pending_timestamp_ns),
                 pending_samples: Arc::clone(&context.pending_samples),
                 missed_input_samples: Arc::clone(&context.missed_input_samples),
                 stream_error: Arc::clone(&context.stream_error),
@@ -998,8 +1005,8 @@ fn run_system_excluding_self(
         usize::from(stream.channels),
     );
     while !quit.load(Ordering::SeqCst) {
-        if let Err(error) = stream.read(WAIT_INTERVAL_MS, |frames| {
-            converter.deliver(context, frames)
+        if let Err(error) = stream.read(WAIT_INTERVAL_MS, |frames, pts| {
+            converter.deliver(context, frames, pts)
         }) {
             log::warn!("Process-excluding system loopback read failed, reopening: {error}");
             match reopen_system_excluding_self(quit) {
@@ -1118,13 +1125,15 @@ fn run_system_endpoints(
             last_check = Some(Instant::now());
         }
         captures.retain(|id, capture| {
-            let result = capture.stream.read(0, |frames| {
-                capture.converter.deliver(&capture.context, frames);
+            let mut has_audio = false;
+            let result = capture.stream.read(0, |frames, pts| {
+                capture.converter.deliver(&capture.context, frames, pts);
+                let (samples, pts) = capture.context.take_timed_input();
+                has_audio |= !samples.is_empty();
+                mixer.push_timed(capture.mixer_id, &samples, pts, TARGET_SAMPLE_RATE_HZ);
             });
-            let samples = capture.context.take_input_samples();
-            if !samples.is_empty() {
+            if has_audio {
                 last_audio = Some(Instant::now());
-                mixer.push(capture.mixer_id, &samples);
             }
             if let Err(error) = result {
                 log::warn!("WASAPI render endpoint {id} stopped: {error}");
@@ -1132,7 +1141,7 @@ fn run_system_endpoints(
                 mixer.remove_stream(capture.mixer_id);
                 false
             } else {
-                if !samples.is_empty() {
+                if has_audio {
                     failed_attempts.remove(id);
                 }
                 true
@@ -1140,9 +1149,11 @@ fn run_system_endpoints(
         });
         if last_audio.is_some_and(|last| last.elapsed() >= Duration::from_millis(60)) {
             last_audio = None;
-            output.deliver(context, &mixer.flush());
+            let pts = mixer.output_timestamp_ns(TARGET_SAMPLE_RATE_HZ);
+            output.deliver(context, &mixer.flush(), pts);
         } else {
-            output.deliver(context, &mixer.drain());
+            let pts = mixer.output_timestamp_ns(TARGET_SAMPLE_RATE_HZ);
+            output.deliver(context, &mixer.drain(), pts);
         }
         context.status.locked().is_partial = !captures.is_empty() && !failed_attempts.is_empty();
         // one broken endpoint does not end the capture: only none working
@@ -1158,7 +1169,8 @@ fn run_system_endpoints(
         }
         thread::sleep(Duration::from_millis(10));
     }
-    output.deliver(context, &mixer.finish());
+    let pts = mixer.output_timestamp_ns(TARGET_SAMPLE_RATE_HZ);
+    output.deliver(context, &mixer.finish(), pts);
 }
 
 /// How long a process tree whose loopback failed waits before it is tried
@@ -1281,7 +1293,7 @@ fn run_application_capture(app_id: &str, context: &StreamContext, quit: &AtomicB
         for (&pid, stream) in &mut recordings {
             // Poll every tree without a per-tree wait, so a silent instance
             // cannot make another instance overrun its 200 ms capture buffer.
-            if let Err(error) = stream.read(0, |frames| {
+            if let Err(error) = stream.read(0, |frames, pts| {
                 downmix.prepare(frames);
                 mono.clear();
                 mono.extend(
@@ -1289,7 +1301,7 @@ fn run_application_capture(app_id: &str, context: &StreamContext, quit: &AtomicB
                         .chunks_exact(channels)
                         .map(|frame| downmix.frame(frame)),
                 );
-                mixer.push(pid, &mono);
+                mixer.push_timed(pid, &mono, pts, LOOPBACK_RATE_HZ);
             }) {
                 // Drop and re-activate on the next poll (e.g. after a device
                 // switch or when one process of the app exits).
@@ -1305,10 +1317,12 @@ fn run_application_capture(app_id: &str, context: &StreamContext, quit: &AtomicB
         }
         context.status.locked().is_partial =
             !recordings.is_empty() && retries.keys().any(|pid| !recordings.contains_key(pid));
-        converter.deliver(context, &mixer.drain());
+        let pts = mixer.output_timestamp_ns(LOOPBACK_RATE_HZ);
+        converter.deliver(context, &mixer.drain(), pts);
         thread::sleep(Duration::from_millis(10));
     }
-    converter.deliver(context, &mixer.finish());
+    let pts = mixer.output_timestamp_ns(LOOPBACK_RATE_HZ);
+    converter.deliver(context, &mixer.finish(), pts);
 }
 
 /// All active render endpoints, re-enumerated on each poll to follow routing
@@ -1477,6 +1491,49 @@ pub(super) struct AppsWatch {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[ignore = "requires a Windows render endpoint and an independent tone player"]
+    fn integration_captures_timestamped_system_audio() {
+        assert!(
+            std::env::var_os("TYCO_TEST_WASAPI").is_some(),
+            "Run with a Windows render endpoint and a tone playing in a separate process"
+        );
+        assert!(
+            has_process_loopback(),
+            "The fixture requires process loopback"
+        );
+        let stop = Arc::new(AtomicBool::new(false));
+        let system = open_playback(&CaptureSource::SystemMix, &stop).unwrap();
+        let endpoint_context = StreamContext::new(&stop, LOOPBACK_RATE_HZ, TARGET_SAMPLE_RATE_HZ);
+        let endpoints = spawn_capture(Target::SystemEndpoints, endpoint_context).unwrap();
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let mut system_samples = 0;
+        let mut endpoint_samples = 0;
+        loop {
+            for (capture, count) in [
+                (&system, &mut system_samples),
+                (&endpoints, &mut endpoint_samples),
+            ] {
+                let (samples, timestamp) = capture.context.take_timed_input();
+                if timestamp.is_some() {
+                    *count += samples.iter().filter(|sample| sample.abs() >= 0.01).count();
+                }
+            }
+            if (system_samples > 8_000 && endpoint_samples > 8_000) || Instant::now() >= deadline {
+                break;
+            }
+            thread::sleep(Duration::from_millis(25));
+        }
+        assert!(
+            system_samples > 8_000,
+            "Timestamped system samples: {system_samples}"
+        );
+        assert!(
+            endpoint_samples > 8_000,
+            "Timestamped endpoint samples: {endpoint_samples}"
+        );
+    }
 
     #[test]
     fn groups_render_sessions_by_application_and_excludes_tyco() {

@@ -9,6 +9,7 @@ struct Cursor {
     /// An absolute frame position.
     position: u64,
     lane: usize,
+    has_timestamp: bool,
 }
 
 /// Samples of several streams in step. Each stream writes from where it
@@ -25,6 +26,7 @@ pub struct StreamMixer {
     max_lag_samples: u64,
     /// Whether the sum is cut at full scale; off when a limiter follows.
     clips: bool,
+    capture_clock: Option<(i128, u64)>,
 }
 
 impl StreamMixer {
@@ -42,6 +44,7 @@ impl StreamMixer {
             lanes: lanes.max(1),
             max_lag_samples,
             clips: true,
+            capture_clock: None,
         }
     }
 
@@ -69,6 +72,7 @@ impl StreamMixer {
         self.cursors.entry(id).or_insert(Cursor {
             position: head,
             lane: lane.min(self.lanes - 1),
+            has_timestamp: false,
         });
     }
 
@@ -96,17 +100,68 @@ impl StreamMixer {
         if samples.is_empty() {
             return;
         }
+        let Some(cursor) = self.cursors.get(&id) else {
+            return;
+        };
+        let start = if cursor.position < self.base {
+            self.head()
+        } else {
+            cursor.position
+        };
+        self.write(id, start, samples);
+    }
+
+    /// Maps a packet timestamp from the backend's common clock into the mix.
+    /// Packets that arrive after their frames were emitted cannot be shifted
+    /// into newer audio. A discontinuity cannot allocate an unbounded gap.
+    pub(crate) fn push_timed(
+        &mut self,
+        id: u32,
+        samples: &[f32],
+        timestamp_ns: Option<i128>,
+        rate: u32,
+    ) {
+        let Some(timestamp_ns) = timestamp_ns else {
+            self.push(id, samples);
+            return;
+        };
+        if samples.is_empty() {
+            return;
+        }
+        let head = self.head();
+        let (origin, origin_frame) = *self.capture_clock.get_or_insert((timestamp_ns, head));
+        let offset = (timestamp_ns - origin) * i128::from(rate);
+        let start =
+            i128::from(origin_frame) + (offset + offset.signum() * 500_000_000) / 1_000_000_000;
+        if start > i128::from(head) + i128::from(rate) {
+            self.capture_clock = Some((timestamp_ns, head));
+            for cursor in self.cursors.values_mut() {
+                cursor.has_timestamp = false;
+            }
+            self.push(id, samples);
+            return;
+        }
+        let Some(cursor) = self.cursors.get_mut(&id) else {
+            return;
+        };
+        let first_allowed = if cursor.has_timestamp {
+            self.base.max(cursor.position)
+        } else {
+            self.base
+        };
+        cursor.has_timestamp = true;
+        let skipped = (i128::from(first_allowed) - start).max(0) as usize;
+        if skipped >= samples.len() {
+            return;
+        }
+        self.write(id, (start + skipped as i128) as u64, &samples[skipped..]);
+    }
+
+    fn write(&mut self, id: u32, start: u64, samples: &[f32]) {
         let head = self.head();
         let base = self.base;
         let Some(cursor) = self.cursors.get_mut(&id) else {
             return;
-        };
-        // a stream that lagged past what went out was silent, not late: it
-        // resumes at the present, in step with the streams that kept time
-        let start = if cursor.position < base {
-            head
-        } else {
-            cursor.position
         };
         let end = start + samples.len() as u64;
         cursor.position = end;
@@ -121,8 +176,20 @@ impl StreamMixer {
         }
     }
 
-    /// The frames every stream has written, or that one stream got ahead
-    /// of the others by more than the lag allows.
+    pub(crate) fn anchor_capture_clock(&mut self, timestamp_ns: Option<i128>) {
+        if let Some(timestamp) = timestamp_ns {
+            let head = self.head();
+            self.capture_clock.get_or_insert((timestamp, head));
+        }
+    }
+
+    pub(crate) fn output_timestamp_ns(&self, rate: u32) -> Option<i128> {
+        let (origin, frame) = self.capture_clock?;
+        Some(
+            origin + (i128::from(self.base) - i128::from(frame)) * 1_000_000_000 / i128::from(rate),
+        )
+    }
+
     pub fn finish(&mut self) -> Vec<f32> {
         self.cursors.clear();
         self.flush()
@@ -176,6 +243,19 @@ impl StreamMixer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn timestamped_packets_align_independently_of_arrival_and_drop_expired_frames() {
+        let mut mixer = StreamMixer::with_lanes(10, 2);
+        mixer.add_stream_to_lane(0, 0);
+        mixer.add_stream_to_lane(1, 1);
+        mixer.push_timed(0, &[1.0, 1.0], Some(100_000_000), 1000);
+        mixer.push_timed(1, &[0.5], Some(101_000_000), 1000);
+        assert_eq!(mixer.drain(), [1.0, 0.0, 1.0, 0.5]);
+        mixer.push_timed(1, &[0.9, 0.25], Some(101_000_000), 1000);
+        mixer.push_timed(0, &[0.75], Some(102_000_000), 1000);
+        assert_eq!(mixer.drain(), [0.75, 0.25]);
+    }
 
     #[test]
     fn sources_rejoin_on_the_same_clock_after_inserted_silence() {

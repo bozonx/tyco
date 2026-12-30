@@ -2,6 +2,8 @@ use super::{pixel_bytes, Pixels, Screen};
 use crate::errors::AppError;
 use windows_sys::Win32::{Foundation::POINT, Graphics::Gdi::*};
 
+const HGDI_ERROR: HGDIOBJ = std::ptr::without_provenance_mut(usize::MAX);
+
 fn failed() -> AppError {
     AppError::Failed(format!(
         "Screenshot capture failed: {}",

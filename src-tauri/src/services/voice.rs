@@ -20,9 +20,11 @@ pub mod recording;
 pub mod session;
 pub mod source;
 
+#[cfg(target_os = "linux")]
+pub use source::AudioAppId;
 pub use source::{
-    silence_excess, silence_gap, trim_silence, AudioApp, AudioAppId, AudioInputDevice,
-    CaptureSource, SourceStatus,
+    silence_excess, silence_gap, trim_silence, AudioApp, AudioInputDevice, CaptureSource,
+    SourceStatus,
 };
 
 use audio_processing::{
@@ -901,15 +903,27 @@ fn run_capture_thread<A: AudioSource, L: AudioLevelSink, S: EventSink>(
                     if opened.output_sample_rate_hz == output_sample_rate_hz
                         && opened.context.channel_count.max(1) == channel_count =>
                 {
-                    // Stop the old stream first so its final tail is complete, then
-                    // atomically replace the new stream's overlap buffer with that tail.
+                    // Finalize the old stream before splicing in the new PCM.
                     drop(std::mem::replace(&mut stream, opened.stream));
                     active_source = switch.source;
                     let old = std::mem::replace(&mut context, opened.context);
-                    let tail = old.take_input_samples();
+                    let (mut tail, old_timestamp) = old.take_timed_input();
                     let mut pending = context.pending_samples.locked();
-                    context.missed_input_samples.store(0, Ordering::Relaxed);
+                    let mut timestamp = context.pending_timestamp_ns.locked();
+                    if let Some((old_start, new_start)) = old_timestamp.zip(*timestamp) {
+                        splice_capture_tail(
+                            &mut tail,
+                            &pending,
+                            new_start - old_start,
+                            output_sample_rate_hz,
+                            usize::from(channel_count),
+                        );
+                    } else {
+                        context.missed_input_samples.store(0, Ordering::Relaxed);
+                    }
                     *pending = tail;
+                    *timestamp = old_timestamp;
+                    drop(timestamp);
                     drop(pending);
                     scanned_pending = 0;
                     callback_count = context.callback_count.load(Ordering::Relaxed);
@@ -1106,16 +1120,21 @@ fn run_capture_thread<A: AudioSource, L: AudioLevelSink, S: EventSink>(
     // words spoken last are still transcribed
     let is_muted = control.is_microphone_muted.load(Ordering::Relaxed);
     let can_mute_mono = matches!(active_source, CaptureSource::Microphone);
-    let is_delivered = flush_pending(
-        &context,
-        sink,
-        1,
-        recording.as_mut(),
-        Some(&mut dump),
-        is_muted && (channels > 1 || can_mute_mono),
-        channels,
-    )
-    .is_some();
+    let is_delivered = loop {
+        match flush_pending(
+            &context,
+            sink,
+            1,
+            recording.as_mut(),
+            Some(&mut dump),
+            is_muted && (channels > 1 || can_mute_mono),
+            channels,
+        ) {
+            Some(_) if context.missed_input_samples.load(Ordering::Relaxed) > 0 => {}
+            Some(_) => break true,
+            None => break false,
+        }
+    };
     let stream_error = context.stream_error.locked().take();
     let failure_kind = context
         .stream_error_kind
@@ -1217,6 +1236,7 @@ fn flush_pending<S: EventSink>(
         if pending.len() < min_samples {
             return Some(0);
         }
+        context.pending_timestamp_ns.locked().take();
         std::mem::take(&mut *pending)
     };
     let count = raw_samples.len();
@@ -1256,7 +1276,27 @@ fn flush_pending<S: EventSink>(
     sink.send_bytes(bytes).then_some(count)
 }
 
+/// Keeps frames captured after the outgoing source's final frame.
+fn splice_capture_tail(
+    tail: &mut Vec<f32>,
+    replacement: &[f32],
+    delta_ns: i128,
+    rate: u32,
+    channels: usize,
+) {
+    let relative_frame = delta_ns * i128::from(rate);
+    let first_frame = (relative_frame + relative_frame.signum() * 500_000_000) / 1_000_000_000;
+    let old_frames = (tail.len() / channels) as i128;
+    let overlap =
+        (old_frames - first_frame).clamp(0, (replacement.len() / channels) as i128) as usize;
+    let gap = (first_frame - old_frames).clamp(0, i128::from(rate)) as usize;
+    tail.extend(std::iter::repeat_n(0.0, gap * channels));
+    tail.extend_from_slice(&replacement[overlap * channels..]);
+}
+
 pub(crate) struct StreamContext {
+    // Accessed while holding pending_samples. Describes the first queued frame.
+    pub pending_timestamp_ns: Arc<Mutex<Option<i128>>>,
     pub pending_samples: Arc<Mutex<Vec<f32>>>,
     /// A dropped suffix of the native input, counted under the pending lock.
     pub missed_input_samples: Arc<AtomicU64>,
@@ -1348,13 +1388,19 @@ impl FrameConverter {
     }
 
     #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
-    pub(crate) fn deliver(&mut self, context: &StreamContext, interleaved: &[f32]) {
+    pub(crate) fn deliver(
+        &mut self,
+        context: &StreamContext,
+        interleaved: &[f32],
+        timestamp_ns: Option<i128>,
+    ) {
         self.deliver_to(
             &context.pending_samples,
             &context.missed_input_samples,
             &context.current_level,
             &context.callback_count,
             interleaved,
+            Some((&context.pending_timestamp_ns, timestamp_ns)),
         );
     }
 
@@ -1367,6 +1413,7 @@ impl FrameConverter {
         level_monitor: &Mutex<(f32, f32)>,
         callback_count: &AtomicU64,
         interleaved: &[T],
+        timing: Option<(&Mutex<Option<i128>>, Option<i128>)>,
     ) where
         T: Copy,
         f32: cpal::FromSample<T>,
@@ -1395,6 +1442,11 @@ impl FrameConverter {
             let mut pending = pending.locked();
             let missed = missed_input_samples.load(Ordering::Relaxed);
             if missed == 0 && pending.len() + self.converted.len() <= MAX_PENDING_SAMPLES {
+                if let Some((timestamp, value)) = timing {
+                    if pending.is_empty() {
+                        *timestamp.locked() = value;
+                    }
+                }
                 pending.extend_from_slice(&self.converted);
             } else {
                 missed_input_samples.store(
@@ -1424,10 +1476,11 @@ impl StreamContext {
         }
     }
 
-    pub(crate) fn take_input_samples(&self) -> Vec<f32> {
+    pub(crate) fn take_timed_input(&self) -> (Vec<f32>, Option<i128>) {
         let mut pending = self.pending_samples.locked();
         self.append_input_silence(&mut pending);
-        std::mem::take(&mut *pending)
+        let timestamp = self.pending_timestamp_ns.locked().take();
+        (std::mem::take(&mut *pending), timestamp)
     }
 
     pub(crate) fn new(
@@ -1437,6 +1490,7 @@ impl StreamContext {
     ) -> Self {
         Self {
             pending_samples: Arc::default(),
+            pending_timestamp_ns: Arc::default(),
             missed_input_samples: Arc::default(),
             stream_error: Arc::default(),
             recoverable_error: Arc::default(),
@@ -1512,6 +1566,7 @@ where
                     &level_monitor,
                     &callback_count,
                     data,
+                    None,
                 );
             },
             error_callback,

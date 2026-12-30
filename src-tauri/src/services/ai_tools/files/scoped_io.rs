@@ -225,9 +225,11 @@ fn copy_link_entry(from: &Dir, name: &OsStr, to: &Dir) -> io::Result<()> {
 
 #[cfg(windows)]
 fn copy_link_entry(from: &Dir, name: &OsStr, to: &Dir) -> io::Result<()> {
-    use cap_std::fs::FileTypeExt;
+    use cap_std::fs::MetadataExt;
+    use windows_sys::Win32::Storage::FileSystem::FILE_ATTRIBUTE_DIRECTORY;
+
     let target = from.read_link_contents(name)?;
-    if from.symlink_metadata(name)?.file_type().is_symlink_dir() {
+    if from.symlink_metadata(name)?.file_attributes() & FILE_ATTRIBUTE_DIRECTORY != 0 {
         to.symlink_dir(target, name)
     } else {
         to.symlink_file(target, name)

@@ -272,17 +272,18 @@ fn format_param(rate_hz: u32) -> Vec<u8> {
 }
 
 /// Reads the f32 samples of the next buffer of `stream`.
-fn take_samples(stream: &pw::stream::Stream, samples: &mut Vec<f32>) {
+fn take_samples(stream: &pw::stream::Stream, samples: &mut Vec<f32>) -> Option<i128> {
     samples.clear();
-    let Some(mut buffer) = stream.dequeue_buffer() else {
-        return;
-    };
-    let Some(data) = buffer.datas_mut().first_mut() else {
-        return;
-    };
+    let mut buffer = stream.dequeue_buffer()?;
+    let pts = buffer
+        .find_meta::<spa::buffer::meta::MetaHeader>()
+        .map(|header| header.pts())
+        .filter(|pts| *pts > 0)
+        .map(i128::from);
+    let data = buffer.datas_mut().first_mut()?;
     let chunk = data.chunk();
     if chunk.flags().contains(spa::buffer::ChunkFlags::CORRUPTED) {
-        return;
+        return None;
     }
     let offset = chunk.offset() as usize;
     let size = chunk.size() as usize;
@@ -296,6 +297,37 @@ fn take_samples(stream: &pw::stream::Stream, samples: &mut Vec<f32>) {
                 .iter()
                 .map(|sample| f32::from_le_bytes(*sample)),
         );
+    }
+    pts
+}
+
+fn request_capture_timestamps(stream: &pw::stream::Stream, id: u32, has_format: bool) {
+    if id != spa::param::ParamType::Format.as_raw() || !has_format {
+        return;
+    }
+    let header = spa::pod::Object {
+        type_: spa::utils::SpaTypes::ObjectParamMeta.as_raw(),
+        id: spa::param::ParamType::Meta.as_raw(),
+        properties: vec![
+            spa::pod::Property::new(
+                spa::sys::SPA_PARAM_META_type,
+                spa::pod::Value::Id(spa::utils::Id(spa::sys::SPA_META_Header)),
+            ),
+            spa::pod::Property::new(
+                spa::sys::SPA_PARAM_META_size,
+                spa::pod::Value::Int(std::mem::size_of::<spa::sys::spa_meta_header>() as i32),
+            ),
+        ],
+    };
+    if let Ok((serialized, _)) = spa::pod::serialize::PodSerializer::serialize(
+        std::io::Cursor::new(Vec::new()),
+        &spa::pod::Value::Object(header),
+    ) {
+        if let Some(param) = spa::pod::Pod::from_bytes(serialized.get_ref()) {
+            if let Err(error) = stream.update_params(&mut [param]) {
+                log::debug!("Could not request PipeWire buffer timestamps: {error}");
+            }
+        }
     }
 }
 
@@ -370,6 +402,7 @@ pub(super) fn open_playback(
 #[derive(Clone)]
 struct Output {
     pending: Arc<Mutex<Vec<f32>>>,
+    pending_timestamp_ns: Arc<Mutex<Option<i128>>>,
     missed_input_samples: Arc<std::sync::atomic::AtomicU64>,
     level: Arc<Mutex<(f32, f32)>>,
     callback_count: Arc<std::sync::atomic::AtomicU64>,
@@ -382,6 +415,7 @@ impl Output {
     fn of(context: &StreamContext, converter: FrameConverter) -> Self {
         Self {
             pending: Arc::clone(&context.pending_samples),
+            pending_timestamp_ns: Arc::clone(&context.pending_timestamp_ns),
             missed_input_samples: Arc::clone(&context.missed_input_samples),
             level: Arc::clone(&context.current_level),
             callback_count: Arc::clone(&context.callback_count),
@@ -391,13 +425,14 @@ impl Output {
         }
     }
 
-    fn deliver(&self, samples: &[f32]) {
+    fn deliver(&self, samples: &[f32], timestamp: Option<i128>) {
         self.converter.locked().deliver_to(
             &self.pending,
             &self.missed_input_samples,
             &self.level,
             &self.callback_count,
             samples,
+            Some((&self.pending_timestamp_ns, timestamp)),
         );
     }
 
@@ -518,10 +553,13 @@ fn capture_microphone(
             }
             _ => {}
         })
+        .param_changed(|stream, _, id, param| {
+            request_capture_timestamps(stream, id, param.is_some())
+        })
         .process(move |stream, _| {
-            take_samples(stream, &mut samples);
+            let pts = take_samples(stream, &mut samples);
             if !samples.is_empty() {
-                process_output.deliver(&samples);
+                process_output.deliver(&samples, pts);
             }
         })
         .register()
@@ -949,7 +987,9 @@ struct PlaybackCapture {
 
 impl Drop for PlaybackCapture {
     fn drop(&mut self) {
-        self.output.deliver(&self.mixer.get_mut().finish());
+        let mixer = self.mixer.get_mut();
+        let pts = mixer.output_timestamp_ns(TARGET_SAMPLE_RATE_HZ);
+        self.output.deliver(&mixer.finish(), pts);
     }
 }
 
@@ -1010,7 +1050,9 @@ impl PlaybackCapture {
             .is_some_and(|last| last.elapsed() >= Duration::from_millis(60))
         {
             self.last_audio.set(None);
-            self.output.deliver(&self.mixer.borrow_mut().flush());
+            let mut mixer = self.mixer.borrow_mut();
+            let pts = mixer.output_timestamp_ns(TARGET_SAMPLE_RATE_HZ);
+            self.output.deliver(&mixer.flush(), pts);
         }
     }
 
@@ -1075,19 +1117,23 @@ impl PlaybackCapture {
                     }
                 }
             })
+            .param_changed(|stream, _, id, param| {
+                request_capture_timestamps(stream, id, param.is_some())
+            })
             .process(move |stream, _| {
-                take_samples(stream, &mut samples);
+                let pts = take_samples(stream, &mut samples);
                 if let Some(capture) = weak.upgrade() {
                     if !samples.is_empty() {
                         capture.last_audio.set(Some(Instant::now()));
                         capture.failed_attempts.borrow_mut().remove(&id);
                     }
-                    let mixed = {
+                    let (mixed, pts) = {
                         let mut mixer = capture.mixer.borrow_mut();
-                        mixer.push(id, &samples);
-                        mixer.drain()
+                        mixer.push_timed(id, &samples, pts, TARGET_SAMPLE_RATE_HZ);
+                        let pts = mixer.output_timestamp_ns(TARGET_SAMPLE_RATE_HZ);
+                        (mixer.drain(), pts)
                     };
-                    capture.output.deliver(&mixed);
+                    capture.output.deliver(&mixed, pts);
                 }
             })
             .register();
@@ -1110,12 +1156,13 @@ impl PlaybackCapture {
         if let Some((stream, listener)) = removed {
             drop(listener);
             let _ = stream.disconnect();
-            let mixed = {
+            let (mixed, pts) = {
                 let mut mixer = self.mixer.borrow_mut();
                 mixer.remove_stream(id);
-                mixer.drain()
+                let pts = mixer.output_timestamp_ns(TARGET_SAMPLE_RATE_HZ);
+                (mixer.drain(), pts)
             };
-            self.output.deliver(&mixed);
+            self.output.deliver(&mixed, pts);
         }
     }
 }
@@ -1584,11 +1631,11 @@ mod tests {
 mod live_tests {
     use super::*;
 
-    fn tone_wav(path: &std::path::Path) {
+    fn tone_wav(path: &std::path::Path, frequency_hz: f64) {
         let rate: u32 = 48_000;
         let samples: Vec<u8> = (0..rate * 12)
             .flat_map(|i| {
-                let phase = f64::from(i) * 440.0 * std::f64::consts::TAU / f64::from(rate);
+                let phase = f64::from(i) * frequency_hz * std::f64::consts::TAU / f64::from(rate);
                 ((phase.sin() * 8_000.0) as i16).to_le_bytes()
             })
             .collect();
@@ -1609,6 +1656,26 @@ mod live_tests {
         std::fs::write(path, wav).unwrap();
     }
 
+    fn tone_amplitude(capture: &OpenedCapture<LoopThread>, frequency_hz: f64) -> f64 {
+        let samples = capture.context.pending_samples.locked();
+        let count = (TARGET_SAMPLE_RATE_HZ / 4) as usize;
+        if samples.len() < count {
+            return 0.0;
+        }
+        let radians = frequency_hz * std::f64::consts::TAU / f64::from(TARGET_SAMPLE_RATE_HZ);
+        let (sine, cosine) = samples[samples.len() - count..].iter().enumerate().fold(
+            (0.0, 0.0),
+            |(sine, cosine), (index, &sample)| {
+                let (phase_sine, phase_cosine) = (index as f64 * radians).sin_cos();
+                (
+                    sine + f64::from(sample) * phase_sine,
+                    cosine + f64::from(sample) * phase_cosine,
+                )
+            },
+        );
+        2.0 * sine.hypot(cosine) / count as f64
+    }
+
     #[test]
     #[ignore = "requires the isolated PipeWire fixture"]
     fn integration_records_the_system_sound_and_one_application() {
@@ -1618,7 +1685,9 @@ mod live_tests {
         );
         let directory = crate::services::test_support::TestDir::new("pipewire-playback");
         let wav = directory.join("tone.wav");
-        tone_wav(&wav);
+        let other_wav = directory.join("other-tone.wav");
+        tone_wav(&wav, 440.0);
+        tone_wav(&other_wav, 880.0);
         let stop = Arc::new(AtomicBool::new(false));
         let listed = Arc::new(Mutex::new(Vec::new()));
         let seen = Arc::clone(&listed);
@@ -1636,11 +1705,22 @@ mod live_tests {
             &stop,
         )
         .unwrap();
-        let mut player = std::process::Command::new("pw-play");
-        if let Some(target) = std::env::var_os("TYCO_TEST_PLAYBACK_TARGET") {
-            player.arg("--target").arg(target);
-        }
-        let mut play = player.arg(&wav).spawn().unwrap();
+        // PipeWire derives the application ID from the client executable.
+        let second_player = directory.join("tyco-other-player");
+        let player_binary = std::env::split_paths(&std::env::var_os("PATH").unwrap())
+            .map(|path| path.join("pw-cat"))
+            .find(|path| path.is_file())
+            .unwrap();
+        std::fs::copy(player_binary, &second_player).unwrap();
+        let player = |executable: &std::path::Path, file: &std::path::Path| {
+            let mut command = std::process::Command::new(executable);
+            if let Some(target) = std::env::var_os("TYCO_TEST_PLAYBACK_TARGET") {
+                command.arg("--target").arg(target);
+            }
+            command.arg("--playback").arg(file).spawn().unwrap()
+        };
+        let mut other = player(&second_player, &other_wav);
+        let mut play = player(std::path::Path::new("pw-cat"), &wav);
         let captured = |capture: &OpenedCapture<LoopThread>| {
             capture
                 .context
@@ -1651,7 +1731,7 @@ mod live_tests {
                 .count()
         };
         let deadline = std::time::Instant::now() + Duration::from_secs(8);
-        let (mix_samples, app_samples, app_level) = loop {
+        let (mix_samples, app_samples, app_level, mix_tone, app_tone, leaked_tone) = loop {
             let mix_samples = captured(&mix);
             let app_samples = captured(&app);
             let app_level = listed
@@ -1659,12 +1739,24 @@ mod live_tests {
                 .iter()
                 .find(|entry| entry.id == "pw-cat")
                 .map(|entry| entry.level);
+            let mix_tone = tone_amplitude(&mix, 880.0);
+            let app_tone = tone_amplitude(&app, 440.0);
+            let leaked_tone = tone_amplitude(&app, 880.0);
             if (mix_samples > 8_000
+                && mix_tone > 0.03
+                && app_tone > 0.03
                 && app_samples > 8_000
                 && app_level.is_some_and(|level| level > 0.0))
                 || std::time::Instant::now() >= deadline
             {
-                break (mix_samples, app_samples, app_level);
+                break (
+                    mix_samples,
+                    app_samples,
+                    app_level,
+                    mix_tone,
+                    app_tone,
+                    leaked_tone,
+                );
             }
             std::thread::sleep(Duration::from_millis(25));
         };
@@ -1678,6 +1770,20 @@ mod live_tests {
             }
             std::thread::sleep(Duration::from_millis(25));
         };
+        let _ = other.kill();
+        let _ = other.wait();
+        assert!(
+            mix_tone > 0.03,
+            "System mix is missing the second tone: {mix_tone}"
+        );
+        assert!(
+            app_tone > 0.03,
+            "Application is missing its own tone: {app_tone}"
+        );
+        assert!(
+            leaked_tone < app_tone * 0.1,
+            "Second application leaked into the capture: {leaked_tone}"
+        );
         assert!(mix_samples > 8_000, "{mix_samples}");
         assert!(app_samples > 8_000, "{app_samples}");
         assert!(app_level.is_some_and(|level| level > 0.0), "{app_level:?}");
@@ -1693,6 +1799,7 @@ mod core_error_tests {
     fn disappearing_objects_do_not_end_capture_but_connection_failures_do() {
         let context = StreamContext::new(&Arc::new(AtomicBool::new(false)), 16000, 16000);
         let output = Output {
+            pending_timestamp_ns: Arc::clone(&context.pending_timestamp_ns),
             pending: Arc::clone(&context.pending_samples),
             missed_input_samples: Arc::clone(&context.missed_input_samples),
             level: Arc::clone(&context.current_level),
