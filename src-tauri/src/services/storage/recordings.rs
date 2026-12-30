@@ -321,12 +321,21 @@ fn list_dialog_dirs(root: &Path) -> Result<Vec<(String, PathBuf)>, AppError> {
 /// into the data folder. Runs at startup only, before any recording starts:
 /// a file being written is never moved. Each file is tried; the first
 /// failure is returned.
-pub fn settle_leftovers(dirs: &RecordingDirs) -> Result<(), AppError> {
+pub fn settle_leftovers(
+    dirs: &RecordingDirs,
+    mark_incomplete: impl Fn(&str, &str) -> Result<(), AppError>,
+) -> Result<(), AppError> {
     let mut result = Ok(());
     for (dialog_id, active_dialog_dir) in list_dialog_dirs(&dirs.active)? {
         for (name, path) in
             super::user_files::list_own_files(&active_dialog_dir, is_recording_name)?
         {
+            if !has_final_opus_page(&path) {
+                if let Err(error) = mark_incomplete(&dialog_id, &name) {
+                    result = result.and(Err(error));
+                    continue;
+                }
+            }
             let target = dirs.shared.join(&dialog_id).join(&name);
             match publish(&path, &target) {
                 Ok(()) => {}
@@ -357,6 +366,43 @@ pub fn settle_leftovers(dirs: &RecordingDirs) -> Result<(), AppError> {
 }
 
 /// Whether `path` is a real directory (never following a symlink on `path`).
+/// Check the Ogg end marker without reading the whole call at startup.
+fn has_final_opus_page(path: &Path) -> bool {
+    let Ok(file) = fs::File::open(path) else {
+        return false;
+    };
+    let Ok(metadata) = file.metadata() else {
+        return false;
+    };
+    let mut packets = ogg::reading::PacketReader::new(file);
+    let Ok(head) = packets.read_packet_expected() else {
+        return false;
+    };
+    if !head.data.starts_with(b"OpusHead")
+        || !packets
+            .read_packet_expected()
+            .is_ok_and(|packet| packet.data.starts_with(b"OpusTags"))
+    {
+        return false;
+    }
+    let start = metadata.len().saturating_sub(256 * 1024);
+    if start > 0 && packets.seek_bytes(std::io::SeekFrom::Start(start)).is_err() {
+        return false;
+    }
+    let mut last = None;
+    loop {
+        match packets.read_packet() {
+            Ok(Some(packet)) => last = Some(packet),
+            Ok(None) => {
+                return last.is_some_and(|packet| {
+                    packet.stream_serial() == head.stream_serial() && packet.last_in_stream()
+                })
+            }
+            Err(_) => return false,
+        }
+    }
+}
+
 fn is_regular_dir(path: &Path) -> bool {
     fs::symlink_metadata(path).is_ok_and(|meta| meta.file_type().is_dir())
 }
@@ -682,7 +728,7 @@ mod tests {
         let dirs = RecordingDirs::at(&root);
         write(&dirs.active.join(DIALOG_ID).join(NAME));
         write(&dirs.active.join(DIALOG_ID).join("unknown.opus"));
-        settle_leftovers(&dirs).unwrap();
+        settle_leftovers(&dirs, |_, _| Ok(())).unwrap();
         assert!(dirs.shared.join(DIALOG_ID).join(NAME).is_file());
         assert!(dirs.active.join(DIALOG_ID).join("unknown.opus").is_file());
     }
@@ -807,7 +853,7 @@ mod tests {
         fs::create_dir_all(dirs.shared.parent().unwrap()).unwrap();
         std::os::unix::fs::symlink(root.join("unmounted"), &dirs.shared).unwrap();
         write(&dirs.active.join(DIALOG_ID).join(NAME));
-        assert!(settle_leftovers(&dirs).is_err());
+        assert!(settle_leftovers(&dirs, |_, _| Ok(())).is_err());
         assert!(dirs.active.join(DIALOG_ID).join(NAME).is_file());
         assert!(!root.join("unmounted").exists());
     }

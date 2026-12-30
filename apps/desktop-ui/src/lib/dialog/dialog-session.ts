@@ -76,6 +76,7 @@ export interface DialogSessionDependencies {
    * A channel's provider fell so far behind that its oldest audio was dropped:
    * the call recording holds audio the provider never got.
    */
+  onTranscriptionInterrupted?: (side: DialogSide) => void
   onAudioDropped?: (side: DialogSide, droppedMs: number) => void
   /**
    * The dialog or one channel of it failed. `isFatal`: the dialog is over;
@@ -210,11 +211,21 @@ export function createChannelPipe(
       writePositionBytes += data.byteLength
       queuedBytes += data.byteLength
       let droppedBytes = 0
-      while (queuedBytes > maxBufferedBytes && queue.length > 1) {
-        const dropped = queue.shift()!
-        queuedBytes -= dropped.data.byteLength
-        positionBytes = dropped.offset + dropped.data.byteLength
-        droppedBytes += dropped.data.byteLength
+      while (queuedBytes > maxBufferedBytes && queue.length > 0) {
+        const first = queue[0]
+        const excess =
+          Math.ceil((queuedBytes - maxBufferedBytes) / SAMPLE_BYTES) *
+          SAMPLE_BYTES
+        const count = Math.min(first.data.byteLength, excess)
+        if (count === first.data.byteLength) queue.shift()
+        else
+          queue[0] = {
+            data: first.data.subarray(count),
+            offset: first.offset + count,
+          }
+        queuedBytes -= count
+        positionBytes = first.offset + count
+        droppedBytes += count
       }
       if (droppedBytes > 0) onDrop?.(droppedBytes)
       notify()
@@ -484,6 +495,7 @@ export function createDialogSession(
         continue
       }
 
+      if (offsetMs !== undefined) deps.onTranscriptionInterrupted?.(side)
       failures += 1
       // a dialog runs for hours: a network that comes back is reconnected to
       // however long it was gone; only an error no retry fixes ends the channel

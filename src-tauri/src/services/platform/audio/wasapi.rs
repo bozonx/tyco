@@ -1039,7 +1039,7 @@ fn run_system_endpoints(
 ) {
     let mut captures = HashMap::<String, RenderCapture>::new();
     let mut failed_attempts = HashMap::<String, u8>::new();
-    let mut mixer = StreamMixer::new(u64::from(TARGET_SAMPLE_RATE_HZ) / 5);
+    let mut mixer = StreamMixer::new(u64::from(TARGET_SAMPLE_RATE_HZ) / 5).unclipped();
     let mut output = FrameConverter::new(TARGET_SAMPLE_RATE_HZ, TARGET_SAMPLE_RATE_HZ, 1);
     let mut next_id = 0;
     let mut last_check: Option<Instant> = None;

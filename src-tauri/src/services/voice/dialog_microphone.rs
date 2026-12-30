@@ -96,7 +96,6 @@ pub(crate) fn open_dialog_microphone<M>(
                 match open_input() {
                     Ok(microphone) => Some(microphone),
                     Err(error) => {
-                        muted.store(true, Ordering::SeqCst);
                         *microphone_error.locked() = Some(error.to_string());
                         retry = Some(Retry::first());
                         None
@@ -139,19 +138,23 @@ pub(crate) fn open_dialog_microphone<M>(
                     Err(mpsc::RecvTimeoutError::Timeout) => {}
                     Err(mpsc::RecvTimeoutError::Disconnected) => break,
                 }
-                if active.is_none() && !stop.load(Ordering::SeqCst) {
+                if active.is_none() && !muted.load(Ordering::SeqCst) && !stop.load(Ordering::SeqCst)
+                {
                     if let Some(due) = retry.take() {
                         if Instant::now() < due.at {
                             retry = Some(due);
                         } else {
                             match open_input() {
-                                Ok(microphone) => {
+                                Ok(microphone)
+                                    if !muted.load(Ordering::SeqCst)
+                                        && !stop.load(Ordering::SeqCst) =>
+                                {
                                     log::info!("The dialog microphone records again");
                                     active = Some(microphone);
                                     microphone_error.locked().take();
-                                    muted.store(false, Ordering::SeqCst);
                                     microphone_restored.store(true, Ordering::SeqCst);
                                 }
+                                Ok(_) => {}
                                 Err(error) => {
                                     log::debug!(
                                         "The dialog microphone is still unavailable: {error}"
@@ -165,7 +168,6 @@ pub(crate) fn open_dialog_microphone<M>(
                 if let Some(microphone) = active.as_mut() {
                     converted.clear();
                     if let Err(message) = microphone.read(&mut converted) {
-                        muted.store(true, Ordering::SeqCst);
                         pending.locked().clear();
                         *microphone_error.locked() = Some(message);
                         drop(active.take());
@@ -370,5 +372,55 @@ mod tests {
         assert!(!muted.load(Ordering::SeqCst));
         assert!(opened.context.microphone_error.locked().is_none());
         assert_eq!(attempts.load(Ordering::SeqCst), 3);
+    }
+    #[test]
+    fn mute_during_automatic_open_keeps_the_worker_from_restoring_the_microphone() {
+        let (entered, opening) = mpsc::sync_channel(1);
+        let (release, proceed) = mpsc::sync_channel(1);
+        let proceed = std::sync::Mutex::new(proceed);
+        let attempts = std::sync::atomic::AtomicUsize::new(0);
+        let muted = Arc::new(AtomicBool::new(false));
+        let slot = MicrophoneSwitchSlot::default();
+        let opened = open_dialog_microphone(
+            move |_| {
+                if attempts.fetch_add(1, Ordering::SeqCst) == 0 {
+                    return Err(AppError::ServiceUnavailable("not connected".into()));
+                }
+                let _ = entered.send(());
+                proceed
+                    .locked()
+                    .recv_timeout(Duration::from_secs(2))
+                    .unwrap();
+                Ok(OpenedCapture {
+                    stream: (),
+                    context: StreamContext::new(&Arc::default(), RATE, RATE),
+                    output_sample_rate_hz: RATE,
+                })
+            },
+            RATE,
+            &Arc::default(),
+            Arc::clone(&muted),
+            &slot,
+        )
+        .unwrap();
+        opening.recv_timeout(Duration::from_secs(2)).unwrap();
+        muted.store(true, Ordering::SeqCst);
+        let (reply, result) = mpsc::sync_channel(1);
+        slot.locked()
+            .as_ref()
+            .unwrap()
+            .send(MicrophoneSwitch {
+                is_muted: true,
+                deadline: Instant::now() + Duration::from_secs(2),
+                reply,
+            })
+            .unwrap();
+        release.send(()).unwrap();
+        result
+            .recv_timeout(Duration::from_secs(2))
+            .unwrap()
+            .unwrap();
+        assert!(muted.load(Ordering::SeqCst));
+        assert!(!opened.context.microphone_restored.load(Ordering::SeqCst));
     }
 }

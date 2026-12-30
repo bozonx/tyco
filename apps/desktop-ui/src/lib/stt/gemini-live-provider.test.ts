@@ -66,7 +66,7 @@ describe('gemini-live-provider', () => {
     expect(close).toHaveBeenCalledOnce()
   })
 
-  it('drains and finishes when server omits turnComplete after audio ends', async () => {
+  it('reports an unfinished final turn and retains the text received before the deadline', async () => {
     vi.useFakeTimers()
     try {
       const messages = createAsyncQueue<string>()
@@ -113,9 +113,11 @@ describe('gemini-live-provider', () => {
           },
         })
       )
-      // Advance timers by drain duration (1500ms)
-      await vi.advanceTimersByTimeAsync(1500)
-      await reading
+      const failed = expect(reading).rejects.toThrow(
+        'Timed out waiting for the final speech recognition result'
+      )
+      await vi.advanceTimersByTimeAsync(8000)
+      await failed
 
       expect(collected).toHaveLength(1)
       expect(close).toHaveBeenCalledOnce()
@@ -619,6 +621,7 @@ describe('gemini-live-provider', () => {
             yield JSON.stringify({
               serverContent: {
                 inputTranscription: { text: 'test speech finalized' },
+                turnComplete: true,
               },
             })
           },

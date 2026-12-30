@@ -164,7 +164,23 @@ export function createSttClient(deps: SttClientDependencies): SttClient {
             : DEEPGRAM_DEFAULT_LANGUAGE
           : undefined)
       return kitFor(request.model, request.isContinuous).transcribeStream({
-        audio: request.audio,
+        audio: {
+          async *[Symbol.asyncIterator]() {
+            const frameBytes = Math.max(
+              2,
+              Math.floor(request.sampleRate / 10) * 2
+            )
+            for await (const chunk of request.audio) {
+              for (
+                let offset = 0;
+                offset < chunk.data.length;
+                offset += frameBytes
+              ) {
+                yield { data: chunk.data.subarray(offset, offset + frameBytes) }
+              }
+            }
+          },
+        },
         sampleRate: request.sampleRate,
         policy: {
           mode: 'manual',

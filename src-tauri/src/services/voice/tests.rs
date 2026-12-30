@@ -28,6 +28,7 @@ fn run_capture<A: AudioSource, L: AudioLevelSink, S: EventSink>(
     let is_mic_muted = AtomicBool::new(false);
     let setup_cancelled = AtomicBool::new(false);
     let control = CaptureControl {
+        session_id: 1,
         activation: None,
         stop_flag,
         setup_cancelled: &setup_cancelled,
@@ -572,9 +573,7 @@ impl AudioSource for ExclusiveSource {
     ) -> Result<OpenedCapture<ExclusiveStream>, AppError> {
         if self.open_count.load(Ordering::SeqCst) > 0 {
             self.trace.push("busy");
-            return Err(AppError::ServiceUnavailable(
-                "Device or resource busy".into(),
-            ));
+            return Err(AppError::Busy("Device or resource busy".into()));
         }
         let opened = TestSource {
             trace: self.trace.clone(),
@@ -625,7 +624,7 @@ async fn a_device_busy_with_the_current_capture_opens_once_it_is_released() {
 }
 
 #[tokio::test]
-async fn a_replacement_that_cannot_open_fails_without_a_capture_left() {
+async fn a_replacement_that_cannot_open_leaves_the_current_capture_running() {
     let state = VoiceSessionState::default();
     let trace = Trace::default();
     let start = |source| {
@@ -639,15 +638,15 @@ async fn a_replacement_that_cannot_open_fails_without_a_capture_left() {
             trace.clone(),
         )
     };
-    start(TestSource::default()).await.unwrap();
+    let first = start(TestSource::default()).await.unwrap();
     assert!(start(TestSource {
         fail: true,
         ..TestSource::default()
     })
     .await
     .is_err());
-    // a new capture was asked for: the one it replaces ended either way
-    assert!(!state.has_session());
+    assert!(state.has_session());
+    stop_capture(&state, Some(first.session_id)).await.unwrap();
 }
 
 #[test]
@@ -989,6 +988,7 @@ fn silence_keeps_a_silent_playback_source_in_step_with_real_time() {
         &clock,
         &sink,
         &CaptureControl {
+            session_id: 1,
             activation: None,
             stop_flag: &stop,
             setup_cancelled: &AtomicBool::new(false),
@@ -1045,6 +1045,7 @@ fn a_switch_of_the_source_keeps_one_stream_and_reports_the_wait() {
         &clock,
         &sink,
         &CaptureControl {
+            session_id: 1,
             activation: None,
             stop_flag: &stop,
             setup_cancelled: &AtomicBool::new(false),
@@ -1097,6 +1098,7 @@ fn a_lost_application_waits_without_expanding_the_recorded_source() {
         &clock,
         &sink,
         &CaptureControl {
+            session_id: 1,
             activation: None,
             stop_flag: &stop,
             setup_cancelled: &AtomicBool::new(false),
@@ -1160,6 +1162,7 @@ fn a_source_switch_discards_audio_recorded_twice_during_setup() {
         &clock,
         &sink,
         &CaptureControl {
+            session_id: 1,
             activation: None,
             stop_flag: &stop,
             setup_cancelled: &AtomicBool::new(false),
@@ -1317,6 +1320,7 @@ fn a_stereo_capture_reports_its_channels_and_their_levels() {
     let (tx, rx) = std_mpsc::sync_channel(1);
     let switch = SourceSwitchSlot::default();
     let control = CaptureControl {
+        session_id: 1,
         activation: None,
         stop_flag: &stop,
         setup_cancelled: &AtomicBool::new(false),
@@ -1404,6 +1408,7 @@ fn record_dialog(is_processed: bool) -> (u64, usize) {
     let is_mic_muted = AtomicBool::new(false);
     let setup_cancelled = AtomicBool::new(false);
     let control = CaptureControl {
+        session_id: 1,
         activation: None,
         stop_flag: &stop,
         setup_cancelled: &setup_cancelled,

@@ -8,6 +8,8 @@ pub enum CaptureSource {
     /// The default input device: the user's own speech.
     #[default]
     Microphone,
+    /// The microphone meter in Settings, with no capture takeover.
+    MicrophoneTest,
     /// Everything the computer plays, without Tyco's own sounds where the
     /// platform can leave them out.
     SystemMix,
@@ -30,7 +32,7 @@ impl CaptureSource {
     /// playback alone is silent, without callbacks, while nothing plays, see
     /// `silence_gap`; with the microphone, the microphone keeps time.
     pub fn is_playback(&self) -> bool {
-        !matches!(self, Self::Microphone)
+        !matches!(self, Self::Microphone | Self::MicrophoneTest)
     }
 
     pub fn is_dialog(&self) -> bool {

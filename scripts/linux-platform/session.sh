@@ -56,7 +56,7 @@ EOF
     binary=${TYCO_PLATFORM_TEST_BINARY:-/usr/local/bin/tyco-platform-tests}
     test_name=services::platform::audio::pipewire::live_tests::integration_records_the_system_sound_and_one_application
     "$binary" --list | grep -Fx "$test_name: test" >/dev/null
-    timeout 120 "$binary" --exact "$test_name" --nocapture
+    timeout 120 "$binary" --ignored --exact "$test_name" --nocapture
     exit
     ;;
   x11)

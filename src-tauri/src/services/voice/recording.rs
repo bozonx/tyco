@@ -373,6 +373,7 @@ pub struct RecordingSink {
     failure: Arc<Mutex<Option<String>>>,
     is_failed: Arc<AtomicBool>,
     is_failure_reported: bool,
+    has_unreported_gap: bool,
     /// Stereo input written as mono, softly limited to avoid clipping.
     mix_down_limiter: Option<PeakLimiter>,
     is_processed: bool,
@@ -500,6 +501,7 @@ impl RecordingSink {
             failure,
             is_failed,
             is_failure_reported: false,
+            has_unreported_gap: false,
             mix_down_limiter: is_mixed_down.then(|| PeakLimiter::new(sample_rate_hz)),
             is_processed,
         })
@@ -572,6 +574,7 @@ impl RecordingSink {
 
     /// A stall beyond the longest gap ends the recording as incomplete.
     fn owe(&mut self, samples: usize) {
+        self.has_unreported_gap = true;
         let total = self.owed_samples + samples;
         self.owed_samples = total.min(self.max_owed_samples);
         if total > self.max_owed_samples {
@@ -579,6 +582,10 @@ impl RecordingSink {
             failure.get_or_insert_with(|| "The recording queue stalled for too long".into());
             self.is_failed.store(true, Ordering::SeqCst);
         }
+    }
+
+    pub fn take_gap(&mut self) -> bool {
+        std::mem::take(&mut self.has_unreported_gap)
     }
 
     /// Why the recording stopped, once: the capture tells the webview.
@@ -645,6 +652,10 @@ impl RecordingSink {
                     "The call recording writer for {} did not finish in time; it will finalize in the background",
                     self.name
                 );
+                self.failure.locked().get_or_insert_with(|| {
+                    "The call recording could not be verified before the close deadline".into()
+                });
+                self.is_failed.store(true, Ordering::SeqCst);
                 let mut writers = BACKGROUND_WRITERS.locked();
                 // the writers that finished meanwhile need no waiting at quit
                 writers.retain(|writer| !writer.is_finished());
@@ -841,6 +852,57 @@ mod tests {
     }
 
     #[test]
+    fn opus_decodes_two_distinct_channels_in_recording_order() {
+        let mut writer = OggOpusWriter::new(Vec::new(), 16_000, 2).unwrap();
+        let stereo: Vec<i16> = (0..32_000)
+            .flat_map(|frame| {
+                let time = frame as f32 / 16_000.0;
+                let sample = (12_000.0 * (time * 440.0 * std::f32::consts::TAU).sin()) as i16;
+                if frame < 16_000 {
+                    [sample, 0]
+                } else {
+                    [0, sample]
+                }
+            })
+            .collect();
+        writer.push(&stereo).unwrap();
+        let mut reader =
+            ogg::reading::PacketReader::new(std::io::Cursor::new(writer.finish().unwrap()));
+        assert!(reader
+            .read_packet_expected()
+            .unwrap()
+            .data
+            .starts_with(b"OpusHead"));
+        assert!(reader
+            .read_packet_expected()
+            .unwrap()
+            .data
+            .starts_with(b"OpusTags"));
+        let mut decoder = opus::Decoder::new(16_000, opus::Channels::Stereo).unwrap();
+        let mut pcm = [0_i16; 320 * 2];
+        let mut decoded_frames = 0;
+        let mut power = [[0.0; 2]; 2];
+        while let Some(packet) = reader.read_packet().unwrap() {
+            let frames = decoder.decode(&packet.data, &mut pcm, false).unwrap();
+            for (index, pair) in pcm.chunks_exact(2).take(frames).enumerate() {
+                let at = decoded_frames + index;
+                let window = match at {
+                    4000..12000 => 0,
+                    20000..28000 => 1,
+                    _ => continue,
+                };
+                for (energy, &sample) in power[window].iter_mut().zip(pair) {
+                    *energy += f64::from(sample).powi(2);
+                }
+            }
+            decoded_frames += frames;
+        }
+        assert!(decoded_frames >= 32_000);
+        assert!(power[0][0] > 10.0 * power[0][1]);
+        assert!(power[1][1] > 10.0 * power[1][0]);
+    }
+
+    #[test]
     fn three_channels_are_refused() {
         assert!(OggOpusWriter::new(Cursor::new(Vec::new()), 16_000, 3).is_err());
     }
@@ -973,6 +1035,8 @@ mod tests {
         sink.push(&vec![100; 1_000]);
         sink.max_owed_samples = 600;
         sink.owe(500);
+        assert!(sink.take_gap());
+        assert!(!sink.take_gap());
         assert!(sink.finish().is_none());
 
         let bytes = std::fs::read(recording.shared_path).unwrap();
@@ -1046,6 +1110,7 @@ mod tests {
             failure: Arc::new(Mutex::new(None)),
             is_failed: Arc::new(AtomicBool::new(false)),
             is_failure_reported: false,
+            has_unreported_gap: false,
             owed_samples: SILENCE_CHUNK_SAMPLES * 10,
             max_owed_samples: SILENCE_CHUNK_SAMPLES * 100,
             mix_down_limiter: None,

@@ -99,7 +99,7 @@ export function createMicrophoneTester(
             deps.onStopped()
           }
         }),
-        source: { kind: 'microphone' },
+        source: { kind: 'microphoneTest' },
         ...(trimmed && { microphoneId: trimmed }),
       })
       if (run !== generation) {

@@ -18,28 +18,28 @@ export async function createRotatingSttStream(
   let inputEnded = false
   let totalBytes = 0
   let rotate = false
-  let carry: AudioChunk | undefined
+  let pendingRead: Promise<IteratorResult<AudioChunk>> | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
 
   /** Time is counted on the audio: PCM16 mono, as every provider takes it */
   const bytesPerSecond = request.sampleRate * 2
-  const openConnection = async (
-    first?: IteratorResult<{ data: Uint8Array }>
-  ) => {
+  const openConnection = async (isRotating = false) => {
     rotate = false
+    let isRetired = false
+    const requestRotation = () => {
+      if (isRetired) return
+      isRetired = true
+      rotate = true
+    }
     const beganAtBytes = totalBytes
     const audio = {
       async *[Symbol.asyncIterator]() {
-        let pending = first
-        while (!request.signal.aborted && !rotate) {
-          const next = pending ?? (await input.next())
-          pending = undefined
+        while (!request.signal.aborted && !isRetired) {
+          const next = await (pendingRead ??= input.next())
+          if (isRetired || request.signal.aborted) return
+          pendingRead = undefined
           if (next.done) {
             inputEnded = true
-            return
-          }
-          if (rotate) {
-            carry = next.value
             return
           }
           totalBytes += next.value.data.byteLength
@@ -48,24 +48,19 @@ export async function createRotatingSttStream(
             ((totalBytes - beganAtBytes) * 1000) / bytesPerSecond >=
             maxConnectionMs
           )
-            rotate = true
+            requestRotation()
         }
       },
     }
     clearTimeout(timer)
-    timer = setTimeout(() => {
-      rotate = true
-    }, maxConnectionMs)
+    timer = setTimeout(requestRotation, maxConnectionMs)
     // a rotation opens its connection under its own deadline, which the
     // session's cancellation ends too
-    const connectSignal =
-      first !== undefined
-        ? AbortSignal.any([request.signal, AbortSignal.timeout(20_000)])
-        : request.connectSignal
+    const connectSignal = isRotating
+      ? AbortSignal.any([request.signal, AbortSignal.timeout(20_000)])
+      : request.connectSignal
     try {
-      return await open({ ...request, audio, connectSignal }, () => {
-        rotate = true
-      })
+      return await open({ ...request, audio, connectSignal }, requestRotation)
     } catch (error) {
       clearTimeout(timer)
       throw error
@@ -111,13 +106,10 @@ export async function createRotatingSttStream(
           }
           if (!rotate || inputEnded || request.signal.aborted) return
           // Do not open an empty connection when Stop coincides with rotation.
-          const first = carry
-            ? { done: false as const, value: carry }
-            : await input.next()
-          carry = undefined
-          if (first.done) return
+          const first = await (pendingRead ??= input.next())
+          if (first.done || request.signal.aborted) return
           offsetMs = (totalBytes * 1000) / bytesPerSecond
-          connection = await openConnection(first)
+          connection = await openConnection(true)
         }
       } finally {
         clearTimeout(timer)

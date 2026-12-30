@@ -353,7 +353,13 @@ pub fn save_dialog(
 
     write_json(&path, &dialog)?;
     invalidate_index_entry(&dirs.index, &dialog.id);
-    remove_dialog_files(&dirs.dialogs, &removed)?;
+    if let Err(error) = remove_dialog_files(&dirs.dialogs, &removed) {
+        log::warn!(
+            "Could not apply retention after saving dialog {}: {error}",
+            dialog.id
+        );
+        return Ok(Vec::new());
+    }
     for id in &removed {
         if let Err(error) = recordings::remove_dialog(&dirs.recordings, id) {
             log::warn!("Could not remove recordings of expired dialog {id}: {error}");
@@ -378,6 +384,25 @@ pub(super) fn dialog_file_exists(dialogs_dir: &Path, id: &str) -> Result<bool, A
 }
 
 /// Restores the disk snapshot without applying the active session policy.
+pub(super) fn mark_recovered_recording_incomplete(
+    dirs: &DialogDirs,
+    id: &str,
+    name: &str,
+) -> Result<(), AppError> {
+    if let Some(mut dialog) = read_dialog(&dirs.dialogs, id)? {
+        if dialog.recording_files.iter().any(|file| file == name)
+            && !dialog
+                .incomplete_recording_files
+                .iter()
+                .any(|file| file == name)
+        {
+            dialog.incomplete_recording_files.push(name.to_owned());
+            restore_dialog(dirs, &dialog)?;
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn restore_dialog(dirs: &DialogDirs, dialog: &Dialog) -> Result<(), AppError> {
     let path = dialog_path(&dirs.dialogs, &dialog.id)?;
     if path.try_exists()? {
@@ -516,14 +541,36 @@ pub(super) fn store_session_dialog(
             "The dialog {id} is still being recorded"
         )));
     }
-    for name in &dialog.recording_files {
-        if let Some(from) = recordings::regular_recording_file(&session_recordings.shared, id, name)
-        {
-            recordings::publish(&from, &dirs.recordings.shared.join(id).join(name))?;
+    let mut moved = Vec::new();
+    let result = (|| {
+        for name in &dialog.recording_files {
+            if let Some(from) =
+                recordings::regular_recording_file(&session_recordings.shared, id, name)
+            {
+                let to = dirs.recordings.shared.join(id).join(name);
+                recordings::publish(&from, &to)?;
+                moved.push((from, to));
+            }
+        }
+        save_dialog(dirs, policy, dialog.clone())
+    })();
+    match result {
+        Ok(removed) => {
+            let _ = std::fs::remove_dir(session_recordings.shared.join(id));
+            Ok(removed)
+        }
+        Err(error) => {
+            for (from, to) in moved.into_iter().rev() {
+                if let Err(rollback) = recordings::publish(&to, &from) {
+                    log::warn!(
+                        "Could not restore session recording {}: {rollback}",
+                        from.display()
+                    );
+                }
+            }
+            Err(error)
         }
     }
-    let _ = std::fs::remove_dir(session_recordings.shared.join(id));
-    save_dialog(dirs, policy, dialog.clone())
 }
 
 /// Enforces retention and collects orphaned recording folders.
@@ -766,6 +813,44 @@ mod tests {
         assert!(dirs.recordings.shared.join(id).join(name).is_file());
         assert!(!session.shared.join(id).exists());
         assert!(read_dialog(&dirs.dialogs, id).unwrap().is_some());
+    }
+
+    #[test]
+    fn a_failed_promotion_returns_the_recordings_to_the_session() {
+        let root = TestDir::new("session-dialog-to-disk-failed");
+        let dirs = test_dirs(&root);
+        let session =
+            RecordingDirs::in_folders(root.join("session/recordings"), &root.join("session/state"));
+        let id = "2026-11-25_14-03-05_a1b2c3";
+        let first = "2026-11-25 14-03-05 a1b2c3.opus";
+        let second = "2026-11-25 14-03-06 d4e5f6.opus";
+        let mut dialog = sample_dialog(id, now_ms(), "Hello");
+        dialog.recording_files = vec![first.into(), second.into()];
+        fs::create_dir_all(session.shared.join(id)).unwrap();
+        fs::write(session.shared.join(id).join(first), b"first").unwrap();
+        fs::write(session.shared.join(id).join(second), b"second").unwrap();
+        fs::create_dir_all(dirs.recordings.shared.join(id)).unwrap();
+        fs::write(dirs.recordings.shared.join(id).join(second), b"existing").unwrap();
+        let policy = DialogHistoryPolicy {
+            is_session: false,
+            retention_days: 0,
+        };
+
+        assert!(store_session_dialog(&dirs, &session, policy, &dialog).is_err());
+        assert_eq!(
+            fs::read(session.shared.join(id).join(first)).unwrap(),
+            b"first"
+        );
+        assert_eq!(
+            fs::read(session.shared.join(id).join(second)).unwrap(),
+            b"second"
+        );
+        assert!(!dirs.recordings.shared.join(id).join(first).exists());
+        assert_eq!(
+            fs::read(dirs.recordings.shared.join(id).join(second)).unwrap(),
+            b"existing"
+        );
+        assert!(read_dialog(&dirs.dialogs, id).unwrap().is_none());
     }
 
     fn sample_dialog(id: &str, updated_at_ms: u64, text: &str) -> Dialog {

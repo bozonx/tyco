@@ -131,6 +131,39 @@ describe('rotating STT stream', () => {
     }
   })
 
+  it('hands a pending audio read to the next connection', async () => {
+    const input = createAsyncQueue<{ data: Uint8Array }>()
+    const received: number[] = []
+    let firstRead: Promise<IteratorResult<{ data: Uint8Array }>> | undefined
+    let connections = 0
+    const stream = await createRotatingSttStream(
+      request(input.values),
+      async (segment, rotate) => {
+        const index = ++connections
+        return {
+          async *[Symbol.asyncIterator]() {
+            if (index === 1) {
+              firstRead = segment.audio[Symbol.asyncIterator]().next()
+              rotate()
+              return
+            }
+            for await (const chunk of segment.audio)
+              received.push(chunk.data[0])
+          },
+        }
+      },
+      10_000
+    )
+    const result = collect(stream)
+    await vi.waitFor(() => expect(firstRead).toBeDefined())
+    input.push({ data: Uint8Array.of(1, 0) })
+    input.push({ data: Uint8Array.of(2, 0) })
+    input.end()
+    await result
+    expect((await firstRead)?.done).toBe(true)
+    expect(received).toEqual([1, 2])
+  })
+
   it('does not reconnect when cancelled or when the provider fails', async () => {
     const controller = new AbortController()
     const open = vi.fn(

@@ -14,9 +14,7 @@ import { computed } from 'vue'
 
 import { useI18n } from '../../composables/use-i18n'
 import { useSoundCaptureActivity } from '../../composables/use-sound-capture-activity'
-import { convertFileSrc } from '../../lib/desktop/window'
 import type { HistoryListItemFile } from '../../lib/history/history-list-types'
-import { createRecordingMediaUrl } from '../../lib/history/recording-media-url'
 import { useDialogStore } from '../../stores/dialog'
 import { useIpcStore } from '../../stores/ipc'
 import HistoryFilePlayer from '../history/HistoryFilePlayer.vue'
@@ -51,8 +49,6 @@ const recordingFileItem = computed<HistoryListItemFile>(() => ({
   playback: {
     source: async () => {
       const { dialogId, file } = props
-      const url = createRecordingMediaUrl(dialogId, file, convertFileSrc)
-      if (!url.startsWith('tyco-media:')) return { url }
       const result = await ipcStore.call('dialog_recording_stream_url', {
         dialogId,
         file,

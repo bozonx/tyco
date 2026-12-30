@@ -4,7 +4,7 @@
 //!
 //! The header's sizes are patched after every write, so a crash leaves a
 //! file that plays up to its last chunk. A failed write only ends the dump.
-use std::fs::File;
+use std::fs::{File, OpenOptions};
 use std::io::{self, BufWriter, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -33,8 +33,15 @@ impl WavDump<BufWriter<File>> {
             Path::new(&folder),
             NEXT_DUMP.fetch_add(1, Ordering::Relaxed),
         );
+        let mut options = OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
         let opened = std::fs::create_dir_all(&folder)
-            .and_then(|()| File::create(&path))
+            .and_then(|()| options.open(&path))
             .and_then(|file| Self::new(BufWriter::new(file), sample_rate_hz, channels));
         match opened {
             Ok(dump) => {
@@ -54,7 +61,10 @@ impl WavDump<BufWriter<File>> {
 
 fn dump_path(folder: &Path, index: u64) -> PathBuf {
     let local_time = chrono::Local::now().format("%Y-%m-%d %H-%M-%S");
-    folder.join(format!("{local_time} capture-{index}.wav"))
+    folder.join(format!(
+        "{local_time} capture-{}-{index}.wav",
+        std::process::id()
+    ))
 }
 
 impl<W: Write + Seek> WavDump<W> {
@@ -87,11 +97,16 @@ impl<W: Write + Seek> WavDump<W> {
         if bytes.is_empty() {
             return Ok(());
         }
+        let len = u32::try_from(bytes.len()).map_err(io::Error::other)?;
+        let next_size = self
+            .data_bytes
+            .checked_add(len)
+            .filter(|size| *size <= u32::MAX - (HEADER_BYTES - 8))
+            .ok_or_else(|| io::Error::other("The WAV dump reached the RIFF size limit"))?;
         if let Some(writer) = self.writer.as_mut() {
             writer.write_all(bytes)?;
         }
-        let len = u32::try_from(bytes.len()).unwrap_or(u32::MAX);
-        self.data_bytes = self.data_bytes.saturating_add(len);
+        self.data_bytes = next_size;
         self.bytes_since_patch = self.bytes_since_patch.saturating_add(len);
         if self.bytes_since_patch >= PATCH_INTERVAL_BYTES {
             self.patch_sizes()?;

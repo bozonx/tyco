@@ -67,7 +67,7 @@ describe('input-devices', () => {
 
     await tester.start('USB Mic')
     expect(fake.callsOf('start_voice_capture')[0]?.args).toMatchObject({
-      source: { kind: 'microphone' },
+      source: { kind: 'microphoneTest' },
       microphoneId: 'USB Mic',
     })
 

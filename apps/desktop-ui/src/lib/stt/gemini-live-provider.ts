@@ -147,8 +147,7 @@ const createGeminiConnection =
             if (turn && turn.endMs === undefined) turn.endMs = positionMs
           }
         }
-        const segmentStartMs = () =>
-          Math.max(cursorMs, turns[0]?.startMs ?? cursorMs)
+        const segmentStartMs = () => turns[0]?.startMs ?? cursorMs
         /** A segment recognized now: from the cursor to its turn's end */
         const takeSegment = () => {
           const startMs = segmentStartMs()
@@ -215,14 +214,21 @@ const createGeminiConnection =
           }
         })
         let audioEnded = false
-        let hasPostEndContent = false
         let closed = false
         let drainTimer: ReturnType<typeof setTimeout> | undefined
         const scheduleDrain = (ms = 1500) => {
           if (!audioEnded || closed) return
           clearTimeout(drainTimer)
           drainTimer = setTimeout(() => {
-            resolveAudioComplete()
+            if (manualEndpointing && pendingTurns > 0) {
+              rejectFailure(
+                new AiError(
+                  'provider_unavailable',
+                  'Timed out waiting for the final speech recognition result',
+                  { provider: 'gemini-live' }
+                )
+              )
+            } else resolveAudioComplete()
           }, ms)
         }
         let rejectFailure: (error: unknown) => void = () => {}
@@ -337,7 +343,6 @@ const createGeminiConnection =
                     !audioCompletedCleanly &&
                     !request.signal.aborted &&
                     audioEnded &&
-                    !hasPostEndContent &&
                     pendingTurns > 0
                   ) {
                     throw new AiError(
@@ -376,10 +381,7 @@ const createGeminiConnection =
 
                 const content = message.serverContent
                 if (!content) continue
-                if (audioEnded) {
-                  hasPostEndContent = true
-                  scheduleDrain()
-                }
+                if (audioEnded && !manualEndpointing) scheduleDrain()
                 if (content.turnComplete && manualEndpointing)
                   pendingTurns = Math.max(0, pendingTurns - 1)
                 const isLastTurn =

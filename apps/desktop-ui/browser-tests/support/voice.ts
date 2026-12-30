@@ -21,11 +21,13 @@ export function installVoice(desktop: FakeDesktop, channels = 1) {
     },
   }
   let audio: DesktopChannel | undefined
-  const sockets: DesktopChannel[] = []
+  const sockets: Array<{ id: number; channel: DesktopChannel }> = []
+  const samples = new Map<number, Set<number>>()
   let nextSocketId = 8
   desktop.handle('start_voice_capture', ({ onAudio }) => {
     audio = onAudio
     sockets.length = 0
+    samples.clear()
     return { sampleRate: 16000, channels, sessionId: 7 }
   })
   desktop.handle('stop_voice_capture', async () => {
@@ -34,11 +36,18 @@ export function installVoice(desktop: FakeDesktop, channels = 1) {
   desktop.handle('open_socket', async ({ request, onEvent }) => {
     expect(request.url).toBe('ws://speech.invalid:6006')
     const id = nextSocketId++
-    sockets.push(onEvent)
+    sockets.push({ id, channel: onEvent })
     await desktop.sendChannel(onEvent, { type: 'open' })
     return id
   })
-  desktop.handle('send_socket_binary', () => undefined)
+  desktop.handle('send_socket_binary', ({ bytes, meta }) => {
+    expect(bytes.byteLength % 4).toBe(0)
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+    const seen = samples.get(meta.id) ?? new Set<number>()
+    for (let offset = 0; offset < view.byteLength; offset += 4)
+      seen.add(view.getFloat32(offset, true))
+    samples.set(meta.id, seen)
+  })
   desktop.handle('send_socket_text', () => undefined)
   desktop.handle('close_socket', () => undefined)
   desktop.handle('cancel_net_task', () => undefined)
@@ -46,19 +55,34 @@ export function installVoice(desktop: FakeDesktop, channels = 1) {
     await expect.poll(() => Boolean(audio && sockets[index])).toBe(true)
     return sockets[index]!
   }
+  const sendAudio = async (index: number) => {
+    const marker = index === 0 ? 0.25 : -0.5
+    const chunk = new Uint8Array(320 * channels)
+    const view = new DataView(chunk.buffer)
+    for (let offset = index * 2; offset < chunk.length; offset += channels * 2)
+      view.setInt16(offset, marker * 32768, true)
+    await desktop.sendChannel(audio!, chunk)
+    await expect
+      .poll(() => samples.get(sockets[index].id)?.has(marker))
+      .toBe(true)
+    for (const [socketIndex, socket] of sockets.entries()) {
+      if (socketIndex !== index)
+        expect(samples.get(socket.id)?.has(marker) ?? false).toBe(false)
+    }
+  }
   return {
     async partial(text: string) {
       const channel = await connected()
-      await desktop.sendChannel(audio!, new Uint8Array(320))
-      await desktop.sendChannel(channel, {
+      await sendAudio(0)
+      await desktop.sendChannel(channel.channel, {
         type: 'message',
         data: JSON.stringify({ text, is_final: false }),
       })
     },
     async final(text: string, index: number) {
       const channel = await connected(index)
-      await desktop.sendChannel(audio!, new Uint8Array(320 * channels))
-      await desktop.sendChannel(channel, {
+      await sendAudio(index)
+      await desktop.sendChannel(channel.channel, {
         type: 'message',
         data: JSON.stringify({ text, is_final: true }),
       })
@@ -68,22 +92,28 @@ export function installVoice(desktop: FakeDesktop, channels = 1) {
         .poll(() => desktop.callsOf('stop_voice_capture'))
         .toContainEqual({ sessionId: 7 })
       for (const channel of sockets)
-        await desktop.sendChannel(channel, { type: 'message', data: 'Done!' })
+        await desktop.sendChannel(channel.channel, {
+          type: 'message',
+          data: 'Done!',
+        })
     },
     async finish(text: string) {
       const channel = await connected()
       await expect
         .poll(() => desktop.callsOf('stop_voice_capture'))
         .toContainEqual({ sessionId: 7 })
-      await desktop.sendChannel(channel, {
+      await desktop.sendChannel(channel.channel, {
         type: 'message',
         data: JSON.stringify({ text, is_final: true }),
       })
-      await desktop.sendChannel(channel, { type: 'message', data: 'Done!' })
+      await desktop.sendChannel(channel.channel, {
+        type: 'message',
+        data: 'Done!',
+      })
     },
     async fail() {
       const channel = await connected()
-      await desktop.sendChannel(channel, {
+      await desktop.sendChannel(channel.channel, {
         type: 'error',
         message: 'Speech server disconnected',
       })

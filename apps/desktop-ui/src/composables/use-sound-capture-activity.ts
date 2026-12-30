@@ -7,15 +7,13 @@ import { createSoundCaptureActivity } from '../lib/voice/sound-capture-activity'
 /** Whether TyCo records sound right now, in any window */
 export function useSoundCaptureActivity() {
   const isActive = ref(false)
-  const activity = createSoundCaptureActivity({
-    onChange: (next) => {
-      isActive.value = next
-    },
+  const onLevel = createSoundCaptureActivity((next) => {
+    isActive.value = next
   })
   let isDisposed = false
   let unlisten: (() => void) | undefined
   void desktopClient
-    .listen(DESKTOP_EVENTS.VOICE_AUDIO_LEVEL, () => activity.onLevel())
+    .listen(DESKTOP_EVENTS.VOICE_AUDIO_LEVEL, onLevel)
     .then((stop) => {
       if (isDisposed) stop()
       else unlisten = stop
@@ -24,7 +22,6 @@ export function useSoundCaptureActivity() {
   onScopeDispose(() => {
     isDisposed = true
     unlisten?.()
-    activity.dispose()
   })
   return readonly(isActive)
 }

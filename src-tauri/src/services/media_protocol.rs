@@ -13,9 +13,7 @@ use tauri::http::{header, Method, Request, Response, StatusCode};
 use crate::errors::AppError;
 use crate::services::storage::recordings::{self, RecordingDirs};
 
-#[cfg(target_os = "linux")]
 mod local_http;
-#[cfg(target_os = "linux")]
 pub use local_http::recording_url;
 
 pub const SCHEME: &str = "tyco-media";

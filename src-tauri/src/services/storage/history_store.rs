@@ -278,9 +278,11 @@ pub fn apply_editor_history_settings_on_startup(
     // what the session of a run that crashed left goes
     clear_session_files(app);
     // no recording runs yet: what a previous run left joins the history first
-    if let Err(error) = super::recordings::RecordingDirs::of_app(app)
-        .and_then(|dirs| super::recordings::settle_leftovers(&dirs))
-    {
+    if let Err(error) = dialogs::app_dialog_dirs(app).and_then(|dirs| {
+        super::recordings::settle_leftovers(&dirs.recordings, |id, file| {
+            dialogs::mark_recovered_recording_incomplete(&dirs, id, file)
+        })
+    }) {
         log::warn!("Call recordings of a previous run wait for the next start: {error}");
     }
     editor::enforce_editor_history_policy(app, &HistorySettings::from_config(user_config).editor)

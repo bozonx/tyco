@@ -460,6 +460,22 @@ pub(super) fn open_microphone(
             Ok(())
         },
     )?;
+    let deadline = Instant::now() + SETUP_TIMEOUT;
+    while context
+        .callback_count
+        .load(std::sync::atomic::Ordering::Relaxed)
+        == 0
+    {
+        if let Some(message) = context.stream_error.locked().take() {
+            return Err(AppError::ServiceUnavailable(message));
+        }
+        if stop_flag.load(std::sync::atomic::Ordering::Relaxed) || Instant::now() >= deadline {
+            return Err(AppError::ServiceUnavailable(
+                "The PipeWire microphone did not deliver audio".into(),
+            ));
+        }
+        thread::sleep(Duration::from_millis(20));
+    }
     Ok(OpenedCapture {
         stream,
         context,
@@ -741,6 +757,7 @@ struct Directory {
     clients: RefCell<HashMap<u32, ClientEntry>>,
     nodes: RefCell<HashMap<u32, NodeEntry>>,
     sinks: RefCell<HashMap<u32, SinkEntry>>,
+    links: RefCell<HashMap<u32, (u32, u32)>>,
     on_change: RefCell<Option<Box<dyn Fn()>>>,
 }
 
@@ -779,7 +796,7 @@ impl Directory {
     /// The sinks whose monitors are the sound of the computer, see
     /// `system_sinks`.
     fn system_sinks(&self) -> HashMap<u32, String> {
-        system_sinks(&self.sinks.borrow())
+        system_sinks(&self.sinks.borrow(), &self.links.borrow())
     }
 
     fn has_client_of(&self, app_id: &str) -> bool {
@@ -802,6 +819,7 @@ fn follow_graph(
         clients: RefCell::default(),
         nodes: RefCell::default(),
         sinks: RefCell::default(),
+        links: RefCell::default(),
         on_change: RefCell::new(None),
     });
     let on_global = Rc::downgrade(&directory);
@@ -850,6 +868,17 @@ fn follow_graph(
                     );
                     directory.notify();
                 }
+                ObjectType::Link => {
+                    let output = props.get("link.output.node").and_then(|id| id.parse().ok());
+                    let input = props.get("link.input.node").and_then(|id| id.parse().ok());
+                    if let (Some(output), Some(input)) = (output, input) {
+                        directory
+                            .links
+                            .borrow_mut()
+                            .insert(global.id, (output, input));
+                        directory.notify();
+                    }
+                }
                 ObjectType::Node if props.get(*pw::keys::MEDIA_CLASS) == Some(SINK_CLASS) => {
                     if let Some(serial) = props.get("object.serial") {
                         directory.sinks.borrow_mut().insert(
@@ -890,7 +919,8 @@ fn follow_graph(
             let client = directory.clients.borrow_mut().remove(&id);
             let node = directory.nodes.borrow_mut().remove(&id);
             let sink = directory.sinks.borrow_mut().remove(&id);
-            if client.is_some() || node.is_some() || sink.is_some() {
+            let link = directory.links.borrow_mut().remove(&id);
+            if client.is_some() || node.is_some() || sink.is_some() || link.is_some() {
                 directory.notify();
             }
             drop(client);
@@ -1143,9 +1173,9 @@ fn capture_playback(
         app_id,
         core: core.clone(),
         output: output.clone(),
-        mixer: RefCell::new(StreamMixer::new(
-            u64::from(TARGET_SAMPLE_RATE_HZ) * MIX_MAX_LAG_MS / 1_000,
-        )),
+        mixer: RefCell::new(
+            StreamMixer::new(u64::from(TARGET_SAMPLE_RATE_HZ) * MIX_MAX_LAG_MS / 1_000).unclipped(),
+        ),
         streams: RefCell::default(),
         failed_streams: RefCell::default(),
         failed_attempts: RefCell::default(),
@@ -1164,6 +1194,7 @@ fn capture_playback(
     }));
     let weak_capture = Rc::downgrade(&capture);
     let weak_directory = Rc::downgrade(&directory);
+    let no_outputs_since = Cell::new(None::<Instant>);
     let timer = main_loop.loop_().add_timer(move |_| {
         if let (Some(capture), Some(directory)) = (weak_capture.upgrade(), weak_directory.upgrade())
         {
@@ -1172,6 +1203,17 @@ fn capture_playback(
                 capture.remove(id);
             }
             capture.reconcile(&directory);
+            if capture.app_id.is_none() && capture.wanted.borrow().is_empty() {
+                let since = no_outputs_since.get().unwrap_or_else(Instant::now);
+                no_outputs_since.set(Some(since));
+                if since.elapsed() >= SETUP_TIMEOUT {
+                    capture
+                        .output
+                        .fail("No PipeWire playback output is available".into());
+                }
+            } else {
+                no_outputs_since.set(None);
+            }
         }
     });
     let retry_interval = Duration::from_millis(500);
@@ -1211,16 +1253,32 @@ fn capture_playback(
 }
 
 /// The applications of `nodes`, the loudest stream of each giving its level.
-/// The sinks whose monitors are the sound of the computer: those of the
-/// devices, a call routed to a headset included. A virtual sink (an
-/// equalizer, a filter chain) feeds a device sink: both monitors would hear
-/// the same sound, a little apart. Virtual sinks count only when there is no
-/// device sink at all.
-fn system_sinks(sinks: &HashMap<u32, SinkEntry>) -> HashMap<u32, String> {
-    let has_hardware = sinks.values().any(|sink| sink.is_hardware);
+/// A virtual sink that feeds a device sink has already been captured there.
+fn system_sinks(
+    sinks: &HashMap<u32, SinkEntry>,
+    links: &HashMap<u32, (u32, u32)>,
+) -> HashMap<u32, String> {
+    let mut downstream = HashMap::<u32, Vec<u32>>::new();
+    for &(output, input) in links.values() {
+        downstream.entry(output).or_default().push(input);
+    }
+    let reaches_device = |id| {
+        let mut pending = vec![id];
+        let mut seen = HashSet::new();
+        while let Some(node) = pending.pop() {
+            if !seen.insert(node) {
+                continue;
+            }
+            if sinks.get(&node).is_some_and(|sink| sink.is_hardware) {
+                return true;
+            }
+            pending.extend(downstream.get(&node).into_iter().flatten().copied());
+        }
+        false
+    };
     sinks
         .iter()
-        .filter(|(_, sink)| sink.is_hardware || !has_hardware)
+        .filter(|(id, sink)| sink.is_hardware || !reaches_device(**id))
         .map(|(id, sink)| (*id, sink.serial.clone()))
         .collect()
 }
@@ -1378,7 +1436,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn virtual_sinks_are_left_out_beside_device_sinks() {
+    fn only_virtual_sinks_routed_to_a_device_are_left_out() {
         let sink = |serial: &str, is_hardware| SinkEntry {
             serial: serial.into(),
             is_hardware,
@@ -1387,12 +1445,14 @@ mod tests {
             (1, sink("speakers", true)),
             (2, sink("headset", true)),
             (3, sink("easyeffects", false)),
+            (4, sink("virtual-call", false)),
         ]);
-        let mut chosen: Vec<String> = system_sinks(&sinks).into_values().collect();
+        let links = HashMap::from([(10, (3, 8)), (11, (8, 1)), (12, (4, 9)), (13, (9, 4))]);
+        let mut chosen: Vec<String> = system_sinks(&sinks, &links).into_values().collect();
         chosen.sort();
-        assert_eq!(chosen, ["headset", "speakers"]);
+        assert_eq!(chosen, ["headset", "speakers", "virtual-call"]);
         let only_virtual = HashMap::from([(3, sink("null", false))]);
-        assert_eq!(system_sinks(&only_virtual).len(), 1);
+        assert_eq!(system_sinks(&only_virtual, &HashMap::new()).len(), 1);
     }
 
     fn lookup(pairs: &'static [(&'static str, &'static str)]) -> impl Fn(&str) -> Option<String> {
@@ -1548,11 +1608,12 @@ mod live_tests {
     }
 
     #[test]
+    #[ignore = "requires the isolated PipeWire fixture"]
     fn integration_records_the_system_sound_and_one_application() {
-        if std::env::var_os("TYCO_TEST_PIPEWIRE").is_none() {
-            eprintln!("PipeWire fixture unavailable. Run pnpm test:platform:linux pipewire.");
-            return;
-        }
+        assert!(
+            std::env::var_os("TYCO_TEST_PIPEWIRE").is_some(),
+            "Run pnpm test:platform:linux pipewire with the fixture"
+        );
         let directory = crate::services::test_support::TestDir::new("pipewire-playback");
         let wav = directory.join("tone.wav");
         tone_wav(&wav);

@@ -117,22 +117,14 @@ pub async fn check_dialog_recordings(
     .await?
 }
 
-/// A seekable media URL for a finished recording on Linux.
+/// A seekable media URL for a finished recording.
 #[tauri::command]
 pub async fn dialog_recording_stream_url(
     app: tauri::AppHandle,
     dialog_id: String,
     file: String,
 ) -> Result<String, AppError> {
-    #[cfg(target_os = "linux")]
-    return crate::services::media_protocol::recording_url(app, &dialog_id, &file).await;
-    #[cfg(not(target_os = "linux"))]
-    {
-        let _ = (app, dialog_id, file);
-        Err(AppError::ServiceUnavailable(
-            "The Linux recording stream is not available here".into(),
-        ))
-    }
+    crate::services::media_protocol::recording_url(app, &dialog_id, &file).await
 }
 
 /// Removes an unlinked recording `(dialog_id, file)` unless the saved dialog

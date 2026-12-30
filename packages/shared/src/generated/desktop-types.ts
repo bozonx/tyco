@@ -1,6 +1,6 @@
 // Generated from src-tauri by scripts/generate-desktop-commands.mjs.
 // Do not edit: run pnpm generate:desktop.
-// Source hash: 0de19b9641d2b7e0cfd3da5e402f53c98859b1cc497bfa626f98a646fbc1cf26
+// Source hash: 39947ebc085b70d795ea59f9f70e18954e2bf7bfb983085cbaed210668a76684
 import type { PluginManifest } from '@tyco/plugin-sdk'
 import type { ChatMessagePart } from '../desktop/chat'
 import type { UserConfig } from '../user-config'
@@ -402,6 +402,7 @@ export type CaptureFailureKind = 'microphone' | 'playback' | 'backlog'
 /** Where the audio of a capture comes from. */
 export type CaptureSource =
   | { kind: 'microphone' }
+  | { kind: 'microphoneTest' }
   | { kind: 'systemMix' }
   | { kind: 'microphoneAndSystemMix' }
   | { kind: 'application'; appId: string }
@@ -1673,6 +1674,8 @@ export type UserDataTargetKind =
 export type VaultState = 'available' | 'unavailable'
 
 export type VoiceAudioLevelPayload = {
+  sessionId: number
+  isCapturing: boolean
   level: number
   peak: number
   /** The level of each channel of a capture of several, in their order. */
@@ -1692,6 +1695,7 @@ export type VoiceCaptureEvent =
   | { type: 'sourceStatus'; isWaiting: boolean }
   | { type: 'sourceLost'; source: CaptureSource }
   | { type: 'recordingFailed'; message: string }
+  | { type: 'recordingGap' }
   | { type: 'microphoneFailed'; message: string }
   | { type: 'microphoneRestored' }
   | { type: 'inputSilent' }

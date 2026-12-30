@@ -76,6 +76,8 @@ const SWITCH_TIMEOUT: Duration = Duration::from_secs(10);
 #[derive(Clone, Serialize, Debug, PartialEq, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct VoiceAudioLevelPayload {
+    pub session_id: u64,
+    pub is_capturing: bool,
     pub level: f32,
     pub peak: f32,
     /// The level of each channel of a capture of several, in their order.
@@ -127,6 +129,8 @@ pub enum CaptureEvent {
     /// The recording to a file stopped, e.g. the disk is full; the capture
     /// goes on.
     RecordingFailed { message: String },
+    /// The file continues, with silence in place of a missed block.
+    RecordingGap,
     /// The microphone disconnected while system capture continued.
     MicrophoneFailed { message: String },
     /// The microphone that failed records again: it came back by itself.
@@ -423,7 +427,13 @@ where
     // The dialog keeps the sound until it is stopped: nothing takes it over
     // but another dialog.
     let is_dialog = capture_source.is_dialog();
-    if !is_dialog && state.is_dialog_running() {
+    let is_dialog_running = state.is_dialog_running();
+    if capture_source == CaptureSource::MicrophoneTest && state.has_session() {
+        return Err(AppError::Busy(
+            "The microphone is already in use by TyCo".into(),
+        ));
+    }
+    if !is_dialog && is_dialog_running {
         return Err(AppError::CaptureBusy(
             "The sound is taken by the dialog".into(),
         ));
@@ -448,7 +458,7 @@ where
         Ok(prepared) => prepared,
         // A device that cannot be opened twice (a bare ALSA device, an
         // exclusive driver) opens once the current capture lets it go.
-        Err(error) if state.has_session() => {
+        Err(error @ AppError::Busy(_)) if state.has_session() => {
             log::info!(
                 "Capture setup failed beside the running capture, retrying after it: {error}"
             );
@@ -676,6 +686,7 @@ where
     let thread = thread::spawn(move || {
         // only setup can fail; later failures go through the channel
         let control = CaptureControl {
+            session_id: id,
             activation,
             stop_flag: &thread_stop_flag,
             setup_cancelled: &thread_setup_cancelled,
@@ -732,6 +743,7 @@ where
 
 /// What the capture thread is told from outside while it records.
 struct CaptureControl<'a> {
+    session_id: u64,
     activation: Option<std_mpsc::Receiver<()>>,
     stop_flag: &'a Arc<AtomicBool>,
     setup_cancelled: &'a AtomicBool,
@@ -880,24 +892,23 @@ fn run_capture_thread<A: AudioSource, L: AudioLevelSink, S: EventSink>(
                     if opened.output_sample_rate_hz == output_sample_rate_hz
                         && opened.context.channel_count.max(1) == channel_count =>
                 {
-                    if switch.reply.send(Ok(())).is_ok() {
-                        // Stop the old stream first so its final tail is complete, then
-                        // atomically replace the new stream's overlap buffer with that tail.
-                        drop(std::mem::replace(&mut stream, opened.stream));
-                        active_source = switch.source;
-                        let old = std::mem::replace(&mut context, opened.context);
-                        let tail = old.take_input_samples();
-                        let mut pending = context.pending_samples.locked();
-                        context.missed_input_samples.store(0, Ordering::Relaxed);
-                        *pending = tail;
-                        drop(pending);
-                        scanned_pending = 0;
-                        callback_count = context.callback_count.load(Ordering::Relaxed);
-                        last_callback = clock.now();
-                        recoverable_error_since = None;
-                        reported_status = SourceStatus::default();
-                        has_reported_status = false;
-                    }
+                    // Stop the old stream first so its final tail is complete, then
+                    // atomically replace the new stream's overlap buffer with that tail.
+                    drop(std::mem::replace(&mut stream, opened.stream));
+                    active_source = switch.source;
+                    let old = std::mem::replace(&mut context, opened.context);
+                    let tail = old.take_input_samples();
+                    let mut pending = context.pending_samples.locked();
+                    context.missed_input_samples.store(0, Ordering::Relaxed);
+                    *pending = tail;
+                    drop(pending);
+                    scanned_pending = 0;
+                    callback_count = context.callback_count.load(Ordering::Relaxed);
+                    last_callback = clock.now();
+                    recoverable_error_since = None;
+                    reported_status = SourceStatus::default();
+                    has_reported_status = false;
+                    let _ = switch.reply.send(Ok(()));
                 }
                 Some(Ok(_)) => {
                     let error = AppError::Failed("The new source records at another rate".into());
@@ -1011,8 +1022,12 @@ fn run_capture_thread<A: AudioSource, L: AudioLevelSink, S: EventSink>(
             silence_watch.reset();
             sink.send_event(&CaptureEvent::MicrophoneRestored);
         }
-        if let Some(message) = recording.as_mut().and_then(RecordingSink::take_failure) {
-            sink.send_event(&CaptureEvent::RecordingFailed { message });
+        if let Some(recording) = recording.as_mut() {
+            if let Some(message) = recording.take_failure() {
+                sink.send_event(&CaptureEvent::RecordingFailed { message });
+            } else if recording.take_gap() {
+                sink.send_event(&CaptureEvent::RecordingGap);
+            }
         }
         match flush_pending(
             &context,
@@ -1045,6 +1060,8 @@ fn run_capture_thread<A: AudioSource, L: AudioLevelSink, S: EventSink>(
                 peak = 0.0;
             }
             levels.publish(VoiceAudioLevelPayload {
+                session_id: control.session_id,
+                is_capturing: true,
                 level,
                 peak,
                 channels: channel_levels.take(),
@@ -1066,6 +1083,8 @@ fn run_capture_thread<A: AudioSource, L: AudioLevelSink, S: EventSink>(
     // no sample may arrive after the final flush
     drop(stream);
     levels.publish(VoiceAudioLevelPayload {
+        session_id: control.session_id,
+        is_capturing: false,
         level: 0.0,
         peak: 0.0,
         channels: (channels > 1).then(|| vec![0.0; channels]),
@@ -1103,7 +1122,12 @@ fn run_capture_thread<A: AudioSource, L: AudioLevelSink, S: EventSink>(
         });
     }
     // the file is finalized whether or not anyone still listens
-    let late_failure = recording.and_then(RecordingSink::finish);
+    let late_failure = recording.and_then(|mut recording| {
+        if is_delivered && recording.take_gap() {
+            sink.send_event(&CaptureEvent::RecordingGap);
+        }
+        recording.finish()
+    });
     if !is_delivered {
         return Ok(());
     }
@@ -1196,7 +1220,10 @@ fn flush_pending<S: EventSink>(
     let samples: Vec<i16> = raw_samples.into_iter().map(float_to_pcm16).collect();
     // taken whatever the recording, so that it does not pile up
     let unprocessed = context.unprocessed_samples.as_ref().map(|unprocessed| {
-        let mut raw = std::mem::take(&mut *unprocessed.locked());
+        let mut pending = unprocessed.locked();
+        let available = pending.len().min(count);
+        let mut raw: Vec<_> = pending.drain(..available).collect();
+        drop(pending);
         if is_microphone_muted && channels > 1 {
             for sample in raw.iter_mut().step_by(channels) {
                 *sample = 0.0;
@@ -1372,6 +1399,12 @@ impl StreamContext {
         let missed = self.missed_input_samples.load(Ordering::Relaxed);
         let step = missed.min(u64::from(self.output_sample_rate_hz) * 5);
         if step > 0 {
+            let mut stream_error = self.stream_error.locked();
+            if stream_error.is_none() {
+                *stream_error = Some("The native audio buffer overflowed".into());
+                *self.stream_error_kind.locked() = Some(CaptureFailureKind::Backlog);
+            }
+            drop(stream_error);
             log::warn!("Audio capture lost {step} input samples to a full buffer");
             pending.extend(std::iter::repeat_n(0.0, step as usize));
             self.missed_input_samples
@@ -1472,7 +1505,17 @@ where
             error_callback,
             None,
         )
-        .map_err(|error| AppError::ServiceUnavailable(error.to_string()))
+        .map_err(|error| {
+            let message = error.to_string();
+            if message
+                .to_ascii_lowercase()
+                .contains("device or resource busy")
+            {
+                AppError::Busy(message)
+            } else {
+                AppError::ServiceUnavailable(message)
+            }
+        })
 }
 
 #[cfg(test)]

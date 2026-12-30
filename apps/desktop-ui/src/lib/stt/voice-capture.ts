@@ -29,6 +29,7 @@ export interface CaptureSourceHandlers {
   onSourceLost?: (source: CaptureSource) => void
   /** The recording to a file stopped; the capture goes on */
   onRecordingFailed?: (message: string) => void
+  onRecordingGap?: () => void
   onMicrophoneFailed?: (message: string) => void
   /** The microphone that failed records again by itself */
   onMicrophoneRestored?: () => void
@@ -152,6 +153,7 @@ export function createVoiceCaptureControl(
           handlers.onSourceLost?.(event.source)
         else if (event.type === 'recordingFailed')
           handlers.onRecordingFailed?.(event.message)
+        else if (event.type === 'recordingGap') handlers.onRecordingGap?.()
         else if (event.type === 'microphoneFailed')
           handlers.onMicrophoneFailed?.(event.message)
         else if (event.type === 'microphoneRestored')

@@ -44,7 +44,9 @@ impl AudioSource for SystemAudioSource {
         stop_flag: &Arc<AtomicBool>,
     ) -> Result<OpenedCapture<Self::Stream>, AppError> {
         match source {
-            CaptureSource::Microphone => open_microphone(self.microphone_id.as_deref(), stop_flag),
+            CaptureSource::Microphone | CaptureSource::MicrophoneTest => {
+                open_microphone(self.microphone_id.as_deref(), stop_flag)
+            }
             CaptureSource::MicrophoneAndSystemMix => {
                 let microphone = open_microphone(self.microphone_id.as_deref(), stop_flag)?;
                 let playback = open_playback(&CaptureSource::SystemMix, stop_flag)?;
@@ -150,8 +152,7 @@ pub(crate) fn list_input_devices() -> Result<Vec<AudioInputDevice>, AppError> {
 
 /// Opens the microphone `microphone_id`, or the system default one when it
 /// is `None`. A chosen microphone that is missing fails rather than being
-/// swapped for another; only Linux without PipeWire, which lists none, opens
-/// the default for a stale choice.
+/// swapped for another.
 fn open_microphone(
     microphone_id: Option<&str>,
     stop_flag: &Arc<AtomicBool>,
@@ -161,6 +162,11 @@ fn open_microphone(
     {
         if pipewire::is_available() {
             return pipewire::open_microphone(microphone_id, stop_flag).map(boxed);
+        }
+        if microphone_id.is_some() {
+            return Err(AppError::ServiceUnavailable(
+                "The selected microphone requires PipeWire".into(),
+            ));
         }
         microphone::open_microphone(None, stop_flag).map(boxed)
     }

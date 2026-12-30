@@ -568,6 +568,13 @@ export const useDialogStore = defineStore('dialog', () => {
               if (!isCurrentCapture()) return
               useToastStore().toastKey('toast.microphoneSilent', 'warn')
             },
+            onRecordingGap: () => {
+              if (!isCurrentCapture()) return
+              markActiveRecordingIncomplete()
+              if (!recordingFile) isRecordingFailedEarly = true
+              if (!errorText.value)
+                showNotice(translate('history.recordingIncomplete'), 'warning')
+            },
             onRecordingFailed: (message) => {
               if (!isCurrentCapture()) return
               clientLogger.warn(
@@ -679,6 +686,14 @@ export const useDialogStore = defineStore('dialog', () => {
     },
     onCaptureAbandoned: () => discardUnlinkedRecording(),
     onCaptureStopFailed: () => markActiveRecordingIncomplete(),
+    onTranscriptionInterrupted: (side) => {
+      if (!errorText.value)
+        showNotice(translate('dialog.audioSkipped'), 'warning')
+      clientLogger.warn(
+        `Dialog ${side} connection ended before confirming its audio`,
+        'dialog'
+      )
+    },
     onAudioDropped: (side, droppedMs) => {
       if (!errorText.value)
         showNotice(translate('dialog.audioSkipped'), 'warning')
