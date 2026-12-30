@@ -142,4 +142,45 @@ describe('DropdownMenu', () => {
     expect(wrapper.find('[role="menu"]').exists()).toBe(false)
     expect(document.activeElement).not.toBe(trigger.element)
   })
+
+  it('renders item info tooltip beside the menu item without triggering selection', async () => {
+    const actionSpy = vi.fn()
+    const wrapper = mount(DropdownMenu, {
+      global: { stubs: { Icon: true, Teleport: true } },
+      props: {
+        label: 'Models',
+        items: [
+          {
+            label: 'DeepSeek Chat',
+            info: 'Billing\nVision',
+            selected: true,
+            action: actionSpy,
+          },
+          {
+            label: 'Qwen 2.5 7B',
+            info: 'Ollama\nno tool calling',
+            selected: false,
+            action: vi.fn(),
+          },
+        ],
+      },
+    })
+
+    await wrapper.find('button').trigger('click')
+    await flushPromises()
+
+    const rows = wrapper.findAll('.dropdown-item-row')
+    expect(rows).toHaveLength(2)
+    expect(rows[0].classes()).toContain('is-selected')
+    expect(rows[1].classes()).not.toContain('is-selected')
+
+    const infoTrigger = rows[0].find('.info-tooltip-trigger')
+    expect(infoTrigger.exists()).toBe(true)
+    await infoTrigger.trigger('click')
+    await flushPromises()
+
+    expect(actionSpy).not.toHaveBeenCalled()
+    expect(wrapper.find('.dropdown-panel').exists()).toBe(true)
+    expect(wrapper.find('.info-tooltip-popover').text()).toBe('Billing\nVision')
+  })
 })

@@ -22,7 +22,19 @@ const mocks = vi.hoisted(() => ({
     currentChatParams: { attachments: [] } as any,
     isGenerating: false,
     activeModelId: 'm1',
-    modelOptions: [],
+    selectedModel: null as {
+      id: string
+      name: string
+      canUseTools?: boolean
+    } | null,
+    modelOptions: [] as Array<{
+      id: string
+      name: string
+      providerLabel: string
+      canUseImages: boolean
+      canUseTools: boolean
+    }>,
+    selectModel: vi.fn(),
     stopGeneration: vi.fn(),
     addImage: vi.fn(),
   },
@@ -56,6 +68,8 @@ describe('ChatComposer.vue', () => {
     mocks.chatState.pendingImages = []
     mocks.chatState.isGenerating = false
     mocks.chatState.importingImages = false
+    mocks.chatState.selectedModel = null
+    mocks.chatState.modelOptions = []
     desktop = installFakeDesktop({}, 'chat')
   })
 
@@ -243,5 +257,80 @@ describe('ChatComposer.vue', () => {
     await flushPromises()
 
     expect(desktop.backend.callsOf('capture_chat_screenshot')).toHaveLength(0)
+  })
+
+  it('builds model picker items with selection state, info details and no configure entry', () => {
+    mocks.chatState.selectedModel = {
+      id: 'm1',
+      name: 'DeepSeek Chat',
+      canUseTools: true,
+    }
+    mocks.chatState.modelOptions = [
+      {
+        id: 'm1',
+        name: 'DeepSeek Chat',
+        providerLabel: 'Billing',
+        canUseImages: false,
+        canUseTools: true,
+      },
+      {
+        id: 'm2',
+        name: 'Gemini 2.5 Flash',
+        providerLabel: 'Billing',
+        canUseImages: true,
+        canUseTools: true,
+      },
+      {
+        id: 'm3',
+        name: 'Qwen 2.5 7B',
+        providerLabel: 'Ollama',
+        canUseImages: false,
+        canUseTools: false,
+      },
+    ]
+
+    const wrapper = mount(ChatComposer, {
+      props: { canSend: true, draggingFiles: false },
+      global: {
+        plugins: [desktop.pinia],
+        stubs: {
+          ChatContextList: true,
+          ChatInput: true,
+          ChatPromptsKeypad: true,
+          DropdownMenu: {
+            name: 'DropdownMenu',
+            props: ['items', 'label'],
+            template: '<div class="dropdown-stub" />',
+          },
+        },
+      },
+    })
+
+    const items = wrapper
+      .getComponent({ name: 'DropdownMenu' })
+      .props('items') as Array<{
+      label: string
+      icon?: string
+      info?: string
+      selected?: boolean
+    }>
+
+    expect(items).toHaveLength(3)
+    expect(items[0]).toMatchObject({
+      label: 'DeepSeek Chat',
+      info: 'Billing',
+      selected: true,
+    })
+    expect(items[0].icon).toBeUndefined()
+    expect(items[1]).toMatchObject({
+      label: 'Gemini 2.5 Flash',
+      info: 'Billing\nsettings.vision',
+      selected: false,
+    })
+    expect(items[2]).toMatchObject({
+      label: 'Qwen 2.5 7B',
+      info: 'Ollama\nchat.noToolCalling',
+      selected: false,
+    })
   })
 })

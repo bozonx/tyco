@@ -168,7 +168,6 @@ import {
   resolveSubmitKey,
   submitShortcut,
 } from '../../lib/input-keys/input-keys'
-import { appNavigation } from '../../navigation'
 import { useDesktopStore } from '../../stores/desktop'
 import { useIpcStore } from '../../stores/ipc'
 import { useToastStore } from '../../stores/toast'
@@ -198,9 +197,6 @@ function handlePromptSelect(rule: string) {
   chatInputStore.insertText(rule)
   isPromptPickerOpen.value = false
 }
-function openModelSettings() {
-  void appNavigation.goToConfig('llm')
-}
 const inputHint = computed(() => {
   const submitKey = resolveSubmitKey(desktopStore.userConfig?.editor?.submitKey)
   return t('chat.inputHint', {
@@ -218,23 +214,20 @@ function pickFiles(event: Event) {
   void chatStore.addFiles(Array.from(input.files || []))
   input.value = ''
 }
-const modelMenuItems = computed<DropdownMenuItem[]>(() => [
-  ...chatStore.modelOptions.map((option) => ({
-    label: [
-      option.name,
+const modelMenuItems = computed<DropdownMenuItem[]>(() =>
+  chatStore.modelOptions.map((option) => ({
+    label: option.name,
+    info: [
       option.providerLabel,
       ...(option.canUseImages ? [t('settings.vision')] : []),
       ...(option.canUseTools ? [] : [t('chat.noToolCalling')]),
-    ].join(' · '),
-    icon: option.id === chatStore.selectedModel?.id ? 'mdi:check' : undefined,
+    ]
+      .filter(Boolean)
+      .join('\n'),
+    selected: option.id === chatStore.selectedModel?.id,
     action: () => chatStore.selectModel(option.id),
-  })),
-  {
-    label: t('chat.configureModels'),
-    icon: 'mdi:cog-outline',
-    action: openModelSettings,
-  },
-])
+  }))
+)
 
 const { toastKey } = useToastStore()
 const ipcStore = useIpcStore()

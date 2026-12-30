@@ -58,7 +58,31 @@
             class="dropdown-divider"
             role="separator"
           />
+          <div
+            v-if="item.info"
+            class="dropdown-item-row"
+            :class="{ 'is-selected': item.selected }"
+          >
+            <MenuItem
+              class="dropdown-item dropdown-item-in-row"
+              :label="item.label"
+              :icon="item.icon"
+              :danger="item.danger"
+              :role="item.selected === undefined ? undefined : 'menuitemradio'"
+              :aria-checked="item.selected"
+              :disabled="item.disabled"
+              @click="selectItem(item, $event)"
+            />
+            <InfoTooltip
+              class="dropdown-item-info"
+              :text="item.info"
+              placement="top"
+              align="end"
+              size="sm"
+            />
+          </div>
           <MenuItem
+            v-else
             class="dropdown-item"
             :label="item.label"
             :icon="item.icon"
@@ -90,12 +114,14 @@ import { focusAfterTrigger } from '../../lib/ui/focus-navigation'
 import { focusMenuItem, menuButtons } from '../../lib/ui/menu-navigation'
 import AppIcon from './AppIcon.vue'
 import Button from './Button.vue'
+import InfoTooltip from './InfoTooltip.vue'
 import MenuItem from './MenuItem.vue'
 import MenuSurface from './MenuSurface.vue'
 
 export interface DropdownMenuItem {
   label: string
   icon?: string
+  info?: string
   danger?: boolean
   disabled?: boolean
   selected?: boolean
@@ -203,7 +229,36 @@ const selectItem = async (item: DropdownMenuItem, event?: MouseEvent) => {
   border-top: 1px solid var(--app-border-subtle);
   margin: var(--space-xs) 0;
 }
-.dropdown-item.is-selected {
-  box-shadow: inset 0 0 0 1px var(--app-border-strong);
+.dropdown-item.is-selected,
+.dropdown-item-row.is-selected {
+  background-color: var(--app-accent-soft);
+  color: var(--color-primary);
+}
+.dropdown-item.is-selected:hover:not(:disabled),
+.dropdown-item.is-selected:focus-visible {
+  background-color: var(--app-accent-soft);
+}
+.dropdown-item-row {
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-sm);
+  transition: background-color var(--transition-fast);
+}
+.dropdown-item-row:hover:not(.is-selected) {
+  background-color: var(--app-hover);
+}
+.dropdown-item-in-row {
+  flex: 1;
+  min-width: 0;
+}
+.dropdown-item-in-row:hover:not(:disabled) {
+  background-color: transparent;
+}
+.dropdown-item-row.is-selected .dropdown-item-in-row {
+  color: var(--color-primary);
+}
+.dropdown-item-info {
+  flex-shrink: 0;
+  margin-right: var(--space-xs);
 }
 </style>
