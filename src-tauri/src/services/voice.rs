@@ -122,17 +122,26 @@ pub enum CaptureEvent {
     /// The application a playback source records plays nothing yet, or has
     /// started to.
     #[serde(rename_all = "camelCase")]
-    SourceStatus { is_waiting: bool },
+    SourceStatus {
+        is_waiting: bool,
+    },
     /// The application quit: capture waits for the same source without
     /// recording other applications.
-    SourceLost { source: CaptureSource },
+    SourceLost {
+        source: CaptureSource,
+    },
+    PlaybackPartial,
     /// The recording to a file stopped, e.g. the disk is full; the capture
     /// goes on.
-    RecordingFailed { message: String },
+    RecordingFailed {
+        message: String,
+    },
     /// The file continues, with silence in place of a missed block.
     RecordingGap,
     /// The microphone disconnected while system capture continued.
-    MicrophoneFailed { message: String },
+    MicrophoneFailed {
+        message: String,
+    },
     /// The microphone that failed records again: it came back by itself.
     MicrophoneRestored,
     /// The microphone delivers nothing but digital silence: it is likely
@@ -964,6 +973,9 @@ fn run_capture_thread<A: AudioSource, L: AudioLevelSink, S: EventSink>(
             sink.send_event(&CaptureEvent::SourceStatus {
                 is_waiting: status.is_waiting,
             });
+        }
+        if status.is_partial && (!has_reported_status || !reported_status.is_partial) {
+            sink.send_event(&CaptureEvent::PlaybackPartial);
         }
         reported_status = status;
         has_reported_status = true;

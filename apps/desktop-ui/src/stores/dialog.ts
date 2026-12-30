@@ -459,6 +459,7 @@ export const useDialogStore = defineStore('dialog', () => {
   let recordingFile: string | undefined
   /** The recording stopped before the session ran: its entry says so */
   let isRecordingFailedEarly = false
+  let isRecordingPartialEarly = false
   /** The history entry of the session names `recordingFile` */
   let isRecordingLinked = false
   /**
@@ -537,7 +538,7 @@ export const useDialogStore = defineStore('dialog', () => {
     ]
     if (isRecordingLinked)
       void dialogHistory.markRecordingIncomplete(recordingFile)
-    else isRecordingFailedEarly = true
+    else isRecordingPartialEarly = true
   }
 
   const session = createDialogSession({
@@ -569,10 +570,17 @@ export const useDialogStore = defineStore('dialog', () => {
               if (!isCurrentCapture()) return
               useToastStore().toastKey('toast.microphoneSilent', 'warn')
             },
+            onPlaybackPartial: () => {
+              if (!isCurrentCapture()) return
+              markActiveRecordingIncomplete()
+              if (!recordingFile) isRecordingPartialEarly = true
+              if (!errorText.value)
+                showNotice(translate('dialog.audioSkipped'), 'warning')
+            },
             onRecordingGap: () => {
               if (!isCurrentCapture()) return
               markActiveRecordingIncomplete()
-              if (!recordingFile) isRecordingFailedEarly = true
+              if (!recordingFile) isRecordingPartialEarly = true
               if (!errorText.value)
                 showNotice(translate('history.recordingIncomplete'), 'warning')
             },
@@ -586,7 +594,7 @@ export const useDialogStore = defineStore('dialog', () => {
               isRecordEnabled.value = false
               showNotice(translate('dialog.recordingFailed'), 'error')
               markActiveRecordingIncomplete()
-              if (!recordingFile) isRecordingFailedEarly = true
+              if (!isRecordingLinked) isRecordingFailedEarly = true
             },
           },
           desktopStore.userConfig.stt.microphoneId,
@@ -634,6 +642,7 @@ export const useDialogStore = defineStore('dialog', () => {
           breakId: `break-${sessionStartedAtMs}-${(nextBreakId += 1)}`,
           recordingFile,
           isRecordingFailedEarly,
+          isRecordingPartialEarly,
           sessionBreaks: sessionBreaks.value,
           hasSegments: segments.value.length > 0,
           incompleteRecordingFiles: incompleteRecordingFiles.value,
@@ -655,7 +664,7 @@ export const useDialogStore = defineStore('dialog', () => {
             dialogHistory.setSource('microphoneAndSystem')
           if (recordingFile) {
             void dialogHistory.addRecording(recordingFile, {
-              isIncomplete: isRecordingFailedEarly,
+              isIncomplete: isRecordingFailedEarly || isRecordingPartialEarly,
             })
           }
         } else {
@@ -665,7 +674,7 @@ export const useDialogStore = defineStore('dialog', () => {
             source: hasMicrophone.value ? 'microphoneAndSystem' : 'system',
             ...(recordingFile && { recordingFiles: [recordingFile] }),
             ...(recordingFile &&
-              isRecordingFailedEarly && {
+              (isRecordingFailedEarly || isRecordingPartialEarly) && {
                 incompleteRecordingFiles: [recordingFile],
               }),
           })
@@ -924,6 +933,7 @@ export const useDialogStore = defineStore('dialog', () => {
         isRecordEnabled.value = isRecordingRequested
         recordingFile = undefined
         isRecordingFailedEarly = false
+        isRecordingPartialEarly = false
         isRecordingLinked = false
         isMicrophoneLost = false
         currentDialogId.value ??= createDialogId(Date.now())

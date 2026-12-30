@@ -1,6 +1,6 @@
 // Generated from src-tauri by scripts/generate-desktop-commands.mjs.
 // Do not edit: run pnpm generate:desktop.
-// Source hash: 385962b7ad57289005efda45f091f63d4573e1012c0e2e06077215d1940996da
+// Source hash: 9b52aec5fbf95cc646b38a843dcc10da91f6be650f6d8b97833887cf39e335ba
 import type { PluginManifest } from '@tyco/plugin-sdk'
 import type { ChatMessagePart } from '../desktop/chat'
 import type { UserConfig } from '../user-config'
@@ -1703,6 +1703,7 @@ export type VoiceCaptureEvent =
     }
   | { type: 'sourceStatus'; isWaiting: boolean }
   | { type: 'sourceLost'; source: CaptureSource }
+  | { type: 'playbackPartial' }
   | { type: 'recordingFailed'; message: string }
   | { type: 'recordingGap' }
   | { type: 'microphoneFailed'; message: string }

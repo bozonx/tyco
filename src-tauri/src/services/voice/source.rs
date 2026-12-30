@@ -75,6 +75,8 @@ pub struct SourceStatus {
     /// The application of the source has quit: the capture waits for it
     /// without broadening the recorded source.
     pub is_lost: bool,
+    /// One playback stream failed while another still works.
+    pub is_partial: bool,
 }
 
 /// How far behind real time a playback source may fall before silence

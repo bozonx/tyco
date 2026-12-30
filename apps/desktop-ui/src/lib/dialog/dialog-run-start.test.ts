@@ -59,6 +59,16 @@ describe('planDialogRunStart', () => {
     expect(again.sessionBreaks.at(-1)?.action).toBe('resumed')
   })
 
+  it('marks a partial recording while keeping it active', () => {
+    const plan = planDialogRunStart({
+      ...base,
+      recordingFile: 'a.opus',
+      isRecordingPartialEarly: true,
+    })
+    expect(plan.activeRecording?.file).toBe('a.opus')
+    expect(plan.incompleteRecordingFiles).toEqual(['a.opus'])
+  })
+
   it('marks a recording that failed before the session ran', () => {
     const plan = planDialogRunStart({
       ...base,

@@ -13,6 +13,8 @@ import { useToastStore } from './toast'
 export const useDictationStore = defineStore('dictation', () => {
   const model = createLiveDictation({
     capture: createVoiceCaptureControl(tauriNetIpc, {
+      onPlaybackPartial: () =>
+        useToastStore().toastKey('dialog.audioSkipped', 'warn'),
       onInputSilent: () =>
         useToastStore().toastKey('toast.microphoneSilent', 'warn'),
     }),

@@ -9,6 +9,7 @@ export interface DialogRunStartInput {
   recordingFile?: string
   /** The recording failed before the session ran */
   isRecordingFailedEarly: boolean
+  isRecordingPartialEarly?: boolean
   /** The dividers of the dialog so far */
   sessionBreaks: readonly DialogSessionBreak[]
   /** Whether the dialog has recognized speech already */
@@ -50,7 +51,7 @@ export function planDialogRunStart(input: DialogRunStartInput): DialogRunStart {
   const incompleteRecordingFiles = [...input.incompleteRecordingFiles]
   if (
     recordingFile &&
-    input.isRecordingFailedEarly &&
+    (input.isRecordingFailedEarly || input.isRecordingPartialEarly) &&
     !incompleteRecordingFiles.includes(recordingFile)
   )
     incompleteRecordingFiles.push(recordingFile)

@@ -1144,6 +1144,7 @@ fn run_system_endpoints(
         } else {
             output.deliver(context, &mixer.drain());
         }
+        context.status.locked().is_partial = !captures.is_empty() && !failed_attempts.is_empty();
         // one broken endpoint does not end the capture: only none working
         if captures.is_empty()
             && !failed_attempts.is_empty()
@@ -1302,6 +1303,8 @@ fn run_application_capture(app_id: &str, context: &StreamContext, quit: &AtomicB
             // tried again after a delay that grows while it keeps failing
             fail_tree(&mut retries, pid);
         }
+        context.status.locked().is_partial =
+            !recordings.is_empty() && retries.keys().any(|pid| !recordings.contains_key(pid));
         converter.deliver(context, &mixer.drain());
         thread::sleep(Duration::from_millis(10));
     }

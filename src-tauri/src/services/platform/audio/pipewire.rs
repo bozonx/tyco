@@ -1016,8 +1016,10 @@ impl PlaybackCapture {
 
     fn report_waiting(&self) {
         let failed = self.failed_streams.borrow();
-        self.output.status.locked().is_waiting =
-            self.streams.borrow().keys().all(|id| failed.contains(id));
+        let mut status = self.output.status.locked();
+        status.is_waiting = self.streams.borrow().keys().all(|id| failed.contains(id));
+        status.is_partial =
+            !status.is_waiting && (!failed.is_empty() || !self.failed_attempts.borrow().is_empty());
     }
 
     fn mark_failed(&self, id: u32) {

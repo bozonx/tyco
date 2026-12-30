@@ -227,6 +227,26 @@ describe('createVoiceCaptureControl', () => {
     expect(await collect(capture.audio)).toEqual([[1, 2, 3, 4]])
   })
 
+  it('reports a partially available playback source while audio continues', async () => {
+    const fake = createFakeNetIpc({
+      start_voice_capture: () => ({
+        sampleRate: 16_000,
+        channels: 1,
+        sessionId: 7,
+      }),
+    })
+    const notices: string[] = []
+    const control = createVoiceCaptureControl(fake.ipc, {
+      onPlaybackPartial: () => notices.push('partial'),
+    })
+    const capture = await control.start({ kind: 'systemMix' })
+    fake.emit({ type: 'playbackPartial' })
+    fake.emit(pcm(1, 2))
+    fake.emit({ type: 'end' })
+    expect(notices).toEqual(['partial'])
+    expect(await collect(capture.audio)).toEqual([[1, 2]])
+  })
+
   it('cleans up a capture cancelled before its native reply', async () => {
     let finishOpening: () => void = () => undefined
     const opened = new Promise((resolve) => {

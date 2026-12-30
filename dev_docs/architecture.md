@@ -608,7 +608,9 @@ endpoint, process loopback or every active render endpoint). PipeWire takes
 the sinks with a `device.id` and independent virtual sinks. It follows graph
 links from a virtual sink to exclude it when a device sink already receives
 its output. A node or endpoint that keeps failing is left out while it
-exists; the capture fails only when nothing it should record works. The microphone
+exists. If some playback streams fail while others remain active, the app
+warns about the missing audio and marks a call recording incomplete. The
+capture fails only when nothing it should record works. The microphone
 list is what the system sound settings show: PipeWire source nodes (`Audio/Source`,
 `Audio/Source/Virtual`, `Audio/Duplex`) by `node.name` and description, or
 active WASAPI capture endpoints by endpoint id and friendly name; the saved
