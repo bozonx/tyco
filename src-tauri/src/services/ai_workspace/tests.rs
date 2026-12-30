@@ -723,23 +723,45 @@ fn deleting_a_project_removes_the_permissions_for_it() {
     let test_dir = TestDir::new("ai_workspace_project_permissions");
     let workspace_root = test_dir.join("workspace");
     create_project(&workspace_root, &paths(), project("docs", 1000)).unwrap();
-    let mut writer = profile("writer", 1000);
-    writer.project_permissions.insert(
-        "docs".into(),
-        ProjectPermission {
-            read: ProjectAccessMode::Allow,
-            write: ProjectAccessMode::Deny,
-            delete: ProjectAccessMode::Deny,
-        },
-    );
-    create_profile(&workspace_root, writer, "").unwrap();
+    create_project(&workspace_root, &paths(), project("other", 1000)).unwrap();
+    let other_workspace = test_dir.join("other_workspace");
+    create_project(&other_workspace, &paths(), project("docs", 1000)).unwrap();
+    let permission = ProjectPermission {
+        read: ProjectAccessMode::Allow,
+        write: ProjectAccessMode::Deny,
+        delete: ProjectAccessMode::Deny,
+    };
+    for (root, id) in [
+        (&workspace_root, "writer"),
+        (&workspace_root, "reviewer"),
+        (&other_workspace, "writer"),
+    ] {
+        let mut profile = profile(id, 1000);
+        profile
+            .project_permissions
+            .insert("docs".into(), permission.clone());
+        if root == &workspace_root {
+            profile
+                .project_permissions
+                .insert("other".into(), permission.clone());
+        }
+        create_profile(root, profile, "").unwrap();
+    }
 
     delete_project(&workspace_root, &paths(), "docs").unwrap();
 
-    assert!(get_profile(&workspace_root, "writer")
-        .unwrap()
-        .project_permissions
-        .is_empty());
+    for id in ["writer", "reviewer"] {
+        let profile = get_profile(&workspace_root, id).unwrap();
+        assert_eq!(
+            profile.project_permissions,
+            HashMap::from([("other".into(), permission.clone())])
+        );
+    }
+    let writer_elsewhere = get_profile(&other_workspace, "writer").unwrap();
+    assert_eq!(
+        writer_elsewhere.project_permissions,
+        HashMap::from([("docs".into(), permission)])
+    );
 }
 
 #[test]

@@ -1,3 +1,4 @@
+import type { AiProject } from '@tyco/shared'
 import type { Page } from '@playwright/test'
 
 import { installLlm } from './support/llm'
@@ -217,8 +218,16 @@ test('creates a project with Enter and explains invalid edits', async ({
   desktop,
 }) => {
   desktop.userConfig.isInDevelopment = true
-  desktop.handle('create_ai_project', () => 'r1')
-  desktop.handle('save_ai_project', () => 'r1')
+  let stored: AiProject | undefined
+  desktop.handle('list_ai_projects', () => (stored ? [stored] : []))
+  desktop.handle('create_ai_project', ({ project }) => {
+    stored = { ...project, revision: 'r1' }
+    return 'r1'
+  })
+  desktop.handle('save_ai_project', ({ project }) => {
+    stored = { ...project, revision: 'r2' }
+    return 'r2'
+  })
   await page.reload()
   await page
     .getByRole('banner')
@@ -244,4 +253,77 @@ test('creates a project with Enter and explains invalid edits', async ({
   await name.fill('Renamed project')
   await expect.poll(() => desktop.callsOf('save_ai_project').length).toBe(1)
   expect(desktop.callsOf('create_ai_project')).toHaveLength(1)
+  expect(desktop.callsOf('save_ai_project')).toEqual([
+    expect.objectContaining({
+      project: expect.objectContaining({ name: 'Renamed project' }),
+      expectedRevision: 'r1',
+    }),
+  ])
+
+  await page.reload()
+  await page
+    .getByRole('banner')
+    .getByRole('button', { name: 'Settings' })
+    .click()
+  await page.getByRole('button', { name: 'AI Profiles', exact: true }).click()
+  await page
+    .locator('.settings-entity-target')
+    .filter({ hasText: 'Renamed project' })
+    .click()
+  await expect(name).toHaveValue('Renamed project')
+})
+
+test('moves a profile through its menu and selects the destination workspace', async ({
+  page,
+  desktop,
+}) => {
+  desktop.userConfig.isInDevelopment = true
+  const profile = {
+    id: 'writer',
+    name: 'Writer',
+    memoryMode: 'auto' as const,
+    projectPermissions: {},
+    createdAt: 1,
+    updatedAt: 1,
+  }
+  desktop.handle('list_ai_workspaces', () =>
+    ['', 'archive'].map((workspaceId) => ({
+      workspaceId,
+      name: workspaceId ? 'Archive' : 'Main',
+      path: workspaceId ? '/test/archive' : '/test/main',
+      isMain: !workspaceId,
+      status: 'connected' as const,
+      isWritableByOthers: false,
+      chatHistory: {},
+    }))
+  )
+  desktop.handle('list_ai_profiles', () => [profile])
+  desktop.handle('move_ai_profile', () => {
+    profile.id = 'archive:writer-copy'
+    return { id: profile.id }
+  })
+
+  await page.reload()
+  await page
+    .getByRole('banner')
+    .getByRole('button', { name: 'Settings' })
+    .click()
+  await page.getByRole('button', { name: 'AI Profiles', exact: true }).click()
+  const writer = page.locator('.settings-entity').filter({ hasText: 'Writer' })
+  await writer.getByRole('button', { name: 'More', exact: true }).click()
+  await page.getByText('Move to workspace…', { exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Move “Writer”' })
+  await expect(dialog.getByText('Archive', { exact: true })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Move', exact: true }).click()
+  await expect(dialog).toBeHidden()
+  expect(desktop.callsOf('move_ai_profile')).toEqual([
+    { id: 'writer', workspaceId: 'archive' },
+  ])
+  await expect(writer).toBeVisible()
+
+  const switcher = page.getByTestId('workspace-switcher')
+  await switcher.getByText('Main', { exact: true }).click()
+  await expect(writer).toHaveCount(0)
+  await switcher.getByText('Archive', { exact: true }).click()
+  await expect(writer).toBeVisible()
 })
