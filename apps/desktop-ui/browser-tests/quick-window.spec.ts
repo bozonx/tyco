@@ -1,5 +1,6 @@
-import { ActivationMode, DESKTOP_EVENTS } from '@tyco/shared'
+import { ActivationMode, DESKTOP_EVENTS, variableSecretId } from '@tyco/shared'
 
+import { createCommand } from '../src/lib/commands/command-config'
 import { expect, test } from './support/fixtures'
 import { FakeDesktop } from './support/fake-desktop'
 import { installCommandRun } from './support/command-run'
@@ -238,6 +239,183 @@ test.describe('action menu', () => {
     })
   }
 
+  for (const review of [false, true]) {
+    test(`runs recognized speech ${review ? 'after review' : 'after final recognition'}`, async ({
+      page,
+      desktop,
+    }) => {
+      installQuickWindow(desktop)
+      const voice = installVoice(desktop)
+      desktop.userConfig.commands = [
+        {
+          id: 'voice-note',
+          name: 'Voice note',
+          description: '',
+          operationId: 'script',
+          operationConfig: { command: 'printf %s {{TEXT}}' },
+          phrases: ['take a note'],
+          isEnabled: true,
+          isVoiceEnabled: true,
+          isLlmArgumentParsingEnabled: false,
+          outputAction: 'showMenu',
+          isOutputLogged: false,
+          isAvailableExternally: false,
+        },
+      ]
+      desktop.handle('log_command_run', () => undefined)
+      desktop.handle('execute_script_action', () => ({
+        success: true,
+        detached: false,
+        exitCode: 0,
+        stdout: 'Saved the voice note',
+        stderr: '',
+      }))
+      await page.goto('/')
+      await page.getByRole('button', { name: /Voice commands/ }).click()
+      await voice.partial('take a note draft')
+      const run = page.getByRole('button', { name: /^Run\b/ })
+      await expect(run).toBeEnabled()
+      await desktop.emit(
+        DESKTOP_EVENTS.VOICE_FINISH,
+        desktop.snapshot().activation.activationId + 1
+      )
+      expect(desktop.callsOf('stop_voice_capture')).toHaveLength(0)
+      expect(desktop.callsOf('execute_script_action')).toHaveLength(0)
+      await (
+        review ? page.getByRole('button', { name: /Edit text/ }) : run
+      ).click()
+      expect(desktop.callsOf('execute_script_action')).toHaveLength(0)
+      await voice.finish('take a note final words')
+      if (review) {
+        await expect(
+          page.getByRole('textbox', { name: 'your text' })
+        ).toHaveValue('final words')
+        expect(desktop.callsOf('execute_script_action')).toHaveLength(0)
+        await page.getByRole('textbox', { name: 'your text' }).press('Enter')
+      }
+      await expect(
+        page.getByRole('textbox', { name: 'Modified', exact: true })
+      ).toHaveValue('Saved the voice note')
+      expect(desktop.callsOf('execute_script_action')).toEqual([
+        {
+          request: expect.objectContaining({
+            commandId: 'voice-note',
+            text: 'final words',
+          }),
+        },
+      ])
+    })
+  }
+
+  test('translates the selected text into the spoken language', async ({
+    page,
+    desktop,
+  }) => {
+    installQuickWindow(desktop)
+    const voice = installVoice(desktop)
+    const llm = installLlm(desktop)
+    desktop.userConfig.translation = {
+      ...desktop.userConfig.translation,
+      provider: 'llm',
+      qualityGate: 'off',
+      isVoiceCommandEnabled: true,
+    }
+    desktop.activation.selectedText = 'The window is open.'
+    desktop.handle('log_command_run', () => undefined)
+    await page.goto('/')
+    await page.getByRole('button', { name: /Voice commands/ }).click()
+    await voice.partial('translate to German')
+    const run = page.getByRole('button', { name: /^Run\b/ })
+    await expect(run).toBeEnabled()
+    expect(llm.requests).toHaveLength(0)
+    await run.click()
+    await voice.finish('translate to German')
+    await llm.answer('Das Fenster ist offen.')
+    const messages = JSON.stringify(JSON.parse(llm.requests[0]!.body).messages)
+    expect(messages).toContain('German')
+    expect(messages).toContain('The window is open.')
+    expect(llm.requests).toHaveLength(1)
+    await expect(
+      page.getByRole('textbox', { name: 'Modified', exact: true })
+    ).toHaveValue('Das Fenster ist offen.')
+  })
+
+  test('passes only secret references and markers across webhook IPC', async ({
+    page,
+    desktop,
+  }) => {
+    installQuickWindow(desktop)
+    installCommandRun(desktop)
+    const secretId = variableSecretId('token')
+    desktop.userConfig.variables = [
+      { id: 'token', name: 'TOKEN', isSecret: true },
+    ]
+    desktop.handle('get_secret_statuses', () => ({
+      [secretId]: { available: true, origins: [] },
+    }))
+    desktop.userConfig.commands = [
+      {
+        ...createCommand('webhook', 'secret-webhook'),
+        name: 'Secret webhook',
+        operationConfig: {
+          method: 'POST',
+          url: 'https://hooks.invalid/{{var:TOKEN}}',
+          headers: { Authorization: 'Bearer {{var:TOKEN}}' },
+          payloadTemplate: '{"token":"{{var:TOKEN}}"}',
+        },
+        outputAction: 'showMenu',
+      },
+    ]
+    desktop.userConfig.actionPages[0]!.slots.q = {
+      type: 'command',
+      commandId: 'secret-webhook',
+    }
+    desktop.handle('log_command_run', () => undefined)
+    desktop.handle('acknowledge_fetch_chunk', () => undefined)
+    desktop.handle('start_fetch', async ({ request, onEvent }) => {
+      const urlMarker = request.urlSecrets?.[0]?.marker
+      const bodyMarker = request.bodySecrets?.[0]?.marker
+      expect(urlMarker).toMatch(/^tyco-secret-marker-/)
+      expect(bodyMarker).toMatch(/^tyco-secret-marker-/)
+      expect(request.urlSecrets).toEqual([
+        { marker: urlMarker, secretId, isJson: false },
+      ])
+      expect(request.bodySecrets).toEqual([
+        { marker: bodyMarker, secretId, isJson: true },
+      ])
+      expect(request.url).toBe(`https://hooks.invalid/${urlMarker}`)
+      expect(request.headers).toContainEqual([
+        'authorization',
+        `Bearer tyco-secret:${secretId}`,
+      ])
+      expect(Buffer.from(request.body ?? '', 'base64').toString()).toBe(
+        JSON.stringify({ token: bodyMarker })
+      )
+      await desktop.sendChannel(onEvent, {
+        type: 'head',
+        status: 200,
+        statusText: 'OK',
+        headers: [],
+      })
+      await desktop.sendChannel(
+        onEvent,
+        new TextEncoder().encode('Webhook accepted')
+      )
+      await desktop.sendChannel(onEvent, { type: 'end' })
+      return 1
+    })
+    await page.goto('/')
+    await page.getByRole('button', { name: /Secret webhook/ }).click()
+    await expect.poll(() => desktop.callsOf('start_fetch')).toHaveLength(1)
+    await expect
+      .poll(() => desktop.callsOf('finish_external_job'))
+      .toContainEqual(
+        expect.objectContaining({
+          completion: expect.objectContaining({ success: true }),
+        })
+      )
+  })
+
   test('runs a command from the action menu and shows its result', async ({
     page,
     desktop,
@@ -285,6 +463,102 @@ test.describe('action menu', () => {
 
 test.describe('command configuration', () => {
   test.use({ windowLabel: 'main', startMode: ActivationMode.EDITOR })
+
+  test('runs an AI command with one allowed tool step and returns its answer', async ({
+    page,
+    desktop,
+  }) => {
+    const script = {
+      ...createCommand('script', 'allowed-script'),
+      name: 'Allowed script',
+      description: 'Prints the selected text',
+      operationConfig: { command: 'printf %s {{TEXT}}' },
+    }
+    const prompt = 'Run the allowed script once and summarize the result.'
+    desktop.userConfig.commands = [
+      {
+        ...createCommand('core.aiTask', 'browser-ai'),
+        name: 'Browser AI command',
+        operationConfig: { prompt: 'Initial instructions' },
+        outputAction: 'showMenu',
+      },
+      script,
+      { ...script, id: 'blocked-script', name: 'Blocked script' },
+    ]
+    desktop.userConfig.actionPages[0]!.slots.q = {
+      type: 'command',
+      commandId: 'browser-ai',
+    }
+    await page.goto('/')
+    await page
+      .getByRole('banner')
+      .getByRole('button', { name: 'Settings' })
+      .click()
+    await page.getByRole('button', { name: 'Commands', exact: true }).click()
+    await page.getByText('Browser AI command', { exact: true }).click()
+    await page
+      .getByPlaceholder(
+        'E.g. Find the date and time in the text and add the event to my calendar'
+      )
+      .fill(prompt)
+    await page.getByRole('button', { name: 'Add tool', exact: true }).click()
+    await page
+      .getByRole('dialog', { name: 'Add tool' })
+      .getByText('Allowed script', { exact: true })
+      .click()
+    await expect
+      .poll(() => desktop.userConfig.commands[0]?.operationConfig)
+      .toMatchObject({ prompt, tools: [{ toolName: script.id }] })
+
+    const launcherDesktop = new FakeDesktop({
+      mode: ActivationMode.SELECTION_ACTIONS,
+      userConfig: desktop.userConfig,
+    })
+    launcherDesktop.activation.selectedText = 'Selected text for AI'
+    installQuickWindow(launcherDesktop)
+    installCommandRun(launcherDesktop)
+    const llm = installLlm(launcherDesktop)
+    launcherDesktop.userConfig.llm.models[0]!.canUseTools = true
+    launcherDesktop.userConfig.llm.maxToolSteps = 1
+    const launcher = await page.context().newPage()
+    await launcherDesktop.attach(launcher, 'quick')
+    launcherDesktop.handle('log_command_run', () => undefined)
+    launcherDesktop.handle('execute_script_action', () => ({
+      success: true,
+      detached: false,
+      exitCode: 0,
+      stdout: 'Tool output',
+      stderr: '',
+    }))
+    await launcher.goto('/')
+    await launcher.getByRole('button', { name: /Browser AI command/ }).click()
+    await llm.start()
+
+    const first = JSON.parse(llm.requests[0]!.body)
+    expect(JSON.stringify(first.messages)).toContain(prompt)
+    expect(first.tools).toHaveLength(1)
+    await llm.toolCall(first.tools[0].function.name, { text: 'tool input' })
+    await llm.start(1)
+
+    const final = JSON.parse(llm.requests[1]!.body)
+    expect(final.tools ?? []).toEqual([])
+    expect(final.messages).toContainEqual(
+      expect.objectContaining({ role: 'tool', tool_call_id: 'browser-call' })
+    )
+    expect(launcherDesktop.callsOf('execute_script_action')).toEqual([
+      {
+        request: expect.objectContaining({
+          commandId: script.id,
+          text: 'tool input',
+        }),
+      },
+    ])
+    await llm.chunk('The AI command is done.', 1)
+    await llm.finish(1)
+    await expect(
+      launcher.getByText('The AI command is done.', { exact: true })
+    ).toBeVisible()
+  })
 
   test('creates a command, assigns an action slot and executes it', async ({
     page,

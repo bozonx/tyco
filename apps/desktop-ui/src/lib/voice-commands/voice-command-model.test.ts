@@ -175,14 +175,6 @@ describe('voice command session', () => {
       {}
     )
   })
-  it('runs only exact final valid input when finished to run', async () => {
-    const { model, deps, partial } = setup()
-    await model.start()
-    partial('save note Early')
-    expect(deps.run).not.toHaveBeenCalled()
-    await model.finish()
-    expect(deps.run).toHaveBeenCalledOnce()
-  })
   it('shows speech dropped before a repeated command and waits for confirmation', async () => {
     const { model, deps } = setup()
     deps.finishDictation = vi.fn(async () => 'save mote Hi. Save note Hello!')
@@ -386,20 +378,23 @@ it('does not automatically execute a manually recovered parameter', async () => 
   expect(deps.run).toHaveBeenCalledOnce()
 })
 
-it('automatically runs the final exact command by default', async () => {
-  const { model, deps, partial } = setup()
-  await model.start()
-  partial('save note Draft')
-  expect(deps.run).not.toHaveBeenCalled()
-  await model.finish()
-  expect(deps.run).toHaveBeenCalledExactlyOnceWith(
-    expect.objectContaining({ id: 'note' }),
-    'Hello!',
-    expect.any(AbortSignal),
-    undefined,
-    {}
-  )
-})
+it.each([undefined, 'run'] as const)(
+  'runs the final exact command (finish mode: %s)',
+  async (mode) => {
+    const { model, deps, partial } = setup()
+    await model.start()
+    partial('save note Draft')
+    expect(deps.run).not.toHaveBeenCalled()
+    await model.finish(mode)
+    expect(deps.run).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: 'note' }),
+      'Hello!',
+      expect.any(AbortSignal),
+      undefined,
+      {}
+    )
+  }
+)
 
 it('waits for review when the final transcript names another command', async () => {
   const { model, deps, partial } = setup({

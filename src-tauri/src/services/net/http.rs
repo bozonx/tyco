@@ -537,6 +537,123 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn integration_webhook_substitutes_secret_on_the_wire_and_redacts_the_response() {
+        use crate::services::net::{authorization::NetworkPolicy, gateway, NetState};
+        use crate::services::variables::{Builtins, VariableValues};
+        use serde_json::json;
+
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let origin = format!("http://{}", listener.local_addr().unwrap());
+        let config = json!({
+            "variables": [{"id": "token", "name": "TOKEN", "isSecret": true}],
+            "commands": [{"operationId": "webhook", "operationConfig": {
+                "url": format!("{origin}/{{{{var:TOKEN}}}}"),
+                "headers": {"authorization": "Bearer {{var:TOKEN}}"},
+                "payloadTemplate": "{\"token\":\"{{var:TOKEN}}\"}"
+            }}]
+        });
+        let values = VariableValues::of(
+            &config,
+            &Builtins {
+                user_dir: "",
+                device_id: "",
+            },
+        );
+        let marker = "tyco-secret-marker-1234567890abcdef1234567890abcdef";
+        let request = || {
+            serde_json::from_value::<FetchRequest>(json!({
+                "method": "post",
+                "url": format!("{origin}/{marker}"),
+                "headers": [
+                    ["authorization", "Bearer tyco-secret:var.token"],
+                    ["content-type", "application/json"]
+                ],
+                "body": base64::engine::general_purpose::STANDARD
+                    .encode(format!(r#"{{"token":"{marker}"}}"#)),
+                "purpose": "webhook",
+                "urlSecrets": [{"marker": marker, "secretId": "var.token", "isJson": false}],
+                "bodySecrets": [{"marker": marker, "secretId": "var.token", "isJson": true}]
+            }))
+            .unwrap()
+        };
+        let net = NetState::new().unwrap();
+        let sink = RecordingSink::default();
+        let error = gateway::fetch(
+            &net,
+            "main",
+            NetworkPolicy::from_config(&config, &values),
+            async { Ok(Secrets::new()) },
+            request(),
+            sink.clone(),
+        )
+        .await
+        .unwrap_err();
+        assert!(error.to_string().contains("no value"));
+        assert!(sink.take().is_empty());
+
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let request = read_request(&mut socket).await;
+            socket
+                .write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 13\r\nx-echo: fixture-token\r\n\r\nfixture-token")
+                .await
+                .unwrap();
+            request
+        });
+        let mut secrets = Secrets::new();
+        secrets.insert(
+            "var.token".into(),
+            SecretEntry {
+                value: "fixture-token".into(),
+                origins: vec![],
+            },
+        );
+        gateway::fetch(
+            &net,
+            "main",
+            NetworkPolicy::from_config(&config, &values),
+            async { Ok(secrets) },
+            request(),
+            sink.clone(),
+        )
+        .await
+        .unwrap();
+        let (head, body) = tokio::time::timeout(Duration::from_secs(5), server)
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(head.starts_with("POST /fixture-token HTTP/1.1"));
+        assert!(head
+            .to_ascii_lowercase()
+            .contains("authorization: bearer fixture-token"));
+        assert_eq!(body, br#"{"token":"fixture-token"}"#);
+
+        let events = tokio::time::timeout(Duration::from_secs(5), async {
+            let mut events = Vec::new();
+            loop {
+                events.extend(sink.take());
+                if events.last() == Some(&Recorded::Event(json!({"type": "end"}))) {
+                    break events;
+                }
+                sink.event_received.notified().await;
+            }
+        })
+        .await
+        .expect("webhook response did not finish");
+        assert!(!format!("{events:?}").contains("fixture-token"));
+        let chunks: Vec<u8> = events
+            .into_iter()
+            .filter_map(|event| match event {
+                Recorded::Bytes(bytes) => Some(bytes),
+                Recorded::Event(_) => None,
+            })
+            .flatten()
+            .collect();
+        assert!(!chunks.is_empty());
+        assert!(!String::from_utf8(chunks).unwrap().contains("fixture-token"));
+    }
+
+    #[tokio::test]
     async fn integration_reports_a_connection_failure_as_an_error_event() {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();

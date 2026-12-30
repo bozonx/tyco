@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   missingVariables,
-  sampleUrlTemplate,
   substituteVariables,
   variableNameIssue,
   variableReferences,
@@ -74,23 +73,6 @@ describe('variable substitution', () => {
     expect(variableNameIssue('NOTES_DIR', variables)).toBe('nameTaken')
     expect(variableNameIssue('NOTES_DIR', variables, 'a')).toBeUndefined()
     expect(variableNameIssue('API_2', variables)).toBeUndefined()
-  })
-})
-
-describe('URL templates', () => {
-  it('take a variable at the start or in the path, not in the middle of the scheme', () => {
-    const isValid = (template: string) => {
-      try {
-        return /^https?:$/.test(new URL(sampleUrlTemplate(template)).protocol)
-      } catch {
-        return false
-      }
-    }
-    expect(isValid('{{var:LOCAL_API}}/v1')).toBe(true)
-    expect(isValid('https://x.test/{{var:PATH}}?q={{TEXT}}')).toBe(true)
-    expect(isValid('ht{{var:X}}tp://x.test')).toBe(false)
-    expect(isValid('{{var:HOST}}')).toBe(true)
-    expect(isValid('not a url {{var:X}}')).toBe(false)
   })
 })
 

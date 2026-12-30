@@ -76,9 +76,6 @@ function setup(
   return { deps, runMock, session: createCommandRunSession(deps) }
 }
 
-/** Lets the promises the session chains settle */
-const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
-
 describe('createCommandRunSession', () => {
   it('runs the job and shows its result', async () => {
     const { deps, runMock, session } = setup()
@@ -105,7 +102,6 @@ describe('createCommandRunSession', () => {
   it('shows a failed execution', async () => {
     const { session } = setup(async () => ({ success: false, message: 'boom' }))
     await session.open(request())
-    await flush()
     expect(session.state.value.phase).toBe('failed')
   })
 
@@ -116,15 +112,21 @@ describe('createCommandRunSession', () => {
       supplyInput,
     })
     void session.open(request({ isExternal: false }))
-    await flush()
-    expect(session.state.value.phase).toBe('input')
+    await vi.waitFor(() => expect(session.state.value.phase).toBe('input'))
     expect(runMock).not.toHaveBeenCalled()
     let finishCheckpoint!: () => void
     const checkpoint = new Promise<void>((resolve) => {
       finishCheckpoint = resolve
     })
-    const submission = session.submitText('typed', () => checkpoint)
-    await flush()
+    let startCheckpoint!: () => void
+    const checkpointStarted = new Promise<void>((resolve) => {
+      startCheckpoint = resolve
+    })
+    const submission = session.submitText('typed', () => {
+      startCheckpoint()
+      return checkpoint
+    })
+    await checkpointStarted
     expect(supplyInput).not.toHaveBeenCalled()
     finishCheckpoint()
     await submission
@@ -282,7 +284,7 @@ describe('createCommandRunSession', () => {
       claim: vi.fn(async () => payload({ text: undefined })),
     })
     void session.open(request())
-    await flush()
+    await vi.waitFor(() => expect(session.state.value.phase).toBe('input'))
     await session.leave()
     expect(deps.cancelJob).toHaveBeenCalledWith('job')
     expect(deps.hide).not.toHaveBeenCalled()
@@ -302,7 +304,7 @@ describe('createCommandRunSession', () => {
       claim: vi.fn(async () => payload({ text: undefined })),
     })
     void session.open(request())
-    await flush()
+    await vi.waitFor(() => expect(session.state.value.phase).toBe('input'))
     session.dispose()
     expect(deps.cancelJob).toHaveBeenCalledWith('job')
   })

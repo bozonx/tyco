@@ -3,6 +3,8 @@ import { expect, it, vi } from 'vitest'
 
 import { createAiCommandOperation } from '../ai-commands/ai-command-operation'
 import { createCommand } from '../commands/command-config'
+import { runCommandTest } from '../commands/command-test-run'
+import { testOperations } from '../operations/testing'
 import type { LlmStreamEvent } from '../llm/llm-client'
 import { createProfileCommandRuntime } from './profile-command-runtime'
 
@@ -99,11 +101,38 @@ it.each([
       expect.anything()
     )
 
+    const preview = () =>
+      runCommandTest(
+        command,
+        'test input',
+        testOperations({}, [operation]),
+        {
+          saveCommand: async () => command,
+          newRunId: () => 'profile-preview',
+          executeScriptAction: async () => {
+            throw new Error('Unexpected script in profile preview')
+          },
+          cancelScriptAction: async () => false,
+        },
+        call.signal
+      )
+    await expect(preview()).resolves.toEqual({
+      kind: 'output',
+      output: 'Reviewed',
+    })
+    expect(stream).toHaveBeenLastCalledWith(
+      'aiTask',
+      expect.objectContaining({
+        system: expect.stringContaining('Review test input and test input'),
+      }),
+      expect.anything()
+    )
+
     loadProfile.mockRejectedValueOnce(new Error('Profile has moved'))
-    await expect(operation.run(call)).resolves.toEqual({
-      ok: false,
+    await expect(preview()).resolves.toMatchObject({
+      kind: 'error',
       messageKey: 'operations.profileTaskUnavailable',
     })
-    expect(stream).toHaveBeenCalledTimes(1)
+    expect(stream).toHaveBeenCalledTimes(2)
   }
 )

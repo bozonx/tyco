@@ -243,20 +243,13 @@ describe('separate voice command overlay', () => {
     await flushPromises()
     // during text capture phase with activeCommand and no activeParameter, canSubmitLive is true
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }))
-    expect(mocks.finish).toHaveBeenLastCalledWith('run')
+    expect(mocks.finish.mock.calls).toEqual([['run']])
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
-    expect(mocks.finish).toHaveBeenLastCalledWith('run')
-
-    voice.canRunLive = true
-    await flushPromises()
-    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }))
-    expect(mocks.finish).toHaveBeenLastCalledWith('run')
-    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Enter' }))
-    expect(mocks.finish).toHaveBeenLastCalledWith('run')
+    expect(mocks.finish.mock.calls).toEqual([['run'], ['run']])
     window.dispatchEvent(
       new KeyboardEvent('keydown', { code: 'Space', shiftKey: true })
     )
-    expect(mocks.finish).toHaveBeenLastCalledWith('review')
+    expect(mocks.finish.mock.calls).toEqual([['run'], ['run'], ['review']])
     wrapper.unmount()
   })
   it('marks the live match in the list instead of repeating it', async () => {

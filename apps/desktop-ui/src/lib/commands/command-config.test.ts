@@ -336,6 +336,14 @@ describe('validateCommand', () => {
     expect(hook('not a url')).toHaveLength(1)
     expect(hook('https://x.test/?q={{TEXT}}')).toEqual([])
     expect(hook('{{TEXT}}')).toHaveLength(1)
+    expect(hook('{{var:LOCAL_API}}/v1')).toEqual([])
+    expect(hook('https://x.test/{{var:PATH}}?q={{TEXT}}')).toEqual([])
+    expect(hook('{{var:HOST}}')).toEqual([])
+    for (const url of ['ht{{var:X}}tp://x.test', 'not a url {{var:X}}']) {
+      expect(hook(url)).toEqual([
+        { field: 'url', messageKey: 'commands.errorInvalidUrl' },
+      ])
+    }
   })
 
   it('allows the placeholder in a command that takes text', () => {

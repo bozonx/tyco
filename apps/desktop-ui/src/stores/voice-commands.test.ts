@@ -216,4 +216,20 @@ describe('useVoiceCommandsStore', () => {
     store = useVoiceCommandsStore()
     expect(store.catalog.some((c) => c.id === 'translate')).toBe(false)
   })
+
+  it('uses the saved translation command without adding a second route', () => {
+    const replacement = {
+      ...createCommand('core.translate', 'translate'),
+      name: 'My translation',
+      isVoiceEnabled: true,
+      phrases: ['my translation'],
+    }
+    desktop.setUserConfig({ commands: [replacement] })
+
+    const entries = useVoiceCommandsStore().catalog.filter(
+      (command) => command.id === 'translate'
+    )
+    expect(entries).toHaveLength(1)
+    expect(entries[0]?.name).toBe(replacement.name)
+  })
 })
