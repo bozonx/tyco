@@ -116,6 +116,7 @@ pub struct OidcDiscovery {
 pub struct TokenResponse {
     pub access_token: String,
     pub refresh_token: Option<String>,
+    pub id_token: Option<String>,
     pub expires_in: Option<u64>,
 }
 
@@ -303,6 +304,7 @@ pub async fn exchange_code(
         refresh_token: token_response
             .refresh_token()
             .map(|token| token.secret().to_owned()),
+        id_token: token_response.id_token().map(|token| token.to_string()),
         expires_in: token_response.expires_in().map(|d| d.as_secs()),
     })
 }
@@ -342,6 +344,7 @@ pub async fn refresh_tokens(
         refresh_token: token_response
             .refresh_token()
             .map(|t| t.secret().to_owned()),
+        id_token: token_response.id_token().map(|t| t.to_string()),
         expires_in: token_response.expires_in().map(|d| d.as_secs()),
     })
 }

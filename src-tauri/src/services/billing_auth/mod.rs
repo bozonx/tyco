@@ -149,6 +149,7 @@ pub struct BillingAuthStatus {
 #[derive(Default)]
 struct SessionState {
     access_token: Option<String>,
+    id_token: Option<String>,
     expires_at: Option<Instant>,
     account: Option<BillingAccountInfo>,
     discovery: Option<OidcDiscovery>,
@@ -368,7 +369,9 @@ impl BillingAuthService {
             );
         }
 
-        let account = self.fetch_account_best_effort(&tokens.access_token).await;
+        let account = self
+            .fetch_account_best_effort(&tokens.access_token, tokens.id_token.as_deref())
+            .await;
 
         {
             let mut session = self.session.lock().await;
@@ -492,10 +495,15 @@ impl BillingAuthService {
         if self.config.billing_api_url.trim().is_empty() {
             return Ok(self.status().await);
         }
+        let id_token = {
+            let session = self.session.lock().await;
+            session.id_token.clone()
+        };
         let account = match account::fetch_account_info(
             &self.client,
             &self.config.billing_api_url,
             &access_token,
+            id_token.as_deref(),
         )
         .await
         {
@@ -505,10 +513,15 @@ impl BillingAuthService {
                 else {
                     return Ok(self.status().await);
                 };
+                let fresh_id_token = {
+                    let session = self.session.lock().await;
+                    session.id_token.clone()
+                };
                 match account::fetch_account_info(
                     &self.client,
                     &self.config.billing_api_url,
                     &fresh_token,
+                    fresh_id_token.as_deref(),
                 )
                 .await
                 {
@@ -516,6 +529,7 @@ impl BillingAuthService {
                     Err(AccountFetchError::Unauthorized) => {
                         let mut session = self.session.lock().await;
                         session.access_token = None;
+                        session.id_token = None;
                         session.expires_at = None;
                         return Err(AppError::from(AccountFetchError::Unauthorized));
                     }
@@ -567,6 +581,7 @@ impl BillingAuthService {
         {
             let mut session = self.session.lock().await;
             session.access_token = None;
+            session.id_token = None;
             session.expires_at = None;
             session.account = None;
             session.is_signing_in = false;
@@ -580,12 +595,21 @@ impl BillingAuthService {
         })
     }
 
-    async fn fetch_account_best_effort(&self, access_token: &str) -> Option<BillingAccountInfo> {
+    async fn fetch_account_best_effort(
+        &self,
+        access_token: &str,
+        id_token: Option<&str>,
+    ) -> Option<BillingAccountInfo> {
         if self.config.billing_api_url.trim().is_empty() {
             return None;
         }
-        match account::fetch_account_info(&self.client, &self.config.billing_api_url, access_token)
-            .await
+        match account::fetch_account_info(
+            &self.client,
+            &self.config.billing_api_url,
+            access_token,
+            id_token,
+        )
+        .await
         {
             Ok(info) => Some(info),
             Err(error) => {
@@ -645,6 +669,9 @@ impl BillingAuthService {
 fn apply_tokens(session: &mut SessionState, tokens: TokenResponse) {
     let ttl = tokens.expires_in.unwrap_or(DEFAULT_ACCESS_TOKEN_TTL_SECS);
     session.access_token = Some(tokens.access_token);
+    if tokens.id_token.is_some() {
+        session.id_token = tokens.id_token;
+    }
     session.expires_at = Some(Instant::now() + Duration::from_secs(ttl));
 }
 

@@ -97,12 +97,17 @@ pub async fn fetch_account_info(
     client: &reqwest::Client,
     billing_api_url: &str,
     access_token: &str,
+    id_token: Option<&str>,
 ) -> Result<BillingAccountInfo, AccountFetchError> {
     let base = billing_api_url.trim_end_matches('/');
     let url = format!("{base}/me");
-    let response = client
+    let mut request = client
         .get(&url)
-        .header("authorization", format!("Bearer {access_token}"))
+        .header("authorization", format!("Bearer {access_token}"));
+    if let Some(token) = id_token.map(str::trim).filter(|value| !value.is_empty()) {
+        request = request.header("x-oidc-id-token", token);
+    }
+    let response = request
         .send()
         .await
         .map_err(|error| {
@@ -194,5 +199,50 @@ mod tests {
             }"#,
         );
         assert!(err.is_err());
+    }
+
+    #[tokio::test]
+    async fn integration_fetch_account_info_sends_id_token_header() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        use tokio::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut buf = vec![0u8; 4096];
+            let n = socket.read(&mut buf).await.unwrap();
+            let req = String::from_utf8_lossy(&buf[..n]).to_string();
+            let body = r#"{
+                "accountId": "acc-1",
+                "email": "user@example.com",
+                "emailVerified": true,
+                "displayName": "Test User",
+                "status": "active",
+                "products": []
+            }"#;
+            let resp = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                body.len(),
+                body
+            );
+            socket.write_all(resp.as_bytes()).await.unwrap();
+            req
+        });
+
+        let client = reqwest::Client::new();
+        let info = fetch_account_info(
+            &client,
+            &format!("http://{addr}/api/v1"),
+            "access-xyz",
+            Some("id-token-abc"),
+        )
+        .await
+        .unwrap();
+
+        let captured = server.await.unwrap().to_lowercase();
+        assert!(captured.contains("authorization: bearer access-xyz"));
+        assert!(captured.contains("x-oidc-id-token: id-token-abc"));
+        assert_eq!(info.email_verified, Some(true));
     }
 }
