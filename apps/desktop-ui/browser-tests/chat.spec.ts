@@ -254,6 +254,7 @@ for (const [decision, kind] of [
   ['Deny', 'file'],
   ['Allow', 'command'],
   ['Deny', 'command'],
+  ['Allow', 'conflicting write'],
 ] as const) {
   test(`continues the answer after the user chooses ${decision} for a ${kind} tool`, async ({
     page,
@@ -262,8 +263,15 @@ for (const [decision, kind] of [
     const llm = installLlm(desktop)
     desktop.userConfig.llm.models[0]!.canUseTools = true
     const isCommand = kind === 'command'
+    const isConflict = kind === 'conflicting write'
+    const conflictMessage =
+      'The file changed since approval. Request a new preview.'
     const commandId = 'browser-command'
-    const toolName = isCommand ? await chatToolName(commandId) : 'read_file'
+    const toolName = isCommand
+      ? await chatToolName(commandId)
+      : isConflict
+        ? 'write_file'
+        : 'read_file'
     const ipcCommand = isCommand ? 'execute_script_action' : 'run_ai_file_tool'
     if (isCommand) {
       desktop.userConfig.commands = [
@@ -321,6 +329,20 @@ for (const [decision, kind] of [
       endLine: 1,
       totalLines: 1,
     }))
+    const preview = {
+      path: 'workspace/note.txt',
+      before: 'Original note',
+      after: 'Proposed note',
+    }
+    let diskContent = preview.before
+    if (isConflict) {
+      desktop.handle('preview_ai_file_change', () => preview)
+      desktop.handle('run_ai_file_tool', () => {
+        if (diskContent !== preview.before) throw new Error(conflictMessage)
+        diskContent = preview.after
+        return { operation: 'writeFile', path: preview.path }
+      })
+    }
     await page.goto('/')
     await page
       .getByRole('banner')
@@ -340,19 +362,41 @@ for (const [decision, kind] of [
     )
     await llm.toolCall(
       toolName,
-      isCommand ? { text: 'input marker' } : { path: 'workspace/note.txt' }
+      isCommand
+        ? { text: 'input marker' }
+        : isConflict
+          ? { path: preview.path, content: preview.after }
+          : { path: preview.path }
     )
     await expect(
       page.getByRole('button', { name: decision, exact: true })
     ).toBeVisible()
     expect(desktop.callsOf(ipcCommand)).toHaveLength(0)
+    if (isConflict) {
+      await expect(
+        page.getByText(preview.after, { exact: false })
+      ).toBeVisible()
+      diskContent = 'Concurrent change'
+    }
     await page.getByRole('button', { name: decision, exact: true }).click()
     await llm.start(1)
     const messages = JSON.parse(llm.requests[1]!.body).messages
     expect(messages).toContainEqual(
       expect.objectContaining({ role: 'tool', tool_call_id: 'browser-call' })
     )
-    if (decision === 'Allow') {
+    if (isConflict) {
+      expect(desktop.callsOf(ipcCommand)).toEqual([
+        expect.objectContaining({
+          preview,
+          request: expect.objectContaining({
+            operation: 'writeFile',
+            content: preview.after,
+          }),
+        }),
+      ])
+      expect(diskContent).toBe('Concurrent change')
+      expect(JSON.stringify(messages)).toContain(conflictMessage)
+    } else if (decision === 'Allow') {
       if (isCommand) {
         expect(desktop.callsOf(ipcCommand)).toEqual([
           {
