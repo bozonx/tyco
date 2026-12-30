@@ -76,7 +76,12 @@ export interface DialogSessionDependencies {
    * A channel's provider fell so far behind that its oldest audio was dropped:
    * the call recording holds audio the provider never got.
    */
-  onTranscriptionInterrupted?: (side: DialogSide) => void
+  onAudioGap?: (gap: {
+    side: DialogSide
+    startMs: number
+    endMs: number
+    isUnconfirmed: boolean
+  }) => void
   onAudioDropped?: (side: DialogSide, droppedMs: number) => void
   /**
    * The dialog or one channel of it failed. `isFatal`: the dialog is over;
@@ -171,7 +176,7 @@ export interface ChannelPipe {
   /** Advances the channel clock without buffering audio (e.g. while muted) */
   advance: (bytes: number) => void
   /** Drops all currently queued unread bytes, advancing the clock */
-  drain: () => void
+  drain: (reportDropped?: boolean) => void
   end: () => void
   /** Audio read or dropped so far, in bytes: the channel's clock */
   readonly positionBytes: number
@@ -184,13 +189,15 @@ export interface ChannelPipe {
     signal: AbortSignal,
     closeSignal?: AbortSignal,
     onFirstRead?: (startBytes: number) => void,
-    onGap?: () => void
+    onGap?: () => void,
+    onRead?: (endBytes: number) => void
   ) => AsyncIterable<AudioChunk>
 }
 
 export function createChannelPipe(
   maxBufferedBytes: number,
-  onDrop?: (droppedBytes: number) => void
+  onDrop?: (droppedBytes: number) => void,
+  onDroppedRange?: (startBytes: number, endBytes: number) => void
 ): ChannelPipe {
   const queue: { data: Uint8Array; offset: number }[] = []
   let queuedBytes = 0
@@ -225,6 +232,7 @@ export function createChannelPipe(
           }
         queuedBytes -= count
         positionBytes = first.offset + count
+        onDroppedRange?.(first.offset, positionBytes)
         droppedBytes += count
       }
       if (droppedBytes > 0) onDrop?.(droppedBytes)
@@ -235,7 +243,11 @@ export function createChannelPipe(
       writePositionBytes += bytes
       if (queue.length === 0) positionBytes = writePositionBytes
     },
-    drain() {
+    drain(reportDropped = false) {
+      if (reportDropped) {
+        for (const item of queue)
+          onDroppedRange?.(item.offset, item.offset + item.data.byteLength)
+      }
       queue.length = 0
       queuedBytes = 0
       positionBytes = writePositionBytes
@@ -250,7 +262,7 @@ export function createChannelPipe(
     get isEnded() {
       return isEnded
     },
-    reader(signal, closeSignal, onFirstRead, onGap) {
+    reader(signal, closeSignal, onFirstRead, onGap, onRead) {
       return {
         async *[Symbol.asyncIterator]() {
           const onAbort = () => notify()
@@ -277,6 +289,7 @@ export function createChannelPipe(
                 queuedBytes -= next.data.byteLength
                 positionBytes = next.offset + next.data.byteLength
                 nextPosition = positionBytes
+                onRead?.(positionBytes)
                 yield { data: next.data }
                 continue
               }
@@ -431,6 +444,8 @@ export function createDialogSession(
       const abortConnection = () => connection.abort()
       signal.addEventListener('abort', abortConnection)
       let offsetMs: number | undefined
+      let audioReadUntilMs = 0
+      let confirmedUntilMs = 0
       let failure: unknown
       let hasGap = false
       try {
@@ -444,6 +459,9 @@ export function createDialogSession(
             },
             () => {
               hasGap = true
+            },
+            (endBytes) => {
+              audioReadUntilMs = endBytes / bytesPerMs
             }
           ),
           sampleRate,
@@ -456,11 +474,15 @@ export function createDialogSession(
           if (part.type !== 'partial' && part.type !== 'final') continue
           failures = 0
           deps.onChannelStatus(side, 'live')
-          deps.onPart(
-            side,
-            part as DialogTranscriptPart,
-            offsetMs ?? pipe.positionBytes / bytesPerMs
-          )
+          const transcriptPart = part as DialogTranscriptPart
+          const partOffsetMs = offsetMs ?? pipe.positionBytes / bytesPerMs
+          if (transcriptPart.type === 'final') {
+            confirmedUntilMs = Math.max(
+              confirmedUntilMs,
+              partOffsetMs + transcriptPart.segment.endMs
+            )
+          }
+          deps.onPart(side, transcriptPart, partOffsetMs)
         }
       } catch (error) {
         failure = error
@@ -476,6 +498,23 @@ export function createDialogSession(
       }
       if (signal.aborted) return
       deps.onDraftLost(side)
+      const isMuted =
+        side === 'me' && (isMicrophoneMuted || audioEnd.signal.aborted)
+      if (
+        offsetMs !== undefined &&
+        !isMuted &&
+        (failure !== undefined || (!isStopping && !pipe.isEnded && !hasGap))
+      ) {
+        const startMs = Math.max(offsetMs, confirmedUntilMs)
+        if (audioReadUntilMs > startMs) {
+          deps.onAudioGap?.({
+            side,
+            startMs,
+            endMs: audioReadUntilMs,
+            isUnconfirmed: true,
+          })
+        }
+      }
       if (hasGap) {
         failures = 0
         continue
@@ -490,18 +529,17 @@ export function createDialogSession(
 
       // If muted (or closed due to a mute while unmuting during flush), this
       // disconnection was expected and should not count as a failure.
-      if (side === 'me' && (isMicrophoneMuted || audioEnd.signal.aborted)) {
+      if (isMuted) {
         failures = 0
         continue
       }
 
-      if (offsetMs !== undefined) deps.onTranscriptionInterrupted?.(side)
       failures += 1
       // a dialog runs for hours: a network that comes back is reconnected to
       // however long it was gone; only an error no retry fixes ends the channel
       if (failure !== undefined && deps.isPermanentError?.(failure)) {
         failedSides.set(side, failure)
-        pipe.drain()
+        pipe.drain(true)
         deps.onChannelStatus(side, 'failed')
         if (stopIfNoTranscription()) return
         deps.onError(failure, { isFatal: false, side })
@@ -700,9 +738,23 @@ export function createDialogSession(
       const maxBufferedBytes =
         (capture.sampleRate * SAMPLE_BYTES * MAX_BUFFERED_MS) / 1000
       const bytesPerMs = (capture.sampleRate * SAMPLE_BYTES) / 1000
+      const reportDroppedRange = (
+        side: DialogSide,
+        startBytes: number,
+        endBytes: number
+      ) =>
+        deps.onAudioGap?.({
+          side,
+          startMs: startBytes / bytesPerMs,
+          endMs: endBytes / bytesPerMs,
+          isUnconfirmed: false,
+        })
       pipes = sides.map((side) =>
-        createChannelPipe(maxBufferedBytes, (droppedBytes) =>
-          deps.onAudioDropped?.(side, droppedBytes / bytesPerMs)
+        createChannelPipe(
+          maxBufferedBytes,
+          (droppedBytes) =>
+            deps.onAudioDropped?.(side, droppedBytes / bytesPerMs),
+          (start, end) => reportDroppedRange(side, start, end)
         )
       )
       channels = sides.map((side, index) =>
@@ -728,25 +780,36 @@ export function createDialogSession(
             const missingFrames = Math.floor(
               (offset - nextCaptureOffset) / frameBytes
             )
+            const expectedOffset = nextCaptureOffset
             nextCaptureOffset = offset + chunk.data.byteLength
             if (missingFrames > 0) {
               ownPipes.forEach((pipe, index) => {
                 const missingBytes = missingFrames * SAMPLE_BYTES
                 pipe.advance(missingBytes)
-                if (
-                  !failedSides.has(sides[index]) &&
-                  !(sides[index] === 'me' && isMicrophoneMuted)
-                ) {
-                  deps.onAudioDropped?.(sides[index], missingBytes / bytesPerMs)
+                if (!(sides[index] === 'me' && isMicrophoneMuted)) {
+                  if (!failedSides.has(sides[index]))
+                    deps.onAudioDropped?.(
+                      sides[index],
+                      missingBytes / bytesPerMs
+                    )
+                  reportDroppedRange(
+                    sides[index],
+                    (expectedOffset / frameBytes) * SAMPLE_BYTES,
+                    (offset / frameBytes) * SAMPLE_BYTES
+                  )
                 }
               })
             }
             const parts = splitPcm16Channels(chunk.data, sides.length)
             parts.forEach((part, index) => {
-              if (
-                failedSides.has(sides[index]) ||
-                (sides[index] === 'me' && isMicrophoneMuted)
-              ) {
+              const side = sides[index]
+              if (side === 'me' && isMicrophoneMuted) {
+                ownPipes[index].advance(part.byteLength)
+                return
+              }
+              if (failedSides.has(side)) {
+                const start = (offset / frameBytes) * SAMPLE_BYTES
+                reportDroppedRange(side, start, start + part.byteLength)
                 ownPipes[index].advance(part.byteLength)
                 return
               }

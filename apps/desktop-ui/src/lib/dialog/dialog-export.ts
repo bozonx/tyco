@@ -12,6 +12,8 @@ export interface DialogExportOptions {
   /** The localized names of the sides and of the translation line */
   labels: Record<DialogSide, string> & {
     translation: string
+    audioSkipped?: string
+    interrupted?: string
     sessionResumed?: string
     sessionResumedRecording?: string
     sessionStartedListening?: string
@@ -63,7 +65,11 @@ export function exportDialogTranscript(
   const days = new Set(
     [
       ...turns.map((turn) => turn.startMs),
-      ...(options.breaks ?? []).map((item) => item.timestampMs),
+      ...(options.breaks ?? []).flatMap((item) =>
+        item.audioGap
+          ? [item.timestampMs, item.audioGap.endMs]
+          : [item.timestampMs]
+      ),
     ].map(localDay)
   )
   const formatTime =
@@ -89,12 +95,30 @@ export function exportDialogTranscript(
 
   if (options.breaks) {
     const effectiveBreaks = options.breaks.map((b, index) => {
-      if (index === 0 && turns.length > 0 && b.timestampMs > turns[0].startMs) {
+      if (
+        index === 0 &&
+        !b.audioGap &&
+        turns.length > 0 &&
+        b.timestampMs > turns[0].startMs
+      ) {
         return { ...b, timestampMs: turns[0].startMs }
       }
       return b
     })
     for (const b of effectiveBreaks) {
+      if (b.audioGap) {
+        const gap = b.audioGap
+        const label = gap.isUnconfirmed
+          ? (options.labels.interrupted ?? 'Recognition interrupted')
+          : (options.labels.audioSkipped ??
+            'Some audio is missing from the transcript.')
+        items.push({
+          type: 'break',
+          timestampMs: b.timestampMs,
+          text: `--- ${options.labels[gap.side]} · ${label} · ${formatTime(b.timestampMs)} – ${formatTime(gap.endMs)} ---`,
+        })
+        continue
+      }
       const label =
         b.action === 'started'
           ? b.isRecording

@@ -245,6 +245,72 @@ mod tests {
         std::fs::remove_file(path).unwrap();
     }
 
+    #[tokio::test]
+    async fn integration_streams_and_seeks_a_real_call_recording_over_http() {
+        use crate::services::test_support::TestDir;
+        use crate::services::voice::recording::OggOpusWriter;
+        let dir = TestDir::new("call-media-http");
+        let file = "2026-11-21 10-00-00 a1b2c3.opus";
+        let id = "2026-11-21_10-00-00_a1b2c3";
+        let path = dir.join(file);
+        let mut writer = OggOpusWriter::new(Vec::new(), 16_000, 1).unwrap();
+        let samples: Vec<i16> = (0..16_000)
+            .map(|frame| {
+                (6000.0 * (frame as f32 / 16_000.0 * 440.0 * std::f32::consts::TAU).sin()) as i16
+            })
+            .collect();
+        writer.push(&samples).unwrap();
+        let expected = writer.finish().unwrap();
+        std::fs::write(&path, &expected).unwrap();
+
+        let address =
+            start(move |dialog, name| (dialog == id && name == file).then(|| path.clone()))
+                .await
+                .unwrap();
+        let url = media_url(&address, id, file).unwrap();
+        let client = crate::services::net::client_builder()
+            .no_proxy()
+            .timeout(Duration::from_secs(5))
+            .build()
+            .unwrap();
+        let response = client.get(&url).send().await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let content = response.bytes().await.unwrap();
+        assert_eq!(content.as_ref(), expected.as_slice());
+
+        let mut packets = ogg::reading::PacketReader::new(std::io::Cursor::new(content));
+        assert!(packets
+            .read_packet_expected()
+            .unwrap()
+            .data
+            .starts_with(b"OpusHead"));
+        assert!(packets
+            .read_packet_expected()
+            .unwrap()
+            .data
+            .starts_with(b"OpusTags"));
+        let mut decoder = opus::Decoder::new(16_000, opus::Channels::Mono).unwrap();
+        let mut audio = [0_i16; 320];
+        let mut has_signal = false;
+        while let Some(packet) = packets.read_packet().unwrap() {
+            let samples = decoder.decode(&packet.data, &mut audio, false).unwrap();
+            has_signal |= audio[..samples]
+                .iter()
+                .any(|sample| sample.unsigned_abs() > 1000);
+        }
+        assert!(has_signal);
+
+        let start = expected.len() / 2;
+        let response = client
+            .get(&url)
+            .header(header::RANGE, format!("bytes={start}-"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::PARTIAL_CONTENT);
+        assert_eq!(response.bytes().await.unwrap().as_ref(), &expected[start..]);
+    }
+
     #[test]
     fn requires_the_bound_host_and_exact_capability_prefix() {
         let address = LocalAddress {

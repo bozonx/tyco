@@ -51,6 +51,10 @@ impl StreamMixer {
         self
     }
 
+    pub(super) fn emitted_frames(&self) -> u64 {
+        self.base
+    }
+
     fn head(&self) -> u64 {
         self.base + (self.buffer.len() / self.lanes) as u64
     }
@@ -61,12 +65,7 @@ impl StreamMixer {
     }
 
     pub fn add_stream_to_lane(&mut self, id: u32, lane: usize) {
-        let head = self
-            .cursors
-            .values()
-            .map(|cursor| cursor.position)
-            .max()
-            .unwrap_or_else(|| self.head());
+        let head = self.head();
         self.cursors.entry(id).or_insert(Cursor {
             position: head,
             lane: lane.min(self.lanes - 1),
@@ -134,6 +133,17 @@ impl StreamMixer {
         self.drain_until(self.head())
     }
 
+    /// Appends clock-driven silence after all staged frames. The same frame
+    /// position is used when inactive inputs subsequently rejoin the mix.
+    pub(super) fn append_silence(&mut self, frames: usize, output: &mut Vec<f32>) {
+        debug_assert!(self.buffer.is_empty());
+        self.base += frames as u64;
+        for cursor in self.cursors.values_mut() {
+            cursor.position = self.base;
+        }
+        output.extend(std::iter::repeat_n(0.0, frames * self.lanes));
+    }
+
     pub fn drain(&mut self) -> Vec<f32> {
         let head = self.head();
         let slowest = self
@@ -166,6 +176,24 @@ impl StreamMixer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sources_rejoin_on_the_same_clock_after_inserted_silence() {
+        let mut mix = StreamMixer::with_lanes(2, 2);
+        mix.add_stream_to_lane(0, 0);
+        mix.add_stream_to_lane(1, 1);
+        mix.push(1, &[0.25, 0.5]);
+        let mut samples = mix.flush();
+        mix.append_silence(100, &mut samples);
+        assert_eq!(mix.emitted_frames(), 102);
+        assert_eq!(samples.len(), 204);
+        mix.remove_stream(0);
+        mix.add_stream_to_lane(0, 0);
+        mix.push(0, &[0.5]);
+        mix.push(1, &[-0.5]);
+        assert_eq!(mix.drain(), [0.5, -0.5]);
+        assert_eq!(mix.emitted_frames(), 103);
+    }
 
     #[test]
     fn finishing_releases_the_tail_held_for_a_silent_stream() {

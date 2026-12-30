@@ -1,6 +1,6 @@
 // Generated from src-tauri by scripts/generate-desktop-commands.mjs.
 // Do not edit: run pnpm generate:desktop.
-// Source hash: a2cbef6a10d11c51a067dbf55a7a71810181528a2fb6317c6d500f19388cb909
+// Source hash: 385962b7ad57289005efda45f091f63d4573e1012c0e2e06077215d1940996da
 import type { PluginManifest } from '@tyco/plugin-sdk'
 import type { ChatMessagePart } from '../desktop/chat'
 import type { UserConfig } from '../user-config'
@@ -721,6 +721,13 @@ export type Dialog = {
   incompleteRecordingFiles?: Array<string>
 }
 
+/** A span in which a side's audio is missing or could not be confirmed by STT. */
+export type DialogAudioGap = {
+  side: DialogSide
+  endMs: number
+  isUnconfirmed: boolean
+}
+
 /** Whether a session break started or resumed a dialog. */
 export type DialogBreakAction = 'started' | 'resumed'
 
@@ -737,13 +744,14 @@ export type DialogSegment = {
   translationState: DialogTranslationState
 }
 
-/** A divider marking the start or resumption of a dialog session. */
+/** A divider marking a session boundary or an audio gap. */
 export type DialogSessionBreak = {
   id: string
   timestampMs: number
   isRecording: boolean
   recordingFile?: string
   action?: DialogBreakAction
+  audioGap?: DialogAudioGap
 }
 
 /** Who spoke in a dialog segment. */

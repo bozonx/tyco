@@ -59,7 +59,16 @@ pub enum DialogBreakAction {
     Resumed,
 }
 
-/// A divider marking the start or resumption of a dialog session.
+/// A span in which a side's audio is missing or could not be confirmed by STT.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+pub struct DialogAudioGap {
+    pub side: DialogSide,
+    pub end_ms: u64,
+    pub is_unconfirmed: bool,
+}
+
+/// A divider marking a session boundary or an audio gap.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct DialogSessionBreak {
@@ -73,6 +82,9 @@ pub struct DialogSessionBreak {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub action: Option<DialogBreakAction>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub audio_gap: Option<DialogAudioGap>,
 }
 
 /// A saved dialog session stored in `dialogs/<id>.json`, with its audio files
@@ -246,6 +258,7 @@ mod tests {
                 },
             ],
             session_breaks: vec![DialogSessionBreak {
+                audio_gap: None,
                 id: "break-1".into(),
                 timestamp_ms: 1_000,
                 is_recording: true,

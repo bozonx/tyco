@@ -872,6 +872,7 @@ mod tests {
                 translation_state: DialogTranslationState::Complete,
             }],
             session_breaks: vec![DialogSessionBreak {
+                audio_gap: None,
                 id: "break-1".into(),
                 timestamp_ms: updated_at_ms.saturating_sub(5_000),
                 is_recording: true,

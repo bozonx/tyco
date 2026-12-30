@@ -27,6 +27,7 @@ import { resolveDialogStt, type DialogStt } from '../lib/dialog/dialog-stt'
 import { dialogRemoteLanguage } from '../lib/dialog/dialog-languages'
 import { buildSubtitlesView } from '../lib/dialog/dialog-subtitles'
 import {
+  appendDialogAudioGap,
   buildDialogFeedItems,
   buildDialogTurns,
   createDialogTranscript,
@@ -686,13 +687,21 @@ export const useDialogStore = defineStore('dialog', () => {
     },
     onCaptureAbandoned: () => discardUnlinkedRecording(),
     onCaptureStopFailed: () => markActiveRecordingIncomplete(),
-    onTranscriptionInterrupted: (side) => {
-      if (!errorText.value)
-        showNotice(translate('dialog.audioSkipped'), 'warning')
-      clientLogger.warn(
-        `Dialog ${side} connection ended before confirming its audio`,
-        'dialog'
+    onAudioGap: ({ side, startMs, endMs, isUnconfirmed }) => {
+      sessionBreaks.value = appendDialogAudioGap(
+        sessionBreaks.value,
+        () => `gap-${sessionStartedAtMs}-${++nextBreakId}`,
+        sessionStartedAtMs + Math.floor(startMs),
+        { side, endMs: sessionStartedAtMs + Math.ceil(endMs), isUnconfirmed }
       )
+      if (isUnconfirmed) {
+        if (!errorText.value)
+          showNotice(translate('dialog.audioSkipped'), 'warning')
+        clientLogger.warn(
+          `Dialog ${side} connection ended before confirming its audio`,
+          'dialog'
+        )
+      }
     },
     onAudioDropped: (side, droppedMs) => {
       if (!errorText.value)
@@ -1111,6 +1120,8 @@ export const useDialogStore = defineStore('dialog', () => {
       me: translate('dialog.sideMe'),
       remote: translate('dialog.sideRemote'),
       translation: translate('dialog.translationLabel'),
+      audioSkipped: translate('dialog.audioSkipped'),
+      interrupted: translate('history.interrupted'),
       sessionResumedRecording: translate('dialog.sessionResumedRecording'),
       sessionStartedListening: translate('dialog.sessionStartedListening'),
       sessionStartedRecording: translate('dialog.sessionStartedRecording'),

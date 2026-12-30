@@ -50,6 +50,34 @@ describe('DialogFeed.vue - Marquee Selection', () => {
     expect(turns[1].attributes('data-turn-id')).toBe('turn-2')
   })
 
+  it('shows which side has a gap without treating it as spoken text', () => {
+    const wrapper = mount(DialogFeed, {
+      props: {
+        items: [
+          ...items,
+          {
+            type: 'break',
+            sessionBreak: {
+              id: 'remote-gap',
+              timestampMs: 3000,
+              isRecording: false,
+              audioGap: { side: 'remote', endMs: 5000, isUnconfirmed: false },
+            },
+          },
+        ],
+        isBubble: true,
+        isTranslationOnly: false,
+      },
+      global: { plugins: [i18n] },
+    })
+    const marker = wrapper.get('.dialog-feed-break')
+    expect(marker.text()).toContain(i18n.global.t('dialog.sideRemote'))
+    expect(marker.text()).toContain(i18n.global.t('dialog.audioSkipped'))
+    expect(marker.get('.dialog-feed-break-time').text()).toContain(' – ')
+    expect(wrapper.findAll('[data-turn-id]')).toHaveLength(2)
+    wrapper.unmount()
+  })
+
   it('emits clear-selection on single pointer click on empty background', async () => {
     const wrapper = mount(DialogFeed, {
       props: {

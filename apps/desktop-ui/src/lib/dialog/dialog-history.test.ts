@@ -78,6 +78,27 @@ describe('dialog history', () => {
     expect(saved).toEqual([])
   })
 
+  it('saves a capture gap even if the dialog produced no text or audio file', async () => {
+    const { history, saved, setSnapshot } = setup()
+    await history.begin(baseInit)
+    const audioGap = {
+      side: 'remote',
+      isUnconfirmed: true,
+      endMs: 4200,
+    } as const
+    setSnapshot({
+      sessionBreaks: [
+        { id: 'gap', timestampMs: 1100, isRecording: false, audioGap },
+      ],
+    })
+    await history.end()
+    expect(saved).toHaveLength(1)
+    expect(saved[0].sessionBreaks).toEqual([
+      { id: 'gap', timestampMs: 1100, isRecording: false, audioGap },
+    ])
+    expect(saved[0].segments).toEqual([])
+  })
+
   it('checkpoints only when the transcript changes and marks interim speech', async () => {
     const { history, saved, setSegments } = setup()
     await history.begin(baseInit)

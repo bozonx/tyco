@@ -53,14 +53,19 @@
                 :icon="
                   item.sessionBreak.isRecording
                     ? 'mdi:record-circle-outline'
-                    : 'mdi:play-pause'
+                    : item.sessionBreak.audioGap
+                      ? 'mdi:alert-circle-outline'
+                      : 'mdi:play-pause'
                 "
                 size="xs"
                 :class="{ 'is-recording': item.sessionBreak.isRecording }"
               />
               <span>{{ breakLabel(item.sessionBreak) }}</span>
               <span class="dialog-feed-break-time">{{
-                formatTime(item.sessionBreak.timestampMs)
+                formatTime(item.sessionBreak.timestampMs) +
+                (item.sessionBreak.audioGap
+                  ? ` – ${formatTime(item.sessionBreak.audioGap.endMs)}`
+                  : '')
               }}</span>
             </span>
             <DialogRecordingPlayer
@@ -545,6 +550,14 @@ function onContextMenuAction(
 }
 
 function breakLabel(sessionBreak: DialogSessionBreak): string {
+  if (sessionBreak.audioGap) {
+    const side = t(
+      sessionBreak.audioGap.side === 'me'
+        ? 'dialog.sideMe'
+        : 'dialog.sideRemote'
+    )
+    return `${side} · ${t(sessionBreak.audioGap.isUnconfirmed ? 'history.interrupted' : 'dialog.audioSkipped')}`
+  }
   if (sessionBreak.action === 'started') {
     return sessionBreak.isRecording
       ? t('dialog.sessionStartedRecording')

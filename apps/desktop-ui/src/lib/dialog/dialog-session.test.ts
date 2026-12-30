@@ -54,6 +54,9 @@ function harness(
     { isFatal: boolean; side?: DialogSide; isRetrying?: boolean },
   ][] = []
   const heard = new Map<DialogSide, number[]>()
+  const audioGaps: Parameters<
+    NonNullable<DialogSessionDependencies['onAudioGap']>
+  >[0][] = []
   const defaultTranscribe: DialogTranscribe = async function* ({
     side,
     audio: channelAudio,
@@ -90,6 +93,7 @@ function harness(
     onChannelStatus: (side, status) => events.push(`${side}:${status}`),
     onPart: (side, part, offsetMs) => parts.push([side, part, offsetMs]),
     onDraftLost: (side) => events.push(`${side}:draft-lost`),
+    onAudioGap: (gap) => audioGaps.push(gap),
     onError: (error, failure) => errors.push([error, failure]),
     onCaptureAbandoned: () => events.push('abandoned'),
     onCaptureStopFailed: () => events.push('stop-failed'),
@@ -106,6 +110,7 @@ function harness(
     parts,
     errors,
     heard,
+    audioGaps,
   }
 }
 
@@ -358,11 +363,26 @@ describe('createDialogSession', () => {
       ['final', 0],
       ['final', 1000],
     ])
+    expect(test.audioGaps).toEqual([
+      { side: 'remote', startMs: 1, endMs: 1000, isUnconfirmed: true },
+    ])
     expect(test.events).toContain('remote:reconnecting')
     expect(test.events).toContain('remote:draft-lost')
     expect(test.session.status).toBe('running')
     await test.session.stop()
     expect(test.errors).toEqual([])
+  })
+
+  it('reports an exact interval when the capture queue skipped stereo audio', async () => {
+    const test = harness()
+    await test.session.start({ isMicrophoneEnabled: true })
+    test.audio.push({ data: new Uint8Array(40), captureOffsetBytes: 80 })
+    await flush()
+    await test.session.stop()
+    expect(test.audioGaps).toEqual([
+      { side: 'me', startMs: 0, endMs: 20, isUnconfirmed: false },
+      { side: 'remote', startMs: 0, endMs: 20, isUnconfirmed: false },
+    ])
   })
 
   it('gives a channel up on a permanent error and keeps the other', async () => {

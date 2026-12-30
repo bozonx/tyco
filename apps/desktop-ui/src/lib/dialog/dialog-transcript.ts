@@ -1,7 +1,7 @@
 /** Who spoke: the user at the microphone, or the other side of the call */
 export type DialogSide = 'me' | 'remote'
 
-import type { DialogTranslationState } from '@tyco/shared'
+import type { DialogAudioGap, DialogTranslationState } from '@tyco/shared'
 
 export type { DialogTranslationState } from '@tyco/shared'
 
@@ -27,6 +27,38 @@ export interface DialogSessionBreak {
   isRecording: boolean
   recordingFile?: string
   action?: 'started' | 'resumed'
+  audioGap?: DialogAudioGap
+}
+
+/** Extend a contiguous interruption of the same side within a session. */
+export function appendDialogAudioGap(
+  breaks: readonly DialogSessionBreak[],
+  nextId: () => string,
+  timestampMs: number,
+  audioGap: DialogAudioGap
+): DialogSessionBreak[] {
+  const next = [...breaks]
+  let id: string | undefined
+  for (let index = next.length - 1; index >= 0; index -= 1) {
+    const previous = next[index]
+    if (!previous.audioGap) break
+    if (
+      previous.audioGap.side !== audioGap.side ||
+      previous.audioGap.isUnconfirmed !== audioGap.isUnconfirmed ||
+      previous.audioGap.endMs < timestampMs ||
+      previous.timestampMs > audioGap.endMs
+    )
+      continue
+    timestampMs = Math.min(timestampMs, previous.timestampMs)
+    audioGap = {
+      ...audioGap,
+      endMs: Math.max(audioGap.endMs, previous.audioGap.endMs),
+    }
+    id = previous.id
+    next.splice(index, 1)
+  }
+  next.push({ id: id ?? nextId(), timestampMs, isRecording: false, audioGap })
+  return next
 }
 
 /** An item in the dialog feed: either a turn of speech or a session break */
@@ -61,16 +93,19 @@ export function buildDialogTurns(
   const turns: DialogTurn[] = []
   const open = new Map<DialogSide, DialogTurn>()
   const splitBreaks = breaks
-    .map((item, index) => ({ item, index }))
-    .filter(({ item, index }) => !(index === 0 && item.action === 'started'))
-    .map(({ item }) => item.timestampMs)
-    .sort((a, b) => a - b)
+    .filter((item, index) => !(index === 0 && item.action === 'started'))
+    .sort((a, b) => a.timestampMs - b.timestampMs)
   let breakIndex = 0
+  const lastBreak = { me: -Infinity, remote: -Infinity }
   const ordered = options.ordered
     ? segments
     : [...segments].sort((a, b) => a.startMs - b.startMs)
   for (const segment of ordered) {
-    while (splitBreaks[breakIndex] <= segment.startMs) breakIndex += 1
+    while (splitBreaks[breakIndex]?.timestampMs <= segment.startMs) {
+      const item = splitBreaks[breakIndex++]
+      if (item.audioGap) lastBreak[item.audioGap.side] = item.timestampMs
+      else lastBreak.me = lastBreak.remote = item.timestampMs
+    }
     let turn = open.get(segment.side)
     const other = open.get(segment.side === 'me' ? 'remote' : 'me')
     // the other side took the word after this turn was over
@@ -80,7 +115,7 @@ export function buildDialogTurns(
       other.startMs >= turn.endMs &&
       segment.startMs >= other.startMs
     const isAcrossBreak =
-      turn !== undefined && splitBreaks[breakIndex - 1] > turn.startMs
+      turn !== undefined && lastBreak[segment.side] > turn.startMs
     if (
       !turn ||
       segment.startMs - turn.endMs > pauseMs ||
@@ -125,13 +160,19 @@ export function buildDialogFeedItems(
     return turns.map((turn) => ({ type: 'turn', turn }))
   }
   if (turns.length === 0) {
-    return breaks.map((sessionBreak) => ({ type: 'break', sessionBreak }))
+    return [...breaks]
+      .sort((a, b) => a.timestampMs - b.timestampMs)
+      .map((sessionBreak) => ({ type: 'break', sessionBreak }))
   }
 
   const effectiveBreaks = [...breaks].sort(
     (a, b) => a.timestampMs - b.timestampMs
   )
-  if (effectiveBreaks[0] && effectiveBreaks[0].timestampMs > turns[0].startMs) {
+  if (
+    effectiveBreaks[0] &&
+    !effectiveBreaks[0].audioGap &&
+    effectiveBreaks[0].timestampMs > turns[0].startMs
+  ) {
     effectiveBreaks[0] = {
       ...effectiveBreaks[0],
       timestampMs: turns[0].startMs,

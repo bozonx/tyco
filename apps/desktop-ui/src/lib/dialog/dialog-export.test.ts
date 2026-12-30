@@ -56,6 +56,35 @@ describe('exportDialogTranscript', () => {
     ).toBe('[00:03] Remote: Can we move the release?\n[00:09] Me: Yes')
   })
 
+  it('exports the side and boundaries of an unconfirmed interval', () => {
+    const text = exportDialogTranscript(
+      [
+        segment({ id: 'Before', side: 'remote', startMs: 1000, endMs: 2000 }),
+        segment({ id: 'After', side: 'remote', startMs: 3000, endMs: 4000 }),
+      ],
+      {
+        labels: { ...labels, interrupted: 'Unconfirmed' },
+        formatTime,
+        includeTranslation: false,
+        breaks: [
+          {
+            id: 'gap',
+            timestampMs: 2000,
+            isRecording: false,
+            audioGap: { side: 'remote', endMs: 3000, isUnconfirmed: true },
+          },
+        ],
+      }
+    )
+    expect(text).toBe(
+      [
+        '[00:01] Remote: Before',
+        '--- Remote · Unconfirmed · 00:02 – 00:03 ---',
+        '[00:03] Remote: After',
+      ].join('\n')
+    )
+  })
+
   it('leaves out turns without text', () => {
     expect(
       exportDialogTranscript([segment({ id: 'x', side: 'me', text: ' ' })], {

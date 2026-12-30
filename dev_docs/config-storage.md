@@ -576,7 +576,12 @@ including current speech hypotheses, with `isIncomplete` on hypotheses and
 `interrupted` on translations that had no outcome yet. It saves segments,
 session breaks, and recording file names every 15 s while it changed, on Stop,
 when the window hides, and on quit (`registerInputFlush` stops capture and drains
-the speech providers first). Session-mode saves may overlay an existing disk
+the speech providers first). A timeline divider can carry an `audioGap` with
+the channel and the end of the gap on the capture timeline. Its timestamp
+marks the start. A gap can identify dropped PCM or audio whose transcription
+could not be confirmed. Dialogs containing only gap dividers are saved too.
+
+Session-mode saves may overlay an existing disk
 snapshot with the same ID. That snapshot stays on disk as it was before the
 session-mode save, even if the running dialog references its recordings.
 Undo restores the disk and in-memory copies to their original stores. Call

@@ -121,6 +121,7 @@ function toStoredBreaks(
     isRecording: item.isRecording,
     ...(item.recordingFile && { recordingFile: item.recordingFile }),
     ...(item.action && { action: item.action }),
+    ...(item.audioGap && { audioGap: item.audioGap }),
   }))
 }
 
@@ -227,7 +228,11 @@ export function createDialogHistory(
     snapshot: DialogHistorySnapshot
   ): Dialog | undefined => {
     const segments = toStoredSegments(snapshot.segments)
-    if (segments.length === 0 && target.recordingFiles.length === 0)
+    if (
+      segments.length === 0 &&
+      target.recordingFiles.length === 0 &&
+      !snapshot.sessionBreaks.some((item) => item.audioGap)
+    )
       return undefined
     return {
       id: target.id,
@@ -245,6 +250,7 @@ export function createDialogHistory(
 
   const hasContent = (target: Session, snapshot: DialogHistorySnapshot) =>
     target.recordingFiles.length > 0 ||
+    snapshot.sessionBreaks.some((item) => item.audioGap) ||
     snapshot.segments.some((segment) => segment.text.trim())
 
   const write = (target: Session | undefined): Promise<boolean> => {

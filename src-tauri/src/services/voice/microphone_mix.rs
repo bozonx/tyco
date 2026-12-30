@@ -313,7 +313,6 @@ struct Mix {
 
 struct DialogClock {
     started: Instant,
-    emitted_frames: u64,
     microphone_attached: bool,
 }
 
@@ -430,18 +429,14 @@ impl Mix {
         } else {
             self.mixer.drain()
         };
-        if let Some(clock) = self.dialog_clock.as_mut() {
-            clock.emitted_frames += (mixed.len() / 2) as u64;
+        if let Some(clock) = &self.dialog_clock {
             if !has_mic && !has_playback {
                 let expected = (clock.started.elapsed().as_micros() * u128::from(self.rate_hz)
                     / 1_000_000) as u64;
-                if silence_gap(expected, clock.emitted_frames, self.rate_hz) > 0 {
-                    let tail = self.mixer.flush();
-                    clock.emitted_frames += (tail.len() / 2) as u64;
-                    mixed.extend(tail);
-                    let gap = silence_gap(expected, clock.emitted_frames, self.rate_hz);
-                    mixed.extend(std::iter::repeat_n(0.0, gap * 2));
-                    clock.emitted_frames += gap as u64;
+                if silence_gap(expected, self.mixer.emitted_frames(), self.rate_hz) > 0 {
+                    mixed.extend(self.mixer.flush());
+                    let gap = silence_gap(expected, self.mixer.emitted_frames(), self.rate_hz);
+                    self.mixer.append_silence(gap, &mut mixed);
                 }
             }
         }
@@ -606,7 +601,6 @@ pub(crate) fn mix_captures<M, P>(
                 mix.mixer.remove_stream(MICROPHONE);
                 mix.dialog_clock = Some(DialogClock {
                     started: Instant::now(),
-                    emitted_frames: 0,
                     microphone_attached: false,
                 });
             }
