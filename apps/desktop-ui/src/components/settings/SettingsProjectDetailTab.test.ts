@@ -1,7 +1,8 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import type { AiProfile, AiProject } from '@tyco/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { reactive } from 'vue'
+import { useAiProfilesStore } from '../../stores/ai-profiles'
+import { FakeDesktopError } from '../../test/fake-desktop-backend'
 
 import {
   loadFakeDesktop,
@@ -17,12 +18,7 @@ vi.mock('../../composables/use-i18n', () => ({
 
 const toastError = vi.hoisted(() => vi.fn())
 vi.mock('../../composables/use-toast', () => ({
-  default: () => ({ toastError }),
-}))
-
-const projects = vi.hoisted(() => ({ store: null as unknown }))
-vi.mock('../../stores/ai-profiles', () => ({
-  useAiProfilesStore: () => projects.store,
+  default: () => ({ toastError, toastText: vi.fn() }),
 }))
 
 const project = (): AiProject => ({
@@ -41,47 +37,32 @@ const profile = (permissions: AiProfile['projectPermissions']): AiProfile => ({
   updatedAt: 1,
 })
 
-function createStore() {
-  const state = reactive({
-    projects: [project()] as AiProject[],
-    profiles: [] as AiProfile[],
-    isLoaded: true,
-  })
-  return Object.assign(state, {
-    getProject: (id: string) => state.projects.find((item) => item.id === id),
-    saveProject: vi.fn(async () => {}),
-    projectConflicts: {} as Record<string, unknown>,
-    resolveProjectConflict: vi.fn(
-      async (): Promise<AiProject | undefined> => undefined
-    ),
-    createProject: vi.fn(async () => ({ id: 'created' })),
-    deleteProject: vi.fn(async () => {}),
-    convertProject: vi.fn(
-      async (id: string, options: { targetPath?: string }) => {
-        const converted = {
-          ...state.projects.find((item) => item.id === id)!,
-          isExternal: true,
-          targetPath: options.targetPath,
-        }
-        state.projects = [converted]
-        return { project: converted, isSourceLeft: false }
-      }
-    ),
-    inspectProjectTransfer: vi.fn(),
-    openProjectFolder: vi.fn(async () => {}),
-    pickFolder: vi.fn(async (): Promise<string | null> => '/work'),
-    setProjectAccess: vi.fn(async () => {}),
-  })
-}
-
 describe('SettingsProjectDetailTab.vue', () => {
-  let store: ReturnType<typeof createStore>
+  let stored: AiProject
+  let profiles: AiProfile[]
   let context: ReturnType<typeof createTestSettingsContext>
   let desktop: TestDesktop
+  const reload = () => useAiProfilesStore().loadAll()
+  const savedProjects = () => desktop.backend.callsOf('save_ai_project')
+  const profileSaves = () => desktop.backend.callsOf('save_ai_profile')
+  const createdProject = () =>
+    desktop.backend.callsOf('create_ai_project')[0]!.project
+
   beforeEach(async () => {
     desktop = await loadFakeDesktop()
-    store = createStore()
-    projects.store = store
+    stored = project()
+    profiles = []
+    desktop.backend.handle('list_ai_projects', () => [stored])
+    desktop.backend.handle('list_ai_profiles', () => profiles)
+    desktop.backend.handle('pick_directory', () => '/work')
+    desktop.backend.handle('open_ai_project_location', () => undefined)
+    desktop.backend.handle('create_ai_project', () => 'created-revision')
+    desktop.backend.handle('save_ai_project', ({ project }) => {
+      stored = { ...project, revision: 'saved' }
+      return 'saved'
+    })
+    desktop.backend.handle('save_ai_profile', () => 'profile-revision')
+    await reload()
     context = createTestSettingsContext()
   })
   afterEach(() => desktop.dispose())
@@ -108,8 +89,9 @@ describe('SettingsProjectDetailTab.vue', () => {
   const button = (wrapper: ReturnType<typeof mountTab>, label: string) =>
     wrapper.findAll('button').find((item) => item.text().includes(label))!
 
-  it('shows the project folder relative to its workspace', () => {
-    store.projects[0]!.id = 'workspace:notes'
+  it('shows the project folder relative to its workspace', async () => {
+    stored.id = 'workspace:notes'
+    await reload()
     const wrapper = mountTab('workspace:notes')
 
     expect(wrapper.get('.path-display-text').attributes('title')).toBe(
@@ -127,26 +109,30 @@ describe('SettingsProjectDetailTab.vue', () => {
     await flushPromises()
     await button(wrapper, 'settings.saveProject').trigger('click')
     await flushPromises()
-    expect(store.createProject).toHaveBeenCalledWith(
+    expect(createdProject()).toEqual(
       expect.objectContaining({
         name: 'Docs',
         isExternal: true,
         targetPath: '/work',
       })
     )
-    expect(store.saveProject).not.toHaveBeenCalled()
-    expect(context.navigate).toHaveBeenCalledWith('ai-project:created')
+    expect(savedProjects()).toEqual([])
+    expect(context.navigate).toHaveBeenCalledWith(
+      `ai-project:${createdProject().id}`
+    )
   })
 
   it('submits the form and blocks repeated creation while access is granted', async () => {
-    store.profiles.push(profile({}))
+    profiles.push(profile({}))
     let finish!: () => void
-    store.setProjectAccess.mockImplementationOnce(
+    desktop.backend.handle(
+      'save_ai_profile',
       () =>
-        new Promise<void>((resolve) => {
-          finish = resolve
+        new Promise<string>((resolve) => {
+          finish = () => resolve('profile-revision')
         })
     )
+    await reload()
     const wrapper = mountTab('new')
     await wrapper.get('input').setValue('Docs')
     await wrapper
@@ -158,17 +144,20 @@ describe('SettingsProjectDetailTab.vue', () => {
       button(wrapper, 'settings.saveProject').attributes('disabled')
     ).toBeDefined()
     await wrapper.get('form').trigger('submit')
-    expect(store.createProject).toHaveBeenCalledOnce()
+    expect(desktop.backend.callsOf('create_ai_project')).toHaveLength(1)
     expect(context.navigate).not.toHaveBeenCalled()
     finish()
     await flushPromises()
-    expect(context.navigate).toHaveBeenCalledWith('ai-project:created')
+    expect(context.navigate).toHaveBeenCalledWith(
+      `ai-project:${createdProject().id}`
+    )
   })
 
   it('explains why an invalid project cannot be saved', async () => {
     // the folder of a stored project is set on each device: one without it
     // here is told so, not refused
-    store.projects[0]!.isExternal = true
+    stored.isExternal = true
+    await reload()
     const wrapper = mountTab()
     await wrapper.get('input').setValue('')
     expect(wrapper.text()).toContain('settings.projectNameRequired')
@@ -176,7 +165,7 @@ describe('SettingsProjectDetailTab.vue', () => {
     expect(wrapper.text()).toContain('settings.projectFolderNotSetOnDevice')
     wrapper.unmount()
     await flushPromises()
-    expect(store.saveProject).not.toHaveBeenCalled()
+    expect(savedProjects()).toEqual([])
   })
 
   it('shows the project folder and its actions', async () => {
@@ -191,11 +180,14 @@ describe('SettingsProjectDetailTab.vue', () => {
       false
     )
     await internal.findComponent({ name: 'PathDisplay' }).vm.$emit('open')
-    expect(store.openProjectFolder).toHaveBeenCalledWith('notes')
+    expect(desktop.backend.callsOf('open_ai_project_location')).toEqual([
+      { id: 'notes' },
+    ])
     internal.unmount()
 
-    store.projects[0]!.isExternal = true
-    store.projects[0]!.targetPath = '/work'
+    stored.isExternal = true
+    stored.targetPath = '/work'
+    await reload()
     const external = mountTab()
     const externalField = external.get('[data-testid="project-folder"]')
     expect(externalField.text()).not.toContain('settings.projectBadgeExternal')
@@ -211,9 +203,10 @@ describe('SettingsProjectDetailTab.vue', () => {
   })
 
   it('relinks an external project to another folder without converting it', async () => {
-    store.projects[0]!.isExternal = true
-    store.projects[0]!.targetPath = '/work'
-    store.pickFolder.mockResolvedValueOnce('/elsewhere')
+    stored.isExternal = true
+    stored.targetPath = '/work'
+    desktop.backend.handle('pick_directory', () => '/elsewhere')
+    await reload()
     const wrapper = mountTab()
     await wrapper.get('[data-testid="project-folder-pick"]').trigger('click')
     await flushPromises()
@@ -223,10 +216,10 @@ describe('SettingsProjectDetailTab.vue', () => {
     ).toBe(false)
     wrapper.unmount()
     await flushPromises()
-    expect(store.saveProject).toHaveBeenCalledWith(
+    expect(savedProjects().at(-1)?.project).toEqual(
       expect.objectContaining({ targetPath: '/elsewhere', isExternal: true })
     )
-    expect(store.convertProject).not.toHaveBeenCalled()
+    expect(desktop.backend.callsOf('convert_ai_project')).toEqual([])
   })
 
   it('stores an edited project', async () => {
@@ -234,7 +227,7 @@ describe('SettingsProjectDetailTab.vue', () => {
     await wrapper.get('input').setValue('Renamed')
     wrapper.unmount()
     await flushPromises()
-    expect(store.saveProject).toHaveBeenCalledWith(
+    expect(savedProjects().at(-1)?.project).toEqual(
       expect.objectContaining({ id: 'notes', name: 'Renamed' })
     )
   })
@@ -244,49 +237,60 @@ describe('SettingsProjectDetailTab.vue', () => {
     await wrapper.get('input').setValue('Pending project name')
 
     await expect(useSettingsSessionStore().flushAll()).resolves.toBe(true)
-    expect(store.saveProject).toHaveBeenCalledExactlyOnceWith(
+    expect(savedProjects()).toHaveLength(1)
+    expect(savedProjects()[0]?.project).toEqual(
       expect.objectContaining({ id: 'notes', name: 'Pending project name' })
     )
   })
 
-  it('flushes the latest typed fields before saving mine after a conflict', async () => {
-    store.projectConflicts.notes = project()
+  async function openConflict() {
+    stored = { ...project(), name: 'Edited on disk', revision: 'disk' }
     const wrapper = mountTab()
+    desktop.backend.handle(
+      'save_ai_project',
+      ({ project, expectedRevision }) => {
+        if (expectedRevision !== 'disk')
+          throw new FakeDesktopError({
+            code: 'staleRevision',
+            message: 'Changed elsewhere',
+          })
+        stored = { ...project, revision: 'saved' }
+        return 'saved'
+      }
+    )
+    await expect(useAiProfilesStore().saveProject(project())).rejects.toThrow(
+      'Changed elsewhere'
+    )
+    return wrapper
+  }
+
+  it('flushes the latest typed fields before saving mine after a conflict', async () => {
+    const wrapper = await openConflict()
     await wrapper.get('input').setValue('Latest local name')
     await button(wrapper, 'settings.conflictKeepMine').trigger('click')
     await flushPromises()
-    expect(store.saveProject).toHaveBeenCalledWith(
-      expect.objectContaining({ name: 'Latest local name' })
-    )
-    expect(store.resolveProjectConflict).toHaveBeenCalledWith('notes', true)
-    expect(store.saveProject.mock.invocationCallOrder[0]).toBeLessThan(
-      store.resolveProjectConflict.mock.invocationCallOrder[0]!
-    )
-    wrapper.unmount()
+    expect(savedProjects().at(-1)).toMatchObject({
+      project: { name: 'Latest local name' },
+      expectedRevision: 'disk',
+    })
+    expect(stored.name).toBe('Latest local name')
   })
 
   it('discards pending edits and shows the stored version after reloading a conflict', async () => {
-    const stored = { ...project(), name: 'Edited on disk', revision: 'disk' }
-    store.projectConflicts.notes = project()
-    store.resolveProjectConflict.mockResolvedValue(stored)
-    const wrapper = mountTab()
-
+    const wrapper = await openConflict()
     await wrapper.get('input').setValue('Unsaved local name')
     await button(wrapper, 'settings.conflictReload').trigger('click')
     await flushPromises()
-
-    expect(store.resolveProjectConflict).toHaveBeenCalledExactlyOnceWith(
-      'notes',
-      false
-    )
     expect(wrapper.get('input').element.value).toBe(stored.name)
     wrapper.unmount()
     await flushPromises()
-    expect(store.saveProject).not.toHaveBeenCalled()
+    expect(savedProjects()).toHaveLength(1)
   })
 
   it('keeps the conversion dialog open if saving the draft fails', async () => {
-    store.saveProject.mockRejectedValueOnce(new Error('Disk full'))
+    desktop.backend.handle('save_ai_project', () => {
+      throw new FakeDesktopError({ code: 'ioError', message: 'Disk full' })
+    })
     const wrapper = mountTab()
     await wrapper.get('input').setValue('Pending name')
     await wrapper.get('[data-testid="project-convert"]').trigger('click')
@@ -301,16 +305,17 @@ describe('SettingsProjectDetailTab.vue', () => {
     })
     await flushPromises()
 
-    expect(store.saveProject).toHaveBeenCalledOnce()
-    expect(store.convertProject).not.toHaveBeenCalled()
+    expect(savedProjects()).toHaveLength(1)
+    expect(desktop.backend.callsOf('convert_ai_project')).toEqual([])
     expect(dialog.props('open')).toBe(true)
   })
 
   it('shows the profiles with access without changing them', async () => {
-    store.profiles.push(
+    profiles.push(
       profile({ notes: { read: 'allow', write: 'ask', delete: 'ask' } }),
       { ...profile({}), id: 'reader', name: 'Reader' }
     )
+    await reload()
     const wrapper = mountTab()
     // the access is shown here and changed on the page of the profile
     const items = wrapper
@@ -321,16 +326,13 @@ describe('SettingsProjectDetailTab.vue', () => {
     expect(wrapper.text()).not.toContain('Reader')
     expect(wrapper.findComponent({ name: 'FieldSelect' }).exists()).toBe(false)
     items[0]!.vm.$emit('open')
-    expect(store.setProjectAccess).not.toHaveBeenCalled()
+    expect(profileSaves()).toEqual([])
     expect(context.navigate).toHaveBeenCalledWith('ai-profile:writer')
   })
 
   it('connects only selected profiles to a new project', async () => {
-    store.profiles.push(profile({}), {
-      ...profile({}),
-      id: 'reader',
-      name: 'Reader',
-    })
+    profiles.push(profile({}), { ...profile({}), id: 'reader', name: 'Reader' })
+    await reload()
     const wrapper = mountTab('new')
     await wrapper.get('input').setValue('Docs')
     const checkboxes = wrapper.findAllComponents({ name: 'FieldCheckbox' })
@@ -338,30 +340,32 @@ describe('SettingsProjectDetailTab.vue', () => {
       false,
       false,
     ])
-    await checkboxes[1]!.vm.$emit('update:modelValue', true)
-    expect(checkboxes[1]!.props('modelValue')).toBe(true)
-    expect(store.setProjectAccess).not.toHaveBeenCalled()
+    await checkboxes[0]!.vm.$emit('update:modelValue', true)
+    expect(checkboxes[0]!.props('modelValue')).toBe(true)
+    expect(profileSaves()).toEqual([])
     await button(wrapper, 'settings.saveProject').trigger('click')
     await flushPromises()
-    expect(store.setProjectAccess).toHaveBeenCalledOnce()
-    expect(store.setProjectAccess).toHaveBeenCalledWith(
-      'reader',
-      'created',
-      'readWrite'
+    expect(profileSaves()).toHaveLength(1)
+    expect(profileSaves()[0]?.profile).toMatchObject({
+      id: 'reader',
+      projectPermissions: {
+        [createdProject().id]: { read: 'allow', write: 'ask', delete: 'ask' },
+      },
+    })
+    expect(context.navigate).toHaveBeenCalledWith(
+      `ai-project:${createdProject().id}`
     )
-    expect(context.navigate).toHaveBeenCalledWith('ai-project:created')
   })
 
   it('opens the created project when one selected profile cannot be granted access', async () => {
-    store.profiles.push(profile({}), {
-      ...profile({}),
-      id: 'reader',
-      name: 'Reader',
+    profiles.push(profile({}), { ...profile({}), id: 'reader', name: 'Reader' })
+    const message = 'Could not save the reader profile'
+    desktop.backend.handle('save_ai_profile', ({ profile }) => {
+      if (profile.id === 'reader')
+        throw new FakeDesktopError({ code: 'ioError', message })
+      return 'profile-revision'
     })
-    const failure = new Error('Could not save the reader profile')
-    store.setProjectAccess
-      .mockResolvedValueOnce(undefined)
-      .mockRejectedValueOnce(failure)
+    await reload()
     const wrapper = mountTab('new')
     await wrapper.get('input').setValue('Docs')
     for (const checkbox of wrapper.findAllComponents({
@@ -372,23 +376,34 @@ describe('SettingsProjectDetailTab.vue', () => {
     await button(wrapper, 'settings.saveProject').trigger('click')
     await flushPromises()
 
-    expect(store.createProject).toHaveBeenCalledOnce()
-    expect(store.setProjectAccess.mock.calls).toEqual([
-      ['writer', 'created', 'readWrite'],
-      ['reader', 'created', 'readWrite'],
-    ])
-    expect(toastError).toHaveBeenCalledWith(failure)
-    expect(store.deleteProject).not.toHaveBeenCalled()
-    expect(context.navigate).toHaveBeenCalledWith('ai-project:created')
+    expect(desktop.backend.callsOf('create_ai_project')).toHaveLength(1)
+    expect(
+      profileSaves()
+        .map(({ profile }) => profile.id)
+        .sort()
+    ).toEqual(['reader', 'writer'])
+    expect(toastError).toHaveBeenCalledWith(
+      expect.objectContaining({ message })
+    )
+    expect(desktop.backend.callsOf('delete_ai_project')).toEqual([])
+    expect(useAiProfilesStore().getProject(createdProject().id)).toBeDefined()
+    expect(context.navigate).toHaveBeenCalledWith(
+      `ai-project:${createdProject().id}`
+    )
   })
 
   it('reports a folder that could not be picked', async () => {
-    store.projects[0]!.isExternal = true
-    store.pickFolder.mockRejectedValueOnce(new Error('Denied'))
+    stored.isExternal = true
+    desktop.backend.handle('pick_directory', () => {
+      throw new FakeDesktopError({ code: 'ioError', message: 'Denied' })
+    })
+    await reload()
     const wrapper = mountTab()
     await wrapper.get('[data-testid="project-folder-pick"]').trigger('click')
     await flushPromises()
-    expect(toastError).toHaveBeenCalledWith(new Error('Denied'))
+    expect(toastError).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'Denied' })
+    )
   })
 
   it('tells when the project does not exist', () => {

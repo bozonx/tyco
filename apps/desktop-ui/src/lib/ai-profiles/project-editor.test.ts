@@ -149,4 +149,32 @@ describe('project editor', () => {
       'r2'
     )
   })
+  it('keeps an edit made during a pending write and saves it with the returned revision', async () => {
+    const { deps, editor } = setup()
+    let finishFirst!: (revision: string) => void
+    deps.saveProject.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishFirst = resolve
+        })
+    )
+    editor.load({ ...project, revision: 'r1' })
+    editor.name.value = 'First edit'
+    editor.change()
+    const writing = editor.flush()
+    expect(deps.saveProject).toHaveBeenCalledOnce()
+
+    editor.name.value = 'Second edit'
+    editor.change()
+    const savingLatest = editor.flush()
+    expect(deps.saveProject).toHaveBeenCalledOnce()
+    finishFirst('r2')
+    await expect(writing).resolves.toBe(true)
+    await expect(savingLatest).resolves.toBe(true)
+    expect(deps.saveProject).toHaveBeenCalledTimes(2)
+    expect(deps.saveProject).toHaveBeenLastCalledWith(
+      expect.objectContaining({ name: 'Second edit' }),
+      'r2'
+    )
+  })
 })
