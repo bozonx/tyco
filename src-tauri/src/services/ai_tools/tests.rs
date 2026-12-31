@@ -1027,6 +1027,36 @@ fn a_profile_reaches_its_files_and_explicitly_connected_projects() {
 }
 
 #[test]
+fn the_next_chat_run_uses_the_current_project_grant() {
+    let workspace = TestDir::new("ai_files_revoked_project");
+    let device = crate::services::storage::device::DeviceStore::in_memory(Default::default());
+    let paths = ai_workspace::ProjectPaths {
+        device: &device,
+        workspace_id: "v",
+        protected_roots: Vec::new(),
+    };
+    ai_workspace::create_profile(&workspace, profile(None), "").unwrap();
+    ai_workspace::create_project(&workspace, &paths, project("book", 1)).unwrap();
+    let request = || serde_json::json!({"operation": "listDir", "path": "projects/book"});
+    let load =
+        || ConversationFiles::load(&workspace, &paths, "writer", Attachments::none()).unwrap();
+
+    assert!(run(&load(), request()).is_ok());
+    let mut writer = ai_workspace::get_profile(&workspace, "writer").unwrap();
+    writer.project_permissions.remove("book");
+    let expected = writer.revision.clone();
+    ai_workspace::save_profile(&workspace, writer, expected.as_deref()).unwrap();
+
+    let files = load();
+    assert!(!files
+        .roots()
+        .iter()
+        .any(|root| root.path == "projects/book"));
+    assert!(run(&files, request()).is_err());
+    assert!(workspace.join("projects/book/project.json").is_file());
+}
+
+#[test]
 fn an_external_project_without_its_folder_here_is_named_and_refused() {
     let workspace = TestDir::new("ai_files_unconnected_project");
     let device = crate::services::storage::device::DeviceStore::in_memory(Default::default());

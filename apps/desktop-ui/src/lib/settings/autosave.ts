@@ -20,6 +20,7 @@ export interface AutosaveTimers extends TimerDependencies {
 export interface AutosaveDependencies extends AutosaveTimers {
   /** Stores the current value; the caller reads it at the time of saving */
   save: () => Promise<void>
+  onError?: (message: string) => void
 }
 
 /**
@@ -62,6 +63,7 @@ export function createAutosave(deps: AutosaveDependencies) {
           // the message first: a watcher of the status reads it
           error.value = errorMessage(cause)
           status.value = 'error'
+          deps.onError?.(error.value)
         }
         return false
       }

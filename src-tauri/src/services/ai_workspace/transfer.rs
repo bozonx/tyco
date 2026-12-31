@@ -420,4 +420,30 @@ mod tests {
         assert_eq!(to_paths.get(id).as_deref(), Some(folder_path));
         assert!(list_projects(&from, &from_paths).unwrap().is_empty());
     }
+    #[test]
+    fn a_failed_source_path_cleanup_keeps_the_published_project_usable() {
+        let dir = TestDir::new("transfer-project-source-cleanup");
+        let (from, to) = (dir.join("from"), dir.join("to"));
+        let folder = dir.join("code");
+        fs::create_dir(&folder).unwrap();
+        fs::write(folder.join("notes.md"), "keep").unwrap();
+        let device_path = dir.join("source-device.json");
+        let source_device = DeviceStore::open(device_path.clone(), None).unwrap();
+        let target_device = DeviceStore::in_memory(DeviceFile::default());
+        let (from_paths, to_paths) = (paths(&source_device, "a"), paths(&target_device, "b"));
+        let id = "project-aaaaaaaa";
+        let folder_path = folder.to_str().unwrap();
+        create_project(&from, &from_paths, project(id, Some(folder_path))).unwrap();
+
+        fs::remove_file(&device_path).unwrap();
+        fs::create_dir(&device_path).unwrap();
+        assert!(move_project(&from, &from_paths, &to, &to_paths, id).is_err());
+
+        assert!(list_projects(&from, &from_paths).unwrap().is_empty());
+        let projects = list_projects(&to, &to_paths).unwrap();
+        assert_eq!(projects.len(), 1);
+        assert_eq!(projects[0].id, id);
+        assert_eq!(projects[0].target_path.as_deref(), Some(folder_path));
+        assert_eq!(fs::read_to_string(folder.join("notes.md")).unwrap(), "keep");
+    }
 }

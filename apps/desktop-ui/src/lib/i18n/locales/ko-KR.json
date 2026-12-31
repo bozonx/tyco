@@ -1565,6 +1565,7 @@
     "billingSyncFailed": "결제 게이트웨이에서 모델을 불러오지 못했습니다",
     "sttBillingHint": "상용 음성 인식 모델은 로그인한 Billing 계정을 통해 연결됩니다.",
     "sttBillingKeyMissing": "클라우드 음성 인식을 사용하려면 계정에 로그인하세요.",
+    "translationBillingKeyMissing": "클라우드 기계 번역을 사용하려면 계정에 로그인하세요.",
     "sttBillingNoModels": "아직 불러온 음성 인식 모델이 없습니다. 새로고침을 클릭해 Billing에서 불러오세요.",
     "billingAccount": "Billing 계정",
     "billingSignIn": "로그인",

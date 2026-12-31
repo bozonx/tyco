@@ -1,6 +1,10 @@
-import { DEFAULT_USER_CONFIG, type UserConfig } from '@tyco/shared'
-import { flushPromises, mount } from '@vue/test-utils'
-import { describe, expect, it, vi } from 'vitest'
+import {
+  DEFAULT_USER_CONFIG,
+  type BillingAuthStatus,
+  type UserConfig,
+} from '@tyco/shared'
+import { mount } from '@vue/test-utils'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import { createTestSettingsContext } from '../../test/settings-context'
@@ -10,24 +14,62 @@ vi.mock('../../composables/use-i18n', () => ({
   useI18n: () => ({ t: (key: string) => key }),
 }))
 
-const mockToastError = vi.fn()
-
-vi.mock('../../composables/use-toast', () => ({
-  default: () => ({ toastKey: vi.fn(), toastError: mockToastError }),
+const mocks = vi.hoisted(() => ({
+  billingAuthState: {
+    status: {
+      state: 'signedOut',
+      account: null,
+      isConfigured: true,
+    } as BillingAuthStatus,
+    isBusy: false,
+    error: null as string | null,
+  },
+  secrets: {} as Record<string, { origins: string[]; available: boolean }>,
+  refreshStatus: vi.fn().mockResolvedValue(undefined),
+  signIn: vi.fn().mockResolvedValue(null),
 }))
 
-const mockSetSecret = vi.fn().mockResolvedValue(undefined)
-const mockRemoveSecret = vi.fn().mockResolvedValue(undefined)
+vi.mock('../../stores/billing-auth', () => ({
+  useBillingAuthStore: () => ({
+    get status() {
+      return mocks.billingAuthState.status
+    },
+    get isBusy() {
+      return mocks.billingAuthState.isBusy
+    },
+    get error() {
+      return mocks.billingAuthState.error
+    },
+    get isSignedIn() {
+      return mocks.billingAuthState.status.state === 'signedIn'
+    },
+    refreshStatus: mocks.refreshStatus,
+    signIn: mocks.signIn,
+  }),
+}))
 
 vi.mock('../../stores/secrets', () => ({
   useSecretsStore: () => ({
-    secrets: { deepl: { origins: ['https://api.deepl.com'], available: true } },
-    setSecret: mockSetSecret,
-    removeSecret: mockRemoveSecret,
+    get secrets() {
+      return mocks.secrets
+    },
   }),
 }))
 
 describe('SettingsTranslationsTab.vue', () => {
+  beforeEach(() => {
+    mocks.billingAuthState.status = {
+      state: 'signedOut',
+      account: null,
+      isConfigured: true,
+    }
+    mocks.billingAuthState.isBusy = false
+    mocks.billingAuthState.error = null
+    mocks.secrets = {}
+    mocks.refreshStatus.mockClear()
+    mocks.signIn.mockClear()
+  })
+
   const createConfig = (
     overrides = {}
   ): Pick<UserConfig, 'translation' | 'llm'> => ({
@@ -46,8 +88,8 @@ describe('SettingsTranslationsTab.vue', () => {
     },
   })
 
-  it('renders provider, quality and deepl options when deepl is selected', () => {
-    const userConfig = createConfig()
+  it('shows billing account prompt when signed out and machine provider is selected', () => {
+    const userConfig = createConfig({ provider: 'deepl' })
     const wrapper = mount(SettingsTranslationsTab, {
       global: {
         provide: createTestSettingsContext(userConfig).provide,
@@ -66,7 +108,6 @@ describe('SettingsTranslationsTab.vue', () => {
             template:
               '<select class="field-select-stub" :data-val="modelValue" />',
           },
-          FieldInput: true,
           FieldTextArea: true,
         },
       },
@@ -78,24 +119,47 @@ describe('SettingsTranslationsTab.vue', () => {
     expect(rows).toContain('settings.translationProvider')
     expect(rows).toContain('settings.translationCorrection')
     expect(rows).not.toContain('settings.deeplPlan')
-    expect(rows).toContain('settings.apiKey')
+    expect(rows).not.toContain('settings.apiKey')
+    expect(rows).toContain('settings.billingAccount')
+    expect(mocks.refreshStatus).toHaveBeenCalledOnce()
 
-    const providerRow = wrapper
-      .findAll('.field-row-stub')
-      .find(
-        (r) => r.attributes('data-label') === 'settings.translationProvider'
-      )
-    expect(providerRow?.attributes('data-hint')).toBeUndefined()
-
-    const correctionRow = wrapper
-      .findAll('.field-row-stub')
-      .find(
-        (r) => r.attributes('data-label') === 'settings.translationCorrection'
-      )
-    expect(correctionRow?.attributes('data-info')).toBe(
-      'settings.translationCorrectionInfo'
+    const billingRow = wrapper.find('[data-label="settings.billingAccount"]')
+    expect(billingRow.attributes('data-hint')).toBe(
+      'settings.translationBillingKeyMissing'
     )
-    expect(rows).not.toContain('settings.translationCorrectionPrompt')
+  })
+
+  it('hides billing account prompt when signed in to billing', () => {
+    mocks.billingAuthState.status = {
+      state: 'signedIn',
+      account: null,
+      isConfigured: true,
+    }
+    mocks.secrets = {
+      'llm.billing': { origins: ['http://localhost:3011'], available: true },
+    }
+    const userConfig = createConfig({ provider: 'google' })
+    const wrapper = mount(SettingsTranslationsTab, {
+      global: {
+        provide: createTestSettingsContext(userConfig).provide,
+        stubs: {
+          SettingsSection: { template: '<section><slot /></section>' },
+          FieldRow: {
+            props: ['label'],
+            template:
+              '<div class="field-row-stub" :data-label="label"><slot /></div>',
+          },
+          FieldSelect: true,
+          FieldTextArea: true,
+        },
+      },
+    })
+
+    const rows = wrapper
+      .findAll('.field-row-stub')
+      .map((r) => r.attributes('data-label'))
+    expect(rows).not.toContain('settings.billingAccount')
+    expect(rows).not.toContain('settings.apiKey')
   })
 
   it('shows the correction prompt only in the always mode', async () => {
@@ -112,7 +176,6 @@ describe('SettingsTranslationsTab.vue', () => {
               '<div class="field-row-stub" :data-label="label"><slot /></div>',
           },
           FieldSelect: true,
-          FieldInput: true,
           FieldTextArea: {
             props: ['modelValue'],
             emits: ['update:modelValue'],
@@ -131,84 +194,6 @@ describe('SettingsTranslationsTab.vue', () => {
     expect(userConfig.llm.tasks.translation.qualityGateRule).toBe('Be formal')
   })
 
-  it('auto-detects deepl free vs pro endpoint when saving api key', async () => {
-    const userConfig = createConfig({
-      providers: { deepl: { endpoint: 'free' } },
-    })
-    const wrapper = mount(SettingsTranslationsTab, {
-      global: {
-        provide: createTestSettingsContext(userConfig).provide,
-        stubs: {
-          SettingsSection: { template: '<section><slot /></section>' },
-          FieldRow: { template: '<div><slot /></div>' },
-          FieldSelect: true,
-          FieldInput: {
-            props: ['modelValue'],
-            emits: ['update:modelValue'],
-            template:
-              '<input class="key-input-stub" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
-          },
-          FieldTextArea: true,
-        },
-      },
-    })
-
-    const input = wrapper.find('.key-input-stub')
-    const saveButton = wrapper.find('button.btn-primary')
-
-    // Pro key (no :fx suffix)
-    await input.setValue('some-pro-key-123')
-    await saveButton.trigger('click')
-    expect(userConfig.translation.providers.deepl.endpoint).toBe('pro')
-    expect(mockSetSecret).toHaveBeenCalledWith(
-      'translation.deepl',
-      'some-pro-key-123'
-    )
-
-    // Free key (with :fx suffix)
-    await input.setValue('some-free-key:fx')
-    await saveButton.trigger('click')
-    expect(userConfig.translation.providers.deepl.endpoint).toBe('free')
-    expect(mockSetSecret).toHaveBeenCalledWith(
-      'translation.deepl',
-      'some-free-key:fx'
-    )
-  })
-
-  it('reports a key the keychain refused and keeps the endpoint', async () => {
-    mockSetSecret.mockRejectedValueOnce(new Error('keychain unavailable'))
-    const userConfig = createConfig({
-      providers: { deepl: { endpoint: 'free' } },
-    })
-    const wrapper = mount(SettingsTranslationsTab, {
-      global: {
-        provide: createTestSettingsContext(userConfig).provide,
-        stubs: {
-          SettingsSection: { template: '<section><slot /></section>' },
-          FieldRow: { template: '<div><slot /></div>' },
-          FieldSelect: true,
-          FieldInput: {
-            props: ['modelValue'],
-            emits: ['update:modelValue'],
-            template:
-              '<input class="key-input-stub" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
-          },
-          FieldTextArea: true,
-        },
-      },
-    })
-
-    await wrapper.find('.key-input-stub').setValue('some-pro-key-123')
-    await wrapper.find('button.btn-primary').trigger('click')
-    await flushPromises()
-
-    expect(userConfig.translation.providers.deepl.endpoint).toBe('free')
-    expect(mockToastError).toHaveBeenCalledWith(
-      new Error('keychain unavailable'),
-      'settings.keySaveFailed'
-    )
-  })
-
   it('keeps an empty correction prompt collapsed behind a button', async () => {
     const userConfig = createConfig({ qualityGate: 'always' })
     const wrapper = mount(SettingsTranslationsTab, {
@@ -222,7 +207,6 @@ describe('SettingsTranslationsTab.vue', () => {
               '<div class="field-row-stub" :data-label="label"><slot /></div>',
           },
           FieldSelect: true,
-          FieldInput: true,
           FieldTextArea: true,
         },
       },
@@ -252,7 +236,6 @@ describe('SettingsTranslationsTab.vue', () => {
         stubs: {
           FieldRow: { template: '<div><slot /></div>' },
           FieldSelect: true,
-          FieldInput: true,
           FieldTextArea: true,
         },
       },
@@ -280,7 +263,6 @@ describe('SettingsTranslationsTab.vue', () => {
               '<div class="field-row-stub" :data-label="label" :data-info="info"><slot /></div>',
           },
           FieldSelect: true,
-          FieldInput: true,
           FieldTextArea: true,
         },
       },
@@ -323,7 +305,7 @@ describe('SettingsTranslationsTab.vue', () => {
     )
   })
 
-  it('hides deepl plan and api key when llm provider is selected', () => {
+  it('hides billing account and api key rows when llm provider is selected', () => {
     const userConfig = createConfig({ provider: 'llm' })
     const wrapper = mount(SettingsTranslationsTab, {
       global: {
@@ -343,7 +325,6 @@ describe('SettingsTranslationsTab.vue', () => {
             template:
               '<select class="field-select-stub" :data-val="modelValue" />',
           },
-          FieldInput: true,
           FieldTextArea: true,
         },
       },
@@ -356,6 +337,7 @@ describe('SettingsTranslationsTab.vue', () => {
     expect(rows).toContain('settings.translationCorrection')
     expect(rows).not.toContain('settings.deeplPlan')
     expect(rows).not.toContain('settings.apiKey')
+    expect(rows).not.toContain('settings.billingAccount')
   })
 
   it('updates glossary entries when glossary text changes', async () => {
@@ -367,7 +349,6 @@ describe('SettingsTranslationsTab.vue', () => {
           SettingsSection: { template: '<section><slot /></section>' },
           FieldRow: { template: '<div><slot /></div>' },
           FieldSelect: true,
-          FieldInput: true,
           FieldTextArea: {
             props: ['modelValue'],
             emits: ['update:modelValue'],
@@ -398,8 +379,6 @@ describe('SettingsTranslationsTab.vue', () => {
             props: ['task'],
             template: '<div class="task-model-stub" :data-task="task" />',
           },
-          SecretKeyField: true,
-          SecretStorageNotice: true,
         },
       },
     })
@@ -423,10 +402,7 @@ describe('SettingsTranslationsTab.vue', () => {
       isInDevelopment: true,
     })
     const wrapper = mount(SettingsTranslationsTab, {
-      global: {
-        provide: context.provide,
-        stubs: { SecretKeyField: true, SecretStorageNotice: true },
-      },
+      global: { provide: context.provide },
     })
     const voiceRow = wrapper
       .findAllComponents({ name: 'FieldRow' })

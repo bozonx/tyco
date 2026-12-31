@@ -1565,6 +1565,7 @@
     "billingSyncFailed": "Nie udało się pobrać modeli z rozliczeń",
     "sttBillingHint": "Komercyjne modele rozpoznawania mowy działają przez Billing z Twoim zalogowanym kontem.",
     "sttBillingKeyMissing": "Zaloguj się na swoje konto, aby korzystać z transkrypcji w chmurze.",
+    "translationBillingKeyMissing": "Zaloguj się na swoje konto, aby korzystać z tłumaczenia maszynowego w chmurze.",
     "sttBillingNoModels": "Nie załadowano jeszcze modeli rozpoznawania mowy. Kliknij Odśwież, aby pobrać je z Billing.",
     "billingAccount": "Konto Billing",
     "billingSignIn": "Zaloguj się",

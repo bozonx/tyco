@@ -1,4 +1,4 @@
-import { DEFAULT_USER_CONFIG, TRANSLATION_SECRET_IDS } from '@tyco/shared'
+import { DEFAULT_USER_CONFIG, llmSecretId } from '@tyco/shared'
 import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -91,7 +91,7 @@ describe('translator availability', () => {
     expect(tool?.getUnavailableReasonKey?.()).toBe('operations.noApiKey')
 
     secrets.secrets = {
-      [TRANSLATION_SECRET_IDS.deepl]: { available: true, origins: [] },
+      [llmSecretId('billing')]: { available: true, origins: [] },
     }
     expect(tool?.getUnavailableReasonKey?.()).toBeUndefined()
   })

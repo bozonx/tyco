@@ -1565,6 +1565,7 @@
     "billingSyncFailed": "Could not load models from Billing",
     "sttBillingHint": "Commercial speech recognition models are routed through Billing using your signed-in account.",
     "sttBillingKeyMissing": "Sign in to your account to use cloud transcription.",
+    "translationBillingKeyMissing": "Sign in to your account to use cloud machine translation.",
     "sttBillingNoModels": "No speech recognition models loaded yet. Click Refresh to load them from Billing.",
     "billingAccount": "Billing account",
     "billingSignIn": "Sign in",

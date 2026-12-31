@@ -21,18 +21,33 @@
       </FieldRow>
 
       <FieldRow
-        v-if="translation.provider !== 'llm'"
-        :label="t('settings.apiKey')"
-        vertical
+        v-if="translation.provider !== 'llm' && !hasBillingKey"
+        :label="t('settings.billingAccount')"
+        :hint="t('settings.translationBillingKeyMissing')"
       >
-        <SecretKeyField
-          :key="providerSecretId"
-          v-model:model-value="keyDraft"
-          :has-key="hasProviderKey"
-          :save="saveProviderKey"
-          :remove="removeProviderKey"
-        />
-        <SecretStorageNotice class="mt-2" />
+        <div class="flex items-center gap-2">
+          <Button
+            size="sm"
+            variant="primary"
+            icon="mdi:login"
+            :disabled="
+              billingAuthStore.isBusy ||
+              billingAuthStore.status.state === 'vaultUnavailable' ||
+              billingAuthStore.status.isConfigured === false
+            "
+            @click="void billingAuthStore.signIn()"
+          >
+            {{ t('settings.billingSignIn') }}
+          </Button>
+          <Button
+            size="sm"
+            variant="neutral"
+            icon="mdi:account-circle-outline"
+            @click="navigate('account')"
+          >
+            {{ t('settings.accountTab') }}
+          </Button>
+        </div>
       </FieldRow>
 
       <template v-if="usesTranslationRules">
@@ -120,12 +135,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
 import { useI18n } from '../../composables/use-i18n'
 import { useSettingsContext } from '../../composables/use-settings-context'
-import useToast from '../../composables/use-toast'
 import { createTranslationSettingsModel } from '../../lib/translation/translation-settings-model'
+import { useBillingAuthStore } from '../../stores/billing-auth'
 import { useSecretsStore } from '../../stores/secrets'
 import Button from '../common/Button.vue'
 import FieldPromptTextArea from '../common/FieldPromptTextArea.vue'
@@ -135,20 +150,24 @@ import FieldSwitch from '../common/FieldSwitch.vue'
 import FieldTextArea from '../common/FieldTextArea.vue'
 import I18nText from '../common/I18nText.vue'
 import InlineAction from '../common/InlineAction.vue'
-import SecretKeyField from './SecretKeyField.vue'
-import SecretStorageNotice from './SecretStorageNotice.vue'
 import SettingsSection from './SettingsSection.vue'
 import SettingsTaskModel from './SettingsTaskModel.vue'
+import { llmSecretId } from '@tyco/shared'
 
 const { t } = useI18n()
 const { draft: userConfig, navigate } = useSettingsContext()
-const { toastError } = useToast()
+const billingAuthStore = useBillingAuthStore()
 const secretsStore = useSecretsStore()
+const hasBillingKey = computed(
+  () =>
+    billingAuthStore.isSignedIn ||
+    Object.hasOwn(secretsStore.secrets, llmSecretId('billing'))
+)
+onMounted(() => {
+  void billingAuthStore.refreshStatus().catch(() => undefined)
+})
 const {
   translation,
-  keyDraft,
-  providerSecretId,
-  hasProviderKey,
   glossaryText,
   usesTranslationRules,
   updateProvider,
@@ -156,17 +175,11 @@ const {
   updateGlossary,
   commitGlossary,
   updateVoiceCommand,
-  saveProviderKey,
-  removeProviderKey,
 } = createTranslationSettingsModel({
   getConfig: () => userConfig.value.translation,
   setConfig: (config) => {
     userConfig.value.translation = config
   },
-  hasSecret: (id) => Object.hasOwn(secretsStore.secrets, id),
-  setSecret: (id, value) => secretsStore.setSecret(id, value),
-  removeSecret: (id) => secretsStore.removeSecret(id),
-  notifyKeyError: (error) => toastError(error, 'settings.keySaveFailed'),
 })
 // An empty prompt starts collapsed each time the page opens.
 const qualityGatePromptOpen = ref(

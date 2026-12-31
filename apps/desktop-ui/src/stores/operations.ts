@@ -3,7 +3,7 @@ import { defineStore } from 'pinia'
 import {
   APP_CONFIG,
   commandAiMaxStepsOf,
-  TRANSLATION_SECRET_IDS,
+  llmSecretId,
   type LlmTask,
   type CommandConfig,
 } from '@tyco/shared'
@@ -193,19 +193,8 @@ export const useOperationsStore = defineStore('tools', () => {
       if (provider === 'llm') {
         return getLlmUnavailableReasonKey('translation')
       }
-      if (provider === 'deepl') {
-        return isSecretUsable(
-          secretsStore.secrets,
-          TRANSLATION_SECRET_IDS.deepl
-        )
-          ? undefined
-          : 'operations.noApiKey'
-      }
-      if (provider === 'google') {
-        return isSecretUsable(
-          secretsStore.secrets,
-          TRANSLATION_SECRET_IDS.google
-        )
+      if (provider === 'deepl' || provider === 'google') {
+        return isSecretUsable(secretsStore.secrets, llmSecretId('billing'))
           ? undefined
           : 'operations.noApiKey'
       }

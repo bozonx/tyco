@@ -1565,6 +1565,7 @@
     "billingSyncFailed": "Nu s-au putut încărca modelele din facturare",
     "sttBillingHint": "Modelele comerciale de recunoaștere vocală sunt rutate prin Billing folosind contul tău conectat.",
     "sttBillingKeyMissing": "Conectează-te la contul tău pentru a folosi transcrierea în cloud.",
+    "translationBillingKeyMissing": "Conectați-vă la cont pentru a utiliza traducerea automată în cloud.",
     "sttBillingNoModels": "Nu au fost încărcate modele de recunoaștere vocală încă. Apasă Actualizează pentru a le încărca din Billing.",
     "billingAccount": "Cont Billing",
     "billingSignIn": "Conectare",

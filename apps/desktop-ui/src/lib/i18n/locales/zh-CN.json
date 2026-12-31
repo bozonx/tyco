@@ -1565,6 +1565,7 @@
     "billingSyncFailed": "无法从计费网关加载模型",
     "sttBillingHint": "商业语音识别模型通过您已登录的 Billing 账户路由。",
     "sttBillingKeyMissing": "登录您的账号以使用云端转录。",
+    "translationBillingKeyMissing": "登录您的账户以使用云端机器翻译。",
     "sttBillingNoModels": "尚未加载语音识别模型。点击刷新以从 Billing 加载。",
     "billingAccount": "Billing 账户",
     "billingSignIn": "登录",

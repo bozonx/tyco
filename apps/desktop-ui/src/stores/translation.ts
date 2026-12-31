@@ -8,6 +8,7 @@ import { taskModelLimits } from '../lib/llm/llm-limits'
 import { clientLogger } from '../lib/logger'
 import { createSecretKeyProvider } from '../lib/net/secrets'
 import { createTauriTransport, tauriNetIpc } from '../lib/net/tauri-net'
+import { resolveBillingBaseUrl } from '../lib/stt/billing-stt-models'
 import { createTranslationActions } from '../lib/translation/translation-actions'
 import {
   createTranslationClient,
@@ -43,6 +44,8 @@ export const useTranslationStore = defineStore('translation', () => {
         ...normalizeTranslationConfig(desktopStore.userConfig?.translation),
         ...options.overrides,
       }),
+      getBillingBaseUrl: () =>
+        resolveBillingBaseUrl(desktopStore.userConfig, desktopStore.userData),
       getLlmLimits: () =>
         taskModelLimits(normalizeLlmConfig(desktopStore.userConfig?.llm), task),
       transport: createTauriTransport(tauriNetIpc),

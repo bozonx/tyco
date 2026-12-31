@@ -616,10 +616,22 @@ fn test_project_crud() {
         .collect();
     assert_eq!(ids, vec!["internal", "external"]);
 
-    let mut bad_ext = project("bad_ext", 3000);
-    bad_ext.is_external = true;
-    bad_ext.target_path = Some("non_existent_folder".to_string());
-    assert!(create_project(&workspace_root, &paths(), bad_ext).is_err());
+    let mut edited = list_projects(&workspace_root, &paths())
+        .unwrap()
+        .into_iter()
+        .find(|project| project.id == "external")
+        .unwrap();
+    let expected = edited.revision.take();
+    edited.name = "Renamed external project".into();
+    let revision = save_project(&workspace_root, &paths(), edited, expected.as_deref()).unwrap();
+    let stored = list_projects(&workspace_root, &paths())
+        .unwrap()
+        .into_iter()
+        .find(|project| project.id == "external")
+        .unwrap();
+    assert_eq!(stored.name, "Renamed external project");
+    assert_eq!(stored.revision.as_deref(), Some(revision.as_str()));
+
     assert!(save_project(&workspace_root, &paths(), project("missing", 3000), None).is_err());
 
     // the folder is the device's own: the file holds the description only

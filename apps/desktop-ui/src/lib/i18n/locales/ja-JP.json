@@ -1565,6 +1565,7 @@
     "billingSyncFailed": "課金ゲートウェイからモデルを取得できませんでした",
     "sttBillingHint": "商用の音声認識モデルはサインイン済みのBillingアカウント経由で利用されます。",
     "sttBillingKeyMissing": "クラウド文字起こしを使用するにはアカウントにサインインしてください。",
+    "translationBillingKeyMissing": "クラウド機械翻訳を使用するには、アカウントにサインインしてください。",
     "sttBillingNoModels": "音声認識モデルはまだ読み込まれていません。「更新」をクリックして Billing から読み込んでください。",
     "billingAccount": "Billingアカウント",
     "billingSignIn": "サインイン",

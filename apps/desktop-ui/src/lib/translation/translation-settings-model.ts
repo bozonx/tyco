@@ -1,7 +1,6 @@
 import { computed, ref, watch } from 'vue'
 
 import {
-  TRANSLATION_SECRET_IDS,
   isGlossaryTermKept,
   normalizeGlossaryEntry,
   normalizeGlossaryLanguage,
@@ -9,7 +8,6 @@ import {
   type TranslationGlossaryEntry,
 } from '@tyco/shared'
 
-import { createSecretKeyEditor } from '../settings/secret-key-editor'
 import { normalizeTranslationConfig } from './translation-config'
 
 /** A `code: text` part of a glossary line, e.g. `pt-BR: espaço` */
@@ -82,19 +80,8 @@ export function formatTranslationGlossary(
 export function createTranslationSettingsModel(deps: {
   getConfig: () => TranslationConfig
   setConfig: (config: TranslationConfig) => void
-  hasSecret: (id: string) => boolean
-  setSecret: (id: string, value: string) => Promise<void>
-  removeSecret: (id: string) => Promise<void>
-  notifyKeyError: (error: unknown) => void
 }) {
   const translation = computed(deps.getConfig)
-  const keyDraft = ref('')
-  const providerSecretId = computed(() =>
-    translation.value.provider === 'google'
-      ? TRANSLATION_SECRET_IDS.google
-      : TRANSLATION_SECRET_IDS.deepl
-  )
-  const hasProviderKey = computed(() => deps.hasSecret(providerSecretId.value))
   // The text being typed: unfinished lines stay in it, and it is reformatted
   // only on commit or when the glossary changes elsewhere
   const glossaryText = ref(
@@ -117,7 +104,6 @@ export function createTranslationSettingsModel(deps: {
     deps.setConfig(
       normalizeTranslationConfig({ ...translation.value, provider: value })
     )
-    keyDraft.value = ''
   }
   function updateQualityGate(value: string | number | undefined) {
     deps.setConfig(
@@ -142,29 +128,6 @@ export function createTranslationSettingsModel(deps: {
       ? [formatted, ...incompleteLines].filter(Boolean).join('\n')
       : formatted
   }
-  const keyEditor = createSecretKeyEditor({
-    getSecretId: () =>
-      translation.value.provider === 'llm' ? undefined : providerSecretId.value,
-    getDraft: () => keyDraft.value,
-    setDraft: (value) => {
-      keyDraft.value = value
-    },
-    setSecret: deps.setSecret,
-    removeSecret: deps.removeSecret,
-    reportError: deps.notifyKeyError,
-    onSaved: (value) => {
-      if (translation.value.provider === 'deepl')
-        deps.setConfig(
-          normalizeTranslationConfig({
-            ...translation.value,
-            providers: {
-              ...translation.value.providers,
-              deepl: { endpoint: value.endsWith(':fx') ? 'free' : 'pro' },
-            },
-          })
-        )
-    },
-  })
   const updateVoiceCommand = (isVoiceCommandEnabled: boolean) => {
     deps.setConfig(
       normalizeTranslationConfig({
@@ -173,14 +136,9 @@ export function createTranslationSettingsModel(deps: {
       })
     )
   }
-  const saveProviderKey = () => keyEditor.save()
-  const removeProviderKey = keyEditor.remove
 
   return {
     translation,
-    keyDraft,
-    providerSecretId,
-    hasProviderKey,
     glossaryText,
     usesTranslationRules,
     updateProvider,
@@ -188,7 +146,5 @@ export function createTranslationSettingsModel(deps: {
     updateGlossary,
     commitGlossary,
     updateVoiceCommand,
-    saveProviderKey,
-    removeProviderKey,
   }
 }

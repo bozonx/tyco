@@ -7,6 +7,7 @@ import type { LlmPrompt } from '../llm/llm-prompt'
 
 export interface TranslationClientDependencies {
   getConfig: () => TranslationConfig
+  getBillingBaseUrl?: () => string | undefined
   getLlmLimits?: () => { contextWindowTokens: number; maxOutputTokens: number }
   transport: Transport
   keys: KeyProvider

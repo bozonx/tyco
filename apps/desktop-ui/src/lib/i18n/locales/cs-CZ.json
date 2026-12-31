@@ -1565,6 +1565,7 @@
     "billingSyncFailed": "Nepodařilo se načíst modely z fakturace",
     "sttBillingHint": "Komerční modely rozpoznávání řeči jsou směrovány přes Billing pomocí vašeho přihlášeného účtu.",
     "sttBillingKeyMissing": "Přihlaste se ke svému účtu pro použití cloudového přepisu.",
+    "translationBillingKeyMissing": "Pro použití cloudového strojového překladu se přihlaste ke svému účtu.",
     "sttBillingNoModels": "Zatím nejsou načteny žádné modely rozpoznávání řeči. Kliknutím na Obnovit je načtete z Billing.",
     "billingAccount": "Účet Billing",
     "billingSignIn": "Přihlásit se",

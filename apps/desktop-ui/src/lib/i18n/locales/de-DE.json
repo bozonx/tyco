@@ -1565,6 +1565,7 @@
     "billingSyncFailed": "Modelle konnten nicht vom Billing geladen werden",
     "sttBillingHint": "Kommerzielle Spracherkennungsmodelle werden über Billing mit Ihrem angemeldeten Konto genutzt.",
     "sttBillingKeyMissing": "Melden Sie sich bei Ihrem Konto an, um die Cloud-Transkription zu nutzen.",
+    "translationBillingKeyMissing": "Melden Sie sich bei Ihrem Konto an, um die maschinelle Cloud-Übersetzung zu nutzen.",
     "sttBillingNoModels": "Noch keine Spracherkennungsmodelle geladen. Klicken Sie auf Aktualisieren, um sie von Billing zu laden.",
     "billingAccount": "Billing-Konto",
     "billingSignIn": "Anmelden",

@@ -1565,6 +1565,7 @@
     "billingSyncFailed": "Impossibile caricare i modelli dalla fatturazione",
     "sttBillingHint": "I modelli commerciali di riconoscimento vocale passano tramite Billing con il tuo account.",
     "sttBillingKeyMissing": "Accedi al tuo account per usare la trascrizione cloud.",
+    "translationBillingKeyMissing": "Accedi al tuo account per utilizzare la traduzione automatica nel cloud.",
     "sttBillingNoModels": "Nessun modello di riconoscimento vocale ancora caricato. Fai clic su Aggiorna per caricarli da Billing.",
     "billingAccount": "Account Billing",
     "billingSignIn": "Accedi",

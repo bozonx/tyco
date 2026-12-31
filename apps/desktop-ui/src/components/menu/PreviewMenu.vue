@@ -125,6 +125,7 @@ const providerLabel = computed(() => {
   const providerKeys: Record<string, string> = {
     deepl: 'settings.translationProviderDeepl',
     google: 'settings.translationProviderGoogle',
+    google_translate: 'settings.translationProviderGoogle',
     'google-translate': 'settings.translationProviderGoogle',
     llm: 'settings.translationProviderLlm',
   }

@@ -6,6 +6,8 @@ import {
 } from './translation-client'
 import { DEFAULT_USER_CONFIG, type TranslationConfig } from '@tyco/shared'
 
+const BILLING_BASE_URL = 'http://localhost:3011/api/v1'
+
 function config(overrides: Partial<TranslationConfig> = {}): TranslationConfig {
   return {
     ...DEFAULT_USER_CONFIG.translation,
@@ -61,26 +63,24 @@ describe('createTranslationClient', () => {
     expect(runLlm.mock.calls[1]?.[0].system).toContain('Use formal tone.')
   })
 
-  it('uses the selected machine provider and protects placeholders', async () => {
-    const send = vi.fn(() =>
+  it('routes Google Translate through Billing and protects placeholders', async () => {
+    const send = vi.fn((_url: URL | RequestInfo, _init?: RequestInit) =>
       Promise.resolve(
         new Response(
           JSON.stringify({
-            data: {
-              translations: [
-                {
-                  translatedText: 'Привет __TYCO_PROTECTED_0__',
-                  detectedSourceLanguage: 'en',
-                },
-              ],
-            },
+            translations: ['Привет __TYCO_PROTECTED_0__'],
+            detectedSourceLanguage: 'en',
+            provider: 'google_translate',
+            model: 'nmt',
+            usage: { characters: 26 },
           })
         )
       )
     )
     const client = createTranslationClient({
       getConfig: () => config({ provider: 'google' }),
-      keys: { get: () => Promise.resolve('secret') },
+      getBillingBaseUrl: () => BILLING_BASE_URL,
+      keys: { get: () => Promise.resolve('tyco-secret:llm.billing') },
       transport: { fetch: send, openSocket: vi.fn() },
       runLlm: vi.fn(),
     })
@@ -90,25 +90,148 @@ describe('createTranslationClient', () => {
     })
 
     expect(result.text).toBe('Привет {{name}}')
-    expect(result.provider).toBe('google-translate')
+    expect(result.provider).toBe('google_translate')
+    expect(result.model).toBe('nmt')
+    expect(result.detectedSourceLanguage).toBe('en')
     expect(send).toHaveBeenCalledOnce()
+    const [url, init] = send.mock.calls[0]!
+    expect(url).toBe(`${BILLING_BASE_URL}/translate`)
+    expect(init?.headers).toEqual({
+      'Content-Type': 'application/json',
+      Authorization: 'Bearer tyco-secret:llm.billing',
+    })
+    expect(JSON.parse(String(init?.body))).toEqual({
+      model: 'google_translate/nmt',
+      texts: ['Hello __TYCO_PROTECTED_0__'],
+      targetLanguage: 'ru',
+      format: 'text',
+    })
+  })
+
+  it('routes DeepL through Billing and passes explicit sourceLanguage', async () => {
+    const send = vi.fn((_url: URL | RequestInfo, _init?: RequestInit) =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            translations: ['Hola'],
+            detectedSourceLanguage: 'en',
+            provider: 'deepl',
+            model: 'quality_optimized',
+            usage: { characters: 5 },
+          })
+        )
+      )
+    )
+    const client = createTranslationClient({
+      getConfig: () => config({ provider: 'deepl' }),
+      getBillingBaseUrl: () => `${BILLING_BASE_URL}/`,
+      keys: { get: () => Promise.resolve('tyco-secret:llm.billing') },
+      transport: { fetch: send, openSocket: vi.fn() },
+      runLlm: vi.fn(),
+    })
+
+    const result = await client.translate('Hello', {
+      sourceLanguage: 'en-US',
+      targetLanguage: 'es-ES',
+    })
+
+    expect(result.text).toBe('Hola')
+    expect(result.provider).toBe('deepl')
+    expect(result.model).toBe('quality_optimized')
+    const [url, init] = send.mock.calls[0]!
+    expect(url).toBe(`${BILLING_BASE_URL}/translate`)
+    expect(JSON.parse(String(init?.body))).toEqual({
+      model: 'deepl/quality_optimized',
+      texts: ['Hello'],
+      sourceLanguage: 'en',
+      targetLanguage: 'es-ES',
+      format: 'text',
+    })
+  })
+
+  it('maps Billing error responses to typed LLM and AI errors', async () => {
+    const cases: Array<{ status: number; body: string; expectedKind: string }> =
+      [
+        {
+          status: 402,
+          body: JSON.stringify({ code: 'INSUFFICIENT_CREDITS' }),
+          expectedKind: 'insufficient_credits',
+        },
+        {
+          status: 403,
+          body: JSON.stringify({ code: 'ENTITLEMENT_DENIED' }),
+          expectedKind: 'entitlement_denied',
+        },
+        {
+          status: 401,
+          body: JSON.stringify({ code: 'INVALID_API_KEY' }),
+          expectedKind: 'auth',
+        },
+        {
+          status: 429,
+          body: JSON.stringify({ code: 'PROVIDER_RATE_LIMITED' }),
+          expectedKind: 'rate_limit',
+        },
+        {
+          status: 503,
+          body: JSON.stringify({ code: 'PROVIDER_FAILED' }),
+          expectedKind: 'provider_unavailable',
+        },
+      ]
+
+    for (const testCase of cases) {
+      const client = createTranslationClient({
+        getConfig: () => config({ provider: 'deepl' }),
+        getBillingBaseUrl: () => BILLING_BASE_URL,
+        keys: { get: () => Promise.resolve('tyco-secret:llm.billing') },
+        transport: {
+          fetch: vi.fn(
+            async () => new Response(testCase.body, { status: testCase.status })
+          ),
+          openSocket: vi.fn(),
+        },
+        runLlm: vi.fn(),
+      })
+
+      await expect(
+        client.translate('Hello', { targetLanguage: 'ru' })
+      ).rejects.toMatchObject({ kind: testCase.expectedKind })
+    }
+  })
+
+  it('fails with config error when billing base URL is missing', async () => {
+    const fetch = vi.fn()
+    const client = createTranslationClient({
+      getConfig: () => config({ provider: 'deepl' }),
+      getBillingBaseUrl: () => undefined,
+      keys: { get: () => Promise.resolve('tyco-secret:llm.billing') },
+      transport: { fetch, openSocket: vi.fn() },
+      runLlm: vi.fn(),
+    })
+
+    await expect(
+      client.translate('Hello', { targetLanguage: 'ru' })
+    ).rejects.toMatchObject({ kind: 'config' })
+    expect(fetch).not.toHaveBeenCalled()
   })
 
   it('sends long machine translations as separate provider requests', async () => {
     const send = vi.fn((_url: URL | RequestInfo, init?: RequestInit) => {
-      const body = JSON.parse(String(init?.body)) as { q: string[] }
+      const body = JSON.parse(String(init?.body)) as { texts: string[] }
       return Promise.resolve(
         new Response(
           JSON.stringify({
-            data: {
-              translations: body.q.map((text) => ({ translatedText: text })),
-            },
+            translations: body.texts,
+            provider: 'google_translate',
+            model: 'nmt',
+            usage: { characters: 10 },
           })
         )
       )
     })
     const client = createTranslationClient({
       getConfig: () => config({ provider: 'google' }),
+      getBillingBaseUrl: () => BILLING_BASE_URL,
       keys: { get: () => Promise.resolve('secret') },
       transport: { fetch: send, openSocket: vi.fn() },
       runLlm: vi.fn(),
@@ -120,9 +243,9 @@ describe('createTranslationClient', () => {
     expect(result.text).toBe(source)
     expect(send.mock.calls.length).toBeGreaterThan(1)
     for (const [, init] of send.mock.calls) {
-      const body = JSON.parse(String(init?.body)) as { q: string[] }
-      expect(body.q).toHaveLength(1)
-      expect(body.q[0]!.length).toBeLessThanOrEqual(4_500)
+      const body = JSON.parse(String(init?.body)) as { texts: string[] }
+      expect(body.texts).toHaveLength(1)
+      expect(body.texts[0]!.length).toBeLessThanOrEqual(4_500)
     }
   })
 
@@ -316,19 +439,21 @@ describe('LLM translation of protected text', () => {
 
 it('sends a machine translator plain text, not HTML', async () => {
   const send = vi.fn((_url: URL | RequestInfo, init?: RequestInit) => {
-    const body = JSON.parse(String(init?.body)) as { q: string[] }
+    const body = JSON.parse(String(init?.body)) as { texts: string[] }
     return Promise.resolve(
       new Response(
         JSON.stringify({
-          data: {
-            translations: body.q.map((text) => ({ translatedText: text })),
-          },
+          translations: body.texts,
+          provider: 'google_translate',
+          model: 'nmt',
+          usage: { characters: body.texts[0]?.length ?? 0 },
         })
       )
     )
   })
   const client = createTranslationClient({
     getConfig: () => config({ provider: 'google' }),
+    getBillingBaseUrl: () => BILLING_BASE_URL,
     keys: { get: () => Promise.resolve('secret') },
     transport: { fetch: send, openSocket: vi.fn() },
     runLlm: vi.fn(),
@@ -347,12 +472,16 @@ it('sends a machine translator the pieces between protected tokens after it brok
     async (_url: URL | RequestInfo, _init?: RequestInit) =>
       new Response(
         JSON.stringify({
-          data: { translations: [{ translatedText: 'Corrupted completely' }] },
+          translations: ['Corrupted completely'],
+          provider: 'google_translate',
+          model: 'nmt',
+          usage: { characters: 20 },
         })
       )
   )
   const client = createTranslationClient({
     getConfig: () => config({ provider: 'google' }),
+    getBillingBaseUrl: () => BILLING_BASE_URL,
     keys: { get: () => Promise.resolve('secret') },
     transport: { fetch: send, openSocket: vi.fn() },
     runLlm: vi.fn(),
@@ -363,10 +492,59 @@ it('sends a machine translator the pieces between protected tokens after it brok
   expect(result.text).toBe('Corrupted completely https://example.com')
   expect(send).toHaveBeenCalledTimes(2)
   const bodies = send.mock.calls.map(
-    ([, init]) => JSON.parse(String(init?.body)) as { q: string[] }
+    ([, init]) => JSON.parse(String(init?.body)) as { texts: string[] }
   )
-  expect(bodies[1]?.q).toEqual(['Hello '])
+  expect(bodies[1]?.texts).toEqual(['Hello '])
   expect(JSON.stringify(bodies)).not.toContain('example.com')
+})
+
+it('batches protected-token fallback pieces at 128 items per request', async () => {
+  const send = vi.fn(async (_url: URL | RequestInfo, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body)) as { texts: string[] }
+    if (
+      body.texts.length === 1 &&
+      body.texts[0]!.includes('__TYCO_PROTECTED_')
+    ) {
+      return new Response(
+        JSON.stringify({
+          translations: ['Corrupted'],
+          provider: 'google_translate',
+          model: 'nmt',
+          usage: { characters: 9 },
+        })
+      )
+    }
+    return new Response(
+      JSON.stringify({
+        translations: body.texts.map((text) => `[${text.trim()}]`),
+        provider: 'google_translate',
+        model: 'nmt',
+        usage: { characters: 10 },
+      })
+    )
+  })
+  const client = createTranslationClient({
+    getConfig: () => config({ provider: 'google' }),
+    getBillingBaseUrl: () => BILLING_BASE_URL,
+    keys: { get: () => Promise.resolve('secret') },
+    transport: { fetch: send, openSocket: vi.fn() },
+    runLlm: vi.fn(),
+  })
+
+  const source = Array.from(
+    { length: 130 },
+    (_, i) => `word${i} https://e.co/${i}`
+  ).join(' ')
+  const result = await client.translate(source, { targetLanguage: 'ru' })
+
+  expect(result.text).toContain('[word0]')
+  expect(result.text).toContain('[word129]')
+  expect(send.mock.calls.length).toBe(3)
+  const batchSizes = send.mock.calls.map(
+    ([, init]) =>
+      (JSON.parse(String(init?.body)) as { texts: string[] }).texts.length
+  )
+  expect(batchSizes).toEqual([1, 128, 2])
 })
 
 it('keeps the first translation when the review removes a URL', async () => {
@@ -402,9 +580,16 @@ it('uses the provider target for a glossary rule when the requested tag has none
           },
         ],
       }),
+    getBillingBaseUrl: () => BILLING_BASE_URL,
     keys: { get: async () => 'fake' },
     transport: {
-      fetch: async () => Response.json({ translations: [{ text: 'Space' }] }),
+      fetch: async () =>
+        Response.json({
+          translations: ['Space'],
+          provider: 'deepl',
+          model: 'quality_optimized',
+          usage: { characters: 12 },
+        }),
       openSocket: vi.fn(),
     },
     runLlm,
@@ -418,6 +603,7 @@ it('rejects an explicitly identical machine language pair before sending a reque
   const fetch = vi.fn()
   const client = createTranslationClient({
     getConfig: () => config({ provider: 'google' }),
+    getBillingBaseUrl: () => BILLING_BASE_URL,
     keys: { get: async () => 'fake' },
     transport: { fetch, openSocket: vi.fn() },
     runLlm: vi.fn(),
@@ -458,17 +644,14 @@ it('reviews the original machine translation pairs when line counts differ', asy
   const firstResult = 'Первая тема.'
   const secondResult = 'Вторая тема.\nПодробности.'
   const fetch = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
-    const { q } = JSON.parse(String(init?.body)) as { q: string[] }
+    const { texts } = JSON.parse(String(init?.body)) as { texts: string[] }
     return Response.json({
-      data: {
-        translations: [
-          {
-            translatedText: q[0].startsWith('First')
-              ? firstResult
-              : secondResult,
-          },
-        ],
-      },
+      translations: [
+        texts[0]!.startsWith('First') ? firstResult : secondResult,
+      ],
+      provider: 'google_translate',
+      model: 'nmt',
+      usage: { characters: texts[0]!.length },
     })
   })
   const runLlm = vi
@@ -477,6 +660,7 @@ it('reviews the original machine translation pairs when line counts differ', asy
     .mockResolvedValueOnce(secondResult)
   const client = createTranslationClient({
     getConfig: () => config({ provider: 'google', qualityGate: 'always' }),
+    getBillingBaseUrl: () => BILLING_BASE_URL,
     getLlmLimits: () => ({ contextWindowTokens: 8192, maxOutputTokens: 512 }),
     keys: { get: async () => 'fake' },
     transport: { fetch, openSocket: vi.fn() },

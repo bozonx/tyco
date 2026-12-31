@@ -1565,6 +1565,7 @@
     "billingSyncFailed": "Nem sikerült betölteni a modelleket a számlázásból",
     "sttBillingHint": "A kereskedelmi beszédfelismerő modellek a Billingen keresztül, a bejelentkezett fiókjával működnek.",
     "sttBillingKeyMissing": "Jelentkezzen be fiókjába a felhőalapú átíráshoz.",
+    "translationBillingKeyMissing": "Jelentkezzen be a fiókjába a felhőalapú gépi fordítás használatához.",
     "sttBillingNoModels": "Még nincsenek betöltve beszédfelismerő modellek. Kattints a Frissítés gombra a Billingből történő betöltéshez.",
     "billingAccount": "Billing-fiók",
     "billingSignIn": "Bejelentkezés",

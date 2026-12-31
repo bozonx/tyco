@@ -1565,6 +1565,7 @@
     "billingSyncFailed": "無法從計費閘道載入模型",
     "sttBillingHint": "商業語音辨識模型透過您已登入的 Billing 帳戶路由。",
     "sttBillingKeyMissing": "登入您的帳號以使用雲端轉錄。",
+    "translationBillingKeyMissing": "登入您的帳戶以使用雲端機器翻譯。",
     "sttBillingNoModels": "尚未載入語音辨識模型。按一下重新整理以從 Billing 載入。",
     "billingAccount": "Billing 帳戶",
     "billingSignIn": "登入",

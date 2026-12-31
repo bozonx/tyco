@@ -1565,6 +1565,7 @@
     "billingSyncFailed": "Nije moguće učitati modele iz naplate",
     "sttBillingHint": "Komercijalni modeli prepoznavanja govora koriste se putem Billinga s vašim prijavljenim računom.",
     "sttBillingKeyMissing": "Prijavite se na svoj račun za korištenje transkripcije u oblaku.",
+    "translationBillingKeyMissing": "Prijavite se na svoj račun kako biste koristili strojni prijevod u oblaku.",
     "sttBillingNoModels": "Modeli prepoznavanja govora još nisu učitani. Kliknite Osvježi za učitavanje iz Billinga.",
     "billingAccount": "Billing račun",
     "billingSignIn": "Prijava",

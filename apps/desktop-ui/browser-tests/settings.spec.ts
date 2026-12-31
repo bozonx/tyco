@@ -224,7 +224,13 @@ test('creates a project with Enter and explains invalid edits', async ({
     stored = { ...project, revision: 'r1' }
     return 'r1'
   })
+  let canSave = false
   desktop.handle('save_ai_project', ({ project }) => {
+    if (!canSave)
+      throw new FakeDesktopError({
+        code: 'ioError',
+        message: 'Project disk is full',
+      })
     stored = { ...project, revision: 'r2' }
     return 'r2'
   })
@@ -253,14 +259,20 @@ test('creates a project with Enter and explains invalid edits', async ({
   await name.fill('Renamed project')
   await generalTab(page).click()
   await expect(page.getByRole('radiogroup', { name: 'Theme' })).toBeVisible()
-  await expect.poll(() => desktop.callsOf('save_ai_project').length).toBe(1)
+  await expect(
+    page.getByText('Project disk is full', { exact: true })
+  ).toBeVisible()
+  expect(stored?.name).toBe('Browser project')
+  canSave = true
+  await page.getByRole('button', { name: 'Retry', exact: true }).click()
+  await expect.poll(() => stored?.name).toBe('Renamed project')
   expect(desktop.callsOf('create_ai_project')).toHaveLength(1)
-  expect(desktop.callsOf('save_ai_project')).toEqual([
+  expect(desktop.callsOf('save_ai_project').at(-1)).toEqual(
     expect.objectContaining({
       project: expect.objectContaining({ name: 'Renamed project' }),
       expectedRevision: 'r1',
-    }),
-  ])
+    })
+  )
 
   await page.reload()
   await page

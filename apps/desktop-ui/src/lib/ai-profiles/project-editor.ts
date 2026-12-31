@@ -1,11 +1,7 @@
 import { computed, ref } from 'vue'
 import type { AiProject } from '@tyco/shared'
 
-import {
-  createAutosave,
-  createAutosaveGroup,
-  type AutosaveTimers,
-} from '../settings/autosave'
+import { createAutosave, type AutosaveTimers } from '../settings/autosave'
 
 export type ProjectFields = Pick<
   AiProject,
@@ -61,10 +57,8 @@ export function createProjectEditor(deps: ProjectEditorDependencies) {
     save: async () => {
       revision = await deps.saveProject(fields(), revision)
     },
-  })
-  const autosaves = createAutosaveGroup({
-    parts: [autosave],
-    reportError: deps.reportError,
+    onError: (message) =>
+      deps.reportError(message, () => void autosave.flush()),
   })
 
   /** Fills the fields from a stored project, or clears them for a new one */
@@ -103,7 +97,7 @@ export function createProjectEditor(deps: ProjectEditorDependencies) {
         load(project)
     },
     change,
-    flush: autosaves.flush,
-    cancel: autosaves.cancel,
+    flush: autosave.flush,
+    cancel: autosave.cancel,
   }
 }

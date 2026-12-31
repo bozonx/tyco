@@ -1565,6 +1565,7 @@
     "billingSyncFailed": "Modeller faturalandırmadan yüklenemedi",
     "sttBillingHint": "Ticari konuşma tanıma modelleri, giriş yapılmış Billing hesabınız üzerinden yönlendirilir.",
     "sttBillingKeyMissing": "Bulut transkripsiyonunu kullanmak için hesabınıza giriş yapın.",
+    "translationBillingKeyMissing": "Bulut makine çevirisini kullanmak için hesabınızda oturum açın.",
     "sttBillingNoModels": "Henüz konuşma tanıma modeli yüklenmedi. Billing’den yüklemek için Yenile’ye tıklayın.",
     "billingAccount": "Billing hesabı",
     "billingSignIn": "Giriş yap",

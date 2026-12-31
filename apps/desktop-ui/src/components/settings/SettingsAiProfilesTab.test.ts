@@ -377,42 +377,50 @@ describe('SettingsAiProfilesTab.vue', () => {
     expect(context.navigate).not.toHaveBeenCalled()
   })
 
-  it('duplicates and deletes a profile through its menu', async () => {
+  async function chooseProfileAction(label: string) {
     store.profiles.push(profile({ id: 'writer', name: 'Writer' }))
     const wrapper = mountTab()
-    const item = wrapper.findComponent({ name: 'SettingsEntityItem' })
-    const menu = item.findComponent({ name: 'DropdownMenu' })
-    const items = menu.props('items') as Array<{
-      label: string
-      action: () => void
-    }>
-    expect(items.map((i) => i.label)).toEqual([
-      'settings.duplicateProfile',
-      'common.delete',
-    ])
-    expect((items[1] as { danger?: boolean }).danger).toBeFalsy()
+    const menu = wrapper
+      .getComponent({ name: 'SettingsEntityItem' })
+      .getComponent({ name: 'DropdownMenu' })
+    await menu.get('button').trigger('click')
+    const items = [
+      ...wrapper
+        .findAll('[role="menuitem"]')
+        .map(({ element }) => element as HTMLElement),
+      ...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+    ]
+    const action = items.find((item) => item.textContent?.trim() === label)
+    expect(action).toBeDefined()
+    if (label === 'common.delete')
+      expect(action!.classList.contains('is-danger')).toBe(false)
+    action!.click()
+    await flushPromises()
+    return wrapper
+  }
 
-    await items[0]!.action()
-    const duplicateConfirm = wrapper.get(
-      '[data-title="settings.duplicateProfile"]'
-    )
-    expect(duplicateConfirm.attributes('data-open')).toBe('true')
-    await duplicateConfirm.get('.confirm-yes').trigger('click')
+  it('opens the duplicate after confirming the profile menu action', async () => {
+    const wrapper = await chooseProfileAction('settings.duplicateProfile')
+    const confirm = wrapper.get('[data-title="settings.duplicateProfile"]')
+    expect(confirm.attributes('data-open')).toBe('true')
+    await confirm.get('.confirm-yes').trigger('click')
     await flushPromises()
     expect(store.duplicateProfile).toHaveBeenCalledWith(
       'writer',
       expect.any(String)
     )
     expect(context.navigate).toHaveBeenCalledWith('ai-profile:writer-copy')
+  })
 
-    await items[1]!.action()
-    await flushPromises()
+  it('asks before deleting a profile with chats through its menu', async () => {
+    const wrapper = await chooseProfileAction('common.delete')
     expect(store.countChats).toHaveBeenCalledWith('writer')
+    expect(store.deleteProfile).not.toHaveBeenCalled()
     const confirm = wrapper.get('[data-title="settings.deleteProfile"]')
     expect(confirm.attributes('data-open')).toBe('true')
     await confirm.get('.confirm-yes').trigger('click')
     await flushPromises()
-    expect(store.deleteProfile).toHaveBeenCalledWith('writer')
+    expect(store.deleteProfile).toHaveBeenCalledExactlyOnceWith('writer')
   })
 
   const projectMenu = (wrapper: ReturnType<typeof mountTab>, title: string) =>

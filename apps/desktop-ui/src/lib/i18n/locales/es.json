@@ -1565,6 +1565,7 @@
     "billingSyncFailed": "No se pudieron cargar los modelos de facturación",
     "sttBillingHint": "Los modelos comerciales de reconocimiento de voz se enrutan a través de Billing con tu cuenta.",
     "sttBillingKeyMissing": "Inicia sesión en tu cuenta para usar la transcripción en la nube.",
+    "translationBillingKeyMissing": "Inicia sesión en tu cuenta para usar la traducción automática en la nube.",
     "sttBillingNoModels": "Aún no se han cargado modelos de reconocimiento de voz. Pulsa Actualizar para cargarlos desde Billing.",
     "billingAccount": "Cuenta de Billing",
     "billingSignIn": "Iniciar sesión",
