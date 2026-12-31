@@ -1590,7 +1590,8 @@
     "llmLocalConnections": "Modelos locales",
     "llmLocalConnectionsHint": "Conecta servidores locales o propios como Ollama.",
     "billingEmailNotVerified": "Verifica tu dirección de correo electrónico para usar las funciones de facturación.",
-    "modelDeprecated": "Obsoleto"
+    "modelDeprecated": "Obsoleto",
+    "translationProviderUnavailableOnServer": "Este servicio de traducción no está configurado actualmente en el servidor."
   },
   "shortcuts": { "insertIntoEditor": "Insertar en el editor" },
   "theme": {
@@ -1673,7 +1674,6 @@
     "correctDescription": "Corrige la ortografía, la gramática y la puntuación con el LLM, sin el modo de corrección",
     "insert": "Insertar en la ventana",
     "insertDescription": "Escribe el texto en la ventana en la que estabas trabajando",
-    "noApiKey": "No se ha configurado ninguna clave de API para el proveedor de traducción",
     "noLlm": "No hay ningún modelo LLM asignado a esta tarea en la configuración de IA",
     "scriptDescription": "Ejecuta un comando de shell o un script tuyo",
     "styling": "Estilización de texto",
@@ -1683,10 +1683,11 @@
     "translate": "Traducir",
     "translateDescription": "Traduce el texto al idioma elegido en el comando",
     "webhookDescription": "Envía una solicitud HTTP, p. ej., a n8n o Home Assistant",
-    "profileTaskNoProfile": "Elige el perfil del comando."
+    "profileTaskNoProfile": "Elige el perfil del comando.",
+    "billingSignInRequired": "Inicia sesión en tu cuenta para usar el proveedor de traducción"
   },
   "translationErrors": {
-    "auth": "Error de autenticación. Comprueba tu clave de API o credenciales.",
+    "auth": "Error de autenticación. Vuelve a iniciar sesión en tu cuenta o revisa tus permisos de acceso.",
     "invalidRequest": "La solicitud de traducción no es válida o fue rechazada por el proveedor.",
     "quotaExceeded": "Cuota de traducción superada. Comprueba tu plan o saldo.",
     "unavailable": "El servicio de traducción no está disponible actualmente. Inténtalo de nuevo más tarde.",

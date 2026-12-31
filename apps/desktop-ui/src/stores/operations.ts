@@ -196,7 +196,7 @@ export const useOperationsStore = defineStore('tools', () => {
       if (provider === 'deepl' || provider === 'google') {
         return isSecretUsable(secretsStore.secrets, llmSecretId('billing'))
           ? undefined
-          : 'operations.noApiKey'
+          : 'operations.billingSignInRequired'
       }
       return undefined
     },

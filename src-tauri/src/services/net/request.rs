@@ -449,20 +449,10 @@ mod tests {
             },
         );
         secrets.insert(
-            "translation.google".into(),
+            "llm.query".into(),
             SecretEntry {
                 value: "t key/+".into(),
-                origins: vec!["https://translation.googleapis.com".into()],
-            },
-        );
-        secrets.insert(
-            "translation.deepl".into(),
-            SecretEntry {
-                value: "deepl-key".into(),
-                origins: vec![
-                    "https://api.deepl.com".into(),
-                    "https://api-free.deepl.com".into(),
-                ],
+                origins: vec!["https://generativelanguage.googleapis.com".into()],
             },
         );
         secrets.insert(
@@ -528,7 +518,7 @@ mod tests {
     fn fills_an_encoded_query_reference() {
         let prepared = prepare(
             Protocol::Http,
-            "https://translation.googleapis.com/language/translate/v2?key=tyco-secret%3Atranslation.google&x=1",
+            "https://generativelanguage.googleapis.com/v1beta/models?key=tyco-secret%3Allm.query&x=1",
             &[],
             &secrets(),
         )

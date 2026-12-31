@@ -18,14 +18,6 @@ const BUILTIN_ORIGINS: &[(&str, &[&str])] = &[
     ("llm.openai", &["https://api.openai.com"]),
     ("llm.anthropic", &["https://api.anthropic.com"]),
     ("llm.groq", &["https://api.groq.com"]),
-    (
-        "translation.google",
-        &["https://translation.googleapis.com"],
-    ),
-    (
-        "translation.deepl",
-        &["https://api.deepl.com", "https://api-free.deepl.com"],
-    ),
     ("web.jina", &["https://s.jina.ai", "https://r.jina.ai"]),
 ];
 

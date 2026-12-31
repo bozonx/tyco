@@ -27,6 +27,27 @@ const mocks = vi.hoisted(() => ({
   secrets: {} as Record<string, { origins: string[]; available: boolean }>,
   refreshStatus: vi.fn().mockResolvedValue(undefined),
   signIn: vi.fn().mockResolvedValue(null),
+  translationState: {
+    billingModels: [] as Array<{
+      id: string
+      provider: 'deepl' | 'google'
+      name: string
+    }>,
+    hasSyncedBillingModels: false,
+  },
+  syncBillingModels: vi.fn().mockResolvedValue(undefined),
+}))
+
+vi.mock('../../stores/translation', () => ({
+  useTranslationStore: () => ({
+    get billingModels() {
+      return mocks.translationState.billingModels
+    },
+    get hasSyncedBillingModels() {
+      return mocks.translationState.hasSyncedBillingModels
+    },
+    syncBillingModels: mocks.syncBillingModels,
+  }),
 }))
 
 vi.mock('../../stores/billing-auth', () => ({
@@ -68,6 +89,9 @@ describe('SettingsTranslationsTab.vue', () => {
     mocks.secrets = {}
     mocks.refreshStatus.mockClear()
     mocks.signIn.mockClear()
+    mocks.translationState.billingModels = []
+    mocks.translationState.hasSyncedBillingModels = false
+    mocks.syncBillingModels.mockClear()
   })
 
   const createConfig = (
@@ -77,7 +101,6 @@ describe('SettingsTranslationsTab.vue', () => {
     translation: {
       viewMode: 'split',
       provider: 'deepl',
-      providers: { deepl: { endpoint: 'free' } },
       qualityGate: 'off',
       glossary: [
         { term: 'foo', translation: 'bar' },
@@ -415,5 +438,73 @@ describe('SettingsTranslationsTab.vue', () => {
 
     await switchComponent.vm.$emit('update:modelValue', false)
     expect(context.draft.value.translation.isVoiceCommandEnabled).toBe(false)
+  })
+
+  it('shows billing prompt when stored billing key is unavailable', () => {
+    mocks.secrets = {
+      'llm.billing': { origins: ['http://localhost:3011'], available: false },
+    }
+    const wrapper = mount(SettingsTranslationsTab, {
+      global: {
+        provide: createTestSettingsContext(createConfig({ provider: 'deepl' }))
+          .provide,
+        stubs: {
+          SettingsSection: { template: '<section><slot /></section>' },
+          FieldRow: {
+            props: ['label'],
+            template:
+              '<div class="field-row-stub" :data-label="label"><slot /></div>',
+          },
+          FieldSelect: true,
+          FieldTextArea: true,
+        },
+      },
+    })
+
+    const rows = wrapper
+      .findAll('.field-row-stub')
+      .map((r) => r.attributes('data-label'))
+    expect(rows).toContain('settings.billingAccount')
+    expect(mocks.syncBillingModels).not.toHaveBeenCalled()
+  })
+
+  it('shows warning when synced server models do not include selected machine provider', () => {
+    mocks.billingAuthState.status = {
+      state: 'signedIn',
+      account: null,
+      isConfigured: true,
+    }
+    mocks.secrets = {
+      'llm.billing': { origins: ['http://localhost:3011'], available: true },
+    }
+    mocks.translationState.hasSyncedBillingModels = true
+    mocks.translationState.billingModels = [
+      { id: 'google_translate/nmt', provider: 'google', name: 'Google' },
+    ]
+    const wrapper = mount(SettingsTranslationsTab, {
+      global: {
+        provide: createTestSettingsContext(createConfig({ provider: 'deepl' }))
+          .provide,
+        stubs: {
+          InlineNotice: {
+            props: ['kind', 'message'],
+            template:
+              '<div class="notice-stub" :data-kind="kind">{{ message }}</div>',
+          },
+          SettingsSection: { template: '<section><slot /></section>' },
+          FieldRow: { template: '<div><slot /></div>' },
+          FieldSelect: true,
+          FieldTextArea: true,
+        },
+      },
+    })
+
+    const notice = wrapper.find('.notice-stub')
+    expect(notice.exists()).toBe(true)
+    expect(notice.attributes('data-kind')).toBe('warning')
+    expect(notice.text()).toBe(
+      'settings.translationProviderUnavailableOnServer'
+    )
+    expect(mocks.syncBillingModels).toHaveBeenCalledOnce()
   })
 })

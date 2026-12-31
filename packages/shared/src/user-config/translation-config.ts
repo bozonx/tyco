@@ -149,15 +149,8 @@ export const SHORTCUT_SLOT_KEYS = [
 export type ShortcutSlotKey = (typeof SHORTCUT_SLOT_KEYS)[number]
 export type ShortcutSlots<T> = Partial<Record<ShortcutSlotKey, T>>
 
-export interface DeeplTranslationSettings {
-  /** The API of a free key (ending in `:fx`) or of a paid one */
-  endpoint: 'free' | 'pro'
-}
-
 export interface TranslationConfig {
   provider: TranslationProvider
-  /** The settings of the machine translation services */
-  providers: { deepl: DeeplTranslationSettings }
   /**
    * When the LLM reviews a translation; its rule is
    * `llm.tasks.translation.qualityGateRule`

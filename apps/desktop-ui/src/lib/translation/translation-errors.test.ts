@@ -16,6 +16,13 @@ describe('translation errors', () => {
       { status: 456 }
     )
     expect(translationErrorKey(error)).toBe('translationErrors.quotaExceeded')
+    expect(
+      translationErrorKey(
+        new AiError('rate_limit', 'BYOK_PROVIDER_QUOTA_EXCEEDED', {
+          status: 429,
+        })
+      )
+    ).toBe('translationErrors.quotaExceeded')
   })
 
   it('maps unsupported language to translationErrors.unsupportedLanguage', () => {

@@ -11,7 +11,7 @@ const QUOTA_EXCEEDED_STATUS = 456
  * the API "requires billing to be enabled"
  */
 const QUOTA_PATTERN =
-  /\bquota\b|character limit|limit exceeded|resource[_ ]exhausted|\bbilling\b/i
+  /(?:^|[^a-z])quota(?:$|[^a-z])|character limit|limit exceeded|resource[_ ]exhausted|\bbilling\b/i
 const UNSUPPORTED_LANGUAGE_PATTERN =
   /(?:unsupported|not supported|does not support).*\blanguage\b|\blanguage\b.*(?:unsupported|not supported)/i
 

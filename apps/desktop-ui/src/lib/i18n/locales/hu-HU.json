@@ -1590,7 +1590,8 @@
     "llmLocalConnections": "Helyi modellek",
     "llmLocalConnectionsHint": "Csatlakoztasson helyi vagy saját kiszolgálókat, például Ollamát.",
     "billingEmailNotVerified": "Kérjük, erősítse meg e-mail-címét a számlázási funkciók használatához.",
-    "modelDeprecated": "Elavult"
+    "modelDeprecated": "Elavult",
+    "translationProviderUnavailableOnServer": "Ez a fordítási szolgáltatás jelenleg nincs konfigurálva a szerveren."
   },
   "shortcuts": { "insertIntoEditor": "Beillesztés a szerkesztőbe" },
   "theme": {
@@ -1673,7 +1674,6 @@
     "correctDescription": "Az LLM segítségével javítja a helyesírást, a nyelvtant és a központozást, a javítási mód nélkül",
     "insert": "Beillesztés az ablakba",
     "insertDescription": "Begépeli a szöveget az előzőleg aktív ablakba",
-    "noApiKey": "Nincs konfigurálva API-kulcs a fordítási szolgáltatóhoz",
     "noLlm": "Az MI-beállításokban ehhez a feladathoz nincs LLM-modell rendelve",
     "scriptDescription": "Shellparancsot vagy saját szkriptet futtat",
     "styling": "Szövegstilizálás",
@@ -1683,10 +1683,11 @@
     "translate": "Fordítás",
     "translateDescription": "A parancsban kiválasztott nyelvre fordítja a szöveget",
     "webhookDescription": "HTTP-kérést küld, pl. az n8n vagy a Home Assistant felé",
-    "profileTaskNoProfile": "Válaszd ki a parancs profilját."
+    "profileTaskNoProfile": "Válaszd ki a parancs profilját.",
+    "billingSignInRequired": "Jelentkezzen be a fiókjába a fordítási szolgáltató használatához"
   },
   "translationErrors": {
-    "auth": "A hitelesítés nem sikerült. Ellenőrizze az API-kulcsot.",
+    "auth": "A hitelesítés sikertelen. Jelentkezzen be újra a fiókjába, vagy ellenőrizze a hozzáférési jogosultságokat.",
     "invalidRequest": "A fordítási kérelem érvénytelen, vagy a szolgáltató elutasította.",
     "quotaExceeded": "A fordítási keret kimerült. Ellenőrizze előfizetését vagy keretét.",
     "unavailable": "A fordítási szolgáltatás jelenleg nem érhető el. Próbálja újra később.",

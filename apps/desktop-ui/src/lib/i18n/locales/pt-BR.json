@@ -1590,7 +1590,8 @@
     "llmLocalConnections": "Modelos locais",
     "llmLocalConnectionsHint": "Conecte servidores locais ou próprios como Ollama.",
     "billingEmailNotVerified": "Verifique seu endereço de e-mail para usar os recursos de cobrança.",
-    "modelDeprecated": "Descontinuado"
+    "modelDeprecated": "Descontinuado",
+    "translationProviderUnavailableOnServer": "Este serviço de tradução não está configurado no servidor no momento."
   },
   "shortcuts": { "insertIntoEditor": "Inserir no editor" },
   "theme": {
@@ -1673,7 +1674,6 @@
     "correctDescription": "Corrige ortografia, gramática e pontuação com o LLM, sem o modo de correção",
     "insert": "Inserir na janela",
     "insertDescription": "Digita o texto na janela em que você estava trabalhando",
-    "noApiKey": "Nenhuma chave de API configurada para o provedor de tradução",
     "noLlm": "Nenhum modelo LLM está atribuído a esta tarefa nas configurações de IA",
     "scriptDescription": "Executa um comando de shell ou um script seu",
     "styling": "Estilização de texto",
@@ -1683,10 +1683,11 @@
     "translate": "Traduzir",
     "translateDescription": "Traduz o texto para o idioma escolhido no comando",
     "webhookDescription": "Envia uma solicitação HTTP, ex.: para o n8n ou o Home Assistant",
-    "profileTaskNoProfile": "Escolha o perfil do comando."
+    "profileTaskNoProfile": "Escolha o perfil do comando.",
+    "billingSignInRequired": "Entre na sua conta para usar o provedor de tradução"
   },
   "translationErrors": {
-    "auth": "Falha na autenticação. Verifique sua chave de API.",
+    "auth": "Falha na autenticação. Entre novamente na sua conta ou verifique suas permissões de acesso.",
     "invalidRequest": "A solicitação de tradução é inválida ou foi rejeitada pelo provedor.",
     "quotaExceeded": "Cota de tradução excedida. Verifique seu plano ou limites.",
     "unavailable": "O serviço de tradução está temporariamente indisponível. Tente novamente mais tarde.",

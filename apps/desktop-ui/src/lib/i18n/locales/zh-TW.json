@@ -1590,7 +1590,8 @@
     "llmLocalConnections": "本機模型",
     "llmLocalConnectionsHint": "連線本機或自架伺服器（如 Ollama）。",
     "billingEmailNotVerified": "請驗證您的電子郵件地址以使用計費功能。",
-    "modelDeprecated": "已棄用"
+    "modelDeprecated": "已棄用",
+    "translationProviderUnavailableOnServer": "此翻譯服務目前未在伺服器上設定。"
   },
   "shortcuts": { "insertIntoEditor": "插入至編輯器" },
   "theme": {
@@ -1673,7 +1674,6 @@
     "correctDescription": "透過 LLM 修正拼字、文法與標點符號，不啟用校對模式",
     "insert": "插入至視窗",
     "insertDescription": "將文字輸入至您剛才操作的視窗中",
-    "noApiKey": "未為翻譯提供商設定 API 金鑰",
     "noLlm": "在 AI 設定中尚未為此任務指定 LLM 模型",
     "scriptDescription": "執行 Shell 命令或您自己的指令碼",
     "styling": "文字風格化",
@@ -1683,10 +1683,11 @@
     "translate": "翻譯",
     "translateDescription": "將文字翻譯為命令中指定的語言",
     "webhookDescription": "發送 HTTP 請求，例如傳送至 n8n 或 Home Assistant",
-    "profileTaskNoProfile": "請選擇指令的設定檔。"
+    "profileTaskNoProfile": "請選擇指令的設定檔。",
+    "billingSignInRequired": "請登入您的帳戶以使用翻譯服務"
   },
   "translationErrors": {
-    "auth": "身分驗證失敗。請檢查您的 API 金鑰或存取憑證。",
+    "auth": "驗證失敗。請重新登入帳戶或檢查存取權限。",
     "invalidRequest": "翻譯請求無效或被提供商拒絕。",
     "quotaExceeded": "已超出翻譯配額。請檢查您的方案或用量限制。",
     "unavailable": "翻譯服務目前無法使用。請稍後再試。",

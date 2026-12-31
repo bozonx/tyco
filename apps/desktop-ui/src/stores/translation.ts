@@ -1,14 +1,19 @@
 import { defineStore } from 'pinia'
-import type { TranslationConfig } from '@tyco/shared'
-import { markRaw } from 'vue'
+import { llmSecretId, type TranslationConfig } from '@tyco/shared'
+import { markRaw, ref } from 'vue'
 
 import { translate } from '../lib/i18n'
 import { normalizeLlmConfig } from '../lib/llm/llm-config'
 import { taskModelLimits } from '../lib/llm/llm-limits'
 import { clientLogger } from '../lib/logger'
-import { createSecretKeyProvider } from '../lib/net/secrets'
+import { createSecretKeyProvider, isSecretUsable } from '../lib/net/secrets'
 import { createTauriTransport, tauriNetIpc } from '../lib/net/tauri-net'
 import { resolveBillingBaseUrl } from '../lib/stt/billing-stt-models'
+import {
+  fetchBillingMtModels,
+  resolveBillingMtModelId,
+  type BillingMtModel,
+} from '../lib/translation/billing-mt-models'
 import { createTranslationActions } from '../lib/translation/translation-actions'
 import {
   createTranslationClient,
@@ -28,6 +33,35 @@ export const useTranslationStore = defineStore('translation', () => {
   const llmStore = useLlmStore()
   const secretsStore = useSecretsStore()
   const toast = useToastStore()
+  const transport = createTauriTransport(tauriNetIpc)
+  const billingModels = ref<BillingMtModel[]>([])
+  const hasSyncedBillingModels = ref(false)
+
+  async function syncBillingModels(): Promise<void> {
+    const baseUrl = resolveBillingBaseUrl(
+      desktopStore.userConfig,
+      desktopStore.userData
+    )
+    if (!baseUrl) return
+    const hasKey = isSecretUsable(secretsStore.secrets, llmSecretId('billing'))
+    if (!hasKey) return
+    try {
+      const synced = await fetchBillingMtModels({
+        fetch: transport.fetch,
+        baseUrl,
+        hasKey,
+      })
+      billingModels.value = synced
+      hasSyncedBillingModels.value = true
+    } catch (error) {
+      clientLogger.error(
+        'Could not sync billing MT models',
+        error,
+        'translation'
+      )
+    }
+  }
+
   /**
    * A client of the translation settings; `overrides` replaces some of them and
    * `task` is the LLM task that answers, e.g. for the dialog
@@ -46,9 +80,11 @@ export const useTranslationStore = defineStore('translation', () => {
       }),
       getBillingBaseUrl: () =>
         resolveBillingBaseUrl(desktopStore.userConfig, desktopStore.userData),
+      getBillingMtModel: (provider) =>
+        resolveBillingMtModelId(provider, billingModels.value),
       getLlmLimits: () =>
         taskModelLimits(normalizeLlmConfig(desktopStore.userConfig?.llm), task),
-      transport: createTauriTransport(tauriNetIpc),
+      transport,
       keys: createSecretKeyProvider(
         () => secretsStore.client.status(),
         translationKitSecretId
@@ -69,5 +105,12 @@ export const useTranslationStore = defineStore('translation', () => {
       toast.addToast(translate('toast.textNotSelected'), 'warn'),
   })
 
-  return { client: markRaw(client), actions: markRaw(actions), createClient }
+  return {
+    client: markRaw(client),
+    actions: markRaw(actions),
+    createClient,
+    billingModels,
+    hasSyncedBillingModels,
+    syncBillingModels,
+  }
 })

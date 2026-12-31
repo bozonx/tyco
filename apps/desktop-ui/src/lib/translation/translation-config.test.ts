@@ -18,7 +18,6 @@ describe('normalizeTranslationConfig', () => {
       normalizeTranslationConfig({
         provider: 'deepl',
         qualityGate: 'always',
-        providers: { deepl: { endpoint: 'pro' } },
         glossary: [
           { term: ' TyCo ', translation: 'TyCo' },
           { term: 'workspace', translation: ' рабочее пространство ' },
@@ -30,7 +29,6 @@ describe('normalizeTranslationConfig', () => {
       ...DEFAULT_USER_CONFIG.translation,
       provider: 'deepl',
       qualityGate: 'always',
-      providers: { deepl: { endpoint: 'pro' } },
       glossary: [
         { term: 'TyCo', translation: 'TyCo' },
         { term: 'workspace', translation: 'рабочее пространство' },

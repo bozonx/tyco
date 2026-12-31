@@ -1590,7 +1590,8 @@
     "llmLocalConnections": "Modele locale",
     "llmLocalConnectionsHint": "Conectează servere locale sau proprii precum Ollama.",
     "billingEmailNotVerified": "Vă rugăm să vă verificați adresa de e-mail pentru a utiliza funcțiile de facturare.",
-    "modelDeprecated": "Învechit"
+    "modelDeprecated": "Învechit",
+    "translationProviderUnavailableOnServer": "Acest serviciu de traducere nu este configurat momentan pe server."
   },
   "shortcuts": { "insertIntoEditor": "Inserează în editor" },
   "theme": {
@@ -1673,7 +1674,6 @@
     "correctDescription": "Corectează ortografia, gramatica și punctuația cu ajutorul LLM, fără modul de corectare",
     "insert": "Inserează în fereastră",
     "insertDescription": "Tastează textul în fereastra activă anterior",
-    "noApiKey": "Nu este configurată nicio cheie API pentru furnizorul de traducere",
     "noLlm": "În setările AI nu este atribuit niciun model LLM acestei sarcini",
     "scriptDescription": "Rulează o comandă shell sau un script propriu",
     "styling": "Stilizare text",
@@ -1683,10 +1683,11 @@
     "translate": "Tradu",
     "translateDescription": "Traduce textul în limba aleasă în comandă",
     "webhookDescription": "Trimite o cerere HTTP, de ex. către n8n sau Home Assistant",
-    "profileTaskNoProfile": "Alege profilul comenzii."
+    "profileTaskNoProfile": "Alege profilul comenzii.",
+    "billingSignInRequired": "Conectează-te la contul tău pentru a utiliza furnizorul de traducere"
   },
   "translationErrors": {
-    "auth": "Autentificarea a eșuat. Verificați cheia API.",
+    "auth": "Autentificarea a eșuat. Conectează-te din nou la contul tău sau verifică permisiunile de acces.",
     "invalidRequest": "Cererea de traducere este nevalidă sau a fost respinsă de furnizor.",
     "quotaExceeded": "Cota de traducere a fost depășită. Verificați planul sau limitele.",
     "unavailable": "Serviciul de traducere nu este disponibil în prezent. Încercați din nou mai târziu.",

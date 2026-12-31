@@ -1590,7 +1590,8 @@
     "llmLocalConnections": "Lokale Modelle",
     "llmLocalConnectionsHint": "Verbinden Sie lokale oder selbst gehostete Server wie Ollama.",
     "billingEmailNotVerified": "Bitte bestätigen Sie Ihre E-Mail-Adresse, um die Abrechnungsfunktionen zu nutzen.",
-    "modelDeprecated": "Veraltet"
+    "modelDeprecated": "Veraltet",
+    "translationProviderUnavailableOnServer": "Dieser Übersetzungsdienst ist derzeit auf dem Server nicht konfiguriert."
   },
   "shortcuts": { "insertIntoEditor": "In den Editor einfügen" },
   "theme": {
@@ -1673,7 +1674,6 @@
     "correctDescription": "Korrigiert Rechtschreibung, Grammatik und Zeichensetzung mit dem LLM, ohne den Korrekturmodus",
     "insert": "In das Fenster einfügen",
     "insertDescription": "Tippt den Text in das Fenster, in dem Sie gearbeitet haben",
-    "noApiKey": "Kein API-Schlüssel für den Übersetzungsanbieter konfiguriert",
     "noLlm": "In den KI-Einstellungen ist dieser Aufgabe kein LLM-Modell zugewiesen",
     "scriptDescription": "Führt einen Shell-Befehl oder ein eigenes Skript aus",
     "styling": "Textstilisierung",
@@ -1683,10 +1683,11 @@
     "translate": "Übersetzen",
     "translateDescription": "Übersetzt den Text in die im Befehl gewählte Sprache",
     "webhookDescription": "Sendet eine HTTP-Anfrage, z. B. an n8n oder Home Assistant",
-    "profileTaskNoProfile": "Wähle das Profil des Befehls."
+    "profileTaskNoProfile": "Wähle das Profil des Befehls.",
+    "billingSignInRequired": "Melden Sie sich bei Ihrem Konto an, um den Übersetzungsanbieter zu nutzen"
   },
   "translationErrors": {
-    "auth": "Authentifizierung fehlgeschlagen. Überprüfen Sie Ihren API-Schlüssel.",
+    "auth": "Authentifizierung fehlgeschlagen. Überprüfen Sie Ihre Anmeldung oder Ihre Zugriffsdaten.",
     "invalidRequest": "Die Übersetzungsanfrage ist ungültig oder wurde abgelehnt.",
     "quotaExceeded": "Übersetzungskontingent überschritten. Überprüfen Sie Ihr Guthaben.",
     "unavailable": "Der Übersetzungsdienst ist vorübergehend nicht verfügbar. Versuchen Sie es später erneut.",

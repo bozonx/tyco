@@ -269,21 +269,6 @@
       "type": "object",
       "properties": {
         "provider": { "enum": ["deepl", "google", "llm"], "default": "llm" },
-        "providers": {
-          "type": "object",
-          "properties": {
-            "deepl": {
-              "type": "object",
-              "properties": {
-                "endpoint": { "enum": ["free", "pro"], "default": "free" }
-              },
-              "required": ["endpoint"],
-              "default": { "endpoint": "free" }
-            }
-          },
-          "required": ["deepl"],
-          "default": { "deepl": { "endpoint": "free" } }
-        },
         "qualityGate": {
           "enum": ["off", "onProblems", "always"],
           "default": "off"
@@ -337,7 +322,6 @@
       },
       "required": [
         "provider",
-        "providers",
         "qualityGate",
         "glossary",
         "targetLanguages",

@@ -1590,7 +1590,8 @@
     "llmLocalConnections": "Lokální modely",
     "llmLocalConnectionsHint": "Připojte lokální nebo vlastní servery, například Ollama.",
     "billingEmailNotVerified": "Potvrďte prosím svou e-mailovou adresu, abyste mohli používat fakturační funkce.",
-    "modelDeprecated": "Zastaralé"
+    "modelDeprecated": "Zastaralé",
+    "translationProviderUnavailableOnServer": "Tato služba překladu není na serveru momentálně nakonfigurována."
   },
   "shortcuts": { "insertIntoEditor": "Vložit do editoru" },
   "theme": {
@@ -1673,7 +1674,6 @@
     "correctDescription": "Opraví pravopis, gramatiku a interpunkci pomocí LLM, bez režimu opravy",
     "insert": "Vložit do okna",
     "insertDescription": "Napíše text do dříve aktivního okna",
-    "noApiKey": "Pro poskytovatele překladu není nakonfigurován žádný klíč API",
     "noLlm": "V nastavení AI není této úloze přiřazen žádný model LLM",
     "scriptDescription": "Spustí příkaz shellu nebo váš skript",
     "styling": "Stylizace textu",
@@ -1683,10 +1683,11 @@
     "translate": "Přeložit",
     "translateDescription": "Přeloží text do jazyka vybraného v příkazu",
     "webhookDescription": "Pošle požadavek HTTP, např. do n8n nebo Home Assistant",
-    "profileTaskNoProfile": "Vyberte profil příkazu."
+    "profileTaskNoProfile": "Vyberte profil příkazu.",
+    "billingSignInRequired": "Pro použití poskytovatele překladu se přihlaste ke svému účtu"
   },
   "translationErrors": {
-    "auth": "Ověření selhalo. Zkontrolujte svůj klíč API nebo přístupové údaje.",
+    "auth": "Ověření selhalo. Zkontrolujte přihlášení k účtu nebo přístupová oprávnění.",
     "invalidRequest": "Požadavek na překlad je neplatný nebo byl zamítnut poskytovatelem.",
     "quotaExceeded": "Překročen limit překladů. Zkontrolujte svůj tarif nebo kredit.",
     "unavailable": "Překladatelská služba je v současné době nedostupná. Zkuste to znovu později.",

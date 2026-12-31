@@ -1590,7 +1590,8 @@
     "llmLocalConnections": "Local models",
     "llmLocalConnectionsHint": "Connect local or self-hosted servers such as Ollama.",
     "billingEmailNotVerified": "Please verify your email address to use Billing features.",
-    "modelDeprecated": "Deprecated"
+    "modelDeprecated": "Deprecated",
+    "translationProviderUnavailableOnServer": "This translation service is not currently configured on the server."
   },
   "shortcuts": { "insertIntoEditor": "Insert into editor" },
   "theme": {
@@ -1673,7 +1674,6 @@
     "correctDescription": "Fixes spelling, grammar and punctuation with the LLM, without the correction mode",
     "insert": "Insert into the window",
     "insertDescription": "Types the text into the window you were working in",
-    "noApiKey": "No API key configured for the translation provider",
     "noLlm": "No LLM model is assigned to this task in the AI settings",
     "scriptDescription": "Runs a shell command or a script of yours",
     "styling": "Text styling",
@@ -1683,10 +1683,11 @@
     "translate": "Translate",
     "translateDescription": "Translates the text into the language chosen in the command",
     "webhookDescription": "Sends an HTTP request, e.g. to n8n or Home Assistant",
-    "profileTaskNoProfile": "Choose the profile of the command."
+    "profileTaskNoProfile": "Choose the profile of the command.",
+    "billingSignInRequired": "Sign in to your account to use the translation provider"
   },
   "translationErrors": {
-    "auth": "Authentication failed. Check your API key or service credentials.",
+    "auth": "Authentication failed. Sign in to your account again or check your access permissions.",
     "invalidRequest": "Translation request is invalid or rejected by the provider.",
     "quotaExceeded": "Translation quota exceeded. Check your plan or billing limits.",
     "unavailable": "The translation service is currently unavailable. Try again later.",

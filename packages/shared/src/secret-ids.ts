@@ -7,11 +7,6 @@ import type { SttProvider } from './user-config/stt-config'
  */
 export const llmSecretId = (providerId: string): string => `llm.${providerId}`
 
-export const TRANSLATION_SECRET_IDS = {
-  deepl: 'translation.deepl',
-  google: 'translation.google',
-} as const
-
 export const sttSecretId = (provider: SttProvider): string =>
   provider === 'billing' ? llmSecretId('billing') : `stt.${provider}`
 

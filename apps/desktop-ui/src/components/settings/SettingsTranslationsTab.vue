@@ -20,6 +20,12 @@
         />
       </FieldRow>
 
+      <InlineNotice
+        v-if="isSelectedMachineProviderUnavailable"
+        kind="warning"
+        :message="t('settings.translationProviderUnavailableOnServer')"
+      />
+
       <FieldRow
         v-if="translation.provider !== 'llm' && !hasBillingKey"
         :label="t('settings.billingAccount')"
@@ -135,13 +141,15 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 
 import { useI18n } from '../../composables/use-i18n'
 import { useSettingsContext } from '../../composables/use-settings-context'
+import { isSecretUsable } from '../../lib/net/secrets'
 import { createTranslationSettingsModel } from '../../lib/translation/translation-settings-model'
 import { useBillingAuthStore } from '../../stores/billing-auth'
 import { useSecretsStore } from '../../stores/secrets'
+import { useTranslationStore } from '../../stores/translation'
 import Button from '../common/Button.vue'
 import FieldPromptTextArea from '../common/FieldPromptTextArea.vue'
 import FieldRow from '../common/FieldRow.vue'
@@ -150,6 +158,7 @@ import FieldSwitch from '../common/FieldSwitch.vue'
 import FieldTextArea from '../common/FieldTextArea.vue'
 import I18nText from '../common/I18nText.vue'
 import InlineAction from '../common/InlineAction.vue'
+import InlineNotice from '../common/InlineNotice.vue'
 import SettingsSection from './SettingsSection.vue'
 import SettingsTaskModel from './SettingsTaskModel.vue'
 import { llmSecretId } from '@tyco/shared'
@@ -158,13 +167,31 @@ const { t } = useI18n()
 const { draft: userConfig, navigate } = useSettingsContext()
 const billingAuthStore = useBillingAuthStore()
 const secretsStore = useSecretsStore()
+const translationStore = useTranslationStore()
 const hasBillingKey = computed(
   () =>
     billingAuthStore.isSignedIn ||
-    Object.hasOwn(secretsStore.secrets, llmSecretId('billing'))
+    isSecretUsable(secretsStore.secrets, llmSecretId('billing'))
+)
+const isSelectedMachineProviderUnavailable = computed(
+  () =>
+    translation.value.provider !== 'llm' &&
+    hasBillingKey.value &&
+    translationStore.hasSyncedBillingModels &&
+    !translationStore.billingModels.some(
+      (model) => model.provider === translation.value.provider
+    )
 )
 onMounted(() => {
   void billingAuthStore.refreshStatus().catch(() => undefined)
+  if (hasBillingKey.value) {
+    void translationStore.syncBillingModels()
+  }
+})
+watch(hasBillingKey, (ready) => {
+  if (ready) {
+    void translationStore.syncBillingModels()
+  }
 })
 const {
   translation,

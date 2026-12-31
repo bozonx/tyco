@@ -1590,7 +1590,8 @@
     "llmLocalConnections": "Modele lokalne",
     "llmLocalConnectionsHint": "Połącz lokalne lub własne serwery, takie jak Ollama.",
     "billingEmailNotVerified": "Potwierdź swój adres e-mail, aby korzystać z funkcji rozliczeń.",
-    "modelDeprecated": "Wycofany"
+    "modelDeprecated": "Wycofany",
+    "translationProviderUnavailableOnServer": "Ta usługa tłumaczenia nie jest obecnie skonfigurowana na serwerze."
   },
   "shortcuts": { "insertIntoEditor": "Wstaw do edytora" },
   "theme": {
@@ -1673,7 +1674,6 @@
     "correctDescription": "Poprawia pisownię, gramatykę i interpunkcję za pomocą LLM, bez trybu korekty",
     "insert": "Wstaw do okna",
     "insertDescription": "Wpisuje tekst w poprzednio aktywnym oknie",
-    "noApiKey": "Brak skonfigurowanego klucza API dla dostawcy tłumaczeń",
     "noLlm": "W ustawieniach AI nie przypisano modelu LLM do tego zadania",
     "scriptDescription": "Uruchamia polecenie powłoki lub Twój skrypt",
     "styling": "Stylizacja tekstu",
@@ -1683,10 +1683,11 @@
     "translate": "Tłumacz",
     "translateDescription": "Tłumaczy tekst na język wybrany w poleceniu",
     "webhookDescription": "Wysyła zapytanie HTTP, np. do n8n lub Home Assistant",
-    "profileTaskNoProfile": "Wybierz profil polecenia."
+    "profileTaskNoProfile": "Wybierz profil polecenia.",
+    "billingSignInRequired": "Zaloguj się na swoje konto, aby korzystać z dostawcy tłumaczeń"
   },
   "translationErrors": {
-    "auth": "Błąd uwierzytelniania. Sprawdź swój klucz API.",
+    "auth": "Uwierzytelnianie nie powiodło się. Zaloguj się ponownie na swoje konto lub sprawdź uprawnienia dostępu.",
     "invalidRequest": "Żądanie tłumaczenia jest nieprawidłowe lub zostało odrzucone przez dostawcę.",
     "quotaExceeded": "Przekroczono limit tłumaczeń. Sprawdź swój plan lub saldo.",
     "unavailable": "Usługa tłumaczenia jest obecnie niedostępna. Spróbuj ponownie później.",

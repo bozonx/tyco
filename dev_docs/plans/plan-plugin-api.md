@@ -500,7 +500,7 @@ FastNote: итог диктовки сразу в заметку).
 
 - `registerTranslationProvider({ id, label, languages(), translate({ text, source, target, format, signal }) })`
   — провайдер появляется в списке провайдеров перевода рядом с DeepL и Google
-  (`lib/translation/machine-providers.ts`). Встроенные провайдеры остаются в
+  (`lib/translation/machine-translation.ts`). Встроенные провайдеры остаются в
   ядре.
 - Провайдеры STT и LLM в плагинах не делаем: аудиопоток и тяжёлая интеграция с
   ai-kit, а реальной потребности нет.

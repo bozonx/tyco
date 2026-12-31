@@ -1590,7 +1590,8 @@
     "llmLocalConnections": "ローカルモデル",
     "llmLocalConnectionsHint": "Ollamaなどのローカルまたはセルフホストサーバーに接続します。",
     "billingEmailNotVerified": "請求機能を使用するにはメールアドレスを確認してください。",
-    "modelDeprecated": "非推奨"
+    "modelDeprecated": "非推奨",
+    "translationProviderUnavailableOnServer": "この翻訳サービスは現在サーバーで設定されていません。"
   },
   "shortcuts": { "insertIntoEditor": "エディターに挿入" },
   "theme": {
@@ -1673,7 +1674,6 @@
     "correctDescription": "校正モードを使用せずに、LLMでスペル、文法、句読点を修正します",
     "insert": "ウィンドウに挿入",
     "insertDescription": "作業していたウィンドウにテキストを入力します",
-    "noApiKey": "翻訳プロバイダーのAPIキーが設定されていません",
     "noLlm": "AI設定でこのタスクにLLMモデルが割り当てられていません",
     "scriptDescription": "シェルコマンドまたはスクリプトを実行します",
     "styling": "テキストスタイリング",
@@ -1683,10 +1683,11 @@
     "translate": "翻訳",
     "translateDescription": "コマンドで選択された言語にテキストを翻訳します",
     "webhookDescription": "n8nやHome AssistantなどにHTTPリクエストを送信します",
-    "profileTaskNoProfile": "コマンドのプロファイルを選んでください。"
+    "profileTaskNoProfile": "コマンドのプロファイルを選んでください。",
+    "billingSignInRequired": "翻訳プロバイダーを使用するにはアカウントにサインインしてください"
   },
   "translationErrors": {
-    "auth": "認証に失敗しました。APIキーまたはアクセス権限を確認してください。",
+    "auth": "認証に失敗しました。アカウントに再度サインインするか、アクセス権限を確認してください。",
     "invalidRequest": "翻訳リクエストが無効であるか、プロバイダーによって拒否されました。",
     "quotaExceeded": "翻訳利用枠の上限に達しました。プランまたは利用限度額を確認してください。",
     "unavailable": "翻訳サービスは現在利用できません。後でもう一度お試しください。",

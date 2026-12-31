@@ -68,8 +68,7 @@
         "qualityGate": "off",
         "glossary": [],
         "targetLanguages": { "q": "en-US" },
-        "viewMode": "split",
-        "providers": { "deepl": { "endpoint": "free" } }
+        "viewMode": "split"
       },
       "commands": [],
       "llm": {
@@ -243,7 +242,6 @@
         "glossary": [],
         "targetLanguages": { "q": "en-US" },
         "viewMode": "split",
-        "providers": { "deepl": { "endpoint": "free" } },
         "isVoiceCommandEnabled": true
       },
       "commands": [],
@@ -411,8 +409,7 @@
         "qualityGate": "off",
         "glossary": [],
         "targetLanguages": { "q": "en-US" },
-        "viewMode": "split",
-        "providers": { "deepl": { "endpoint": "free" } }
+        "viewMode": "split"
       },
       "commands": [],
       "llm": {
@@ -584,7 +581,6 @@
         "glossary": [],
         "targetLanguages": { "q": "en-US" },
         "viewMode": "split",
-        "providers": { "deepl": { "endpoint": "free" } },
         "isVoiceCommandEnabled": true
       },
       "commands": [],
@@ -785,8 +781,7 @@
         "qualityGate": "off",
         "glossary": [],
         "targetLanguages": { "q": "en-US" },
-        "viewMode": "split",
-        "providers": { "deepl": { "endpoint": "free" } }
+        "viewMode": "split"
       },
       "commands": [],
       "llm": {
@@ -950,7 +945,6 @@
         "glossary": [],
         "targetLanguages": { "q": "en-US" },
         "viewMode": "split",
-        "providers": { "deepl": { "endpoint": "free" } },
         "isVoiceCommandEnabled": true
       },
       "commands": [],
@@ -1155,8 +1149,7 @@
         "qualityGate": "off",
         "glossary": [{ "term": "word", "translation": "term" }],
         "targetLanguages": { "q": "en-US" },
-        "viewMode": "split",
-        "providers": { "deepl": { "endpoint": "free" } }
+        "viewMode": "split"
       },
       "commands": [],
       "llm": {
@@ -1325,7 +1318,6 @@
         "glossary": [{ "term": "word", "translation": "term" }],
         "targetLanguages": { "q": "en-US" },
         "viewMode": "split",
-        "providers": { "deepl": { "endpoint": "free" } },
         "isVoiceCommandEnabled": true
       },
       "commands": [],
@@ -1535,8 +1527,7 @@
         "qualityGate": "off",
         "glossary": [],
         "targetLanguages": { "q": "en-US" },
-        "viewMode": "split",
-        "providers": { "deepl": { "endpoint": "free" } }
+        "viewMode": "split"
       },
       "commands": [],
       "llm": {
@@ -1726,7 +1717,6 @@
         "glossary": [],
         "targetLanguages": { "q": "en-US" },
         "viewMode": "split",
-        "providers": { "deepl": { "endpoint": "free" } },
         "isVoiceCommandEnabled": true
       },
       "commands": [],
@@ -1929,8 +1919,7 @@
         "qualityGate": "off",
         "glossary": [],
         "targetLanguages": { "q": "en-US" },
-        "viewMode": "split",
-        "providers": { "deepl": { "endpoint": "free" } }
+        "viewMode": "split"
       },
       "commands": [],
       "llm": {
@@ -2094,7 +2083,6 @@
         "glossary": [],
         "targetLanguages": { "q": "en-US" },
         "viewMode": "split",
-        "providers": { "deepl": { "endpoint": "free" } },
         "isVoiceCommandEnabled": true
       },
       "commands": [],
@@ -2300,8 +2288,7 @@
         "qualityGate": "off",
         "glossary": [],
         "targetLanguages": { "q": "en-US" },
-        "viewMode": "split",
-        "providers": { "deepl": { "endpoint": "free" } }
+        "viewMode": "split"
       },
       "commands": [],
       "llm": {
@@ -2466,7 +2453,6 @@
         "glossary": [],
         "targetLanguages": { "q": "en-US" },
         "viewMode": "split",
-        "providers": { "deepl": { "endpoint": "free" } },
         "isVoiceCommandEnabled": true
       },
       "commands": [],
@@ -2677,8 +2663,7 @@
           "e": "en-US",
           "r": ""
         },
-        "viewMode": "split",
-        "providers": { "deepl": { "endpoint": "free" } }
+        "viewMode": "split"
       },
       "commands": [],
       "llm": {
@@ -2851,7 +2836,6 @@
         "glossary": [],
         "targetLanguages": { "q": "en-US", "w": "ru-RU" },
         "viewMode": "split",
-        "providers": { "deepl": { "endpoint": "free" } },
         "isVoiceCommandEnabled": true
       },
       "commands": [],
@@ -3064,8 +3048,7 @@
           { "term": "bare", "translation": "" }
         ],
         "targetLanguages": { "q": "en-US", "w": "ru-RU" },
-        "viewMode": "split",
-        "providers": { "deepl": { "endpoint": "free" } }
+        "viewMode": "split"
       },
       "commands": [],
       "llm": {
@@ -3241,7 +3224,6 @@
         ],
         "targetLanguages": { "q": "en-US", "w": "ru-RU" },
         "viewMode": "split",
-        "providers": { "deepl": { "endpoint": "free" } },
         "isVoiceCommandEnabled": true
       },
       "commands": [],
@@ -3440,8 +3422,7 @@
         "qualityGate": "off",
         "glossary": [],
         "targetLanguages": { "q": "en-US" },
-        "viewMode": "split",
-        "providers": { "deepl": { "endpoint": "free" } }
+        "viewMode": "split"
       },
       "commands": [
         {
@@ -3636,7 +3617,6 @@
         "glossary": [],
         "targetLanguages": { "q": "en-US" },
         "viewMode": "split",
-        "providers": { "deepl": { "endpoint": "free" } },
         "isVoiceCommandEnabled": true
       },
       "commands": [
@@ -3906,8 +3886,7 @@
         "qualityGate": "off",
         "glossary": [],
         "targetLanguages": { "q": "en-US" },
-        "viewMode": "split",
-        "providers": { "deepl": { "endpoint": "free" } }
+        "viewMode": "split"
       },
       "commands": [
         {
@@ -4118,7 +4097,6 @@
         "glossary": [],
         "targetLanguages": { "q": "en-US" },
         "viewMode": "split",
-        "providers": { "deepl": { "endpoint": "free" } },
         "isVoiceCommandEnabled": true
       },
       "commands": [

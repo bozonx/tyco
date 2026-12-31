@@ -81,7 +81,6 @@
   "windowInsertion": { "linux": { "pasteShortcut": "auto" } },
   "translation": {
     "provider": "llm",
-    "providers": { "deepl": { "endpoint": "free" } },
     "qualityGate": "off",
     "glossary": [],
     "targetLanguages": { "q": "en-US" },

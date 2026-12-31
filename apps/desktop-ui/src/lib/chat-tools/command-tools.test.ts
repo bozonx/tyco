@@ -478,7 +478,7 @@ describe('command-tools', () => {
 
   it('skips commands whose tool is missing or unavailable', async () => {
     const unavailableTool = mockTool({
-      getUnavailableReasonKey: () => 'operations.noApiKey',
+      getUnavailableReasonKey: () => 'operations.billingSignInRequired',
     })
     const warn = vi.fn()
     const provider = createCommandToolProvider({

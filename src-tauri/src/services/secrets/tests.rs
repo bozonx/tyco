@@ -127,7 +127,7 @@ fn an_empty_native_secret_is_unavailable_and_can_be_repaired() {
 fn builtin_id_gets_provider_origins() {
     let store = in_memory();
     store.set("llm.google", " key ", None).unwrap();
-    store.set("translation.deepl", " deepl-key ", None).unwrap();
+    store.set("web.jina", " jina-key ", None).unwrap();
 
     let snapshot = store.snapshot();
     let entry = snapshot.get("llm.google").unwrap();
@@ -137,8 +137,8 @@ fn builtin_id_gets_provider_origins() {
         vec!["https://generativelanguage.googleapis.com"]
     );
     assert_eq!(
-        snapshot.get("translation.deepl").unwrap().origins,
-        vec!["https://api.deepl.com", "https://api-free.deepl.com"]
+        snapshot.get("web.jina").unwrap().origins,
+        vec!["https://s.jina.ai", "https://r.jina.ai"]
     );
 }
 

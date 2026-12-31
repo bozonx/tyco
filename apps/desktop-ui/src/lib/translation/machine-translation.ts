@@ -5,6 +5,10 @@ import {
 } from '@bozonx/ai-kit/translate'
 import { llmSecretId, type TranslationConfig } from '@tyco/shared'
 
+import {
+  DEFAULT_BILLING_MT_MODELS,
+  type MachineTranslationProvider,
+} from './billing-mt-models'
 import { LlmError } from '../llm/llm-client'
 import { chunkProtectedTranslationText } from './protected-text'
 import {
@@ -24,11 +28,6 @@ const PROTECTED_TOKEN_PATTERN = /(_*__TYCO_PROTECTED_\d+__)/
 /** A piece between protected tokens worth sending: it holds a word */
 const isTranslatablePiece = (piece: string) =>
   !PROTECTED_TOKEN_PATTERN.test(piece) && /[\p{L}\p{N}]/u.test(piece)
-
-const BILLING_MT_MODELS = {
-  deepl: 'deepl/quality_optimized',
-  google: 'google_translate/nmt',
-} as const
 
 /** The secret used for machine translation requests (always Billing) */
 export const translationKitSecretId = (): string => llmSecretId('billing')
@@ -118,17 +117,27 @@ export async function translateWithMachine(
   glossary: GlossaryEntry[],
   reviewChunkLimit?: number
 ): Promise<FirstPass> {
+  const machineProvider: MachineTranslationProvider =
+    config.provider === 'deepl' ? 'deepl' : 'google'
   const billingProvider =
-    config.provider === 'deepl' ? 'deepl' : 'google_translate'
+    machineProvider === 'deepl' ? 'deepl' : 'google_translate'
   const billingModel =
-    config.provider === 'deepl'
-      ? BILLING_MT_MODELS.deepl
-      : BILLING_MT_MODELS.google
+    deps.getBillingMtModel?.(machineProvider) ??
+    DEFAULT_BILLING_MT_MODELS[machineProvider]
   const baseUrl = normalizeBillingBaseUrl(deps.getBillingBaseUrl?.())
   if (!baseUrl) {
     throw new LlmError('config', 'Billing gateway URL is not configured')
   }
-  const apiKey = await deps.keys.get('billing')
+  let apiKey: string
+  try {
+    apiKey = await deps.keys.get('billing')
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    throw new AiError('auth', message || 'Not signed in to Billing', {
+      provider: billingProvider,
+      status: 401,
+    })
+  }
   if (!apiKey) {
     throw new AiError('auth', 'Not signed in to Billing', {
       provider: billingProvider,
@@ -173,6 +182,7 @@ export async function translateWithMachine(
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${apiKey}`,
+          'X-Billing-Byok-Mode': 'auto',
         },
         body: JSON.stringify({
           model: billingModel,

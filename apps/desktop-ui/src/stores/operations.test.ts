@@ -88,7 +88,9 @@ describe('translator availability', () => {
     secrets.secrets = {}
 
     const tool = useOperationsStore().get('core.translate')
-    expect(tool?.getUnavailableReasonKey?.()).toBe('operations.noApiKey')
+    expect(tool?.getUnavailableReasonKey?.()).toBe(
+      'operations.billingSignInRequired'
+    )
 
     secrets.secrets = {
       [llmSecretId('billing')]: { available: true, origins: [] },

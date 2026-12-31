@@ -1590,7 +1590,8 @@
     "llmLocalConnections": "Modèles locaux",
     "llmLocalConnectionsHint": "Connectez des serveurs locaux ou auto-hébergés comme Ollama.",
     "billingEmailNotVerified": "Veuillez vérifier votre adresse e-mail pour utiliser les fonctionnalités de facturation.",
-    "modelDeprecated": "Obsolète"
+    "modelDeprecated": "Obsolète",
+    "translationProviderUnavailableOnServer": "Ce service de traduction n’est actuellement pas configuré sur le serveur."
   },
   "shortcuts": { "insertIntoEditor": "Insérer dans l’éditeur" },
   "theme": {
@@ -1673,7 +1674,6 @@
     "correctDescription": "Corrige l’orthographe, la grammaire et la ponctuation avec le LLM, sans le mode correction",
     "insert": "Insérer dans la fenêtre",
     "insertDescription": "Tape le texte dans la fenêtre où vous travailliez",
-    "noApiKey": "Aucune clé d'API n'est configurée pour le fournisseur de traduction",
     "noLlm": "Aucun modèle LLM n’est attribué à cette tâche dans les paramètres IA",
     "scriptDescription": "Exécute une commande shell ou un de vos scripts",
     "styling": "Stylisation de texte",
@@ -1683,10 +1683,11 @@
     "translate": "Traduire",
     "translateDescription": "Traduit le texte dans la langue choisie dans la commande",
     "webhookDescription": "Envoie une requête HTTP, par ex. à n8n ou Home Assistant",
-    "profileTaskNoProfile": "Choisissez le profil de la commande."
+    "profileTaskNoProfile": "Choisissez le profil de la commande.",
+    "billingSignInRequired": "Connectez-vous à votre compte pour utiliser le fournisseur de traduction"
   },
   "translationErrors": {
-    "auth": "Échec de l’authentification. Vérifiez votre clé API.",
+    "auth": "Échec de l’authentification. Reconnectez-vous à votre compte ou vérifiez vos droits d’accès.",
     "invalidRequest": "La demande de traduction est invalide ou rejetée par le fournisseur.",
     "quotaExceeded": "Quota de traduction dépassé. Vérifiez votre forfait ou vos limites.",
     "unavailable": "Le service de traduction est actuellement indisponible. Réessayez plus tard.",

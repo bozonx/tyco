@@ -13,7 +13,6 @@ function config(overrides: Partial<TranslationConfig> = {}): TranslationConfig {
     ...DEFAULT_USER_CONFIG.translation,
     provider: 'llm',
     qualityGate: 'off',
-    providers: { deepl: { endpoint: 'free' } },
     glossary: [],
     ...overrides,
   }
@@ -99,6 +98,7 @@ describe('createTranslationClient', () => {
     expect(init?.headers).toEqual({
       'Content-Type': 'application/json',
       Authorization: 'Bearer tyco-secret:llm.billing',
+      'X-Billing-Byok-Mode': 'auto',
     })
     expect(JSON.parse(String(init?.body))).toEqual({
       model: 'google_translate/nmt',
@@ -213,6 +213,57 @@ describe('createTranslationClient', () => {
       client.translate('Hello', { targetLanguage: 'ru' })
     ).rejects.toMatchObject({ kind: 'config' })
     expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('maps a thrown key provider error to auth AiError', async () => {
+    const fetch = vi.fn()
+    const client = createTranslationClient({
+      getConfig: () => config({ provider: 'deepl' }),
+      getBillingBaseUrl: () => BILLING_BASE_URL,
+      keys: {
+        get: () =>
+          Promise.reject(
+            new Error('No API key configured for provider "billing"')
+          ),
+      },
+      transport: { fetch, openSocket: vi.fn() },
+      runLlm: vi.fn(),
+    })
+
+    await expect(
+      client.translate('Hello', { targetLanguage: 'ru' })
+    ).rejects.toMatchObject({ kind: 'auth', status: 401 })
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('uses getBillingMtModel when provided', async () => {
+    const send = vi.fn((_url: URL | RequestInfo, _init?: RequestInit) =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            translations: ['Привет'],
+            provider: 'deepl',
+            model: 'latency_optimized',
+            usage: { characters: 5 },
+          })
+        )
+      )
+    )
+    const client = createTranslationClient({
+      getConfig: () => config({ provider: 'deepl' }),
+      getBillingBaseUrl: () => BILLING_BASE_URL,
+      getBillingMtModel: () => 'deepl/latency_optimized',
+      keys: { get: () => Promise.resolve('tyco-secret:llm.billing') },
+      transport: { fetch: send, openSocket: vi.fn() },
+      runLlm: vi.fn(),
+    })
+
+    const result = await client.translate('Hello', { targetLanguage: 'ru' })
+
+    expect(result.model).toBe('latency_optimized')
+    expect(JSON.parse(String(send.mock.calls[0]?.[1]?.body))).toMatchObject({
+      model: 'deepl/latency_optimized',
+    })
   })
 
   it('sends long machine translations as separate provider requests', async () => {

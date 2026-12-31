@@ -1590,7 +1590,8 @@
     "llmLocalConnections": "Lokalni modeli",
     "llmLocalConnectionsHint": "Povežite lokalne ili vlastite poslužitelje poput Ollame.",
     "billingEmailNotVerified": "Potvrdite svoju adresu e-pošte kako biste koristili značajke naplate.",
-    "modelDeprecated": "Zastarjelo"
+    "modelDeprecated": "Zastarjelo",
+    "translationProviderUnavailableOnServer": "Ova usluga prevođenja trenutačno nije konfigurirana na poslužitelju."
   },
   "shortcuts": { "insertIntoEditor": "Umetni u uređivač" },
   "theme": {
@@ -1673,7 +1674,6 @@
     "correctDescription": "Ispravlja pravopis, gramatiku i interpunkciju pomoću LLM-a, bez načina ispravka",
     "insert": "Umetni u prozor",
     "insertDescription": "Upisuje tekst u prethodno aktivni prozor",
-    "noApiKey": "Nije konfiguriran API ključ za pružatelja prijevoda",
     "noLlm": "U AI postavkama ovom zadatku nije dodijeljen LLM model",
     "scriptDescription": "Pokreće naredbu ljuske ili vašu skriptu",
     "styling": "Stiliziranje teksta",
@@ -1683,10 +1683,11 @@
     "translate": "Prevedi",
     "translateDescription": "Prevodi tekst na jezik odabran u naredbi",
     "webhookDescription": "Šalje HTTP zahtjev, npr. prema n8n ili Home Assistantu",
-    "profileTaskNoProfile": "Odaberite profil naredbe."
+    "profileTaskNoProfile": "Odaberite profil naredbe.",
+    "billingSignInRequired": "Prijavite se na svoj račun kako biste koristili pružatelja prijevoda"
   },
   "translationErrors": {
-    "auth": "Provjera autentičnosti nije uspjela. Provjerite API ključ.",
+    "auth": "Provjera autentičnosti nije uspjela. Ponovno se prijavite na svoj račun ili provjerite dopuštenja pristupa.",
     "invalidRequest": "Zahtjev za prijevod nije valjan ili ga je pružatelj odbio.",
     "quotaExceeded": "Premašena je kvota prijevoda. Provjerite svoj plan ili limite.",
     "unavailable": "Usluga prevođenja trenutno nije dostupna. Pokušajte ponovno kasnije.",
