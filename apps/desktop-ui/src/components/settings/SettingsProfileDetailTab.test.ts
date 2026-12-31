@@ -1,7 +1,8 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { type AiProfile, type AiProject } from '@tyco/shared'
+import { type AiProfile, type AiProject, DESKTOP_EVENTS } from '@tyco/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { reactive } from 'vue'
+import { useAiProfilesStore } from '../../stores/ai-profiles'
+import { FakeDesktopError } from '../../test/fake-desktop-backend'
 
 import { createTestSettingsContext } from '../../test/settings-context'
 import SettingsProfileDetailTab from './SettingsProfileDetailTab.vue'
@@ -22,10 +23,6 @@ vi.mock('../../composables/use-toast', () => ({
   default: () => ({ toastError }),
 }))
 
-const profiles = vi.hoisted(() => ({ store: null as unknown }))
-vi.mock('../../stores/ai-profiles', () => ({
-  useAiProfilesStore: () => profiles.store,
-}))
 vi.mock('../../stores/secrets', () => ({
   useSecretsStore: () => ({ secrets: {} }),
 }))
@@ -39,58 +36,44 @@ const profile = (): AiProfile => ({
   updatedAt: 1,
 })
 
-function createStore() {
-  const state = reactive({
-    profiles: [profile()] as AiProfile[],
-    projects: [] as AiProject[],
-    isLoaded: true,
-    profileStorageRevisions: {} as Record<string, number>,
-  })
-  return Object.assign(state, {
-    getProfile: (id: string) => state.profiles.find((item) => item.id === id),
-    createProfile: vi.fn(async () => ({ id: 'created' })),
-    duplicateProfile: vi.fn(async () => ({ id: 'copy' })),
-    updateProfile: vi.fn(async () => {}),
-    readSoul: vi.fn(async () => 'Be kind'),
-    readSoulWithRevision: vi.fn(async () => ({
-      content: 'Be kind',
-      revision: 's1',
-    })),
-    writeSoul: vi.fn(async () => 's2'),
-    profileConflicts: {} as Record<string, unknown>,
-    resolveProfileConflict: vi.fn(async () => {}),
-    refreshProfile: vi.fn(
-      async (): Promise<AiProfile | undefined> => undefined
-    ),
-    openWorkspaceDir: vi.fn(async () => {}),
-    countChats: vi.fn(async () => 3),
-    deleteProfile: vi.fn(async () => {}),
-  })
-}
-
 describe('SettingsProfileDetailTab.vue', () => {
   let desktop: TestDesktop
+  let stored: AiProfile
+  let projects: AiProject[]
+  let context: ReturnType<typeof createTestSettingsContext>
 
   beforeEach(async () => {
     desktop = await loadFakeDesktop()
-  })
-
-  afterEach(() => desktop.dispose())
-
-  let store: ReturnType<typeof createStore>
-  let context: ReturnType<typeof createTestSettingsContext>
-  beforeEach(() => {
-    store = createStore()
-    profiles.store = store
+    stored = profile()
+    projects = []
+    desktop.backend.handle('list_ai_profiles', () => [stored])
+    desktop.backend.handle('list_ai_projects', () => projects)
+    desktop.backend.handle('get_ai_profile', () => stored)
+    desktop.backend.handle('read_ai_profile_soul', () => ({
+      content: 'Be kind',
+      revision: 's1',
+    }))
+    desktop.backend.handle('create_ai_profile', () => 'r1')
+    desktop.backend.handle('save_ai_profile', ({ profile }) => {
+      stored = profile
+      return 'r2'
+    })
+    await useAiProfilesStore().loadAll()
+    desktop.backend.calls.length = 0
     context = createTestSettingsContext()
   })
-  afterEach(() => toastError.mockReset())
+
+  afterEach(() => {
+    desktop.dispose()
+    toastError.mockReset()
+  })
 
   const mountTab = (profileId = 'writer') =>
     mount(SettingsProfileDetailTab, {
       props: { profileId },
       global: {
         provide: context.provide,
+        plugins: [desktop.pinia],
         stubs: {
           SettingsProfileToolsSection: true,
           SettingsProfileMemorySection: true,
@@ -113,8 +96,9 @@ describe('SettingsProfileDetailTab.vue', () => {
           item.attributes('title')?.includes(label)
       )!
 
-  it('shows the profile folder relative to its workspace', () => {
-    store.profiles[0]!.id = 'workspace:writer'
+  it('shows the profile folder relative to its workspace', async () => {
+    stored.id = 'workspace:writer'
+    await useAiProfilesStore().loadAll()
     const wrapper = mountTab('workspace:writer')
 
     expect(wrapper.get('.path-display-text').attributes('title')).toBe(
@@ -138,16 +122,18 @@ describe('SettingsProfileDetailTab.vue', () => {
     await flushPromises()
     // the folder is made by the app, not typed
     expect(wrapper.findAll('input')).toHaveLength(1)
-    expect(store.createProfile).toHaveBeenCalledWith({
-      name: 'Editor',
+    const [created] = desktop.backend.callsOf('create_ai_profile')
+    expect(created).toMatchObject({
+      profile: { name: 'Editor', projectPermissions: {} },
       soul: 'settings.profileDefaultSoul',
-      settings: {},
     })
-    expect(context.navigate).toHaveBeenCalledWith('ai-profile:created')
+    expect(context.navigate).toHaveBeenCalledWith(
+      `ai-profile:${created!.profile.id}`
+    )
   })
 
   it('shows explicit connections and removes the permission on disconnect', async () => {
-    store.projects.push(
+    projects.push(
       {
         id: 'docs',
         name: 'Docs',
@@ -157,9 +143,10 @@ describe('SettingsProfileDetailTab.vue', () => {
       },
       { id: 'site', name: 'Site', isExternal: true, createdAt: 1, updatedAt: 1 }
     )
-    store.profiles[0]!.projectPermissions = {
+    stored.projectPermissions = {
       docs: { read: 'allow', write: 'deny', delete: 'deny' },
     }
+    await useAiProfilesStore().loadAll()
     const wrapper = mountTab()
     await flushPromises()
     // the projects decide on the files: there is no switch for them
@@ -177,17 +164,14 @@ describe('SettingsProfileDetailTab.vue', () => {
       expect.objectContaining({ id: 'site' }),
     ])
     await list.vm.$emit('change', 'docs', undefined)
-    expect(store.updateProfile).not.toHaveBeenCalled()
+    expect(desktop.backend.callsOf('save_ai_profile')).toEqual([])
     expect(wrapper.find('.confirm').text()).toContain(
       'settings.disconnectProfileProjectConfirm'
     )
     await wrapper.find('.confirm-yes').trigger('click')
     await flushPromises()
-    expect(store.updateProfile).toHaveBeenLastCalledWith(
-      'writer',
-      { projectPermissions: {} },
-      undefined
-    )
+    expect(stored.projectPermissions).toEqual({})
+    expect(desktop.backend.callsOf('save_ai_profile')).toHaveLength(1)
     await list.vm.$emit('open', 'docs')
     expect(context.navigate).toHaveBeenCalledWith('ai-project:docs')
   })
@@ -199,12 +183,16 @@ describe('SettingsProfileDetailTab.vue', () => {
   })
 
   it('reports a failed creation', async () => {
-    store.createProfile.mockRejectedValueOnce(new Error('Disk full'))
+    desktop.backend.handle('create_ai_profile', () => {
+      throw new FakeDesktopError({ code: 'ioError', message: 'Disk full' })
+    })
     const wrapper = mountTab('new')
     await wrapper.get('input').setValue('Editor')
     await wrapper.get('form').trigger('submit')
     await flushPromises()
-    expect(toastError).toHaveBeenCalledWith(new Error('Disk full'))
+    expect(toastError).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'Disk full' })
+    )
     expect(context.navigate).not.toHaveBeenCalled()
   })
 
@@ -216,13 +204,19 @@ describe('SettingsProfileDetailTab.vue', () => {
   })
 
   it('opens the profile folder and reports failures', async () => {
-    store.openWorkspaceDir.mockRejectedValueOnce(new Error('No folder'))
+    desktop.backend.handle('open_ai_workspace_location', () => {
+      throw new FakeDesktopError({ code: 'ioError', message: 'No folder' })
+    })
     const wrapper = mountTab()
     await flushPromises()
     await button(wrapper, 'settings.openProfileFolder').trigger('click')
     await flushPromises()
-    expect(store.openWorkspaceDir).toHaveBeenCalledWith('writer')
-    expect(toastError).toHaveBeenCalledWith(new Error('No folder'))
+    expect(desktop.backend.callsOf('open_ai_workspace_location')).toEqual([
+      { profileId: 'writer' },
+    ])
+    expect(toastError).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'No folder' })
+    )
   })
 
   it('rereads the profile when the window comes back', async () => {
@@ -230,23 +224,27 @@ describe('SettingsProfileDetailTab.vue', () => {
     await flushPromises()
     window.dispatchEvent(new Event('focus'))
     await flushPromises()
-    expect(store.refreshProfile).toHaveBeenCalledWith('writer')
+    expect(desktop.backend.callsOf('get_ai_profile')).toContainEqual({
+      id: 'writer',
+    })
   })
 
   it('refreshes a clean SOUL field on a storage event without a profile revision change', async () => {
     const wrapper = mountTab()
     await flushPromises()
-    store.refreshProfile.mockImplementation(async () => store.profiles[0])
-    store.readSoulWithRevision.mockResolvedValue({
+    desktop.backend.handle('read_ai_profile_soul', () => ({
       content: 'Remote instructions',
       revision: 's2',
+    }))
+    await desktop.emit(DESKTOP_EVENTS.STORAGE_CHANGED, {
+      paths: [],
+      workspaceChanges: [{ workspaceId: '', path: 'profiles/writer/SOUL.md' }],
     })
-    store.profileStorageRevisions.writer = 1
     await flushPromises()
     expect(
       wrapper.findComponent({ name: 'FieldPromptTextArea' }).props('modelValue')
     ).toBe('Remote instructions')
-    expect(store.writeSoul).not.toHaveBeenCalled()
+    expect(desktop.backend.callsOf('write_ai_profile_soul')).toEqual([])
     wrapper.unmount()
   })
 

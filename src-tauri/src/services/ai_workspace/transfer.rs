@@ -132,6 +132,20 @@ fn check_other_workspace(from_root: &Path, to_root: &Path) -> Result<(), AppErro
 /// workspaces and of the chat history, and forgets the memory reads and the chat
 /// index of the old profile.
 pub fn move_profile(from_root: &Path, to_root: &Path, id: &str) -> Result<MovedEntity, AppError> {
+    move_profile_with_cleanup(
+        from_root,
+        to_root,
+        id,
+        crate::services::storage::watcher::remove_tree,
+    )
+}
+
+fn move_profile_with_cleanup(
+    from_root: &Path,
+    to_root: &Path,
+    id: &str,
+    remove_source: impl FnOnce(&Path) -> Result<(), AppError>,
+) -> Result<MovedEntity, AppError> {
     check_other_workspace(from_root, to_root)?;
     let source = existing_profile_dir(from_root, id)?;
     check_links(&source)?;
@@ -148,7 +162,7 @@ pub fn move_profile(from_root: &Path, to_root: &Path, id: &str) -> Result<MovedE
     })?;
     // the copy is in place: a failure now leaves the profile in both workspaces,
     // never in none
-    crate::services::storage::watcher::remove_tree(&source)?;
+    remove_source(&source)?;
     Ok(MovedEntity { id: new_id })
 }
 
@@ -304,6 +318,32 @@ mod tests {
             fs::read_to_string(to.join("profiles/profile-aaaaaaaa/SOUL.md")).unwrap(),
             "soul"
         );
+    }
+
+    #[test]
+    fn a_failed_source_removal_leaves_both_profile_copies() {
+        let dir = TestDir::new("transfer-profile-source-removal");
+        let (from, to) = (dir.join("from"), dir.join("to"));
+        let id = "profile-aaaaaaaa";
+        create_profile(&from, profile(id), "Keep these instructions").unwrap();
+        let relative_file = format!("profiles/{id}/workspace/note.md");
+        fs::write(from.join(&relative_file), "Keep this note").unwrap();
+
+        let error = move_profile_with_cleanup(&from, &to, id, |source| {
+            assert_eq!(source, from.join("profiles").join(id));
+            assert_eq!(get_profile(&to, id).unwrap().id, id);
+            Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied).into())
+        })
+        .unwrap_err();
+        assert!(matches!(error, AppError::Io(_)));
+
+        for root in [&from, &to] {
+            assert_eq!(get_profile(root, id).unwrap().id, id);
+            assert_eq!(
+                fs::read_to_string(root.join(&relative_file)).unwrap(),
+                "Keep this note"
+            );
+        }
     }
 
     #[test]

@@ -3,6 +3,11 @@ import type { AiProfile, AiProject } from '@tyco/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
 
+import {
+  loadFakeDesktop,
+  type TestDesktop,
+} from '../../test/install-fake-desktop'
+import { useSettingsSessionStore } from '../../stores/settings-session'
 import { createTestSettingsContext } from '../../test/settings-context'
 import SettingsProjectDetailTab from './SettingsProjectDetailTab.vue'
 
@@ -16,14 +21,6 @@ vi.mock('../../composables/use-toast', () => ({
 }))
 
 const projects = vi.hoisted(() => ({ store: null as unknown }))
-// the page has no settings session here: its draft is saved when it unmounts
-vi.mock('../../composables/use-settings-draft', async () => {
-  const { onBeforeUnmount } = await import('vue')
-  return {
-    useSettingsDraft: (flush: () => Promise<boolean>) =>
-      onBeforeUnmount(() => void flush()),
-  }
-})
 vi.mock('../../stores/ai-profiles', () => ({
   useAiProfilesStore: () => projects.store,
 }))
@@ -80,11 +77,14 @@ function createStore() {
 describe('SettingsProjectDetailTab.vue', () => {
   let store: ReturnType<typeof createStore>
   let context: ReturnType<typeof createTestSettingsContext>
-  beforeEach(() => {
+  let desktop: TestDesktop
+  beforeEach(async () => {
+    desktop = await loadFakeDesktop()
     store = createStore()
     projects.store = store
     context = createTestSettingsContext()
   })
+  afterEach(() => desktop.dispose())
   afterEach(() => toastError.mockReset())
 
   const mountTab = (projectId = 'notes') =>
@@ -93,6 +93,7 @@ describe('SettingsProjectDetailTab.vue', () => {
       props: { projectId },
       global: {
         provide: context.provide,
+        plugins: [desktop.pinia],
         stubs: {
           SettingsProjectConvertDialog: true,
           ConfirmModal: {
@@ -258,6 +259,16 @@ describe('SettingsProjectDetailTab.vue', () => {
     await flushPromises()
     expect(store.saveProject).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'notes', name: 'Renamed' })
+    )
+  })
+
+  it('flushes pending project edits through the settings session', async () => {
+    const wrapper = mountTab()
+    await wrapper.get('input').setValue('Pending project name')
+
+    await expect(useSettingsSessionStore().flushAll()).resolves.toBe(true)
+    expect(store.saveProject).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: 'notes', name: 'Pending project name' })
     )
   })
 
