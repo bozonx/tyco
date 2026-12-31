@@ -615,6 +615,11 @@ try {
     },
     profileId,
   })
+  await invoke('touch_ai_project', { id: projectId })
+  const activeProject = (await invoke('list_ai_projects')).find(
+    (/** @type {{ id: string }} */ project) => project.id === projectId
+  )
+  assert.ok(activeProject?.lastUsedAt >= timestamps.createdAt)
   await request('DELETE', `/session/${session}`)
   session = undefined
   await startSession()
@@ -646,13 +651,11 @@ try {
     write: 'allow',
     delete: 'ask',
   })
-  const restoredProjects = await invoke('list_ai_projects')
-  assert.equal(
-    restoredProjects.find(
-      (/** @type {{ id: string }} */ project) => project.id === projectId
-    )?.name,
-    'Smoke notes'
+  const restoredProject = (await invoke('list_ai_projects')).find(
+    (/** @type {{ id: string }} */ project) => project.id === projectId
   )
+  assert.equal(restoredProject?.name, 'Smoke notes')
+  assert.equal(restoredProject?.lastUsedAt, activeProject.lastUsedAt)
   assert.equal(
     (await invoke('read_ai_profile_soul', { id: profileId })).content,
     'Write concise notes.'

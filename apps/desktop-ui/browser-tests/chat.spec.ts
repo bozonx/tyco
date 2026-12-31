@@ -594,3 +594,92 @@ test('uses project access from settings in the next profile chat request', async
   await expect.poll(() => profile.projectPermissions).toEqual({})
   expect(await send()).not.toContain('projects/docs')
 })
+
+test('uses the new project path in a file call in the same chat turn', async ({
+  page,
+  desktop,
+}) => {
+  const llm = installLlm(desktop)
+  desktop.userConfig.isInDevelopment = true
+  desktop.userConfig.llm.models[0]!.canUseTools = true
+  const profile = {
+    id: 'writer',
+    name: 'Project writer',
+    modelId: 'browser-model',
+    memoryMode: 'off' as const,
+    projectPermissions: {},
+    createdAt: 1,
+    updatedAt: 1,
+  }
+  let project: import('@tyco/shared').AiProject | undefined
+  desktop.handle('list_ai_profiles', () => [profile])
+  desktop.handle('get_ai_profile', () => profile)
+  desktop.handle('read_ai_profile_soul', () => ({ content: '', revision: '' }))
+  desktop.handle('list_ai_projects', () => (project ? [project] : []))
+  desktop.handle('list_ai_file_roots', () =>
+    project
+      ? [
+          {
+            path: 'projects/drafts',
+            name: project.name,
+            read: 'allow',
+            write: 'allow',
+            delete: 'ask',
+          },
+        ]
+      : []
+  )
+  desktop.handle('run_ai_project_create', ({ name }) => {
+    project = {
+      id: 'drafts',
+      name,
+      isExternal: false,
+      createdAt: 1,
+      updatedAt: 1,
+    }
+    return project
+  })
+  desktop.handle('run_ai_file_tool', () => ({
+    operation: 'listDir',
+    path: 'projects/drafts',
+    entries: [],
+    isTruncated: false,
+  }))
+
+  await page.goto('/')
+  await page
+    .getByRole('banner')
+    .getByRole('button', { name: 'Project writer', exact: true })
+    .click()
+  await page
+    .getByRole('textbox', { name: 'Enter text...' })
+    .fill('Create a project named Drafts and list its files')
+  await page.getByRole('button', { name: 'Send message', exact: true }).click()
+  await llm.start()
+  expect(llm.requests[0]!.body).toContain('create_project')
+  await llm.toolCall('create_project', { name: 'Drafts' })
+  await page.getByRole('button', { name: 'Allow', exact: true }).click()
+
+  await llm.start(1)
+  expect(llm.requests[1]!.body).toContain('projects/drafts/')
+  await llm.toolCall(
+    'list_files',
+    { path: 'projects/drafts/' },
+    1,
+    'list-drafts'
+  )
+  await llm.start(2)
+  expect(desktop.callsOf('run_ai_file_tool')).toContainEqual(
+    expect.objectContaining({
+      request: expect.objectContaining({
+        operation: 'listDir',
+        path: 'projects/drafts/',
+      }),
+    })
+  )
+  await llm.chunk('Drafts is ready.', 2)
+  await llm.finish(2)
+  await expect(
+    page.getByRole('paragraph').filter({ hasText: 'Drafts is ready.' })
+  ).toBeVisible()
+})

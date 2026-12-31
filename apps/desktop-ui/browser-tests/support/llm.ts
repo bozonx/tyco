@@ -102,7 +102,12 @@ export function installLlm(desktop: FakeDesktop, seedConfig = true) {
         headers: [['content-type', 'text/event-stream']],
       })
     },
-    async toolCall(name: string, input: Record<string, unknown>, index = 0) {
+    async toolCall(
+      name: string,
+      input: Record<string, unknown>,
+      index = 0,
+      callId = 'browser-call'
+    ) {
       const { channel } = await requestAt(index)
       await send(channel, {
         id: 'browser-tool-response',
@@ -117,7 +122,7 @@ export function installLlm(desktop: FakeDesktop, seedConfig = true) {
               tool_calls: [
                 {
                   index: 0,
-                  id: 'browser-call',
+                  id: callId,
                   type: 'function',
                   function: { name, arguments: JSON.stringify(input) },
                 },
