@@ -620,6 +620,18 @@ try {
     (/** @type {{ id: string }} */ project) => project.id === projectId
   )
   assert.ok(activeProject?.lastUsedAt >= timestamps.createdAt)
+  // WebDriver may terminate the process before its shutdown callbacks run.
+  await waitFor(async () => {
+    const file = (await readdir(home, { recursive: true })).find((path) =>
+      /(?:^|[/\\])project-activity\.json$/.test(path)
+    )
+    if (!file) return false
+    /** @type {Record<string, Record<string, number>>} */
+    const workspaces = JSON.parse(await readFile(resolve(home, file), 'utf8'))
+    return Object.values(workspaces).some(
+      (projects) => projects?.[projectId] === activeProject.lastUsedAt
+    )
+  }, 'project activity saved to disk')
   await request('DELETE', `/session/${session}`)
   session = undefined
   await startSession()
