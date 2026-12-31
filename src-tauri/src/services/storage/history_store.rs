@@ -279,6 +279,7 @@ pub fn apply_editor_history_settings_on_startup(
     clear_session_files(app);
     // no recording runs yet: what a previous run left joins the history first
     if let Err(error) = dialogs::app_dialog_dirs(app).and_then(|dirs| {
+        dialogs::recover_dialog_promotions(&dirs)?;
         super::recordings::settle_leftovers(&dirs.recordings, |id, file| {
             dialogs::mark_recovered_recording_incomplete(&dirs, id, file)
         })

@@ -431,6 +431,7 @@ pub fn rename_dialog(dirs: &DialogDirs, id: &str, title: &str) -> Result<(), App
 /// Removes `dialogs/<id>.json` and returns the dialog so the UI can offer Undo.
 /// Its recording folder stays on disk until `release_dialog_recordings` runs.
 pub fn delete_dialog(dirs: &DialogDirs, id: &str) -> Result<Option<Dialog>, AppError> {
+    recordings::validate_dialog_id(id)?;
     let removed = match read_dialog(&dirs.dialogs, id) {
         Ok(dialog) => dialog,
         Err(error) => {
@@ -438,6 +439,7 @@ pub fn delete_dialog(dirs: &DialogDirs, id: &str) -> Result<Option<Dialog>, AppE
             None
         }
     };
+    remove_promotion(&promotion_root(dirs).join(id))?;
     remove_dialog_files(&dirs.dialogs, &[id.to_owned()])?;
     Ok(removed)
 }
@@ -471,6 +473,7 @@ pub fn discard_recording(dirs: &DialogDirs, dialog_id: &str, file: &str) -> Resu
 /// Removes all saved dialogs, their index, and all recording folders.
 pub fn clear_dialogs(dirs: &DialogDirs) -> Result<(), AppError> {
     super::user_data::ensure_write_allowed(&dirs.dialogs)?;
+    remove_promotion(&promotion_root(dirs))?;
     for (_, path) in super::user_files::list_own_files(&dirs.dialogs, |name| {
         dialog_file_id(Path::new(name)).is_some()
     })? {
@@ -534,6 +537,9 @@ pub(super) fn store_session_dialog(
     policy: DialogHistoryPolicy,
     dialog: &Dialog,
 ) -> Result<Vec<String>, AppError> {
+    if policy.is_session {
+        return Ok(Vec::new());
+    }
     let id = recordings::validate_dialog_id(&dialog.id)?;
     validate_dialog_recordings(dialog)?;
     if recordings::is_dialog_writing(id) {
@@ -541,36 +547,173 @@ pub(super) fn store_session_dialog(
             "The dialog {id} is still being recorded"
         )));
     }
-    let mut moved = Vec::new();
-    let result = (|| {
-        for name in &dialog.recording_files {
-            if let Some(from) =
+    let staging = promotion_root(dirs).join(id);
+    let manifest = staging.join("promotion.json");
+    if !manifest.try_exists()? {
+        let files = dialog
+            .recording_files
+            .iter()
+            .filter_map(|name| {
                 recordings::regular_recording_file(&session_recordings.shared, id, name)
-            {
-                let to = dirs.recordings.shared.join(id).join(name);
-                recordings::publish(&from, &to)?;
-                moved.push((from, to));
+                    .map(|path| (name, path))
+            })
+            .collect::<Vec<_>>();
+        for (name, _) in &files {
+            if dirs.recordings.shared.join(id).join(name).try_exists()? {
+                return Err(AppError::Failed(format!(
+                    "Recording already exists: {name}"
+                )));
             }
         }
-        save_dialog(dirs, policy, dialog.clone())
-    })();
-    match result {
-        Ok(removed) => {
-            let _ = std::fs::remove_dir(session_recordings.shared.join(id));
-            Ok(removed)
+        remove_promotion(&staging)?;
+        crate::services::atomic_file::create_private_dir(&staging)?;
+        for (name, source) in &files {
+            let target = staging.join(name);
+            fs::copy(source, &target)?;
+            fs::OpenOptions::new()
+                .write(true)
+                .open(target)?
+                .sync_all()?;
         }
-        Err(error) => {
-            for (from, to) in moved.into_iter().rev() {
-                if let Err(rollback) = recordings::publish(&to, &from) {
-                    log::warn!(
-                        "Could not restore session recording {}: {rollback}",
-                        from.display()
-                    );
-                }
-            }
-            Err(error)
+        let promotion = DialogPromotion {
+            dialog: dialog.clone(),
+            files: files.into_iter().map(|(name, _)| name.clone()).collect(),
+            destination: dirs.recordings.shared.clone(),
+        };
+        write_json(&manifest, &promotion)?;
+        crate::services::atomic_file::sync_parent(&staging)?;
+    }
+    let promotion: DialogPromotion = serde_json::from_slice(&fs::read(&manifest)?)?;
+    let removed = finish_promotion(dirs, policy, id, &staging, &promotion)?;
+    for name in promotion.files {
+        if let Err(error) = remove_file_if_exists(&session_recordings.shared.join(id).join(&name)) {
+            log::warn!("Could not remove promoted session recording {name}: {error}");
         }
     }
+    let _ = fs::remove_dir(session_recordings.shared.join(id));
+    Ok(removed)
+}
+
+#[derive(Serialize, Deserialize)]
+struct DialogPromotion {
+    dialog: Dialog,
+    files: Vec<String>,
+    destination: PathBuf,
+}
+
+fn promotion_root(dirs: &DialogDirs) -> PathBuf {
+    dirs.recordings.active.with_file_name("dialog-promotions")
+}
+
+fn remove_promotion(path: &Path) -> Result<(), AppError> {
+    match fs::remove_dir_all(path) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error.into()),
+    }
+}
+
+fn finish_promotion(
+    dirs: &DialogDirs,
+    policy: DialogHistoryPolicy,
+    id: &str,
+    staging: &Path,
+    promotion: &DialogPromotion,
+) -> Result<Vec<String>, AppError> {
+    if promotion.dialog.id != id || promotion.destination != dirs.recordings.shared {
+        return Err(AppError::Failed(
+            "Dialog promotion destination changed".into(),
+        ));
+    }
+    validate_dialog_recordings(&promotion.dialog)?;
+    for name in &promotion.files {
+        if !promotion.dialog.recording_files.contains(name) {
+            return Err(AppError::InvalidInput("Unexpected staged recording".into()));
+        }
+        let source = staging.join(name);
+        let destination = dirs.recordings.shared.join(id).join(name);
+        if source.try_exists()? {
+            if recordings::regular_recording_file(&dirs.recordings.shared, id, name).is_some()
+                && same_recording(&source, &destination)?
+            {
+                fs::remove_file(&source)?;
+            } else {
+                recordings::publish(&source, &destination)?;
+            }
+            crate::services::atomic_file::sync_parent(&destination)?;
+        } else if recordings::regular_recording_file(&dirs.recordings.shared, id, name).is_none() {
+            return Err(AppError::Failed(format!(
+                "Staged recording is missing: {name}"
+            )));
+        }
+    }
+    let removed = match read_dialog(&dirs.dialogs, id)? {
+        Some(existing) if existing.updated_at_ms > promotion.dialog.updated_at_ms => Vec::new(),
+        _ => save_dialog(dirs, policy, promotion.dialog.clone())?,
+    };
+    remove_promotion(staging)?;
+    Ok(removed)
+}
+
+fn same_recording(left: &Path, right: &Path) -> std::io::Result<bool> {
+    use std::io::Read;
+    let mut left = fs::File::open(left)?;
+    let mut right = fs::File::open(right)?;
+    let mut remaining = left.metadata()?.len();
+    if remaining != right.metadata()?.len() {
+        return Ok(false);
+    }
+    let mut left_bytes = [0; 8192];
+    let mut right_bytes = [0; 8192];
+    while remaining > 0 {
+        let count = remaining.min(left_bytes.len() as u64) as usize;
+        left.read_exact(&mut left_bytes[..count])?;
+        right.read_exact(&mut right_bytes[..count])?;
+        if left_bytes[..count] != right_bytes[..count] {
+            return Ok(false);
+        }
+        remaining -= count as u64;
+    }
+    Ok(true)
+}
+
+pub(super) fn recover_dialog_promotions(dirs: &DialogDirs) -> Result<(), AppError> {
+    let entries = match fs::read_dir(promotion_root(dirs)) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(error.into()),
+    };
+    for entry in entries {
+        let entry = entry?;
+        let name = entry.file_name();
+        let Some(id) = name
+            .to_str()
+            .filter(|name| recordings::validate_dialog_id(name).is_ok())
+        else {
+            continue;
+        };
+        if !entry.file_type()?.is_dir() {
+            continue;
+        }
+        let staging = entry.path();
+        let manifest = staging.join("promotion.json");
+        let result = (|| {
+            if !manifest.try_exists()? {
+                return remove_promotion(&staging);
+            }
+            let promotion = serde_json::from_slice(&fs::read(&manifest)?)?;
+            let policy = DialogHistoryPolicy {
+                is_session: false,
+                retention_days: 0,
+            };
+            finish_promotion(dirs, policy, id, &staging, &promotion)?;
+            Ok(())
+        })();
+        if let Err(error) = result {
+            log::warn!("Could not recover dialog promotion {id}: {error}");
+        }
+    }
+    Ok(())
 }
 
 /// Enforces retention and collects orphaned recording folders.
@@ -851,6 +994,42 @@ mod tests {
             b"existing"
         );
         assert!(read_dialog(&dirs.dialogs, id).unwrap().is_none());
+    }
+
+    #[test]
+    fn recovers_a_promotion_after_the_first_recording_was_published() {
+        let root = TestDir::new("recover-dialog-promotion");
+        let dirs = test_dirs(&root);
+        let id = "2026-11-25_14-03-05_a1b2c3";
+        let first = "2026-11-25 14-03-05 a1b2c3.opus";
+        let second = "2026-11-25 14-03-06 d4e5f6.opus";
+        let staging = promotion_root(&dirs).join(id);
+        fs::create_dir_all(&staging).unwrap();
+        fs::create_dir_all(dirs.recordings.shared.join(id)).unwrap();
+        fs::write(dirs.recordings.shared.join(id).join(first), b"first").unwrap();
+        fs::write(staging.join(second), b"second").unwrap();
+        let mut dialog = sample_dialog(id, now_ms(), "Hello");
+        dialog.recording_files = vec![first.into(), second.into()];
+        let promotion = DialogPromotion {
+            files: dialog.recording_files.clone(),
+            destination: dirs.recordings.shared.clone(),
+            dialog,
+        };
+        write_json(&staging.join("promotion.json"), &promotion).unwrap();
+
+        recover_dialog_promotions(&dirs).unwrap();
+        recover_dialog_promotions(&dirs).unwrap();
+
+        assert!(!staging.exists());
+        assert_eq!(
+            fs::read(dirs.recordings.shared.join(id).join(first)).unwrap(),
+            b"first"
+        );
+        assert_eq!(
+            fs::read(dirs.recordings.shared.join(id).join(second)).unwrap(),
+            b"second"
+        );
+        assert!(read_dialog(&dirs.dialogs, id).unwrap().is_some());
     }
 
     fn sample_dialog(id: &str, updated_at_ms: u64, text: &str) -> Dialog {

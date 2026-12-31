@@ -1,3 +1,5 @@
+import type { AiProfile } from '@tyco/shared'
+
 import { chatToolName } from '../src/lib/chat-tools/tool-name'
 import { expect, test } from './support/fixtures'
 import { installLlm } from './support/llm'
@@ -492,7 +494,7 @@ test('uses project access from settings in the next profile chat request', async
   const llm = installLlm(desktop)
   desktop.userConfig.isInDevelopment = true
   desktop.userConfig.llm.models[0]!.canUseTools = true
-  let profile: import('@tyco/shared').AiProfile = {
+  let profile: AiProfile = {
     id: 'writer',
     name: 'Browser writer',
     modelId: 'browser-model',

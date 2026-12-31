@@ -1,4 +1,4 @@
-import type { AiProfile } from '@tyco/shared'
+import type { AiProfile, WorkspaceInfo } from '@tyco/shared'
 import { disposePinia } from 'pinia'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
@@ -225,7 +225,7 @@ it('retains the previous folder after a failed relink and retries with the same 
 })
 
 it('refreshes profiles with matching local IDs as a workspace is attached, relinked and detached', async () => {
-  let attached: import('@tyco/shared').WorkspaceInfo | undefined
+  let attached: WorkspaceInfo | undefined
   const work = {
     workspaceId: 'work',
     name: 'Work',
