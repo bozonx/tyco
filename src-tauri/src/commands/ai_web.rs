@@ -4,14 +4,57 @@ use tauri::{AppHandle, Manager, State, WebviewWindow};
 
 use crate::{
     errors::AppError,
+    events::{self, BillingAuthChanged, SecretsChanged},
     services::ai_tools::permissions::{self, ToolCallContext},
     services::ai_tools::run_binding::{self, WindowRun},
-    services::ai_tools::web::{self, AiWebToolOutput, AiWebToolRequest, WebRuns},
+    services::ai_tools::web::{self, AiWebToolOutput, AiWebToolRequest, BillingWebRoute, WebRuns},
     services::ai_workspace,
+    services::billing_auth::BillingAuthService,
     services::external::jobs::ExternalJobs,
     services::secrets::{with_store, SecretStore},
+    services::variables::{self, Place},
     state::AppState,
 };
+
+fn resolve_billing_base_url(app: &AppHandle, config: &serde_json::Value) -> Option<String> {
+    let raw = config
+        .get("llm")
+        .and_then(|v| v.get("providers"))
+        .and_then(serde_json::Value::as_array)?
+        .iter()
+        .find(|p| p.get("id").and_then(serde_json::Value::as_str) == Some("billing"))
+        .and_then(|p| p.get("baseUrl"))
+        .and_then(serde_json::Value::as_str)?
+        .trim();
+    if raw.is_empty() {
+        return None;
+    }
+    let values = crate::services::storage::variable_values(app, config);
+    let resolved = variables::substitute(raw, &values, Place::Url).ok()?;
+    let trimmed = resolved.trim().trim_end_matches('/').to_string();
+    (!trimmed.is_empty()).then_some(trimmed)
+}
+
+async fn resolve_billing_token(
+    app: &AppHandle,
+    stored_billing_key: Option<String>,
+) -> Result<Option<(String, bool)>, AppError> {
+    if let Some(auth) = app.try_state::<BillingAuthService>() {
+        let had_credentials = auth.has_credentials().await;
+        match auth.get_valid_access_token().await? {
+            Some(token) => return Ok(Some((token, true))),
+            None if had_credentials => {
+                let status = auth.status().await;
+                let _ = events::emit::<BillingAuthChanged, _>(app, status);
+                let _ = events::emit::<SecretsChanged, _>(app, ());
+            }
+            None => {}
+        }
+    }
+    Ok(stored_billing_key
+        .filter(|k| !k.trim().is_empty())
+        .map(|k| (k, false)))
+}
 
 /// Checks that a tool call belongs to the run of its window: the command
 /// job the quick window or the background executor holds, see
@@ -86,12 +129,67 @@ pub async fn run_ai_web_tool(
     let profile = profile_of_context(&app, &context)?;
     permissions::ensure_web_tool_allowed(&context, request.tool_name(), &config, profile.as_ref())?;
 
+    let cache = runs.fetch_cache();
+    let billing_base_url = resolve_billing_base_url(&app, &config);
+
     runs.run(window.label(), run_id.as_deref(), async {
-        let secret = with_store(&app, |store: &SecretStore| {
-            store.snapshot().get("web.jina").map(|e| e.value.clone())
+        let (jina_secret, stored_billing_key) = with_store(&app, |store: &SecretStore| {
+            let snap = store.snapshot();
+            (
+                snap.get("web.jina").map(|e| e.value.clone()),
+                snap.get("llm.billing").map(|e| e.value.clone()),
+            )
         })
         .await?;
-        web::run(secret.as_deref(), request).await
+
+        if let Some(base_url) = billing_base_url {
+            if let Some((token, from_oauth)) =
+                resolve_billing_token(&app, stored_billing_key).await?
+            {
+                let route = BillingWebRoute {
+                    base_url: base_url.clone(),
+                    access_token: token.clone(),
+                    byok_jina_key: jina_secret.clone(),
+                };
+                match web::run_with_route(
+                    Some(&route),
+                    jina_secret.as_deref(),
+                    Some(cache.as_ref()),
+                    request.clone(),
+                )
+                .await
+                {
+                    Ok(output) => return Ok(output),
+                    Err(err) if err.billing_unauthorized && from_oauth => {
+                        if let Some(auth) = app.try_state::<BillingAuthService>() {
+                            if let Ok(Some(fresh_token)) =
+                                auth.force_refresh_access_token(&token).await
+                            {
+                                let retry_route = BillingWebRoute {
+                                    base_url,
+                                    access_token: fresh_token,
+                                    byok_jina_key: jina_secret.clone(),
+                                };
+                                return web::run_with_route(
+                                    Some(&retry_route),
+                                    jina_secret.as_deref(),
+                                    Some(cache.as_ref()),
+                                    request,
+                                )
+                                .await
+                                .map_err(|e| e.error);
+                            }
+                        }
+                        return Err(err.error);
+                    }
+                    Err(err) => return Err(err.error),
+                }
+            }
+        }
+
+        web::run_with_route(None, jina_secret.as_deref(), Some(cache.as_ref()), request)
+            .await
+            .map_err(|e| e.error)
     })
     .await
 }

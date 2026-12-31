@@ -24,6 +24,76 @@ const USER_AGENT: &str = concat!("TyCo/", env!("CARGO_PKG_VERSION"));
 
 const MAX_FETCH_CHARS: usize = 50_000;
 const MAX_SEARCH_SNIPPET_LEN: usize = 1000;
+const FETCH_CACHE_TTL: Duration = Duration::from_secs(300);
+const FETCH_CACHE_MAX_ENTRIES: usize = 32;
+
+/// Billing gateway route configuration for `web_search` and `web_fetch`.
+#[derive(Debug, Clone)]
+pub struct BillingWebRoute {
+    pub base_url: String,
+    pub access_token: String,
+    pub byok_jina_key: Option<String>,
+}
+
+/// An error returned by the web tool, carrying whether it was an HTTP 401 from Billing.
+#[derive(Debug)]
+pub struct WebRunError {
+    pub error: AppError,
+    pub billing_unauthorized: bool,
+}
+
+impl From<AppError> for WebRunError {
+    fn from(error: AppError) -> Self {
+        Self {
+            error,
+            billing_unauthorized: false,
+        }
+    }
+}
+
+#[derive(Clone, Hash, PartialEq, Eq)]
+struct FetchCacheKey {
+    url: String,
+    locale: Option<String>,
+    route_scope: String,
+}
+
+#[derive(Clone)]
+struct FetchCacheEntry {
+    url: String,
+    title: Option<String>,
+    content: String,
+    fetched_at: std::time::Instant,
+}
+
+/// In-memory TTL cache for fetched full pages so pagination does not re-bill.
+#[derive(Default)]
+pub struct WebFetchCache {
+    entries: Mutex<HashMap<FetchCacheKey, FetchCacheEntry>>,
+}
+
+impl WebFetchCache {
+    fn get(&self, key: &FetchCacheKey) -> Option<FetchCacheEntry> {
+        let mut map = self.entries.lock().unwrap_or_else(|e| e.into_inner());
+        map.retain(|_, v| v.fetched_at.elapsed() < FETCH_CACHE_TTL);
+        map.get(key).cloned()
+    }
+
+    fn insert(&self, key: FetchCacheKey, entry: FetchCacheEntry) {
+        let mut map = self.entries.lock().unwrap_or_else(|e| e.into_inner());
+        map.retain(|_, v| v.fetched_at.elapsed() < FETCH_CACHE_TTL);
+        if map.len() >= FETCH_CACHE_MAX_ENTRIES && !map.contains_key(&key) {
+            if let Some(oldest_key) = map
+                .iter()
+                .min_by_key(|(_, v)| v.fetched_at)
+                .map(|(k, _)| k.clone())
+            {
+                map.remove(&oldest_key);
+            }
+        }
+        map.insert(key, entry);
+    }
+}
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq, ts_rs::TS)]
 #[serde(
@@ -415,6 +485,7 @@ fn page_slice(content: &str, offset: usize, limit: usize) -> (String, usize) {
 #[derive(Default)]
 pub struct WebRuns {
     state: Mutex<WebRunsState>,
+    fetch_cache: Arc<WebFetchCache>,
 }
 
 #[derive(Default)]
@@ -435,6 +506,11 @@ impl Drop for WebRunGuard<'_> {
 }
 
 impl WebRuns {
+    /// Returns the shared TTL cache for fetched web pages.
+    pub fn fetch_cache(&self) -> Arc<WebFetchCache> {
+        Arc::clone(&self.fetch_cache)
+    }
+
     /// Runs `future` until it ends or `cancel(owner, run_id)` is called.
     pub async fn run<T>(
         &self,
@@ -513,6 +589,182 @@ async fn read_bounded_text(
     Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
+#[derive(Deserialize)]
+struct BillingErrorEnvelope {
+    #[serde(default)]
+    code: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct BillingSearchResponse {
+    results: Vec<WebSearchResultItem>,
+}
+
+#[derive(Deserialize)]
+struct BillingFetchResponse {
+    url: String,
+    #[serde(default)]
+    title: Option<String>,
+    content: String,
+}
+
+fn map_billing_error(status: reqwest::StatusCode, body_text: &str) -> WebRunError {
+    let http_code = status.as_u16();
+    let code = serde_json::from_str::<BillingErrorEnvelope>(body_text)
+        .ok()
+        .and_then(|env| env.code);
+    let message = match code.as_deref() {
+        Some("INSUFFICIENT_CREDITS") => {
+            "Insufficient credits for web search/fetch. Please top up your balance.".to_string()
+        }
+        Some("ENTITLEMENT_DENIED") => {
+            "Web search/fetch is not available on your current plan.".to_string()
+        }
+        Some("RATE_LIMITED") | Some("PROVIDER_RATE_LIMITED") => {
+            "Web search/fetch rate limit exceeded. Please try again later.".to_string()
+        }
+        Some("BYOK_PROVIDER_AUTH_FAILED") => {
+            "Authentication failed with your web search API key. Please check your Jina AI key."
+                .to_string()
+        }
+        Some("BYOK_PROVIDER_QUOTA_EXCEEDED") => {
+            "Your web search provider quota has been exceeded.".to_string()
+        }
+        Some("MODEL_NOT_FOUND") => {
+            "No web search/fetch model is configured in Billing.".to_string()
+        }
+        Some("PROVIDER_FAILED") => {
+            "The web search provider failed to respond. Please try again later.".to_string()
+        }
+        Some(other) => format!("Web tool failed via Billing ({other}, HTTP {http_code})."),
+        None => format!("Web tool failed via Billing (HTTP {http_code})."),
+    };
+    WebRunError {
+        error: AppError::Failed(message),
+        billing_unauthorized: http_code == 401,
+    }
+}
+
+fn billing_endpoint(base_url: &str, path: &str) -> String {
+    format!("{}/{path}", base_url.trim().trim_end_matches('/'))
+}
+
+fn new_idempotency_key(prefix: &str) -> String {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    format!("{prefix}_{nanos}")
+}
+
+fn build_billing_search_request(
+    client: &reqwest::Client,
+    route: &BillingWebRoute,
+    prepared: &PreparedSearch,
+) -> Result<reqwest::Request, AppError> {
+    let site = prepared
+        .site
+        .as_ref()
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string);
+    let mut payload = serde_json::json!({
+        "query": prepared.payload.q,
+        "count": prepared.payload.num,
+    });
+    if let Some(country) = &prepared.payload.gl {
+        payload["country"] = serde_json::Value::String(country.clone());
+    }
+    if let Some(language) = &prepared.payload.hl {
+        payload["language"] = serde_json::Value::String(language.clone());
+    }
+    if let Some(location) = &prepared.payload.location {
+        payload["location"] = serde_json::Value::String(location.clone());
+    }
+    if let Some(page) = prepared.payload.page {
+        payload["page"] = serde_json::Value::Number(page.into());
+    }
+    if let Some(site) = site {
+        payload["site"] = serde_json::Value::String(site);
+    }
+
+    let body = serde_json::to_vec(&payload)
+        .map_err(|e| AppError::Failed(format!("Failed to serialize billing web search payload: {e}")))?;
+    let mut req = client
+        .post(billing_endpoint(&route.base_url, "web/search"))
+        .header("Accept", "application/json")
+        .header("Content-Type", "application/json")
+        .header("User-Agent", USER_AGENT)
+        .header("Authorization", format!("Bearer {}", route.access_token))
+        .header("Idempotency-Key", new_idempotency_key("web_s"))
+        .body(body);
+    if let Some(key) = route.byok_jina_key.as_deref().filter(|k| !k.trim().is_empty()) {
+        req = req
+            .header("x-billing-byok-mode", "auto")
+            .header("x-byok-api-key", key);
+    }
+    req.build()
+        .map_err(|e| AppError::Failed(format!("Failed to build billing web search request: {e}")))
+}
+
+fn build_billing_fetch_request(
+    client: &reqwest::Client,
+    route: &BillingWebRoute,
+    prepared: &PreparedFetch,
+) -> Result<reqwest::Request, AppError> {
+    let locale = prepared
+        .locale
+        .as_ref()
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string);
+    let mut payload = serde_json::json!({
+        "url": prepared.url.as_str(),
+    });
+    if let Some(locale) = locale {
+        payload["locale"] = serde_json::Value::String(locale);
+    }
+    let body = serde_json::to_vec(&payload)
+        .map_err(|e| AppError::Failed(format!("Failed to serialize billing web fetch payload: {e}")))?;
+    let mut req = client
+        .post(billing_endpoint(&route.base_url, "web/fetch"))
+        .header("Accept", "application/json")
+        .header("Content-Type", "application/json")
+        .header("User-Agent", USER_AGENT)
+        .header("Authorization", format!("Bearer {}", route.access_token))
+        .header("Idempotency-Key", new_idempotency_key("web_f"))
+        .body(body);
+    if let Some(key) = route.byok_jina_key.as_deref().filter(|k| !k.trim().is_empty()) {
+        req = req
+            .header("x-billing-byok-mode", "auto")
+            .header("x-byok-api-key", key);
+    }
+    req.build()
+        .map_err(|e| AppError::Failed(format!("Failed to build billing web fetch request: {e}")))
+}
+
+pub async fn run_with_route(
+    billing_route: Option<&BillingWebRoute>,
+    direct_secret: Option<&str>,
+    cache: Option<&WebFetchCache>,
+    request: AiWebToolRequest,
+) -> Result<AiWebToolOutput, WebRunError> {
+    let client = crate::services::net::client_builder()
+        .timeout(WEB_TIMEOUT)
+        .build()
+        .map_err(|e| AppError::Failed(format!("Failed to build HTTP client: {e}")))?;
+    match billing_route {
+        Some(route) => {
+            run_billing_with_client(&client, route, cache, request, |req| client.execute(req))
+                .await
+        }
+        None => run_with_client_and_cache(&client, direct_secret, cache, request, |req| {
+            client.execute(req)
+        })
+        .await
+        .map_err(WebRunError::from),
+    }
+}
+
+#[cfg(test)]
 pub async fn run(
     secret: Option<&str>,
     request: AiWebToolRequest,
@@ -524,9 +776,123 @@ pub async fn run(
     run_with_client(&client, secret, request, |request| client.execute(request)).await
 }
 
+async fn run_billing_with_client<F>(
+    client: &reqwest::Client,
+    route: &BillingWebRoute,
+    cache: Option<&WebFetchCache>,
+    request: AiWebToolRequest,
+    execute: impl FnOnce(reqwest::Request) -> F,
+) -> Result<AiWebToolOutput, WebRunError>
+where
+    F: std::future::Future<Output = Result<reqwest::Response, reqwest::Error>>,
+{
+    match request {
+        AiWebToolRequest::Search {
+            query,
+            count,
+            country,
+            language,
+            location,
+            page,
+            site,
+        } => {
+            let prepared = prepare_search(query, count, country, language, location, page, site)?;
+            let count = prepared.payload.num;
+            let req = build_billing_search_request(client, route, &prepared)?;
+            let response = execute(req)
+                .await
+                .map_err(|e| AppError::Failed(format!("Billing web search request failed: {e}")))?;
+            let status = response.status();
+            let body_text = read_bounded_text(response, "Billing web search").await?;
+            if !status.is_success() {
+                return Err(map_billing_error(status, &body_text));
+            }
+            let parsed: BillingSearchResponse = serde_json::from_str(&body_text).map_err(|_| {
+                AppError::Failed("Failed to parse search response from Billing".into())
+            })?;
+            let results = parsed.results.into_iter().take(count).collect();
+            Ok(AiWebToolOutput::Search { results })
+        }
+        AiWebToolRequest::Fetch {
+            url,
+            max_characters,
+            offset,
+            locale,
+        } => {
+            let prepared = prepare_fetch(url, max_characters, offset, locale)?;
+            let cache_key = FetchCacheKey {
+                url: prepared.url.as_str().to_string(),
+                locale: prepared
+                    .locale
+                    .as_ref()
+                    .and_then(|v| v.to_str().ok())
+                    .map(str::to_string),
+                route_scope: format!("billing:{}", route.base_url.trim().trim_end_matches('/')),
+            };
+            if let Some(entry) = cache.and_then(|c| c.get(&cache_key)) {
+                let (content, total_characters) =
+                    page_slice(&entry.content, prepared.offset, prepared.limit);
+                return Ok(AiWebToolOutput::Fetch {
+                    url: entry.url,
+                    title: entry.title,
+                    content,
+                    offset: prepared.offset,
+                    total_characters,
+                });
+            }
+            let req = build_billing_fetch_request(client, route, &prepared)?;
+            let response = execute(req)
+                .await
+                .map_err(|e| AppError::Failed(format!("Billing web fetch request failed: {e}")))?;
+            let status = response.status();
+            let body_text = read_bounded_text(response, "Billing web fetch").await?;
+            if !status.is_success() {
+                return Err(map_billing_error(status, &body_text));
+            }
+            let parsed: BillingFetchResponse = serde_json::from_str(&body_text).map_err(|_| {
+                AppError::Failed("Failed to parse fetch response from Billing".into())
+            })?;
+            if let Some(c) = cache {
+                c.insert(
+                    cache_key,
+                    FetchCacheEntry {
+                        url: parsed.url.clone(),
+                        title: parsed.title.clone(),
+                        content: parsed.content.clone(),
+                        fetched_at: std::time::Instant::now(),
+                    },
+                );
+            }
+            let (content, total_characters) =
+                page_slice(&parsed.content, prepared.offset, prepared.limit);
+            Ok(AiWebToolOutput::Fetch {
+                url: parsed.url,
+                title: parsed.title,
+                content,
+                offset: prepared.offset,
+                total_characters,
+            })
+        }
+    }
+}
+
+#[cfg(test)]
 async fn run_with_client<F>(
     client: &reqwest::Client,
     secret: Option<&str>,
+    request: AiWebToolRequest,
+    execute: impl FnOnce(reqwest::Request) -> F,
+) -> Result<AiWebToolOutput, AppError>
+where
+    F: std::future::Future<Output = Result<reqwest::Response, reqwest::Error>>,
+{
+    run_with_client_and_cache(client, secret, None, request, execute).await
+}
+
+async fn run_with_client_and_cache<F>(
+    client: &reqwest::Client,
+    secret: Option<&str>,
+    cache: Option<&WebFetchCache>,
     request: AiWebToolRequest,
     execute: impl FnOnce(reqwest::Request) -> F,
 ) -> Result<AiWebToolOutput, AppError>
@@ -606,6 +972,26 @@ where
             locale,
         } => {
             let prepared = prepare_fetch(url, max_characters, offset, locale)?;
+            let cache_key = FetchCacheKey {
+                url: prepared.url.as_str().to_string(),
+                locale: prepared
+                    .locale
+                    .as_ref()
+                    .and_then(|v| v.to_str().ok())
+                    .map(str::to_string),
+                route_scope: "direct:jina".to_string(),
+            };
+            if let Some(entry) = cache.and_then(|c| c.get(&cache_key)) {
+                let (content, total_characters) =
+                    page_slice(&entry.content, prepared.offset, prepared.limit);
+                return Ok(AiWebToolOutput::Fetch {
+                    url: entry.url,
+                    title: entry.title,
+                    content,
+                    offset: prepared.offset,
+                    total_characters,
+                });
+            }
             let req = build_fetch_request(client, secret, &prepared)?;
 
             let response = execute(req)
@@ -630,10 +1016,22 @@ where
 
             if let Ok(envelope) = serde_json::from_str::<JinaReaderEnvelope>(&body_text) {
                 if let Some(data) = envelope.data {
-                    let (content, total_characters) =
-                        page_slice(&data.content.unwrap_or_default(), offset, limit);
+                    let full_content = data.content.unwrap_or_default();
+                    let resolved_url = data.url.unwrap_or(fallback_url);
+                    if let Some(c) = cache {
+                        c.insert(
+                            cache_key,
+                            FetchCacheEntry {
+                                url: resolved_url.clone(),
+                                title: data.title.clone(),
+                                content: full_content.clone(),
+                                fetched_at: std::time::Instant::now(),
+                            },
+                        );
+                    }
+                    let (content, total_characters) = page_slice(&full_content, offset, limit);
                     return Ok(AiWebToolOutput::Fetch {
-                        url: data.url.unwrap_or(fallback_url),
+                        url: resolved_url,
                         title: data.title,
                         content,
                         offset,
@@ -654,6 +1052,17 @@ where
                 ));
             }
 
+            if let Some(c) = cache {
+                c.insert(
+                    cache_key,
+                    FetchCacheEntry {
+                        url: fallback_url.clone(),
+                        title: None,
+                        content: trimmed_body.to_string(),
+                        fetched_at: std::time::Instant::now(),
+                    },
+                );
+            }
             let (content, total_characters) = page_slice(trimmed_body, offset, limit);
             Ok(AiWebToolOutput::Fetch {
                 url: fallback_url,
@@ -1083,5 +1492,220 @@ mod tests {
             has_secret,
         );
         assert!(err.to_string().contains("shared free tier"));
+    }
+
+    #[tokio::test]
+    async fn test_billing_web_search_and_byok_headers() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        use tokio::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base_url = format!("http://{}/api/v1", listener.local_addr().unwrap());
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut req_buf = Vec::new();
+            while !req_buf.ends_with(b"\r\n\r\n") {
+                req_buf.push(socket.read_u8().await.unwrap());
+            }
+            let headers = String::from_utf8(req_buf).unwrap();
+            let lower = headers.to_ascii_lowercase();
+            let content_len = lower
+                .lines()
+                .find_map(|line| {
+                    line.strip_prefix("content-length: ")
+                        .and_then(|v| v.parse::<usize>().ok())
+                })
+                .unwrap_or(0);
+            let mut body_buf = vec![0u8; content_len];
+            socket.read_exact(&mut body_buf).await.unwrap();
+
+            assert!(lower.starts_with("post /api/v1/web/search "));
+            assert!(lower.contains("authorization: bearer billing-jwt"));
+            assert!(lower.contains("x-billing-byok-mode: auto"));
+            assert!(lower.contains("x-byok-api-key: user-jina-key"));
+            assert!(lower.contains("idempotency-key: web_s_"));
+
+            let payload: serde_json::Value = serde_json::from_slice(&body_buf).unwrap();
+            assert_eq!(payload["query"], "rust");
+            assert_eq!(payload["count"], 2);
+            assert_eq!(payload["site"], "rust-lang.org");
+
+            let resp_body = r#"{"results":[{"title":"Rust","url":"https://rust-lang.org","description":"Fast"}],"provider":"jina","model":"search","usage":{"tokens":42}}"#;
+            let response = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{resp_body}",
+                resp_body.len()
+            );
+            socket.write_all(response.as_bytes()).await.unwrap();
+        });
+
+        let route = BillingWebRoute {
+            base_url,
+            access_token: "billing-jwt".into(),
+            byok_jina_key: Some("user-jina-key".into()),
+        };
+        let out = run_with_route(
+            Some(&route),
+            None,
+            None,
+            AiWebToolRequest::Search {
+                query: "rust".into(),
+                count: Some(2),
+                country: None,
+                language: None,
+                location: None,
+                page: None,
+                site: Some("site:rust-lang.org".into()),
+            },
+        )
+        .await
+        .unwrap();
+        server.await.unwrap();
+
+        match out {
+            AiWebToolOutput::Search { results } => {
+                assert_eq!(results.len(), 1);
+                assert_eq!(results[0].title, "Rust");
+            }
+            _ => panic!("expected Search output"),
+        }
+    }
+
+    #[tokio::test]
+    async fn test_billing_web_fetch_uses_ttl_cache_for_pagination() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        use tokio::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base_url = format!("http://{}/api/v1", listener.local_addr().unwrap());
+        let hit_count = Arc::new(AtomicUsize::new(0));
+        let hits = Arc::clone(&hit_count);
+
+        let server = tokio::spawn(async move {
+            loop {
+                let Ok((mut socket, _)) = listener.accept().await else {
+                    break;
+                };
+                hits.fetch_add(1, Ordering::SeqCst);
+                let mut req_buf = Vec::new();
+                while !req_buf.ends_with(b"\r\n\r\n") {
+                    req_buf.push(socket.read_u8().await.unwrap());
+                }
+                let lower = String::from_utf8(req_buf).unwrap().to_ascii_lowercase();
+                let content_len = lower
+                    .lines()
+                    .find_map(|line| {
+                        line.strip_prefix("content-length: ")
+                            .and_then(|v| v.parse::<usize>().ok())
+                    })
+                    .unwrap_or(0);
+                let mut body_buf = vec![0u8; content_len];
+                socket.read_exact(&mut body_buf).await.unwrap();
+
+                let resp_body = r#"{"url":"https://example.com/doc","title":"Doc","content":"0123456789abcdefghij","provider":"jina","model":"reader","usage":{"tokens":10}}"#;
+                let response = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{resp_body}",
+                    resp_body.len()
+                );
+                socket.write_all(response.as_bytes()).await.unwrap();
+            }
+        });
+
+        let route = BillingWebRoute {
+            base_url,
+            access_token: "billing-jwt".into(),
+            byok_jina_key: None,
+        };
+        let cache = WebFetchCache::default();
+
+        let first = run_with_route(
+            Some(&route),
+            None,
+            Some(&cache),
+            AiWebToolRequest::Fetch {
+                url: "https://example.com/doc".into(),
+                max_characters: Some(10),
+                offset: Some(0),
+                locale: Some("en-US".into()),
+            },
+        )
+        .await
+        .unwrap();
+
+        let second = run_with_route(
+            Some(&route),
+            None,
+            Some(&cache),
+            AiWebToolRequest::Fetch {
+                url: "https://example.com/doc".into(),
+                max_characters: Some(10),
+                offset: Some(10),
+                locale: Some("en-US".into()),
+            },
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(hit_count.load(Ordering::SeqCst), 1);
+
+        match first {
+            AiWebToolOutput::Fetch {
+                content,
+                offset,
+                total_characters,
+                ..
+            } => {
+                assert_eq!(content, "0123456789");
+                assert_eq!(offset, 0);
+                assert_eq!(total_characters, 20);
+            }
+            _ => panic!("expected Fetch output"),
+        }
+        match second {
+            AiWebToolOutput::Fetch {
+                content,
+                offset,
+                total_characters,
+                ..
+            } => {
+                assert_eq!(content, "abcdefghij");
+                assert_eq!(offset, 10);
+                assert_eq!(total_characters, 20);
+            }
+            _ => panic!("expected Fetch output"),
+        }
+
+        // Different locale bypasses the cache key and performs a second request.
+        let _third = run_with_route(
+            Some(&route),
+            None,
+            Some(&cache),
+            AiWebToolRequest::Fetch {
+                url: "https://example.com/doc".into(),
+                max_characters: Some(10),
+                offset: Some(0),
+                locale: Some("ru-RU".into()),
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(hit_count.load(Ordering::SeqCst), 2);
+        server.abort();
+    }
+
+    #[test]
+    fn test_map_billing_error() {
+        let unauth = map_billing_error(
+            reqwest::StatusCode::UNAUTHORIZED,
+            r#"{"code":"INVALID_API_KEY"}"#,
+        );
+        assert!(unauth.billing_unauthorized);
+
+        let credits = map_billing_error(
+            reqwest::StatusCode::PAYMENT_REQUIRED,
+            r#"{"code":"INSUFFICIENT_CREDITS"}"#,
+        );
+        assert!(!credits.billing_unauthorized);
+        assert!(credits.error.to_string().contains("Insufficient credits"));
     }
 }
