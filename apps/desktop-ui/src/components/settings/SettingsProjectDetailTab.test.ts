@@ -229,29 +229,6 @@ describe('SettingsProjectDetailTab.vue', () => {
     expect(store.convertProject).not.toHaveBeenCalled()
   })
 
-  it('converts an existing project through its dialog', async () => {
-    const wrapper = mountTab()
-    await wrapper.get('[data-testid="project-convert"]').trigger('click')
-    const dialog = wrapper.findComponent({
-      name: 'SettingsProjectConvertDialog',
-    })
-    expect(dialog.props()).toMatchObject({
-      open: true,
-      toExternal: true,
-      hasSourceFolder: false,
-    })
-    const options = {
-      targetPath: '/work',
-      transferFiles: false,
-      trashSource: false,
-    }
-    await dialog.vm.$emit('confirm', options)
-    await flushPromises()
-    expect(store.convertProject).toHaveBeenCalledWith('notes', options)
-    expect(dialog.props('open')).toBe(false)
-    expect(wrapper.text()).not.toContain('projects/notes')
-  })
-
   it('stores an edited project', async () => {
     const wrapper = mountTab()
     await wrapper.get('input').setValue('Renamed')

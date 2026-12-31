@@ -341,3 +341,71 @@ test('moves a profile through its menu and selects the destination workspace', a
   await switcher.getByText('Archive', { exact: true }).click()
   await expect(writer).toBeVisible()
 })
+
+test('saves the project draft before converting it through the folder dialog', async ({
+  page,
+  desktop,
+}) => {
+  desktop.userConfig.isInDevelopment = true
+  let project: AiProject = {
+    id: 'notes',
+    name: 'Notes',
+    revision: 'r1',
+    isExternal: false,
+    createdAt: 1,
+    updatedAt: 1,
+  }
+  desktop.handle('list_ai_projects', () => [project])
+  desktop.handle('pick_directory', () => '/projects/notes')
+  desktop.handle('inspect_ai_project_transfer', () => ({
+    files: { fileCount: 1, totalBytes: 10, hasGit: false, outsideLinks: [] },
+    takenNames: [],
+    isOtherDisk: false,
+    sharedFolderCount: 0,
+  }))
+  desktop.handle('save_ai_project', ({ project: updated }) => {
+    project = { ...updated, revision: 'r2' }
+    return 'r2'
+  })
+  desktop.handle('convert_ai_project', ({ targetPath }) => {
+    project = {
+      ...project,
+      isExternal: true,
+      targetPath: targetPath ?? undefined,
+      revision: 'r3',
+    }
+    return { revision: 'r3', isSourceLeft: false }
+  })
+
+  await page.reload()
+  await page
+    .getByRole('banner')
+    .getByRole('button', { name: 'Settings' })
+    .click()
+  await page.getByRole('button', { name: 'AI Profiles', exact: true }).click()
+  await page
+    .locator('.settings-entity-target')
+    .filter({ hasText: 'Notes' })
+    .click()
+  await page
+    .getByRole('textbox', { name: 'Name', exact: true })
+    .fill('Updated notes')
+  await page.getByTestId('project-convert').click()
+  const dialog = page.getByRole('dialog', { name: 'Make the project external' })
+  await dialog.getByTestId('project-folder-pick').click()
+  await dialog
+    .getByRole('button', { name: 'Make External', exact: true })
+    .click()
+  await expect(dialog).toBeHidden()
+  await expect(page.getByText('/projects/notes', { exact: true })).toBeVisible()
+  expect(project.name).toBe('Updated notes')
+  expect(desktop.callsOf('convert_ai_project')).toEqual([
+    {
+      id: 'notes',
+      targetPath: '/projects/notes',
+      transferFiles: false,
+      trashSource: false,
+      expectedRevision: 'r2',
+    },
+  ])
+})

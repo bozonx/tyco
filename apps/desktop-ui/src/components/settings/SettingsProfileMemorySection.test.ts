@@ -17,28 +17,13 @@ import {
 const mocks = vi.hoisted(() => ({
   listMemoryTopics: vi.fn().mockResolvedValue([]),
   readMemory: vi.fn(),
-  writeMemory: vi.fn(),
   deleteMemoryFile: vi.fn(),
   listMemoryJournal: vi.fn().mockResolvedValue([]),
   listMemoryChanges: vi.fn().mockResolvedValue([]),
   openMemoryJournal: vi.fn(),
-  deleteMemoryJournal: vi.fn(),
   runLlm: vi.fn(),
   toastKey: vi.fn(),
   toastError: vi.fn(),
-}))
-
-vi.mock('../../stores/ai-profiles', () => ({
-  useAiProfilesStore: () => ({
-    listMemoryTopics: mocks.listMemoryTopics,
-    readMemory: mocks.readMemory,
-    writeMemory: mocks.writeMemory,
-    deleteMemoryFile: mocks.deleteMemoryFile,
-    listMemoryJournal: mocks.listMemoryJournal,
-    listMemoryChanges: mocks.listMemoryChanges,
-    openMemoryJournal: mocks.openMemoryJournal,
-    deleteMemoryJournal: mocks.deleteMemoryJournal,
-  }),
 }))
 
 vi.mock('../../stores/llm', () => ({
@@ -90,6 +75,25 @@ describe('SettingsProfileMemorySection', () => {
       { id: 'fallback-model', providerId: 'ollama', providerModelId: 'm1' },
     ] as UserConfig['llm']['models']
     desktop = await loadFakeDesktop({ userConfig })
+    const backend = desktop.backend
+    backend.handle('list_ai_profile_memory_topics', ({ profileId }) =>
+      mocks.listMemoryTopics(profileId)
+    )
+    backend.handle('peek_ai_profile_memory', ({ profileId, file }) =>
+      mocks.readMemory(profileId, file)
+    )
+    backend.handle('delete_ai_profile_memory_file', ({ profileId, file }) =>
+      mocks.deleteMemoryFile(profileId, file)
+    )
+    backend.handle('list_ai_profile_memory_journal', ({ profileId }) =>
+      mocks.listMemoryJournal(profileId)
+    )
+    backend.handle('list_ai_profile_memory_changes', ({ profileId, limit }) =>
+      mocks.listMemoryChanges(profileId, limit)
+    )
+    backend.handle('open_ai_profile_memory_journal', ({ profileId, file }) =>
+      mocks.openMemoryJournal(profileId, file)
+    )
   })
 
   afterEach(() => desktop.dispose())
@@ -98,6 +102,7 @@ describe('SettingsProfileMemorySection', () => {
     const wrapper = mount(SettingsProfileMemorySection, {
       props: { profile: { ...baseProfile, memoryMode: 'off' } },
       global: {
+        plugins: [desktop.pinia],
         stubs: {
           SettingsSection: { template: '<div><slot /></div>' },
           FieldRow: { template: '<div><slot /></div>' },
@@ -138,6 +143,7 @@ describe('SettingsProfileMemorySection', () => {
     const wrapper = mount(SettingsProfileMemorySection, {
       props: { profile: baseProfile },
       global: {
+        plugins: [desktop.pinia],
         stubs: {
           SettingsSection: { template: '<div><slot /></div>' },
           FieldRow: { template: '<div><slot /></div>' },
@@ -222,7 +228,7 @@ describe('SettingsProfileMemorySection', () => {
     ])
     const wrapper = mount(SettingsProfileMemorySection, {
       props: { profile: baseProfile },
-      global: { stubs: journalStubs },
+      global: { plugins: [desktop.pinia], stubs: journalStubs },
     })
 
     await vi.waitFor(() => {
@@ -246,7 +252,7 @@ describe('SettingsProfileMemorySection', () => {
     ])
     const wrapper = mount(SettingsProfileMemorySection, {
       props: { profile: baseProfile },
-      global: { stubs: journalStubs },
+      global: { plugins: [desktop.pinia], stubs: journalStubs },
     })
 
     await vi.waitFor(() => {
@@ -268,7 +274,7 @@ describe('SettingsProfileMemorySection', () => {
     ])
     const wrapper = mount(SettingsProfileMemorySection, {
       props: { profile: baseProfile },
-      global: { stubs: journalStubs },
+      global: { plugins: [desktop.pinia], stubs: journalStubs },
     })
 
     await vi.waitFor(() => {
@@ -297,6 +303,7 @@ describe('SettingsProfileMemorySection', () => {
         focus: { section: 'memory', file: 'core.md' },
       },
       global: {
+        plugins: [desktop.pinia],
         stubs: {
           ...journalStubs,
           FullTextEditorDialog: {
@@ -330,6 +337,7 @@ describe('SettingsProfileMemorySection', () => {
     const wrapper = mount(SettingsProfileMemorySection, {
       props: { profile: baseProfile },
       global: {
+        plugins: [desktop.pinia],
         stubs: {
           SettingsSection: { template: '<div><slot /></div>' },
           FieldRow: { template: '<div><slot /></div>' },
@@ -376,6 +384,7 @@ describe('SettingsProfileMemorySection', () => {
     const wrapper = mount(SettingsProfileMemorySection, {
       props: { profile: baseProfile },
       global: {
+        plugins: [desktop.pinia],
         stubs: {
           SettingsSection: { template: '<div><slot /></div>' },
           FieldRow: { template: '<div><slot /></div>' },
@@ -422,6 +431,7 @@ describe('SettingsProfileMemorySection', () => {
     const wrapper = mount(SettingsProfileMemorySection, {
       props: { profile: baseProfile },
       global: {
+        plugins: [desktop.pinia],
         stubs: {
           SettingsSection: { template: '<div><slot /></div>' },
           FieldRow: { template: '<div><slot /></div>' },
@@ -477,10 +487,12 @@ describe('SettingsProfileMemorySection', () => {
     ])
     mocks.readMemory.mockResolvedValue('# Core\n- Fact 1\n- Fact 1\n')
     mocks.runLlm.mockResolvedValue('# Core\n- Fact 1\n')
+    desktop.backend.handle('save_compacted_ai_profile_memory', () => undefined)
 
     const wrapper = mount(SettingsProfileMemorySection, {
       props: { profile: { ...baseProfile, modelId: undefined } },
       global: {
+        plugins: [desktop.pinia],
         stubs: {
           SettingsSection: { template: '<div><slot /></div>' },
           FieldRow: { template: '<div><slot /></div>' },
@@ -494,8 +506,10 @@ describe('SettingsProfileMemorySection', () => {
             template:
               '<button class="icon-btn" :disabled="disabled" @click="$emit(\'click\')"></button>',
           },
-          Button: true,
-          BaseDialog: true,
+          BaseDialog: {
+            props: ['open'],
+            template: '<div v-if="open"><slot /></div>',
+          },
           ConfirmModal: {
             props: ['open'],
             template:
@@ -516,10 +530,35 @@ describe('SettingsProfileMemorySection', () => {
     expect(mocks.runLlm).not.toHaveBeenCalled()
     await wrapper.find('.confirm').trigger('click')
 
-    expect(mocks.runLlm).toHaveBeenCalledWith(
-      'chat',
-      expect.anything(),
-      expect.objectContaining({ modelId: 'fallback-model' })
+    await vi.waitFor(() =>
+      expect(mocks.runLlm).toHaveBeenCalledWith(
+        'chat',
+        expect.anything(),
+        expect.objectContaining({ modelId: 'fallback-model' })
+      )
     )
+    const apply = () =>
+      wrapper
+        .findAll('button')
+        .find((button) =>
+          button.text().includes('settings.profileMemoryApplyCompact')
+        )
+    await vi.waitFor(() => expect(apply()).toBeDefined())
+    expect(desktop.backend.callsOf('save_compacted_ai_profile_memory')).toEqual(
+      []
+    )
+    await apply()!.trigger('click')
+    await vi.waitFor(() => {
+      expect(
+        desktop.backend.callsOf('save_compacted_ai_profile_memory')
+      ).toEqual([
+        {
+          profileId: baseProfile.id,
+          file: 'core.md',
+          content: expect.stringContaining('- Fact 1'),
+          expectedContent: '# Core\n- Fact 1\n- Fact 1\n',
+        },
+      ])
+    })
   })
 })
