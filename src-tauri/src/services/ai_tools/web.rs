@@ -669,8 +669,11 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[tokio::test]
-    async fn integration_web_fetch_pages_a_reader_response() {
+    async fn run_against_fixture(
+        request: AiWebToolRequest,
+        body: &'static str,
+        inspect: impl FnOnce(&reqwest::Request),
+    ) -> AiWebToolOutput {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
         use tokio::net::TcpListener;
 
@@ -684,8 +687,12 @@ mod tests {
                 request.push(socket.read_u8().await.unwrap());
             }
             let request = String::from_utf8(request).unwrap().to_ascii_lowercase();
-            assert!(request.contains("x-return-format: markdown"));
-            let body = r#"{"data":{"title":"Fixture","content":"aé🙂z"}}"#;
+            if let Some(length) = request.lines().find_map(|line| {
+                line.strip_prefix("content-length: ")
+                    .map(|value| value.parse::<usize>().unwrap())
+            }) {
+                socket.read_exact(&mut vec![0; length]).await.unwrap();
+            }
             let response = format!(
                 "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
                 body.len()
@@ -697,19 +704,67 @@ mod tests {
             .timeout(std::time::Duration::from_secs(5))
             .build()
             .unwrap();
-        let request = AiWebToolRequest::Fetch {
-            url: "https://example.test/article".into(),
-            max_characters: Some(2),
-            offset: Some(1),
-            locale: None,
-        };
         let result = run_with_client(&client, None, request, |mut request| {
-            assert_eq!(request.url().host_str(), Some("r.jina.ai"));
+            inspect(&request);
             *request.url_mut() = target;
             client.execute(request)
         })
         .await
         .unwrap();
+        server.await.unwrap();
+        result
+    }
+
+    #[tokio::test]
+    async fn integration_web_search_limits_the_results_from_the_provider() {
+        let result = run_against_fixture(
+            AiWebToolRequest::Search {
+                query: "  local test  ".into(),
+                count: Some(1),
+                country: None,
+                language: None,
+                location: None,
+                page: None,
+                site: None,
+            },
+            r#"{"data":[{"title":"First","url":"https://example.test/first","description":"Snippet","content":"Full text"},{"title":"Second"}]}"#,
+            |request| {
+                assert_eq!(request.url().as_str(), JINA_SEARCH_ENDPOINT);
+                assert_eq!(request.method(), reqwest::Method::POST);
+                let payload: serde_json::Value = serde_json::from_slice(
+                    request.body().unwrap().as_bytes().unwrap(),
+                )
+                .unwrap();
+                assert_eq!(payload["q"], "local test");
+                assert_eq!(payload["num"], 1);
+            },
+        )
+        .await;
+        let AiWebToolOutput::Search { results } = result else {
+            panic!("Expected search results");
+        };
+        assert_eq!(results.len(), 1);
+        assert_eq!(results[0].title, "First");
+        assert_eq!(results[0].description, "Snippet");
+        assert_eq!(results[0].content, None);
+    }
+
+    #[tokio::test]
+    async fn integration_web_fetch_pages_a_reader_response() {
+        let result = run_against_fixture(
+            AiWebToolRequest::Fetch {
+                url: "https://example.test/article".into(),
+                max_characters: Some(2),
+                offset: Some(1),
+                locale: None,
+            },
+            r#"{"data":{"title":"Fixture","content":"aé🙂z"}}"#,
+            |request| {
+                assert_eq!(request.url().host_str(), Some("r.jina.ai"));
+                assert_eq!(request.headers()["x-return-format"], "markdown");
+            },
+        )
+        .await;
         let AiWebToolOutput::Fetch {
             content,
             offset,
@@ -722,7 +777,6 @@ mod tests {
         assert_eq!(content, "é🙂");
         assert_eq!(offset, 1);
         assert_eq!(total_characters, 4);
-        server.await.unwrap();
     }
 
     #[test]

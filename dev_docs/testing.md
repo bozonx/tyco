@@ -278,6 +278,9 @@ Keep this suite small. Its scenarios cover:
 8. On Linux/X11 and Windows, preserving an independent editor's focus during
    a quiet run and delivering Quick Input text to the same editor. Linux also
    reloads the quick webview while a quiet job is running.
+9. A local model fixture requests a saved script and a plugin command through
+   the profile chat. The smoke confirms each request in the UI and checks that
+   the script output and worker output reach the model in the next request.
 
 Linux needs `tauri-driver`, `WebKitWebDriver`, Xvfb, Openbox, xdotool, xclip, Python with PyGObject/GTK 3 and a session D-Bus:
 

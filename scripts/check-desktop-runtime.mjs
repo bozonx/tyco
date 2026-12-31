@@ -68,7 +68,91 @@ const appEnv = {
     : {}),
 }
 let proxyRequestCount = 0
-const server = createServer((_request, response) => {
+/** @typedef {{ role: string; content?: string; tool_call_id?: string }} SmokeMessage */
+/**
+ * @typedef {{
+ *   stream?: boolean
+ *   messages: SmokeMessage[]
+ *   tools?: { function: { name: string } }[]
+ * }} SmokeChatRequest
+ */
+/** @type {SmokeChatRequest[]} */
+const chatRequests = []
+const server = createServer(async (request, response) => {
+  if (request.url === '/smoke/chat/completions') {
+    const chunks = []
+    for await (const chunk of request) chunks.push(chunk)
+    /** @type {SmokeChatRequest} */
+    const body = JSON.parse(Buffer.concat(chunks).toString())
+    chatRequests.push(body)
+    const completion = { id: 'native-smoke', created: 1, model: 'native-smoke' }
+    if (!body.stream) {
+      response.writeHead(200, { 'Content-Type': 'application/json' })
+      response.end(
+        JSON.stringify({
+          ...completion,
+          object: 'chat.completion',
+          choices: [
+            {
+              index: 0,
+              message: { role: 'assistant', content: 'Native smoke' },
+              finish_reason: 'stop',
+            },
+          ],
+          usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+        })
+      )
+      return
+    }
+    const prompt = body.messages
+      .filter(({ role }) => role === 'user')
+      .at(-1)?.content
+    const isPlugin = prompt === 'Run the plugin command.'
+    const commandId = isPlugin ? 'plugin-smoke' : 'quiet-smoke'
+    const callId = isPlugin ? 'native-plugin-call' : 'native-script-call'
+    const tool = body.tools?.find(({ function: tool }) =>
+      tool.name.startsWith(`${commandId}_`)
+    )
+    const isCall =
+      tool &&
+      !body.messages.some(
+        (message) => message.role === 'tool' && message.tool_call_id === callId
+      )
+    const delta = isCall
+      ? {
+          role: 'assistant',
+          tool_calls: [
+            {
+              index: 0,
+              id: callId,
+              type: 'function',
+              function: {
+                name: tool.function.name,
+                arguments: JSON.stringify(
+                  isPlugin ? { text: 'worker input' } : {}
+                ),
+              },
+            },
+          ],
+        }
+      : {
+          role: 'assistant',
+          content: isPlugin
+            ? 'Native plugin turn complete.'
+            : 'Native tool turn complete.',
+        }
+    response.writeHead(200, { 'Content-Type': 'text/event-stream' })
+    for (const choice of [
+      { index: 0, delta, finish_reason: null },
+      { index: 0, delta: {}, finish_reason: isCall ? 'tool_calls' : 'stop' },
+    ]) {
+      response.write(
+        `data: ${JSON.stringify({ ...completion, object: 'chat.completion.chunk', choices: [choice] })}\n\n`
+      )
+    }
+    response.end('data: [DONE]\n\n')
+    return
+  }
   proxyRequestCount += 1
   response.writeHead(204)
   response.end()
@@ -233,7 +317,7 @@ try {
   const quietCommand = {
     id: 'quiet-smoke',
     name: 'Quiet smoke',
-    description: '',
+    description: 'Returns the native smoke status.',
     phrases: [],
     isLlmArgumentParsingEnabled: false,
     isLlmPreTransformEnabled: false,
@@ -306,10 +390,22 @@ try {
       ...networkConfig,
       llm: {
         ...networkConfig.llm,
-        providers: networkConfig.llm.providers.map((provider) =>
-          provider.id === 'ollama'
-            ? { ...provider, baseUrl: proxyUrl }
-            : provider
+        models: [
+          ...networkConfig.llm.models,
+          {
+            id: 'native-smoke',
+            providerId: 'ollama',
+            providerModelId: 'native-smoke',
+            name: 'Native smoke',
+            canUseTools: true,
+            canUseImages: false,
+          },
+        ],
+        providers: networkConfig.llm.providers.map(
+          (/** @type {{ id: string }} */ provider) =>
+            provider.id === 'ollama'
+              ? { ...provider, baseUrl: proxyUrl }
+              : provider
         ),
       },
     },
@@ -419,6 +515,12 @@ try {
   const module = `export default () => ({ ...${JSON.stringify(manifest)}, async init(ctx) {
     let blocked = false; try { globalThis.eval('1'); } catch { blocked = true; }
     if (!blocked) throw new Error('Worker eval exposed');
+    ctx.registerOperations([{
+      id: 'report',
+      description: 'Returns the worker status',
+      inputSchema: { type: 'object', properties: { text: { type: 'string' } } },
+      run: async ({ input }) => ({ ok: true, content: 'Worker received: ' + input.text }),
+    }]);
     await ctx.toastText('Desktop sandbox verified', 'success');
   } })`
   // Installation goes through the file dialog; the store of installed
@@ -439,6 +541,18 @@ try {
     baseConfig: current,
     userConfig: {
       ...current,
+      commands: [
+        ...current.commands,
+        {
+          ...quietCommand,
+          id: 'plugin-smoke',
+          name: 'Plugin smoke',
+          description: 'Returns the worker status.',
+          isAvailableExternally: false,
+          operationId: 'DesktopSmoke.report',
+          operationConfig: {},
+        },
+      ],
       plugins: {
         ...current.plugins,
         DesktopSmoke: { isEnabled: true, settings: {} },
@@ -481,6 +595,12 @@ try {
       ...timestamps,
       id: profileId,
       name: 'Smoke writer',
+      modelId: 'native-smoke',
+      tools: {
+        sources: {},
+        tools: {},
+        pickedCommandIds: [quietCommand.id, 'plugin-smoke'],
+      },
       memoryMode: 'auto',
       projectPermissions: {},
     },
@@ -537,6 +657,70 @@ try {
     (await invoke('read_ai_profile_soul', { id: profileId })).content,
     'Write concise notes.'
   )
+  await execute(`[...document.querySelectorAll('header button')]
+    .find(button => button.textContent.trim() === 'Smoke writer').click()`)
+  await waitFor(
+    () =>
+      execute(
+        "return Boolean(document.querySelector('textarea.main-input, .main-input textarea'))"
+      ),
+    'profile chat input'
+  )
+  for (const scenario of [
+    {
+      prompt: 'Run the status command.',
+      callId: 'native-script-call',
+      result: 'quiet-smoke-output',
+      answer: 'Native tool turn complete.',
+    },
+    {
+      prompt: 'Run the plugin command.',
+      callId: 'native-plugin-call',
+      result: 'Worker received: worker input',
+      answer: 'Native plugin turn complete.',
+    },
+  ]) {
+    await execute(
+      `
+      const input = document.querySelector('textarea.main-input, .main-input textarea')
+      input.value = arguments[0]
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    `,
+      [scenario.prompt]
+    )
+    await execute(`[...document.querySelectorAll('button')]
+      .find(button => button.getAttribute('aria-label') === 'Send message' || button.title === 'Send message').click()`)
+    await waitFor(
+      () =>
+        execute(
+          "return [...document.querySelectorAll('button')].some(button => button.textContent.trim() === 'Allow')"
+        ),
+      `${scenario.callId} approval`
+    )
+    const hasResult = () =>
+      chatRequests.some(({ messages }) =>
+        messages.some(
+          (message) =>
+            message.role === 'tool' &&
+            message.tool_call_id === scenario.callId &&
+            message.content?.includes(scenario.result)
+        )
+      )
+    assert.equal(hasResult(), false)
+    await execute(`[...document.querySelectorAll('button')]
+      .find(button => button.textContent.trim() === 'Allow').click()`)
+    await waitFor(
+      async () => hasResult(),
+      `${scenario.callId} result returned to the model`
+    )
+    await waitFor(
+      () =>
+        execute('return document.body.textContent.includes(arguments[0])', [
+          scenario.answer,
+        ]),
+      `${scenario.callId} final response`
+    )
+  }
   await invoke('uninstall_plugin_package', { id: manifest.id })
   {
     const mainHandle = await request('GET', `/session/${session}/window`)
@@ -710,7 +894,7 @@ try {
     }
   }
   console.log(
-    'Desktop smoke passed: embedded startup, IPC permissions, config updates, history persistence, production CSP, Rust HTTP proxy, CLI, quiet runs, D-Bus (Linux), plugin sandbox, lazy routes, native restart persistence and native focus and quick insertion, and quick reload isolation (Linux)'
+    'Desktop smoke passed: embedded startup, IPC permissions, config updates, history persistence, production CSP, Rust HTTP proxy, model calls to scripts and plugin workers, CLI, quiet runs, D-Bus (Linux), plugin sandbox, lazy routes, native restart persistence and native focus and quick insertion, and quick reload isolation (Linux)'
   )
 } catch (error) {
   let failureLog = `${String(error)}\n${driverOutput}\n`
