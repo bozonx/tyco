@@ -1,3 +1,4 @@
+import { FakeDesktopError } from './support/fake-desktop'
 import { expect, test } from './support/fixtures'
 
 test('saves a memory edit against the correct profile and reopens the saved file', async ({
@@ -47,7 +48,12 @@ test('saves a memory edit against the correct profile and reopens the saved file
     },
   ])
   desktop.handle('peek_ai_profile_memory', () => saved)
-  desktop.handle('save_ai_profile_memory', ({ content }) => {
+  desktop.handle('save_ai_profile_memory', ({ content, expectedContent }) => {
+    if (expectedContent !== saved)
+      throw new FakeDesktopError({
+        code: 'staleRevision',
+        message: 'Memory changed on disk',
+      })
     saved = content
   })
 
@@ -87,4 +93,12 @@ test('saves a memory edit against the correct profile and reopens the saved file
   await expect(text).toHaveValue(
     'Include the migration steps in each release note.'
   )
+
+  await text.fill('My unsaved memory draft')
+  saved = 'A concurrent memory edit'
+  await editor.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByText(/Memory changed on disk/)).toBeVisible()
+  await expect(editor).toBeVisible()
+  await expect(text).toHaveValue('My unsaved memory draft')
+  expect(saved).toBe('A concurrent memory edit')
 })

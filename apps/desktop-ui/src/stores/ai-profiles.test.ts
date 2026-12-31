@@ -223,3 +223,51 @@ it('retains the previous folder after a failed relink and retries with the same 
     )
   )
 })
+
+it('refreshes profiles with matching local IDs as a workspace is attached, relinked and detached', async () => {
+  let attached: import('@tyco/shared').WorkspaceInfo | undefined
+  const work = {
+    workspaceId: 'work',
+    name: 'Work',
+    path: '/work',
+    isMain: false,
+    status: 'connected' as const,
+    isWritableByOthers: false,
+    chatHistory: {},
+  }
+  desktop.backend.handle('list_ai_workspaces', () =>
+    attached ? [attached] : []
+  )
+  desktop.backend.handle('list_ai_profiles', () => [
+    profile('writer', 'Local writer'),
+    ...(attached ? [profile('work:writer', 'Work writer')] : []),
+  ])
+  desktop.backend.handle('attach_ai_workspace', ({ path }) => {
+    attached = { ...work, path }
+    return attached
+  })
+  desktop.backend.handle('relink_ai_workspace', ({ path }) => {
+    attached = { ...work, path }
+    return attached
+  })
+  desktop.backend.handle('detach_ai_workspace', () => {
+    attached = undefined
+  })
+  const store = useAiProfilesStore()
+  await store.loadAll()
+
+  await store.attachWorkspace('/work', 'Work')
+  expect(store.getProfile('writer')?.name).toBe('Local writer')
+  expect(store.getProfile('work:writer')?.name).toBe('Work writer')
+
+  await store.relinkWorkspace('work', '/restored')
+  expect(store.workspaces[0]?.path).toBe('/restored')
+  expect(store.getProfile('work:writer')?.name).toBe('Work writer')
+
+  await store.detachWorkspace('work')
+  expect(store.getProfile('writer')?.name).toBe('Local writer')
+  expect(store.getProfile('work:writer')).toBeUndefined()
+  expect(desktop.backend.callsOf('detach_ai_workspace')).toEqual([
+    { workspaceId: 'work' },
+  ])
+})

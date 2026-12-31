@@ -484,3 +484,111 @@ for (const [decision, kind] of [
     }
   })
 }
+
+test('uses project access from settings in the next profile chat request', async ({
+  page,
+  desktop,
+}) => {
+  const llm = installLlm(desktop)
+  desktop.userConfig.isInDevelopment = true
+  desktop.userConfig.llm.models[0]!.canUseTools = true
+  let profile: import('@tyco/shared').AiProfile = {
+    id: 'writer',
+    name: 'Browser writer',
+    modelId: 'browser-model',
+    memoryMode: 'off',
+    projectPermissions: {},
+    createdAt: 1,
+    updatedAt: 1,
+    revision: 'r1',
+  }
+  desktop.handle('list_ai_profiles', () => [profile])
+  desktop.handle('get_ai_profile', () => profile)
+  desktop.handle('read_ai_profile_soul', () => ({ content: '', revision: '' }))
+  desktop.handle('save_ai_profile', ({ profile: updated }) => {
+    profile = {
+      ...updated,
+      revision: 'r' + (Number(profile.revision?.slice(1)) + 1),
+    }
+    return profile.revision!
+  })
+  desktop.handle('list_ai_projects', () =>
+    ['docs', 'archive:docs'].map((id) => ({
+      id,
+      name: id === 'docs' ? 'Project notes' : 'Archive notes',
+      isExternal: false,
+      createdAt: 1,
+      updatedAt: 1,
+    }))
+  )
+  desktop.handle('list_ai_file_roots', () =>
+    profile.projectPermissions.docs
+      ? [
+          {
+            path: 'projects/docs',
+            name: 'Project notes',
+            read: 'allow',
+            write: 'ask',
+            delete: 'ask',
+          },
+        ]
+      : []
+  )
+
+  const openSettings = async () => {
+    await page
+      .getByRole('banner')
+      .getByRole('button', { name: 'Settings' })
+      .click()
+    await page.getByRole('button', { name: 'AI Profiles', exact: true }).click()
+    await page
+      .locator('.settings-entity-target')
+      .filter({ hasText: 'Browser writer' })
+      .click()
+  }
+  const send = async () => {
+    await page.reload()
+    await page
+      .getByRole('banner')
+      .getByRole('button', { name: 'Browser writer', exact: true })
+      .click()
+    await page
+      .getByRole('textbox', { name: 'Enter text...' })
+      .fill('What files are available?')
+    const index = llm.requests.length
+    await page
+      .getByRole('button', { name: 'Send message', exact: true })
+      .click()
+    await llm.start(index)
+    const body = llm.requests[index]!.body
+    await llm.chunk('Checked available files.', index)
+    await llm.finish(index)
+    await expect(
+      page.getByRole('button', { name: 'Stop', exact: true })
+    ).toHaveCount(0)
+    return body
+  }
+
+  await page.goto('/')
+  await openSettings()
+  await page
+    .getByRole('button', { name: 'Connect a project', exact: true })
+    .click()
+  await expect(
+    page.getByRole('menuitem', { name: 'Archive notes' })
+  ).toHaveCount(0)
+  await page.getByRole('menuitem', { name: 'Project notes' }).click()
+  await expect
+    .poll(() => Object.keys(profile.projectPermissions))
+    .toEqual(['docs'])
+  expect(await send()).toContain('projects/docs')
+
+  await openSettings()
+  await page.getByRole('button', { name: 'Remove access', exact: true }).click()
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Disconnect', exact: true })
+    .click()
+  await expect.poll(() => profile.projectPermissions).toEqual({})
+  expect(await send()).not.toContain('projects/docs')
+})
