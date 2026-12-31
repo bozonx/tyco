@@ -124,4 +124,77 @@ describe('billing-models', () => {
     expect(merged.tasks.translation.modelId).toBe('')
     expect(merged.tasks.correction.modelId).toBe('ollama-qwen')
   })
+
+  it('sets isDeprecated only for deprecated models and preserves references on merge', async () => {
+    const fetch = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          data: [
+            {
+              id: 'openai/gpt-4.1',
+              display_name: 'GPT-4.1',
+              configured: true,
+              status: 'active',
+            },
+            {
+              id: 'openai/gpt-4-turbo',
+              display_name: 'GPT-4 Turbo',
+              configured: true,
+              status: 'deprecated',
+            },
+            {
+              id: 'openai/gpt-3.5-turbo',
+              configured: true,
+              status: 'disabled',
+            },
+          ],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      )
+    )
+
+    const synced = await fetchBillingModels({
+      fetch,
+      baseUrl: 'http://localhost:3011/api/v1',
+      hasKey: true,
+    })
+
+    expect(synced).toEqual([
+      {
+        id: 'billing-openai-gpt-4.1',
+        providerId: 'billing',
+        providerModelId: 'openai/gpt-4.1',
+        name: 'GPT-4.1',
+        canUseImages: false,
+        canUseTools: false,
+      },
+      {
+        id: 'billing-openai-gpt-4-turbo',
+        providerId: 'billing',
+        providerModelId: 'openai/gpt-4-turbo',
+        name: 'GPT-4 Turbo',
+        canUseImages: false,
+        canUseTools: false,
+        isDeprecated: true,
+      },
+    ])
+    expect('isDeprecated' in synced[0]).toBe(false)
+
+    const config: LlmConfig = {
+      ...DEFAULT_LLM_CONFIG,
+      tasks: {
+        ...DEFAULT_LLM_CONFIG.tasks,
+        translation: {
+          ...DEFAULT_LLM_CONFIG.tasks.translation,
+          modelId: 'billing-openai-gpt-4-turbo',
+        },
+      },
+    }
+    const merged = mergeBillingModels(config, synced)
+    expect(merged.tasks.translation.modelId).toBe('billing-openai-gpt-4-turbo')
+    expect(
+      merged.models.find((m) => m.id === 'billing-openai-gpt-4-turbo')
+        ?.isDeprecated
+    ).toBe(true)
+  })
 })

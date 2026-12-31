@@ -1588,7 +1588,8 @@
     "llmBuiltinSignInPrompt": "TyCo 모델을 사용하려면 계정에 로그인하세요.",
     "llmLocalConnections": "로컬 모델",
     "llmLocalConnectionsHint": "Ollama와 같은 로컬 또는 자체 호스팅 서버를 연결합니다.",
-    "billingEmailNotVerified": "결제 기능을 사용하려면 이메일 주소를 인증해 주세요."
+    "billingEmailNotVerified": "결제 기능을 사용하려면 이메일 주소를 인증해 주세요.",
+    "modelDeprecated": "사용 중단 예정"
   },
   "shortcuts": { "insertIntoEditor": "편집기에 삽입" },
   "theme": {

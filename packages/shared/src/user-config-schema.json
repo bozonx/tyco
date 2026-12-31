@@ -845,7 +845,8 @@
               },
               "canUseImages": { "type": "boolean", "default": false },
               "canUseTools": { "type": "boolean", "default": false },
-              "isThinkingEnabled": { "type": "boolean", "default": false }
+              "isThinkingEnabled": { "type": "boolean", "default": false },
+              "isDeprecated": { "type": "boolean" }
             },
             "required": [
               "id",
@@ -1390,7 +1391,8 @@
                         "type": "string",
                         "enum": ["deepgram", "google"]
                       },
-                      "name": { "type": "string", "maxLength": 128 }
+                      "name": { "type": "string", "maxLength": 128 },
+                      "isDeprecated": { "type": "boolean" }
                     },
                     "required": ["id", "protocol", "name"]
                   },

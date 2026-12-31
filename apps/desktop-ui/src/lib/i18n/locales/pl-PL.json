@@ -1588,7 +1588,8 @@
     "llmBuiltinSignInPrompt": "Zaloguj się na swoje konto, aby korzystać z modeli TyCo.",
     "llmLocalConnections": "Modele lokalne",
     "llmLocalConnectionsHint": "Połącz lokalne lub własne serwery, takie jak Ollama.",
-    "billingEmailNotVerified": "Potwierdź swój adres e-mail, aby korzystać z funkcji rozliczeń."
+    "billingEmailNotVerified": "Potwierdź swój adres e-mail, aby korzystać z funkcji rozliczeń.",
+    "modelDeprecated": "Wycofany"
   },
   "shortcuts": { "insertIntoEditor": "Wstaw do edytora" },
   "theme": {

@@ -16,6 +16,7 @@ export interface ChatLlmOption {
   canUseTools: boolean
   contextWindowTokens: number
   maxOutputTokens?: number
+  isDeprecated?: boolean
 }
 
 /**
@@ -36,16 +37,20 @@ export function chatModelOptions(
       canUseTools: model.canUseTools,
       contextWindowTokens: modelContextWindowTokens(model, config.providers),
       maxOutputTokens: modelMaxOutputTokens(model, config.providers),
+      ...(model.isDeprecated ? { isDeprecated: true } : {}),
     }))
 }
 
-/** The model last used in the chat, or the first one when it is gone */
+/** The model last used in the chat, or the first non-deprecated one when gone */
 export function pickChatModel(
   options: ChatLlmOption[],
   lastModelId: string | null | undefined
 ): ChatLlmOption | null {
   return (
-    options.find((option) => option.id === lastModelId) ?? options[0] ?? null
+    options.find((option) => option.id === lastModelId) ??
+    options.find((option) => !option.isDeprecated) ??
+    options[0] ??
+    null
   )
 }
 

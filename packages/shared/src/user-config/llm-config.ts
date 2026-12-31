@@ -45,6 +45,8 @@ export interface LlmModel {
   canUseTools: boolean
   /** DeepSeek thinking mode */
   isThinkingEnabled?: boolean
+  /** Marked deprecated by the Billing gateway; still works if already selected */
+  isDeprecated?: boolean
 }
 
 /** The LLM tasks that run on a model of their own */

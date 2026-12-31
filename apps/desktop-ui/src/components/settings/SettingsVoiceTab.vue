@@ -185,6 +185,7 @@ import { useSettingsVariables } from '../../composables/use-settings-variables'
 import { useSoundCaptureActivity } from '../../composables/use-sound-capture-activity'
 import { useVoiceRecordingMeter } from '../../composables/use-voice-recording-meter'
 import { describeError } from '../../lib/errors/describe-error'
+import { filterSelectableModels } from '../../lib/llm/llm-config'
 import {
   COMMON_LANGUAGE_OPTIONS,
   buildLanguageOptions,
@@ -412,9 +413,14 @@ const hasBillingKey = computed(
 const isDeepgramSelected = computed(() => isDeepgramStt(userConfig.value.stt))
 
 const billingModelOptions = computed(() =>
-  (userConfig.value.stt.providers.billing.models ?? []).map((model) => ({
+  filterSelectableModels(
+    userConfig.value.stt.providers.billing.models ?? [],
+    userConfig.value.stt.providers.billing.modelId
+  ).map((model) => ({
     id: model.id,
-    name: model.name || model.id,
+    name: model.isDeprecated
+      ? `${model.name || model.id} · ${t('settings.modelDeprecated')}`
+      : model.name || model.id,
   }))
 )
 

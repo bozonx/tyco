@@ -1588,7 +1588,8 @@
     "llmBuiltinSignInPrompt": "Чтобы использовать модели TyCo, выполните вход в аккаунт.",
     "llmLocalConnections": "Локальные модели",
     "llmLocalConnectionsHint": "Подключите локальные или собственные серверы, например Ollama.",
-    "billingEmailNotVerified": "Подтвердите адрес электронной почты, чтобы использовать функции биллинга."
+    "billingEmailNotVerified": "Подтвердите адрес электронной почты, чтобы использовать функции биллинга.",
+    "modelDeprecated": "Устарела"
   },
   "shortcuts": { "insertIntoEditor": "Вставить в редактор" },
   "theme": {

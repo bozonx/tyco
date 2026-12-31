@@ -44,19 +44,22 @@
           :message="billingSyncError"
         />
         <StateMessage
-          v-if="!savedModelsFor(provider.id).length"
+          v-if="!visibleBillingModelsFor(provider.id).length"
           density="compact"
           :message="t('settings.noBillingModels')"
         />
         <div v-else class="billing-model-list">
           <div
-            v-for="model in savedModelsFor(provider.id)"
+            v-for="model in visibleBillingModelsFor(provider.id)"
             :key="model.id"
             class="billing-model-row"
           >
             <div class="billing-model-main">
               <div class="billing-model-heading">
                 <span class="billing-model-name">{{ modelLabel(model) }}</span>
+                <Badge v-if="model.isDeprecated" tone="warning">
+                  {{ t('settings.modelDeprecated') }}
+                </Badge>
                 <Badge v-if="model.contextWindowTokens" tone="neutral">
                   {{ Math.round(model.contextWindowTokens / 1000) }}k
                 </Badge>
@@ -155,7 +158,11 @@
 import { computed, ref } from 'vue'
 
 import { useI18n } from '../../composables/use-i18n'
-import { modelLabel, removeModel } from '../../lib/llm/llm-config'
+import {
+  modelLabel,
+  referencedLlmModelIds,
+  removeModel,
+} from '../../lib/llm/llm-config'
 import type { createLlmSettingsModel } from '../../lib/llm/llm-settings-model'
 import type { SecretsStatus } from '../../lib/net/secrets'
 import Badge from '../common/Badge.vue'
@@ -244,9 +251,21 @@ function baseUrlPlaceholder(provider: LlmProvider) {
 function savedModelsFor(id: string) {
   return props.llm.models.filter((model) => model.providerId === id)
 }
+const referencedModelIds = computed(() => referencedLlmModelIds(props.llm))
+function visibleBillingModelsFor(id: string) {
+  const models = savedModelsFor(id)
+  const active = models.filter((model) => !model.isDeprecated)
+  const usedDeprecated = models.filter(
+    (model) => model.isDeprecated && referencedModelIds.value.has(model.id)
+  )
+  return [...active, ...usedDeprecated]
+}
 function providerSummary(provider: LlmProvider) {
   const count = t('settings.modelsCount', {
-    count: savedModelsFor(provider.id).length,
+    count:
+      provider.type === 'billing'
+        ? visibleBillingModelsFor(provider.id).length
+        : savedModelsFor(provider.id).length,
   })
   if (provider.type === 'billing') {
     return count

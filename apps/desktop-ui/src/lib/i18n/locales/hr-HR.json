@@ -1588,7 +1588,8 @@
     "llmBuiltinSignInPrompt": "Prijavite se na svoj račun za korištenje TyCo modela.",
     "llmLocalConnections": "Lokalni modeli",
     "llmLocalConnectionsHint": "Povežite lokalne ili vlastite poslužitelje poput Ollame.",
-    "billingEmailNotVerified": "Potvrdite svoju adresu e-pošte kako biste koristili značajke naplate."
+    "billingEmailNotVerified": "Potvrdite svoju adresu e-pošte kako biste koristili značajke naplate.",
+    "modelDeprecated": "Zastarjelo"
   },
   "shortcuts": { "insertIntoEditor": "Umetni u uređivač" },
   "theme": {

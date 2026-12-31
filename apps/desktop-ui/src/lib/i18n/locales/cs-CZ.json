@@ -1588,7 +1588,8 @@
     "llmBuiltinSignInPrompt": "Chcete-li používat modely TyCo, přihlaste se ke svému účtu.",
     "llmLocalConnections": "Lokální modely",
     "llmLocalConnectionsHint": "Připojte lokální nebo vlastní servery, například Ollama.",
-    "billingEmailNotVerified": "Potvrďte prosím svou e-mailovou adresu, abyste mohli používat fakturační funkce."
+    "billingEmailNotVerified": "Potvrďte prosím svou e-mailovou adresu, abyste mohli používat fakturační funkce.",
+    "modelDeprecated": "Zastaralé"
   },
   "shortcuts": { "insertIntoEditor": "Vložit do editoru" },
   "theme": {

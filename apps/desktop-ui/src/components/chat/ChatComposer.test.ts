@@ -333,4 +333,65 @@ describe('ChatComposer.vue', () => {
       selected: false,
     })
   })
+
+  it('hides unselected deprecated models and labels the selected deprecated model', () => {
+    mocks.chatState.selectedModel = {
+      id: 'm-dep-selected',
+      name: 'Old Model',
+      canUseTools: true,
+      isDeprecated: true,
+    } as typeof mocks.chatState.selectedModel
+    mocks.chatState.modelOptions = [
+      {
+        id: 'm-active',
+        name: 'New Model',
+        providerLabel: 'Billing',
+        canUseImages: false,
+        canUseTools: true,
+      },
+      {
+        id: 'm-dep-selected',
+        name: 'Old Model',
+        providerLabel: 'Billing',
+        canUseImages: false,
+        canUseTools: true,
+        isDeprecated: true,
+      } as (typeof mocks.chatState.modelOptions)[number],
+      {
+        id: 'm-dep-unused',
+        name: 'Unused Old Model',
+        providerLabel: 'Billing',
+        canUseImages: false,
+        canUseTools: true,
+        isDeprecated: true,
+      } as (typeof mocks.chatState.modelOptions)[number],
+    ]
+
+    const wrapper = mount(ChatComposer, {
+      props: { canSend: true, draggingFiles: false },
+      global: {
+        plugins: [desktop.pinia],
+        stubs: {
+          ChatContextList: true,
+          ChatInput: true,
+          ChatPromptsKeypad: true,
+          DropdownMenu: {
+            name: 'DropdownMenu',
+            props: ['items', 'label'],
+            template: '<div class="dropdown-stub" />',
+          },
+        },
+      },
+    })
+
+    const dropdown = wrapper.getComponent({ name: 'DropdownMenu' })
+    expect(dropdown.props('label')).toBe('Old Model · settings.modelDeprecated')
+    const items = dropdown.props('items') as Array<{
+      label: string
+      info?: string
+      selected?: boolean
+    }>
+    expect(items.map((item) => item.label)).toEqual(['New Model', 'Old Model'])
+    expect(items[1].info).toContain('settings.modelDeprecated')
+  })
 })

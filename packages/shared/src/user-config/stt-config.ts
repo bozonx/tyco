@@ -19,6 +19,8 @@ export interface BillingSttModel {
   id: string
   protocol: BillingSttProtocol
   name: string
+  /** Marked deprecated by the Billing gateway; still works if already selected */
+  isDeprecated?: boolean
 }
 
 export const VOICE_CORRECTION_MODES = ['live', 'onSubmit', 'off'] as const

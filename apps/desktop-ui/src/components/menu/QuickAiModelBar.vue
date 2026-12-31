@@ -49,6 +49,7 @@ import { computed, onMounted } from 'vue'
 
 import { useI18n } from '../../composables/use-i18n'
 import type { ChatLlmOption } from '../../lib/chat/chat-llm-selection'
+import { filterSelectableModels } from '../../lib/llm/llm-config'
 import { useAiProfilesStore } from '../../stores/ai-profiles'
 import { useDesktopStore } from '../../stores/desktop'
 import AppIcon from '../common/AppIcon.vue'
@@ -88,12 +89,13 @@ const modelOptions = computed(() => [
   ...(props.modelId
     ? []
     : [{ id: '', name: t('chat.selectModel'), disabled: true }]),
-  ...props.models.map((option) => ({
+  ...filterSelectableModels(props.models, props.modelId).map((option) => ({
     id: option.id,
     name: [
       option.name,
       option.providerLabel,
       ...(option.canUseTools ? [] : [t('chat.noToolCalling')]),
+      ...(option.isDeprecated ? [t('settings.modelDeprecated')] : []),
     ].join(' · '),
   })),
 ])

@@ -111,6 +111,36 @@ describe('chat-llm-selection', () => {
     expect(contextBudgetCharacters(128_000)).toBe(288_000)
     expect(contextBudgetCharacters(100)).toBe(225)
   })
+
+  it('propagates isDeprecated, keeps selected deprecated model, and falls back to active', () => {
+    const llm = config()
+    llm.models = [
+      {
+        id: 'billing-old',
+        providerId: 'billing',
+        providerModelId: 'openai/old',
+        name: 'Old Model',
+        canUseImages: false,
+        canUseTools: true,
+        isDeprecated: true,
+      },
+      {
+        id: 'billing-new',
+        providerId: 'billing',
+        providerModelId: 'openai/new',
+        name: 'New Model',
+        canUseImages: false,
+        canUseTools: true,
+      },
+    ]
+
+    const options = chatModelOptions(llm, () => true)
+    expect(options[0].isDeprecated).toBe(true)
+    expect('isDeprecated' in options[1]).toBe(false)
+    expect(pickChatModel(options, 'billing-old')?.id).toBe('billing-old')
+    expect(pickChatModel(options, undefined)?.id).toBe('billing-new')
+    expect(pickChatModel(options, 'gone')?.id).toBe('billing-new')
+  })
 })
 
 describe('vision model options', () => {

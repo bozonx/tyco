@@ -1588,7 +1588,8 @@
     "llmBuiltinSignInPrompt": "登入您的帳戶以使用 TyCo 模型。",
     "llmLocalConnections": "本機模型",
     "llmLocalConnectionsHint": "連線本機或自架伺服器（如 Ollama）。",
-    "billingEmailNotVerified": "請驗證您的電子郵件地址以使用計費功能。"
+    "billingEmailNotVerified": "請驗證您的電子郵件地址以使用計費功能。",
+    "modelDeprecated": "已棄用"
   },
   "shortcuts": { "insertIntoEditor": "插入至編輯器" },
   "theme": {

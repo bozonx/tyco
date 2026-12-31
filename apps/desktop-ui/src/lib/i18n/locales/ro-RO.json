@@ -1588,7 +1588,8 @@
     "llmBuiltinSignInPrompt": "Conectează-te la contul tău pentru a folosi modelele TyCo.",
     "llmLocalConnections": "Modele locale",
     "llmLocalConnectionsHint": "Conectează servere locale sau proprii precum Ollama.",
-    "billingEmailNotVerified": "Vă rugăm să vă verificați adresa de e-mail pentru a utiliza funcțiile de facturare."
+    "billingEmailNotVerified": "Vă rugăm să vă verificați adresa de e-mail pentru a utiliza funcțiile de facturare.",
+    "modelDeprecated": "Învechit"
   },
   "shortcuts": { "insertIntoEditor": "Inserează în editor" },
   "theme": {

@@ -556,3 +556,79 @@ describe('image quality', () => {
     expect(llm.imageQuality).toBe('original')
   })
 })
+
+describe('deprecated billing models', () => {
+  it('hides unselected deprecated models and labels selected deprecated models', async () => {
+    mocks.billingAuthState.status = {
+      state: 'signedIn',
+      account: {
+        accountId: 'acc-1',
+        email: 'alice@example.com',
+        displayName: 'Alice',
+        status: 'active',
+        products: [],
+      },
+      isConfigured: true,
+    }
+    const llm = structuredClone(DEFAULT_LLM_CONFIG)
+    llm.modelMode = 'all'
+    llm.commonModelId = 'billing-dep-selected'
+    llm.models.push(
+      {
+        id: 'billing-active',
+        providerId: 'billing',
+        providerModelId: 'openai/gpt-4.1',
+        name: 'GPT-4.1',
+        canUseImages: false,
+        canUseTools: true,
+      },
+      {
+        id: 'billing-dep-selected',
+        providerId: 'billing',
+        providerModelId: 'openai/gpt-4-turbo',
+        name: 'GPT-4 Turbo',
+        canUseImages: false,
+        canUseTools: true,
+        isDeprecated: true,
+      },
+      {
+        id: 'billing-dep-unused',
+        providerId: 'billing',
+        providerModelId: 'openai/gpt-3.5-turbo',
+        name: 'GPT-3.5 Turbo',
+        canUseImages: false,
+        canUseTools: true,
+        isDeprecated: true,
+      }
+    )
+
+    const context = createTestSettingsContext({ llm, isInDevelopment: true })
+    const wrapper = mount(SettingsLlmTab, {
+      global: { provide: context.provide, stubs: { BaseDialog: true } },
+    })
+    await flushPromises()
+
+    const commonSelect = wrapper.findAllComponents(FieldSelect)[0]!
+    const options = commonSelect.props('options') as Array<{
+      id: string
+      name: string
+    }>
+    expect(options.map((o) => o.id)).toEqual([
+      '',
+      'ollama-qwen',
+      'billing-active',
+      'billing-dep-selected',
+    ])
+    expect(
+      options.find((o) => o.id === 'billing-dep-selected')?.name
+    ).toContain('settings.modelDeprecated')
+
+    // Expand the billing card to verify visible models
+    await wrapper.get('.connection-card button').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('GPT-4.1')
+    expect(wrapper.text()).toContain('GPT-4 Turbo')
+    expect(wrapper.text()).not.toContain('GPT-3.5 Turbo')
+    expect(wrapper.text()).toContain('settings.modelDeprecated')
+  })
+})

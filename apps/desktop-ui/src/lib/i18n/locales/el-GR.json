@@ -1588,7 +1588,8 @@
     "llmBuiltinSignInPrompt": "Συνδεθείτε στον λογαριασμό σας για να χρησιμοποιήσετε τα μοντέλα TyCo.",
     "llmLocalConnections": "Τοπικά μοντέλα",
     "llmLocalConnectionsHint": "Συνδέστε τοπικούς ή ιδιόκτητους διακομιστές όπως το Ollama.",
-    "billingEmailNotVerified": "Επιβεβαιώστε τη διεύθυνση email σας για να χρησιμοποιήσετε τις λειτουργίες χρέωσης."
+    "billingEmailNotVerified": "Επιβεβαιώστε τη διεύθυνση email σας για να χρησιμοποιήσετε τις λειτουργίες χρέωσης.",
+    "modelDeprecated": "Καταργείται"
   },
   "shortcuts": { "insertIntoEditor": "Εισαγωγή στον επεξεργαστή" },
   "theme": {

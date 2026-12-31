@@ -1588,7 +1588,8 @@
     "llmBuiltinSignInPrompt": "Jelentkezzen be fiókjába a TyCo modellek használatához.",
     "llmLocalConnections": "Helyi modellek",
     "llmLocalConnectionsHint": "Csatlakoztasson helyi vagy saját kiszolgálókat, például Ollamát.",
-    "billingEmailNotVerified": "Kérjük, erősítse meg e-mail-címét a számlázási funkciók használatához."
+    "billingEmailNotVerified": "Kérjük, erősítse meg e-mail-címét a számlázási funkciók használatához.",
+    "modelDeprecated": "Elavult"
   },
   "shortcuts": { "insertIntoEditor": "Beillesztés a szerkesztőbe" },
   "theme": {

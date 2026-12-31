@@ -136,4 +136,72 @@ describe('billing-stt-models', () => {
       'google/gemini-3.5-transcribe-live'
     )
   })
+
+  it('marks deprecated STT models, keeps selected deprecated model, and prefers active default', async () => {
+    const fetch = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          object: 'list',
+          data: [
+            {
+              id: 'deepgram/nova-2',
+              owned_by: 'deepgram',
+              status: 'deprecated',
+              configured: true,
+              display_name: 'Deepgram Nova-2',
+            },
+            {
+              id: 'deepgram/nova-3',
+              owned_by: 'deepgram',
+              status: 'active',
+              configured: true,
+              display_name: 'Deepgram Nova-3',
+            },
+          ],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      )
+    )
+
+    const synced = await fetchBillingSttModels({
+      fetch,
+      baseUrl: 'http://localhost:3011/api/v1',
+      hasKey: true,
+    })
+
+    expect(synced).toEqual([
+      {
+        id: 'deepgram/nova-2',
+        protocol: 'deepgram',
+        name: 'Deepgram Nova-2',
+        isDeprecated: true,
+      },
+      { id: 'deepgram/nova-3', protocol: 'deepgram', name: 'Deepgram Nova-3' },
+    ])
+    expect('isDeprecated' in synced[1]).toBe(false)
+
+    const withDeprecatedSelected = {
+      ...DEFAULT_USER_CONFIG.stt,
+      providers: {
+        ...DEFAULT_USER_CONFIG.stt.providers,
+        billing: { modelId: 'deepgram/nova-2', language: 'auto', models: [] },
+      },
+    }
+    expect(
+      mergeBillingSttModels(withDeprecatedSelected, synced).providers.billing
+        .modelId
+    ).toBe('deepgram/nova-2')
+
+    const withEmptySelection = {
+      ...DEFAULT_USER_CONFIG.stt,
+      providers: {
+        ...DEFAULT_USER_CONFIG.stt.providers,
+        billing: { modelId: '', language: 'auto', models: [] },
+      },
+    }
+    expect(
+      mergeBillingSttModels(withEmptySelection, synced).providers.billing
+        .modelId
+    ).toBe('deepgram/nova-3')
+  })
 })

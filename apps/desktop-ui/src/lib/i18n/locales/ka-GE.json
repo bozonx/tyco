@@ -1588,7 +1588,8 @@
     "llmBuiltinSignInPrompt": "TyCo მოდელების გამოსაყენებლად შედით თქვენს ანგარიშში.",
     "llmLocalConnections": "ლოკალური მოდელები",
     "llmLocalConnectionsHint": "დაუკავშირეთ ლოკალური ან საკუთარი სერვერები, მაგალითად Ollama.",
-    "billingEmailNotVerified": "გთხოვთ დაადასტუროთ თქვენი ელფოსტა ბილინგის ფუნქციების გამოსაყენებლად."
+    "billingEmailNotVerified": "გთხოვთ დაადასტუროთ თქვენი ელფოსტა ბილინგის ფუნქციების გამოსაყენებლად.",
+    "modelDeprecated": "მოძველებულია"
   },
   "shortcuts": { "insertIntoEditor": "რედაქტორში ჩასმა" },
   "theme": {

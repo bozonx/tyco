@@ -19,6 +19,7 @@ import { useI18n } from '../../composables/use-i18n'
 import { useSettingsVariables } from '../../composables/use-settings-variables'
 import { usableModels } from '../../lib/llm/llm-catalog'
 import {
+  filterSelectableModels,
   modelLabel,
   normalizeLlmConfig,
   taskModel,
@@ -39,17 +40,22 @@ const modelOptions = computed(() => {
   const llm = normalizeLlmConfig(props.userConfig?.llm)
   const usable = usableModels(withProviderVariables(llm, settingsVariables()))
   const unavailable = t('commands.modelUnavailable')
-  const options = usable.map(({ model, provider }) => ({
+  const allOptions = usable.map(({ model, provider }) => ({
     id: model.id,
+    isDeprecated: model.isDeprecated,
     name: [
       modelLabel(model),
       provider.name?.trim() || provider.id,
       ...(model.canUseTools ? [] : [t('chat.noToolCalling')]),
+      ...(model.isDeprecated ? [t('settings.modelDeprecated')] : []),
     ].join(' · '),
   }))
   const defaultModel = taskModel(llm, 'aiTask')
-  const defaultOption = options.find(({ id }) => id === defaultModel?.id)
+  const defaultOption = allOptions.find(({ id }) => id === defaultModel?.id)
   const selected = props.modelId
+  const options = filterSelectableModels(allOptions, selected).map(
+    ({ id, name }) => ({ id, name })
+  )
   const savedModel = llm.models.find(({ id }) => id === selected)
   return [
     {

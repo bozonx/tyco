@@ -306,4 +306,42 @@ describe('SettingsVoiceTab.vue', () => {
       'settings.invalidBaseUrl'
     )
   })
+
+  it('hides unselected deprecated Billing STT models and labels the selected one', async () => {
+    const config = createConfig()
+    config.stt.provider = 'billing'
+    config.stt.providers.billing.modelId = 'deepgram/nova-2-old'
+    config.stt.providers.billing.models = [
+      { id: 'deepgram/nova-3', protocol: 'deepgram', name: 'Nova 3' },
+      {
+        id: 'deepgram/nova-2-old',
+        protocol: 'deepgram',
+        name: 'Nova 2 Old',
+        isDeprecated: true,
+      },
+      {
+        id: 'deepgram/nova-1-unused',
+        protocol: 'deepgram',
+        name: 'Nova 1 Unused',
+        isDeprecated: true,
+      },
+    ]
+    const wrapper = mountTab(config)
+    await flushPromises()
+
+    const modelRow = wrapper.get('[data-label="settings.model"]')
+    const options = modelRow
+      .findAll('option')
+      .map((option) => ({
+        id: option.attributes('value'),
+        text: option.text(),
+      }))
+    expect(options).toEqual([
+      { id: 'deepgram/nova-3', text: 'Nova 3' },
+      {
+        id: 'deepgram/nova-2-old',
+        text: 'Nova 2 Old · settings.modelDeprecated',
+      },
+    ])
+  })
 })

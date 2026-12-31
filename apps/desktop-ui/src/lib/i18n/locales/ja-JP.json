@@ -1588,7 +1588,8 @@
     "llmBuiltinSignInPrompt": "TyCoモデルを使用するにはアカウントにサインインしてください。",
     "llmLocalConnections": "ローカルモデル",
     "llmLocalConnectionsHint": "Ollamaなどのローカルまたはセルフホストサーバーに接続します。",
-    "billingEmailNotVerified": "請求機能を使用するにはメールアドレスを確認してください。"
+    "billingEmailNotVerified": "請求機能を使用するにはメールアドレスを確認してください。",
+    "modelDeprecated": "非推奨"
   },
   "shortcuts": { "insertIntoEditor": "エディターに挿入" },
   "theme": {

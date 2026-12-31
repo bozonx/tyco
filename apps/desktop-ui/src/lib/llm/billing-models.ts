@@ -125,6 +125,7 @@ export async function fetchBillingModels(options: {
         ? { maxOutputTokens: item.max_output_tokens }
         : {}),
       ...(isReasoning ? { isThinkingEnabled: true } : {}),
+      ...(item.status === 'deprecated' ? { isDeprecated: true } : {}),
     }
     models.push(model)
   }

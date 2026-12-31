@@ -103,3 +103,32 @@ export function withPickedChatModel(
     tasks: { ...config.tasks, chat: { ...config.tasks.chat, modelId } },
   }
 }
+
+/** Collects all non-empty model IDs referenced across LLM config settings */
+export function referencedLlmModelIds(
+  config: Pick<
+    LlmConfig,
+    'commonModelId' | 'customTaskModels' | 'tasks' | 'quickRequestModelId'
+  >
+): Set<string> {
+  const ids = new Set<string>()
+  if (config.commonModelId) ids.add(config.commonModelId)
+  if (config.quickRequestModelId) ids.add(config.quickRequestModelId)
+  if (config.tasks.chat.modelId) ids.add(config.tasks.chat.modelId)
+  for (const task of LLM_TASKS) {
+    if (config.tasks[task].modelId) ids.add(config.tasks[task].modelId)
+    const customId = config.customTaskModels?.[task]
+    if (customId) ids.add(customId)
+  }
+  return ids
+}
+
+/** Keeps active models and the currently selected one even if deprecated */
+export function filterSelectableModels<
+  T extends { id: string; isDeprecated?: boolean },
+>(models: readonly T[], selectedId?: string | null): T[] {
+  return models.filter(
+    (item) =>
+      !item.isDeprecated || (Boolean(selectedId) && item.id === selectedId)
+  )
+}

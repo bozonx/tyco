@@ -119,7 +119,13 @@
         max-trigger-width="16rem"
         icon="mdi:creation-outline"
         placement="top"
-        :label="chatStore.selectedModel?.name"
+        :label="
+          chatStore.selectedModel
+            ? chatStore.selectedModel.isDeprecated
+              ? `${chatStore.selectedModel.name} · ${t('settings.modelDeprecated')}`
+              : chatStore.selectedModel.name
+            : undefined
+        "
         :title="t('chat.selectModel')"
         :items="modelMenuItems"
       />
@@ -168,6 +174,7 @@ import {
   resolveSubmitKey,
   submitShortcut,
 } from '../../lib/input-keys/input-keys'
+import { filterSelectableModels } from '../../lib/llm/llm-config'
 import { useDesktopStore } from '../../stores/desktop'
 import { useIpcStore } from '../../stores/ipc'
 import { useToastStore } from '../../stores/toast'
@@ -215,12 +222,16 @@ function pickFiles(event: Event) {
   input.value = ''
 }
 const modelMenuItems = computed<DropdownMenuItem[]>(() =>
-  chatStore.modelOptions.map((option) => ({
+  filterSelectableModels(
+    chatStore.modelOptions,
+    chatStore.selectedModel?.id
+  ).map((option) => ({
     label: option.name,
     info: [
       option.providerLabel,
       ...(option.canUseImages ? [t('settings.vision')] : []),
       ...(option.canUseTools ? [] : [t('chat.noToolCalling')]),
+      ...(option.isDeprecated ? [t('settings.modelDeprecated')] : []),
     ]
       .filter(Boolean)
       .join('\n'),

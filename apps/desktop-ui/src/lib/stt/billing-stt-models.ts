@@ -115,7 +115,12 @@ export async function fetchBillingSttModels(options: {
       typeof item.display_name === 'string' && item.display_name.trim()
         ? item.display_name.trim()
         : id
-    models.push({ id, protocol, name: displayName })
+    models.push({
+      id,
+      protocol,
+      name: displayName,
+      ...(item.status === 'deprecated' ? { isDeprecated: true } : {}),
+    })
   }
   return models
 }
@@ -128,7 +133,7 @@ export function mergeBillingSttModels(
   const nextModelId =
     currentId && synced.some((model) => model.id === currentId)
       ? currentId
-      : (synced[0]?.id ?? '')
+      : (synced.find((model) => !model.isDeprecated)?.id ?? synced[0]?.id ?? '')
   return {
     ...stt,
     providers: {

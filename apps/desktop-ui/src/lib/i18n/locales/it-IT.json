@@ -1588,7 +1588,8 @@
     "llmBuiltinSignInPrompt": "Accedi al tuo account per utilizzare i modelli TyCo.",
     "llmLocalConnections": "Modelli locali",
     "llmLocalConnectionsHint": "Collega server locali o self-hosted come Ollama.",
-    "billingEmailNotVerified": "Verifica il tuo indirizzo email per utilizzare le funzionalità di fatturazione."
+    "billingEmailNotVerified": "Verifica il tuo indirizzo email per utilizzare le funzionalità di fatturazione.",
+    "modelDeprecated": "Obsoleto"
   },
   "shortcuts": { "insertIntoEditor": "Inserisci nell’editor" },
   "theme": {

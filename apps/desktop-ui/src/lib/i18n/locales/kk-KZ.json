@@ -1588,7 +1588,8 @@
     "llmBuiltinSignInPrompt": "TyCo модельдерін пайдалану үшін аккаунтыңызға кіріңіз.",
     "llmLocalConnections": "Жергілікті модельдер",
     "llmLocalConnectionsHint": "Ollama сияқты жергілікті немесе өз серверлеріңізді қосыңыз.",
-    "billingEmailNotVerified": "Биллинг мүмкіндіктерін пайдалану үшін электрондық поштаңызды растаңыз."
+    "billingEmailNotVerified": "Биллинг мүмкіндіктерін пайдалану үшін электрондық поштаңызды растаңыз.",
+    "modelDeprecated": "Ескірген"
   },
   "shortcuts": { "insertIntoEditor": "Редакторға кірістіру" },
   "theme": {

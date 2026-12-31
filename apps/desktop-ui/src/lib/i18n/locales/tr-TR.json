@@ -1588,7 +1588,8 @@
     "llmBuiltinSignInPrompt": "TyCo modellerini kullanmak için hesabınıza giriş yapın.",
     "llmLocalConnections": "Yerel modeller",
     "llmLocalConnectionsHint": "Ollama gibi yerel veya kendi barındırdığınız sunucuları bağlayın.",
-    "billingEmailNotVerified": "Faturalandırma özelliklerini kullanmak için e-posta adresinizi doğrulayın."
+    "billingEmailNotVerified": "Faturalandırma özelliklerini kullanmak için e-posta adresinizi doğrulayın.",
+    "modelDeprecated": "Kullanımdan kaldırıldı"
   },
   "shortcuts": { "insertIntoEditor": "Editöre ekle" },
   "theme": {

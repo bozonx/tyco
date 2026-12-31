@@ -82,7 +82,7 @@
       >
         <FieldSelect
           :model-value="commonModelId"
-          :options="taskModelOptions"
+          :options="taskModelOptionsFor(commonModelId)"
           @update:model-value="setCommonModel(String($event ?? ''))"
         />
       </FieldRow>
@@ -96,7 +96,7 @@
         >
           <FieldSelect
             :model-value="llm.tasks[task]?.modelId"
-            :options="taskModelOptions"
+            :options="taskModelOptionsFor(llm.tasks[task]?.modelId)"
             @update:model-value="setTaskModel(task, String($event ?? ''))"
           />
         </FieldRow>
@@ -166,7 +166,7 @@ import useToast from '../../composables/use-toast'
 import { describeError } from '../../lib/errors/describe-error'
 import { fetchBillingModels } from '../../lib/llm/billing-models'
 import { usableModels } from '../../lib/llm/llm-catalog'
-import { modelLabel } from '../../lib/llm/llm-config'
+import { filterSelectableModels, modelLabel } from '../../lib/llm/llm-config'
 import { createLlmConnectionChecker } from '../../lib/llm/llm-connection'
 import { createLlmSettingsModel } from '../../lib/llm/llm-settings-model'
 import { createTauriTransport, tauriNetIpc } from '../../lib/net/tauri-net'
@@ -307,7 +307,12 @@ const commonModelId = computed(() => {
   if (llm.value.commonModelId !== undefined) {
     return llm.value.commonModelId
   }
-  return llm.value.tasks[LLM_TASKS[0]]?.modelId || llm.value.models[0]?.id || ''
+  return (
+    llm.value.tasks[LLM_TASKS[0]]?.modelId ||
+    llm.value.models.find((m) => !m.isDeprecated)?.id ||
+    llm.value.models[0]?.id ||
+    ''
+  )
 })
 
 if (llm.value.commonModelId === undefined) {
@@ -384,23 +389,29 @@ function toggleProvider(providerId: string) {
   }
 }
 
-const modelOptions = computed(() =>
-  usableModels(withProviderVariables(llm.value, settingsVariables())).map(
-    ({ model, provider }) => ({
-      id: model.id,
-      name: [
-        modelLabel(model),
-        providerName(provider.id),
-        ...(model.canUseTools ? [] : [t('chat.noToolCalling')]),
-      ].join(' · '),
-    })
-  )
+const usableModelEntries = computed(() =>
+  usableModels(withProviderVariables(llm.value, settingsVariables()))
 )
 
-const taskModelOptions = computed(() => [
-  { id: '', name: t('settings.taskModelNone') },
-  ...modelOptions.value,
-])
+function taskModelOptionsFor(selectedId?: string) {
+  const options = filterSelectableModels(
+    usableModelEntries.value.map((entry) => ({
+      ...entry,
+      id: entry.model.id,
+      isDeprecated: entry.model.isDeprecated,
+    })),
+    selectedId
+  ).map(({ model, provider }) => ({
+    id: model.id,
+    name: [
+      modelLabel(model),
+      providerName(provider.id),
+      ...(model.canUseTools ? [] : [t('chat.noToolCalling')]),
+      ...(model.isDeprecated ? [t('settings.modelDeprecated')] : []),
+    ].join(' · '),
+  }))
+  return [{ id: '', name: t('settings.taskModelNone') }, ...options]
+}
 
 function providerLabel(provider: LlmProvider) {
   return provider.name?.trim() || provider.baseUrl?.trim() || provider.id

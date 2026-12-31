@@ -3,9 +3,11 @@ import { describe, expect, it } from 'vitest'
 
 import {
   createModel,
+  filterSelectableModels,
   modelDisplayName,
   modelLabel,
   normalizeLlmConfig,
+  referencedLlmModelIds,
   removeModel,
   taskModel,
   uniqueLlmId,
@@ -184,5 +186,35 @@ describe('llm-config', () => {
     expect(taskModel(config, 'correction')).toBeUndefined()
     config.tasks.correction.modelId = ''
     expect(taskModel(config, 'correction')).toBeUndefined()
+  })
+
+  it('collects referenced model ids across tasks and presets', () => {
+    const config = clone(DEFAULT_LLM_CONFIG)
+    config.commonModelId = 'common-m'
+    config.quickRequestModelId = 'quick-m'
+    config.tasks.chat.modelId = 'chat-m'
+    config.tasks.translation.modelId = 'tr-m'
+    config.customTaskModels = { rewrite: 'rw-m', correction: '' }
+
+    expect(referencedLlmModelIds(config)).toEqual(
+      new Set(['common-m', 'quick-m', 'chat-m', 'tr-m', 'rw-m', 'ollama-qwen'])
+    )
+  })
+
+  it('filters deprecated models unless currently selected', () => {
+    const models = [
+      { id: 'active-1' },
+      { id: 'dep-selected', isDeprecated: true },
+      { id: 'dep-unused', isDeprecated: true },
+    ]
+    expect(
+      filterSelectableModels(models, 'dep-selected').map((m) => m.id)
+    ).toEqual(['active-1', 'dep-selected'])
+    expect(filterSelectableModels(models, 'active-1').map((m) => m.id)).toEqual(
+      ['active-1']
+    )
+    expect(filterSelectableModels(models, null).map((m) => m.id)).toEqual([
+      'active-1',
+    ])
   })
 })

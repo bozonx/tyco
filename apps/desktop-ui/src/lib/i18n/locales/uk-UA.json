@@ -1588,7 +1588,8 @@
     "llmBuiltinSignInPrompt": "Щоб використовувати моделі TyCo, увійдіть в акаунт.",
     "llmLocalConnections": "Локальні моделі",
     "llmLocalConnectionsHint": "Підключіть локальні або власні сервери, наприклад Ollama.",
-    "billingEmailNotVerified": "Підтвердьте адресу електронної пошти, щоб користуватися функціями білінгу."
+    "billingEmailNotVerified": "Підтвердьте адресу електронної пошти, щоб користуватися функціями білінгу.",
+    "modelDeprecated": "Застаріла"
   },
   "shortcuts": { "insertIntoEditor": "Вставити в редактор" },
   "theme": {
