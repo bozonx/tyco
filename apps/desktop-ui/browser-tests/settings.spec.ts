@@ -1,4 +1,4 @@
-import type { AiProject } from '@tyco/shared'
+import { DESKTOP_EVENTS, type AiProject } from '@tyco/shared'
 import type { Page } from '@playwright/test'
 
 import { installLlm } from './support/llm'
@@ -408,4 +408,82 @@ test('saves the project draft before converting it through the folder dialog', a
       expectedRevision: 'r2',
     },
   ])
+})
+
+test('leaves an open project page when its workspace is detached in another window', async ({
+  page,
+  desktop,
+}) => {
+  desktop.userConfig.isInDevelopment = true
+  desktop.userConfig.aiVaults.attached = [
+    { vaultId: 'archive', path: '/archive' },
+  ]
+  const main = {
+    workspaceId: '',
+    path: '/main',
+    name: 'Main',
+    status: 'connected' as const,
+    isMain: true,
+    isWritableByOthers: false,
+    chatHistory: {},
+  }
+  const isAttached = () => desktop.userConfig.aiVaults.attached?.length
+  desktop.handle('list_ai_workspaces', () => [
+    main,
+    ...(isAttached()
+      ? [
+          {
+            ...main,
+            workspaceId: 'archive',
+            name: 'Archive',
+            path: '/archive',
+            isMain: false,
+          },
+        ]
+      : []),
+  ])
+  desktop.handle('list_ai_projects', () =>
+    ['notes', ...(isAttached() ? ['archive:notes'] : [])].map((id) => ({
+      id,
+      name: id === 'notes' ? 'Main notes' : 'Archive notes',
+      isExternal: false,
+      createdAt: 1,
+      updatedAt: 1,
+    }))
+  )
+
+  await page.reload()
+  await page
+    .getByRole('banner')
+    .getByRole('button', { name: 'Settings' })
+    .click()
+  const profiles = page.getByRole('button', {
+    name: 'AI Profiles',
+    exact: true,
+  })
+  await profiles.click()
+  await page
+    .getByTestId('workspace-switcher')
+    .getByText('Archive', { exact: true })
+    .click()
+  await page
+    .locator('.settings-entity-target')
+    .filter({ hasText: 'Archive notes' })
+    .click()
+  const name = page.getByRole('textbox', { name: 'Name', exact: true })
+  await expect(name).toHaveValue('Archive notes')
+
+  desktop.userConfig.aiVaults.attached = []
+  await desktop.emit(DESKTOP_EVENTS.STATE_CHANGED, {
+    ...desktop.snapshot(),
+    revision: 100,
+  })
+  await expect(name).toHaveCount(0)
+  await profiles.click()
+  await expect(
+    page.locator('.settings-entity-target').filter({ hasText: 'Main notes' })
+  ).toBeVisible()
+  await expect(
+    page.locator('.settings-entity-target').filter({ hasText: 'Archive notes' })
+  ).toHaveCount(0)
 })
