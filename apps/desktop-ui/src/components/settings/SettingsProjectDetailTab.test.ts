@@ -364,6 +364,36 @@ describe('SettingsProjectDetailTab.vue', () => {
     expect(context.navigate).toHaveBeenCalledWith('ai-project:created')
   })
 
+  it('opens the created project when one selected profile cannot be granted access', async () => {
+    store.profiles.push(profile({}), {
+      ...profile({}),
+      id: 'reader',
+      name: 'Reader',
+    })
+    const failure = new Error('Could not save the reader profile')
+    store.setProjectAccess
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(failure)
+    const wrapper = mountTab('new')
+    await wrapper.get('input').setValue('Docs')
+    for (const checkbox of wrapper.findAllComponents({
+      name: 'FieldCheckbox',
+    })) {
+      await checkbox.vm.$emit('update:modelValue', true)
+    }
+    await button(wrapper, 'settings.saveProject').trigger('click')
+    await flushPromises()
+
+    expect(store.createProject).toHaveBeenCalledOnce()
+    expect(store.setProjectAccess.mock.calls).toEqual([
+      ['writer', 'created', 'readWrite'],
+      ['reader', 'created', 'readWrite'],
+    ])
+    expect(toastError).toHaveBeenCalledWith(failure)
+    expect(store.deleteProject).not.toHaveBeenCalled()
+    expect(context.navigate).toHaveBeenCalledWith('ai-project:created')
+  })
+
   it('reports a folder that could not be picked', async () => {
     store.projects[0]!.isExternal = true
     store.pickFolder.mockRejectedValueOnce(new Error('Denied'))

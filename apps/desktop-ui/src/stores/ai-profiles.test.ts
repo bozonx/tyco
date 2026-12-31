@@ -171,3 +171,55 @@ it('refreshes profile grants after deleting a project through IPC', async () => 
   expect(store.projects).toEqual([])
   expect(store.profiles[0]?.projectPermissions).toEqual({})
 })
+
+it('retains the previous folder after a failed relink and retries with the same revision', async () => {
+  const project = {
+    id: 'work:docs',
+    name: 'Docs',
+    isExternal: true,
+    targetPath: '/old',
+    revision: 'r1',
+    createdAt: 1,
+    updatedAt: 1,
+  }
+  desktop.backend.handle('list_ai_projects', () => [project])
+  desktop.backend.handle('pick_directory', () => '/new')
+  let shouldFail = true
+  desktop.backend.handle('save_ai_project', () => {
+    if (shouldFail) {
+      throw new FakeDesktopError({
+        code: 'operationFailed',
+        message: 'Folder unavailable',
+      })
+    }
+    return 'r2'
+  })
+
+  const store = useAiProfilesStore()
+  await store.loadAll()
+  await expect(store.setProjectFolder(project.id)).rejects.toThrow(
+    'Folder unavailable'
+  )
+  expect(store.getProject(project.id)).toMatchObject({
+    targetPath: '/old',
+    revision: 'r1',
+  })
+
+  shouldFail = false
+  await expect(store.setProjectFolder(project.id)).resolves.toBe(true)
+  expect(store.getProject(project.id)).toMatchObject({
+    targetPath: '/new',
+    revision: 'r2',
+  })
+  expect(desktop.backend.callsOf('save_ai_project')).toEqual(
+    Array.from({ length: 2 }, () =>
+      expect.objectContaining({
+        project: expect.objectContaining({
+          id: project.id,
+          targetPath: '/new',
+        }),
+        expectedRevision: 'r1',
+      })
+    )
+  )
+})

@@ -251,6 +251,8 @@ test('creates a project with Enter and explains invalid edits', async ({
   ).toBeVisible()
   expect(desktop.callsOf('save_ai_project')).toHaveLength(0)
   await name.fill('Renamed project')
+  await generalTab(page).click()
+  await expect(page.getByRole('radiogroup', { name: 'Theme' })).toBeVisible()
   await expect.poll(() => desktop.callsOf('save_ai_project').length).toBe(1)
   expect(desktop.callsOf('create_ai_project')).toHaveLength(1)
   expect(desktop.callsOf('save_ai_project')).toEqual([
