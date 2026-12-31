@@ -54,7 +54,9 @@ function createStore() {
     getProject: (id: string) => state.projects.find((item) => item.id === id),
     saveProject: vi.fn(async () => {}),
     projectConflicts: {} as Record<string, unknown>,
-    resolveProjectConflict: vi.fn(async () => undefined),
+    resolveProjectConflict: vi.fn(
+      async (): Promise<AiProject | undefined> => undefined
+    ),
     createProject: vi.fn(async () => ({ id: 'created' })),
     deleteProject: vi.fn(async () => {}),
     convertProject: vi.fn(
@@ -273,6 +275,47 @@ describe('SettingsProjectDetailTab.vue', () => {
       store.resolveProjectConflict.mock.invocationCallOrder[0]!
     )
     wrapper.unmount()
+  })
+
+  it('discards pending edits and shows the stored version after reloading a conflict', async () => {
+    const stored = { ...project(), name: 'Edited on disk', revision: 'disk' }
+    store.projectConflicts.notes = project()
+    store.resolveProjectConflict.mockResolvedValue(stored)
+    const wrapper = mountTab()
+
+    await wrapper.get('input').setValue('Unsaved local name')
+    await button(wrapper, 'settings.conflictReload').trigger('click')
+    await flushPromises()
+
+    expect(store.resolveProjectConflict).toHaveBeenCalledExactlyOnceWith(
+      'notes',
+      false
+    )
+    expect(wrapper.get('input').element.value).toBe(stored.name)
+    wrapper.unmount()
+    await flushPromises()
+    expect(store.saveProject).not.toHaveBeenCalled()
+  })
+
+  it('keeps the conversion dialog open if saving the draft fails', async () => {
+    store.saveProject.mockRejectedValueOnce(new Error('Disk full'))
+    const wrapper = mountTab()
+    await wrapper.get('input').setValue('Pending name')
+    await wrapper.get('[data-testid="project-convert"]').trigger('click')
+    const dialog = wrapper.getComponent({
+      name: 'SettingsProjectConvertDialog',
+    })
+
+    dialog.vm.$emit('confirm', {
+      targetPath: '/work',
+      transferFiles: false,
+      trashSource: false,
+    })
+    await flushPromises()
+
+    expect(store.saveProject).toHaveBeenCalledOnce()
+    expect(store.convertProject).not.toHaveBeenCalled()
+    expect(dialog.props('open')).toBe(true)
   })
 
   it('shows the profiles with access without changing them', async () => {
