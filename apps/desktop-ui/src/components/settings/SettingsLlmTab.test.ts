@@ -42,6 +42,11 @@ const mocks = vi.hoisted(() => ({
             balanceMilli: 12_500,
             heldMilli: 0,
             debtMilli: 0,
+            planQuotaMilli: 12_500,
+            planRemainingMilli: 12_500,
+            extraRemainingMilli: 0,
+            extraGrantedMilli: 0,
+            activePlanName: null,
           },
         ],
       },
@@ -72,6 +77,11 @@ const mocks = vi.hoisted(() => ({
           balanceMilli: number
           heldMilli: number
           debtMilli: number
+          planQuotaMilli: number
+          planRemainingMilli: number
+          extraRemainingMilli: number
+          extraGrantedMilli: number
+          activePlanName: string | null
         }>
       },
       isConfigured: true,
@@ -216,6 +226,11 @@ describe('LLM settings cards', () => {
             balanceMilli: 12_500,
             heldMilli: 0,
             debtMilli: 0,
+            planQuotaMilli: 12_500,
+            planRemainingMilli: 12_500,
+            extraRemainingMilli: 0,
+            extraGrantedMilli: 0,
+            activePlanName: null,
           },
         ],
       },

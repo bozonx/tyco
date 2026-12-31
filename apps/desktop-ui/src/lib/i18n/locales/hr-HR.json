@@ -26,7 +26,9 @@
     "insertIntoApp": "U {app}",
     "insertIntoAppTitle": "Umetni u {app}"
   },
-  "app": { "title": "TyCo" },
+  "app": {
+    "title": "TyCo"
+  },
   "chat": {
     "addFile": "Priloži datoteku",
     "alertCaution": "Oprez",
@@ -240,7 +242,9 @@
       "pickSome": "Odabrane",
       "openSettings": "Postavi naredbe"
     },
-    "replyBlocks": { "toolLabel": "Blokovi odgovora" },
+    "replyBlocks": {
+      "toolLabel": "Blokovi odgovora"
+    },
     "http": {
       "accessInternetHttp": "Internet preko nešifriranog HTTP-a",
       "accessInternetHttps": "Internet preko HTTPS-a",
@@ -816,17 +820,25 @@
     "cancelled": "Otkazano",
     "done": "Gotovo",
     "emptyResult": "Model je vratio prazan rezultat",
-    "failed": { "correction": "Ispravak nije uspio" },
+    "failed": {
+      "correction": "Ispravak nije uspio"
+    },
     "focusChanged": "U međuvremenu se prozor promijenio pa je rezultat kopiran u međuspremnik",
     "noSelection": "Ništa nije odabrano",
     "noTarget": "Nijedan prozor aplikacije nije u fokusu",
     "resultInClipboard": "Rezultat je u međuspremniku",
-    "review": { "correction": "Ispravak treba pregledati" },
+    "review": {
+      "correction": "Ispravak treba pregledati"
+    },
     "reviewInHistory": "Ispravak mijenja više od pravopisa pa je odabir ostavljen kakav jest. Pregledajte ga u povijesti.",
     "selectionChanged": "Odabir se u međuvremenu promijenio, pa je rezultat kopiran u međuspremnik",
     "terminalSelection": "Odabir u terminalu ne može se zamijeniti, pa je rezultat kopiran u međuspremnik",
-    "unchanged": { "correction": "Nisu pronađene pogreške" },
-    "working": { "correction": "Ispravljanje…" }
+    "unchanged": {
+      "correction": "Nisu pronađene pogreške"
+    },
+    "working": {
+      "correction": "Ispravljanje…"
+    }
   },
   "settings": {
     "accessAllow": "Bez pitanja",
@@ -1573,7 +1585,6 @@
     "billingSigningIn": "Dovršite prijavu u pregledniku…",
     "billingSignedIn": "Prijavljeni",
     "billingNotSignedIn": "Niste prijavljeni",
-    "billingBalance": "Stanje: {balance}",
     "billingAccountSuspended": "Vaš Billing račun je suspendiran.",
     "billingRefreshAccount": "Osvježi račun",
     "billingSignInFailed": "Prijava na Billing nije uspjela",
@@ -1591,9 +1602,19 @@
     "llmLocalConnectionsHint": "Povežite lokalne ili vlastite poslužitelje poput Ollame.",
     "billingEmailNotVerified": "Potvrdite svoju adresu e-pošte kako biste koristili značajke naplate.",
     "modelDeprecated": "Zastarjelo",
-    "translationProviderUnavailableOnServer": "Ova usluga prevođenja trenutačno nije konfigurirana na poslužitelju."
+    "translationProviderUnavailableOnServer": "Ova usluga prevođenja trenutačno nije konfigurirana na poslužitelju.",
+    "billingPlanQuota": "Kvota plana",
+    "billingExtraCredits": "+ Dodatno",
+    "billingExtraCreditsActive": "Kvota plana potrošena — aktivni su dodatni krediti",
+    "billingPlanExhausted": "Kvota plana potrošena",
+    "billingNoCredits": "Nema preostalih kredita",
+    "billingCreditsTooltipPlan": "Preostalo u planu: {remaining} / {quota}",
+    "billingCreditsTooltipWithExtra": "Preostalo u planu: {remaining} / {quota} · Dod.: {extra}",
+    "billingCreditsTooltipAvailable": "Dostupno: {available}"
   },
-  "shortcuts": { "insertIntoEditor": "Umetni u uređivač" },
+  "shortcuts": {
+    "insertIntoEditor": "Umetni u uređivač"
+  },
   "theme": {
     "auto": "Kao u sustavu",
     "dark": "Tamna",

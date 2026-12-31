@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { BillingAuthStatus } from '@tyco/shared'
 
 import {
+  computeBillingCreditsView,
   createBillingAuthModel,
   formatBillingCredits,
   type BillingAuthClient,
@@ -32,6 +33,11 @@ function makeClient(
             balanceMilli: 10_000,
             heldMilli: 1_500,
             debtMilli: 0,
+            planQuotaMilli: 10_000,
+            planRemainingMilli: 8_500,
+            extraRemainingMilli: 0,
+            extraGrantedMilli: 0,
+            activePlanName: 'Pro',
           },
         ],
       },
@@ -59,6 +65,52 @@ describe('billing-auth-model', () => {
     expect(formatBillingCredits(10_000, 1_500, 2_000)).toBe('6.50')
     expect(formatBillingCredits(0, 0, 500)).toBe('-0.50')
     expect(formatBillingCredits(0, 0)).toBe('0')
+  })
+
+  it('computes credits progress bar state for plan quota and extra credits', () => {
+    const base = {
+      productId: 'p-1',
+      productCode: 'tyco',
+      productName: 'TyCo',
+      activePlanName: 'Pro',
+    }
+    expect(
+      computeBillingCreditsView({
+        ...base,
+        balanceMilli: 7_500,
+        heldMilli: 0,
+        debtMilli: 0,
+        planQuotaMilli: 10_000,
+        planRemainingMilli: 7_500,
+        extraRemainingMilli: 0,
+        extraGrantedMilli: 0,
+      })
+    ).toMatchObject({
+      hasPlanQuota: true,
+      hasExtra: false,
+      isPlanExhausted: false,
+      percent: 75,
+      tone: 'ok',
+    })
+
+    expect(
+      computeBillingCreditsView({
+        ...base,
+        balanceMilli: 2_000,
+        heldMilli: 0,
+        debtMilli: 0,
+        planQuotaMilli: 10_000,
+        planRemainingMilli: 0,
+        extraRemainingMilli: 2_000,
+        extraGrantedMilli: 5_000,
+      })
+    ).toMatchObject({
+      hasPlanQuota: true,
+      hasExtra: true,
+      isPlanExhausted: true,
+      percent: 0,
+      tone: 'extra',
+    })
   })
 
   it('transitions through sign in and invokes callback', async () => {

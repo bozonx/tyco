@@ -26,7 +26,9 @@
     "insertIntoApp": "Do {app}",
     "insertIntoAppTitle": "Wstaw do {app}"
   },
-  "app": { "title": "TyCo" },
+  "app": {
+    "title": "TyCo"
+  },
   "chat": {
     "addFile": "Dołącz plik",
     "alertCaution": "Ostrożnie",
@@ -240,7 +242,9 @@
       "pickSome": "Wybrane",
       "openSettings": "Skonfiguruj polecenia"
     },
-    "replyBlocks": { "toolLabel": "Warianty odpowiedzi" },
+    "replyBlocks": {
+      "toolLabel": "Warianty odpowiedzi"
+    },
     "http": {
       "accessInternetHttp": "Internet przez nieszyfrowany HTTP",
       "accessInternetHttps": "Internet przez HTTPS",
@@ -816,17 +820,25 @@
     "cancelled": "Anulowano",
     "done": "Gotowe",
     "emptyResult": "Model zwrócił pusty wynik",
-    "failed": { "correction": "Korekta nie powiodła się" },
+    "failed": {
+      "correction": "Korekta nie powiodła się"
+    },
     "focusChanged": "W międzyczasie zmieniło się okno, więc wynik skopiowano do schowka",
     "noSelection": "Nic nie jest zaznaczone",
     "noTarget": "Żadne okno aplikacji nie jest aktywne",
     "resultInClipboard": "Wynik jest w schowku",
-    "review": { "correction": "Poprawkę trzeba sprawdzić" },
+    "review": {
+      "correction": "Poprawkę trzeba sprawdzić"
+    },
     "reviewInHistory": "Poprawka zmienia więcej niż pisownię, więc zaznaczenie pozostawiono bez zmian. Sprawdź ją w historii.",
     "selectionChanged": "W międzyczasie zaznaczenie się zmieniło, więc wynik skopiowano do schowka",
     "terminalSelection": "Zaznaczenia w terminalu nie można zastąpić, więc wynik skopiowano do schowka",
-    "unchanged": { "correction": "Nie znaleziono błędów" },
-    "working": { "correction": "Korygowanie…" }
+    "unchanged": {
+      "correction": "Nie znaleziono błędów"
+    },
+    "working": {
+      "correction": "Korygowanie…"
+    }
   },
   "settings": {
     "accessAllow": "Bez pytania",
@@ -1573,7 +1585,6 @@
     "billingSigningIn": "Dokończ logowanie w przeglądarce…",
     "billingSignedIn": "Zalogowano",
     "billingNotSignedIn": "Niezalogowano",
-    "billingBalance": "Saldo: {balance}",
     "billingAccountSuspended": "Twoje konto Billing jest zawieszone.",
     "billingRefreshAccount": "Odśwież konto",
     "billingSignInFailed": "Nie udało się zalogować do Billing",
@@ -1591,9 +1602,19 @@
     "llmLocalConnectionsHint": "Połącz lokalne lub własne serwery, takie jak Ollama.",
     "billingEmailNotVerified": "Potwierdź swój adres e-mail, aby korzystać z funkcji rozliczeń.",
     "modelDeprecated": "Wycofany",
-    "translationProviderUnavailableOnServer": "Ta usługa tłumaczenia nie jest obecnie skonfigurowana na serwerze."
+    "translationProviderUnavailableOnServer": "Ta usługa tłumaczenia nie jest obecnie skonfigurowana na serwerze.",
+    "billingPlanQuota": "Limit planu",
+    "billingExtraCredits": "+ Dodatkowe",
+    "billingExtraCreditsActive": "Limit planu wyczerpany — aktywne dodatkowe kredyty",
+    "billingPlanExhausted": "Limit planu wyczerpany",
+    "billingNoCredits": "Brak kredytów",
+    "billingCreditsTooltipPlan": "Pozostało w planie: {remaining} / {quota}",
+    "billingCreditsTooltipWithExtra": "Pozostało w planie: {remaining} / {quota} · Dod.: {extra}",
+    "billingCreditsTooltipAvailable": "Dostępne: {available}"
   },
-  "shortcuts": { "insertIntoEditor": "Wstaw do edytora" },
+  "shortcuts": {
+    "insertIntoEditor": "Wstaw do edytora"
+  },
   "theme": {
     "auto": "Jak w systemie",
     "dark": "Ciemny",

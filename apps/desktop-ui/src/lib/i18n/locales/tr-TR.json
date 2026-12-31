@@ -26,7 +26,9 @@
     "insertIntoApp": "{app} uygulamasına",
     "insertIntoAppTitle": "{app} uygulamasına ekle"
   },
-  "app": { "title": "TyCo" },
+  "app": {
+    "title": "TyCo"
+  },
   "chat": {
     "addFile": "Dosya ekle",
     "alertCaution": "Dikkat",
@@ -240,7 +242,9 @@
       "pickSome": "Seçilenler",
       "openSettings": "Komutları ayarla"
     },
-    "replyBlocks": { "toolLabel": "Yanıt blokları" },
+    "replyBlocks": {
+      "toolLabel": "Yanıt blokları"
+    },
     "http": {
       "accessInternetHttp": "Şifresiz HTTP ile internet",
       "accessInternetHttps": "HTTPS ile internet",
@@ -816,17 +820,25 @@
     "cancelled": "İptal edildi",
     "done": "Tamam",
     "emptyResult": "Model boş bir sonuç döndürdü",
-    "failed": { "correction": "Metin düzeltilemedi" },
+    "failed": {
+      "correction": "Metin düzeltilemedi"
+    },
     "focusChanged": "Bu sırada pencere değişti, bu yüzden sonuç panoya kopyalandı",
     "noSelection": "Hiçbir şey seçili değil",
     "noTarget": "Odakta bir uygulama penceresi yok",
     "resultInClipboard": "Sonuç panoda",
-    "review": { "correction": "Düzeltmenin gözden geçirilmesi gerekiyor" },
+    "review": {
+      "correction": "Düzeltmenin gözden geçirilmesi gerekiyor"
+    },
     "reviewInHistory": "Düzeltme yazımdan fazlasını değiştiriyor, bu yüzden seçim olduğu gibi bırakıldı. Geçmişte gözden geçirin.",
     "selectionChanged": "Bu sırada seçim değişti, bu yüzden sonuç panoya kopyalandı",
     "terminalSelection": "Terminaldeki bir seçim değiştirilemez, bu yüzden sonuç panoya kopyalandı",
-    "unchanged": { "correction": "Hata bulunamadı" },
-    "working": { "correction": "Düzeltiliyor…" }
+    "unchanged": {
+      "correction": "Hata bulunamadı"
+    },
+    "working": {
+      "correction": "Düzeltiliyor…"
+    }
   },
   "settings": {
     "accessAllow": "Sormadan",
@@ -1573,7 +1585,6 @@
     "billingSigningIn": "Tarayıcınızda giriş işlemini tamamlayın…",
     "billingSignedIn": "Giriş yapıldı",
     "billingNotSignedIn": "Giriş yapılmadı",
-    "billingBalance": "Bakiye: {balance}",
     "billingAccountSuspended": "Billing hesabınız askıya alındı.",
     "billingRefreshAccount": "Hesabı yenile",
     "billingSignInFailed": "Billing hesabına giriş yapılamadı",
@@ -1591,9 +1602,19 @@
     "llmLocalConnectionsHint": "Ollama gibi yerel veya kendi barındırdığınız sunucuları bağlayın.",
     "billingEmailNotVerified": "Faturalandırma özelliklerini kullanmak için e-posta adresinizi doğrulayın.",
     "modelDeprecated": "Kullanımdan kaldırıldı",
-    "translationProviderUnavailableOnServer": "Bu çeviri hizmeti şu anda sunucuda yapılandırılmamış."
+    "translationProviderUnavailableOnServer": "Bu çeviri hizmeti şu anda sunucuda yapılandırılmamış.",
+    "billingPlanQuota": "Plan kotası",
+    "billingExtraCredits": "+ Ek",
+    "billingExtraCreditsActive": "Plan kotası doldu — ek krediler kullanılıyor",
+    "billingPlanExhausted": "Plan kotası doldu",
+    "billingNoCredits": "Kredi kalmadı",
+    "billingCreditsTooltipPlan": "Plan kalanı: {remaining} / {quota}",
+    "billingCreditsTooltipWithExtra": "Plan kalanı: {remaining} / {quota} · Ek: {extra}",
+    "billingCreditsTooltipAvailable": "Kullanılabilir: {available}"
   },
-  "shortcuts": { "insertIntoEditor": "Editöre ekle" },
+  "shortcuts": {
+    "insertIntoEditor": "Editöre ekle"
+  },
   "theme": {
     "auto": "Sistem dili",
     "dark": "Koyu",
@@ -1791,7 +1812,11 @@
     "clickToFocus": "Devam etmek için tıklayın",
     "moveOverlay": "Taşımak için sürükleyin",
     "cyclePosition": "Konum: {position} (Alt+P)",
-    "position": { "center": "Orta", "right": "Sağ", "bottomRight": "Sağ alt" },
+    "position": {
+      "center": "Orta",
+      "right": "Sağ",
+      "bottomRight": "Sağ alt"
+    },
     "collapseRecording": "Kayıt çubuğunu daralt",
     "expandRecording": "Kayıt çubuğunu genişlet"
   },

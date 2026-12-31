@@ -35,9 +35,6 @@
             <div class="account-row">
               <div class="account-identity">
                 <span class="account-name">{{ billingAccountLabel }}</span>
-                <span v-if="billingBalanceLabel" class="account-balance">{{
-                  billingBalanceLabel
-                }}</span>
               </div>
               <div class="account-actions">
                 <Button
@@ -70,6 +67,10 @@
                 </Button>
               </div>
             </div>
+            <BillingCreditsBar
+              v-if="activeBillingProduct"
+              :product="activeBillingProduct"
+            />
             <InlineNotice
               v-if="billingAuthStore.status.account?.status === 'suspended'"
               kind="error"
@@ -121,12 +122,12 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
 import { useI18n } from '../../composables/use-i18n'
-import { formatBillingCredits } from '../../lib/billing/billing-auth-model'
 import { useBillingAuthStore } from '../../stores/billing-auth'
 import AppIcon from '../common/AppIcon.vue'
 import Button from '../common/Button.vue'
 import FieldRow from '../common/FieldRow.vue'
 import InlineNotice from '../common/InlineNotice.vue'
+import BillingCreditsBar from './BillingCreditsBar.vue'
 import SecretStorageNotice from './SecretStorageNotice.vue'
 import SettingsSection from './SettingsSection.vue'
 
@@ -186,20 +187,14 @@ const billingAccountLabel = computed(() => {
   )
 })
 
-const billingBalanceLabel = computed(() => {
-  const product =
+const activeBillingProduct = computed(
+  () =>
     billingAuthStore.status.account?.products?.find(
       (item) => item.productCode === 'tyco'
-    ) ?? billingAuthStore.status.account?.products?.[0]
-  if (!product) return null
-  return t('settings.billingBalance', {
-    balance: formatBillingCredits(
-      product.balanceMilli,
-      product.heldMilli,
-      product.debtMilli
-    ),
-  })
-})
+    ) ??
+    billingAuthStore.status.account?.products?.[0] ??
+    null
+)
 
 const billingAccountHint = computed(() => {
   const account = billingAuthStore.status.account

@@ -50,6 +50,16 @@ pub struct BillingProductBalance {
     pub held_milli: i64,
     #[serde(deserialize_with = "deserialize_i64_from_str_or_num")]
     pub debt_milli: i64,
+    #[serde(default, deserialize_with = "deserialize_i64_from_str_or_num")]
+    pub plan_quota_milli: i64,
+    #[serde(default, deserialize_with = "deserialize_i64_from_str_or_num")]
+    pub plan_remaining_milli: i64,
+    #[serde(default, deserialize_with = "deserialize_i64_from_str_or_num")]
+    pub extra_remaining_milli: i64,
+    #[serde(default, deserialize_with = "deserialize_i64_from_str_or_num")]
+    pub extra_granted_milli: i64,
+    #[serde(default)]
+    pub active_plan_name: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -154,7 +164,12 @@ mod tests {
                     "productName": "TyCo",
                     "balanceMilli": "5000",
                     "heldMilli": "500",
-                    "debtMilli": "0"
+                    "debtMilli": "0",
+                    "planQuotaMilli": "4000",
+                    "planRemainingMilli": "2500",
+                    "extraRemainingMilli": "2000",
+                    "extraGrantedMilli": "3000",
+                    "activePlanName": "Pro"
                 }]
             }"#,
         )
@@ -163,10 +178,15 @@ mod tests {
         assert_eq!(info.products[0].balance_milli, 5000);
         assert_eq!(info.products[0].held_milli, 500);
         assert_eq!(info.products[0].debt_milli, 0);
+        assert_eq!(info.products[0].plan_quota_milli, 4000);
+        assert_eq!(info.products[0].plan_remaining_milli, 2500);
+        assert_eq!(info.products[0].extra_remaining_milli, 2000);
+        assert_eq!(info.products[0].extra_granted_milli, 3000);
+        assert_eq!(info.products[0].active_plan_name.as_deref(), Some("Pro"));
     }
 
     #[test]
-    fn parses_product_balances_from_numbers() {
+    fn parses_legacy_product_balances_with_defaults() {
         let balance: BillingProductBalance = serde_json::from_str(
             r#"{
                 "productId": "prod-1",
@@ -181,6 +201,11 @@ mod tests {
         assert_eq!(balance.balance_milli, 2500);
         assert_eq!(balance.held_milli, 100);
         assert_eq!(balance.debt_milli, 0);
+        assert_eq!(balance.plan_quota_milli, 0);
+        assert_eq!(balance.plan_remaining_milli, 0);
+        assert_eq!(balance.extra_remaining_milli, 0);
+        assert_eq!(balance.extra_granted_milli, 0);
+        assert_eq!(balance.active_plan_name, None);
     }
 
     #[test]

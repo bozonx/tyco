@@ -1,6 +1,6 @@
 // Generated from src-tauri by scripts/generate-desktop-commands.mjs.
 // Do not edit: run pnpm generate:desktop.
-// Source hash: 9b52aec5fbf95cc646b38a843dcc10da91f6be650f6d8b97833887cf39e335ba
+// Source hash: 7690d7c5721b66bd0bef513fd93a192f4996e10180180ded9144f343131a2c9a
 import type { PluginManifest } from '@tyco/plugin-sdk'
 import type { ChatMessagePart } from '../desktop/chat'
 import type { UserConfig } from '../user-config'
@@ -395,6 +395,11 @@ export type BillingProductBalance = {
   balanceMilli: number
   heldMilli: number
   debtMilli: number
+  planQuotaMilli: number
+  planRemainingMilli: number
+  extraRemainingMilli: number
+  extraGrantedMilli: number
+  activePlanName: string | null
 }
 
 /** What ended a capture with an error. */

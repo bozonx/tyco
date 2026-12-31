@@ -1,5 +1,5 @@
 import { computed, ref } from 'vue'
-import type { BillingAuthStatus } from '@tyco/shared'
+import type { BillingAuthStatus, BillingProductBalance } from '@tyco/shared'
 
 export interface BillingAuthClient {
   getStatus: () => Promise<BillingAuthStatus>
@@ -35,6 +35,68 @@ export function formatBillingCredits(
   const available = (balanceMilli - heldMilli - debtMilli) / 1000
   const rounded = Math.round(available * 100) / 100
   return rounded.toFixed(rounded % 1 === 0 ? 0 : 2)
+}
+
+export type BillingCreditsTone = 'ok' | 'warning' | 'error' | 'extra'
+
+export interface BillingCreditsView {
+  availableMilli: number
+  hasDebt: boolean
+  hasPlanQuota: boolean
+  hasExtra: boolean
+  isPlanExhausted: boolean
+  percent: number
+  tone: BillingCreditsTone
+}
+
+/**
+ * Computes percentage progress bar state matching billing portal semantics:
+ * plan quota takes priority; extra credits appear separately.
+ */
+export function computeBillingCreditsView(
+  product: BillingProductBalance
+): BillingCreditsView {
+  const availableMilli = Math.max(0, product.balanceMilli - product.heldMilli)
+  const hasDebt = product.debtMilli > 0
+  const hasPlanQuota = product.planQuotaMilli > 0
+  const hasExtra = product.extraRemainingMilli > 0
+  const isPlanExhausted = hasPlanQuota && product.planRemainingMilli <= 0
+
+  const numerator = hasPlanQuota
+    ? product.planRemainingMilli
+    : product.extraGrantedMilli > 0
+      ? product.extraRemainingMilli
+      : availableMilli
+  const denominator = hasPlanQuota
+    ? product.planQuotaMilli
+    : product.extraGrantedMilli > 0
+      ? product.extraGrantedMilli
+      : availableMilli
+
+  const percent =
+    denominator <= 0
+      ? 0
+      : Math.min(100, Math.max(0, Math.round((numerator / denominator) * 100)))
+
+  const tone: BillingCreditsTone = hasDebt
+    ? 'error'
+    : percent === 0
+      ? hasExtra
+        ? 'extra'
+        : 'error'
+      : percent <= 20
+        ? 'warning'
+        : 'ok'
+
+  return {
+    availableMilli,
+    hasDebt,
+    hasPlanQuota,
+    hasExtra,
+    isPlanExhausted,
+    percent,
+    tone,
+  }
 }
 
 export function createBillingAuthModel(deps: BillingAuthModelDependencies) {

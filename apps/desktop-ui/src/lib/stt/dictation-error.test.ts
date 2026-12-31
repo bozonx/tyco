@@ -87,6 +87,17 @@ describe('dictation-error', () => {
     }
   })
 
+  it('classifies 429 and LIMIT_EXCEEDED as rateLimit', () => {
+    for (const msg of ['HTTP error: 429 Too Many Requests', 'LIMIT_EXCEEDED']) {
+      const limited = asDictationError('provider', new Error(msg))
+      expect(limited.kind).toBe('rateLimit')
+      expect(describeDictationError(limited, translate)).toBe(
+        'llmErrors.rateLimit'
+      )
+      expect(isRetryableDictationError(limited)).toBe(false)
+    }
+  })
+
   it('classifies EMAIL_NOT_VERIFIED and ACCOUNT_SUSPENDED before generic auth', () => {
     const unverified = asDictationError(
       'provider',

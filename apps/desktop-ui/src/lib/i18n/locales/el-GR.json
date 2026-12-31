@@ -26,7 +26,9 @@
     "insertIntoApp": "Στο {app}",
     "insertIntoAppTitle": "Εισαγωγή στο {app}"
   },
-  "app": { "title": "TyCo" },
+  "app": {
+    "title": "TyCo"
+  },
   "chat": {
     "addFile": "Επισύναψη αρχείου",
     "alertCaution": "Προσοχή",
@@ -240,7 +242,9 @@
       "pickSome": "Επιλεγμένες",
       "openSettings": "Ρύθμιση εντολών"
     },
-    "replyBlocks": { "toolLabel": "Μπλοκ απαντήσεων" },
+    "replyBlocks": {
+      "toolLabel": "Μπλοκ απαντήσεων"
+    },
     "http": {
       "accessInternetHttp": "Διαδίκτυο μέσω μη κρυπτογραφημένου HTTP",
       "accessInternetHttps": "Διαδίκτυο μέσω HTTPS",
@@ -816,17 +820,25 @@
     "cancelled": "Ακυρώθηκε",
     "done": "Ολοκληρώθηκε",
     "emptyResult": "Το μοντέλο επέστρεψε κενό αποτέλεσμα",
-    "failed": { "correction": "Η διόρθωση απέτυχε" },
+    "failed": {
+      "correction": "Η διόρθωση απέτυχε"
+    },
     "focusChanged": "Στο μεταξύ το παράθυρο άλλαξε, οπότε το αποτέλεσμα αντιγράφηκε στο πρόχειρο",
     "noSelection": "Δεν υπάρχει επιλογή",
     "noTarget": "Κανένα παράθυρο εφαρμογής δεν είναι εστιασμένο",
     "resultInClipboard": "Το αποτέλεσμα είναι στο πρόχειρο",
-    "review": { "correction": "Η διόρθωση χρειάζεται έλεγχο" },
+    "review": {
+      "correction": "Η διόρθωση χρειάζεται έλεγχο"
+    },
     "reviewInHistory": "Η διόρθωση αλλάζει περισσότερα από την ορθογραφία, οπότε η επιλογή έμεινε ως είχε. Ελέγξτε την στο ιστορικό.",
     "selectionChanged": "Η επιλογή άλλαξε στο μεταξύ, οπότε το αποτέλεσμα αντιγράφηκε στο πρόχειρο",
     "terminalSelection": "Μια επιλογή σε τερματικό δεν μπορεί να αντικατασταθεί, οπότε το αποτέλεσμα αντιγράφηκε στο πρόχειρο",
-    "unchanged": { "correction": "Δεν βρέθηκαν λάθη" },
-    "working": { "correction": "Διόρθωση…" }
+    "unchanged": {
+      "correction": "Δεν βρέθηκαν λάθη"
+    },
+    "working": {
+      "correction": "Διόρθωση…"
+    }
   },
   "settings": {
     "accessAllow": "Χωρίς ερώτηση",
@@ -1573,7 +1585,6 @@
     "billingSigningIn": "Ολοκληρώστε τη σύνδεση στο πρόγραμμα περιήγησης…",
     "billingSignedIn": "Συνδεδεμένος",
     "billingNotSignedIn": "Μη συνδεδεμένος",
-    "billingBalance": "Υπόλοιπο: {balance}",
     "billingAccountSuspended": "Ο λογαριασμός Billing έχει ανασταλεί.",
     "billingRefreshAccount": "Ανανέωση λογαριασμού",
     "billingSignInFailed": "Αποτυχία σύνδεσης στο Billing",
@@ -1591,9 +1602,19 @@
     "llmLocalConnectionsHint": "Συνδέστε τοπικούς ή ιδιόκτητους διακομιστές όπως το Ollama.",
     "billingEmailNotVerified": "Επιβεβαιώστε τη διεύθυνση email σας για να χρησιμοποιήσετε τις λειτουργίες χρέωσης.",
     "modelDeprecated": "Καταργείται",
-    "translationProviderUnavailableOnServer": "Αυτή η υπηρεσία μετάφρασης δεν είναι προς το παρόν ρυθμισμένη στον διακομιστή."
+    "translationProviderUnavailableOnServer": "Αυτή η υπηρεσία μετάφρασης δεν είναι προς το παρόν ρυθμισμένη στον διακομιστή.",
+    "billingPlanQuota": "Όριο προγράμματος",
+    "billingExtraCredits": "+ Επιπλέον",
+    "billingExtraCreditsActive": "Το όριο εξαντλήθηκε — ενεργά επιπλέον credits",
+    "billingPlanExhausted": "Το όριο προγράμματος εξαντλήθηκε",
+    "billingNoCredits": "Δεν απομένουν credits",
+    "billingCreditsTooltipPlan": "Υπόλοιπο προγράμματος: {remaining} / {quota}",
+    "billingCreditsTooltipWithExtra": "Υπόλοιπο προγράμματος: {remaining} / {quota} · Επιπλέον: {extra}",
+    "billingCreditsTooltipAvailable": "Διαθέσιμα: {available}"
   },
-  "shortcuts": { "insertIntoEditor": "Εισαγωγή στον επεξεργαστή" },
+  "shortcuts": {
+    "insertIntoEditor": "Εισαγωγή στον επεξεργαστή"
+  },
   "theme": {
     "auto": "Όπως στο σύστημα",
     "dark": "Σκούρο",

@@ -26,7 +26,9 @@
     "insertIntoApp": "到 {app}",
     "insertIntoAppTitle": "插入到 {app}"
   },
-  "app": { "title": "TyCo" },
+  "app": {
+    "title": "TyCo"
+  },
   "chat": {
     "addFile": "添加附件",
     "alertCaution": "小心",
@@ -240,7 +242,9 @@
       "pickSome": "已选命令",
       "openSettings": "设置命令"
     },
-    "replyBlocks": { "toolLabel": "回复块" },
+    "replyBlocks": {
+      "toolLabel": "回复块"
+    },
     "http": {
       "accessInternetHttp": "未加密 HTTP 的互联网",
       "accessInternetHttps": "HTTPS 的互联网",
@@ -816,17 +820,25 @@
     "cancelled": "已取消",
     "done": "已完成",
     "emptyResult": "模型返回了空结果",
-    "failed": { "correction": "纠错失败" },
+    "failed": {
+      "correction": "纠错失败"
+    },
     "focusChanged": "在此期间活动窗口已更改，结果已复制到剪贴板",
     "noSelection": "未选中任何内容",
     "noTarget": "没有具有焦点的应用程序窗口",
     "resultInClipboard": "结果已复制到剪贴板",
-    "review": { "correction": "更正需要检查" },
+    "review": {
+      "correction": "更正需要检查"
+    },
     "reviewInHistory": "此更正不只修改了拼写，因此所选文本保持不变。请在历史记录中检查。",
     "selectionChanged": "处理期间选区已改变，因此结果已复制到剪贴板",
     "terminalSelection": "终端中的选区无法替换，因此结果已复制到剪贴板",
-    "unchanged": { "correction": "未发现错误" },
-    "working": { "correction": "正在纠错…" }
+    "unchanged": {
+      "correction": "未发现错误"
+    },
+    "working": {
+      "correction": "正在纠错…"
+    }
   },
   "settings": {
     "accessAllow": "无需询问",
@@ -1573,7 +1585,6 @@
     "billingSigningIn": "请在浏览器中完成登录…",
     "billingSignedIn": "已登录",
     "billingNotSignedIn": "未登录",
-    "billingBalance": "余额：{balance}",
     "billingAccountSuspended": "您的 Billing 账户已被暂停。",
     "billingRefreshAccount": "刷新账户",
     "billingSignInFailed": "无法登录 Billing",
@@ -1591,9 +1602,19 @@
     "llmLocalConnectionsHint": "连接本地或自托管服务器（如 Ollama）。",
     "billingEmailNotVerified": "请验证您的电子邮件地址以使用计费功能。",
     "modelDeprecated": "已弃用",
-    "translationProviderUnavailableOnServer": "此翻译服务目前未在服务器上配置。"
+    "translationProviderUnavailableOnServer": "此翻译服务目前未在服务器上配置。",
+    "billingPlanQuota": "套餐额度",
+    "billingExtraCredits": "+ 额外",
+    "billingExtraCreditsActive": "套餐额度已用完 — 正在使用额外额度",
+    "billingPlanExhausted": "套餐额度已用完",
+    "billingNoCredits": "无可用额度",
+    "billingCreditsTooltipPlan": "套餐剩余：{remaining} / {quota}",
+    "billingCreditsTooltipWithExtra": "套餐剩余：{remaining} / {quota} · 额外：{extra}",
+    "billingCreditsTooltipAvailable": "可用：{available}"
   },
-  "shortcuts": { "insertIntoEditor": "插入到编辑器" },
+  "shortcuts": {
+    "insertIntoEditor": "插入到编辑器"
+  },
   "theme": {
     "auto": "跟随系统",
     "dark": "深色",
@@ -1791,7 +1812,11 @@
     "clickToFocus": "点击以继续",
     "moveOverlay": "拖动以移动",
     "cyclePosition": "位置：{position} (Alt+P)",
-    "position": { "center": "居中", "right": "右侧", "bottomRight": "右下角" },
+    "position": {
+      "center": "居中",
+      "right": "右侧",
+      "bottomRight": "右下角"
+    },
     "collapseRecording": "收起录音栏",
     "expandRecording": "展开录音栏"
   },

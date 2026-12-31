@@ -31,6 +31,7 @@ export type DictationErrorKind =
   | 'localServerUnavailable'
   | 'auth'
   | 'insufficientCredits'
+  | 'rateLimit'
   | 'emailNotVerified'
   | 'accountSuspended'
   | 'missingKey'
@@ -67,6 +68,7 @@ const DICTATION_ERROR_KEYS: Record<DictationErrorKind, string> = {
   localServerUnavailable: 'toast.sttLocalServerUnavailable',
   auth: 'toast.sttAuthFailed',
   insufficientCredits: 'llmErrors.insufficientCredits',
+  rateLimit: 'llmErrors.rateLimit',
   emailNotVerified: 'llmErrors.emailNotVerified',
   accountSuspended: 'llmErrors.accountSuspended',
   missingKey: 'toast.voiceKeyMissing',
@@ -104,6 +106,7 @@ export function isRetryableDictationError(error: unknown): boolean {
 }
 
 const CREDITS_ERROR_RE = /\b(?:402|4402)\b|INSUFFICIENT_CREDITS/i
+const RATE_LIMIT_ERROR_RE = /\b(?:429|4429)\b|LIMIT_EXCEEDED/i
 const AUTH_ERROR_RE =
   /\b(?:401|403|4401|4403|unauthorized|forbidden|authentication|api_key_invalid|invalid_api_key|entitlement_denied)\b|invalid.{0,20}(?:api.?key|token|credentials)|api.?key.{0,20}(?:not valid|invalid)/i
 /*
@@ -122,6 +125,7 @@ const CONNECTION_ERROR_RE =
 
 function classifyProviderError(message: string): DictationErrorKind {
   if (CREDITS_ERROR_RE.test(message)) return 'insufficientCredits'
+  if (RATE_LIMIT_ERROR_RE.test(message)) return 'rateLimit'
   if (/EMAIL_NOT_VERIFIED/i.test(message)) return 'emailNotVerified'
   if (/ACCOUNT_SUSPENDED|ACCOUNT_DELETED/i.test(message)) {
     return 'accountSuspended'
@@ -184,6 +188,7 @@ const SELF_CONTAINED_KINDS: ReadonlySet<DictationErrorKind> = new Set([
   'localServerUnavailable',
   'auth',
   'insufficientCredits',
+  'rateLimit',
   'emailNotVerified',
   'accountSuspended',
   'incompleteConfig',

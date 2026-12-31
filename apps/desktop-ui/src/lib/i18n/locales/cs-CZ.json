@@ -26,7 +26,9 @@
     "insertIntoApp": "Do {app}",
     "insertIntoAppTitle": "Vložit do {app}"
   },
-  "app": { "title": "TyCo" },
+  "app": {
+    "title": "TyCo"
+  },
   "chat": {
     "addFile": "Přiložit soubor",
     "alertCaution": "Pozor",
@@ -240,7 +242,9 @@
       "pickSome": "Vybrané",
       "openSettings": "Nastavit příkazy"
     },
-    "replyBlocks": { "toolLabel": "Varianty odpovědí" },
+    "replyBlocks": {
+      "toolLabel": "Varianty odpovědí"
+    },
     "http": {
       "accessInternetHttp": "Internet přes nešifrované HTTP",
       "accessInternetHttps": "Internet přes HTTPS",
@@ -816,17 +820,25 @@
     "cancelled": "Zrušeno",
     "done": "Hotovo",
     "emptyResult": "Model vrátil prázdný výsledek",
-    "failed": { "correction": "Oprava selhala" },
+    "failed": {
+      "correction": "Oprava selhala"
+    },
     "focusChanged": "Mezitím se změnilo okno, proto byl výsledek zkopírován do schránky",
     "noSelection": "Nic není vybráno",
     "noTarget": "Žádné okno aplikace nemá fokus",
     "resultInClipboard": "Výsledek je ve schránce",
-    "review": { "correction": "Opravu je třeba zkontrolovat" },
+    "review": {
+      "correction": "Opravu je třeba zkontrolovat"
+    },
     "reviewInHistory": "Oprava mění víc než pravopis, proto byl výběr ponechán beze změny. Zkontrolujte ji v historii.",
     "selectionChanged": "Výběr se mezitím změnil, proto byl výsledek zkopírován do schránky",
     "terminalSelection": "Výběr v terminálu nelze nahradit, proto byl výsledek zkopírován do schránky",
-    "unchanged": { "correction": "Nenalezeny žádné chyby" },
-    "working": { "correction": "Opravuje se…" }
+    "unchanged": {
+      "correction": "Nenalezeny žádné chyby"
+    },
+    "working": {
+      "correction": "Opravuje se…"
+    }
   },
   "settings": {
     "accessAllow": "Bez ptaní",
@@ -1573,7 +1585,6 @@
     "billingSigningIn": "Dokončete přihlášení v prohlížeči…",
     "billingSignedIn": "Přihlášeno",
     "billingNotSignedIn": "Nepřihlášeno",
-    "billingBalance": "Zůstatek: {balance}",
     "billingAccountSuspended": "Váš účet Billing je pozastaven.",
     "billingRefreshAccount": "Obnovit účet",
     "billingSignInFailed": "Nepodařilo se přihlásit k Billing",
@@ -1591,9 +1602,19 @@
     "llmLocalConnectionsHint": "Připojte lokální nebo vlastní servery, například Ollama.",
     "billingEmailNotVerified": "Potvrďte prosím svou e-mailovou adresu, abyste mohli používat fakturační funkce.",
     "modelDeprecated": "Zastaralé",
-    "translationProviderUnavailableOnServer": "Tato služba překladu není na serveru momentálně nakonfigurována."
+    "translationProviderUnavailableOnServer": "Tato služba překladu není na serveru momentálně nakonfigurována.",
+    "billingPlanQuota": "Limit tarifu",
+    "billingExtraCredits": "+ Navíc",
+    "billingExtraCreditsActive": "Limit tarifu vyčerpán — čerpají se dodatečné kredity",
+    "billingPlanExhausted": "Limit tarifu vyčerpán",
+    "billingNoCredits": "Žádné kredity nezbývají",
+    "billingCreditsTooltipPlan": "Zbývá z tarifu: {remaining} / {quota}",
+    "billingCreditsTooltipWithExtra": "Zbývá z tarifu: {remaining} / {quota} · Navíc: {extra}",
+    "billingCreditsTooltipAvailable": "K dispozici: {available}"
   },
-  "shortcuts": { "insertIntoEditor": "Vložit do editoru" },
+  "shortcuts": {
+    "insertIntoEditor": "Vložit do editoru"
+  },
   "theme": {
     "auto": "Podle systému",
     "dark": "Tmavý",
