@@ -209,7 +209,9 @@ export function createBillingAuthModel(deps: BillingAuthModelDependencies) {
       const previous = status.value
       refreshingBalance = true
       try {
-        const session = isSignedIn.value ? previous : await deps.client.getStatus()
+        const session = isSignedIn.value
+          ? previous
+          : await deps.client.getStatus()
         if (status.value !== previous || isBusy.value) return
         if (session.state !== 'signedIn') return
         const next = await deps.client.refreshAccount()

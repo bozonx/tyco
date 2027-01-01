@@ -371,7 +371,8 @@ export function useAppRuntime() {
           if (
             previous.state === status.state &&
             previous.account?.accountId === status.account?.accountId
-          ) return
+          )
+            return
           void useSecretsStore()
             .refreshSecrets()
             .then(() => {

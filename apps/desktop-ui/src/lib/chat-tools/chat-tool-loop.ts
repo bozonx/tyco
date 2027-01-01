@@ -298,7 +298,6 @@ export async function runChatToolLoop(
     } catch (error) {
       // the early end aborts the call; anything else is a real failure
       if (!isEndedByTool || input.signal.aborted) throw error
-    } finally {
     }
 
     if (isEndedByTool) {
