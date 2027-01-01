@@ -26,9 +26,7 @@
     "insertIntoApp": "Em {app}",
     "insertIntoAppTitle": "Inserir em {app}"
   },
-  "app": {
-    "title": "TyCo"
-  },
+  "app": { "title": "TyCo" },
   "chat": {
     "addFile": "Anexar arquivo",
     "alertCaution": "Cuidado",
@@ -242,9 +240,7 @@
       "pickSome": "Selecionados",
       "openSettings": "Configurar comandos"
     },
-    "replyBlocks": {
-      "toolLabel": "Blocos de resposta"
-    },
+    "replyBlocks": { "toolLabel": "Blocos de resposta" },
     "http": {
       "accessInternetHttp": "Internet por HTTP sem criptografia",
       "accessInternetHttps": "Internet por HTTPS",
@@ -820,25 +816,17 @@
     "cancelled": "Cancelado",
     "done": "Concluído",
     "emptyResult": "O modelo retornou um resultado vazio",
-    "failed": {
-      "correction": "A correção falhou"
-    },
+    "failed": { "correction": "A correção falhou" },
     "focusChanged": "A janela mudou nesse meio-tempo, então o resultado foi copiado para a área de transferência",
     "noSelection": "Nada está selecionado",
     "noTarget": "Nenhuma janela de aplicativo está em foco",
     "resultInClipboard": "O resultado está na área de transferência",
-    "review": {
-      "correction": "A correção precisa ser revisada"
-    },
+    "review": { "correction": "A correção precisa ser revisada" },
     "reviewInHistory": "A correção muda mais do que a ortografia, então a seleção foi mantida como estava. Revise-a no histórico.",
     "selectionChanged": "A seleção mudou nesse meio-tempo, então o resultado foi copiado para a área de transferência",
     "terminalSelection": "Uma seleção em um terminal não pode ser substituída, então o resultado foi copiado para a área de transferência",
-    "unchanged": {
-      "correction": "Nenhum erro encontrado"
-    },
-    "working": {
-      "correction": "Corrigindo…"
-    }
+    "unchanged": { "correction": "Nenhum erro encontrado" },
+    "working": { "correction": "Corrigindo…" }
   },
   "settings": {
     "accessAllow": "Sem perguntar",
@@ -1320,7 +1308,6 @@
     "sectionLlmChatLimits": "Imagens e ferramentas do chat",
     "sectionMarkdown": "Formatação Markdown",
     "sectionMarkdownClean": "Conversão de Markdown para texto simples",
-    "sectionWebSearch": "Pesquisa na Web para agentes",
     "sectionWindowInsertion": "Inserção em outros aplicativos",
     "selectAction": "Selecionar ação",
     "selectFolder": "Selecionar pasta",
@@ -1470,9 +1457,6 @@
     "voiceHotkeysInfo": "Atalhos que iniciam a gravação de voz. Perguntas por voz à IA sempre terminam com um segundo toque.",
     "voiceHotkeysTitle": "Transcrição",
     "voiceTextCorrection": "Correção do texto ditado",
-    "webJinaApiKey": "Chave de API do Jina AI",
-    "webJinaApiKeyHint": "Opcional. Sem uma chave, as solicitações usam o nível gratuito com limites compartilhados.",
-    "webSearchSectionHint": "Configurações para ferramentas de pesquisa na Web e leitura de páginas usadas por modelos e perfis de IA.",
     "translationVoiceCommand": "Comando de voz",
     "translationVoiceCommandInfo": "Inclui o comando de tradução nos comandos de voz («traduza para [idioma]»).",
     "dialogTab": "Diálogo",
@@ -1612,9 +1596,7 @@
     "billingCreditsTooltipWithExtra": "Restante do plano: {remaining} / {quota} · Extra: {extra}",
     "billingCreditsTooltipAvailable": "Disponível: {available}"
   },
-  "shortcuts": {
-    "insertIntoEditor": "Inserir no editor"
-  },
+  "shortcuts": { "insertIntoEditor": "Inserir no editor" },
   "theme": {
     "auto": "Seguir o sistema",
     "dark": "Escuro",

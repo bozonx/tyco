@@ -26,9 +26,7 @@
     "insertIntoApp": "{app}-ში",
     "insertIntoAppTitle": "{app}-ში ჩასმა"
   },
-  "app": {
-    "title": "TyCo"
-  },
+  "app": { "title": "TyCo" },
   "chat": {
     "addFile": "ფაილის მიმაგრება",
     "alertCaution": "ყურადღება",
@@ -242,9 +240,7 @@
       "pickSome": "არჩეული",
       "openSettings": "ბრძანებების მორგება"
     },
-    "replyBlocks": {
-      "toolLabel": "პასუხის ბლოკები"
-    },
+    "replyBlocks": { "toolLabel": "პასუხის ბლოკები" },
     "http": {
       "accessInternetHttp": "ინტერნეტი დაუშიფრავი HTTP-ით",
       "accessInternetHttps": "ინტერნეტი HTTPS-ით",
@@ -820,25 +816,17 @@
     "cancelled": "გაუქმებულია",
     "done": "მზადაა",
     "emptyResult": "მოდელმა ცარიელი შედეგი დააბრუნა",
-    "failed": {
-      "correction": "შესწორება ვერ მოხერხდა"
-    },
+    "failed": { "correction": "შესწორება ვერ მოხერხდა" },
     "focusChanged": "ამასობაში ფანჯარა შეიცვალა, ამიტომ შედეგი ბუფერში დაკოპირდა",
     "noSelection": "არაფერია მონიშნული",
     "noTarget": "აპის არცერთ ფანჯარას ფოკუსი არ აქვს",
     "resultInClipboard": "შედეგი ბუფერშია",
-    "review": {
-      "correction": "შესწორებას გადამოწმება სჭირდება"
-    },
+    "review": { "correction": "შესწორებას გადამოწმება სჭირდება" },
     "reviewInHistory": "შესწორება მართლწერაზე მეტს ცვლის, ამიტომ მონიშნული ტექსტი უცვლელად დარჩა. გადაამოწმეთ ისტორიაში.",
     "selectionChanged": "ამასობაში მონიშვნა შეიცვალა, ამიტომ შედეგი ბუფერში დაკოპირდა",
     "terminalSelection": "ტერმინალში მონიშნული ტექსტის ჩანაცვლება შეუძლებელია, ამიტომ შედეგი ბუფერში დაკოპირდა",
-    "unchanged": {
-      "correction": "შეცდომები ვერ მოიძებნა"
-    },
-    "working": {
-      "correction": "სწორდება…"
-    }
+    "unchanged": { "correction": "შეცდომები ვერ მოიძებნა" },
+    "working": { "correction": "სწორდება…" }
   },
   "settings": {
     "accessAllow": "კითხვის გარეშე",
@@ -1320,7 +1308,6 @@
     "sectionLlmChatLimits": "ჩატის სურათები და ხელსაწყოები",
     "sectionMarkdown": "Markdown ფორმატირება",
     "sectionMarkdownClean": "Markdown-ის უბრალო ტექსტად გარდაქმნა",
-    "sectionWebSearch": "ვებ-ძიება აგენტებისთვის",
     "sectionWindowInsertion": "სხვა აპებში ჩასმა",
     "selectAction": "აირჩიეთ მოქმედება",
     "selectFolder": "საქაღალდის არჩევა",
@@ -1470,9 +1457,6 @@
     "voiceHotkeysInfo": "ცხელი კლავიშები, რომლებიც მეტყველების ჩაწერას იწყებს. ხმოვანი კითხვა AI-ს ყოველთვის მეორე დაჭერით სრულდება.",
     "voiceHotkeysTitle": "ტრანსკრიფცია",
     "voiceTextCorrection": "ნაკარნახევი ტექსტის შესწორება",
-    "webJinaApiKey": "Jina AI API გასაღები",
-    "webJinaApiKeyHint": "არასავალდებულო. გასაღების გარეშე, მოთხოვნები იყენებს უფასო ტარიფს საერთო ლიმიტებით.",
-    "webSearchSectionHint": "AI მოდელებისა და პროფილების მიერ გამოყენებული ვებ-ძიებისა და გვერდის წაკითხვის ხელსაწყოების პარამეტრები.",
     "translationVoiceCommand": "ხმოვანი ბრძანება",
     "translationVoiceCommandInfo": "თარგმნის ბრძანების ჩართვა ხმოვან ბრძანებებში („თარგმნე [ენა]“).",
     "dialogTab": "დიალოგი",
@@ -1612,9 +1596,7 @@
     "billingCreditsTooltipWithExtra": "ტარიფის ნაშთი: {remaining} / {quota} · დამ.: {extra}",
     "billingCreditsTooltipAvailable": "ხელმისაწვდომია: {available}"
   },
-  "shortcuts": {
-    "insertIntoEditor": "რედაქტორში ჩასმა"
-  },
+  "shortcuts": { "insertIntoEditor": "რედაქტორში ჩასმა" },
   "theme": {
     "auto": "სისტემის მიხედვით",
     "dark": "მუქი",

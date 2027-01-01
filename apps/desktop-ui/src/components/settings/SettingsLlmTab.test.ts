@@ -179,7 +179,6 @@ describe('LLM settings cards', () => {
   it('hides automation controls outside development mode', () => {
     const { wrapper } = setup(false)
     expect(wrapper.text()).not.toContain('settings.maxToolSteps')
-    expect(wrapper.text()).not.toContain('settings.sectionWebSearch')
   })
 
   it('sets the tool step limit of every answer and clears it back to the default', async () => {
@@ -525,7 +524,6 @@ describe('SettingsLlmTab.vue', () => {
       'settings.taskModel',
       'settings.chatImageQuality',
       'settings.maxToolSteps',
-      'settings.webJinaApiKey',
     ])
     expect(
       wrapper.get('[data-label="settings.taskModel"]').attributes('data-info')
@@ -547,7 +545,6 @@ describe('SettingsLlmTab.vue', () => {
       'commands.aiTaskModel',
       'settings.chatImageQuality',
       'settings.maxToolSteps',
-      'settings.webJinaApiKey',
     ])
   })
 })

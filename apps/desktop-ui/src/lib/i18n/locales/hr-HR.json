@@ -26,9 +26,7 @@
     "insertIntoApp": "U {app}",
     "insertIntoAppTitle": "Umetni u {app}"
   },
-  "app": {
-    "title": "TyCo"
-  },
+  "app": { "title": "TyCo" },
   "chat": {
     "addFile": "Priloži datoteku",
     "alertCaution": "Oprez",
@@ -242,9 +240,7 @@
       "pickSome": "Odabrane",
       "openSettings": "Postavi naredbe"
     },
-    "replyBlocks": {
-      "toolLabel": "Blokovi odgovora"
-    },
+    "replyBlocks": { "toolLabel": "Blokovi odgovora" },
     "http": {
       "accessInternetHttp": "Internet preko nešifriranog HTTP-a",
       "accessInternetHttps": "Internet preko HTTPS-a",
@@ -820,25 +816,17 @@
     "cancelled": "Otkazano",
     "done": "Gotovo",
     "emptyResult": "Model je vratio prazan rezultat",
-    "failed": {
-      "correction": "Ispravak nije uspio"
-    },
+    "failed": { "correction": "Ispravak nije uspio" },
     "focusChanged": "U međuvremenu se prozor promijenio pa je rezultat kopiran u međuspremnik",
     "noSelection": "Ništa nije odabrano",
     "noTarget": "Nijedan prozor aplikacije nije u fokusu",
     "resultInClipboard": "Rezultat je u međuspremniku",
-    "review": {
-      "correction": "Ispravak treba pregledati"
-    },
+    "review": { "correction": "Ispravak treba pregledati" },
     "reviewInHistory": "Ispravak mijenja više od pravopisa pa je odabir ostavljen kakav jest. Pregledajte ga u povijesti.",
     "selectionChanged": "Odabir se u međuvremenu promijenio, pa je rezultat kopiran u međuspremnik",
     "terminalSelection": "Odabir u terminalu ne može se zamijeniti, pa je rezultat kopiran u međuspremnik",
-    "unchanged": {
-      "correction": "Nisu pronađene pogreške"
-    },
-    "working": {
-      "correction": "Ispravljanje…"
-    }
+    "unchanged": { "correction": "Nisu pronađene pogreške" },
+    "working": { "correction": "Ispravljanje…" }
   },
   "settings": {
     "accessAllow": "Bez pitanja",
@@ -1320,7 +1308,6 @@
     "sectionLlmChatLimits": "Slike i alati u razgovoru",
     "sectionMarkdown": "Markdown oblikovanje",
     "sectionMarkdownClean": "Pretvorba Markdowna u običan tekst",
-    "sectionWebSearch": "Pretraživanje weba za agente",
     "sectionWindowInsertion": "Umetanje u druge aplikacije",
     "selectAction": "Odaberite radnju",
     "selectFolder": "Odaberi mapu",
@@ -1470,9 +1457,6 @@
     "voiceHotkeysInfo": "Prečaci koji pokreću snimanje govora. Glasovna pitanja AI-ju uvijek završavaju drugim pritiskom.",
     "voiceHotkeysTitle": "Transkripcija",
     "voiceTextCorrection": "Ispravak izdiktiranog teksta",
-    "webJinaApiKey": "Jina AI API ključ",
-    "webJinaApiKeyHint": "Neobavezno. Bez ključa, zahtjevi koriste besplatnu razinu sa zajedničkim ograničenjima.",
-    "webSearchSectionHint": "Postavke za alate za pretraživanje weba i čitanje stranica koje koriste AI modeli i profili.",
     "translationVoiceCommand": "Glasovna naredba",
     "translationVoiceCommandInfo": "Uključuje naredbu prijevoda u glasovne naredbe („prevedi na [jezik]“).",
     "dialogTab": "Dijalog",
@@ -1612,9 +1596,7 @@
     "billingCreditsTooltipWithExtra": "Preostalo u planu: {remaining} / {quota} · Dod.: {extra}",
     "billingCreditsTooltipAvailable": "Dostupno: {available}"
   },
-  "shortcuts": {
-    "insertIntoEditor": "Umetni u uređivač"
-  },
+  "shortcuts": { "insertIntoEditor": "Umetni u uređivač" },
   "theme": {
     "auto": "Kao u sustavu",
     "dark": "Tamna",

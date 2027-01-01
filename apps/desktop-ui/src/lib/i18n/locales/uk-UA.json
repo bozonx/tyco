@@ -26,9 +26,7 @@
     "insertIntoApp": "У {app}",
     "insertIntoAppTitle": "Вставити в {app}"
   },
-  "app": {
-    "title": "TyCo"
-  },
+  "app": { "title": "TyCo" },
   "chat": {
     "addFile": "Прикріпити файл",
     "alertCaution": "Обережно",
@@ -242,9 +240,7 @@
       "pickSome": "Вибрані",
       "openSettings": "Налаштувати команди"
     },
-    "replyBlocks": {
-      "toolLabel": "Варіанти відповіді"
-    },
+    "replyBlocks": { "toolLabel": "Варіанти відповіді" },
     "http": {
       "accessInternetHttp": "Інтернет через HTTP без шифрування",
       "accessInternetHttps": "Інтернет через HTTPS",
@@ -820,25 +816,17 @@
     "cancelled": "Скасовано",
     "done": "Готово",
     "emptyResult": "Модель повернула порожній результат",
-    "failed": {
-      "correction": "Не вдалося виправити"
-    },
+    "failed": { "correction": "Не вдалося виправити" },
     "focusChanged": "Тим часом вікно змінилося, тому результат скопійовано в буфер обміну",
     "noSelection": "Нічого не виділено",
     "noTarget": "Жодне вікно застосунку не має фокусу",
     "resultInClipboard": "Результат у буфері обміну",
-    "review": {
-      "correction": "Виправлення потрібно перевірити"
-    },
+    "review": { "correction": "Виправлення потрібно перевірити" },
     "reviewInHistory": "Виправлення змінює не лише орфографію, тому виділений текст залишено як є. Перевірте його в історії.",
     "selectionChanged": "Поки тривала обробка, виділення змінилося, тому результат скопійовано в буфер обміну",
     "terminalSelection": "Виділення в терміналі не можна замінити, тому результат скопійовано в буфер обміну",
-    "unchanged": {
-      "correction": "Помилок не знайдено"
-    },
-    "working": {
-      "correction": "Виправлення…"
-    }
+    "unchanged": { "correction": "Помилок не знайдено" },
+    "working": { "correction": "Виправлення…" }
   },
   "settings": {
     "accessAllow": "Без запитань",
@@ -1320,7 +1308,6 @@
     "sectionLlmChatLimits": "Зображення та інструменти в чаті",
     "sectionMarkdown": "Форматування Markdown",
     "sectionMarkdownClean": "Перетворення Markdown у звичайний текст",
-    "sectionWebSearch": "Пошук в інтернеті для агентів",
     "sectionWindowInsertion": "Вставлення в інші застосунки",
     "selectAction": "Виберіть дію",
     "selectFolder": "Вибрати теку",
@@ -1470,9 +1457,6 @@
     "voiceHotkeysInfo": "Гарячі клавіші, які запускають запис мовлення. Голосове запитання до ШІ завжди завершується повторним натисканням.",
     "voiceHotkeysTitle": "Транскрибація",
     "voiceTextCorrection": "Виправлення надиктованого тексту",
-    "webJinaApiKey": "API-ключ Jina AI",
-    "webJinaApiKeyHint": "Необов'язково. Без ключа запити працюють через безкоштовний тариф зі спільними лімітами.",
-    "webSearchSectionHint": "Параметри інструментів пошуку в інтернеті та завантаження веб-сторінок для ШІ-моделей і профілів.",
     "translationVoiceCommand": "Голосова команда",
     "translationVoiceCommandInfo": "Включає команду перекладу в голосові команди («переклади на [мову]»).",
     "dialogTab": "Діалог",
@@ -1612,9 +1596,7 @@
     "billingCreditsTooltipWithExtra": "Залишок за тарифом: {remaining} / {quota} · Дод.: {extra}",
     "billingCreditsTooltipAvailable": "Доступно: {available}"
   },
-  "shortcuts": {
-    "insertIntoEditor": "Вставити в редактор"
-  },
+  "shortcuts": { "insertIntoEditor": "Вставити в редактор" },
   "theme": {
     "auto": "Як у системі",
     "dark": "Темна",

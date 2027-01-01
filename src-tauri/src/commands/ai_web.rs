@@ -22,7 +22,10 @@ fn resolve_billing_base_url(app: &AppHandle, config: &serde_json::Value) -> Opti
         .and_then(|v| v.get("providers"))
         .and_then(serde_json::Value::as_array)?
         .iter()
-        .find(|p| p.get("id").and_then(serde_json::Value::as_str) == Some("billing"))
+        .find(|p| {
+            p.get("id").and_then(serde_json::Value::as_str) == Some("billing")
+                && p.get("isEnabled").and_then(serde_json::Value::as_bool) != Some(false)
+        })
         .and_then(|p| p.get("baseUrl"))
         .and_then(serde_json::Value::as_str)?
         .trim();
@@ -133,63 +136,54 @@ pub async fn run_ai_web_tool(
     let billing_base_url = resolve_billing_base_url(&app, &config);
 
     runs.run(window.label(), run_id.as_deref(), async {
-        let (jina_secret, stored_billing_key) = with_store(&app, |store: &SecretStore| {
-            let snap = store.snapshot();
-            (
-                snap.get("web.jina").map(|e| e.value.clone()),
-                snap.get("llm.billing").map(|e| e.value.clone()),
+        let base_url = billing_base_url.ok_or_else(|| {
+            AppError::Failed(
+                "Web search and fetch require Billing gateway to be configured and enabled.".into(),
             )
+        })?;
+        let stored_billing_key = with_store(&app, |store: &SecretStore| {
+            store.snapshot().get("llm.billing").map(|e| e.value.clone())
         })
         .await?;
 
-        if let Some(base_url) = billing_base_url {
-            if let Some((token, from_oauth)) =
-                resolve_billing_token(&app, stored_billing_key).await?
-            {
-                let route = BillingWebRoute {
-                    base_url: base_url.clone(),
-                    access_token: token.clone(),
-                    byok_jina_key: jina_secret.clone(),
-                };
-                match web::run_with_route(
-                    Some(&route),
-                    jina_secret.as_deref(),
-                    Some(cache.as_ref()),
-                    request.clone(),
+        let (token, from_oauth) = resolve_billing_token(&app, stored_billing_key)
+            .await?
+            .ok_or_else(|| {
+                AppError::Failed(
+                    "Please sign in to your Billing account to use web search and fetch.".into(),
                 )
-                .await
-                {
-                    Ok(output) => return Ok(output),
-                    Err(err) if err.billing_unauthorized && from_oauth => {
-                        if let Some(auth) = app.try_state::<BillingAuthService>() {
-                            if let Ok(Some(fresh_token)) =
-                                auth.force_refresh_access_token(&token).await
-                            {
-                                let retry_route = BillingWebRoute {
-                                    base_url,
-                                    access_token: fresh_token,
-                                    byok_jina_key: jina_secret.clone(),
-                                };
-                                return web::run_with_route(
-                                    Some(&retry_route),
-                                    jina_secret.as_deref(),
-                                    Some(cache.as_ref()),
-                                    request,
-                                )
-                                .await
-                                .map_err(|e| e.error);
-                            }
-                        }
-                        return Err(err.error);
-                    }
-                    Err(err) => return Err(err.error),
-                }
-            }
-        }
+            })?;
 
-        web::run_with_route(None, jina_secret.as_deref(), Some(cache.as_ref()), request)
-            .await
-            .map_err(|e| e.error)
+        let route = BillingWebRoute {
+            base_url: base_url.clone(),
+            access_token: token.clone(),
+        };
+        match web::run_billing(&route, Some(cache.as_ref()), request.clone()).await {
+            Ok(output) => Ok(output),
+            Err(err) if err.billing_unauthorized && from_oauth => {
+                if let Some(auth) = app.try_state::<BillingAuthService>() {
+                    match auth.force_refresh_access_token(&token).await {
+                        Ok(Some(fresh_token)) => {
+                            let retry_route = BillingWebRoute {
+                                base_url,
+                                access_token: fresh_token,
+                            };
+                            return web::run_billing(&retry_route, Some(cache.as_ref()), request)
+                                .await
+                                .map_err(|e| *e.error);
+                        }
+                        Ok(None) => {
+                            let status = auth.status().await;
+                            let _ = events::emit::<BillingAuthChanged, _>(&app, status);
+                            let _ = events::emit::<SecretsChanged, _>(&app, ());
+                        }
+                        Err(_) => {}
+                    }
+                }
+                Err(*err.error)
+            }
+            Err(err) => Err(*err.error),
+        }
     })
     .await
 }

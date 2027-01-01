@@ -207,14 +207,14 @@ export function createWebToolProvider(
           // a request to the network, yet it runs freely: the leak target asks
           // when the chat holds personal data
           annotations: WEB_READ_TOOL,
-          leakTarget: () => 'host:s.jina.ai',
+          leakTarget: () => 'core:web:web_search',
           // the pages it found may be read without asking again
           givesKnownUrls: true,
           givesUntrustedContent: true,
           labelKey: 'chatTools.web.searchLabel',
           icon: 'mdi:search-web',
           description:
-            'Searches the web for up-to-date information, documentation, news, or articles using Jina AI. Returns search results with titles, URLs, and summaries. You may set country, language, location, page, or site when regional, language-specific, paginated, or domain-scoped results are needed.',
+            'Searches the web for up-to-date information, documentation, news, or articles. Returns search results with titles, URLs, and summaries. You may set country, language, location, page, or site when regional, language-specific, paginated, or domain-scoped results are needed.',
           inputSchema: {
             type: 'object',
             properties: {
@@ -292,7 +292,7 @@ export function createWebToolProvider(
           labelKey: 'chatTools.web.fetchLabel',
           icon: 'mdi:web',
           description:
-            'Fetches and converts the full content of a web page into clean Markdown using Jina Reader. Use this to read the details of a specific URL found in search results. A long page comes in parts: pass the offset from the note to read on.',
+            'Fetches and converts the full content of a web page into clean Markdown. Use this to read the details of a specific URL found in search results. A long page comes in parts: pass the offset from the note to read on.',
           inputSchema: {
             type: 'object',
             properties: { url: URL_INPUT, offset: OFFSET, locale: LOCALE },

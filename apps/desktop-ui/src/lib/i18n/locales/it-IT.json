@@ -26,9 +26,7 @@
     "insertIntoApp": "In {app}",
     "insertIntoAppTitle": "Inserisci in {app}"
   },
-  "app": {
-    "title": "TyCo"
-  },
+  "app": { "title": "TyCo" },
   "chat": {
     "addFile": "Allega file",
     "alertCaution": "Attenzione",
@@ -242,9 +240,7 @@
       "pickSome": "Selezionati",
       "openSettings": "Configura comandi"
     },
-    "replyBlocks": {
-      "toolLabel": "Blocchi di risposta"
-    },
+    "replyBlocks": { "toolLabel": "Blocchi di risposta" },
     "http": {
       "accessInternetHttp": "Internet via HTTP non cifrato",
       "accessInternetHttps": "Internet via HTTPS",
@@ -820,25 +816,17 @@
     "cancelled": "Annullato",
     "done": "Fatto",
     "emptyResult": "Il modello ha restituito un risultato vuoto",
-    "failed": {
-      "correction": "La correzione non è riuscita"
-    },
+    "failed": { "correction": "La correzione non è riuscita" },
     "focusChanged": "Nel frattempo la finestra è cambiata, quindi il risultato è stato copiato negli appunti",
     "noSelection": "Non è selezionato nulla",
     "noTarget": "Nessuna finestra di applicazione ha il focus",
     "resultInClipboard": "Il risultato è negli appunti",
-    "review": {
-      "correction": "La correzione va controllata"
-    },
+    "review": { "correction": "La correzione va controllata" },
     "reviewInHistory": "La correzione cambia più dell’ortografia, quindi la selezione è stata lasciata com’era. Controllala nella cronologia.",
     "selectionChanged": "Nel frattempo la selezione è cambiata, quindi il risultato è stato copiato negli appunti",
     "terminalSelection": "Una selezione in un terminale non può essere sostituita, quindi il risultato è stato copiato negli appunti",
-    "unchanged": {
-      "correction": "Nessun errore trovato"
-    },
-    "working": {
-      "correction": "Correzione…"
-    }
+    "unchanged": { "correction": "Nessun errore trovato" },
+    "working": { "correction": "Correzione…" }
   },
   "settings": {
     "accessAllow": "Senza chiedere",
@@ -1320,7 +1308,6 @@
     "sectionLlmChatLimits": "Immagini e strumenti della chat",
     "sectionMarkdown": "Formattazione Markdown",
     "sectionMarkdownClean": "Conversione da Markdown a testo semplice",
-    "sectionWebSearch": "Ricerca web per gli agenti",
     "sectionWindowInsertion": "Inserimento in altre app",
     "selectAction": "Seleziona un’azione",
     "selectFolder": "Seleziona cartella",
@@ -1470,9 +1457,6 @@
     "voiceHotkeysInfo": "Scorciatoie che avviano la registrazione vocale. Le domande vocali all’IA terminano sempre con una seconda pressione.",
     "voiceHotkeysTitle": "Trascrizione",
     "voiceTextCorrection": "Correzione del testo dettato",
-    "webJinaApiKey": "Chiave API Jina AI",
-    "webJinaApiKeyHint": "Facoltativo. Senza chiave, le richieste utilizzano il piano gratuito con limiti condivisi.",
-    "webSearchSectionHint": "Impostazioni per la ricerca sul web e la lettura delle pagine utilizzate dai modelli e profili IA.",
     "translationVoiceCommand": "Comando vocale",
     "translationVoiceCommandInfo": "Include il comando di traduzione nei comandi vocali («traduci in [lingua]»). ",
     "dialogTab": "Dialogo",
@@ -1612,9 +1596,7 @@
     "billingCreditsTooltipWithExtra": "Piano rimanente: {remaining} / {quota} · Extra: {extra}",
     "billingCreditsTooltipAvailable": "Disponibile: {available}"
   },
-  "shortcuts": {
-    "insertIntoEditor": "Inserisci nell’editor"
-  },
+  "shortcuts": { "insertIntoEditor": "Inserisci nell’editor" },
   "theme": {
     "auto": "Come nel sistema",
     "dark": "Scuro",

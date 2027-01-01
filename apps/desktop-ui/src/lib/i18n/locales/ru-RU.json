@@ -26,9 +26,7 @@
     "insertIntoApp": "В {app}",
     "insertIntoAppTitle": "Вставить в {app}"
   },
-  "app": {
-    "title": "TyCo"
-  },
+  "app": { "title": "TyCo" },
   "chat": {
     "addFile": "Прикрепить файл",
     "alertCaution": "Осторожно",
@@ -242,9 +240,7 @@
       "pickSome": "Выбранные",
       "openSettings": "Настроить команды"
     },
-    "replyBlocks": {
-      "toolLabel": "Варианты ответа"
-    },
+    "replyBlocks": { "toolLabel": "Варианты ответа" },
     "http": {
       "accessInternetHttp": "Интернет по HTTP без шифрования",
       "accessInternetHttps": "Интернет по HTTPS",
@@ -820,25 +816,17 @@
     "cancelled": "Отменено",
     "done": "Готово",
     "emptyResult": "Модель вернула пустой результат",
-    "failed": {
-      "correction": "Не удалось исправить текст"
-    },
+    "failed": { "correction": "Не удалось исправить текст" },
     "focusChanged": "Пока шла обработка, окно сменилось, поэтому результат скопирован в буфер обмена",
     "noSelection": "Ничего не выделено",
     "noTarget": "Нет активного окна приложения",
     "resultInClipboard": "Результат в буфере обмена",
-    "review": {
-      "correction": "Исправление нужно проверить"
-    },
+    "review": { "correction": "Исправление нужно проверить" },
     "reviewInHistory": "Исправление меняет не только орфографию, поэтому выделенный текст оставлен как есть. Проверьте его в истории.",
     "selectionChanged": "Пока шла обработка, выделение изменилось, поэтому результат скопирован в буфер обмена",
     "terminalSelection": "Выделение в терминале нельзя заменить, поэтому результат скопирован в буфер обмена",
-    "unchanged": {
-      "correction": "Ошибок не найдено"
-    },
-    "working": {
-      "correction": "Исправляю…"
-    }
+    "unchanged": { "correction": "Ошибок не найдено" },
+    "working": { "correction": "Исправляю…" }
   },
   "settings": {
     "accessAllow": "Без вопросов",
@@ -1320,7 +1308,6 @@
     "sectionLlmChatLimits": "Изображения и инструменты в чате",
     "sectionMarkdown": "Форматирование Markdown",
     "sectionMarkdownClean": "Преобразование Markdown в простой текст",
-    "sectionWebSearch": "Поиск в интернете для агентов",
     "sectionWindowInsertion": "Вставка в другие приложения",
     "selectAction": "Выберите действие",
     "selectFolder": "Выбрать папку",
@@ -1470,9 +1457,6 @@
     "voiceHotkeysInfo": "Хоткеи, которые запускают запись речи. Голосовой вопрос к ИИ всегда завершается повторным нажатием.",
     "voiceHotkeysTitle": "Транскрибация",
     "voiceTextCorrection": "Исправление распознанного текста",
-    "webJinaApiKey": "API-ключ Jina AI",
-    "webJinaApiKeyHint": "Необязательно. Без ключа запросы работают через бесплатный тариф с общими лимитами.",
-    "webSearchSectionHint": "Параметры инструментов поиска в интернете и чтения веб-страниц для ИИ-моделей и профилей.",
     "translationVoiceCommand": "Голосовая команда",
     "translationVoiceCommandInfo": "Включает команду перевода в голосовые команды («переведи на [язык]»).",
     "dialogTab": "Диалог",
@@ -1612,9 +1596,7 @@
     "billingCreditsTooltipWithExtra": "Остаток по тарифу: {remaining} / {quota} · Доп.: {extra}",
     "billingCreditsTooltipAvailable": "Доступно: {available}"
   },
-  "shortcuts": {
-    "insertIntoEditor": "Вставить в редактор"
-  },
+  "shortcuts": { "insertIntoEditor": "Вставить в редактор" },
   "theme": {
     "auto": "Как в системе",
     "dark": "Темная",

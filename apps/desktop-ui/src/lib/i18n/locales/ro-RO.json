@@ -26,9 +26,7 @@
     "insertIntoApp": "În {app}",
     "insertIntoAppTitle": "Inserează în {app}"
   },
-  "app": {
-    "title": "TyCo"
-  },
+  "app": { "title": "TyCo" },
   "chat": {
     "addFile": "Atașează un fișier",
     "alertCaution": "Atenție",
@@ -242,9 +240,7 @@
       "pickSome": "Selectate",
       "openSettings": "Configurează comenzile"
     },
-    "replyBlocks": {
-      "toolLabel": "Blocuri de răspuns"
-    },
+    "replyBlocks": { "toolLabel": "Blocuri de răspuns" },
     "http": {
       "accessInternetHttp": "Internet prin HTTP necriptat",
       "accessInternetHttps": "Internet prin HTTPS",
@@ -820,25 +816,17 @@
     "cancelled": "Anulat",
     "done": "Gata",
     "emptyResult": "Modelul a returnat un rezultat gol",
-    "failed": {
-      "correction": "Corectarea a eșuat"
-    },
+    "failed": { "correction": "Corectarea a eșuat" },
     "focusChanged": "Între timp fereastra s-a schimbat, așa că rezultatul a fost copiat în clipboard",
     "noSelection": "Nu este selectat nimic",
     "noTarget": "Nicio fereastră de aplicație nu are focusul",
     "resultInClipboard": "Rezultatul este în clipboard",
-    "review": {
-      "correction": "Corectura trebuie verificată"
-    },
+    "review": { "correction": "Corectura trebuie verificată" },
     "reviewInHistory": "Corectura schimbă mai mult decât ortografia, așa că selecția a fost lăsată neschimbată. Verificați-o în istoric.",
     "selectionChanged": "Între timp selecția s-a schimbat, așa că rezultatul a fost copiat în clipboard",
     "terminalSelection": "O selecție dintr-un terminal nu poate fi înlocuită, așa că rezultatul a fost copiat în clipboard",
-    "unchanged": {
-      "correction": "Nu s-au găsit greșeli"
-    },
-    "working": {
-      "correction": "Se corectează…"
-    }
+    "unchanged": { "correction": "Nu s-au găsit greșeli" },
+    "working": { "correction": "Se corectează…" }
   },
   "settings": {
     "accessAllow": "Fără întrebări",
@@ -1320,7 +1308,6 @@
     "sectionLlmChatLimits": "Imagini și instrumente în chat",
     "sectionMarkdown": "Formatare Markdown",
     "sectionMarkdownClean": "Conversia Markdown în text simplu",
-    "sectionWebSearch": "Căutare web pentru agenți",
     "sectionWindowInsertion": "Inserarea în alte aplicații",
     "selectAction": "Selectați o acțiune",
     "selectFolder": "Selectează dosarul",
@@ -1470,9 +1457,6 @@
     "voiceHotkeysInfo": "Comenzi rapide care pornesc înregistrarea vocii. Întrebările vocale către AI se încheie mereu cu o a doua apăsare.",
     "voiceHotkeysTitle": "Transcriere",
     "voiceTextCorrection": "Corectarea textului dictat",
-    "webJinaApiKey": "Cheie API Jina AI",
-    "webJinaApiKeyHint": "Opțional. Fără cheie, cererile folosesc nivelul gratuit cu limite partajate.",
-    "webSearchSectionHint": "Setări pentru instrumentele de căutare web și citire a paginilor utilizate de modelele și profilurile AI.",
     "translationVoiceCommand": "Comandă vocală",
     "translationVoiceCommandInfo": "Include comanda de traducere în comenzile vocale („tradu în [limbă]”).",
     "dialogTab": "Dialog",
@@ -1612,9 +1596,7 @@
     "billingCreditsTooltipWithExtra": "Rămas din plan: {remaining} / {quota} · Extra: {extra}",
     "billingCreditsTooltipAvailable": "Disponibil: {available}"
   },
-  "shortcuts": {
-    "insertIntoEditor": "Inserează în editor"
-  },
+  "shortcuts": { "insertIntoEditor": "Inserează în editor" },
   "theme": {
     "auto": "Ca în sistem",
     "dark": "Întunecată",

@@ -26,9 +26,7 @@
     "insertIntoApp": "Do {app}",
     "insertIntoAppTitle": "Vložit do {app}"
   },
-  "app": {
-    "title": "TyCo"
-  },
+  "app": { "title": "TyCo" },
   "chat": {
     "addFile": "Přiložit soubor",
     "alertCaution": "Pozor",
@@ -242,9 +240,7 @@
       "pickSome": "Vybrané",
       "openSettings": "Nastavit příkazy"
     },
-    "replyBlocks": {
-      "toolLabel": "Varianty odpovědí"
-    },
+    "replyBlocks": { "toolLabel": "Varianty odpovědí" },
     "http": {
       "accessInternetHttp": "Internet přes nešifrované HTTP",
       "accessInternetHttps": "Internet přes HTTPS",
@@ -820,25 +816,17 @@
     "cancelled": "Zrušeno",
     "done": "Hotovo",
     "emptyResult": "Model vrátil prázdný výsledek",
-    "failed": {
-      "correction": "Oprava selhala"
-    },
+    "failed": { "correction": "Oprava selhala" },
     "focusChanged": "Mezitím se změnilo okno, proto byl výsledek zkopírován do schránky",
     "noSelection": "Nic není vybráno",
     "noTarget": "Žádné okno aplikace nemá fokus",
     "resultInClipboard": "Výsledek je ve schránce",
-    "review": {
-      "correction": "Opravu je třeba zkontrolovat"
-    },
+    "review": { "correction": "Opravu je třeba zkontrolovat" },
     "reviewInHistory": "Oprava mění víc než pravopis, proto byl výběr ponechán beze změny. Zkontrolujte ji v historii.",
     "selectionChanged": "Výběr se mezitím změnil, proto byl výsledek zkopírován do schránky",
     "terminalSelection": "Výběr v terminálu nelze nahradit, proto byl výsledek zkopírován do schránky",
-    "unchanged": {
-      "correction": "Nenalezeny žádné chyby"
-    },
-    "working": {
-      "correction": "Opravuje se…"
-    }
+    "unchanged": { "correction": "Nenalezeny žádné chyby" },
+    "working": { "correction": "Opravuje se…" }
   },
   "settings": {
     "accessAllow": "Bez ptaní",
@@ -1320,7 +1308,6 @@
     "sectionLlmChatLimits": "Obrázky a nástroje v chatu",
     "sectionMarkdown": "Formátování Markdown",
     "sectionMarkdownClean": "Převod Markdownu na prostý text",
-    "sectionWebSearch": "Vyhledávání na webu pro agenty",
     "sectionWindowInsertion": "Vkládání do jiných aplikací",
     "selectAction": "Vybrat akci",
     "selectFolder": "Vybrat složku",
@@ -1470,9 +1457,6 @@
     "voiceHotkeysInfo": "Zkratky, které spouštějí nahrávání řeči. Hlasové dotazy na AI vždy končí druhým stisknutím.",
     "voiceHotkeysTitle": "Přepis řeči",
     "voiceTextCorrection": "Oprava nadiktovaného textu",
-    "webJinaApiKey": "Klíč API Jina AI",
-    "webJinaApiKeyHint": "Volitelné. Bez klíče požadavky využívají bezplatný tarif se sdílenými limity.",
-    "webSearchSectionHint": "Nastavení nástrojů pro vyhledávání na webu a čtení stránek používaných modely a profily AI.",
     "translationVoiceCommand": "Hlasový příkaz",
     "translationVoiceCommandInfo": "Zahrne příkaz překladu do hlasových příkazů („přelož do [jazyk]“).",
     "dialogTab": "Dialog",
@@ -1612,9 +1596,7 @@
     "billingCreditsTooltipWithExtra": "Zbývá z tarifu: {remaining} / {quota} · Navíc: {extra}",
     "billingCreditsTooltipAvailable": "K dispozici: {available}"
   },
-  "shortcuts": {
-    "insertIntoEditor": "Vložit do editoru"
-  },
+  "shortcuts": { "insertIntoEditor": "Vložit do editoru" },
   "theme": {
     "auto": "Podle systému",
     "dark": "Tmavý",

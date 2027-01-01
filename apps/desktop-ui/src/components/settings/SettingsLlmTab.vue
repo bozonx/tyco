@@ -133,26 +133,6 @@
         />
       </FieldRow>
     </SettingsSection>
-
-    <SettingsSection
-      v-if="userConfig.isInDevelopment"
-      :title="t('settings.sectionWebSearch')"
-      :info="t('settings.webSearchSectionHint')"
-    >
-      <FieldRow
-        :label="t('settings.webJinaApiKey')"
-        :info="t('settings.webJinaApiKeyHint')"
-        vertical
-      >
-        <SecretKeyField
-          :key="WEB_SECRET_IDS.jina"
-          v-model:model-value="jinaKeyDraft"
-          :has-key="hasJinaKey"
-          :save="saveJinaKey"
-          :remove="removeJinaKey"
-        />
-      </FieldRow>
-    </SettingsSection>
   </div>
 </template>
 
@@ -170,7 +150,6 @@ import { filterSelectableModels, modelLabel } from '../../lib/llm/llm-config'
 import { createLlmConnectionChecker } from '../../lib/llm/llm-connection'
 import { createLlmSettingsModel } from '../../lib/llm/llm-settings-model'
 import { createTauriTransport, tauriNetIpc } from '../../lib/net/tauri-net'
-import { createSecretKeyEditor } from '../../lib/settings/secret-key-editor'
 import {
   fetchBillingSttModels,
   mergeBillingSttModels,
@@ -185,7 +164,6 @@ import FieldRow from '../common/FieldRow.vue'
 import FieldSelect from '../common/FieldSelect.vue'
 import SegmentedControl from '../common/SegmentedControl.vue'
 import LlmConnectionCard from './LlmConnectionCard.vue'
-import SecretKeyField from './SecretKeyField.vue'
 import SecretStorageNotice from './SecretStorageNotice.vue'
 import SettingsSection from './SettingsSection.vue'
 import {
@@ -195,7 +173,6 @@ import {
   type LlmModelMode,
   type LlmProvider,
   MAX_TOOL_STEPS,
-  WEB_SECRET_IDS,
   llmSecretId,
 } from '@tyco/shared'
 
@@ -426,23 +403,6 @@ function hasKey(providerId: string) {
     Object.hasOwn(secretsStore.secrets, llmSecretId(providerId))
   )
 }
-
-const jinaKeyDraft = ref('')
-const hasJinaKey = computed(() =>
-  Boolean(Object.hasOwn(secretsStore.secrets, WEB_SECRET_IDS.jina))
-)
-const jinaKeyEditor = createSecretKeyEditor({
-  getSecretId: () => WEB_SECRET_IDS.jina,
-  getDraft: () => jinaKeyDraft.value,
-  setDraft: (value) => {
-    jinaKeyDraft.value = value
-  },
-  setSecret: secretsStore.setSecret,
-  removeSecret: secretsStore.removeSecret,
-  reportError: (error) => toastError(error, 'settings.keySaveFailed'),
-})
-const saveJinaKey = () => jinaKeyEditor.save()
-const removeJinaKey = jinaKeyEditor.remove
 
 const maxToolStepsError = ref(false)
 const maxToolStepsText = ref(String(llm.value.maxToolSteps ?? ''))

@@ -1,4 +1,4 @@
-import type { AiProfile } from '@tyco/shared'
+import type { AiProfile, AiProject } from '@tyco/shared'
 
 import { chatToolName } from '../src/lib/chat-tools/tool-name'
 import { expect, test } from './support/fixtures'
@@ -611,7 +611,7 @@ test('uses the new project path in a file call in the same chat turn', async ({
     createdAt: 1,
     updatedAt: 1,
   }
-  let project: import('@tyco/shared').AiProject | undefined
+  let project: AiProject | undefined
   desktop.handle('list_ai_profiles', () => [profile])
   desktop.handle('get_ai_profile', () => profile)
   desktop.handle('read_ai_profile_soul', () => ({ content: '', revision: '' }))

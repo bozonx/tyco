@@ -26,9 +26,7 @@
     "insertIntoApp": "到 {app}",
     "insertIntoAppTitle": "插入到 {app}"
   },
-  "app": {
-    "title": "TyCo"
-  },
+  "app": { "title": "TyCo" },
   "chat": {
     "addFile": "附加檔案",
     "alertCaution": "注意",
@@ -242,9 +240,7 @@
       "pickSome": "已選命令",
       "openSettings": "設定指令"
     },
-    "replyBlocks": {
-      "toolLabel": "回覆區塊"
-    },
+    "replyBlocks": { "toolLabel": "回覆區塊" },
     "http": {
       "accessInternetHttp": "未加密 HTTP 的網際網路",
       "accessInternetHttps": "HTTPS 的網際網路",
@@ -820,25 +816,17 @@
     "cancelled": "已取消",
     "done": "完成",
     "emptyResult": "模型傳回了空白結果",
-    "failed": {
-      "correction": "校對失敗"
-    },
+    "failed": { "correction": "校對失敗" },
     "focusChanged": "視窗在此期間已切換，因此結果已複製到剪貼簿",
     "noSelection": "未選取任何內容",
     "noTarget": "沒有任何應用程式視窗取得焦點",
     "resultInClipboard": "結果已存入剪貼簿",
-    "review": {
-      "correction": "更正需要檢查"
-    },
+    "review": { "correction": "更正需要檢查" },
     "reviewInHistory": "此更正不只修改了拼寫，因此所選文字保持不變。請在歷史記錄中檢查。",
     "selectionChanged": "處理期間選取範圍已變更，因此結果已複製到剪貼簿",
     "terminalSelection": "終端機中的選取範圍無法取代，因此結果已複製到剪貼簿",
-    "unchanged": {
-      "correction": "未發現任何錯誤"
-    },
-    "working": {
-      "correction": "正在校對…"
-    }
+    "unchanged": { "correction": "未發現任何錯誤" },
+    "working": { "correction": "正在校對…" }
   },
   "settings": {
     "accessAllow": "無需詢問",
@@ -1320,7 +1308,6 @@
     "sectionLlmChatLimits": "聊天圖片與工具",
     "sectionMarkdown": "Markdown 格式化",
     "sectionMarkdownClean": "Markdown 轉純文字轉換",
-    "sectionWebSearch": "代理網頁搜尋",
     "sectionWindowInsertion": "插入至其他應用程式",
     "selectAction": "選擇動作",
     "selectFolder": "選取資料夾",
@@ -1470,9 +1457,6 @@
     "voiceHotkeysInfo": "用於開始錄製語音的快速鍵。向 AI 提出的語音問題一律再按一次才結束。",
     "voiceHotkeysTitle": "轉錄",
     "voiceTextCorrection": "語音文字校對",
-    "webJinaApiKey": "Jina AI API 金鑰",
-    "webJinaApiKeyHint": "選填。未配置金鑰時，請求將使用具有共用速率限制的免費層級。",
-    "webSearchSectionHint": "AI 模型與設定檔使用的網頁搜尋與頁面讀取工具設定。",
     "translationVoiceCommand": "語音指令",
     "translationVoiceCommandInfo": "在語音指令中包含翻譯指令（「翻譯成[語言]」）。",
     "dialogTab": "對話",
@@ -1612,9 +1596,7 @@
     "billingCreditsTooltipWithExtra": "方案剩餘：{remaining} / {quota} · 額外：{extra}",
     "billingCreditsTooltipAvailable": "可用：{available}"
   },
-  "shortcuts": {
-    "insertIntoEditor": "插入至編輯器"
-  },
+  "shortcuts": { "insertIntoEditor": "插入至編輯器" },
   "theme": {
     "auto": "跟隨系統",
     "dark": "深色",
@@ -1812,11 +1794,7 @@
     "clickToFocus": "按一下以繼續",
     "moveOverlay": "拖曳以移動",
     "cyclePosition": "位置：{position} (Alt+P)",
-    "position": {
-      "center": "置中",
-      "right": "右側",
-      "bottomRight": "右下角"
-    },
+    "position": { "center": "置中", "right": "右側", "bottomRight": "右下角" },
     "collapseRecording": "收合錄音列",
     "expandRecording": "展開錄音列"
   },
