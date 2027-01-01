@@ -1594,6 +1594,7 @@
     "billingNoCredits": "Nincs több kredit",
     "billingCreditsTooltipPlan": "Csomagból maradt: {remaining} / {quota}",
     "billingCreditsTooltipWithExtra": "Csomagból maradt: {remaining} / {quota} · Extra: {extra}",
+    "billingCreditsReserved": "Ideiglenesen lefoglalva: {reserved}",
     "billingCreditsTooltipAvailable": "Elérhető: {available}"
   },
   "shortcuts": { "insertIntoEditor": "Beillesztés a szerkesztőbe" },

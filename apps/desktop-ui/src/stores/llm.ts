@@ -26,6 +26,7 @@ import {
 } from '../lib/variables/command-variables'
 import { createSecretKeyProvider } from '../lib/net/secrets'
 import { createTauriTransport, tauriNetIpc } from '../lib/net/tauri-net'
+import { useBillingAuthStore } from './billing-auth'
 import { useDesktopStore } from './desktop'
 import { useSecretsStore } from './secrets'
 
@@ -43,6 +44,8 @@ export const useLlmStore = defineStore('llm', () => {
   const client = createLlmClient({
     getConfig,
     transport,
+    onBillingRequestSettled: () =>
+      useBillingAuthStore().scheduleBalanceRefresh(),
     keys: createSecretKeyProvider(
       () => secretsStore.client.status(),
       llmSecretId,

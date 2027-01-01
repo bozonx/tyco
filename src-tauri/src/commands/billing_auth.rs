@@ -49,8 +49,11 @@ pub async fn sign_out_billing(app: AppHandle) -> Result<BillingAuthStatus, AppEr
 #[tauri::command]
 pub async fn refresh_billing_account(app: AppHandle) -> Result<BillingAuthStatus, AppError> {
     let auth = app.state::<BillingAuthService>();
+    let previous = auth.status().await;
     let status = auth.refresh_account().await?;
     let _ = events::emit::<BillingAuthChanged, _>(&app, status.clone());
-    let _ = events::emit::<SecretsChanged, _>(&app, ());
+    if previous.state != status.state {
+        let _ = events::emit::<SecretsChanged, _>(&app, ());
+    }
     Ok(status)
 }

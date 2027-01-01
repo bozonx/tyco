@@ -508,6 +508,17 @@ describe('chat-tool-loop', () => {
     })
   })
 
+  it('skips the model when the turn was already cancelled', async () => {
+    const { deps, input, fake } = setup([afterApproval])
+    const result = await runChatToolLoop(deps, {
+      ...input,
+      signal: AbortSignal.abort(),
+    })
+
+    expect(result).toEqual({ content: '', parts: [] })
+    expect(fake.calls).toHaveLength(0)
+  })
+
   it('stops while waiting for an approval when aborted', async () => {
     const controller = new AbortController()
     const { deps, input, fake } = setup([approvalStop, afterApproval])

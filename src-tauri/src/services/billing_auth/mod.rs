@@ -489,7 +489,7 @@ impl BillingAuthService {
     }
 
     pub async fn refresh_account(&self) -> Result<BillingAuthStatus, AppError> {
-        let Some(access_token) = self.get_valid_access_token().await? else {
+        let Some(mut access_token) = self.get_valid_access_token().await? else {
             return Ok(self.status().await);
         };
         if self.config.billing_api_url.trim().is_empty() {
@@ -513,6 +513,7 @@ impl BillingAuthService {
                 else {
                     return Ok(self.status().await);
                 };
+                access_token = fresh_token;
                 let fresh_id_token = {
                     let session = self.session.lock().await;
                     session.id_token.clone()
@@ -520,7 +521,7 @@ impl BillingAuthService {
                 match account::fetch_account_info(
                     &self.client,
                     &self.config.billing_api_url,
-                    &fresh_token,
+                    &access_token,
                     fresh_id_token.as_deref(),
                 )
                 .await
@@ -528,9 +529,11 @@ impl BillingAuthService {
                     Ok(info) => info,
                     Err(AccountFetchError::Unauthorized) => {
                         let mut session = self.session.lock().await;
-                        session.access_token = None;
-                        session.id_token = None;
-                        session.expires_at = None;
+                        if session.access_token.as_deref() == Some(access_token.as_str()) {
+                            session.access_token = None;
+                            session.id_token = None;
+                            session.expires_at = None;
+                        }
                         return Err(AppError::from(AccountFetchError::Unauthorized));
                     }
                     Err(AccountFetchError::Other(error)) => return Err(error),
@@ -540,6 +543,10 @@ impl BillingAuthService {
         };
         {
             let mut session = self.session.lock().await;
+            if session.access_token.as_deref() != Some(access_token.as_str()) {
+                drop(session);
+                return Ok(self.status().await);
+            }
             session.account = Some(account.clone());
         }
         Ok(BillingAuthStatus {

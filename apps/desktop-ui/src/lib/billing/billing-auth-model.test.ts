@@ -59,6 +59,39 @@ function makeClient(
 }
 
 describe('billing-auth-model', () => {
+  it('refreshes the balance until a pending reserve has cleared', async () => {
+    vi.useFakeTimers()
+    try {
+      const client = makeClient()
+      const held = await client.signIn()
+      const released = {
+        ...held,
+        account: {
+          ...held.account!,
+          products: held.account!.products.map((product) => ({
+            ...product,
+            heldMilli: 0,
+          })),
+        },
+      }
+      vi.mocked(client.refreshAccount)
+        .mockResolvedValueOnce(held)
+        .mockResolvedValueOnce(held)
+        .mockResolvedValueOnce(released)
+      const model = createBillingAuthModel({ client })
+      model.applyStatus(held)
+      model.scheduleBalanceRefresh()
+      await vi.advanceTimersByTimeAsync(500)
+      expect(model.status.value.account?.products[0]?.heldMilli).toBe(1500)
+      await vi.advanceTimersByTimeAsync(6000)
+      expect(model.status.value.account?.products[0]?.heldMilli).toBe(0)
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(client.refreshAccount).toHaveBeenCalledTimes(3)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('formats available milli-credits cleanly', () => {
     expect(formatBillingCredits(5000, 0)).toBe('5')
     expect(formatBillingCredits(10_000, 1_500)).toBe('8.50')

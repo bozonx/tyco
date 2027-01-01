@@ -1594,6 +1594,7 @@
     "billingNoCredits": "クレジットがありません",
     "billingCreditsTooltipPlan": "プラン残り: {remaining} / {quota}",
     "billingCreditsTooltipWithExtra": "プラン残り: {remaining} / {quota} · 追加: {extra}",
+    "billingCreditsReserved": "一時確保済み: {reserved}",
     "billingCreditsTooltipAvailable": "利用可能: {available}"
   },
   "shortcuts": { "insertIntoEditor": "エディターに挿入" },

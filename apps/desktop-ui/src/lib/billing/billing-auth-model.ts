@@ -189,6 +189,55 @@ export function createBillingAuthModel(deps: BillingAuthModelDependencies) {
     }
   }
 
+  let refreshTimer: ReturnType<typeof setTimeout> | undefined
+  let refreshGeneration = 0
+  let refreshingBalance = false
+
+  function scheduleBalanceRefresh(): void {
+    const generation = ++refreshGeneration
+    const deadline = Date.now() + 10 * 60_000
+    clearTimeout(refreshTimer)
+
+    const refresh = async (attempt: number) => {
+      if (generation !== refreshGeneration) return
+      if (isBusy.value || refreshingBalance) {
+        if (Date.now() < deadline) {
+          refreshTimer = setTimeout(() => void refresh(attempt), 1000)
+        }
+        return
+      }
+      const previous = status.value
+      refreshingBalance = true
+      try {
+        const session = isSignedIn.value ? previous : await deps.client.getStatus()
+        if (status.value !== previous || isBusy.value) return
+        if (session.state !== 'signedIn') return
+        const next = await deps.client.refreshAccount()
+        if (status.value === previous && !isBusy.value) applyStatus(next)
+      } catch {
+        // Keep the last known balance during transient network failures.
+      } finally {
+        refreshingBalance = false
+      }
+      if (
+        generation === refreshGeneration &&
+        isSignedIn.value &&
+        Date.now() < deadline &&
+        (attempt < 2 ||
+          status.value.account?.products.some(
+            (product) => product.heldMilli > 0
+          ))
+      ) {
+        refreshTimer = setTimeout(
+          () => void refresh(attempt + 1),
+          attempt < 2 ? 3000 : 15_000
+        )
+      }
+    }
+
+    refreshTimer = setTimeout(() => void refresh(0), 500)
+  }
+
   return {
     status,
     isBusy,
@@ -202,5 +251,6 @@ export function createBillingAuthModel(deps: BillingAuthModelDependencies) {
     cancelSignIn,
     signOut,
     refreshAccount,
+    scheduleBalanceRefresh,
   }
 }

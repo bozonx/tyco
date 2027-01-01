@@ -366,7 +366,12 @@ export function useAppRuntime() {
       const billingAuthStore = useBillingAuthStore()
       void desktopClient
         .listen(DESKTOP_EVENTS.BILLING_AUTH_CHANGED, (status) => {
+          const previous = billingAuthStore.status
           billingAuthStore.applyStatus(status)
+          if (
+            previous.state === status.state &&
+            previous.account?.accountId === status.account?.accountId
+          ) return
           void useSecretsStore()
             .refreshSecrets()
             .then(() => {

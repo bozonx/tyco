@@ -60,6 +60,7 @@ export interface LlmClientDependencies {
   transport: Transport
   keys: KeyProvider
   timeoutMs?: number
+  onBillingRequestSettled?: () => void
 }
 
 /** Local Ollama runs without an API key; Billing always requires one */
@@ -356,6 +357,8 @@ export function createLlmClient(deps: LlmClientDependencies): LlmClient {
       const llmError = toLlmError(error)
       if (hasEmitted || llmError.partialText) throw llmError
       throw modelFailure(llmError, prompt)
+    } finally {
+      if (model.providerId === 'billing') deps.onBillingRequestSettled?.()
     }
   }
 
@@ -388,6 +391,8 @@ export function createLlmClient(deps: LlmClientDependencies): LlmClient {
       const llmError = toLlmError(error)
       if (llmError.partialText) throw llmError
       throw modelFailure(llmError, prompt)
+    } finally {
+      if (model.providerId === 'billing') deps.onBillingRequestSettled?.()
     }
   }
 

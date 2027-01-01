@@ -1594,6 +1594,7 @@
     "billingNoCredits": "Kein Guthaben übrig",
     "billingCreditsTooltipPlan": "Tarif verbleibend: {remaining} / {quota}",
     "billingCreditsTooltipWithExtra": "Tarif verbleibend: {remaining} / {quota} · Extra: {extra}",
+    "billingCreditsReserved": "Vorübergehend reserviert: {reserved}",
     "billingCreditsTooltipAvailable": "Verfügbar: {available}"
   },
   "shortcuts": { "insertIntoEditor": "In den Editor einfügen" },

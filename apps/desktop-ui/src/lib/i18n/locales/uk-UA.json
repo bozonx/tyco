@@ -1594,6 +1594,7 @@
     "billingNoCredits": "Кредити закінчилися",
     "billingCreditsTooltipPlan": "Залишок за тарифом: {remaining} / {quota}",
     "billingCreditsTooltipWithExtra": "Залишок за тарифом: {remaining} / {quota} · Дод.: {extra}",
+    "billingCreditsReserved": "Тимчасово зарезервовано: {reserved}",
     "billingCreditsTooltipAvailable": "Доступно: {available}"
   },
   "shortcuts": { "insertIntoEditor": "Вставити в редактор" },

@@ -1594,6 +1594,7 @@
     "billingNoCredits": "Nema preostalih kredita",
     "billingCreditsTooltipPlan": "Preostalo u planu: {remaining} / {quota}",
     "billingCreditsTooltipWithExtra": "Preostalo u planu: {remaining} / {quota} · Dod.: {extra}",
+    "billingCreditsReserved": "Privremeno rezervirano: {reserved}",
     "billingCreditsTooltipAvailable": "Dostupno: {available}"
   },
   "shortcuts": { "insertIntoEditor": "Umetni u uređivač" },

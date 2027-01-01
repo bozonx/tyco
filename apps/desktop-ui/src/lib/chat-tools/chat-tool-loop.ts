@@ -156,6 +156,7 @@ export async function runChatToolLoop(
   }
 
   for (;;) {
+    if (input.signal.aborted) return state
     const stepCount = input.maxStepCount - stepsUsed
     if (stepCount < 1) {
       const error = new LlmError(
@@ -169,14 +170,12 @@ export async function runChatToolLoop(
     let finish: Extract<LlmStreamEvent, { type: 'finish' }> | undefined
     // ends the call early once a tool that ends the turn has run
     const callAbort = new AbortController()
-    const abortCall = () => callAbort.abort()
-    input.signal.addEventListener('abort', abortCall, { once: true })
     let hasEndingResult = false
     let isEndedByTool = false
 
     const options: LlmStreamOptions = {
       ...input.options,
-      signal: callAbort.signal,
+      signal: AbortSignal.any([input.signal, callAbort.signal]),
       ...(input.tools
         ? {
             tools: input.tools.tools,
@@ -300,7 +299,6 @@ export async function runChatToolLoop(
       // the early end aborts the call; anything else is a real failure
       if (!isEndedByTool || input.signal.aborted) throw error
     } finally {
-      input.signal.removeEventListener('abort', abortCall)
     }
 
     if (isEndedByTool) {

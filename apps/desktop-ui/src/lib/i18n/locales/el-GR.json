@@ -1594,6 +1594,7 @@
     "billingNoCredits": "Δεν απομένουν credits",
     "billingCreditsTooltipPlan": "Υπόλοιπο προγράμματος: {remaining} / {quota}",
     "billingCreditsTooltipWithExtra": "Υπόλοιπο προγράμματος: {remaining} / {quota} · Επιπλέον: {extra}",
+    "billingCreditsReserved": "Προσωρινά δεσμευμένα: {reserved}",
     "billingCreditsTooltipAvailable": "Διαθέσιμα: {available}"
   },
   "shortcuts": { "insertIntoEditor": "Εισαγωγή στον επεξεργαστή" },

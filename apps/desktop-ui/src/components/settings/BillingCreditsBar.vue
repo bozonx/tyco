@@ -32,6 +32,23 @@
       />
     </div>
 
+    <p v-if="product.heldMilli > 0" class="credits-bar__status">
+      {{
+        t('settings.billingCreditsTooltipAvailable', {
+          available: formatBillingCredits(
+            product.balanceMilli,
+            product.heldMilli,
+            product.debtMilli
+          ),
+        })
+      }}
+      ·
+      {{
+        t('settings.billingCreditsReserved', {
+          reserved: formatBillingCredits(product.heldMilli, 0, 0),
+        })
+      }}
+    </p>
     <p
       v-if="view.isPlanExhausted && view.hasExtra"
       class="credits-bar__status credits-bar__status--extra"

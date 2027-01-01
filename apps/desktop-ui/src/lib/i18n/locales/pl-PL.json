@@ -1594,6 +1594,7 @@
     "billingNoCredits": "Brak kredytów",
     "billingCreditsTooltipPlan": "Pozostało w planie: {remaining} / {quota}",
     "billingCreditsTooltipWithExtra": "Pozostało w planie: {remaining} / {quota} · Dod.: {extra}",
+    "billingCreditsReserved": "Tymczasowo zarezerwowane: {reserved}",
     "billingCreditsTooltipAvailable": "Dostępne: {available}"
   },
   "shortcuts": { "insertIntoEditor": "Wstaw do edytora" },

@@ -1594,6 +1594,7 @@
     "billingNoCredits": "Kredi kalmadı",
     "billingCreditsTooltipPlan": "Plan kalanı: {remaining} / {quota}",
     "billingCreditsTooltipWithExtra": "Plan kalanı: {remaining} / {quota} · Ek: {extra}",
+    "billingCreditsReserved": "Geçici olarak ayrıldı: {reserved}",
     "billingCreditsTooltipAvailable": "Kullanılabilir: {available}"
   },
   "shortcuts": { "insertIntoEditor": "Editöre ekle" },

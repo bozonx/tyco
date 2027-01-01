@@ -1594,6 +1594,7 @@
     "billingNoCredits": "남은 크레딧 없음",
     "billingCreditsTooltipPlan": "요금제 잔여: {remaining} / {quota}",
     "billingCreditsTooltipWithExtra": "요금제 잔여: {remaining} / {quota} · 추가: {extra}",
+    "billingCreditsReserved": "임시 예약: {reserved}",
     "billingCreditsTooltipAvailable": "사용 가능: {available}"
   },
   "shortcuts": { "insertIntoEditor": "편집기에 삽입" },

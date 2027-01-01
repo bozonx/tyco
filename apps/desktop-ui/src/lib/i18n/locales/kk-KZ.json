@@ -1594,6 +1594,7 @@
     "billingNoCredits": "Кредиттер қалмады",
     "billingCreditsTooltipPlan": "Тариф бойынша қалдық: {remaining} / {quota}",
     "billingCreditsTooltipWithExtra": "Тариф бойынша қалдық: {remaining} / {quota} · Қос.: {extra}",
+    "billingCreditsReserved": "Уақытша резервте: {reserved}",
     "billingCreditsTooltipAvailable": "Қолжетімді: {available}"
   },
   "shortcuts": { "insertIntoEditor": "Редакторға кірістіру" },

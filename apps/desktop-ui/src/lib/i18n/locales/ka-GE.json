@@ -1594,6 +1594,7 @@
     "billingNoCredits": "კრედიტები აღარ დარჩა",
     "billingCreditsTooltipPlan": "ტარიფის ნაშთი: {remaining} / {quota}",
     "billingCreditsTooltipWithExtra": "ტარიფის ნაშთი: {remaining} / {quota} · დამ.: {extra}",
+    "billingCreditsReserved": "დროებით დაჯავშნილია: {reserved}",
     "billingCreditsTooltipAvailable": "ხელმისაწვდომია: {available}"
   },
   "shortcuts": { "insertIntoEditor": "რედაქტორში ჩასმა" },

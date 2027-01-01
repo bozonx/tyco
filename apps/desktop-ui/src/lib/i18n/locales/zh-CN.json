@@ -1594,6 +1594,7 @@
     "billingNoCredits": "无可用额度",
     "billingCreditsTooltipPlan": "套餐剩余：{remaining} / {quota}",
     "billingCreditsTooltipWithExtra": "套餐剩余：{remaining} / {quota} · 额外：{extra}",
+    "billingCreditsReserved": "暂时预留：{reserved}",
     "billingCreditsTooltipAvailable": "可用：{available}"
   },
   "shortcuts": { "insertIntoEditor": "插入到编辑器" },
