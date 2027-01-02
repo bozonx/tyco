@@ -24,7 +24,7 @@ import {
   deviceVariableValues,
   withProviderVariables,
 } from '../lib/variables/command-variables'
-import { createSecretKeyProvider } from '../lib/net/secrets'
+import { createSecretKeyProvider, secretRef } from '../lib/net/secrets'
 import { createTauriTransport, tauriNetIpc } from '../lib/net/tauri-net'
 import { useBillingAuthStore } from './billing-auth'
 import { useDesktopStore } from './desktop'
@@ -95,6 +95,43 @@ export const useLlmStore = defineStore('llm', () => {
     await desktopStore.updateUserConfig(patch)
   }
 
+  async function fetchBillingReceipt(
+    id: string,
+    signal: AbortSignal
+  ): Promise<
+    | { state: 'pending' | 'released' }
+    | { state: 'charged'; chargedMilli: string }
+  > {
+    const baseUrl = getConfig().providers.find(
+      (item) => item.id === 'billing'
+    )?.baseUrl
+    if (!baseUrl) throw new Error('Billing is not configured')
+    const response = await transport.fetch(
+      `${baseUrl.replace(/\/+$/, '')}/requests/${encodeURIComponent(id)}`,
+      {
+        signal,
+        headers: {
+          Authorization: `Bearer ${secretRef(llmSecretId('billing'))}`,
+        },
+      }
+    )
+    if (!response.ok) {
+      await response.body?.cancel()
+      throw new Error('Billing receipt is unavailable')
+    }
+    const receipt: { state?: string; chargedMilli?: string } =
+      await response.json()
+    if (receipt.state === 'released' || receipt.state === 'pending')
+      return { state: receipt.state }
+    if (
+      receipt.state === 'charged' &&
+      typeof receipt.chargedMilli === 'string' &&
+      /^\d+$/.test(receipt.chargedMilli)
+    )
+      return { state: 'charged', chargedMilli: receipt.chargedMilli }
+    throw new Error('Invalid billing receipt')
+  }
+
   const toast = useToastStore()
   const getAppConfig = () => APP_CONFIG
   const aiRequest = createLlmRequest({
@@ -116,5 +153,6 @@ export const useLlmStore = defineStore('llm', () => {
     client: markRaw(client),
     actions: markRaw(actions),
     syncBillingModels,
+    fetchBillingReceipt,
   }
 })

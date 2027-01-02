@@ -891,3 +891,59 @@ describe('llm-client stream', () => {
     expect(events.map((event) => event.type)).toEqual(['model', 'text'])
   })
 })
+
+it('sends an independent cancellation with the same Billing request id', async () => {
+  const config = structuredClone(DEFAULT_LLM_CONFIG)
+  config.models.push({
+    id: 'billing-model',
+    providerId: 'billing',
+    providerModelId: 'openai/gpt-4o-mini',
+    canUseImages: false,
+    canUseTools: false,
+  })
+  let captureStart!: (request: Request) => void
+  let captureCancel!: (request: Request) => void
+  const started = new Promise<Request>((resolve) => {
+    captureStart = resolve
+  })
+  const cancelled = new Promise<Request>((resolve) => {
+    captureCancel = resolve
+  })
+  const fetch: FetchFunction = async (input, init) => {
+    const request = new Request(input, init)
+    if (new URL(request.url).pathname.endsWith('/cancel')) {
+      captureCancel(request)
+      return new Response(null, { status: 200 })
+    }
+    captureStart(request)
+    return new Promise((_resolve, reject) => {
+      request.signal.addEventListener(
+        'abort',
+        () => reject(request.signal.reason),
+        { once: true }
+      )
+    })
+  }
+  const { client } = setup(fetch, config, {
+    'llm.billing': { origins: ['http://localhost:3011'], available: true },
+  })
+  const stop = new AbortController()
+  const ids: string[] = []
+  const answer = client.run('chat', prompt, {
+    modelId: 'billing-model',
+    signal: stop.signal,
+    onBillingRequest: (id) => ids.push(id),
+  })
+  const running = await started
+  expect(ids).toEqual([running.headers.get('x-billing-request-id')])
+  stop.abort()
+  const cancel = await cancelled
+  expect(cancel.url).toBe(
+    `http://localhost:3011/api/v1/requests/${ids[0]}/cancel`
+  )
+  expect(cancel.headers.get('authorization')).toBe(
+    running.headers.get('authorization')
+  )
+  expect(cancel.signal.aborted).toBe(false)
+  await expect(answer).resolves.toBe('')
+})

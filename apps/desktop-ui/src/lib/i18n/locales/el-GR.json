@@ -28,6 +28,10 @@
   },
   "app": { "title": "TyCo" },
   "chat": {
+    "billingPending": "Έλεγχος κόστους",
+    "billingReleased": "Η δέσμευση αποδεσμεύτηκε",
+    "billingUnavailable": "Η χρέωση δεν είναι διαθέσιμη",
+    "billingCharged": "Χρεώθηκαν μονάδες: {amount}",
     "addFile": "Επισύναψη αρχείου",
     "alertCaution": "Προσοχή",
     "alertImportant": "Σημαντικό",

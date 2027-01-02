@@ -28,6 +28,10 @@
   },
   "app": { "title": "TyCo" },
   "chat": {
+    "billingPending": "Provjera troška",
+    "billingReleased": "Rezervacija oslobođena",
+    "billingUnavailable": "Naplata nije dostupna",
+    "billingCharged": "Naplaćeni krediti: {amount}",
     "addFile": "Priloži datoteku",
     "alertCaution": "Oprez",
     "alertImportant": "Važno",

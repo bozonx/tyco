@@ -28,6 +28,10 @@
   },
   "app": { "title": "TyCo" },
   "chat": {
+    "billingPending": "Kosten werden ermittelt",
+    "billingReleased": "Reservierung freigegeben",
+    "billingUnavailable": "Abbuchung nicht verfügbar",
+    "billingCharged": "Abgebuchte Credits: {amount}",
     "addFile": "Datei anhängen",
     "alertCaution": "Vorsicht",
     "alertImportant": "Wichtig",

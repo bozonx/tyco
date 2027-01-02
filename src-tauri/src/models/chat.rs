@@ -121,6 +121,10 @@ pub struct ChatMessage {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub status: Option<ChatMessageStatus>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    #[serde(rename = "billingRequestIds")]
+    pub billing_request_ids: Option<Vec<String>>,
 }
 
 /// One piece of an assistant message; its shape is `ChatMessagePart` of

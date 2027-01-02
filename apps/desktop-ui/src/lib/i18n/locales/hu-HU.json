@@ -28,6 +28,10 @@
   },
   "app": { "title": "TyCo" },
   "chat": {
+    "billingPending": "Költség ellenőrzése",
+    "billingReleased": "Foglalás feloldva",
+    "billingUnavailable": "A terhelés nem érhető el",
+    "billingCharged": "Levonva: {amount} kredit",
     "addFile": "Fájl csatolása",
     "alertCaution": "Vigyázat",
     "alertImportant": "Fontos",

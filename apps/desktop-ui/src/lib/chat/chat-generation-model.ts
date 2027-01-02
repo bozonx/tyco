@@ -105,7 +105,11 @@ export function createChatGenerationModel(
     const user = messages.value.at(answered ? -2 : -1)
     if (user?.role === 'user') {
       lastFailedTurn.value = failedTurnOf(user)
-      if (!answered && savesUnansweredTurn) user.status = 'stopped'
+      if (!answered) {
+        if (savesUnansweredTurn) user.status = 'stopped'
+        if (last.billingRequestIds?.length)
+          user.billingRequestIds = last.billingRequestIds
+      }
     }
     if (answered) last.status = 'stopped'
     if (save && (answered || savesUnansweredTurn)) void persist(messages.value)
@@ -210,7 +214,13 @@ export function createChatGenerationModel(
         return saveQuestion
           ? persist([
               ...question.slice(0, -1),
-              { ...userMessage, status: 'interrupted' },
+              {
+                ...userMessage,
+                status: 'interrupted',
+                ...(assistantMessage.billingRequestIds?.length
+                  ? { billingRequestIds: assistantMessage.billingRequestIds }
+                  : {}),
+              },
             ])
           : Promise.resolve(true)
       }
@@ -244,6 +254,13 @@ export function createChatGenerationModel(
         {
           modelId: model.id,
           signal: abortController.signal,
+          onBillingRequest: (id) => {
+            if (currentGenerationId !== generationId) return
+            assistantMessage.billingRequestIds = [
+              ...(assistantMessage.billingRequestIds ?? []),
+              id,
+            ]
+          },
           ...(toolOutputBudgetCharacters !== undefined
             ? { toolOutputBudgetCharacters }
             : {}),
@@ -277,6 +294,8 @@ export function createChatGenerationModel(
           deps.formatError?.(e) || (e instanceof Error ? e.message : String(e))
         settleUnfinishedToolCalls(assistantMessage)
         if (!hasAnswer(assistantMessage)) {
+          if (assistantMessage.billingRequestIds?.length)
+            userMessage.billingRequestIds = assistantMessage.billingRequestIds
           messages.value.splice(userMessageIndex + 1, 1)
           lastFailedTurn.value = { message, attachments, images }
           if (saveQuestion) {

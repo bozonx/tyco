@@ -28,6 +28,10 @@
   },
   "app": { "title": "TyCo" },
   "chat": {
+    "billingPending": "Verifica del costo",
+    "billingReleased": "Riserva sbloccata",
+    "billingUnavailable": "Addebito non disponibile",
+    "billingCharged": "Crediti addebitati: {amount}",
     "addFile": "Allega file",
     "alertCaution": "Attenzione",
     "alertImportant": "Importante",

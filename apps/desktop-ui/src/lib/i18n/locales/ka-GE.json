@@ -28,6 +28,10 @@
   },
   "app": { "title": "TyCo" },
   "chat": {
+    "billingPending": "ღირებულება მოწმდება",
+    "billingReleased": "რეზერვი გათავისუფლდა",
+    "billingUnavailable": "ჩამოჭრის მონაცემები მიუწვდომელია",
+    "billingCharged": "ჩამოჭრილი კრედიტები: {amount}",
     "addFile": "ფაილის მიმაგრება",
     "alertCaution": "ყურადღება",
     "alertImportant": "მნიშვნელოვანი",

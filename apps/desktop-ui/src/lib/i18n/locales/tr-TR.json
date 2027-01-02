@@ -28,6 +28,10 @@
   },
   "app": { "title": "TyCo" },
   "chat": {
+    "billingPending": "Maliyet kontrol ediliyor",
+    "billingReleased": "Rezerv kaldırıldı",
+    "billingUnavailable": "Ücret bilgisi kullanılamıyor",
+    "billingCharged": "Kesilen kredi: {amount}",
     "addFile": "Dosya ekle",
     "alertCaution": "Dikkat",
     "alertImportant": "Önemli",

@@ -28,6 +28,10 @@
   },
   "app": { "title": "TyCo" },
   "chat": {
+    "billingPending": "Se verifică costul",
+    "billingReleased": "Rezervare eliberată",
+    "billingUnavailable": "Debitarea nu este disponibilă",
+    "billingCharged": "Credite debitate: {amount}",
     "addFile": "Atașează un fișier",
     "alertCaution": "Atenție",
     "alertImportant": "Important",

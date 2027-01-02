@@ -28,6 +28,10 @@
   },
   "app": { "title": "TyCo" },
   "chat": {
+    "billingPending": "Вартість уточнюється",
+    "billingReleased": "Резерв звільнено",
+    "billingUnavailable": "Дані про списання недоступні",
+    "billingCharged": "Списано кредитів: {amount}",
     "addFile": "Прикріпити файл",
     "alertCaution": "Обережно",
     "alertImportant": "Важливо",

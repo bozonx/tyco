@@ -176,6 +176,7 @@ export async function runChatToolLoop(
     const options: LlmStreamOptions = {
       ...input.options,
       signal: AbortSignal.any([input.signal, callAbort.signal]),
+      billingCancelSignal: input.signal,
       ...(input.tools
         ? {
             tools: input.tools.tools,

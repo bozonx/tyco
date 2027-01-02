@@ -28,6 +28,10 @@
   },
   "app": { "title": "TyCo" },
   "chat": {
+    "billingPending": "正在核算費用",
+    "billingReleased": "預留額度已釋出",
+    "billingUnavailable": "暫時無法查詢扣款",
+    "billingCharged": "已扣點數：{amount}",
     "addFile": "附加檔案",
     "alertCaution": "注意",
     "alertImportant": "重要",

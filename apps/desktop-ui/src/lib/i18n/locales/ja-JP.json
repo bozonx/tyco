@@ -28,6 +28,10 @@
   },
   "app": { "title": "TyCo" },
   "chat": {
+    "billingPending": "料金を確認中",
+    "billingReleased": "予約枠を解放しました",
+    "billingUnavailable": "請求額を取得できません",
+    "billingCharged": "使用クレジット: {amount}",
     "addFile": "ファイルを添付",
     "alertCaution": "注意",
     "alertImportant": "重要",

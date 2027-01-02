@@ -489,6 +489,7 @@ export type ChatMessage = {
   /** The steps of an answer that used tools; chats saved before them have none. */
   parts?: Array<ChatMessagePart>
   status?: ChatMessageStatus
+  billingRequestIds?: Array<string>
 }
 
 export type ChatMessageStatus =

@@ -27,6 +27,7 @@ export interface ChatModelDependencies {
       /** The answer so far: its text and, with tools, its steps */
       onUpdate: (state: ChatToolLoopState) => void
       signal?: AbortSignal
+      onBillingRequest?: (id: string) => void
       /**
        * What the outputs of the turn's tools may add to the request: the part
        * of the context the history left; absent for a turn without tools

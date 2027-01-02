@@ -78,6 +78,13 @@
         <AppIcon icon="mdi:alert-circle-outline" size="sm" />
         <span>{{ turn.error }}</span>
       </div>
+      <ChatBillingReceipt
+        v-if="
+          (turn.status === 'stopped' || turn.status === 'error') &&
+          turn.billingRequestIds?.length
+        "
+        :ids="turn.billingRequestIds"
+      />
     </div>
   </div>
 </template>
@@ -98,6 +105,7 @@ import {
   type ReplyBlockData,
   extractReplyBlocks,
 } from '../../lib/reply-blocks/reply-blocks-tool'
+import ChatBillingReceipt from '../chat/ChatBillingReceipt.vue'
 import ChatMarkdown from '../chat/ChatMarkdown.vue'
 import ChatToolCall from '../chat/ChatToolCall.vue'
 import ReplyBlock from '../chat/ReplyBlock.vue'

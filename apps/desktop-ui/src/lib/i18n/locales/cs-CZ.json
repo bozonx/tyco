@@ -28,6 +28,10 @@
   },
   "app": { "title": "TyCo" },
   "chat": {
+    "billingPending": "Zjišťování ceny",
+    "billingReleased": "Rezervace uvolněna",
+    "billingUnavailable": "Údaj o platbě není dostupný",
+    "billingCharged": "Odečtené kredity: {amount}",
     "addFile": "Přiložit soubor",
     "alertCaution": "Pozor",
     "alertImportant": "Důležité",

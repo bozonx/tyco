@@ -146,6 +146,7 @@ fn search_finds_attachments_and_sees_a_changed_chat() {
         images: Vec::new(),
         parts: vec![],
         status: None,
+        billing_request_ids: None,
     }];
     save_chat(&dirs, enabled_policy(), &images, chat.clone()).unwrap();
     let search = |query: &str| {
@@ -318,6 +319,7 @@ fn search_text_holds_the_title_and_the_messages_ignoring_case() {
         images: Vec::new(),
         parts: vec![],
         status: None,
+        billing_request_ids: None,
     }];
 
     let text = chat_search_text(&chat);
@@ -548,6 +550,7 @@ fn a_chat_whose_image_is_lost_can_still_be_saved() {
         }],
         parts: Vec::new(),
         status: None,
+        billing_request_ids: None,
     });
 
     save_chat(&dirs, enabled_policy(), &images, chat).unwrap();
@@ -720,6 +723,7 @@ fn chat_with_file(id: &str, images: &Mutex<ChatImageStore>, bytes: &[u8]) -> Cha
         images: Vec::new(),
         parts: Vec::new(),
         status: None,
+        billing_request_ids: None,
     });
     chat
 }
@@ -889,6 +893,7 @@ fn list_recent_quick_request_prompts_returns_deduplicated_user_prompts() {
             images: vec![],
             parts: vec![],
             status: None,
+            billing_request_ids: None,
         },
         ChatMessage {
             role: ChatRole::Assistant,
@@ -897,6 +902,7 @@ fn list_recent_quick_request_prompts_returns_deduplicated_user_prompts() {
             images: vec![],
             parts: vec![],
             status: None,
+            billing_request_ids: None,
         },
         ChatMessage {
             role: ChatRole::User,
@@ -905,6 +911,7 @@ fn list_recent_quick_request_prompts_returns_deduplicated_user_prompts() {
             images: vec![],
             parts: vec![],
             status: None,
+            billing_request_ids: None,
         },
     ];
 
@@ -918,6 +925,7 @@ fn list_recent_quick_request_prompts_returns_deduplicated_user_prompts() {
             images: vec![],
             parts: vec![],
             status: None,
+            billing_request_ids: None,
         },
         ChatMessage {
             role: ChatRole::User,
@@ -926,6 +934,7 @@ fn list_recent_quick_request_prompts_returns_deduplicated_user_prompts() {
             images: vec![],
             parts: vec![],
             status: None,
+            billing_request_ids: None,
         },
     ];
 
@@ -938,6 +947,7 @@ fn list_recent_quick_request_prompts_returns_deduplicated_user_prompts() {
         images: vec![],
         parts: vec![],
         status: None,
+        billing_request_ids: None,
     }];
 
     save_chat(&dirs, enabled_policy(), &images, quick1).unwrap();
@@ -1061,6 +1071,7 @@ fn the_list_carries_no_recent_prompts_while_the_index_keeps_them() {
         images: vec![],
         parts: vec![],
         status: None,
+        billing_request_ids: None,
     }];
     write_json(&dirs.chats.join("q.json"), &quick).unwrap();
 

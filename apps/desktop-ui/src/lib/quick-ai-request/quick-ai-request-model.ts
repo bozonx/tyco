@@ -44,6 +44,7 @@ export interface QuickAiRequestTurn {
   inputKind: 'text' | 'voice'
   /** The answer so far, shown as the main chat shows it; none before it comes */
   answer?: ChatMessage
+  billingRequestIds?: string[]
   /** `stopped`: the user cancelled it; what came so far is kept */
   status: 'generating' | 'done' | 'stopped' | 'error'
   error?: string
@@ -349,6 +350,12 @@ export function createQuickAiRequestModel(
           prompt: message.content,
           inputKind: inputKinds.value[questionIndex] ?? 'text',
           ...(answer ? { answer } : {}),
+          ...((answer?.billingRequestIds ?? message.billingRequestIds)
+            ? {
+                billingRequestIds:
+                  answer?.billingRequestIds ?? message.billingRequestIds,
+              }
+            : {}),
           status,
           ...(failure ? { error: failure } : {}),
         },

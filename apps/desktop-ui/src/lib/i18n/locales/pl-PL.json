@@ -28,6 +28,10 @@
   },
   "app": { "title": "TyCo" },
   "chat": {
+    "billingPending": "Sprawdzanie kosztu",
+    "billingReleased": "Rezerwacja zwolniona",
+    "billingUnavailable": "Opłata jest niedostępna",
+    "billingCharged": "Pobrane kredyty: {amount}",
     "addFile": "Dołącz plik",
     "alertCaution": "Ostrożnie",
     "alertImportant": "Ważne",

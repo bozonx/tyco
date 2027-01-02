@@ -28,6 +28,10 @@
   },
   "app": { "title": "TyCo" },
   "chat": {
+    "billingPending": "Құны анықталуда",
+    "billingReleased": "Резерв босатылды",
+    "billingUnavailable": "Шегерім деректері қолжетімсіз",
+    "billingCharged": "Шегерілген кредиттер: {amount}",
     "addFile": "Файл тіркеу",
     "alertCaution": "Абайлаңыз",
     "alertImportant": "Маңызды",

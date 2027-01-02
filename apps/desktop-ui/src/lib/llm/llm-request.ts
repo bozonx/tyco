@@ -23,6 +23,7 @@ export interface AiRequestOptions {
   schema?: z.ZodType<unknown>
   onChunk?: (chunk: string) => void
   signal?: AbortSignal
+  onBillingRequest?: (id: string) => void
   onModel?: (model: { provider: string; model: string }) => void
   notifyError?: boolean
   /** The model to run on instead of the task's own */
@@ -176,6 +177,7 @@ export function createLlmRequest(deps: LlmRequestDependencies) {
           signal: options.signal ?? new AbortController().signal,
           options: {
             modelId: options.modelId,
+            onBillingRequest: options.onBillingRequest,
             temperature: options.temperature,
             maxOutputTokens: options.maxOutputTokens,
           },

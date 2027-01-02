@@ -78,6 +78,8 @@ interface LlmCallOptions {
   /** The model id to use instead of the task's model; the chat passes its pick */
   modelId?: string
   signal?: AbortSignal
+  billingCancelSignal?: AbortSignal
+  onBillingRequest?: (id: string) => void
   /** Replaces the temperature of the model */
   temperature?: number
   /** Caps the answer below the model's own output limit */
@@ -193,11 +195,15 @@ export function createLlmClient(deps: LlmClientDependencies): LlmClient {
   const kits = new Map<string, AiKit>()
 
   /** Rebuilt when the config changes, reused otherwise */
-  const kitFor = (config: LlmConfig, timeoutMs = CALL_TIMEOUT_MS): AiKit => {
+  const kitFor = (
+    config: LlmConfig,
+    timeoutMs = CALL_TIMEOUT_MS,
+    trackingTransport?: Transport
+  ): AiKit => {
     const key = `${timeoutMs}:${JSON.stringify(config)}`
 
     const cached = kits.get(key)
-    if (cached) return cached
+    if (cached && !trackingTransport) return cached
     const catalog = buildLlmCatalog(config)
     if (!catalog) {
       throw new LlmError('no_model', 'No language model is configured')
@@ -205,12 +211,14 @@ export function createLlmClient(deps: LlmClientDependencies): LlmClient {
     const kit = createAiKit({
       catalog,
       keys: deps.keys,
-      transport: deps.transport,
+      transport: trackingTransport ?? deps.transport,
       providers: buildProviderFactories(config),
       retry: { totalTimeoutMs: timeoutMs },
     })
-    if (kits.size >= 20) kits.clear()
-    kits.set(key, kit)
+    if (!trackingTransport) {
+      if (kits.size >= 20) kits.clear()
+      kits.set(key, kit)
+    }
     return kit
   }
 
@@ -248,7 +256,54 @@ export function createLlmClient(deps: LlmClientDependencies): LlmClient {
     deadline: number
   ) => {
     // the catalog's task classes come from the task models; the chat is one too
-    const kit = kitFor(bindTaskModel(config, task, model), deps.timeoutMs)
+    const cancelSignal = options.billingCancelSignal ?? options.signal
+    const abortListeners: Array<() => void> = []
+    const trackingTransport: Transport | undefined =
+      model.providerId === 'billing' &&
+      (cancelSignal || options.onBillingRequest)
+        ? {
+            ...deps.transport,
+            async fetch(input, init) {
+              const request = new Request(input, init)
+              if (
+                !new URL(request.url).pathname.endsWith('/chat/completions')
+              ) {
+                return deps.transport.fetch(input, init)
+              }
+              request.signal.throwIfAborted()
+              const id = crypto.randomUUID()
+              request.headers.set('x-billing-request-id', id)
+              const cancel = () => {
+                const url = new URL(request.url)
+                url.pathname = url.pathname.replace(
+                  /chat\/completions$/,
+                  `requests/${id}/cancel`
+                )
+                url.search = ''
+                const authorization = request.headers.get('authorization')
+                void deps.transport
+                  .fetch(url, {
+                    method: 'POST',
+                    headers: authorization ? { authorization } : {},
+                    signal: AbortSignal.timeout(5000),
+                  })
+                  .then((response) => response.body?.cancel())
+                  .catch(() => undefined)
+              }
+              cancelSignal?.addEventListener('abort', cancel, { once: true })
+              abortListeners.push(() =>
+                cancelSignal?.removeEventListener('abort', cancel)
+              )
+              options.onBillingRequest?.(id)
+              return deps.transport.fetch(request)
+            },
+          }
+        : undefined
+    const kit = kitFor(
+      bindTaskModel(config, task, model),
+      deps.timeoutMs,
+      trackingTransport
+    )
     const request: StreamRequest = {
       name: task,
       policy: { taskClass: task },
@@ -257,7 +312,11 @@ export function createLlmClient(deps: LlmClientDependencies): LlmClient {
       abortSignal: signal,
       totalTimeoutMs: Math.max(1, deadline - Date.now()),
     }
-    return { kit, request }
+    return {
+      kit,
+      request,
+      dispose: () => abortListeners.forEach((remove) => remove()),
+    }
   }
 
   async function* stream(
@@ -277,8 +336,9 @@ export function createLlmClient(deps: LlmClientDependencies): LlmClient {
     let hasEmitted = false
     let text = ''
     let pendingApprovalCount = 0
+    let dispose: (() => void) | undefined
     try {
-      const { kit, request } = requestFor(
+      const prepared = requestFor(
         config,
         task,
         model,
@@ -287,6 +347,8 @@ export function createLlmClient(deps: LlmClientDependencies): LlmClient {
         signal,
         deadline
       )
+      dispose = prepared.dispose
+      const { kit, request } = prepared
       if (hasTools) {
         request.tools = options.tools
         if (options.toolApproval) request.toolApproval = options.toolApproval
@@ -358,6 +420,7 @@ export function createLlmClient(deps: LlmClientDependencies): LlmClient {
       if (hasEmitted || llmError.partialText) throw llmError
       throw modelFailure(llmError, prompt)
     } finally {
+      dispose?.()
       if (model.providerId === 'billing') deps.onBillingRequestSettled?.()
     }
   }
@@ -369,8 +432,9 @@ export function createLlmClient(deps: LlmClientDependencies): LlmClient {
     options: LlmRunOptions
   ) {
     const { config, model, deadline, signal } = startCall(task, options)
+    let dispose: (() => void) | undefined
     try {
-      const { kit, request } = requestFor(
+      const prepared = requestFor(
         config,
         task,
         model,
@@ -379,6 +443,8 @@ export function createLlmClient(deps: LlmClientDependencies): LlmClient {
         signal,
         deadline
       )
+      dispose = prepared.dispose
+      const { kit, request } = prepared
       const result = await kit.generate({ ...request, schema: options.schema })
       options.onModel?.({ provider: result.provider, model: result.model })
       ensureCompleteAnswer(result.finishReason, result.text)
@@ -392,6 +458,7 @@ export function createLlmClient(deps: LlmClientDependencies): LlmClient {
       if (llmError.partialText) throw llmError
       throw modelFailure(llmError, prompt)
     } finally {
+      dispose?.()
       if (model.providerId === 'billing') deps.onBillingRequestSettled?.()
     }
   }

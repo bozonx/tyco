@@ -73,6 +73,15 @@
         {{ message.content }}
       </div>
 
+      <ChatBillingReceipt
+        v-if="
+          message.billingRequestIds?.length &&
+          (message.status === 'stopped' ||
+            message.status === 'interrupted' ||
+            message.status === 'failed')
+        "
+        :ids="message.billingRequestIds"
+      />
       <div
         v-if="hasMessageActions"
         ref="actionsRef"
@@ -130,6 +139,7 @@ import AppIcon from '../common/AppIcon.vue'
 import DropdownMenu, { type DropdownMenuItem } from '../common/DropdownMenu.vue'
 import IconButton from '../common/IconButton.vue'
 import ChatAttachment from './ChatAttachment.vue'
+import ChatBillingReceipt from './ChatBillingReceipt.vue'
 import ChatImageAttachment from './ChatImageAttachment.vue'
 import ChatMarkdown from './ChatMarkdown.vue'
 import ChatToolCall from './ChatToolCall.vue'
